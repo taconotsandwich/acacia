@@ -47,6 +47,7 @@ fn area_fields(shape: desc::FieldDescriptor) -> Vec<desc::FieldDescriptor> {
         field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
         shadow_bias_field(),
         layer_mask_field(),
+        bake_mode_field(),
     ]
 }
 
@@ -73,6 +74,7 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
                 shadow_bias_field(),
                 layer_mask_field(),
+                bake_mode_field(),
                 field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
             ],
         ),
@@ -98,6 +100,7 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
                 shadow_bias_field(),
                 layer_mask_field(),
+                bake_mode_field(),
                 field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
             ],
         ),
@@ -125,6 +128,7 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
                 shadow_bias_field(),
                 layer_mask_field(),
+                bake_mode_field(),
                 field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
             ],
         ),
@@ -164,6 +168,14 @@ fn dimensioned_component_display_name(name: &'static str, display_name: &'static
 
 fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn bake_mode_field() -> desc::FieldDescriptor {
+    field(
+        "bake_mode",
+        "Bake Mode",
+        desc::enum_field_type!(vec!["Realtime".into(), "Mixed".into(), "Baked".into()]),
+    )
 }
 
 fn layer_mask_field() -> desc::FieldDescriptor {

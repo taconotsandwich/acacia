@@ -353,3 +353,41 @@ fn all_five_3d_lights_default_and_round_trip_temperature_volumetric_and_shadow_b
             .contains("volumetric_intensity")
     );
 }
+
+#[test]
+fn all_five_3d_lights_default_to_mixed_bake_mode_and_round_trip() {
+    use crate::{DiscLight, RectLight};
+
+    assert_eq!(LightBakeMode::default(), LightBakeMode::Mixed);
+
+    macro_rules! check_bake_mode {
+        ($light:ty) => {{
+            let default_light = <$light>::default();
+            assert_eq!(default_light.bake_mode(), LightBakeMode::Mixed);
+            let parsed_missing: $light = toml::from_str("").unwrap();
+            assert_eq!(parsed_missing.bake_mode(), LightBakeMode::Mixed);
+
+            for (mode, expected) in [
+                (LightBakeMode::Realtime, "Realtime"),
+                (LightBakeMode::Mixed, "Mixed"),
+                (LightBakeMode::Baked, "Baked"),
+            ] {
+                let built = <$light>::default().with_bake_mode(mode);
+                assert_eq!(built.bake_mode(), mode);
+                let saved = toml::to_string(&built).unwrap();
+                assert!(
+                    saved.contains(&format!("bake_mode = \"{expected}\"")),
+                    "expected bake_mode = \"{expected}\" in:\n{saved}"
+                );
+                let loaded: $light = toml::from_str(&saved).unwrap();
+                assert_eq!(loaded.bake_mode(), mode);
+            }
+        }};
+    }
+
+    check_bake_mode!(DirectionalLight3D);
+    check_bake_mode!(PointLight3D);
+    check_bake_mode!(SpotLight3D);
+    check_bake_mode!(RectLight);
+    check_bake_mode!(DiscLight);
+}

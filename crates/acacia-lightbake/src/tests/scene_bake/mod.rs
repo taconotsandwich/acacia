@@ -270,7 +270,7 @@ fn lights_gather_in_the_renderers_units() {
 
     let spot_light = app.world.get_component::<SpotLight3D>(spot).unwrap().clone();
     assert_eq!(
-        gather_lights(&app.world),
+        gather_lights(&app.world).mixed,
         vec![
             BakeLight::Directional {
                 direction: down * Vec3::Z,
@@ -325,7 +325,7 @@ fn every_kind_of_light_bakes_the_linear_light_of_its_srgb_color() {
         )*};
     }
     spawn!(DirectionalLight3D, PointLight3D, SpotLight3D, RectLight, DiscLight);
-    let lights = gather_lights(&app.world);
+    let lights = gather_lights(&app.world).mixed;
     assert_eq!(lights.len(), 5);
     for light in lights {
         let (BakeLight::Directional { color, .. }
@@ -358,7 +358,7 @@ fn every_kind_of_light_bakes_with_color_temperature_when_enabled() {
         )*};
     }
     spawn!(DirectionalLight3D, PointLight3D, SpotLight3D, RectLight, DiscLight);
-    let lights = gather_lights(&app.world);
+    let lights = gather_lights(&app.world).mixed;
     assert_eq!(lights.len(), 5);
     for light in lights {
         let (BakeLight::Directional { color, .. }
@@ -630,3 +630,5 @@ LightmapScale = 1.0
         "a selected lightmap target must produce a lightmap or an actionable error, got {result:?}"
     );
 }
+
+mod bake_mode;

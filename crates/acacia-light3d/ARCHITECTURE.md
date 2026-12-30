@@ -28,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors, color temperature, optional `ShadowBias`, radian `angular_diameter`, `layer_mask`, plus volumetric intensity on directional, point and spot lights); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
+| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors, color temperature, optional `ShadowBias`, radian `angular_diameter`, `layer_mask`, read-only `bake_mode: LightBakeMode`, plus volumetric intensity on directional, point and spot lights); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
 | `engine`, `error` | Decode, capture request, `shadow_depth_bias_state`, black-body `color_temperature_to_linear_rgb` / `linear_light_color`, and the `check_set_*` / `apply_set_*` pair of each field a light, reflection probe or probe volume can refuse; `Light3DError`, one variant per rule |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowBias`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |

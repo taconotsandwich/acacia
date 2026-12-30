@@ -742,3 +742,63 @@ fn prepare_lights_new_light_buffer_starts_zeroed_even_over_recycled_memory() {
 
 #[path = "cloud_cookie.rs"]
 mod prepare_lights_cloud_cookie;
+
+#[test]
+fn prepare_lights_skips_baked_lights_and_uploads_realtime_and_mixed() {
+    use acacia_light3d::LightBakeMode;
+
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    macro_rules! spawn_mode {
+        ($mode:expr, $($light:ty),*) => {$(
+            let entity = world.spawn();
+            world.add_component(
+                entity,
+                <$light>::default()
+                    .with_bake_mode($mode)
+                    .with_contact_shadows(true),
+            );
+            world.add_component(entity, WorldTransform3D::identity());
+        )*};
+    }
+    spawn_mode!(
+        LightBakeMode::Baked,
+        DirectionalLight3D,
+        PointLight3D,
+        SpotLight3D,
+        RectLight,
+        DiscLight
+    );
+    assert!(
+        read_uploaded_lights(&mut world).is_empty(),
+        "Baked lights must upload no GpuLight3D records"
+    );
+
+    spawn_mode!(
+        LightBakeMode::Realtime,
+        DirectionalLight3D,
+        PointLight3D,
+        SpotLight3D,
+        RectLight,
+        DiscLight
+    );
+    spawn_mode!(
+        LightBakeMode::Mixed,
+        DirectionalLight3D,
+        PointLight3D,
+        SpotLight3D,
+        RectLight,
+        DiscLight
+    );
+    let lights = read_uploaded_lights(&mut world);
+    assert_eq!(lights.len(), 10, "only Realtime and Mixed lights upload");
+    let kinds: Vec<f32> = lights.iter().map(|light| light.direction_type[3]).collect();
+    assert_eq!(kinds, [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0]);
+    for (index, light) in lights.iter().enumerate() {
+        assert_eq!(
+            light.params[1], index as u32,
+            "Baked lights must not consume contact shadow mask bits"
+        );
+    }
+}

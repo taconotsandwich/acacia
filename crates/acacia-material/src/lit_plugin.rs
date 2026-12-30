@@ -4,8 +4,8 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, Phase, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
-    AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
-    ShadowState, SpotLight3D, luminous_intensity,
+    AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, LightBakeMode,
+    PointLight3D, RectLight, ShadowState, SpotLight3D, luminous_intensity,
 };
 use glam::{Vec2, Vec3};
 
@@ -132,6 +132,9 @@ pub fn prepare_lights(
 
     // Directional lights
     for (entity, light, transform) in dir_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -171,6 +174,9 @@ pub fn prepare_lights(
 
     // Point lights
     for (entity, light, transform) in point_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -201,6 +207,9 @@ pub fn prepare_lights(
 
     // Spot lights
     for (entity, light, transform) in spot_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -232,6 +241,9 @@ pub fn prepare_lights(
 
     // Area lights share the projected local shadow layers with spots.
     for (entity, light, transform) in rect_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
@@ -255,6 +267,9 @@ pub fn prepare_lights(
         ));
     }
     for (entity, light, transform) in disc_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }

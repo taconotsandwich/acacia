@@ -10,10 +10,12 @@
 //! random stream and every probe is projected on its own, so the result does
 //! not depend on how many threads trace it.
 //!
-//! Probes gather indirect light only. Lights are not geometry, so a probe ray
-//! never sees an emitter the renderer already shades directly: analytic
-//! lights reach a probe only after reflecting off a surface, while emissive
-//! surfaces and the environment are seen directly.
+//! `Mixed` analytic lights (`BakeScene::lights`) reach probes and lightmaps
+//! only after reflecting off a surface, so the renderer's direct lighting is
+//! never counted twice. `Baked` analytic lights (`BakeScene::baked_lights`)
+//! project direct light onto probes and lightmaps as well as bounce light,
+//! since the renderer skips them; `Realtime` lights are ignored by the bake.
+//! Emissive surfaces and the environment are seen directly.
 //!
 //! With the `scene` feature, `bake_scene_lighting` bakes the probe volumes and
 //! lightmap targets of a saved scene, and `SceneBake::write` publishes each

@@ -69,8 +69,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    kind's checked `with_*` builders and assigns it through
    `checked_write::write_component_with_status` under the kind's own overlay
    key: on an entity without the component it fails with
-   `ComponentNotFound` and adds nothing. Rect and disc luminance and range
-   are derived, so they have read-only getters and no record field.
+   `ComponentNotFound` and adds nothing. Every light record carries
+   `bake_mode` as a read-only field: light sets preserve the existing
+   component's `bake_mode` on both immediate and deferred paths. Rect and
+   disc luminance and range are derived, so they have read-only getters
+   and no record field.
 5. A set or capture request refuses with `InvalidArgument` (or
    `ComponentNotFound` for a missing probe). When a rule refused it,
    `acacia_light3d_last_error` returns its `Light3DError` by position; an

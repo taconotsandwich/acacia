@@ -441,6 +441,11 @@ typedef uint8_t acacia_atmosphere_light;
 #define ACACIA_ATMOSPHERE_LIGHT_PRIMARY 1
 #define ACACIA_ATMOSPHERE_LIGHT_SECONDARY 2
 
+typedef uint8_t acacia_light_bake_mode;
+#define ACACIA_LIGHT_BAKE_MODE_REALTIME 0
+#define ACACIA_LIGHT_BAKE_MODE_MIXED 1
+#define ACACIA_LIGHT_BAKE_MODE_BAKED 2
+
 typedef uint8_t acacia_light3_d_error;
 #define ACACIA_LIGHT3_D_ERROR_COLOR_OUT_OF_RANGE 0
 #define ACACIA_LIGHT3_D_ERROR_INTENSITY_OUT_OF_RANGE 1
@@ -1087,6 +1092,7 @@ struct acacia_directional_light3_d {
     acacia_atmosphere_light atmosphere_light;
     uint8_t use_color_temperature;
     uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_point_light3_d {
@@ -1107,6 +1113,7 @@ struct acacia_point_light3_d {
     uint8_t contact_shadows;
     uint8_t use_color_temperature;
     uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_spot_light3_d {
@@ -1129,6 +1136,7 @@ struct acacia_spot_light3_d {
     uint8_t contact_shadows;
     uint8_t use_color_temperature;
     uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_rect_light {
@@ -1148,6 +1156,7 @@ struct acacia_rect_light {
     uint8_t contact_shadows;
     uint8_t use_color_temperature;
     uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_disc_light {
@@ -1166,6 +1175,7 @@ struct acacia_disc_light {
     uint8_t contact_shadows;
     uint8_t use_color_temperature;
     uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_point_light2_d {

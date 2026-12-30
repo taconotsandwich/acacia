@@ -47,14 +47,14 @@ impl From<Light3DError> for RecordError {
 }
 
 /// Replace the entity's existing component `C` with what `decode` makes of
-/// `data`. A missing component fails with `ComponentNotFound` and nothing is
-/// added. A refused value is kept for [`acacia_light3d_last_error`].
+/// `current` and `data`. A missing component fails with `ComponentNotFound`
+/// and nothing is added. A refused value is kept for [`acacia_light3d_last_error`].
 pub(super) fn set_record<C, T>(
     entity: FfiEntity,
     data: In<'_, T>,
     overlay_key: &'static str,
     missing: &str,
-    decode: impl FnOnce(&T) -> Result<C, RecordError>,
+    decode: impl FnOnce(&C, &T) -> Result<C, RecordError>,
 ) -> StatusCode
 where
     C: acacia_ecs::Component + Clone + Send + Sync + 'static,
@@ -68,7 +68,7 @@ where
         entity.into(),
         overlay_key,
         missing,
-        |_: &C| decode(data),
+        |current: &C| decode(current, data),
         |target, next| *target = next,
         |error| {
             if let RecordError::Value(error) = error {

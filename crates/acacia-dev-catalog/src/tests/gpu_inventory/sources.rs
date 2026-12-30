@@ -124,6 +124,10 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path/lobes.rs",
     concat!(
         "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/rendering_path/light_bake_mode.rs",
+    ),
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
         "shader_scenes/mixed_camera_jobs/rendering_path/local_shadow_bias.rs",
     ),
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path/occlusion.rs",

@@ -28,6 +28,9 @@ const ROULETTE_MAX_SURVIVAL: f32 = 0.95;
 /// The random stream of a probe's direction phase; path streams use sample
 /// indices, which stay below it.
 const PHASE_STREAM: u64 = 1 << 32;
+/// The random stream of a probe's direct-light visibility samples (`Baked`
+/// lights), disjoint from `PHASE_STREAM` and path sample indices.
+const DIRECT_STREAM: u64 = (1 << 32) + 1;
 const GOLDEN_RATIO_FRACTION: f64 = 0.618_033_988_749_894_9;
 
 /// How hard a bake works.
@@ -202,6 +205,59 @@ fn bake_task<B: TraceBackend + ?Sized>(
     for path in &paths {
         out[path.probe].add_sample(path.direction, path.radiance, weight);
     }
+    if !scene.baked_lights.is_empty() {
+        bake_direct(scene, backend, positions, first, samples, settings.seed, out, control)?;
+    }
+    Ok(())
+}
+
+/// Project direct light from `scene.baked_lights` onto each probe's [`ShL1`],
+/// testing visibility through `backend`.
+#[allow(clippy::too_many_arguments)]
+fn bake_direct<B: TraceBackend + ?Sized>(
+    scene: &BakeScene,
+    backend: &B,
+    positions: &[Vec3],
+    first: usize,
+    samples: usize,
+    seed: u64,
+    out: &mut [ShL1],
+    control: &BakeControl,
+) -> Result<(), BakeCancelled> {
+    control.checkpoint()?;
+    let mut rays = Vec::new();
+    let mut pending = Vec::new();
+    for (probe, &position) in positions.iter().enumerate() {
+        let key = mix(seed, (first + probe) as u64);
+        let mut rng = Pcg32::new(key, DIRECT_STREAM);
+        let offset = surface_offset(position);
+        for light in &scene.baked_lights {
+            let count = if light.is_extended() { samples } else { 1 };
+            let weight = 1.0 / count as f32;
+            for _ in 0..count {
+                let u = rng.next_pair();
+                if let Some(sample) = light.sample_direct(position, u) {
+                    let t_max = if sample.distance.is_finite() {
+                        (sample.distance - offset).max(0.0)
+                    } else {
+                        f32::INFINITY
+                    };
+                    rays.push(TraceRay::new(Ray::new(position, sample.direction), t_max));
+                    pending.push((probe, sample.direction, sample.irradiance, weight));
+                }
+            }
+        }
+    }
+    if rays.is_empty() {
+        return Ok(());
+    }
+    let mut occluded = vec![false; rays.len()];
+    backend.occluded(&rays, &mut occluded);
+    for (&(probe, direction, irradiance, weight), &blocked) in pending.iter().zip(&occluded) {
+        if !blocked {
+            out[probe].add_sample(direction, irradiance, weight);
+        }
+    }
     Ok(())
 }
 
@@ -244,7 +300,7 @@ fn shade(
     let point = query.ray.get_point(hit.t);
     let offset = surface_offset(point);
     let origin = point + normal * offset;
-    for light in &scene.lights {
+    for light in scene.lights.iter().chain(&scene.baked_lights) {
         if let Some(sample) = light.sample(point, normal, path.rng.next_pair()) {
             shadows.rays.push(TraceRay::new(
                 Ray::new(origin, sample.direction),

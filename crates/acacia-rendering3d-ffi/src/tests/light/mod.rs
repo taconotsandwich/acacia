@@ -6,9 +6,9 @@ mod area;
 mod atmosphere;
 mod buffers;
 mod kinds;
-use crate::ffi_types::{FfiDirectionalLight3D, FfiPointLight3D, FfiSpotLight3D};
+use crate::ffi_types::{FfiDirectionalLight3D, FfiLightBakeMode, FfiPointLight3D, FfiSpotLight3D};
 use acacia_ffi_abi::Out;
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, RectLight, SpotLight3D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -77,6 +77,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::PRIMARY,
             use_color_temperature: 1,
             has_shadow_bias: 1,
+            bake_mode: FfiLightBakeMode::MIXED,
         };
         let point_data = FfiPointLight3D {
             color_r: 1.0,
@@ -96,6 +97,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             contact_shadows: 1,
             use_color_temperature: 1,
             has_shadow_bias: 0,
+            bake_mode: FfiLightBakeMode::MIXED,
         };
         let spot_data = FfiSpotLight3D {
             color_r: 0.8,
@@ -117,6 +119,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             contact_shadows: 0,
             use_color_temperature: 0,
             has_shadow_bias: 1,
+            bake_mode: FfiLightBakeMode::MIXED,
         };
         assert_eq!(
             acacia_directional_light3d_set(entity.into(), Some(&directional_data)),
@@ -409,4 +412,105 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
         });
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn all_five_light_kinds_expose_read_only_bake_mode_and_preserve_it_on_set() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    for (mode, expected_ffi, tampered_ffi) in [
+        (
+            LightBakeMode::Realtime,
+            FfiLightBakeMode::REALTIME,
+            FfiLightBakeMode::BAKED,
+        ),
+        (
+            LightBakeMode::Mixed,
+            FfiLightBakeMode::MIXED,
+            FfiLightBakeMode::REALTIME,
+        ),
+        (LightBakeMode::Baked, FfiLightBakeMode::BAKED, FfiLightBakeMode::MIXED),
+    ] {
+        world.add_component(entity, DirectionalLight3D::default().with_bake_mode(mode));
+        world.add_component(entity, PointLight3D::default().with_bake_mode(mode));
+        world.add_component(entity, SpotLight3D::default().with_bake_mode(mode));
+        world.add_component(entity, RectLight::default().with_bake_mode(mode));
+        world.add_component(entity, DiscLight::default().with_bake_mode(mode));
+
+        enter_world(&mut world, |scope| {
+            assert_eq!(directional(entity.into()).bake_mode, expected_ffi);
+            assert_eq!(point(entity.into()).bake_mode, expected_ffi);
+            assert_eq!(spot(entity.into()).bake_mode, expected_ffi);
+            let rect_before = read(acacia_rect_light_get, entity.into(), encode_rect(&RectLight::default()));
+            let disc_before = read(acacia_disc_light_get, entity.into(), encode_disc(&DiscLight::default()));
+            assert_eq!(rect_before.bake_mode, expected_ffi);
+            assert_eq!(disc_before.bake_mode, expected_ffi);
+
+            for deferred in [false, true] {
+                if deferred {
+                    enter_deferred();
+                    begin_script_overlay();
+                }
+
+                let mut dir = directional(entity.into());
+                dir.intensity = if deferred { 4.0 } else { 3.0 };
+                dir.bake_mode = tampered_ffi;
+                assert_eq!(
+                    acacia_directional_light3d_set(entity.into(), Some(&dir)),
+                    StatusCode::Ok
+                );
+                assert_eq!(directional(entity.into()).bake_mode, expected_ffi);
+
+                let mut pt = point(entity.into());
+                pt.intensity = if deferred { 90.0 } else { 80.0 };
+                pt.bake_mode = tampered_ffi;
+                assert_eq!(acacia_point_light3d_set(entity.into(), Some(&pt)), StatusCode::Ok);
+                assert_eq!(point(entity.into()).bake_mode, expected_ffi);
+
+                let mut sp = spot(entity.into());
+                sp.intensity = if deferred { 70.0 } else { 60.0 };
+                sp.bake_mode = tampered_ffi;
+                assert_eq!(acacia_spot_light3d_set(entity.into(), Some(&sp)), StatusCode::Ok);
+                assert_eq!(spot(entity.into()).bake_mode, expected_ffi);
+
+                let mut rect = read(acacia_rect_light_get, entity.into(), encode_rect(&RectLight::default()));
+                rect.intensity = if deferred { 50.0 } else { 40.0 };
+                rect.bake_mode = tampered_ffi;
+                assert_eq!(acacia_rect_light_set(entity.into(), Some(&rect)), StatusCode::Ok);
+                assert_eq!(
+                    read(acacia_rect_light_get, entity.into(), encode_rect(&RectLight::default())).bake_mode,
+                    expected_ffi
+                );
+
+                let mut disc = read(acacia_disc_light_get, entity.into(), encode_disc(&DiscLight::default()));
+                disc.intensity = if deferred { 30.0 } else { 20.0 };
+                disc.bake_mode = tampered_ffi;
+                assert_eq!(acacia_disc_light_set(entity.into(), Some(&disc)), StatusCode::Ok);
+                assert_eq!(
+                    read(acacia_disc_light_get, entity.into(), encode_disc(&DiscLight::default())).bake_mode,
+                    expected_ffi
+                );
+
+                if deferred {
+                    end_script_overlay();
+                    exit_deferred();
+                    scope.with_mut(|world| {
+                        assert_eq!(flush_core_commands(world), StatusCode::Ok);
+                    });
+                }
+
+                scope.with_mut(|world| {
+                    assert_eq!(
+                        world.get_component::<DirectionalLight3D>(entity).unwrap().bake_mode(),
+                        mode
+                    );
+                    assert_eq!(world.get_component::<PointLight3D>(entity).unwrap().bake_mode(), mode);
+                    assert_eq!(world.get_component::<SpotLight3D>(entity).unwrap().bake_mode(), mode);
+                    assert_eq!(world.get_component::<RectLight>(entity).unwrap().bake_mode(), mode);
+                    assert_eq!(world.get_component::<DiscLight>(entity).unwrap().bake_mode(), mode);
+                });
+            }
+        })
+        .expect("no world is bound");
+    }
 }

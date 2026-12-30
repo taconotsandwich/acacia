@@ -22,6 +22,7 @@ use super::{Extra, NO_EXTRA, Pixel, SIZE, glowing_blue, loaded, pixel, render, w
 
 mod area_shadows;
 mod contact_shadows;
+mod light_bake_mode;
 mod lobes;
 mod local_shadow_bias;
 mod occlusion;

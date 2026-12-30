@@ -36,6 +36,8 @@ struct Prepared {
     edge2: Vec3,
     /// The triangle's index in the scene.
     index: u32,
+    /// Whether occlusion rays hit both sides of this triangle.
+    shadow_two_sided: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -86,12 +88,14 @@ impl Bvh {
         let triangles = items
             .iter()
             .map(|item| {
-                let [a, b, c] = triangles[item.triangle as usize].vertices;
+                let source = &triangles[item.triangle as usize];
+                let [a, b, c] = source.vertices;
                 Prepared {
                     v0: a,
                     edge1: b - a,
                     edge2: c - a,
                     index: item.triangle,
+                    shadow_two_sided: source.shadow_two_sided,
                 }
             })
             .collect();
@@ -175,7 +179,7 @@ impl Bvh {
                 if self
                     .leaf(&current)
                     .iter()
-                    .any(|triangle| triangle.intersect(ray, t_max).is_some())
+                    .any(|triangle| triangle.intersect_shadow(ray, t_max))
                 {
                     return true;
                 }
@@ -206,9 +210,23 @@ impl Bvh {
 impl Prepared {
     /// Möller-Trumbore, from both sides: `(t, u, v)` for a hit in `(0, t_max)`.
     fn intersect(&self, ray: &Ray, t_max: f32) -> Option<(f32, f32, f32)> {
+        self.intersect_with_cull(ray, t_max, true)
+    }
+
+    /// Shadow occlusion test honoring `shadow_two_sided`: front-face only
+    /// (`determinant > 0`, i.e. `normal.dot(ray.direction) < 0`) when false.
+    fn intersect_shadow(&self, ray: &Ray, t_max: f32) -> bool {
+        self.intersect_with_cull(ray, t_max, self.shadow_two_sided).is_some()
+    }
+
+    fn intersect_with_cull(&self, ray: &Ray, t_max: f32, two_sided: bool) -> Option<(f32, f32, f32)> {
         let p = ray.direction.cross(self.edge2);
         let determinant = self.edge1.dot(p);
-        if determinant.abs() < 1e-12 {
+        if two_sided {
+            if determinant.abs() < 1e-12 {
+                return None;
+            }
+        } else if determinant < 1e-12 {
             return None;
         }
         let inverse = 1.0 / determinant;

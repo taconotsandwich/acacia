@@ -89,6 +89,93 @@ pub(crate) struct LightSample {
 }
 
 impl BakeLight {
+    /// Whether sampling this light varies across `u` (area lights and soft
+    /// punctual lights) or is a single point direction.
+    pub(crate) fn is_extended(&self) -> bool {
+        match *self {
+            Self::Directional { angular_diameter, .. } => angular_diameter > 0.0,
+            Self::Point { radius, .. } | Self::Spot { radius, .. } => radius > 0.0,
+            Self::Rect { .. } | Self::Disc { .. } => true,
+        }
+    }
+
+    /// Sample the light's un-cosined incident flux arriving at `point` from
+    /// any direction on the sphere, for direct projection onto [`crate::ShL1`].
+    pub(crate) fn sample_direct(&self, point: Vec3, u: [f32; 2]) -> Option<LightSample> {
+        match *self {
+            Self::Directional {
+                direction,
+                color,
+                illuminance,
+                angular_diameter,
+            } => {
+                let axis = (-direction).try_normalize()?;
+                let to_light = uniform_cone(axis, (angular_diameter * 0.5).cos(), u);
+                Some(LightSample {
+                    direction: to_light,
+                    distance: f32::INFINITY,
+                    irradiance: color * illuminance,
+                })
+            }
+            Self::Point {
+                position,
+                color,
+                intensity,
+                range,
+                radius,
+            } => {
+                let (to_light, distance) = unit_and_length(position - point)?;
+                let irradiance = color * (intensity * distance_attenuation(distance, range));
+                sphere_source(point, position, radius, to_light, irradiance, u)
+            }
+            Self::Spot {
+                position,
+                direction,
+                color,
+                intensity,
+                range,
+                cos_inner,
+                cos_outer,
+                radius,
+            } => {
+                let (to_light, distance) = unit_and_length(position - point)?;
+                let cone = spot_attenuation((-to_light).dot(direction), cos_inner, cos_outer);
+                if cone <= 0.0 {
+                    return None;
+                }
+                let attenuation = distance_attenuation(distance, range) * cone;
+                let irradiance = color * (intensity * attenuation);
+                sphere_source(point, position, radius, to_light, irradiance, u)
+            }
+            Self::Rect {
+                center,
+                half_u,
+                half_v,
+                color,
+                luminance,
+            } => {
+                let cross = half_u.cross(half_v);
+                let light_normal = cross.try_normalize()?;
+                let source = center + half_u * (2.0 * u[0] - 1.0) + half_v * (2.0 * u[1] - 1.0);
+                let area = 4.0 * cross.length();
+                area_direct_source(point, source, light_normal, area, color * luminance)
+            }
+            Self::Disc {
+                center,
+                normal: light_normal,
+                radius,
+                color,
+                luminance,
+            } => {
+                let (tangent, bitangent) = light_normal.any_orthonormal_pair();
+                let offset = unit_disc(u) * radius;
+                let source = center + tangent * offset.x + bitangent * offset.y;
+                let area = PI * radius * radius;
+                area_direct_source(point, source, light_normal, area, color * luminance)
+            }
+        }
+    }
+
     /// Sample the light from `point` on a surface facing the unit `normal`.
     /// `None` when the light cannot reach that side of the surface.
     pub(crate) fn sample(&self, point: Vec3, normal: Vec3, u: [f32; 2]) -> Option<LightSample> {
@@ -207,6 +294,21 @@ fn sphere_source(
         direction,
         distance,
         irradiance,
+    })
+}
+
+/// One direct sample of a one-sided Lambertian emitter of `area` with uniform
+/// `radiance`, without surface cosine weighting.
+fn area_direct_source(point: Vec3, source: Vec3, light_normal: Vec3, area: f32, radiance: Vec3) -> Option<LightSample> {
+    let (direction, distance) = unit_and_length(source - point)?;
+    let cos_light = -light_normal.dot(direction);
+    if cos_light <= 0.0 {
+        return None;
+    }
+    Some(LightSample {
+        direction,
+        distance,
+        irradiance: radiance * (cos_light * area / (distance * distance)),
     })
 }
 

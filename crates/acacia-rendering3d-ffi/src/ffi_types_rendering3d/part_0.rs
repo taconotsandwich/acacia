@@ -151,6 +151,16 @@ impl FfiAtmosphereLight {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiLightBakeMode(pub u8);
+
+impl FfiLightBakeMode {
+    pub const REALTIME: Self = Self(0);
+    pub const MIXED: Self = Self(1);
+    pub const BAKED: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiLight3DError(pub u8);
 
 impl FfiLight3DError {
@@ -195,6 +205,7 @@ pub struct FfiDirectionalLight3D {
     pub atmosphere_light: FfiAtmosphereLight,
     pub use_color_temperature: u8,
     pub has_shadow_bias: u8,
+    pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiDirectionalLight3D>() == 56);
@@ -215,6 +226,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, atmosphere_light) == 50);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, use_color_temperature) == 51);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, has_shadow_bias) == 52);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, bake_mode) == 53);
 };
 
 #[repr(C)]
@@ -237,9 +249,10 @@ pub struct FfiPointLight3D {
     pub contact_shadows: u8,
     pub use_color_temperature: u8,
     pub has_shadow_bias: u8,
+    pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiPointLight3D>() == 56);
+    assert!(core::mem::size_of::<FfiPointLight3D>() == 60);
     assert!(core::mem::offset_of!(FfiPointLight3D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiPointLight3D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiPointLight3D, color_b) == 8);
@@ -257,6 +270,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiPointLight3D, contact_shadows) == 53);
     assert!(core::mem::offset_of!(FfiPointLight3D, use_color_temperature) == 54);
     assert!(core::mem::offset_of!(FfiPointLight3D, has_shadow_bias) == 55);
+    assert!(core::mem::offset_of!(FfiPointLight3D, bake_mode) == 56);
 };
 
 #[repr(C)]
@@ -281,9 +295,10 @@ pub struct FfiSpotLight3D {
     pub contact_shadows: u8,
     pub use_color_temperature: u8,
     pub has_shadow_bias: u8,
+    pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiSpotLight3D>() == 64);
+    assert!(core::mem::size_of::<FfiSpotLight3D>() == 68);
     assert!(core::mem::offset_of!(FfiSpotLight3D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiSpotLight3D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiSpotLight3D, color_b) == 8);
@@ -303,6 +318,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiSpotLight3D, contact_shadows) == 61);
     assert!(core::mem::offset_of!(FfiSpotLight3D, use_color_temperature) == 62);
     assert!(core::mem::offset_of!(FfiSpotLight3D, has_shadow_bias) == 63);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, bake_mode) == 64);
 };
 
 #[repr(C)]
@@ -324,9 +340,10 @@ pub struct FfiRectLight {
     pub contact_shadows: u8,
     pub use_color_temperature: u8,
     pub has_shadow_bias: u8,
+    pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiRectLight>() == 52);
+    assert!(core::mem::size_of::<FfiRectLight>() == 56);
     assert!(core::mem::offset_of!(FfiRectLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiRectLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiRectLight, color_b) == 8);
@@ -343,6 +360,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 49);
     assert!(core::mem::offset_of!(FfiRectLight, use_color_temperature) == 50);
     assert!(core::mem::offset_of!(FfiRectLight, has_shadow_bias) == 51);
+    assert!(core::mem::offset_of!(FfiRectLight, bake_mode) == 52);
 };
 
 #[repr(C)]
@@ -363,9 +381,10 @@ pub struct FfiDiscLight {
     pub contact_shadows: u8,
     pub use_color_temperature: u8,
     pub has_shadow_bias: u8,
+    pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiDiscLight>() == 48);
+    assert!(core::mem::size_of::<FfiDiscLight>() == 52);
     assert!(core::mem::offset_of!(FfiDiscLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiDiscLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiDiscLight, color_b) == 8);
@@ -381,6 +400,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiDiscLight, contact_shadows) == 45);
     assert!(core::mem::offset_of!(FfiDiscLight, use_color_temperature) == 46);
     assert!(core::mem::offset_of!(FfiDiscLight, has_shadow_bias) == 47);
+    assert!(core::mem::offset_of!(FfiDiscLight, bake_mode) == 48);
 };
 
 #[repr(C)]
@@ -614,23 +634,4 @@ pub struct FfiReflectionProbeMode(pub u8);
 impl FfiReflectionProbeMode {
     pub const BAKED: Self = Self(0);
     pub const REALTIME: Self = Self(1);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiReflectionProbeUpdate(pub u8);
-
-impl FfiReflectionProbeUpdate {
-    pub const ON_LOAD: Self = Self(0);
-    pub const EVERY_FRAME: Self = Self(1);
-    pub const ON_DEMAND: Self = Self(2);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiReflectionProbeInfluence(pub u8);
-
-impl FfiReflectionProbeInfluence {
-    pub const BOX: Self = Self(0);
-    pub const SPHERE: Self = Self(1);
 }

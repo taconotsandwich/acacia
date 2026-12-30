@@ -1,11 +1,12 @@
 use crate::ffi_types::{
-    FfiAtmosphereLight, FfiDirectionalLight3D, FfiDiscLight, FfiPointLight3D, FfiRectLight, FfiSpotLight3D,
+    FfiAtmosphereLight, FfiDirectionalLight3D, FfiDiscLight, FfiLightBakeMode, FfiPointLight3D, FfiRectLight,
+    FfiSpotLight3D,
 };
 use acacia_app::RenderLayerMask;
 use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, ShadowBias, SpotLight3D,
+    AtmosphereLight, DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, RectLight, ShadowBias, SpotLight3D,
 };
 use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -61,7 +62,18 @@ fn encode_shadow_bias(bias: Option<ShadowBias>) -> (u8, f32, f32, f32) {
     }
 }
 
-fn decode_directional(data: &FfiDirectionalLight3D) -> Result<DirectionalLight3D, RecordError> {
+fn encode_bake_mode(mode: LightBakeMode) -> FfiLightBakeMode {
+    match mode {
+        LightBakeMode::Realtime => FfiLightBakeMode::REALTIME,
+        LightBakeMode::Mixed => FfiLightBakeMode::MIXED,
+        LightBakeMode::Baked => FfiLightBakeMode::BAKED,
+    }
+}
+
+fn decode_directional(
+    current: &DirectionalLight3D,
+    data: &FfiDirectionalLight3D,
+) -> Result<DirectionalLight3D, RecordError> {
     let (casts_shadows, contact_shadows, use_color_temperature, has_shadow_bias) = light_flags(
         data.casts_shadows,
         data.contact_shadows,
@@ -92,7 +104,8 @@ fn decode_directional(data: &FfiDirectionalLight3D) -> Result<DirectionalLight3D
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
-        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask))
+        .with_bake_mode(current.bake_mode()))
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLight3D {
@@ -121,10 +134,11 @@ pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLi
         },
         use_color_temperature: u8::from(light.use_color_temperature()),
         has_shadow_bias,
+        bake_mode: encode_bake_mode(light.bake_mode()),
     }
 }
 
-fn decode_point(data: &FfiPointLight3D) -> Result<PointLight3D, RecordError> {
+fn decode_point(current: &PointLight3D, data: &FfiPointLight3D) -> Result<PointLight3D, RecordError> {
     let (casts_shadows, contact_shadows, use_color_temperature, has_shadow_bias) = light_flags(
         data.casts_shadows,
         data.contact_shadows,
@@ -149,7 +163,8 @@ fn decode_point(data: &FfiPointLight3D) -> Result<PointLight3D, RecordError> {
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
-        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask))
+        .with_bake_mode(current.bake_mode()))
 }
 
 pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
@@ -174,12 +189,13 @@ pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
         contact_shadows: u8::from(light.contact_shadows()),
         use_color_temperature: u8::from(light.use_color_temperature()),
         has_shadow_bias,
+        bake_mode: encode_bake_mode(light.bake_mode()),
     }
 }
 
 /// The builders refuse an inner angle above the outer one, so the record's
 /// outer angle is set while the inner one is 0.
-fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight3D, RecordError> {
+fn decode_spot(current: &SpotLight3D, data: &FfiSpotLight3D) -> Result<SpotLight3D, RecordError> {
     let (casts_shadows, contact_shadows, use_color_temperature, has_shadow_bias) = light_flags(
         data.casts_shadows,
         data.contact_shadows,
@@ -207,7 +223,8 @@ fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight3D, RecordError> {
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
-        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask))
+        .with_bake_mode(current.bake_mode()))
 }
 
 pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
@@ -234,10 +251,11 @@ pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
         contact_shadows: u8::from(light.contact_shadows()),
         use_color_temperature: u8::from(light.use_color_temperature()),
         has_shadow_bias,
+        bake_mode: encode_bake_mode(light.bake_mode()),
     }
 }
 
-fn decode_rect(data: &FfiRectLight) -> Result<RectLight, RecordError> {
+fn decode_rect(current: &RectLight, data: &FfiRectLight) -> Result<RectLight, RecordError> {
     let (casts_shadows, contact_shadows, use_color_temperature, has_shadow_bias) = light_flags(
         data.casts_shadows,
         data.contact_shadows,
@@ -260,7 +278,8 @@ fn decode_rect(data: &FfiRectLight) -> Result<RectLight, RecordError> {
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
-        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask))
+        .with_bake_mode(current.bake_mode()))
 }
 
 pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
@@ -285,10 +304,11 @@ pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
         contact_shadows: u8::from(light.contact_shadows()),
         use_color_temperature: u8::from(light.use_color_temperature()),
         has_shadow_bias,
+        bake_mode: encode_bake_mode(light.bake_mode()),
     }
 }
 
-fn decode_disc(data: &FfiDiscLight) -> Result<DiscLight, RecordError> {
+fn decode_disc(current: &DiscLight, data: &FfiDiscLight) -> Result<DiscLight, RecordError> {
     let (casts_shadows, contact_shadows, use_color_temperature, has_shadow_bias) = light_flags(
         data.casts_shadows,
         data.contact_shadows,
@@ -311,7 +331,8 @@ fn decode_disc(data: &FfiDiscLight) -> Result<DiscLight, RecordError> {
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
-        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask))
+        .with_bake_mode(current.bake_mode()))
 }
 
 pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
@@ -334,6 +355,7 @@ pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
         contact_shadows: u8::from(light.contact_shadows()),
         use_color_temperature: u8::from(light.use_color_temperature()),
         has_shadow_bias,
+        bake_mode: encode_bake_mode(light.bake_mode()),
     }
 }
 

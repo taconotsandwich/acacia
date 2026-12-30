@@ -15,6 +15,19 @@ pub enum AtmosphereLight {
     Secondary,
 }
 
+/// How a 3D light participates in offline lighting bakes and runtime shading.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum LightBakeMode {
+    /// Ignored by the lighting bake; shaded and shadowed at runtime.
+    Realtime,
+    /// Bounce light is baked; direct light and shadows run at runtime.
+    #[default]
+    Mixed,
+    /// Both direct and bounce light are baked into lightmaps and probes;
+    /// skipped by the runtime light buffer and shadow passes.
+    Baked,
+}
+
 /// Directional light component. Represents an infinitely distant light source
 /// with parallel rays (e.g., sunlight).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
@@ -39,6 +52,8 @@ pub struct DirectionalLight3D {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// How this light participates in lighting bakes and runtime shading.
+    pub(crate) bake_mode: LightBakeMode,
     /// Scale applied to this light in volumetric fog scattering.
     pub(crate) volumetric_intensity: f32,
 }
@@ -57,6 +72,7 @@ impl Default for DirectionalLight3D {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
+            bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
         }
     }
@@ -256,6 +272,18 @@ impl DirectionalLight3D {
         self.layer_mask = layer_mask.value();
         self
     }
+
+    /// How this light participates in lighting bakes and runtime shading.
+    pub fn bake_mode(&self) -> LightBakeMode {
+        self.bake_mode
+    }
+
+    /// This light with the given bake mode.
+    #[must_use]
+    pub fn with_bake_mode(mut self, bake_mode: LightBakeMode) -> Self {
+        self.bake_mode = bake_mode;
+        self
+    }
 }
 
 /// Point light component. Emits light in all directions from a single point.
@@ -282,6 +310,8 @@ pub struct PointLight3D {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// How this light participates in lighting bakes and runtime shading.
+    pub(crate) bake_mode: LightBakeMode,
     /// Scale applied to this light in volumetric fog scattering.
     pub(crate) volumetric_intensity: f32,
 }
@@ -300,6 +330,7 @@ impl Default for PointLight3D {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
+            bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
         }
     }
@@ -515,6 +546,18 @@ impl PointLight3D {
         self.layer_mask = layer_mask.value();
         self
     }
+
+    /// How this light participates in lighting bakes and runtime shading.
+    pub fn bake_mode(&self) -> LightBakeMode {
+        self.bake_mode
+    }
+
+    /// This light with the given bake mode.
+    #[must_use]
+    pub fn with_bake_mode(mut self, bake_mode: LightBakeMode) -> Self {
+        self.bake_mode = bake_mode;
+        self
+    }
 }
 
 /// Spot light component. Emits light in a cone from a single point.
@@ -545,6 +588,8 @@ pub struct SpotLight3D {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// How this light participates in lighting bakes and runtime shading.
+    pub(crate) bake_mode: LightBakeMode,
     /// Scale applied to this light in volumetric fog scattering.
     pub(crate) volumetric_intensity: f32,
 }
@@ -565,6 +610,7 @@ impl Default for SpotLight3D {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
+            bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
         }
     }
@@ -813,6 +859,18 @@ impl SpotLight3D {
     #[must_use]
     pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
         self.layer_mask = layer_mask.value();
+        self
+    }
+
+    /// How this light participates in lighting bakes and runtime shading.
+    pub fn bake_mode(&self) -> LightBakeMode {
+        self.bake_mode
+    }
+
+    /// This light with the given bake mode.
+    #[must_use]
+    pub fn with_bake_mode(mut self, bake_mode: LightBakeMode) -> Self {
+        self.bake_mode = bake_mode;
         self
     }
 }

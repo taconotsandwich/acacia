@@ -70,9 +70,12 @@ Package: `acacia-rendering3d`. Zone: tooling.
 1. A bake is deterministic for a fixed seed: every path draws from its
    own PCG32 stream keyed by seed, probe and sample, and every probe is
    projected alone, so thread count and task order change no bit.
-2. Probes gather indirect light only. Lights are not geometry: analytic
-   lights reach a probe only after a bounce, so the renderer's direct
-   lighting is never counted twice. Emissive surfaces are seen directly.
+2. `Mixed` lights (`BakeScene::lights`) contribute bounce light only, so
+   the renderer's direct lighting is never counted twice. `Baked` lights
+   (`BakeScene::baked_lights`) contribute both direct and bounce light
+   into probes and lightmaps, matching the renderer skipping them;
+   `Realtime` lights are omitted by `gather_lights`. Emissive surfaces
+   are seen directly.
 3. The sky is not baked into irradiance: the bake scene's environment is
    zero, and a separate geometry-only pass stores sky visibility, so the
    renderer lights with the live sky.
@@ -83,7 +86,12 @@ Package: `acacia-rendering3d`. Zone: tooling.
 5. Single-sided back faces are black. A probe that sees too many moves out
    through the nearest back face within half a grid step, or takes the
    light of its neighbours (`MIN_VALIDITY`); two-sided surfaces never
-   count against a probe.
+   count against a probe. `gather_scene` honors `ShadowCastingMode`: `Off`
+   is omitted from occluder geometry while still eligible for lightmaps,
+   `ShadowsOnly` occludes without emitting, bouncing or receiving a
+   lightmap, and `On`/`ShadowsOnly` single-sided materials cull back-face
+   shadow hits while `TwoSided` and double-sided materials occlude from
+   both sides.
 6. Materials bake as Lambertian base colour (the linear light of its
    sRGB, darkened by metalness) and emission only; a renderer whose
    mesh is not imported stops the bake (`MissingMesh`).

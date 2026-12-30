@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, ShadowCastingMode};
 use acacia_ecs::{Active, Entity, World, WorldTransform3D};
 use acacia_light3d::{
-    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
+    DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
 use acacia_material::{LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
@@ -24,13 +24,27 @@ pub(crate) struct VolumeToBake {
     pub rotation: Quat,
 }
 
-/// The meshes of the active mesh renderers and the active lights. The
-/// environment is black.
+/// Analytic lights gathered from a world, split by bake mode: `Realtime`
+/// lights are omitted, `Mixed` lights contribute bounce only, and `Baked`
+/// lights contribute both direct and bounce illumination.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct GatheredLights {
+    pub(crate) mixed: Vec<BakeLight>,
+    pub(crate) baked: Vec<BakeLight>,
+}
+
+/// The meshes of the active shadow-casting mesh renderers and the active
+/// `Mixed`/`Baked` lights. The environment is black.
 pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Result<BakeScene, SceneBakeError> {
     let mut scene = BakeScene::new();
     let store = world.get_resource::<MaterialStore>();
     let mut materials = HashMap::new();
-    for (entity, material) in instances::<MeshRenderer, _>(world, |renderer| renderer.material()) {
+    for (entity, (material, shadow_mode)) in
+        instances::<MeshRenderer, _>(world, |renderer| (renderer.material(), renderer.shadow_casting_mode()))
+    {
+        if shadow_mode == ShadowCastingMode::Off {
+            continue;
+        }
         let Some(filter) = world.get_component::<MeshFilter>(entity) else {
             continue;
         };
@@ -42,14 +56,19 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
             .get()
             .ok_or_else(|| SceneBakeError::MissingMesh { node: name() })?;
         let scene_error = |error| SceneBakeError::Scene { node: name(), error };
-        let id = match materials.get(&material) {
-            Some(&id) => id,
+        let shadows_only = shadow_mode == ShadowCastingMode::ShadowsOnly;
+        let (id, material_two_sided) = match materials.get(&(material, shadows_only)) {
+            Some(&entry) => entry,
             None => {
-                let id = scene
-                    .add_material(bake_material(store.as_deref(), material))
-                    .map_err(scene_error)?;
-                materials.insert(material, id);
-                id
+                let mut baked = bake_material(store.as_deref(), material);
+                if shadows_only {
+                    baked.albedo = Vec3::ZERO;
+                    baked.emission = Vec3::ZERO;
+                }
+                let two_sided = baked.two_sided;
+                let id = scene.add_material(baked).map_err(scene_error)?;
+                materials.insert((material, shadows_only), (id, two_sided));
+                (id, two_sided)
             }
         };
         let positions: Vec<Vec3> = acacia_mesh::engine::positions(&mesh)
@@ -65,11 +84,14 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
         let transform = global(world, entity);
         let transform =
             Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
+        let shadow_two_sided = material_two_sided || shadow_mode == ShadowCastingMode::TwoSided;
         scene
-            .add_mesh(&positions, &indices, transform, id)
+            .add_mesh_with_shadow_sidedness(&positions, &indices, transform, id, shadow_two_sided)
             .map_err(scene_error)?;
     }
-    scene.lights = gather_lights(world);
+    let gathered = gather_lights(world);
+    scene.lights = gathered.mixed;
+    scene.baked_lights = gathered.baked;
     Ok(scene)
 }
 
@@ -104,59 +126,102 @@ pub(crate) fn gather_volumes(
     volumes
 }
 
-/// The active lights, in the renderer's units.
-pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
-    let mut lights = Vec::new();
+fn push_by_mode(lights: &mut GatheredLights, mode: LightBakeMode, light: BakeLight) {
+    match mode {
+        LightBakeMode::Realtime => {}
+        LightBakeMode::Mixed => lights.mixed.push(light),
+        LightBakeMode::Baked => lights.baked.push(light),
+    }
+}
+
+/// The active `Mixed` and `Baked` lights, in the renderer's units.
+pub(crate) fn gather_lights(world: &World) -> GatheredLights {
+    let mut lights = GatheredLights::default();
     for (entity, light) in instances::<DirectionalLight3D, _>(world, Clone::clone) {
-        lights.push(BakeLight::Directional {
-            direction: global(world, entity).rotation() * Vec3::Z,
-            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
-            illuminance: light.intensity(),
-            angular_diameter: light.angular_diameter(),
-        });
+        if light.bake_mode() == LightBakeMode::Realtime {
+            continue;
+        }
+        push_by_mode(
+            &mut lights,
+            light.bake_mode(),
+            BakeLight::Directional {
+                direction: global(world, entity).rotation() * Vec3::Z,
+                color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
+                illuminance: light.intensity(),
+                angular_diameter: light.angular_diameter(),
+            },
+        );
     }
     for (entity, light) in instances::<PointLight3D, _>(world, Clone::clone) {
-        lights.push(BakeLight::Point {
-            position: global(world, entity).position(),
-            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
-            intensity: luminous_intensity(light.intensity(), -1.0),
-            range: light.range(),
-            radius: light.source_radius(),
-        });
+        if light.bake_mode() == LightBakeMode::Realtime {
+            continue;
+        }
+        push_by_mode(
+            &mut lights,
+            light.bake_mode(),
+            BakeLight::Point {
+                position: global(world, entity).position(),
+                color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
+                intensity: luminous_intensity(light.intensity(), -1.0),
+                range: light.range(),
+                radius: light.source_radius(),
+            },
+        );
     }
     for (entity, light) in instances::<SpotLight3D, _>(world, Clone::clone) {
+        if light.bake_mode() == LightBakeMode::Realtime {
+            continue;
+        }
         let transform = global(world, entity);
         let cos_outer = light.outer_angle().cos();
-        lights.push(BakeLight::Spot {
-            position: transform.position(),
-            direction: transform.rotation() * Vec3::Z,
-            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
-            intensity: luminous_intensity(light.intensity(), cos_outer),
-            range: light.range(),
-            cos_inner: light.inner_angle().cos(),
-            cos_outer,
-            radius: light.source_radius(),
-        });
+        push_by_mode(
+            &mut lights,
+            light.bake_mode(),
+            BakeLight::Spot {
+                position: transform.position(),
+                direction: transform.rotation() * Vec3::Z,
+                color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
+                intensity: luminous_intensity(light.intensity(), cos_outer),
+                range: light.range(),
+                cos_inner: light.inner_angle().cos(),
+                cos_outer,
+                radius: light.source_radius(),
+            },
+        );
     }
     for (entity, light) in instances::<RectLight, _>(world, Clone::clone) {
+        if light.bake_mode() == LightBakeMode::Realtime {
+            continue;
+        }
         let transform = global(world, entity);
-        lights.push(BakeLight::Rect {
-            center: transform.position(),
-            half_u: transform.rotation() * Vec3::X * (light.size().x * 0.5),
-            half_v: transform.rotation() * Vec3::Y * (light.size().y * 0.5),
-            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
-            luminance: light.luminance(),
-        });
+        push_by_mode(
+            &mut lights,
+            light.bake_mode(),
+            BakeLight::Rect {
+                center: transform.position(),
+                half_u: transform.rotation() * Vec3::X * (light.size().x * 0.5),
+                half_v: transform.rotation() * Vec3::Y * (light.size().y * 0.5),
+                color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
+                luminance: light.luminance(),
+            },
+        );
     }
     for (entity, light) in instances::<DiscLight, _>(world, Clone::clone) {
+        if light.bake_mode() == LightBakeMode::Realtime {
+            continue;
+        }
         let transform = global(world, entity);
-        lights.push(BakeLight::Disc {
-            center: transform.position(),
-            normal: transform.rotation() * Vec3::Z,
-            radius: light.radius(),
-            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
-            luminance: light.luminance(),
-        });
+        push_by_mode(
+            &mut lights,
+            light.bake_mode(),
+            BakeLight::Disc {
+                center: transform.position(),
+                normal: transform.rotation() * Vec3::Z,
+                radius: light.radius(),
+                color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
+                luminance: light.luminance(),
+            },
+        );
     }
     lights
 }

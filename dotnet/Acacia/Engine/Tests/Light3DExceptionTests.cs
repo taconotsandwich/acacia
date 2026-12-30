@@ -230,6 +230,68 @@ public sealed class Light3DExceptionTests
         });
     }
 
+    [Fact]
+    public void LightBakeModeValuesAndReadOnlyPropertiesMatchContract()
+    {
+        Assert.Equal(
+            new[] { LightBakeMode.Realtime, LightBakeMode.Mixed, LightBakeMode.Baked },
+            Enum.GetValues<LightBakeMode>()
+        );
+        Assert.Equal((byte)0, (byte)LightBakeMode.Realtime);
+        Assert.Equal((byte)1, (byte)LightBakeMode.Mixed);
+        Assert.Equal((byte)2, (byte)LightBakeMode.Baked);
+
+        foreach (
+            var lightType in new[]
+            {
+                typeof(DirectionalLight3D),
+                typeof(PointLight3D),
+                typeof(SpotLight3D),
+                typeof(RectLight),
+                typeof(DiscLight),
+            }
+        )
+        {
+            var prop = lightType.GetProperty(nameof(DirectionalLight3D.BakeMode));
+            Assert.NotNull(prop);
+            Assert.Equal(typeof(LightBakeMode), prop.PropertyType);
+            Assert.True(prop.CanRead);
+            Assert.False(prop.CanWrite);
+            Assert.Null(prop.SetMethod);
+        }
+
+        WithComponent<DirectionalLight3D>(light =>
+        {
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+            light.Intensity = 4f;
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+        });
+        WithComponent<PointLight3D>(light =>
+        {
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+            light.Intensity = 120f;
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+        });
+        WithComponent<SpotLight3D>(light =>
+        {
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+            light.Intensity = 90f;
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+        });
+        WithComponent<RectLight>(light =>
+        {
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+            light.Intensity = 60f;
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+        });
+        WithComponent<DiscLight>(light =>
+        {
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+            light.Intensity = 50f;
+            Assert.Equal(LightBakeMode.Mixed, light.BakeMode);
+        });
+    }
+
     private static void Refuses(Light3DError error, Action write) =>
         Assert.Equal(error, Assert.Throws<Light3DException>(write).Error);
 
