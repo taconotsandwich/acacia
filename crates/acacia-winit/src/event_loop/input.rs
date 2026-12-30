@@ -242,20 +242,14 @@ impl WinitInputQueue {
         self.text_events.push(event);
     }
 
-    #[cfg(any(
-        test,
-        target_arch = "wasm32",
-        target_os = "windows",
-        target_os = "android",
-        target_os = "ios"
-    ))]
+    #[cfg(any(test, target_arch = "wasm32", target_os = "windows", target_os = "ios"))]
     pub(super) fn ensure_device(&mut self, description: InputDeviceDescription) {
         if !self.extra_devices.iter().any(|device| device.id == description.id) {
             self.extra_devices.push(description);
         }
     }
 
-    #[cfg(any(test, target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(super) fn remove_device(&mut self, id: InputDeviceId) {
         self.extra_devices.retain(|device| device.id != id);
     }

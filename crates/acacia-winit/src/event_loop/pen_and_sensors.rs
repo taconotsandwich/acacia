@@ -4,7 +4,7 @@
 //! All conversion and state-machine logic lives here without platform-gated
 //! dependencies so host unit tests exercise every platform's decoding rules.
 
-#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[cfg(any(target_os = "ios", test))]
 use std::f32::consts::FRAC_PI_2;
 
 use acacia_input_core::control_path::InputDeviceId;
@@ -17,6 +17,8 @@ use acacia_input_core::control_path::InputDeviceId;
 ))]
 use acacia_input_core::provider::ControlInfo;
 use acacia_input_core::provider::{InputDeviceDescription, QueuedInputEvent};
+#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "ios", test))]
+use acacia_input_core::types::InputValue;
 use acacia_input_core::types::MotionSensorPermission;
 #[cfg(any(
     target_arch = "wasm32",
@@ -25,17 +27,11 @@ use acacia_input_core::types::MotionSensorPermission;
     target_os = "ios",
     test
 ))]
-use acacia_input_core::types::{InputControlBindingKind, InputValue, InputValueKind};
+use acacia_input_core::types::{InputControlBindingKind, InputValueKind};
 
 /// Device identities owned by [`super::input::WinitInputProvider`].
 /// `0` is Keyboard and `1` is Mouse; `100+` belong to gamepads.
-#[cfg(any(
-    target_arch = "wasm32",
-    target_os = "windows",
-    target_os = "android",
-    target_os = "ios",
-    test
-))]
+#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "ios", test))]
 pub(super) const PEN_DEVICE_ID: InputDeviceId = InputDeviceId(2);
 pub(super) const GYROSCOPE_DEVICE_ID: InputDeviceId = InputDeviceId(3);
 pub(super) const ACCELEROMETER_DEVICE_ID: InputDeviceId = InputDeviceId(4);
@@ -53,13 +49,7 @@ pub(super) trait MotionSensorBackend: Send {
     fn poll(&mut self, events: &mut Vec<QueuedInputEvent>, devices: &mut Vec<InputDeviceDescription>);
 }
 
-#[cfg(any(
-    target_arch = "wasm32",
-    target_os = "windows",
-    target_os = "android",
-    target_os = "ios",
-    test
-))]
+#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "ios", test))]
 pub(super) fn pen_device_description() -> InputDeviceDescription {
     InputDeviceDescription {
         id: PEN_DEVICE_ID,
@@ -126,13 +116,7 @@ pub(super) fn attitude_sensor_device_description() -> InputDeviceDescription {
 }
 
 /// One decoded pen reading in engine units.
-#[cfg(any(
-    target_arch = "wasm32",
-    target_os = "windows",
-    target_os = "android",
-    target_os = "ios",
-    test
-))]
+#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "ios", test))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct PenSample {
     pub(super) position: [f32; 2],
@@ -146,13 +130,7 @@ pub(super) struct PenSample {
     pub(super) hover: bool,
 }
 
-#[cfg(any(
-    target_arch = "wasm32",
-    target_os = "windows",
-    target_os = "android",
-    target_os = "ios",
-    test
-))]
+#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "ios", test))]
 impl PenSample {
     /// Emits all pen controls for `self` onto `emit` using `PEN_DEVICE_ID`.
     pub(super) fn emit(self, mut emit: impl FnMut(QueuedInputEvent)) {
@@ -294,7 +272,7 @@ pub(super) fn pen_sample_from_windows_pen(
 }
 
 /// Decodes an Android `MotionEvent` stylus or eraser sample.
-#[cfg(any(target_os = "android", test))]
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(super) fn pen_sample_from_android_motion(
     position: [f32; 2],
@@ -362,7 +340,7 @@ pub(super) fn pen_sample_from_ios_pencil(
 /// Converts Android `AXIS_TILT` (0 perpendicular to `pi/2` flat) and
 /// `AXIS_ORIENTATION` (0 up, `+pi/2` right, `pi` down) to normalized tilt
 /// in `[-1, 1]`.
-#[cfg(any(target_os = "android", test))]
+#[cfg(test)]
 pub(super) fn tilt_from_spherical(tilt_rad: f32, orientation_rad: f32) -> [f32; 2] {
     let tilt = f64::from(sanitize_finite(tilt_rad).clamp(0.0, FRAC_PI_2));
     let orientation = f64::from(sanitize_finite(orientation_rad));
@@ -382,7 +360,7 @@ pub(super) fn tilt_from_altitude_azimuth(altitude_rad: f32, azimuth_rad: f32) ->
     normalized_plane_tilt(cos_a * cos_az, cos_a * sin_az, sin_a)
 }
 
-#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[cfg(any(target_os = "ios", test))]
 fn normalized_plane_tilt(x: f64, y: f64, z: f64) -> [f32; 2] {
     let z = z.max(0.0);
     let axis = |component: f64| {
@@ -489,13 +467,7 @@ pub(super) fn sanitize_finite(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
 
-#[cfg(any(
-    target_arch = "wasm32",
-    target_os = "windows",
-    target_os = "android",
-    target_os = "ios",
-    test
-))]
+#[cfg(any(target_arch = "wasm32", target_os = "windows", target_os = "ios", test))]
 pub(super) fn sanitize_vec2(value: [f32; 2]) -> [f32; 2] {
     [sanitize_finite(value[0]), sanitize_finite(value[1])]
 }
@@ -509,13 +481,7 @@ pub(super) fn sanitize_vec3(value: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-#[cfg(any(
-    target_arch = "wasm32",
-    target_os = "windows",
-    target_os = "android",
-    target_os = "ios",
-    test
-))]
+#[cfg(any(target_arch = "wasm32", target_os = "ios", test))]
 fn normalize_pressure(pressure: f32) -> f32 {
     sanitize_finite(pressure).clamp(0.0, 1.0)
 }
@@ -573,6 +539,7 @@ impl WebSensorStateMachine {
         self.permission
     }
 
+    #[cfg(test)]
     pub(super) fn listeners_attached(&self) -> bool {
         self.listeners_attached
     }

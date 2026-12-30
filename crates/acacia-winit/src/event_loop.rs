@@ -23,6 +23,7 @@ mod monitors;
 #[cfg(target_os = "macos")]
 mod open_files;
 mod pen_and_sensors;
+mod platform_devices;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
@@ -105,6 +106,10 @@ enum AcaciaEvent {
     /// winit does not report.
     #[cfg(target_arch = "wasm32")]
     WebPointer(WindowEventKind),
+    /// Motion sensor opt-in state forwarded from `WinitInputProvider` to the
+    /// browser main thread.
+    #[cfg(target_arch = "wasm32")]
+    WebMotionSensorsEnabled(bool),
     /// The desktop's settings portal stated its double-click interval, in
     /// seconds; None when it states none.
     #[cfg(target_os = "linux")]
@@ -275,6 +280,12 @@ struct AcaciaApp {
     pending_primary_surface: Option<Surface>,
     #[cfg(target_arch = "wasm32")]
     web_input_bridge: Option<WebInputBridge>,
+    #[cfg(target_arch = "wasm32")]
+    web_motion_sensors: Option<platform_devices::web_sensors::WebMotionSensors>,
+    #[cfg(target_os = "windows")]
+    windows_pen_hooks: BTreeMap<AcaciaWindowId, platform_devices::windows_pen::WindowsPenHook>,
+    #[cfg(target_os = "ios")]
+    ios_pen_hooks: BTreeMap<AcaciaWindowId, platform_devices::ios_pen::IosPenHook>,
     #[cfg(target_arch = "wasm32")]
     web_frame_pump: Option<WebFramePump>,
     /// Armed once per `requestAnimationFrame` tick by [`WebFramePump`] and

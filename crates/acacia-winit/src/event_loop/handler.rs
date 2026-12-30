@@ -95,6 +95,7 @@ impl AcaciaApp {
                     self.input_queue.clone(),
                     window.clone(),
                     self.event_proxy.clone(),
+                    self.web_motion_sensors.clone(),
                 ));
             }
             self.web_frame_pump = Some(WebFramePump::start(
@@ -597,6 +598,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             AcaciaEvent::WebPointer(event) => {
                 self.push_window_event(PRIMARY_WINDOW_ID, event);
                 self.request_web_redraw();
+            }
+            #[cfg(target_arch = "wasm32")]
+            AcaciaEvent::WebMotionSensorsEnabled(enabled) => {
+                if let Some(sensors) = &self.web_motion_sensors {
+                    sensors.set_enabled(enabled);
+                }
             }
             #[cfg(feature = "accessibility")]
             AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),
