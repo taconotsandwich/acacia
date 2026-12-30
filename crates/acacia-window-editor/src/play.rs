@@ -1,6 +1,7 @@
 //! The window package's part in every play session: the cursor and the text
 //! input the game asks its window for, which the Game View holds for it.
 
+use acacia_ecs::World;
 use acacia_editor_play::{PlayCursor, PlayError, PlayInput, PlayTextInput};
 
 use acacia_editor_runtime::session::PlaySession;
@@ -35,8 +36,8 @@ impl PlaySessionExtension for Window {
         Some(text_input::requested(session.world()))
     }
 
-    fn before_script_reload(&self, session: &mut PlaySession) {
-        acacia_window::engine::reset_player_cursor(session.world_mut());
+    fn before_script_reload(&self, world: &mut World) {
+        acacia_window::engine::reset_player_cursor(world);
     }
 }
 

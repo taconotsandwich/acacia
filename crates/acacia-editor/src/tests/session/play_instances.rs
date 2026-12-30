@@ -33,6 +33,8 @@ mod inspection;
 mod launch_values;
 #[path = "play_instances/plans.rs"]
 mod plans;
+#[path = "play_instances/reload.rs"]
+mod reload;
 #[path = "play_instances/role_content.rs"]
 mod role_content;
 #[path = "play_instances/server.rs"]

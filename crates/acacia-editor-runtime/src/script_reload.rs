@@ -16,16 +16,20 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
     let entities = identified_entities(&session.app.world, &session.entities);
     let script_count = count_managed_scripts(&session.app.world);
 
-    // The reloaded scripts start over and ask for their cursor again, so
-    // what the old ones asked of the game's window does not outlive them.
-    super::session_extension::before_script_reload(session);
+    // The runtime runs `before_script_reload` once the old scripts have exited
+    // and before the rebuilt ones attach, so a refused reload keeps the live
+    // game's cursor while a reload that proceeds resets it before startup.
     // The runtime records each script it detaches for the attach that follows.
     // A record made here would outlive a refused reload, and the attach pass
     // fails on a record of a script that is live.
-    let report = match session.app.reload_managed() {
+    let had_managed_runtime = acacia_runtime::managed_play_is_loaded(&session.app.world);
+    let report = match session
+        .app
+        .reload_managed(&mut super::session_extension::before_script_reload)
+    {
         Ok(report) => report,
         Err(error) => {
-            if !acacia_runtime::managed_play_is_loaded(&session.app.world) {
+            if had_managed_runtime && !acacia_runtime::managed_play_is_loaded(&session.app.world) {
                 session.scripting = None;
             }
             return Err(PlayError::backend(format!("script reload failed: {error}")));

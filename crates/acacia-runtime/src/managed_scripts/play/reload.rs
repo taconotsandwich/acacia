@@ -50,8 +50,21 @@ impl ManagedReloadIntent {
 }
 
 pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadReport, super::ManagedPlayError> {
+    reload_managed_play_with(app, |_| {})
+}
+
+/// Reloads the live managed scripts of `app`, invoking `before_reattach` once
+/// the old generation has exited and before the rebuilt scripts load and run
+/// their startup callbacks. A reload refused before the old generation exits
+/// leaves play as it was and never calls `before_reattach`.
+pub fn reload_managed_play_with(
+    app: &mut App,
+    before_reattach: impl FnOnce(&mut acacia_ecs::World),
+) -> Result<ManagedPlayScriptReloadReport, super::ManagedPlayError> {
     use acacia_script_cs::hosting::reload::ReloadCallbacks;
     use acacia_script_cs::hosting::runtime::ScriptingError;
+
+    let mut before_reattach = Some(before_reattach);
 
     let world = &mut app.world;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
@@ -147,6 +160,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             }
             evict_pending_project_settings_tables(world);
             invoke_managed_play_exit(world)?;
+            if let Some(before_reattach) = before_reattach.take() {
+                before_reattach(world);
+            }
 
             let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| (callbacks.complete_reload)())
                 .ok_or(ManagedPlayReloadError::CompleteWorldContextUnavailable)?;

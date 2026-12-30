@@ -195,9 +195,11 @@ fn a_reload_that_finds_half_a_build_leaves_the_old_code_running() {
     for half_built in [&dll[..], &dll[..dll.len() / 2]] {
         game.scripts.write(GAME_DLL, half_built);
         let updates = game.fields(game.nodes[0], EDITED)["Updates"].clone();
+        let mut reset_called = false;
 
-        let error = crate::reload_managed_play(&mut game.app).expect_err("half a build");
+        let error = crate::reload_managed_play_with(&mut game.app, |_| reset_called = true).expect_err("half a build");
 
+        assert!(!reset_called, "a refused reload must not reset session state");
         assert!(
             matches!(
                 error,
@@ -219,7 +221,12 @@ fn a_reload_that_finds_half_a_build_leaves_the_old_code_running() {
 
     game.scripts.write(GAME_DLL, &dll);
     game.scripts.write(GAME_SYMBOLS, &symbols);
-    game.reload();
+    let mut reset_called = false;
+    crate::reload_managed_play_with(&mut game.app, |_| reset_called = true).expect("the scripts reload");
+    assert!(
+        reset_called,
+        "a reload that commits resets session state before startup"
+    );
     assert_eq!(ran(&game), "script with library; edited script with library; ");
 }
 

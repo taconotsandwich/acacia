@@ -79,13 +79,9 @@ impl PlayLoop {
                     self.published_values.clear();
                 }
                 // The editor starts a session from no camera, the free cursor
-                // and no text input. A reload may start the game over, so the
-                // editor starts over from them there too, and hears the game's
-                // again.
-                if matches!(
-                    request,
-                    Request::Enter { .. } | Request::Exit | Request::ReloadScripts { .. }
-                ) {
+                // and no text input. A reload starts over from them only once
+                // it succeeds; a refused reload leaves the live game as it is.
+                if matches!(request, Request::Enter { .. } | Request::Exit) {
                     self.camera_status = None;
                     self.cursor = PlayCursor::default();
                     self.text_input = PlayTextInput::default();
@@ -101,6 +97,11 @@ impl PlayLoop {
                     };
                 }
                 let mut response = protocol::handle(request, backend, self.role, self.frames.as_mut());
+                if matches!(response, Response::ReloadScripts(Ok(_))) {
+                    self.camera_status = None;
+                    self.cursor = PlayCursor::default();
+                    self.text_input = PlayTextInput::default();
+                }
                 if let Response::Step(Ok(result)) | Response::Entered { result: Ok(result), .. } = &mut response {
                     self.frame = result.frame;
                     result.logs.splice(0..0, self.logs.drain(..));

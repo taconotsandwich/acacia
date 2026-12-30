@@ -383,6 +383,51 @@ fn a_poll_after_a_script_reload_reports_the_camera_the_cursor_and_the_text_input
     served.finish();
 }
 
+/// A refused reload leaves the running game as it is, so the loop keeps what
+/// the editor already holds of its camera, cursor and text input.
+#[test]
+fn a_poll_after_a_refused_script_reload_keeps_the_camera_the_cursor_and_the_text_input() {
+    let locked = PlayCursor {
+        visible: false,
+        lock: CursorLockMode::Locked,
+        ..PlayCursor::FREE
+    };
+    let typing = PlayTextInput {
+        enabled: true,
+        candidate_area: None,
+    };
+    let mut served = Served::start(TickingBackend {
+        camera: Some("Camera2D".to_owned()),
+        cursor: locked,
+        text_input: typing,
+        reload: None,
+        ..TickingBackend::default()
+    });
+    served.enter();
+    served.poll();
+    let settled = served.poll();
+    assert_eq!(
+        (settled.camera_status, settled.cursor, settled.text_input),
+        (None, None, None),
+        "nothing changed since the first poll"
+    );
+
+    match served.call(Request::ReloadScripts {
+        project_root: "/projects/demo".into(),
+    }) {
+        Response::ReloadScripts(Err(_)) => {}
+        other => panic!("expected the reload refused, got {other:?}"),
+    }
+
+    let after = served.poll();
+    assert_eq!(
+        (after.camera_status, after.cursor, after.text_input),
+        (None, None, None),
+        "a refused reload did not reset what the editor already holds"
+    );
+    served.finish();
+}
+
 /// The editor frees the game's cursor itself, so the loop reports the cursor
 /// the game asks for after that even when it is the one it held before.
 #[test]

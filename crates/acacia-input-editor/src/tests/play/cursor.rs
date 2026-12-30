@@ -48,8 +48,63 @@ fn a_script_reload_drops_the_shape_a_script_asked_for() {
     let mut backend = input_backend();
     assert_eq!(ask(&mut backend, CursorIcon::Crosshair), CursorIcon::Crosshair);
 
-    INPUT.before_script_reload(backend.play_session_mut().unwrap());
+    INPUT.before_script_reload(backend.play_session_mut().unwrap().world_mut());
     assert_eq!(resolved(&mut backend), CursorIcon::Default);
+    backend.exit().unwrap();
+}
+
+/// A refused reload leaves the running scripts' cursor shape and picture alone.
+#[test]
+fn a_refused_script_reload_keeps_the_shape_a_script_asked_for() {
+    let mut backend = input_backend();
+    backend.play_session_mut().unwrap().mark_scripts_running_for_tests();
+    assert_eq!(ask(&mut backend, CursorIcon::Crosshair), CursorIcon::Crosshair);
+    #[cfg(feature = "host")]
+    {
+        let picture = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Asset(
+            acacia_core::AssetId::from_stable_name("assets/cursor.png"),
+        ));
+        let world = backend.play_session_mut().unwrap().world_mut();
+        let mut cursor = CursorState::new();
+        cursor.set_custom(GAME_WINDOW, picture, 0.0, 0.0, acacia_input::cursor::CursorMode::Auto);
+        world.insert_resource(cursor);
+    }
+
+    backend
+        .play_session_mut()
+        .unwrap()
+        .set_managed_reload_for_tests(|_, _| Err("the rebuilt scripts cannot be loaded".to_owned()));
+    assert!(backend.reload_scripts(std::path::Path::new(".")).is_err());
+
+    assert_eq!(
+        resolved(&mut backend),
+        CursorIcon::Crosshair,
+        "a refused reload keeps the cursor shape the live scripts asked for"
+    );
+    #[cfg(feature = "host")]
+    assert!(
+        backend
+            .play_session()
+            .unwrap()
+            .world()
+            .resource::<CursorState>()
+            .is_picture_pending(),
+        "a refused reload keeps the custom cursor picture the live scripts asked for"
+    );
+
+    INPUT.before_script_reload(backend.play_session_mut().unwrap().world_mut());
+
+    assert_eq!(resolved(&mut backend), CursorIcon::Default);
+    #[cfg(feature = "host")]
+    assert!(
+        !backend
+            .play_session()
+            .unwrap()
+            .world()
+            .resource::<CursorState>()
+            .is_picture_pending(),
+        "a reload that commits drops the custom cursor picture"
+    );
     backend.exit().unwrap();
 }
 
