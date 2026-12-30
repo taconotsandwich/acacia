@@ -51,13 +51,13 @@ gpu-phase-gate:
 gpu-stress:
     cargo test -p acacia-gpu --test integration --locked -- gpu_stress::
 
-# wgpu timestamp readback and cleanup
+# wgpu shared instance, timestamp readback and cleanup
 [private, group("gpu")]
 [metadata("id=gpu.wgpu-timestamps", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-wgpu-timestamps:
-    cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
+    cargo test --locked -p acacia-rhi-wgpu --lib -- factory::tests:: timestamps::tests::
 
 # video surface presentation readback
 [private, group("gpu"), group("gpu-readback")]

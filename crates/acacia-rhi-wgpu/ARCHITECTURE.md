@@ -137,7 +137,7 @@ Package: none. Zone: runtime.
   `gpu-software.ordered-compute-readback` run
   `ordered_compute_copy_readback_matches_independent_oracle_and_negative_control`
   by exact name; `gpu.wgpu-timestamps` and `gpu-software.wgpu-timestamps`
-  run `timestamps::tests::`.
+  run `factory::tests::` and `timestamps::tests::`.
 
 ## Entry points
 
