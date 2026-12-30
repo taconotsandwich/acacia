@@ -2539,6 +2539,7 @@ files = [
   "Inspection/InspectorValues.cs",
   "EditorBuildProcessorEntry.cs",
   "ManagedBuildProcessors.cs",
+  "NativeEditorHostWire.Build.cs",
   "PlayerBuildJson.cs",
   "ManagedEditorEventHost.cs",
   "Packages/EnginePackageInfo.cs",

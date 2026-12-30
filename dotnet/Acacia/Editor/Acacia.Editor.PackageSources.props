@@ -102,6 +102,7 @@
     <Compile Include="Inspection/InspectorValues.cs" />
     <Compile Include="EditorBuildProcessorEntry.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
+    <Compile Include="NativeEditorHostWire.Build.cs" />
     <Compile Include="PlayerBuildJson.cs" />
     <Compile Include="ManagedEditorEventHost.cs" />
     <Compile Include="Packages/EnginePackageInfo.cs" />

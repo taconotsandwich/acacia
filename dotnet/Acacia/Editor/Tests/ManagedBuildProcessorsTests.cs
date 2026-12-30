@@ -151,27 +151,22 @@ public sealed class ManagedBuildProcessorsTests
     }
 
     [Fact]
-    public void BuildPipeline_And_PostprocessBuild_DecodeTheSameReportJsonIdentically()
+    public void WireCodec_And_PostprocessBuild_DecodeTheSameReportJsonIdentically()
     {
         var processors = Processors();
         Assert.Empty(processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}}}"""));
         var processorReport = Assert.IsType<BuildReport>(StampProcessor.LastReport);
 
-        var transport = new FixedResponseTransport(
-            $$"""{"value":{{DetailedReportJson}},"error":null,"message":"","refreshHints":[]}"""
+        var wireReport = NativeEditorHostWire.BuildReportValue(
+            JsonSerializer.Deserialize<EditorHostWireValue>(DetailedReportJson)!
         );
-        BuildReport pipelineReport;
-        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport, () => { }))))
-        {
-            pipelineReport = BuildPipeline.Build(new BuildProfileId("ios-sim-release-server"));
-        }
 
         BuildReport? eventReport = null;
         var events = new ManagedEditorEventHost();
         events.Subscribe(EditorEventKind.BuildFinished, (Action<BuildReport>)(report => eventReport = report));
         events.Raise($$"""{"kind":"buildFinished","report":{{DetailedReportJson}}}""");
 
-        foreach (var report in new[] { processorReport, pipelineReport, Assert.IsType<BuildReport>(eventReport) })
+        foreach (var report in new[] { processorReport, wireReport, Assert.IsType<BuildReport>(eventReport) })
         {
             Assert.Equal(new BuildProfileId("ios-sim-release-server"), report.Profile);
             Assert.Equal(BuildResultKind.Succeeded, report.Result);
@@ -314,11 +309,6 @@ public sealed class ManagedBuildProcessorsTests
             if (report.Result == BuildResultKind.Failed)
                 throw new InvalidOperationException("the build failed");
         }
-    }
-
-    private sealed class FixedResponseTransport(string response) : IEditorHostTransport
-    {
-        public string Dispatch(string requestJson) => response;
     }
 
     internal sealed class ArchiveProcessor : BuildProcessor
