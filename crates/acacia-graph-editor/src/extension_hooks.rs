@@ -12,8 +12,8 @@ use acacia_editor_host::managed_editor::{self, ExtensionInvocations, ExtensionPr
 use acacia_graph::{
     ConnectionDecision, GraphActionOutcome, GraphChoice, GraphContextAction, GraphContextTarget, GraphDiagnostic,
     GraphDocument, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision, GraphLiveSnapshot,
-    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest, GraphSchema,
-    GraphSubgraphDescriptor, NodeKindDescriptor,
+    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewRequest, GraphSchema, GraphSubgraphDescriptor,
+    NodeKindDescriptor,
 };
 use acacia_inspection::InspectionSnapshot;
 use serde::Deserialize;
@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::live::DynamicGraphLiveAdapter;
-use crate::preview::{DetailedGraphNodePreviewProvider, PreviewEvaluation};
+use crate::preview::PreviewEvaluation;
 use crate::session::GraphEditing;
 use crate::session::schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 
@@ -177,7 +177,19 @@ fn install_graph_extensions(
         }
     }
 
-    let compiled_domains = compiled_domains_for_session(session);
+    let has_graph_declarations =
+        !raw_schemas.is_empty() || !raw_live_adapters.is_empty() || !raw_node_previews.is_empty();
+    let compiled_domains = if has_graph_declarations {
+        match compiled_domains_for_session(session) {
+            Ok(domains) => Some(domains),
+            Err(error) => {
+                failures.push(error);
+                None
+            }
+        }
+    } else {
+        Some(BTreeSet::new())
+    };
     let mut schemas = Vec::new();
     let mut accepted_domains = BTreeSet::new();
     let mut refused_schema_domains = BTreeSet::new();
@@ -188,6 +200,10 @@ fn install_graph_extensions(
             refused_schema_domains.insert(domain);
             continue;
         }
+        let Some(compiled_domains) = compiled_domains.as_ref() else {
+            refused_schema_domains.insert(domain);
+            continue;
+        };
         if !compiled_domains.contains(&domain) {
             failures.push(format!(
                 "The graph schema of '{domain}' cannot be installed: no graph compiler is registered for this domain."
@@ -204,6 +220,9 @@ fn install_graph_extensions(
         if refused_schema_domains.contains(&descriptor.domain) {
             continue;
         }
+        let Some(compiled_domains) = compiled_domains.as_ref() else {
+            continue;
+        };
         if !compiled_domains.contains(&descriptor.domain) {
             failures.push(format!(
                 "The graph live adapter of '{}' cannot be installed: no graph compiler is registered for this domain.",
@@ -223,6 +242,9 @@ fn install_graph_extensions(
         if refused_schema_domains.contains(&descriptor.domain) {
             continue;
         }
+        let Some(compiled_domains) = compiled_domains.as_ref() else {
+            continue;
+        };
         if !compiled_domains.contains(&descriptor.domain) {
             failures.push(format!(
                 "The graph node preview provider of '{}' cannot be installed: \
@@ -258,22 +280,28 @@ fn install_graph_extensions(
     }
     graphs.clear_node_preview_providers();
     for provider in node_previews {
-        graphs.register_detailed_node_preview_provider(provider);
+        graphs.register_plugin_node_preview_provider(provider);
     }
     failures
 }
 
-fn compiled_domains_for_session(session: &EditorSession) -> BTreeSet<String> {
+fn compiled_domains_for_session(session: &EditorSession) -> Result<BTreeSet<String>, String> {
     let project_path = session.project_path();
     if project_path.is_empty() {
-        return acacia_import::compiled_graph_domains(|_| true);
+        return Ok(acacia_import::compiled_graph_domains(|_| true));
     }
-    let Ok(enabled) = acacia_editor_host::project_packages::enabled_packages_for_project(Path::new(project_path))
-    else {
-        return acacia_import::compiled_graph_domains(|_| false);
-    };
+    let enabled = acacia_editor_host::project_packages::enabled_packages_for_project(Path::new(project_path)).map_err(
+        |error| {
+            format!(
+                "Graph extensions cannot be installed because the project packages in '{project_path}' \
+                 could not be read: {error}"
+            )
+        },
+    )?;
     let enabled: BTreeSet<&str> = enabled.iter().map(String::as_str).collect();
-    acacia_import::compiled_graph_domains(|package| enabled.contains(package))
+    Ok(acacia_import::compiled_graph_domains(|package| {
+        enabled.contains(package)
+    }))
 }
 
 #[derive(Deserialize)]
@@ -389,23 +417,17 @@ struct WireNodePreviewAnswer {
     detail: Option<String>,
 }
 
-struct PluginNodePreviewProvider {
+pub(crate) struct PluginNodePreviewProvider {
     domain: String,
     backend: PluginBackend,
 }
 
-impl GraphNodePreviewProvider for PluginNodePreviewProvider {
-    fn graph_domain(&self) -> &str {
+impl PluginNodePreviewProvider {
+    pub(crate) fn graph_domain(&self) -> &str {
         &self.domain
     }
 
-    fn preview(&self, request: &GraphNodePreviewRequest) -> GraphNodePreviewAnswer {
-        self.preview_with_detail(request).answer
-    }
-}
-
-impl DetailedGraphNodePreviewProvider for PluginNodePreviewProvider {
-    fn preview_with_detail(&self, request: &GraphNodePreviewRequest) -> PreviewEvaluation {
+    pub(crate) fn preview_with_detail(&self, request: &GraphNodePreviewRequest) -> PreviewEvaluation {
         let reply = self.backend.call(
             "graphNodePreview",
             json!({

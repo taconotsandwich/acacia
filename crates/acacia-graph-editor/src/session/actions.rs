@@ -10,7 +10,7 @@ use acacia_graph::{
     NodeKindDescriptor,
 };
 
-use crate::preview::DetailedGraphNodePreviewProvider;
+use crate::extension_hooks::PluginNodePreviewProvider;
 
 use super::*;
 
@@ -59,9 +59,9 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))
     }
 
-    /// Lookup the registered node preview provider for `graph_domain`, if any.
-    pub fn node_preview_provider(&self, graph_domain: &str) -> Option<Arc<dyn GraphNodePreviewProvider>> {
-        self.graph().previews.provider_for_domain(graph_domain)
+    /// Whether a node preview provider is registered for `graph_domain`.
+    pub fn has_node_preview_provider(&self, graph_domain: &str) -> bool {
+        self.graph().previews.has_provider(graph_domain)
     }
 }
 
@@ -183,27 +183,18 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
     /// Register a dynamic [`GraphNodePreviewProvider`] for its graph domain.
     /// Cleared whenever the editor resets its project.
-    pub fn register_node_preview_provider(
-        &mut self,
-        provider: Arc<dyn GraphNodePreviewProvider>,
-    ) -> Option<Arc<dyn GraphNodePreviewProvider>> {
+    pub fn register_node_preview_provider(&mut self, provider: Arc<dyn GraphNodePreviewProvider>) -> bool {
         self.clear_failing_previews_for_domain(provider.graph_domain());
         self.graph_mut().previews.register(provider)
     }
 
-    pub(crate) fn register_detailed_node_preview_provider<P>(
-        &mut self,
-        provider: Arc<P>,
-    ) -> Option<Arc<dyn GraphNodePreviewProvider>>
-    where
-        P: DetailedGraphNodePreviewProvider + 'static,
-    {
+    pub(crate) fn register_plugin_node_preview_provider(&mut self, provider: Arc<PluginNodePreviewProvider>) -> bool {
         self.clear_failing_previews_for_domain(provider.graph_domain());
-        self.graph_mut().previews.register_detailed(provider)
+        self.graph_mut().previews.register_plugin(provider)
     }
 
     /// Remove the registered [`GraphNodePreviewProvider`] for `graph_domain`.
-    pub fn remove_node_preview_provider(&mut self, graph_domain: &str) -> Option<Arc<dyn GraphNodePreviewProvider>> {
+    pub fn remove_node_preview_provider(&mut self, graph_domain: &str) -> bool {
         self.clear_failing_previews_for_domain(graph_domain);
         self.graph_mut().previews.remove(graph_domain)
     }

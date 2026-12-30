@@ -863,7 +863,7 @@ public sealed class ValidCompiledSchemaProvider : GraphSchemaProvider
         "live adapter for uncompilable domain must not be installed"
     );
     assert!(
-        session.graphs().node_preview_provider("acme.uncompilable").is_none(),
+        !session.graphs().has_node_preview_provider("acme.uncompilable"),
         "preview provider for uncompilable domain must not be installed"
     );
     let console: Vec<String> = session

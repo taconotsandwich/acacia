@@ -370,3 +370,114 @@ fn in_process_failed_preview_logs_once_per_failure_transition_and_resets_on_prov
     assert!(third.is_success(), "{third:?}");
     assert_eq!(count_errors(&session), 2);
 }
+
+#[test]
+fn install_graph_extensions_reports_unreadable_project_packages_once_without_compiler_refusal() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("broken-project");
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+
+    let manifest_path = project_dir.join("broken-project.acaprj");
+    assert!(
+        manifest_path.exists(),
+        "expected manifest at {}",
+        manifest_path.display()
+    );
+    std::fs::write(&manifest_path, "not valid toml = [").unwrap();
+
+    let source = r#"
+using Acacia.Editor.Graphs;
+using Acacia.Engine;
+
+[GraphSchema("test.editor.authored")]
+public sealed class UnreadableProjectSchemaProvider : GraphSchemaProvider
+{
+    public override GraphSchema Schema() =>
+        new()
+        {
+            Domain = "test.editor.authored",
+            Version = 0,
+            Templates =
+            [
+                new GraphTemplate
+                {
+                    Reference = "test.editor.authored.template.broken",
+                    DisplayName = "Broken Project Blank",
+                    Document = new GraphDocument(GraphId.New(), "test.editor.authored", 0),
+                },
+            ],
+        };
+}
+
+[GraphLiveAdapter("test.editor.authored")]
+public sealed class UnreadableProjectLiveAdapter : GraphLiveAdapter
+{
+    public override string GraphDomain => "test.editor.authored";
+    public override string InspectionDomain => "test.editor.authored.live";
+    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot) => new();
+}
+
+[GraphNodePreviewProvider("test.editor.authored")]
+public sealed class UnreadableProjectPreviewProvider : GraphNodePreviewProvider
+{
+    public override string GraphDomain => "test.editor.authored";
+    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+        new() { Node = request.Node, Payload = new GraphNodePreviewPayload.Pending() };
+}
+"#;
+    let assembly = build_fixture_assembly(&managed_editor_dir(), temp.path(), &[("BrokenProject.cs", source)]);
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = std::rc::Rc::new(
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(session)),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: None,
+            logs,
+        })
+        .unwrap(),
+    );
+
+    {
+        let _host = services.extension_scope();
+        let document = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+            .unwrap();
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                document,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+    }
+
+    let session = services.session().borrow();
+    assert!(session.graphs().graph_templates().is_empty());
+    assert!(!session.graphs().has_live_adapter("test.editor.authored"));
+    assert!(!session.graphs().has_node_preview_provider("test.editor.authored"));
+
+    let console: Vec<String> = session
+        .snapshot()
+        .console_entries
+        .iter()
+        .map(|entry| entry.message.clone())
+        .collect();
+    let manifest_errors: Vec<&String> = console
+        .iter()
+        .filter(|message| message.contains("broken-project.acaprj"))
+        .collect();
+    assert_eq!(
+        manifest_errors.len(),
+        1,
+        "expected exactly one package-read error naming the project file: {console:?}"
+    );
+    assert!(
+        !console
+            .iter()
+            .any(|message| message.to_ascii_lowercase().contains("no graph compiler")),
+        "must not report missing-compiler errors when project packages could not be read: {console:?}"
+    );
+    drop(session);
+    services.shutdown_with_host();
+}

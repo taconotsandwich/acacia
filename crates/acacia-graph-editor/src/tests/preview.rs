@@ -38,8 +38,9 @@ fn preview_registry_registers_overrides_removes_and_clears() {
         domain: "test.preview.domain".to_string(),
         tag: "first".to_string(),
     });
-    assert!(registry.register(first).is_none());
+    assert!(!registry.register(first));
     assert_eq!(registry.len(), 1);
+    assert!(registry.has_provider("test.preview.domain"));
 
     let request = GraphNodePreviewRequest {
         session: GraphSessionId::new(),
@@ -47,37 +48,32 @@ fn preview_registry_registers_overrides_removes_and_clears() {
         node: NodeId::new(),
         node_kind: descriptor("test.preview.node.noise").unwrap(),
     };
-    let answer = registry
-        .provider_for_domain("test.preview.domain")
-        .unwrap()
-        .preview(&request);
+    let evaluation = registry.evaluate("test.preview.domain", &request).unwrap();
     assert_eq!(
-        answer.payload,
+        evaluation.answer.payload,
         GraphNodePreviewPayload::Summary {
             text: "first".to_string(),
             detail: "test.preview.node.noise".to_string(),
         }
     );
+    assert!(evaluation.detail.is_none());
 
     let replacement = Arc::new(EchoPreviewProvider {
         domain: "test.preview.domain".to_string(),
         tag: "second".to_string(),
     });
-    assert!(registry.register(replacement).is_some());
-    let replaced_answer = registry
-        .provider_for_domain("test.preview.domain")
-        .unwrap()
-        .preview(&request);
+    assert!(registry.register(replacement));
+    let replaced_evaluation = registry.evaluate("test.preview.domain", &request).unwrap();
     assert_eq!(
-        replaced_answer.payload,
+        replaced_evaluation.answer.payload,
         GraphNodePreviewPayload::Summary {
             text: "second".to_string(),
             detail: "test.preview.node.noise".to_string(),
         }
     );
 
-    assert!(registry.remove("test.preview.domain").is_some());
-    assert!(registry.provider_for_domain("test.preview.domain").is_none());
+    assert!(registry.remove("test.preview.domain"));
+    assert!(!registry.has_provider("test.preview.domain"));
     assert!(registry.is_empty());
 
     registry.register(Arc::new(EchoPreviewProvider {

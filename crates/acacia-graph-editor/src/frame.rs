@@ -82,8 +82,7 @@ impl GraphSessionHandle for SessionHandle {
                     .is_some_and(|schema| !schema.node_previews.is_empty())
                 && session
                     .graphs()
-                    .node_preview_provider(snapshot.document.domain.key.as_str())
-                    .is_some()
+                    .has_node_preview_provider(snapshot.document.domain.key.as_str())
                 && let Ok((answers, logged_error)) = session.graphs_mut().evaluate_node_previews(session_id, None)
             {
                 open_panel.projection.apply_node_previews(&answers);
