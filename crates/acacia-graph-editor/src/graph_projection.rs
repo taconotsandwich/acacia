@@ -15,7 +15,7 @@ use acacia_core::{PortDirection, Rect};
 use acacia_graph::GraphValue;
 use acacia_graph::{
     DescriptorKey, EdgeId, GraphDocument, GraphEdgeLiveState, GraphElementId, GraphLiveState, GraphNode,
-    GraphNodeLiveState, GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphSchema, GroupId, NodeId, NoteId, PortId,
+    GraphNodeLiveState, GraphSchema, GroupId, NodeId, NoteId, PortId,
 };
 use uuid::Uuid;
 
@@ -239,16 +239,9 @@ impl GraphProjection {
 
     /// Overlay inline node-preview failures onto projected nodes without
     /// modifying document geometry or ids.
-    pub fn apply_node_previews(&mut self, answers: &[GraphNodePreviewAnswer]) {
+    pub fn apply_node_preview_errors(&mut self, errors: &BTreeMap<NodeId, String>) {
         for node in &mut self.nodes {
-            node.preview_error = None;
-        }
-        for answer in answers {
-            if let GraphNodePreviewPayload::Failed { message } = &answer.payload
-                && let Some(node) = self.nodes.iter_mut().find(|node| node.id == answer.node)
-            {
-                node.preview_error = Some(message.clone());
-            }
+            node.preview_error = errors.get(&node.id).cloned();
         }
     }
 }

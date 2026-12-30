@@ -450,11 +450,13 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
         }
-        self.graph_mut().schemas = GraphSchemas {
+        let domain = self.graph_mut();
+        domain.schemas = GraphSchemas {
             schemas: schemas.into_iter().map(Arc::new).collect(),
             hooks,
             providers: BTreeMap::new(),
         };
+        domain.panel_preview_stamps.clear();
         self.refresh_graph_diagnostics();
         EditorCommandResult::succeeded("Graph schemas refreshed.", "extensions", GRAPH_REFRESH_HINTS.to_vec())
     }
@@ -471,11 +473,15 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 Vec::new(),
             );
         }
-        let domain = schema.domain.key.clone();
-        let schemas = &mut self.graph_mut().schemas;
-        schemas.schemas.retain(|existing| existing.domain.key != domain);
-        schemas.schemas.push(Arc::new(schema));
-        schemas.providers.insert(domain, provider);
+        let domain_key = schema.domain.key.clone();
+        let domain = self.graph_mut();
+        domain
+            .schemas
+            .schemas
+            .retain(|existing| existing.domain.key != domain_key);
+        domain.schemas.schemas.push(Arc::new(schema));
+        domain.schemas.providers.insert(domain_key, provider);
+        domain.panel_preview_stamps.clear();
         self.refresh_graph_diagnostics();
         EditorCommandResult::succeeded(
             "Graph schema provider registered.",

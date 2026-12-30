@@ -154,7 +154,8 @@ impl Graph {
         let owner = self.menus.owner.clone();
         let wire_source = self.input.preview.wire.as_ref().map(|wire| wire.source.clone());
         let capture_live = self.live.take_capture_request();
-        let Some(frame) = session.graph_frame(owner, node, wire_source, capture_live) else {
+        let defer_previews = self.input.is_dragging() || self.sliders.is_dragging() || self.plane.is_dragging();
+        let Some(frame) = session.graph_frame(owner, node, wire_source, capture_live, defer_previews) else {
             self.panel = None;
             self.error.clear();
             return;

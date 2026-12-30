@@ -75,6 +75,13 @@ pub trait LiveRouteServices {
     /// Tell the editor code about a change by its event's wire kind. `false`
     /// for a kind no package raises.
     fn raise_event(&self, kind: &str) -> bool;
+    /// Run `action` with a brief mutable borrow of the editor session,
+    /// releasing the borrow before returning so host callbacks can invoke
+    /// editor routes without reentering a held borrow. Returns `false` when no
+    /// session handle is available.
+    fn with_session_mut(&self, _action: &mut dyn FnMut(&mut EditorSession)) -> bool {
+        false
+    }
 }
 
 impl dyn LiveRouteServices + '_ {

@@ -256,7 +256,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
     let handle = thread.handle();
     let version = handle.version();
     let frame = handle
-        .graph_frame(None, None, None, false)
+        .graph_frame(None, None, None, false, false)
         .unwrap()
         .panel
         .unwrap()
@@ -278,6 +278,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
             }),
             None,
             false,
+            false,
         )
         .unwrap()
         .panel
@@ -293,7 +294,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
         .unwrap();
     assert_eq!(projected.rect.x, current.projection.origin[0] - 1000.0);
     let version = handle.version();
-    handle.graph_frame(None, None, None, false).unwrap();
+    handle.graph_frame(None, None, None, false, false).unwrap();
     assert_eq!(handle.version(), version);
     assert_eq!(std::fs::read(&source).unwrap(), after);
     app.shutdown().unwrap();

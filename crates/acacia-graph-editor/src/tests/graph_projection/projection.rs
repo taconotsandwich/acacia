@@ -183,33 +183,17 @@ fn connected_ports_marked_and_stable() {
 }
 
 #[test]
-fn apply_node_previews_attaches_and_clears_failed_messages() {
+fn apply_node_preview_errors_attaches_and_clears_failed_messages() {
     let graph = rich_graph();
     let mut projection = GraphProjector::default().project(&graph, &HashSet::new());
     let first_id = projection.nodes[0].id;
-    let second_id = projection.nodes[1].id;
 
-    projection.apply_node_previews(&[
-        GraphNodePreviewAnswer {
-            node: first_id,
-            payload: GraphNodePreviewPayload::Failed {
-                message: "boom".to_string(),
-            },
-        },
-        GraphNodePreviewAnswer {
-            node: second_id,
-            payload: GraphNodePreviewPayload::Summary {
-                text: "OK".to_string(),
-                detail: "ready".to_string(),
-            },
-        },
-    ]);
+    let mut errors = BTreeMap::new();
+    errors.insert(first_id, "boom".to_string());
+    projection.apply_node_preview_errors(&errors);
     assert_eq!(projection.nodes[0].preview_error.as_deref(), Some("boom"));
     assert_eq!(projection.nodes[1].preview_error, None);
 
-    projection.apply_node_previews(&[GraphNodePreviewAnswer {
-        node: first_id,
-        payload: GraphNodePreviewPayload::Pending,
-    }]);
+    projection.apply_node_preview_errors(&BTreeMap::new());
     assert_eq!(projection.nodes[0].preview_error, None);
 }

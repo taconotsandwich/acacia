@@ -2,7 +2,7 @@ use crate::graph_authoring::GraphAuthoringError;
 use crate::routes::GraphRoute;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
-use acacia_editor::host::package_routes::PackageRouteHandler;
+use acacia_editor::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor::{
     host::{
@@ -28,6 +28,78 @@ const HANDLER: PackageRouteHandler = PackageRouteHandler {
     dispatch,
     query,
 };
+
+const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
+    package: "acacia-graph",
+    dispatch: dispatch_live,
+};
+
+fn dispatch_live(
+    services: &dyn LiveRouteServices,
+    route: PackageRoute,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match GraphRoute::from_operation(route.operation)? {
+        GraphRoute::NodePreviews => graph_node_previews_live_route(services, request),
+        _ => None,
+    }
+}
+
+fn graph_node_previews_live_route(
+    services: &dyn LiveRouteServices,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    let session_arg = match optional_session_arg(request) {
+        Ok(session_arg) => session_arg,
+        Err(response) => return Some(response),
+    };
+    let nodes = match optional_node_id_list_arg(request, "nodes") {
+        Ok(nodes) => nodes,
+        Err(response) => return Some(response),
+    };
+    let mut planned = None;
+    if !services.with_session_mut(&mut |session| {
+        let session_id = match session.graphs().resolve_session_id(session_arg) {
+            Ok(session_id) => session_id,
+            Err(error) => {
+                planned = Some(Err(graph_authoring_error_response(error)));
+                return;
+            }
+        };
+        planned = Some(
+            session
+                .graphs()
+                .plan_node_previews(session_id, nodes.as_deref())
+                .map_err(graph_authoring_error_response),
+        );
+    }) {
+        return None;
+    }
+    let plan = match planned? {
+        Ok(plan) => plan,
+        Err(response) => return Some(response),
+    };
+    let mut results = Some(plan.evaluate());
+    let mut answers = Vec::new();
+    services.with_session_mut(&mut |session| {
+        let Some(results) = results.take() else {
+            return;
+        };
+        let (evaluated, logged_error, failed_changed) =
+            session.graphs_mut().record_node_preview_results(&plan, results);
+        if logged_error || failed_changed {
+            session.publish_snapshot();
+        }
+        answers = evaluated;
+    });
+    Some(match serde_json::to_value(answers) {
+        Ok(encoded) => EditorHostResponse::success(Some(EditorHostValue::from_json(encoded))),
+        Err(error) => EditorHostResponse::error(
+            EditorHostErrorKind::HostFailure,
+            format!("Failed to encode Graph node previews: {error}"),
+        ),
+    })
+}
 
 fn query(
     snapshot: &EditorPanelSnapshot,
@@ -722,11 +794,12 @@ impl GraphRoutes for EditorSession {
             Ok(session_id) => session_id,
             Err(error) => return graph_authoring_error_response(error),
         };
-        let (answers, logged_error) = match self.graphs_mut().evaluate_node_previews(session_id, nodes.as_deref()) {
-            Ok(result) => result,
-            Err(error) => return graph_authoring_error_response(error),
-        };
-        if logged_error {
+        let (answers, logged_error, failed_changed) =
+            match self.graphs_mut().evaluate_node_previews(session_id, nodes.as_deref()) {
+                Ok(result) => result,
+                Err(error) => return graph_authoring_error_response(error),
+            };
+        if logged_error || failed_changed {
             self.publish_snapshot();
         }
         match serde_json::to_value(answers) {
@@ -836,4 +909,5 @@ fn graph_snapshot(snapshot: &EditorPanelSnapshot, request: &EditorHostRequest) -
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(HANDLER);
+    registry.add(LIVE_HANDLER);
 }

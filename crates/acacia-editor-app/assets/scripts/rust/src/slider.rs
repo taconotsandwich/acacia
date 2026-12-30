@@ -223,6 +223,10 @@ impl Slider {
         self.edit.editing
     }
 
+    pub fn dragging(&self) -> bool {
+        self.edit.dragging
+    }
+
     pub fn draft(&self) -> &str {
         &self.draft
     }

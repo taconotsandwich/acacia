@@ -333,7 +333,8 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let domain = self.graph_mut();
         domain.debug_targets.remove(&session_id);
         domain.last_live_sessions.remove(&session_id);
-        domain.failing_previews.retain(|(sid, _)| *sid != session_id);
+        domain.failed_previews.retain(|(sid, _), _| *sid != session_id);
+        domain.panel_preview_stamps.remove(&session_id);
         domain.embedded_windows.retain(|_, embedded| *embedded != session_id);
         let Some(session) = domain.sessions.remove(&session_id) else {
             return false;
@@ -454,8 +455,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             .map(GraphEditorSession::asset_id)
             .filter(|existing| *existing != id);
         if closed.is_some() {
-            self.graph_mut().debug_targets.remove(&session_id);
-            self.graph_mut().last_live_sessions.remove(&session_id);
+            let domain = self.graph_mut();
+            domain.debug_targets.remove(&session_id);
+            domain.last_live_sessions.remove(&session_id);
+            domain.failed_previews.retain(|(sid, _), _| *sid != session_id);
+            domain.panel_preview_stamps.remove(&session_id);
         }
         let updated = match existing {
             Some(mut session) if preserve_view && session.asset_id() == id => {

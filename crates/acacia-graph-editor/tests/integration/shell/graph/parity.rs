@@ -394,7 +394,7 @@ fn graph_port_tooltip_names_label_and_type_after_its_dwell() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     let frame = thread
         .handle()
-        .graph_frame(None, None, None, false)
+        .graph_frame(None, None, None, false, false)
         .unwrap()
         .panel
         .unwrap()

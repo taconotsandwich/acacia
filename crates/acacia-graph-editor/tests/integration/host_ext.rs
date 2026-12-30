@@ -680,6 +680,7 @@ fn install_graph_extensions_validates_schemas_and_refuses_domains_without_compil
         CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
     };
 
+    let _turn = crate::managed_editor_turn();
     crate::initialize_editor_registry();
     let fixture = tempfile::tempdir().unwrap();
     let source = r#"

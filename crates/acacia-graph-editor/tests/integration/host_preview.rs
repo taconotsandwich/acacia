@@ -15,6 +15,7 @@ use acacia_graph_editor::session::GraphEditing;
 
 #[test]
 fn managed_preview_exception_returns_failed_and_logs_stack_once_per_failure_transition() {
+    let _turn = crate::managed_editor_turn();
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("preview-project");
@@ -373,6 +374,7 @@ fn in_process_failed_preview_logs_once_per_failure_transition_and_resets_on_prov
 
 #[test]
 fn install_graph_extensions_reports_unreadable_project_packages_once_without_compiler_refusal() {
+    let _turn = crate::managed_editor_turn();
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("broken-project");
@@ -454,7 +456,15 @@ public sealed class UnreadableProjectPreviewProvider : GraphNodePreviewProvider
 
     let session = services.session().borrow();
     assert!(session.graphs().graph_templates().is_empty());
-    assert!(!session.graphs().has_live_adapter("test.editor.authored"));
+    assert_ne!(
+        session
+            .graphs()
+            .live_adapter_for_domain("test.editor.authored")
+            .map(|adapter| adapter.inspection_domain().to_owned())
+            .as_deref(),
+        Some("test.editor.authored.live"),
+        "dynamic live adapter must not be installed when project packages cannot be read"
+    );
     assert!(!session.graphs().has_node_preview_provider("test.editor.authored"));
 
     let console: Vec<String> = session

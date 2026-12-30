@@ -28,4 +28,9 @@ impl LiveRouteServices for EditorServices {
     fn raise_event(&self, kind: &str) -> bool {
         self.editor_events.raise_package_event(kind)
     }
+
+    fn with_session_mut(&self, action: &mut dyn FnMut(&mut acacia_editor::session::EditorSession)) -> bool {
+        action(&mut self.session.borrow_mut());
+        true
+    }
 }

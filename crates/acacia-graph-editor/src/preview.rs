@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use acacia_graph::{GraphNodePreviewAnswer, GraphNodePreviewProvider, GraphNodePreviewRequest};
 
-#[cfg(feature = "host")]
 use crate::extension_hooks::PluginNodePreviewProvider;
 
 /// Result of evaluating one inline node preview, preserving optional full
@@ -24,7 +23,6 @@ pub(crate) struct PreviewEvaluation {
 #[derive(Clone)]
 pub(crate) enum RegisteredPreviewProvider {
     InProcess(Arc<dyn GraphNodePreviewProvider>),
-    #[cfg(feature = "host")]
     Plugin(Arc<PluginNodePreviewProvider>),
 }
 
@@ -35,7 +33,6 @@ impl RegisteredPreviewProvider {
                 answer: provider.preview(request),
                 detail: None,
             },
-            #[cfg(feature = "host")]
             Self::Plugin(provider) => provider.preview_with_detail(request),
         }
     }
@@ -46,12 +43,14 @@ impl RegisteredPreviewProvider {
 #[derive(Default)]
 pub struct GraphNodePreviewRegistry {
     providers: BTreeMap<String, RegisteredPreviewProvider>,
+    generation: u64,
 }
 
 impl fmt::Debug for GraphNodePreviewRegistry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GraphNodePreviewRegistry")
             .field("domains", &self.providers.keys().collect::<Vec<_>>())
+            .field("generation", &self.generation)
             .finish()
     }
 }
@@ -62,6 +61,7 @@ impl GraphNodePreviewRegistry {
     }
 
     pub fn register(&mut self, provider: Arc<dyn GraphNodePreviewProvider>) -> bool {
+        self.generation = self.generation.wrapping_add(1);
         self.providers
             .insert(
                 provider.graph_domain().to_owned(),
@@ -70,8 +70,8 @@ impl GraphNodePreviewRegistry {
             .is_some()
     }
 
-    #[cfg(feature = "host")]
     pub(crate) fn register_plugin(&mut self, provider: Arc<PluginNodePreviewProvider>) -> bool {
+        self.generation = self.generation.wrapping_add(1);
         self.providers
             .insert(
                 provider.graph_domain().to_owned(),
@@ -81,6 +81,7 @@ impl GraphNodePreviewRegistry {
     }
 
     pub fn remove(&mut self, graph_domain: &str) -> bool {
+        self.generation = self.generation.wrapping_add(1);
         self.providers.remove(graph_domain).is_some()
     }
 
@@ -88,6 +89,15 @@ impl GraphNodePreviewRegistry {
         self.providers.contains_key(graph_domain)
     }
 
+    pub(crate) fn get(&self, graph_domain: &str) -> Option<RegisteredPreviewProvider> {
+        self.providers.get(graph_domain).cloned()
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    #[cfg(test)]
     pub(crate) fn evaluate(&self, graph_domain: &str, request: &GraphNodePreviewRequest) -> Option<PreviewEvaluation> {
         self.providers
             .get(graph_domain)
@@ -95,6 +105,7 @@ impl GraphNodePreviewRegistry {
     }
 
     pub fn clear(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
         self.providers.clear();
     }
 

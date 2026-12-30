@@ -52,6 +52,10 @@ pub(super) struct Input {
 }
 
 impl Input {
+    pub fn is_dragging(&self) -> bool {
+        self.capture.is_some() || self.preview.node.is_some()
+    }
+
     fn claim_focus(&mut self, element: Entity, window: u64, owner: DockWindow, session: &SessionHandle) -> Option<()> {
         self.release_focus(session);
         let claim_owner = owner.clone();
