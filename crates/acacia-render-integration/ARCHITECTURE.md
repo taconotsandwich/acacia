@@ -33,7 +33,8 @@ benchmarks.
   jobs, UI interleaving, 2D camera jobs and output stage, 2D skeletal draws
   `skeleton2d`, 3D sky/subsurface, `compute_bridge`, idle dirty checks,
   material color parity `mixed_camera_jobs/material_colors.rs` under
-  `acacia-tweening`, and render-pass scene checks), `shader_selection`, and
+  `acacia-tweening`, light cookies/IES (`mixed_camera_jobs/rendering_path/light_cookies.rs`),
+  and render-pass scene checks), `shader_selection`, and
   external `acacia-shader-test-support` fixtures (`capture_outputs`,
   `compute_kernel`, `hdr_readback`, `lighting`, `uniform_sky`).
 - `benches/frame_device.rs`: shared GPU device, frame readback, pass timing,

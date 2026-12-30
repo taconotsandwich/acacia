@@ -742,6 +742,8 @@ fn prepare_lights_new_light_buffer_starts_zeroed_even_over_recycled_memory() {
 
 #[path = "cloud_cookie.rs"]
 mod prepare_lights_cloud_cookie;
+#[path = "cookies.rs"]
+mod prepare_lights_cookies;
 
 #[test]
 fn prepare_lights_skips_baked_lights_and_uploads_realtime_and_mixed() {
