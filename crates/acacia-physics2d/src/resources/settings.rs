@@ -17,6 +17,9 @@ use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
+use crate::components::WorldId2D;
+use crate::resources::PhysicsWorlds2D;
+
 /// Engine-driven step vs caller-driven step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
@@ -77,7 +80,17 @@ impl SettingsProvider for PhysicsSettings2D {
     }
 
     fn prepare_apply(self, _world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
-        prepare_config_apply(self, Self::validate)
+        let gravity = self.gravity;
+        let apply = prepare_config_apply(self, Self::validate)?;
+        Ok(Box::new(move |world| {
+            apply(world);
+            if let Some(mut worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
+                worlds.default_gravity = gravity;
+                if let Some(default_world) = worlds.get_mut(WorldId2D::default()) {
+                    default_world.gravity = gravity;
+                }
+            }
+        }))
     }
 }
 

@@ -220,6 +220,7 @@ fn script_harness_world_takes_the_settings_of_2d_physics() {
     assert_eq!(inserted, StatusCode::Ok, "{error}");
     assert_eq!(settings, Some(Some(glam::Vec2::new(0.0, -3.0))));
     assert_eq!(asked, StatusCode::Ok);
+    assert_eq!(glam::Vec2::from(out_gravity), glam::Vec2::new(0.0, -3.0));
 }
 
 /// The component export reaches the world the install built: a zone, which

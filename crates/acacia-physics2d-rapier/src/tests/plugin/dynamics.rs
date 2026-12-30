@@ -13,6 +13,32 @@ fn gravity_pulls_dynamic_body_down() {
 }
 
 #[test]
+fn applying_physics_settings_updates_default_world_gravity_for_simulation() {
+    use acacia_app::SettingsProvider;
+
+    let mut app = make_app();
+    let applied = PhysicsSettings2D {
+        gravity: Vec2::new(0.0, 12.0),
+        ..PhysicsSettings2D::default()
+    };
+    applied.prepare_apply(&app.world).expect("valid settings")(&mut app.world);
+    assert_eq!(
+        app.world.resource::<PhysicsWorlds2D>().get(WorldId2D(0)).unwrap().gravity,
+        Vec2::new(0.0, 12.0)
+    );
+
+    let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    for _ in 0..10 {
+        app.update();
+    }
+    assert!(
+        body_pos(&app, e).y > 10.0,
+        "body should rise under applied positive Y gravity, y was {}",
+        body_pos(&app, e).y
+    );
+}
+
+#[test]
 fn static_body_does_not_move() {
     let mut app = make_app();
     let e = app.world.spawn();
