@@ -194,7 +194,10 @@ public partial class ProjectSettingsTests
                 }
             },
             { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled", "event", "order" } },
-            { typeof(AcaciaRenderer2DAsset), new[] { "drawn_pass_tags", "feature_assets", "isometric_angle" } },
+            {
+                typeof(AcaciaRenderer2DAsset),
+                new[] { "drawn_pass_tags", "feature_assets", "isometric_angle", "pixels_per_unit" }
+            },
             {
                 typeof(AcaciaContactShadowFeatureAsset),
                 new[] { "enabled", "event", "half_resolution", "length", "max_distance", "order", "steps", "thickness" }
