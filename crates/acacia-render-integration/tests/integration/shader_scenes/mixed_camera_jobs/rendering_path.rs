@@ -25,6 +25,7 @@ mod contact_shadows;
 mod lobes;
 mod local_shadow_bias;
 mod occlusion;
+mod shadow_casting_mode;
 mod shadow_clearing;
 #[cfg(feature = "acacia-terrain3d")]
 mod terrain_shadows;

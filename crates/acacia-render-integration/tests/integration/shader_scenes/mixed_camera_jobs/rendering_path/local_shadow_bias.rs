@@ -4,7 +4,8 @@
 //!   6 m, and 12 m across Hard, PCF, and PCSS filters: tight contact edge
 //!   behind the box, full shadow, zero acne on the lit box face.
 //! - Floor lit at a 12-degree grazing angle under Spot and Point lights across
-//!   distances and filters: zero shadow acne.
+//!   distances, filters, and both `On` and `TwoSided` casting modes: zero
+//!   shadow acne.
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
@@ -303,70 +304,92 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
     for kind in kinds {
         for distance in distances {
             for filter in filters {
-                let (mut app, target, camera, sprite) = world_space_app(&gpu, 1, white(), NO_EXTRA);
-                despawn_default_objects(&mut app, sprite);
-                {
-                    let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-                    let mut exposure = cam.exposure();
-                    exposure.ev100 = 0.0;
-                    cam.set_exposure(exposure);
-                }
-                app.world.resource_mut::<ShadowConfig>().filter = filter;
+                for two_sided in [false, true] {
+                    let (mut app, target, camera, sprite) = world_space_app(&gpu, 1, white(), NO_EXTRA);
+                    despawn_default_objects(&mut app, sprite);
+                    {
+                        let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+                        let mut exposure = cam.exposure();
+                        exposure.ev100 = 0.0;
+                        cam.set_exposure(exposure);
+                    }
+                    app.world.resource_mut::<ShadowConfig>().filter = filter;
 
-                let mat = MaterialId(AssetId::new());
-                app.world.resource_mut::<MaterialStore>().insert(mat, white());
+                    let mat = MaterialId(AssetId::new());
+                    app.world.resource_mut::<MaterialStore>().insert(mat, white());
 
-                let floor = app.world.spawn();
-                app.world.add_component(
-                    floor,
-                    acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
-                );
-                app.world.add_component(
-                    floor,
-                    acacia_ecs::Transform3D::identity()
-                        .with_local_position(Vec3::new(0.0, -0.01, 0.0))
-                        .with_local_scale(Vec3::new(64.0, 0.02, 64.0))
-                        .to_world(),
-                );
-                app.world.add_component(
-                    floor,
-                    MeshRenderer::default()
-                        .with_material(mat)
-                        .with_shadow_casting_mode(ShadowCastingMode::Off),
-                );
-
-                let light_pos = Vec3::new(-distance * elevation.cos(), distance * elevation.sin(), 0.0);
-                spawn_local_light(&mut app, kind, light_pos, Vec3::ZERO, distance * 2.0);
-
-                *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
-                    .with_local_position(Vec3::new(0.0, 3.0, 0.0))
-                    .with_local_rotation(Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2))
-                    .to_world();
-
-                let unshadowed = render(&mut app, &target, &gpu);
-                let center = pixel(&unshadowed, SIZE / 2);
-                assert!(
-                    center[1] >= 64,
-                    "{kind:?} d={distance} {filter:?}: floor must be lit: {center:?}"
-                );
-
-                app.world
-                    .get_component_mut::<MeshRenderer>(floor)
-                    .unwrap()
-                    .set_shadow_casting_mode(ShadowCastingMode::On);
-                let shadowed = render(&mut app, &target, &gpu);
-
-                for dy in -4i32..=4 {
-                    for dx in -4i32..=4 {
-                        let x = (SIZE as i32 / 2 + dx * 3) as u32;
-                        let y = (SIZE as i32 / 2 + dy * 3) as u32;
-                        let expected = rgba_at(&unshadowed, x, y);
-                        let actual = rgba_at(&shadowed, x, y);
-                        assert!(
-                            expected[1].abs_diff(actual[1]) <= 4,
-                            "{kind:?} d={distance} {filter:?}: \
-                             grazing floor showed acne at ({x},{y}): shadowed={actual:?} expected={expected:?}"
+                    let floor = app.world.spawn();
+                    if two_sided {
+                        app.world.add_component(
+                            floor,
+                            acacia_render3d::engine::mesh_filter_from_handle(loaded(plane_mesh())),
                         );
+                        app.world.add_component(
+                            floor,
+                            acacia_ecs::Transform3D::identity()
+                                .with_local_position(Vec3::ZERO)
+                                .with_local_scale(Vec3::splat(64.0))
+                                .to_world(),
+                        );
+                    } else {
+                        app.world.add_component(
+                            floor,
+                            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+                        );
+                        app.world.add_component(
+                            floor,
+                            acacia_ecs::Transform3D::identity()
+                                .with_local_position(Vec3::new(0.0, -0.01, 0.0))
+                                .with_local_scale(Vec3::new(64.0, 0.02, 64.0))
+                                .to_world(),
+                        );
+                    }
+                    app.world.add_component(
+                        floor,
+                        MeshRenderer::default()
+                            .with_material(mat)
+                            .with_shadow_casting_mode(ShadowCastingMode::Off),
+                    );
+
+                    let light_pos = Vec3::new(-distance * elevation.cos(), distance * elevation.sin(), 0.0);
+                    spawn_local_light(&mut app, kind, light_pos, Vec3::ZERO, distance * 2.0);
+
+                    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
+                        acacia_ecs::Transform3D::identity()
+                            .with_local_position(Vec3::new(0.0, 3.0, 0.0))
+                            .with_local_rotation(Quat::from_rotation_y(PI) * Quat::from_rotation_x(FRAC_PI_2))
+                            .to_world();
+
+                    let unshadowed = render(&mut app, &target, &gpu);
+                    let center = pixel(&unshadowed, SIZE / 2);
+                    assert!(
+                        center[1] >= 64,
+                        "{kind:?} d={distance} {filter:?} two_sided={two_sided}: floor must be lit: {center:?}"
+                    );
+
+                    let mode = if two_sided {
+                        ShadowCastingMode::TwoSided
+                    } else {
+                        ShadowCastingMode::On
+                    };
+                    app.world
+                        .get_component_mut::<MeshRenderer>(floor)
+                        .unwrap()
+                        .set_shadow_casting_mode(mode);
+                    let shadowed = render(&mut app, &target, &gpu);
+
+                    for dy in -4i32..=4 {
+                        for dx in -4i32..=4 {
+                            let x = (SIZE as i32 / 2 + dx * 3) as u32;
+                            let y = (SIZE as i32 / 2 + dy * 3) as u32;
+                            let expected = rgba_at(&unshadowed, x, y);
+                            let actual = rgba_at(&shadowed, x, y);
+                            assert!(
+                                expected[1].abs_diff(actual[1]) <= 4,
+                                "{kind:?} d={distance} {filter:?} two_sided={two_sided}: \
+                                 grazing floor showed acne at ({x},{y}): shadowed={actual:?} expected={expected:?}"
+                            );
+                        }
                     }
                 }
             }
