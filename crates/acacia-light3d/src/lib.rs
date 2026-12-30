@@ -19,6 +19,7 @@ mod environment_lighting;
 mod error;
 pub mod ibl_filter;
 pub mod ibl_prefilter;
+mod ies_encoding;
 pub mod lighting_lookup;
 mod lightmap_atlas;
 mod lightmap_data;
@@ -29,6 +30,7 @@ mod probe_volume_data;
 mod reflection;
 mod reflection_data;
 mod scene_light_buffer;
+mod serde_texture_ref;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;

@@ -5304,10 +5304,13 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-core",
+ "acacia-image",
  "acacia-import-core",
  "acacia-import-test-support",
  "acacia-light3d",
+ "acacia-loader",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]

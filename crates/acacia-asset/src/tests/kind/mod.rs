@@ -28,6 +28,7 @@ fn paths_map_to_canonical_asset_types() {
     assert_eq!(asset_type_for_path("assets/hero.glb"), "acacia.asset.model");
     assert_eq!(asset_type_for_path("assets/HERO.GLB"), "acacia.asset.model");
     assert_eq!(asset_type_for_path("assets/hero.png"), "acacia.image.texture");
+    assert_eq!(asset_type_for_path("assets/fixture.ies"), "acacia.image.texture");
     assert_eq!(asset_type_for_path("assets/animation.gif"), "acacia.video.videoclip");
     assert_eq!(asset_type_for_path("assets/config.acaciadata"), "acacia.asset.data");
     assert_eq!(

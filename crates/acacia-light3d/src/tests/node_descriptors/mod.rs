@@ -184,3 +184,47 @@ fn all_five_3d_lights_declare_bake_mode_descriptor_field_with_mixed_default() {
         );
     }
 }
+
+#[test]
+fn cookie_and_ies_profile_descriptor_fields_match_light_kinds() {
+    let mut registry = NodeComponentRegistry::new();
+    register_directional_light_descriptor(&mut registry);
+    register_point_light_descriptor(&mut registry);
+    register_spot_light_descriptor(&mut registry);
+    register_rect_light_descriptor(&mut registry);
+    register_disc_light_descriptor(&mut registry);
+
+    let texture_ty = desc::FieldType::AssetRef {
+        asset_type: Some(desc::DescriptorRef::new(
+            desc::DescriptorKey::new("acacia.image.texture").unwrap(),
+        )),
+    };
+
+    for (name, has_cookie, has_cookie_size, has_ies) in [
+        ("DirectionalLight3D", true, true, false),
+        ("PointLight3D", true, false, true),
+        ("SpotLight3D", true, false, true),
+        ("RectLight", true, false, false),
+        ("DiscLight", false, false, false),
+    ] {
+        let entry = registry.get_by_name(name).unwrap();
+        let fields = &entry.component_descriptor.fields;
+        let find = |field_name: &str| fields.iter().find(|f| f.name == field_name);
+
+        assert_eq!(
+            find("cookie").map(|f| &f.ty),
+            has_cookie.then_some(&texture_ty),
+            "{name}.cookie"
+        );
+        assert_eq!(
+            find("cookie_size").map(|f| &f.ty),
+            has_cookie_size.then_some(&desc::FieldType::Vec2),
+            "{name}.cookie_size"
+        );
+        assert_eq!(
+            find("ies_profile").map(|f| &f.ty),
+            has_ies.then_some(&texture_ty),
+            "{name}.ies_profile"
+        );
+    }
+}

@@ -1,5 +1,5 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::Color;
+use acacia_core::{Color, TextureRef};
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
@@ -7,6 +7,7 @@ use std::f32::consts::PI;
 use crate::components::LightBakeMode;
 use crate::engine;
 use crate::error::Light3DError;
+use crate::serde_texture_ref;
 use crate::shadow::ShadowBias;
 
 /// The illuminance, in lux, an area light's range ends at: past it the
@@ -36,6 +37,13 @@ pub struct RectLight {
     pub(crate) layer_mask: u32,
     /// How this light participates in lighting bakes and runtime shading.
     pub(crate) bake_mode: LightBakeMode,
+    /// Optional 2D cookie masking the emitting face.
+    #[serde(
+        default,
+        with = "serde_texture_ref",
+        skip_serializing_if = "serde_texture_ref::is_omitted"
+    )]
+    pub(crate) cookie: TextureRef,
 }
 
 impl RectLight {
@@ -228,6 +236,20 @@ impl RectLight {
         self
     }
 
+    pub fn cookie(&self) -> TextureRef {
+        self.cookie
+    }
+
+    pub fn set_cookie(&mut self, cookie: TextureRef) {
+        engine::apply_set_rect_light_cookie(self, cookie);
+    }
+
+    #[must_use]
+    pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
+        self.set_cookie(cookie);
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.size.x <= 0.0 || self.size.y <= 0.0 {
@@ -261,6 +283,7 @@ impl Default for RectLight {
             shadow_bias: None,
             layer_mask: u32::MAX,
             bake_mode: LightBakeMode::Mixed,
+            cookie: TextureRef::nil(),
         }
     }
 }

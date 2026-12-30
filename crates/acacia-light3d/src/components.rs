@@ -1,10 +1,11 @@
 use acacia_app::RenderLayerMask;
-use acacia_core::Color;
+use acacia_core::{Color, TextureRef};
 use acacia_ecs::Component;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::engine;
 use crate::error::Light3DError;
+use crate::serde_texture_ref;
 use crate::shadow::ShadowBias;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -56,6 +57,15 @@ pub struct DirectionalLight3D {
     pub(crate) bake_mode: LightBakeMode,
     /// Scale applied to this light in volumetric fog scattering.
     pub(crate) volumetric_intensity: f32,
+    /// Optional 2D projection cookie tiled across the light's plane.
+    #[serde(
+        default,
+        with = "serde_texture_ref",
+        skip_serializing_if = "serde_texture_ref::is_omitted"
+    )]
+    pub(crate) cookie: TextureRef,
+    /// World-space width and height in metres of one cookie tile.
+    pub(crate) cookie_size: Vec2,
 }
 
 impl Default for DirectionalLight3D {
@@ -74,6 +84,8 @@ impl Default for DirectionalLight3D {
             layer_mask: u32::MAX,
             bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
+            cookie: TextureRef::nil(),
+            cookie_size: Vec2::splat(10.0),
         }
     }
 }
@@ -284,6 +296,36 @@ impl DirectionalLight3D {
         self.bake_mode = bake_mode;
         self
     }
+
+    pub fn cookie(&self) -> TextureRef {
+        self.cookie
+    }
+
+    pub fn set_cookie(&mut self, cookie: TextureRef) {
+        engine::apply_set_directional_light_3d_cookie(self, cookie);
+    }
+
+    #[must_use]
+    pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
+        self.set_cookie(cookie);
+        self
+    }
+
+    pub fn cookie_size(&self) -> Vec2 {
+        self.cookie_size
+    }
+
+    /// Set the cookie tile size in metres. Refuses non-finite or non-positive axes.
+    pub fn set_cookie_size(&mut self, cookie_size: Vec2) -> Result<(), Light3DError> {
+        let cookie_size = engine::check_set_directional_light_3d_cookie_size(self, cookie_size)?;
+        engine::apply_set_directional_light_3d_cookie_size(self, cookie_size);
+        Ok(())
+    }
+
+    pub fn with_cookie_size(mut self, cookie_size: Vec2) -> Result<Self, Light3DError> {
+        self.set_cookie_size(cookie_size)?;
+        Ok(self)
+    }
 }
 
 /// Point light component. Emits light in all directions from a single point.
@@ -314,6 +356,20 @@ pub struct PointLight3D {
     pub(crate) bake_mode: LightBakeMode,
     /// Scale applied to this light in volumetric fog scattering.
     pub(crate) volumetric_intensity: f32,
+    /// Optional 2D equirectangular (lat-long) projection cookie.
+    #[serde(
+        default,
+        with = "serde_texture_ref",
+        skip_serializing_if = "serde_texture_ref::is_omitted"
+    )]
+    pub(crate) cookie: TextureRef,
+    /// Optional baked IES photometric profile texture (theta 0 along local -Y).
+    #[serde(
+        default,
+        with = "serde_texture_ref",
+        skip_serializing_if = "serde_texture_ref::is_omitted"
+    )]
+    pub(crate) ies_profile: TextureRef,
 }
 
 impl Default for PointLight3D {
@@ -332,6 +388,8 @@ impl Default for PointLight3D {
             layer_mask: u32::MAX,
             bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
+            cookie: TextureRef::nil(),
+            ies_profile: TextureRef::nil(),
         }
     }
 }
@@ -558,6 +616,34 @@ impl PointLight3D {
         self.bake_mode = bake_mode;
         self
     }
+
+    pub fn cookie(&self) -> TextureRef {
+        self.cookie
+    }
+
+    pub fn set_cookie(&mut self, cookie: TextureRef) {
+        engine::apply_set_point_light_3d_cookie(self, cookie);
+    }
+
+    #[must_use]
+    pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
+        self.set_cookie(cookie);
+        self
+    }
+
+    pub fn ies_profile(&self) -> TextureRef {
+        self.ies_profile
+    }
+
+    pub fn set_ies_profile(&mut self, ies_profile: TextureRef) {
+        engine::apply_set_point_light_3d_ies_profile(self, ies_profile);
+    }
+
+    #[must_use]
+    pub fn with_ies_profile(mut self, ies_profile: TextureRef) -> Self {
+        self.set_ies_profile(ies_profile);
+        self
+    }
 }
 
 /// Spot light component. Emits light in a cone from a single point.
@@ -592,6 +678,20 @@ pub struct SpotLight3D {
     pub(crate) bake_mode: LightBakeMode,
     /// Scale applied to this light in volumetric fog scattering.
     pub(crate) volumetric_intensity: f32,
+    /// Optional 2D cookie projected across the spot cone.
+    #[serde(
+        default,
+        with = "serde_texture_ref",
+        skip_serializing_if = "serde_texture_ref::is_omitted"
+    )]
+    pub(crate) cookie: TextureRef,
+    /// Optional baked IES photometric profile texture (theta 0 along local +Z).
+    #[serde(
+        default,
+        with = "serde_texture_ref",
+        skip_serializing_if = "serde_texture_ref::is_omitted"
+    )]
+    pub(crate) ies_profile: TextureRef,
 }
 
 impl Default for SpotLight3D {
@@ -612,6 +712,8 @@ impl Default for SpotLight3D {
             layer_mask: u32::MAX,
             bake_mode: LightBakeMode::Mixed,
             volumetric_intensity: 1.0,
+            cookie: TextureRef::nil(),
+            ies_profile: TextureRef::nil(),
         }
     }
 }
@@ -871,6 +973,34 @@ impl SpotLight3D {
     #[must_use]
     pub fn with_bake_mode(mut self, bake_mode: LightBakeMode) -> Self {
         self.bake_mode = bake_mode;
+        self
+    }
+
+    pub fn cookie(&self) -> TextureRef {
+        self.cookie
+    }
+
+    pub fn set_cookie(&mut self, cookie: TextureRef) {
+        engine::apply_set_spot_light_3d_cookie(self, cookie);
+    }
+
+    #[must_use]
+    pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
+        self.set_cookie(cookie);
+        self
+    }
+
+    pub fn ies_profile(&self) -> TextureRef {
+        self.ies_profile
+    }
+
+    pub fn set_ies_profile(&mut self, ies_profile: TextureRef) {
+        engine::apply_set_spot_light_3d_ies_profile(self, ies_profile);
+    }
+
+    #[must_use]
+    pub fn with_ies_profile(mut self, ies_profile: TextureRef) -> Self {
+        self.set_ies_profile(ies_profile);
         self
     }
 }
