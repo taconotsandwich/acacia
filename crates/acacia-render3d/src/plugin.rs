@@ -232,6 +232,10 @@ fn install_render3d_domain(app: &mut App) {
     let mut viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
     viewport_providers.register_viewport_provider(camera_3d_viewports_into);
     viewport_providers.register_target_validator(is_camera_3d_target);
+    viewport_providers.register_window_main_camera_provider(
+        CameraSourceKind::Camera3D,
+        crate::camera_selection3d::window_main_camera_3d,
+    );
 
     if app.world.get_resource::<CameraRenderers>().is_none() {
         app.add_resource(CameraRenderers::default());

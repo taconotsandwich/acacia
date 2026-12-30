@@ -62,20 +62,34 @@ pub fn select_main_camera_3d<T>(
     selector.selected
 }
 
-/// Select the main `Camera3D` with a `WorldTransform3D` that is active in
-/// the hierarchy, by the [`select_main_camera_3d`] rule, among the cameras an
-/// [`ExclusiveCamera3D`] admits.
-pub fn main_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
+fn main_camera_3d_filtered(world: &World, frame_only: bool) -> Option<(Entity, Camera3D, WorldTransform3D)> {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut selector = MainCameraSelector3D { selected: None };
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, transform)| {
-        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
-        {
+        let target = acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture());
+        let target_ok = if frame_only {
+            target == acacia_render::render_texture_asset::CameraTargetTexture::Frame
+        } else {
+            target.is_ready()
+        };
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) && target_ok {
             selector.consider(entity, camera, *transform);
         }
     });
     selector.selected
+}
+
+/// Select the main `Camera3D` with a `WorldTransform3D` that is active in
+/// the hierarchy, by the [`select_main_camera_3d`] rule, among the cameras an
+/// [`ExclusiveCamera3D`] admits.
+pub fn main_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform3D)> {
+    main_camera_3d_filtered(world, false)
+}
+
+/// Winning `Base` `Camera3D` drawing into the window (excluding render-texture
+/// targets), with its priority, for cross-kind window main camera selection.
+pub(crate) fn window_main_camera_3d(world: &World) -> Option<(Entity, i32)> {
+    main_camera_3d_filtered(world, true).map(|(entity, camera, _)| (entity, camera.priority))
 }
 
 /// A probe face's camera snapshot, scoped to one capture output. The entity's

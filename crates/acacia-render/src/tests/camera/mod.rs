@@ -81,3 +81,74 @@ fn cropped_to_output_is_identity_for_full_uv_and_matches_visible_window_for_over
         assert!((got - want).abs().max_element() < 1e-5, "got {got:?}, want {want:?}");
     }
 }
+
+struct StubWindowCameras {
+    cam3d: Option<(Entity, i32)>,
+    cam2d: Option<(Entity, i32)>,
+}
+
+impl Resource for StubWindowCameras {}
+
+fn stub_window_camera_3d(world: &World) -> Option<(Entity, i32)> {
+    world.get_resource::<StubWindowCameras>()?.cam3d
+}
+
+fn stub_window_camera_2d(world: &World) -> Option<(Entity, i32)> {
+    world.get_resource::<StubWindowCameras>()?.cam2d
+}
+
+#[test]
+fn window_main_camera_orders_by_priority_then_kind_regardless_of_registration_order() {
+    let e3d = Entity::new(1, 1);
+    let e2d = Entity::new(9, 1);
+
+    for register_2d_first in [false, true] {
+        let mut world = World::new();
+        assert_eq!(window_main_camera(&world), None);
+
+        let mut providers = CameraViewportProviders::new();
+        if register_2d_first {
+            providers.register_window_main_camera_provider(CameraSourceKind::Camera2D, stub_window_camera_2d);
+            providers.register_window_main_camera_provider(CameraSourceKind::Camera3D, stub_window_camera_3d);
+        } else {
+            providers.register_window_main_camera_provider(CameraSourceKind::Camera3D, stub_window_camera_3d);
+            providers.register_window_main_camera_provider(CameraSourceKind::Camera2D, stub_window_camera_2d);
+        }
+        world.insert_resource(providers);
+        assert_eq!(window_main_camera(&world), None);
+
+        world.insert_resource(StubWindowCameras {
+            cam3d: Some((e3d, 5)),
+            cam2d: Some((e2d, 2)),
+        });
+        assert_eq!(window_main_camera(&world), Some(e3d), "3D higher priority wins");
+
+        world.insert_resource(StubWindowCameras {
+            cam3d: Some((e3d, 2)),
+            cam2d: Some((e2d, 5)),
+        });
+        assert_eq!(window_main_camera(&world), Some(e2d), "2D higher priority wins");
+
+        world.insert_resource(StubWindowCameras {
+            cam3d: Some((e3d, 4)),
+            cam2d: Some((e2d, 4)),
+        });
+        assert_eq!(
+            window_main_camera(&world),
+            Some(e2d),
+            "equal priority picks later CameraSourceKind independent of registration order"
+        );
+
+        world.insert_resource(StubWindowCameras {
+            cam3d: Some((e3d, 4)),
+            cam2d: None,
+        });
+        assert_eq!(window_main_camera(&world), Some(e3d));
+
+        world.insert_resource(StubWindowCameras {
+            cam3d: None,
+            cam2d: None,
+        });
+        assert_eq!(window_main_camera(&world), None);
+    }
+}

@@ -199,7 +199,12 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
         }
     });
 
-    base_cameras.sort_by_key(|job| job.camera.priority());
+    base_cameras.sort_by(|left, right| {
+        left.camera
+            .priority()
+            .cmp(&right.camera.priority())
+            .then_with(|| right.entity.index().cmp(&left.entity.index()))
+    });
     let main_base =
         acacia_render3d::select_main_camera_3d(base_cameras.iter().map(|job| (job.entity, job.camera.clone(), ())))
             .map(|(entity, _, _)| entity);

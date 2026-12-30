@@ -92,30 +92,49 @@ pub fn active_camera_2d(world: &World) -> Option<(Entity, Camera2D)> {
     selector.finish().map(|(entity, camera, ())| (entity, camera))
 }
 
+fn select_world_camera_2d<T>(
+    world: &World,
+    frame_only: bool,
+    mut value_of: impl FnMut(Entity, &WorldTransform2D) -> T,
+) -> Option<(Entity, Camera2D, T)> {
+    let exclusive = ExclusiveCamera2D::of(world);
+    let mut selector = CameraSelector2D { selected: None };
+    world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
+        let target = acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture());
+        let target_ok = if frame_only {
+            target == acacia_render::render_texture_asset::CameraTargetTexture::Frame
+        } else {
+            target.is_ready()
+        };
+        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) && target_ok {
+            selector.consider(entity, *camera, value_of(entity, transform));
+        }
+    });
+    selector.finish()
+}
+
 /// Select the active enabled `Camera2D` that has a `WorldTransform2D`,
 /// among the cameras an [`ExclusiveCamera2D`] admits.
 pub fn active_camera_2d_with_transform(world: &World) -> Option<(Entity, Camera2D, WorldTransform2D)> {
-    let exclusive = ExclusiveCamera2D::of(world);
     let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let alpha = if any_previous {
         acacia_ecs::engine::world_interpolation_alpha(world)
     } else {
         1.0
     };
-    let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
-        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
-        {
-            let visual = if any_previous {
-                acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
-            } else {
-                *transform
-            };
-            selector.consider(entity, *camera, visual);
+    select_world_camera_2d(world, false, |entity, transform| {
+        if any_previous {
+            acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
+        } else {
+            *transform
         }
-    });
-    selector.finish()
+    })
+}
+
+/// Winning `Camera2D` drawing into the window (excluding render-texture
+/// targets), with its priority, for cross-kind window main camera selection.
+pub(crate) fn window_main_camera_2d(world: &World) -> Option<(Entity, i32)> {
+    select_world_camera_2d(world, true, |_, _| ()).map(|(entity, camera, ())| (entity, camera.priority))
 }
 
 /// A `Camera2D` with the transform it renders from.
