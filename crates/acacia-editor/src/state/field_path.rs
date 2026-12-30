@@ -1,7 +1,8 @@
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_editor_protocol::field_path::FieldPathSeg;
 
-use super::component_tables::enum_member_value;
+use super::component_tables::{enum_member_value, script_descriptor_value_to_toml};
+use super::field_hints::{FieldRange, field_at};
 
 /// Walk a component's declared [`FieldDescriptor`] list alongside `segs` to
 /// find the leaf field descriptor. Returns `None` for array-element paths or
@@ -152,6 +153,41 @@ pub enum ComponentArrayOp {
     Move { from: usize, to: usize },
 }
 
+/// Build the default TOML value for a single field descriptor: its declared
+/// default when present, else the default of its type (clamped to any scalar
+/// `Range` attribute on the field).
+pub(crate) fn default_value_for_field(field: &FieldDescriptor) -> acacia_binary::Value {
+    if let Some(value) = field
+        .default_value
+        .as_ref()
+        .and_then(|value| script_descriptor_value_to_toml(&value.0, &field.ty))
+    {
+        return value;
+    }
+    let value = default_value_for_type(&field.ty);
+    match FieldRange::of(field) {
+        Some(range) if !matches!(field.ty, FieldType::Array { .. }) => {
+            acacia_node::normalize_component_field_value(&field.ty, &range.clamp(value))
+        }
+        _ => value,
+    }
+}
+
+/// Build the default TOML value for a newly appended element of the array at
+/// `path` among `fields`, clamping numeric elements to any `Range` on the
+/// array field.
+pub(super) fn default_array_element(
+    fields: &[FieldDescriptor],
+    path: &[FieldPathSeg],
+    element_ty: &FieldType,
+) -> acacia_binary::Value {
+    let value = default_value_for_type(element_ty);
+    match field_at(fields, path).and_then(FieldRange::of) {
+        Some(range) => acacia_node::normalize_component_field_value(element_ty, &range.clamp(value)),
+        None => value,
+    }
+}
+
 /// Build a default TOML value for a field type, used when appending a new array
 /// element in the inspector.
 pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
@@ -173,13 +209,17 @@ pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
         FieldType::Enum { variants, values } => enum_member_value(variants, values, 0),
         FieldType::Vec2 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 2]),
         FieldType::Vec3 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 3]),
-        FieldType::Vec4 | FieldType::Quat | FieldType::Color => {
-            acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 4])
-        }
+        FieldType::Vec4 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 4]),
+        FieldType::Quat | FieldType::Color => acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(1.0),
+        ]),
         FieldType::Table { fields } => {
             let mut table = acacia_binary::Table::new();
-            for field in fields {
-                table.insert(field.name.clone(), default_value_for_type(&field.ty));
+            for field in fields.iter().filter(|field| field.visibility.serializable) {
+                table.insert(field.name.clone(), default_value_for_field(field));
             }
             acacia_binary::Value::Table(table)
         }

@@ -379,3 +379,118 @@ fn an_instance_unset_enum_can_override_and_return_to_unset_when_source_leaves_it
     ]));
     assert!(state.set_node_component_field(&id, "Body", "snap", "").is_err());
 }
+
+#[test]
+fn inserting_an_array_element_uses_field_defaults_and_ranges() {
+    let mut ranged_weights = acacia_api_desc::field_descriptor!(
+        "weights",
+        "Weights",
+        FieldType::Array {
+            element: Box::new(FieldType::F32),
+        },
+    );
+    ranged_weights.attributes.push(acacia_api_desc::FieldAttribute {
+        name: "Range".to_string(),
+        arguments: serde_json::json!({ "min": 1.0, "max": 10.0 }),
+    });
+
+    let shape_points = acacia_api_desc::field_descriptor!(
+        "points",
+        "Points",
+        FieldType::Array {
+            element: Box::new(FieldType::Table {
+                fields: vec![
+                    acacia_api_desc::field_descriptor!("Position", "Position", FieldType::Vec2),
+                    field_with_default("Height", FieldType::F32, 1.0),
+                    field_with_default("Corner", FieldType::Bool, true),
+                    acacia_api_desc::field_descriptor!("Facing", "Facing", FieldType::Quat),
+                    acacia_api_desc::field_descriptor!("Tint", "Tint", FieldType::Color),
+                ],
+            }),
+        },
+    );
+
+    let mut spline = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Shape").unwrap(),
+        "Shape",
+        "Shape",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    spline.fields = vec![shape_points, ranged_weights];
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(spline);
+
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(manifest);
+    let node_id = Uuid::new_v4().to_string();
+    state.set_nodes(vec![Node::new(node_id.clone(), "Terrain")]);
+    state.attach_component_to_node(&node_id, "Shape").unwrap();
+
+    state
+        .mutate_node_component_array(&node_id, "Shape", "points", ComponentArrayOp::Insert)
+        .unwrap();
+    state
+        .mutate_node_component_array(&node_id, "Shape", "weights", ComponentArrayOp::Insert)
+        .unwrap();
+
+    let comp = state.nodes[0].components["Shape"].as_table().unwrap();
+    let point = comp["points"].as_array().unwrap()[0].as_table().unwrap();
+    assert_eq!(point["Height"], Value::Float(1.0));
+    assert_eq!(point["Corner"], Value::Boolean(true));
+    assert_eq!(
+        point["Facing"],
+        Value::Array(vec![
+            Value::Float(0.0),
+            Value::Float(0.0),
+            Value::Float(0.0),
+            Value::Float(1.0),
+        ])
+    );
+    assert_eq!(
+        point["Tint"],
+        Value::Array(vec![
+            Value::Float(0.0),
+            Value::Float(0.0),
+            Value::Float(0.0),
+            Value::Float(1.0),
+        ])
+    );
+    assert_eq!(comp["weights"].as_array().unwrap(), &[Value::Float(1.0)]);
+
+    let (mut script_state, script_node) = world_with_field_script(
+        "Game.Spawner",
+        vec![acacia_api_desc::field_descriptor!(
+            "waves",
+            "Waves",
+            FieldType::Array {
+                element: Box::new(FieldType::Table {
+                    fields: vec![
+                        field_with_default("count", FieldType::I32, 3_i64),
+                        field_with_default("delay", FieldType::F32, 1.5_f64),
+                        acacia_api_desc::field_descriptor!(
+                            "boss",
+                            "Boss",
+                            FieldType::Table {
+                                fields: vec![field_with_default("health", FieldType::F32, 100.0_f64)],
+                            },
+                        ),
+                    ],
+                }),
+            },
+        )],
+    );
+    script_state
+        .attach_script_to_node(&script_node, "Game.Spawner")
+        .unwrap();
+    script_state
+        .mutate_node_script_array(&script_node, "Game.Spawner", "waves", ComponentArrayOp::Insert)
+        .unwrap();
+    let script_table = attached_script_table(&script_state, &script_node, "Game.Spawner");
+    let wave = script_table["waves"].as_array().unwrap()[0].as_table().unwrap();
+    assert_eq!(wave["count"], Value::Integer(3));
+    assert_eq!(wave["delay"], Value::Float(1.5));
+    assert_eq!(wave["boss"].as_table().unwrap()["health"], Value::Float(100.0));
+}

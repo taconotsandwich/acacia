@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{FieldDescriptor, FieldType};
 
 use super::classification_fields::validate_tags;
 use super::command_state::EditorCommand;
@@ -9,7 +9,7 @@ use super::console::ConsoleEntry;
 use super::field_hints::clamp_and_normalize_field_value;
 use super::field_kinds::is_unsettable_enum;
 use super::field_path::{
-    ComponentArrayOp, array_at_path, default_value_for_type, field_path_value, remove_field_path_value,
+    ComponentArrayOp, array_at_path, default_array_element, field_path_value, remove_field_path_value,
     resolve_leaf_descriptor, resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
@@ -295,7 +295,15 @@ impl EditorState {
                 .map_err(|message| invalid_component_input(component, path, "", message))?;
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_component_input(component, path, "", message))?;
-            apply_owner_array_op(array, &element_ty, ReferenceFieldOwner::Component(component), path, op)?;
+            apply_owner_array_op(
+                array,
+                &descriptor.fields,
+                &segments,
+                &element_ty,
+                ReferenceFieldOwner::Component(component),
+                path,
+                op,
+            )?;
         }
         self.commit_world_owner_field_edit(index, next_node, component, path)
     }
@@ -303,13 +311,15 @@ impl EditorState {
 
 pub(super) fn apply_owner_array_op(
     array: &mut Vec<acacia_binary::Value>,
+    fields: &[FieldDescriptor],
+    segments: &[FieldPathSeg],
     element_ty: &FieldType,
     owner: ReferenceFieldOwner<'_>,
     path: &str,
     op: ComponentArrayOp,
 ) -> Result<(), EditorStateError> {
     match op {
-        ComponentArrayOp::Insert => array.push(default_value_for_type(element_ty)),
+        ComponentArrayOp::Insert => array.push(default_array_element(fields, segments, element_ty)),
         ComponentArrayOp::Remove(i) => {
             if i >= array.len() {
                 return Err(owner.invalid(path, "", "array index out of bounds"));
