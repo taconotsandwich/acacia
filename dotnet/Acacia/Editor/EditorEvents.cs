@@ -1,6 +1,7 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor;
@@ -29,22 +30,36 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.SelectionChanged, value);
     }
 
-    /// <summary>Another world became the open one; the path is empty when none is open.</summary>
-    public static event Action<string>? WorldChanged
+    /// <summary>
+    /// The open world document changed, reloaded, reverted, was saved under a
+    /// different path, or closed. Reloading or reverting the open world raises
+    /// an event whose <see cref="WorldChangedEvent.PreviousPath"/> and
+    /// <see cref="WorldChangedEvent.CurrentPath"/> are equal.
+    /// </summary>
+    public static event Action<WorldChangedEvent>? WorldChanged
     {
         add => Subscribe(EditorEventKind.WorldChanged, value);
         remove => Unsubscribe(EditorEventKind.WorldChanged, value);
     }
 
-    /// <summary>The world's node hierarchy changed.</summary>
-    public static event Action? HierarchyChanged
+    /// <summary>
+    /// The open world's node hierarchy changed: nodes were added, removed, or
+    /// had their name, parent, sibling order, or active flag modified. Component
+    /// edits are not reported here; sibling order shifts from inserts or moves
+    /// are included.
+    /// </summary>
+    public static event Action<HierarchyChangedEvent>? HierarchyChanged
     {
         add => Subscribe(EditorEventKind.HierarchyChanged, value);
         remove => Unsubscribe(EditorEventKind.HierarchyChanged, value);
     }
 
-    /// <summary>The undo history changed: a change was recorded, undone or redone.</summary>
-    public static event Action? UndoChanged
+    /// <summary>
+    /// The undo history changed: a change was recorded, undone, redone, or
+    /// cleared. The payload carries the undo and redo state observed when the
+    /// change occurred.
+    /// </summary>
+    public static event Action<UndoChangedEvent>? UndoChanged
     {
         add => Subscribe(EditorEventKind.UndoChanged, value);
         remove => Unsubscribe(EditorEventKind.UndoChanged, value);

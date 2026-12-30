@@ -75,6 +75,7 @@ fn events_source(marker: &Path) -> String {
     format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 public static class EventsFixture {{
     private static void Log(string line) => System.IO.File.AppendAllText({marker}, line + "\n");
@@ -82,9 +83,18 @@ public static class EventsFixture {{
     private static void Subscribe() {{
         EditorEvents.PlayModeChanged += state => Log("first " + state);
         EditorEvents.PlayModeChanged += state => Log("second " + state);
+        EditorEvents.WorldChanged += change =>
+            Log("world " + (change.PreviousPath ?? "<null>") + " -> " + (change.CurrentPath ?? "<null>"));
+        EditorEvents.HierarchyChanged += change =>
+            Log("hierarchy +" + string.Join(",", change.Added)
+                + " -" + string.Join(",", change.Removed)
+                + " ~" + string.Join(",", change.Modified));
         EditorEvents.SelectionChanged += change =>
             Log("selection " + change.Previous.Count + " -> " + string.Join(",", change.Current));
-        EditorEvents.UndoChanged += () => Log("undo");
+        EditorEvents.UndoChanged += change =>
+            Log("undo " + change.CanUndo + "/" + change.CanRedo
+                + " " + (change.NextUndoLabel ?? "<null>")
+                + "/" + (change.NextRedoLabel ?? "<null>"));
     }}
     [OnExitingEditMode] private static void ExitingEdit() => Log("exiting edit mode " + EditorApplication.PlayModeState);
     [OnExitingPlayMode] private static void ExitingPlay() => Log("exiting play mode " + EditorApplication.PlayModeState);
@@ -138,8 +148,8 @@ fn play_mode_hooks_and_editor_events_run_in_order_on_the_session_thread() {
          exiting play mode Playing\nentering edit mode Edit\nfirst Edit\nsecond Edit\n"
     );
 
-    // Creating a node selects it: one undoable command that changes the
-    // selection, so one SelectionChanged and one UndoChanged.
+    // Creating a node selects it: one undoable command that changes hierarchy,
+    // selection, and undo state.
     let node = handle
         .with_services(|services| {
             let mut session = services.session().borrow_mut();
@@ -149,7 +159,44 @@ fn play_mode_hooks_and_editor_events_run_in_order_on_the_session_thread() {
         .unwrap();
     let events = read();
     let after_play = events.split_once("second Edit\n").map(|(_, rest)| rest).unwrap();
-    assert_eq!(after_play, format!("selection 0 -> {node}\nundo\n"));
+    assert_eq!(
+        after_play,
+        format!(
+            "hierarchy +{node} - ~\n\
+             selection 0 -> {node}\n\
+             undo True/False Create node Node/<null>\n"
+        )
+    );
+
+    // Replacing the world raises WorldChanged with previous -> current paths
+    // and HierarchyChanged with previous nodes removed and new root added.
+    let new_root = handle
+        .with_services(|services| {
+            let mut session = services.session().borrow_mut();
+            session.new_world(Some("assets/worlds/next.acacia".into()));
+            session.snapshot().nodes[0].id.clone()
+        })
+        .unwrap();
+    let events = read();
+    let after_create = events
+        .split_once("undo True/False Create node Node/<null>\n")
+        .map(|(_, rest)| rest)
+        .unwrap();
+    assert!(
+        after_create.starts_with(&format!(
+            "world assets/worlds/main.acacia -> assets/worlds/next.acacia\n\
+             hierarchy +{new_root} -"
+        )),
+        "expected WorldChanged + HierarchyChanged payloads, got: {after_create}"
+    );
+    assert!(
+        after_create.contains(&node),
+        "old created node must appear in Removed after world replacement: {after_create}"
+    );
+    assert!(
+        after_create.ends_with("undo False/False <null>/<null>\n"),
+        "expected cleared undo payload after world replacement: {after_create}"
+    );
 
     thread.stop().unwrap();
 }

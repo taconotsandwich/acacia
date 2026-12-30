@@ -1,5 +1,6 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
@@ -45,8 +46,8 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
         Reload();
         TilemapPaintToolHost.SetActive(this);
         EditorEvents.SelectionChanged += OnSelectionChanged;
-        EditorEvents.UndoChanged += Reload;
-        EditorEvents.HierarchyChanged += Reload;
+        EditorEvents.UndoChanged += OnUndoChanged;
+        EditorEvents.HierarchyChanged += OnHierarchyChanged;
         EditorEvents.WorldChanged += OnWorldChanged;
         EditorEvents.AssetsChanged += OnAssetsChanged;
         Brush.Changed += OnBrushChanged;
@@ -56,8 +57,8 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
     {
         Stroke.Cancel();
         EditorEvents.SelectionChanged -= OnSelectionChanged;
-        EditorEvents.UndoChanged -= Reload;
-        EditorEvents.HierarchyChanged -= Reload;
+        EditorEvents.UndoChanged -= OnUndoChanged;
+        EditorEvents.HierarchyChanged -= OnHierarchyChanged;
         EditorEvents.WorldChanged -= OnWorldChanged;
         EditorEvents.AssetsChanged -= OnAssetsChanged;
         Brush.Changed -= OnBrushChanged;
@@ -145,7 +146,11 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
         Reload();
     }
 
-    private void OnWorldChanged(string _)
+    private void OnUndoChanged(UndoChangedEvent _) => Reload();
+
+    private void OnHierarchyChanged(HierarchyChangedEvent _) => Reload();
+
+    private void OnWorldChanged(WorldChangedEvent _)
     {
         Stroke.Cancel();
         _node = Selection.Active;
