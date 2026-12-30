@@ -82,10 +82,9 @@ impl Plugin for LightPlugin2D {
         }
 
         // Per-frame camera viewport read by `prepare_lights_2d` and the light
-        // pass. `acacia-render2d`'s `PrepareLight2DViewport` system writes it —
-        // that system needs `Camera2D`, which this crate cannot depend on —
-        // but the resource is this crate's, so this plugin seeds the default
-        // and the writer keeps using `ResMut` without insert-if-absent logic.
+        // pass. `acacia-render2d`'s output preparation writes it per output —
+        // it needs `Camera2D`, which this crate cannot depend on — while this
+        // plugin owns the resource and seeds its default.
         if app.world.get_resource::<LightViewport2D>().is_none() {
             app.add_resource(LightViewport2D::default());
         }

@@ -15,8 +15,6 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera_2d_descriptor;
-#[cfg(feature = "lighting-2d")]
-use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
 use crate::parallax::{ParallaxOffset, ParallaxOffsetScratch, ParallaxPhase, parallax_offset_system};
 use crate::renderer::SpriteRenderer;
@@ -103,17 +101,6 @@ impl Plugin for SpritePlugin {
         // Parallax offset runs in `Update` (it only writes its own component
         // — no cross-system hazards).
         app.add_exclusive_system(Phase::Update, parallax_offset_system);
-
-        #[cfg(feature = "lighting-2d")]
-        {
-            // Light2D viewport prep: computes the active camera's world-space AABB
-            // each frame and writes it to `acacia-light2d`'s `LightViewport2D`.
-            // The system lives here because `Camera2D` does; `LightPlugin2D`
-            // owns the resource itself. Ordered before `"PrepareLights2D"` in
-            // `PreRender` so the light-culling step sees this frame's viewport.
-            // No-ops when `LightActive2D` is absent.
-            register_light2d_viewport_system(app);
-        }
     }
 }
 

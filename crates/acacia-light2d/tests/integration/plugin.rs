@@ -154,8 +154,8 @@ fn light2d_round_trips_non_default_values() {
 }
 
 /// `LightViewport2D` is this crate's resource even though `acacia-render2d`'s
-/// `PrepareLight2DViewport` system is what writes it, so the default must come
-/// from `LightPlugin2D` and not from the sprite layer.
+/// output preparation is what writes it, so the default must come from
+/// `LightPlugin2D` and not from the sprite layer.
 #[test]
 fn light2d_inserts_viewport_resource() {
     let mut app = App::new();
