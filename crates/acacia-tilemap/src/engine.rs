@@ -10,6 +10,8 @@ pub mod tilemap2d {
     #[cfg(feature = "tilemap2d")]
     use glam::{IVec2, UVec2, Vec2};
 
+    #[cfg(feature = "tilemap2d")]
+    use crate::TileCell2D;
     use crate::{TileData2D, TileData2DDecodeError};
     #[cfg(feature = "tilemap2d")]
     use crate::{
@@ -21,9 +23,9 @@ pub mod tilemap2d {
     #[cfg(feature = "render")]
     use acacia_image::Texture;
     #[cfg(feature = "tilemap2d")]
-    use acacia_tilemap_core::engine::validate_runtime_auto_tiles;
+    use acacia_tilemap_core::engine::{GridKind, validate_runtime_auto_tiles};
     #[cfg(feature = "tilemap2d")]
-    use acacia_tilemap_core::{AutoTileSet, AutoTileValidationError};
+    use acacia_tilemap_core::{AutoTileError, AutoTileSet, AutoTileValidationError};
 
     pub fn tile_data_2d_to_bytes(data: &TileData2D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         data.encode_bytes()
@@ -200,5 +202,53 @@ pub mod tilemap2d {
         tilemap
             .set_tint_palette(&palette)
             .expect("validated tint palette must apply");
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn check_tilemap_2d_auto_tile_seed(_tilemap: &Tilemap2D, seed: u64) -> Result<u64, std::convert::Infallible> {
+        Ok(seed)
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn apply_tilemap_2d_auto_tile_seed(tilemap: &mut Tilemap2D, seed: u64) {
+        tilemap.set_auto_tile_seed(seed);
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn solve_auto_tiles_2d(
+        grid_kind: GridKind,
+        tileset: &Tileset2D,
+        seed: u64,
+        set: u32,
+        terrain: Option<u32>,
+        cells: &[IVec2],
+        get_cell: impl Fn(IVec2) -> TileCell2D,
+    ) -> Result<Vec<(IVec2, TileCell2D)>, AutoTileError> {
+        crate::auto_tile::solve_auto_tiles_2d(grid_kind, tileset, seed, set, terrain, cells, get_cell)
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn apply_auto_tiles_2d(
+        data: &mut TileData2D,
+        grid_kind: GridKind,
+        tileset: &Tileset2D,
+        seed: u64,
+        set: u32,
+        terrain: u32,
+        cells: &[IVec2],
+    ) -> Result<Vec<(IVec2, TileCell2D)>, AutoTileError> {
+        crate::auto_tile::apply_auto_tiles_2d(data, grid_kind, tileset, seed, set, terrain, cells)
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn erase_auto_tiles_2d(
+        data: &mut TileData2D,
+        grid_kind: GridKind,
+        tileset: &Tileset2D,
+        seed: u64,
+        set: u32,
+        cells: &[IVec2],
+    ) -> Result<Vec<(IVec2, TileCell2D)>, AutoTileError> {
+        crate::auto_tile::erase_auto_tiles_2d(data, grid_kind, tileset, seed, set, cells)
     }
 }

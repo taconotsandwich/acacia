@@ -42,7 +42,7 @@ use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 const SCHEMA_NAME: &str = "Tilemap2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";
-const FIELDS: [&str; 10] = [
+const FIELDS: [&str; 11] = [
     "Tileset",
     "TileData",
     "SortLayer",
@@ -53,6 +53,7 @@ const FIELDS: [&str; 10] = [
     "HexSideLength",
     "Color",
     "TintPalette",
+    "AutoTileSeed",
 ];
 
 pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
@@ -93,6 +94,7 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
         );
         t.insert("Color".into(), m.color().encode_field());
         t.insert("TintPalette".into(), palette_value(m.tint_palette()));
+        t.insert("AutoTileSeed".into(), m.auto_tile_seed().encode_field());
         Ok(Some(acacia_binary::Value::Table(t)))
     });
 
@@ -121,6 +123,7 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
             Color::decode_field(SCHEMA_NAME, "Color", value)
         })?;
         let tint_palette = parse_tint_palette_field(t)?;
+        let auto_tile_seed = field(t, "AutoTileSeed", 0_u64)?;
 
         // Resolve handles through the `AssetServer` when present so the
         // referenced Tileset2D + TileData2D (and their transitive deps such as
@@ -159,7 +162,8 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
         .with_projection(projection)
         .with_stagger_axis(stagger_axis)
         .with_stagger_index(stagger_index)
-        .with_hex_side_length(hex_side_length);
+        .with_hex_side_length(hex_side_length)
+        .with_auto_tile_seed(auto_tile_seed);
         tilemap
             .set_color(color)
             .map_err(|error| field_error(SCHEMA_NAME, "Color", format!("is refused: {error}")))?;
@@ -189,6 +193,7 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
         );
         t.insert("Color".into(), Color::WHITE.encode_field());
         t.insert("TintPalette".into(), palette_value(&[]));
+        t.insert("AutoTileSeed".into(), 0_u64.encode_field());
         Ok(acacia_binary::Value::Table(t))
     }));
 
@@ -247,6 +252,11 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
             desc::FieldType::Array {
                 element: Box::new(Color::descriptor_field_type()),
             },
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "AutoTileSeed",
+            "Auto Tile Seed",
+            u64::descriptor_field_type(),
         ));
         cd
     };

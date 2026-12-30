@@ -61,6 +61,7 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         let stagger_axis = field(table, "StaggerAxis", defaults.stagger_axis())?;
         let stagger_index = field(table, "StaggerIndex", defaults.stagger_index())?;
         let hex_side_length = field(table, "HexSideLength", defaults.hex_side_length())?;
+        let auto_tile_seed = field(table, "AutoTileSeed", defaults.auto_tile_seed())?;
 
         let mut tilemap = defaults;
         tilemap
@@ -77,6 +78,7 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         tilemap
             .set_hex_side_length(hex_side_length)
             .map_err(|error| field_error(SCHEMA_NAME, "HexSideLength", error.to_string()))?;
+        tilemap.set_auto_tile_seed(auto_tile_seed);
         // Start loading through the server when one is wired, so the tileset's
         // meshes and the cells arrive; a bare handle keeps fixtures that fill
         // handles themselves working.
@@ -149,6 +151,11 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         "Hex Side Length",
         desc::FieldType::F32,
     ));
+    cd.fields.push(desc::field_descriptor!(
+        "AutoTileSeed",
+        "Auto Tile Seed",
+        u64::descriptor_field_type(),
+    ));
 
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
@@ -187,6 +194,7 @@ fn encode(tilemap: &Tilemap3D) -> Table {
     table.insert("StaggerAxis".into(), tilemap.stagger_axis().encode_field());
     table.insert("StaggerIndex".into(), tilemap.stagger_index().encode_field());
     table.insert("HexSideLength".into(), tilemap.hex_side_length().encode_field());
+    table.insert("AutoTileSeed".into(), tilemap.auto_tile_seed().encode_field());
     table
 }
 

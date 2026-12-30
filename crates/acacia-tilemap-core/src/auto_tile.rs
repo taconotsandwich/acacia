@@ -194,7 +194,8 @@ pub enum AutoTileValidationError {
     #[error("tile {tile_id} sets vertical peering (`above` or `below`), which is only valid in 3D tilesets")]
     VerticalPeeringIn2D { tile_id: u32 },
     #[error(
-        "tile {tile_id} peering array has length {len}, expected {PEERING_SLOTS_HEX} (hex) or {PEERING_SLOTS_4_SIDED} (4-sided)"
+        "tile {tile_id} peering array has length {len}, \
+         expected {PEERING_SLOTS_HEX} (hex) or {PEERING_SLOTS_4_SIDED} (4-sided)"
     )]
     InvalidPeeringLength { tile_id: u32, len: usize },
     #[error(

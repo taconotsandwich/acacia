@@ -19,10 +19,11 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
+use crate::auto_tile::{check_grown_bounds_2d, map_bounds_error_2d, solve_auto_tiles_2d};
 use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
 use crate::tileset::Tileset2D;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
-use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex};
 
 #[cfg(feature = "physics-2d")]
 mod collision_dirty;
@@ -107,6 +108,8 @@ pub struct Tilemap2D {
     stagger_index: TilemapStaggerIndex,
     /// A hexagon's flat side along the stagger axis, in tileset pixels.
     hex_side_length: u32,
+    /// Seed mixed with cell coordinates to break weighted auto-tile ties deterministically.
+    auto_tile_seed: u64,
     /// Runtime content revision. Mutating tile data or render-affecting
     /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
@@ -146,6 +149,7 @@ impl Tilemap2D {
             stagger_axis: TilemapStaggerAxis::default(),
             stagger_index: TilemapStaggerIndex::default(),
             hex_side_length: 0,
+            auto_tile_seed: 0,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -178,6 +182,7 @@ impl Tilemap2D {
             stagger_axis: TilemapStaggerAxis::default(),
             stagger_index: TilemapStaggerIndex::default(),
             hex_side_length: 0,
+            auto_tile_seed: 0,
             revision: 1,
             #[cfg(feature = "physics-2d")]
             collision_dirty: DirtyMarks::all(1),
@@ -312,6 +317,100 @@ impl Tilemap2D {
     pub fn with_hex_side_length(mut self, hex_side_length: u32) -> Self {
         self.set_hex_side_length(hex_side_length);
         self
+    }
+
+    /// Deterministic seed used to break weighted ties between equal-scoring
+    /// auto-tile candidates. Defaults to `0`.
+    pub fn auto_tile_seed(&self) -> u64 {
+        self.auto_tile_seed
+    }
+
+    /// Set the deterministic seed used by [`Self::set_auto_tile`],
+    /// [`Self::set_auto_tiles`], [`Self::erase_auto_tile`], and
+    /// [`Self::erase_auto_tiles`].
+    pub fn set_auto_tile_seed(&mut self, seed: u64) {
+        self.auto_tile_seed = seed;
+    }
+
+    /// Set [`Self::auto_tile_seed`] in-place and return `self` for chaining.
+    pub fn with_auto_tile_seed(mut self, seed: u64) -> Self {
+        self.set_auto_tile_seed(seed);
+        self
+    }
+
+    /// Paint a single cell with `terrain` from auto-tile `set` in `tileset`,
+    /// updating the cell and every adjacent neighbor belonging to `set`.
+    ///
+    /// Existing tint indices on occupied cells are preserved; newly occupied
+    /// cells receive tint `0`. On error, zero cells or bounds change.
+    pub fn set_auto_tile(
+        &mut self,
+        cell: IVec2,
+        set: u32,
+        terrain: u32,
+        tileset: &Tileset2D,
+    ) -> Result<(), AutoTileError> {
+        self.set_auto_tiles(&[cell], set, terrain, tileset)
+    }
+
+    /// Paint a batch of cells with `terrain` from auto-tile `set` in
+    /// `tileset`, updating every painted cell and every adjacent neighbor
+    /// belonging to `set` from a single pre-edit snapshot.
+    ///
+    /// Duplicates count once and input order has no effect. Existing tint
+    /// indices on occupied cells are preserved; newly occupied cells receive
+    /// tint `0`. On error (including bounds overflow or allocation failure on
+    /// any cell in the batch), zero cells or bounds change.
+    pub fn set_auto_tiles(
+        &mut self,
+        cells: &[IVec2],
+        set: u32,
+        terrain: u32,
+        tileset: &Tileset2D,
+    ) -> Result<(), AutoTileError> {
+        let writes = solve_auto_tiles_2d(
+            self.grid_kind(),
+            tileset,
+            self.auto_tile_seed,
+            set,
+            Some(terrain),
+            cells,
+            |c| self.get_tile(c),
+        )?;
+        let grown = check_grown_bounds_2d(self.cell_bounds(), cells)?;
+        if writes.is_empty() {
+            return Ok(());
+        }
+        self.resize_bounds(grown).map_err(map_bounds_error_2d)?;
+        for (cell, tile) in writes {
+            self.set_tile(cell, tile).map_err(map_bounds_error_2d)?;
+        }
+        Ok(())
+    }
+
+    /// Erase a single cell belonging to auto-tile `set` in `tileset` and
+    /// re-solve its remaining neighbors in `set`.
+    ///
+    /// If `cell` is empty or holds a tile from another set (or no set), it is
+    /// left untouched and `Ok(())` is returned.
+    pub fn erase_auto_tile(&mut self, cell: IVec2, set: u32, tileset: &Tileset2D) -> Result<(), AutoTileError> {
+        self.erase_auto_tiles(&[cell], set, tileset)
+    }
+
+    /// Erase every cell in `cells` that currently belongs to auto-tile `set`
+    /// in `tileset` and re-solve their remaining neighbors in `set`.
+    ///
+    /// Cells that are empty or hold tiles from another set (or no set) are
+    /// left untouched and are not an error. Duplicates count once and input
+    /// order has no effect.
+    pub fn erase_auto_tiles(&mut self, cells: &[IVec2], set: u32, tileset: &Tileset2D) -> Result<(), AutoTileError> {
+        let writes = solve_auto_tiles_2d(self.grid_kind(), tileset, self.auto_tile_seed, set, None, cells, |c| {
+            self.get_tile(c)
+        })?;
+        for (cell, tile) in writes {
+            self.set_tile(cell, tile).map_err(map_bounds_error_2d)?;
+        }
+        Ok(())
     }
 
     /// Tilemap-local centre of `cell`, as the renderer and the colliders

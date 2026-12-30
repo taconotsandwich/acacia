@@ -26,7 +26,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `auto_tile` | `AutoTileMode`, `AutoTileTerrain`, `AutoTileTransforms`, `AutoTileSet`, `AutoTile`, `StoredAutoTile*`, `AutoTileValidationError`, `AutoTileError`, and `validate_{stored,runtime}_auto_tiles` |
+| `auto_tile`, `auto_tile_solver` | `AutoTileMode`, `AutoTileTerrain`, `AutoTileTransforms`, `AutoTileSet`, `AutoTile`, `StoredAutoTile*`, `AutoTileValidationError`, `AutoTileError`, `validate_{stored,runtime}_auto_tiles`, and the shared centered/boundary matcher, scorer, and deterministic SplitMix64 candidate selector |
 | `grid`, `src/grid/fields.rs` | `TilemapStaggerAxis`, `TilemapStaggerIndex`, `Stagger`, `GridKind`, `CellEdges`, `GridLayout`, `MAX_NEIGHBORS`, `iso_grid_to_local`, `iso_local_to_grid`, and the string-enum `DescriptorField` implementations |
 | `hydration` | `HydratableTilemap` trait and `hydrate_tilemaps` world pass |
 | `engine`, `script` | Engine-internal grid/auto-tile/hydration exports; opt-in `Acacia.Engine.Tilemap` script exports (`TilemapStaggerAxis`, `TilemapStaggerIndex`, `AutoTileError`) |

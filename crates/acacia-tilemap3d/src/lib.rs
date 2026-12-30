@@ -20,6 +20,7 @@
 
 #![forbid(unsafe_code)]
 
+mod auto_tile;
 mod cells;
 #[cfg(any(feature = "physics-3d", feature = "navigation-3d"))]
 mod collision;

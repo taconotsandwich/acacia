@@ -1,13 +1,13 @@
 //! Engine-internal helpers and validated check/apply hooks for `acacia-tilemap3d`.
 
 use acacia_ecs::transform3d::WorldTransform3D;
-use acacia_tilemap_core::engine::validate_runtime_auto_tiles;
-use acacia_tilemap_core::{AutoTileSet, TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::engine::{Stagger, validate_runtime_auto_tiles};
+use acacia_tilemap_core::{AutoTileError, AutoTileSet, TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec3, Vec3};
 
 use crate::tileset_loader::auto_tile_validation_to_tileset_error;
 use crate::{
-    CellHit, Chunk3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
+    CellHit, Chunk3D, TileCell3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
     TilemapCellLayout, Tileset3D, Tileset3DError,
 };
 
@@ -185,4 +185,53 @@ pub fn apply_tilemap_3d_hex_side_length(tilemap: &mut Tilemap3D, hex_side_length
     tilemap
         .set_hex_side_length(hex_side_length)
         .expect("validated hex_side_length must apply");
+}
+
+pub fn check_tilemap_3d_auto_tile_seed(_tilemap: &Tilemap3D, seed: u64) -> Result<u64, Tilemap3DSettingError> {
+    Ok(seed)
+}
+
+pub fn apply_tilemap_3d_auto_tile_seed(tilemap: &mut Tilemap3D, seed: u64) {
+    tilemap.set_auto_tile_seed(seed);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn solve_auto_tiles_3d(
+    layout: TilemapCellLayout,
+    stagger: Stagger,
+    tileset: &Tileset3D,
+    seed: u64,
+    set: u32,
+    terrain: Option<u32>,
+    cells: &[IVec3],
+    get_cell: impl Fn(IVec3) -> TileCell3D,
+) -> Result<Vec<(IVec3, TileCell3D)>, AutoTileError> {
+    crate::auto_tile::solve_auto_tiles_3d(layout, stagger, tileset, seed, set, terrain, cells, get_cell)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn apply_auto_tiles_3d(
+    data: &mut TileData3D,
+    layout: TilemapCellLayout,
+    stagger: Stagger,
+    tileset: &Tileset3D,
+    seed: u64,
+    set: u32,
+    terrain: u32,
+    cells: &[IVec3],
+) -> Result<Vec<(IVec3, TileCell3D)>, AutoTileError> {
+    crate::auto_tile::apply_auto_tiles_3d(data, layout, stagger, tileset, seed, set, terrain, cells)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn erase_auto_tiles_3d(
+    data: &mut TileData3D,
+    layout: TilemapCellLayout,
+    stagger: Stagger,
+    tileset: &Tileset3D,
+    seed: u64,
+    set: u32,
+    cells: &[IVec3],
+) -> Result<Vec<(IVec3, TileCell3D)>, AutoTileError> {
+    crate::auto_tile::erase_auto_tiles_3d(data, layout, stagger, tileset, seed, set, cells)
 }

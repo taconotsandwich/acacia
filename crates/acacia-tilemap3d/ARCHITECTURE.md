@@ -24,7 +24,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 |---|---|
 | `cells`, `tile_data` | `TileCell3D`, 16x16x16 `Chunk3D`, `TileData3D`, `TilemapBoundsError3D`, `TileData3DLoader` |
 | `orientation`, `coordinates`, `raycast` | `CellAxis`, `CellOrientation`, square and hexagonal 3D cell transforms, `CellHit` and hexagonal prism raycasts (`src/raycast/hexagonal.rs`) |
-| `tilemap`, `tileset`, `tileset_loader` | `Tilemap3D`, `TilemapCellLayout`, `Tilemap3DSettingError`; `Tileset3D`, `TileDef3D`, `TilePart3D`, `TileCollision3D`, `TileNavigationSource3D` and `Tileset3DLoader` |
+| `tilemap`, `tileset`, `tileset_loader`, `auto_tile` | `Tilemap3D` (`auto_tile_seed`, `set_auto_tile*`, `erase_auto_tile*`), `TilemapCellLayout`, `Tilemap3DSettingError`; `Tileset3D`, `TileDef3D` (`auto_tile`) and `Tileset3DLoader`; 3D `+Y` rotation peering and `solve_auto_tiles_3d` / `apply_auto_tiles_3d` / `erase_auto_tiles_3d` |
 | `serde`, `hydration`, `plugin` | `Tilemap3D` node descriptor (`register_tilemap_3d_descriptor`), `hydrate_tilemap_3d_cells_system` over `acacia-tilemap-core`, `TilemapPlugin3D` |
 | `meshes`, `render`, `render_plugin` | Tile part mesh resolution, `Tilemap3DRenderCache`, `build_tilemap_3d_batches_system`, `TilemapRenderPlugin3D` |
 | `collision`, `navigation` | Chunk trimesh colliders (`generate_tilemap_3d_colliders_system`) and `NavMeshSource3D` triangle surfaces (`tilemap_3d_navigation_sources_system`) |
