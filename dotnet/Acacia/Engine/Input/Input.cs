@@ -348,6 +348,47 @@ public static partial class Input
             throw new InvalidOperationException(NativeErrors.Describe("Input rumble setting failed", status));
     }
 
+    /// <summary>
+    /// Whether motion sensors (gyroscope, accelerometer and attitude sensor) have been requested.
+    /// Off by default on every platform. Enabling is a request that never fails: on a platform
+    /// without sensors permission reads <see cref="MotionSensorPermission.Denied"/>; on the web,
+    /// enabling outside a user gesture leaves permission <see cref="MotionSensorPermission.Pending"/>
+    /// until the next gesture. Disabling stops platform sensor listeners and disconnects the sensor
+    /// devices.
+    /// </summary>
+    public static unsafe bool MotionSensorsEnabled
+    {
+        get
+        {
+            byte enabled = 0;
+            StatusCode status = NativeMethods.acacia_input_motion_sensors_get_enabled((IntPtr)(&enabled));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input motion sensors read failed", status));
+            return enabled != 0;
+        }
+        set
+        {
+            StatusCode status = NativeMethods.acacia_input_motion_sensors_set_enabled(value ? (byte)1 : (byte)0);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Input motion sensors write failed", status));
+        }
+    }
+
+    /// <summary>Whether the app may read the device's motion sensors.</summary>
+    public static unsafe MotionSensorPermission MotionSensorPermission
+    {
+        get
+        {
+            byte permission = 0;
+            StatusCode status = NativeMethods.acacia_input_motion_sensor_permission((IntPtr)(&permission));
+            if (status != StatusCode.Ok || permission > (byte)MotionSensorPermission.Denied)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Input motion sensor permission read failed", status)
+                );
+            return (MotionSensorPermission)permission;
+        }
+    }
+
     public static InputUser AddUser()
     {
         int index = NativeMethods.acacia_input_add_user();

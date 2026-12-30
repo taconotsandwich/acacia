@@ -2,6 +2,7 @@ use crate::control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceI
 use crate::raw::TextInputEvent;
 use crate::types::{
     GamepadModel, GamepadTrigger, InputControlBindingKind, InputTriggerEffect, InputValue, InputValueKind,
+    MotionSensorPermission,
 };
 use acacia_core::{AssetId, Color};
 use acacia_ecs::Resource;
@@ -198,6 +199,14 @@ pub trait InputProvider: Send + Sync {
     /// Prepares the provider's panel for a user who reads `devices`.
     /// The owned operation must not borrow the provider or input resource.
     fn binding_panel(&mut self, _user: InputUser, _devices: &[InputDeviceId]) -> Option<InputBindingPanel> {
+        None
+    }
+    /// Turns platform motion sensors on or off. Providers without motion
+    /// sensors ignore this call.
+    fn set_motion_sensors_enabled(&mut self, _enabled: bool) {}
+    /// The provider's motion sensor permission, or `None` when the provider
+    /// offers no motion sensors.
+    fn motion_sensor_permission(&self) -> Option<MotionSensorPermission> {
         None
     }
 }
@@ -406,6 +415,35 @@ impl InputProvider for InputProviderRegistry {
             .filter_map(|provider| provider.binding_panel(user, devices))
             .collect::<Vec<_>>();
         (!panels.is_empty()).then(|| InputBindingPanel::new(move || panels.into_iter().any(InputBindingPanel::open)))
+    }
+
+    fn set_motion_sensors_enabled(&mut self, enabled: bool) {
+        for provider in &mut self.providers {
+            provider.set_motion_sensors_enabled(enabled);
+        }
+        self.refresh_devices();
+    }
+
+    fn motion_sensor_permission(&self) -> Option<MotionSensorPermission> {
+        let mut best: Option<MotionSensorPermission> = None;
+        for provider in &self.providers {
+            let Some(permission) = provider.motion_sensor_permission() else {
+                continue;
+            };
+            best = Some(match (best, permission) {
+                (Some(MotionSensorPermission::Granted), _) | (_, MotionSensorPermission::Granted) => {
+                    MotionSensorPermission::Granted
+                }
+                (Some(MotionSensorPermission::Pending), _) | (_, MotionSensorPermission::Pending) => {
+                    MotionSensorPermission::Pending
+                }
+                (Some(MotionSensorPermission::Undetermined), _) | (_, MotionSensorPermission::Undetermined) => {
+                    MotionSensorPermission::Undetermined
+                }
+                _ => MotionSensorPermission::Denied,
+            });
+        }
+        best
     }
 }
 

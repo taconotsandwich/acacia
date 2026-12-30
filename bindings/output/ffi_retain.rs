@@ -2362,6 +2362,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_layout_is();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_motion_sensor_permission();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_motion_sensors_get_enabled();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_motion_sensors_set_enabled();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_delta();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_is_down();
@@ -7285,6 +7291,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_layout_base as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_layout_is as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_motion_sensor_permission as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_motion_sensors_get_enabled as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_motion_sensors_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_delta as *const () as usize);
     #[cfg(feature = "acacia-input")]

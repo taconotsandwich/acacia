@@ -39,7 +39,7 @@ Package: `acacia-input`. Zone: runtime.
 
 - `Input` / `engine::InputState`: `Input` is the script-facing world resource with zero public fields;
   `InputState` (`of` / `of_mut`) holds the engine state (`new` / `with_config`, `add_provider`, `set_provider`,
-  `add_layouts`, `poll_tick`, UI bridge, the rumble setting).
+  `add_layouts`, `poll_tick`, UI bridge, the rumble setting, and motion sensor opt-in state).
 - `InputPlugin`: inserts the resources, registers `InputSettings` and the events, and schedules `input_poll`.
 - `ActionMapSet`: the merged action maps and `ControlScheme`s; each `ActionMap` holds `ActionDef`s and their `Binding`s.
 - `UserState`: one user's paired devices, active scheme, context stack, binding and processor overrides,
@@ -145,5 +145,5 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 - `InputPlugin`, which `acacia-runtime` installs, `INPUT_POLL_SET`, and `input_poll`.
 - `InputQueue::install` for injection; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
-- `script`: opt-in script surface re-exporting the `controls` attribute macro, `Input`, input action, map, context, rebind, binding and processor override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), text input session, error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
+- `script`: opt-in script surface re-exporting the `controls` attribute macro, `Input`, input action, map, context, rebind, binding and processor override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), text input session, error, settings and `MotionSensorPermission` types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
 - `engine`: cross-crate engine plumbing (`InputState`, `RUST_SCRIPT_SESSION`, context/scheme/rebind/override accessors, the script cursor shape and picture checks and applies); `__private`: every item `#[controls]` expands to, which the facade re-exports as `acacia::__private::input`.

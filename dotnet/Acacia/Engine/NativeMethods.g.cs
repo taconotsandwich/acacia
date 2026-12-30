@@ -31634,6 +31634,72 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read whether motion sensors have been enabled.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_motion_sensors_get_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_motion_sensors_get_enabled_native(IntPtr out_enabled);
+
+    internal static StatusCode acacia_input_motion_sensors_get_enabled(IntPtr out_enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_motion_sensors_get_enabled_native(out_enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_motion_sensors_get_enabled_native(out_enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_motion_sensors_get_enabled", __ffiStart);
+        }
+    }
+
+    /// <summary>Turn motion sensors on (1) or off (0).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_motion_sensors_set_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_motion_sensors_set_enabled_native(byte enabled);
+
+    internal static StatusCode acacia_input_motion_sensors_set_enabled(byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_motion_sensors_set_enabled_native(enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_motion_sensors_set_enabled_native(enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_motion_sensors_set_enabled", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the platform's motion sensor permission state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_motion_sensor_permission")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_input_motion_sensor_permission_native(IntPtr out_permission);
+
+    internal static StatusCode acacia_input_motion_sensor_permission(IntPtr out_permission)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_motion_sensor_permission_native(out_permission);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_motion_sensor_permission_native(out_permission);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_motion_sensor_permission", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_touchscreen_available")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_input_touchscreen_available_native();

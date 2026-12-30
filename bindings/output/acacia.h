@@ -4792,6 +4792,9 @@ uint8_t acacia_input_device_control_edge(uint32_t device, uint32_t control, uint
 acacia_status_code acacia_input_read_device_control(uint32_t device, uint32_t control, acacia_control_value* out_value);
 acacia_status_code acacia_input_test_world_device_frame(const uint8_t* json_ptr, int32_t json_len);
 uint64_t acacia_input_user_platform_user(int32_t user_index);
+acacia_status_code acacia_input_motion_sensors_get_enabled(uint8_t* out_enabled);
+acacia_status_code acacia_input_motion_sensors_set_enabled(uint8_t enabled);
+acacia_status_code acacia_input_motion_sensor_permission(uint8_t* out_permission);
 uint8_t acacia_input_touchscreen_available(void);
 int32_t acacia_input_touch_count(void);
 uint8_t acacia_input_get_touch(int32_t index, acacia_input_touch* out_touch);

@@ -191,6 +191,8 @@ pub struct InputState {
     pub(crate) fallback_cursor_contexts: Vec<crate::ui_bridge::FallbackCursorEntry>,
     pub(crate) known_cursor_windows: HashSet<u64>,
     pub(crate) custom_cursor_images: bool,
+    motion_sensors_enabled: bool,
+    motion_sensors_unsupported_warned: bool,
     scratch: InputScratch,
 }
 
@@ -235,6 +237,26 @@ impl Input {
     /// available count. At most `destination.len()` entries are written.
     pub fn read_pinch_gestures(&self, window_id: u64, destination: &mut [crate::PinchGesture]) -> usize {
         self.state.read_pinch_gestures(window_id, destination)
+    }
+
+    /// Whether motion sensors (gyroscope, accelerometer and attitude sensor)
+    /// have been requested. Off by default on every platform.
+    pub fn motion_sensors_enabled(&self) -> bool {
+        self.state.motion_sensors_enabled()
+    }
+
+    /// Turns motion sensors on or off. Enabling is a request that never fails:
+    /// on a platform without sensors permission reads `Denied` and a warning is
+    /// logged once; on the web, enabling outside a user gesture leaves
+    /// permission `Pending` until the next gesture. Disabling stops platform
+    /// sensor listeners and disconnects the sensor devices.
+    pub fn set_motion_sensors_enabled(&mut self, enabled: bool) {
+        self.state.set_motion_sensors_enabled(enabled);
+    }
+
+    /// Whether the app may read the device's motion sensors.
+    pub fn motion_sensor_permission(&self) -> crate::MotionSensorPermission {
+        self.state.motion_sensor_permission()
     }
 }
 
@@ -581,6 +603,8 @@ impl InputState {
             fallback_cursor_contexts: Vec::new(),
             known_cursor_windows: HashSet::default(),
             custom_cursor_images: false,
+            motion_sensors_enabled: false,
+            motion_sensors_unsupported_warned: false,
             scratch: InputScratch::default(),
         }
     }
@@ -647,11 +671,36 @@ impl InputState {
         self.refresh_user_schemes();
     }
 
-    pub fn set_provider(&mut self, provider: Box<dyn InputProvider>) {
+    pub fn motion_sensors_enabled(&self) -> bool {
+        self.motion_sensors_enabled
+    }
+
+    pub fn set_motion_sensors_enabled(&mut self, enabled: bool) {
+        self.motion_sensors_enabled = enabled;
+        self.providers.set_motion_sensors_enabled(enabled);
+        if enabled && self.providers.motion_sensor_permission().is_none() && !self.motion_sensors_unsupported_warned {
+            self.motion_sensors_unsupported_warned = true;
+            tracing::warn!("Motion sensors are unavailable on this platform");
+        }
+    }
+
+    pub fn motion_sensor_permission(&self) -> crate::MotionSensorPermission {
+        self.providers
+            .motion_sensor_permission()
+            .unwrap_or(crate::MotionSensorPermission::Denied)
+    }
+
+    pub fn set_provider(&mut self, mut provider: Box<dyn InputProvider>) {
+        if self.motion_sensors_enabled {
+            provider.set_motion_sensors_enabled(true);
+        }
         self.providers.replace_with(provider);
     }
 
-    pub fn add_provider(&mut self, provider: Box<dyn InputProvider>) {
+    pub fn add_provider(&mut self, mut provider: Box<dyn InputProvider>) {
+        if self.motion_sensors_enabled {
+            provider.set_motion_sensors_enabled(true);
+        }
         self.providers.add(provider);
     }
 

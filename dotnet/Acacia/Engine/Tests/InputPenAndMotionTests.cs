@@ -107,4 +107,18 @@ public sealed class InputPenAndMotionTests : IDisposable
         Assert.Equal(Vector3.Zero, gyroscope.AngularVelocity);
         Assert.Equal(Quaternion.Identity, attitude.Attitude);
     }
+
+    [Fact]
+    public void MotionSensorsStartDisabledAndReportDeniedWithoutProviderSupport()
+    {
+        Assert.False(Input.Input.MotionSensorsEnabled);
+        Assert.Equal(MotionSensorPermission.Denied, Input.Input.MotionSensorPermission);
+
+        Input.Input.MotionSensorsEnabled = true;
+        Assert.True(Input.Input.MotionSensorsEnabled);
+        Assert.Equal(MotionSensorPermission.Denied, Input.Input.MotionSensorPermission);
+
+        Input.Input.MotionSensorsEnabled = false;
+        Assert.False(Input.Input.MotionSensorsEnabled);
+    }
 }

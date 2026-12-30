@@ -24,10 +24,10 @@ Package: `acacia-core`. Zone: runtime.
 | `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
 | `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state (a contact slot's phase is `None` while it holds no contact, `0` in its `Finger<n>/Phase` control); the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs`; `TextInputPurpose`, the kind of text a field or session asks for |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
-| `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind` |
+| `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind`, `MotionSensorPermission` |
 | `cursor`, `pointer` | `CursorState` (with `TextureRef` picture slot and pending-resolution state), `CursorMode`, `CursorIcon`, `PendingCursorPicture`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `CursorIcon`, `CursorMode`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `CursorIcon`, `CursorMode`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`, `MotionSensorPermission`) |
 
 ## Key types
 
@@ -41,7 +41,9 @@ Package: `acacia-core`. Zone: runtime.
   provider that owns the device. Motors are the one required haptic
   output; trigger motors, trigger effects and the light bar default to
   nothing, for a provider whose devices lack them, and `stop_haptics`
-  ends all of them.
+  ends all of them. `set_motion_sensors_enabled` and
+  `motion_sensor_permission` forward motion sensor opt-in and permission
+  queries across providers.
 - `PendingInputProviders`: the resource a platform backend such as
   `acacia-winit` hands its provider through before the input pipeline
   takes it.
