@@ -93,15 +93,15 @@ tr, td, th { vertical-align: inherit; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
-input, select, button, textarea { font: 13.3333px system-ui; }
+input, select, button, textarea { font: 0.8333333rem system-ui; }
 input[type="checkbox" i], input[type="radio" i] {
     box-sizing: border-box;
-    width: 13px;
-    height: 13px;
-    margin: 3px 3px 3px 4px;
+    width: 0.975em;
+    height: 0.975em;
+    margin: 0.22500001em 0.22500001em 0.22500001em 0.3em;
 }
-input[type="radio" i] { margin: 3px 3px 0 5px; }
-input[type="range" i] { width: 129px; height: 16px; margin: 2px; }
+input[type="radio" i] { margin: 0.22500001em 0.22500001em 0 0.375em; }
+input[type="range" i] { width: 9.675em; height: 1.2em; margin: 0.15em; }
 input[type="search" i] { box-sizing: border-box; }
 progress { box-sizing: border-box; width: 10em; height: 1em; vertical-align: -0.2em; }
 meter { box-sizing: border-box; width: 5em; height: 1em; vertical-align: -0.2em; }
@@ -149,15 +149,15 @@ input[type="checkbox" i], input[type="radio" i], input[type="range" i] {
 }
 input[type="color" i] {
     box-sizing: border-box;
-    width: 50px;
-    height: 27px;
+    width: 3.75em;
+    height: 2.025em;
     padding: 1px 2px;
     background-color: #efefef;
     cursor: default;
 }
 input[type="date" i], input[type="month" i], input[type="week" i], input[type="time" i],
 input[type="datetime-local" i] {
-    padding-right: 22px;
+    padding-right: 1.65em;
     white-space: pre;
     cursor: default;
 }
@@ -184,7 +184,7 @@ pub(super) static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLoc
 });
 
 const UA_BASE_SELECT_CSS: &str = r#"
-select { min-width: 24px; min-height: 24px; }
+select { min-width: 1.8000001em; min-height: 1.8000001em; }
 "#;
 
 pub(super) static UA_BASE_SELECT_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
@@ -196,10 +196,10 @@ const UA_TOOLTIP_CSS: &str = r#"
     display: block;
     position-area: top;
     position-try-fallbacks: flip-block;
-    margin: 6px 0;
-    padding: 4px 8px;
-    max-width: 260px;
-    font-size: 12px;
+    margin: 0.375rem 0;
+    padding: 0.25rem 0.5rem;
+    max-width: 16.25rem;
+    font-size: 0.75rem;
     color: #f0f0f5;
     background-color: #1c1d24;
     border-width: 1px;
@@ -220,12 +220,12 @@ const UA_PICKER_CSS: &str = r#"
     display: flex;
     flex-direction: row;
     align-items: flex-start;
-    gap: 12px;
+    gap: 0.75rem;
     position-area: bottom span-right;
     position-try-fallbacks: flip-block;
-    margin: 2px 0;
-    padding: 8px;
-    font-size: 13px;
+    margin: 0.125rem 0;
+    padding: 0.5rem;
+    font-size: 0.8125rem;
     line-height: 1.2;
     color: #1c1d24;
     background-color: #ffffff;
@@ -247,8 +247,8 @@ pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =
 /// unless a rule says otherwise, as a browser's are.
 const UA_FILE_SELECTOR_BUTTON_CSS: &str = r#"
 *::file-selector-button {
-    margin-right: 4px;
-    padding: 2px 7px;
+    margin-right: 0.3em;
+    padding: 0.15em 0.525em;
     background-color: #efefef;
     border-width: 1px;
     border-style: solid;
@@ -268,15 +268,15 @@ pub(super) static UA_FILE_SELECTOR_BUTTON_STYLESHEET: LazyLock<Stylesheet> = Laz
 const UA_PICKER_PARTS_CSS: &str = r#"
 [part="color"], [part="calendar"], [part="months"] { order: 0; }
 [part="time"] { order: 1; }
-[part="color"] { display: flex; flex-direction: column; gap: 8px; width: 200px; }
+[part="color"] { display: flex; flex-direction: column; gap: 0.5rem; width: 12.5rem; }
 [part="area"] {
     position: relative;
-    height: 150px;
+    height: 9.375rem;
     border-radius: 2px;
     background-image: linear-gradient(to top, #000000, rgba(0, 0, 0, 0)),
         linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0));
 }
-[part="hue"], [part="alpha"] { position: relative; height: 12px; border-radius: 6px; }
+[part="hue"], [part="alpha"] { position: relative; height: 0.75rem; border-radius: 0.375rem; }
 [part="hue"] {
     background-image: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
 }
@@ -288,24 +288,24 @@ const UA_PICKER_PARTS_CSS: &str = r#"
     border-color: #ffffff;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
-[part="area-thumb"] { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 6px; }
-[part="strip-thumb"] { top: -2px; width: 8px; height: 16px; margin-left: -4px; border-radius: 3px; }
+[part="area-thumb"] { width: 0.75rem; height: 0.75rem; margin: -0.375rem 0 0 -0.375rem; border-radius: 0.375rem; }
+[part="strip-thumb"] { top: -0.125rem; width: 0.5rem; height: 1rem; margin-left: -0.25rem; border-radius: 0.1875rem; }
 [part="value"] { font-family: monospace; text-align: center; }
-[part="calendar"], [part="months"] { display: flex; flex-direction: column; gap: 4px; }
+[part="calendar"], [part="months"] { display: flex; flex-direction: column; gap: 0.25rem; }
 [part="header"] { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
 [part="title"] { font-weight: 700; }
-[part="nav"] { padding: 2px 8px; border-radius: 4px; }
-[part="grid"] { display: grid; grid-template-columns: repeat(7, 28px); }
-[part="grid"][data-weeks] { grid-template-columns: repeat(8, 28px); }
+[part="nav"] { padding: 0.125rem 0.5rem; border-radius: 4px; }
+[part="grid"] { display: grid; grid-template-columns: repeat(7, 1.75rem); }
+[part="grid"][data-weeks] { grid-template-columns: repeat(8, 1.75rem); }
 [part="grid"]:not([data-weeks]) > [part="week"] { display: none; }
-[part="month-grid"] { display: grid; grid-template-columns: repeat(3, 56px); gap: 2px; }
-[part="weekday"], [part="week"] { padding: 4px 0; text-align: center; font-size: 11px; color: #6b6e7a; }
-[part="day"], [part="month"], [part="time-cell"] { padding: 4px 0; text-align: center; border-radius: 4px; }
+[part="month-grid"] { display: grid; grid-template-columns: repeat(3, 3.5rem); gap: 0.125rem; }
+[part="weekday"], [part="week"] { padding: 0.25rem 0; text-align: center; font-size: 0.6875rem; color: #6b6e7a; }
+[part="day"], [part="month"], [part="time-cell"] { padding: 0.25rem 0; text-align: center; border-radius: 4px; }
 [part="day"][data-outside] { color: #9a9ca5; }
-[part="time"] { display: flex; flex-direction: row; gap: 8px; }
-[part="hours"], [part="minutes"], [part="seconds"] { display: grid; gap: 2px; align-content: start; }
-[part="hours"] { grid-template-columns: repeat(4, 28px); }
-[part="minutes"], [part="seconds"] { grid-template-columns: repeat(6, 28px); }
+[part="time"] { display: flex; flex-direction: row; gap: 0.5rem; }
+[part="hours"], [part="minutes"], [part="seconds"] { display: grid; gap: 0.125rem; align-content: start; }
+[part="hours"] { grid-template-columns: repeat(4, 1.75rem); }
+[part="minutes"], [part="seconds"] { grid-template-columns: repeat(6, 1.75rem); }
 [aria-disabled="true"] { color: #c4c5cc; }
 [aria-selected="true"] { color: #ffffff; background-color: #2f6fed; }
 [data-active] { outline-width: 2px; outline-style: solid; outline-color: #2f6fed; outline-offset: -2px; }

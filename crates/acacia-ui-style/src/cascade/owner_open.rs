@@ -217,6 +217,14 @@ impl super::StyleResolver {
             &mut order,
         );
         let container = scope.containers.query_container(owner, None);
-        super::cascade_with_container(matched, Some(element_style), scope, container).0
+        // Built-in tooltip and picker chrome measures from the surface's scaled
+        // initial font size rather than the owner's or an author-pinned root's.
+        let initial_font = scope.media.initial_font_size();
+        let mut parent = element_style.clone();
+        parent.font_size = initial_font;
+        parent.root_font_size = initial_font;
+        parent.root_line_height =
+            crate::property::LineHeight::Normal.resolve(initial_font, acacia_text::FontUnitMetrics::default());
+        super::cascade_with_container(matched, Some(&parent), scope, container).0
     }
 }

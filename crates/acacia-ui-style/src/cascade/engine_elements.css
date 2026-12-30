@@ -4,8 +4,8 @@ acacia-split-view {
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    row-gap: 6px !important;
-    column-gap: 6px !important;
+    row-gap: 0.375em !important;
+    column-gap: 0.375em !important;
     appearance: auto;
 }
 acacia-split-view[aria-orientation="vertical"] { flex-direction: column !important; }
@@ -16,7 +16,7 @@ kbd[acacia-input-action] > img { display: block; }
 acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
 table[acacia-items] > thead { display: block; }
 table[acacia-items] tr { display: flex; flex-direction: row; }
-table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
+table[acacia-items] > thead > tr { min-height: 1.5em; flex-shrink: 0; }
 table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
 table[acacia-items] > tbody { display: none; }
 th[acacia-sortable] { cursor: pointer; }
