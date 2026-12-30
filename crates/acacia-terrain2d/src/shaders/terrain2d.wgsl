@@ -100,6 +100,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     let result = vec4<f32>(color, alpha);
 #ifdef LIT
+    if alpha <= 0.0 {
+        discard;
+    }
     let tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
     let tangent = safe_direction(input.tangent, vec2<f32>(1.0, 0.0));
     let bitangent = safe_direction(input.bitangent, vec2<f32>(0.0, 1.0));
@@ -112,7 +115,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     var output: FragmentOutput;
     output.color = result;
-    output.normal = vec4<f32>(normal, alpha);
+    output.normal = vec4<f32>(normal, shape.material.y);
     return output;
 #else
     return result;

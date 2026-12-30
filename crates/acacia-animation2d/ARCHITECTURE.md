@@ -90,8 +90,9 @@ Package: `acacia-animation2d`. Zone: runtime.
    `SkeletonRenderPlugin2D` and no-ops when `GpuDevice` is absent.
 3. `SkeletonRenderer` shares `SpriteViewBuffer` at `@group(0)`, maps `[0, 1]`
    attachment UVs onto each `Sprite`'s atlas rect, culls against `Camera2D`,
-   and invalidates resident skin texture scans on `AssetEvent` reload, unload
-   or removal.
+   invalidates resident skin texture scans on `AssetEvent` reload, unload
+   or removal, and in lit passes discards zero-alpha fragments while writing
+   `SkeletonVertex2D::sort_layer` into `@location(1).a` (replace, unblended).
 4. `graph-authoring` stays opt-in so runtime and script crates never pull
    `acacia-graph`; `ANIMATION_GRAPH_2D_DOMAIN_KEY` remains available without it.
 5. `sync_skeleton_shadow_caster_system`, `SocketAttachment2D`,

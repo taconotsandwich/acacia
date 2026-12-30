@@ -80,7 +80,9 @@ pub struct TilemapInfo {
     /// [`Self::STAGGER_FIRST_SHIFTED`] when the bounds' first line shifts.
     /// Zero for the other projections.
     pub stagger: u32,
-    padding: u32,
+    /// Effective [`acacia_app::SortLayer`] index (`0..=255`) written to
+    /// `@location(1).a` in lit 2D passes.
+    pub sort_layer: u32,
 }
 
 impl TilemapInfo {
@@ -144,6 +146,7 @@ pub struct TilemapInfoKey {
     pub grid_width: u32,
     pub hex_side: u32,
     pub stagger: u32,
+    pub sort_layer: u32,
 }
 
 impl TilemapInfoKey {
@@ -160,6 +163,7 @@ impl TilemapInfoKey {
             grid_width: info.grid_width,
             hex_side: info.hex_side.to_bits(),
             stagger: info.stagger,
+            sort_layer: info.sort_layer,
         }
     }
 }
@@ -393,7 +397,7 @@ fn prepare_tilemap_with_prepared_tables(
         grid_width: tilemap.cell_bounds().size().x as u32,
         hex_side: layout.side(),
         stagger: stagger_bits(tilemap, &layout),
-        padding: 0,
+        sort_layer: u32::from(tilemap.sort_layer().index()),
     };
     let upload_keys = TilemapUploadKeys::from_info(
         &info,

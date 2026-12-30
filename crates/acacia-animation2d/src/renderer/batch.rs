@@ -35,7 +35,7 @@ const TANGENT_DET_EPSILON: f32 = 1e-10;
 const TANGENT_LEN_SQ_EPSILON: f32 = 1e-10;
 
 /// Per-vertex GPU record matching `VertexInput` in `src/shaders/skeleton2d.wgsl`
-/// (96 bytes, tightly packed).
+/// (100 bytes, tightly packed).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct SkeletonVertex2D {
@@ -46,6 +46,7 @@ pub struct SkeletonVertex2D {
     pub dark_color: [f32; 4],
     pub fill_color: [f32; 4],
     pub tangent_basis: [f32; 4],
+    pub sort_layer: u32,
 }
 
 /// Resolved texture binding key for a [`SkeletonDrawCall2D`].
@@ -809,6 +810,7 @@ fn emit_clipped_attachment(
     let base_vertex_usize = prepared.draws[draw_idx].base_vertex as usize;
     let local_base = (prepared.vertices.len() - base_vertex_usize) as u16;
 
+    let sort_layer = u32::from(renderer.sort_layer.index());
     prepared.vertices.reserve(vcount);
     for i in 0..vcount {
         let p = scratch.clipped_positions[i];
@@ -823,6 +825,7 @@ fn emit_clipped_attachment(
             dark_color,
             fill_color,
             tangent_basis: [tx.x, tx.y, by.x, by.y],
+            sort_layer,
         });
     }
 

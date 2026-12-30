@@ -75,6 +75,7 @@ struct TilemapInfo {
     grid_width: u32,
     hex_side: f32,
     stagger: u32,
+    sort_layer: u32,
 };
 
 const PROJECTION_ORTHOGONAL: u32 = 0u;
@@ -119,6 +120,10 @@ struct VertexOutput {
     @location(4) tint: vec4<f32>,
     // Packed tile flip flags, constant over the quad.
     @location(5) @interpolate(flat) cell_flags: u32,
+#ifdef LIT_TARGET
+    // Effective SortLayer index (0..=255), constant over the tilemap draw.
+    @location(6) @interpolate(flat) sort_layer: u32,
+#endif
 };
 
 // `n * (n + 1) / 2`: cells on the first `n` diagonals of a range at least
@@ -248,6 +253,9 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
         out.uv_max = vec2<f32>(0.0, 0.0);
         out.tint = vec4<f32>(0.0, 0.0, 0.0, 0.0);
         out.cell_flags = 0u;
+#ifdef LIT_TARGET
+        out.sort_layer = 0u;
+#endif
         return out;
     }
 
@@ -320,6 +328,9 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     out.uv_max = uv_max;
     out.tint = tint_table[(cell_flags >> CELL_TINT_SHIFT) & 0xFFu];
     out.cell_flags = cell_flags;
+#ifdef LIT_TARGET
+    out.sort_layer = info.sort_layer;
+#endif
     return out;
 }
 
@@ -371,6 +382,9 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     var out: FragmentOutput;
     out.color = vec4<f32>(encoded * alpha, alpha);
 #ifdef LIT_TARGET
+    if (alpha <= 0.0) {
+        discard;
+    }
     let normal_sample = textureSample(normal_texture, normal_sampler, uv);
     var n = normal_sample.rgb * 2.0 - vec3<f32>(1.0);
     // Apply Tiled's forward image transform (diagonal, horizontal, vertical)
@@ -391,7 +405,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     if (len_sq > 0.00000001) {
         view_normal = n * inverseSqrt(len_sq);
     }
-    out.normal = vec4<f32>(view_normal, 1.0);
+    out.normal = vec4<f32>(view_normal, f32(in.sort_layer));
 #endif
     return out;
 }

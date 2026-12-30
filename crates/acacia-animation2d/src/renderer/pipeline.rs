@@ -18,7 +18,7 @@ use crate::renderer::SkeletonVertex2D;
 use crate::shaders::{SKELETON2D_LIT_SHADER_NAME, SKELETON2D_SHADER_NAME};
 use crate::skeleton::SlotBlendMode;
 
-const VERTEX_ATTRIBUTES: [VertexAttribute; 7] = [
+const VERTEX_ATTRIBUTES: [VertexAttribute; 8] = [
     VertexAttribute {
         format: VertexFormat::Float32x2,
         offset: 0,
@@ -54,6 +54,11 @@ const VERTEX_ATTRIBUTES: [VertexAttribute; 7] = [
         offset: 80,
         shader_location: 6,
     },
+    VertexAttribute {
+        format: VertexFormat::Uint32,
+        offset: 96,
+        shader_location: 7,
+    },
 ];
 
 /// Cache key identifying one compiled 2D skeletal [`RenderPipeline`].
@@ -64,7 +69,7 @@ pub struct SkeletonPipelineKey2D {
     pub premultiplied_alpha: bool,
 }
 
-/// Vertex buffer layout for [`SkeletonVertex2D`] (96-byte stride, 7 attributes).
+/// Vertex buffer layout for [`SkeletonVertex2D`] (100-byte stride, 8 attributes).
 pub fn skeleton_vertex_buffer_layout() -> VertexBufferLayout {
     VertexBufferLayout {
         array_stride: core::mem::size_of::<SkeletonVertex2D>() as u64,

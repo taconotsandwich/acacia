@@ -69,6 +69,9 @@ Package: `acacia-terrain2d`. Zone: runtime.
 4. `authoring` and `shader-authoring` are tooling features no game-linkable
    edge turns on (`edge-feature-purity`). The crate commits exclusively to
    `dimension-2d` and `#![forbid(unsafe_code)]`.
+5. Lit `terrain2d.wgsl` passes carry `Terrain2D::sort_layer` in
+   `ShapeUniform::material.y`, discard zero-alpha fragments, and write the
+   layer into `@location(1).a` without blending.
 
 ## Dependencies
 

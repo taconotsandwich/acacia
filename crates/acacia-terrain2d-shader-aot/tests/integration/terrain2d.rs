@@ -14,7 +14,7 @@ use acacia_render::{
     engine::RhiRenderGraph,
 };
 use acacia_render2d::{
-    AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
+    AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, SpritePlugin,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TextureAspect,
@@ -270,10 +270,10 @@ fn terrain2d_lit_target_uses_the_normal_map() {
         (
             [255, 255, 128, 255],
             false,
-            [diagonal, diagonal, 0.0, 1.0],
-            [-diagonal, diagonal, 0.0, 1.0],
+            [diagonal, diagonal, 0.0, 0.0],
+            [-diagonal, diagonal, 0.0, 0.0],
         ),
-        ([128, 128, 255, 255], true, [0.0, 0.0, -1.0, 1.0], [0.0, 0.0, -1.0, 1.0]),
+        ([128, 128, 255, 255], true, [0.0, 0.0, -1.0, 0.0], [0.0, 0.0, -1.0, 0.0]),
     ] {
         let (mut app, color, normal) = fixture(&gpu, true, rgba, reflected);
         let textures = draw(&mut app, &gpu, color, normal);
@@ -287,5 +287,33 @@ fn terrain2d_lit_target_uses_the_normal_map() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn terrain2d_lit_target_writes_sort_layer_in_normal_alpha() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, color, normal) = fixture(&gpu, true, [128, 128, 255, 255], false);
+    let mut terrain_entity = None;
+    app.world
+        .query_each::<(acacia_core::Entity, &Terrain2D), acacia_ecs::Active, ()>(|(entity, _)| {
+            terrain_entity = Some(entity);
+        });
+    let terrain_entity = terrain_entity.expect("terrain entity");
+    app.world
+        .get_component_mut::<Terrain2D>(terrain_entity)
+        .expect("terrain component")
+        .set_sort_layer(acacia_app::SortLayer::new(3));
+    let textures = draw(&mut app, &gpu, color, normal);
+    let normal_tex = textures.texture(normal).unwrap();
+    for (x, y) in [(32, 32), (32, 18)] {
+        let actual = read_normal(&gpu, normal_tex, x, y);
+        assert_eq!(
+            actual[3], 3.0,
+            "lit Terrain2D pixel ({x}, {y}) must write sort_layer 3.0 in normal.a, got {}",
+            actual[3]
+        );
     }
 }
