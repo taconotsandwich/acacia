@@ -166,7 +166,7 @@ fn the_cache_moves_its_generation_only_on_change() {
 
 #[test]
 fn queries_filter_by_kind_and_id() {
-    let mut devices = AudioDevices::new();
+    let mut devices = AudioDevices::default();
     assert!(devices.list().is_empty());
     assert_eq!(devices.default_input(), None);
     assert!(devices.take_change().is_none());
@@ -301,7 +301,7 @@ fn watcher_loop_polls_on_fallback_interval_without_notifications() {
 #[test]
 #[ignore = "talks to the host audio devices"]
 fn watching_the_host_fills_the_list_and_stops_on_unwatch() {
-    let mut devices = AudioDevices::new();
+    let mut devices = AudioDevices::default();
     devices.watch().unwrap();
     assert!(devices.is_watching());
 
@@ -309,7 +309,7 @@ fn watching_the_host_fills_the_list_and_stops_on_unwatch() {
         (devices.generation() != 0).then_some(())
     });
     let listed = devices.list();
-    let enumerated = AudioDevices::enumerate().unwrap();
+    let enumerated = crate::engine::enumerate_devices().unwrap();
     assert!(!listed.is_empty());
     assert_eq!(listed.len(), enumerated.len());
     devices.unwatch();

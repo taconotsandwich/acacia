@@ -21,6 +21,7 @@ use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

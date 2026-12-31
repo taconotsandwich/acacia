@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;

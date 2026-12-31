@@ -7,6 +7,7 @@ use acacia_audio_mixer::input::processing::AudioInputProcessingStatus;
 use acacia_audio_mixer::input::ring::construction::capture_ring;
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter};
 use acacia_audio_mixer::input::types::AudioInputFormat;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::Arc;
 
 fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (CaptureWriter, CaptureReader) {
@@ -43,7 +44,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     let clock = audio.clock_handle();
     let (mut writer, reader) = ring(16, 1, &clock);
     let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     acacia_audio_io::engine::track_input_session(&mut input, &session);
     clock.advance(u64::MAX - 1024);
     writer.write(&[0.1, 0.2, 0.3]);

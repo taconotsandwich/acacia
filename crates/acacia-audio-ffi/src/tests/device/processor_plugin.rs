@@ -8,6 +8,7 @@ use crate::device::processors::{acacia_audio_bus_add_processor, acacia_audio_pro
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::AudioPluginFixture;
 
 #[test]

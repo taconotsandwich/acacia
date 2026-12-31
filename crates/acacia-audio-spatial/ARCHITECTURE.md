@@ -40,7 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `reverb_send`, `reverb_snapshot`, `reverb_inspect` | `AudioReverbSend`, `AudioZoneBindings`, `MAX_REVERB_BUSES`; `compile_audio_reverb_zones`, `PreparedAudioReverbZones`, `RecordedAudioReverbZones`, `ZoneMix`; `ListenerReverbInspection` |
 | `geometry`, `ambisonic` | `AudioGeometryOcclusion`, `AudioGeometryOcclusionState`, `AudioGeometryDimension`; `AudioAmbisonicOptions`, `AudioAmbisonicSpace` |
 | `spatial_params`, `spatial::prepared_attenuation` | `SpatialParams`, `PreparedSpatialParams`; `PreparedAttenuation`, attenuation admitted into reserved storage |
-| `engine` | For engine crates: the definition inside an `AudioSurfaceMaterial`, the reflect settings document, normalized ambisonic options, `attenuation_gain`, `cone_gain` |
+| `engine`, `DiffractionInternal` | For engine crates: the obstruction of a diffraction angle, the definition inside an `AudioSurfaceMaterial`, the reflect settings document, normalized ambisonic options, `attenuation_gain`, `cone_gain` |
 
 ## Key types
 

@@ -1,10 +1,13 @@
 use super::options::{FfiAudioPlayOptions, PLAY_OPT_ATTENUATION, SourceDefaults};
 use crate::ffi_types::FfiAudioAttenuationPoint;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::AttenuationModelInternal;
-use acacia_audio_spatial::spatial::attenuation::{AudioAttenuation, AudioAttenuationMode, AudioAttenuationPoint};
+use acacia_audio_spatial::spatial::attenuation::{
+    AudioAttenuation, AudioAttenuationMode, AudioAttenuationPoint, validate_curve, validate_distances,
+};
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -84,9 +87,7 @@ fn inherited(
             _ => return Err(invalid("model must be in 0..=4")),
         };
     }
-    if let AudioAttenuationMode::Custom { curve } = model.as_ref() {
-        validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
-    }
+    model.validate()?;
     let storage = reserve(model.copy_storage_bytes(), memory)?;
     Ok((
         AudioAttenuation {
@@ -107,9 +108,7 @@ pub fn explicit(
     curve: &[FfiAudioAttenuationPoint],
     memory: &AudioMemory,
 ) -> Result<(AudioAttenuation, Option<MemoryReservation>), AudioError> {
-    if !min_distance.is_finite() || min_distance <= 0.0 || !max_distance.is_finite() || max_distance <= min_distance {
-        return Err(invalid("distances must be finite with 0 < min < max"));
-    }
+    validate_distances(min_distance, max_distance)?;
     if mode != 4 && !curve.is_empty() {
         return Err(invalid("built-in models accept no points"));
     }
@@ -131,38 +130,20 @@ pub fn explicit(
         }
         _ => return Err(invalid("model must be in 0..=4")),
     };
-    Ok((
-        AudioAttenuation {
-            min_distance,
-            max_distance,
-            model,
-        },
-        storage,
-    ))
+    let attenuation = AudioAttenuation {
+        min_distance,
+        max_distance,
+        model,
+    };
+    Ok((attenuation, storage))
 }
+
 pub(crate) fn reserve(bytes: usize, memory: &AudioMemory) -> Result<Option<MemoryReservation>, AudioError> {
     (bytes != 0)
         .then(|| memory.reserve(AudioMemoryCategory::Dsp, bytes as u64))
         .transpose()
 }
 
-fn validate_curve(points: impl Iterator<Item = (f32, f32)>) -> Result<(), AudioError> {
-    let mut previous = -1.0;
-    for (distance, gain) in points {
-        if !distance.is_finite()
-            || distance < 0.0
-            || distance <= previous
-            || !gain.is_finite()
-            || !(0.0..=1.0).contains(&gain)
-        {
-            return Err(invalid(
-                "points require finite, increasing non-negative distances and gains in 0..=1",
-            ));
-        }
-        previous = distance;
-    }
-    Ok(())
-}
 pub(crate) fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "attenuation",

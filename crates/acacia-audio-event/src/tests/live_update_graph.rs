@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::AudioSpeakerLayout;
@@ -14,6 +15,7 @@ use acacia_audio_source_graph::AudioGraphSignal;
 use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 
 use super::*;
 

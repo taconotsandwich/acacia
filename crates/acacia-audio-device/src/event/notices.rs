@@ -461,7 +461,7 @@ pub fn audio_device_watch(
     mut changes: EventWriter<'_, AudioDeviceListChange>,
 ) {
     if let Some(mut devices) = devices
-        && let Some(change) = devices.take_change()
+        && let Some(change) = acacia_audio_io::engine::take_device_change(&mut devices)
     {
         changes.send(change);
     }

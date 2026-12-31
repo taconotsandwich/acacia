@@ -96,6 +96,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     app.world
         .get_component_mut::<AudioSource3D>(entity)
         .unwrap()
+        .settings_mut()
         .instances
         .push(voice);
     assert_samples(&mut app, [1.0, 0.0]);
@@ -122,7 +123,11 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .set_placement(voice, AudioPlacement::At3D(Vec3::ZERO))
         .unwrap();
-    app.world.get_component_mut::<AudioSource3D>(entity).unwrap().volume = 0.2;
+    app.world
+        .get_component_mut::<AudioSource3D>(entity)
+        .unwrap()
+        .settings_mut()
+        .volume = 0.2;
     let mut wt = app
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)

@@ -3,7 +3,7 @@
     any(target_os = "linux", target_os = "macos", target_os = "windows")
 ))]
 
-use acacia_audio::{AudioBackend, AudioDeviceKind, AudioDevices};
+use acacia_audio::{AudioBackend, AudioDeviceKind};
 use cpal::traits::{DeviceTrait, HostTrait};
 
 #[test]
@@ -49,7 +49,7 @@ fn jack_discovery_matches_server_availability_and_device_direction() {
             assert_eq!(default.unwrap().id().unwrap().to_string(), id);
         }
     }
-    let backend = AudioBackend::enumerate()
+    let backend = acacia_audio::engine::audio_backends()
         .into_iter()
         .find(|info| info.backend == AudioBackend::Jack)
         .unwrap();
@@ -58,7 +58,7 @@ fn jack_discovery_matches_server_availability_and_device_direction() {
     assert!(backend.shared_duplex_rate_and_buffer);
     assert!(backend.external_port_routing);
     assert_eq!(backend.available, available);
-    let devices: Vec<_> = AudioDevices::enumerate()
+    let devices: Vec<_> = acacia_audio::engine::enumerate_devices()
         .unwrap()
         .into_iter()
         .filter(|device| device.backend == AudioBackend::Jack)

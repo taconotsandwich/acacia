@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
@@ -66,4 +67,26 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
         Some("de")
     );
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
+}
+
+#[test]
+fn the_selected_language_reads_back_and_is_empty_before_a_selection() {
+    let read = |out: &mut [u8]| {
+        // SAFETY: `out` is writable for its whole length.
+        unsafe { acacia_audio_delivery_get_language(out.as_mut_ptr(), out.len() as i32) }
+    };
+    let (sender, _receiver) = crossbeam_channel::bounded(4);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(
+        AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio(),
+    );
+    enter_world(&mut world, |_| {
+        assert_eq!(read(&mut []), 0);
+        assert_eq!(set(b"de-AT"), StatusCode::Ok);
+        let mut language = [0; 5];
+        assert_eq!(read(&mut language), 5);
+        assert_eq!(&language, b"de-AT");
+    })
+    .expect("no world is bound");
+    assert_eq!(read(&mut []), -1);
 }

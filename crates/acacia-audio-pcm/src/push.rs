@@ -153,14 +153,8 @@ pub struct AudioPcmStream {
 }
 
 impl AudioPcmStream {
-    pub fn voice(&self) -> AudioVoiceId {
-        self.backend.voice()
-    }
     pub fn format(&self) -> AudioPcmFormat {
         self.backend.format()
-    }
-    pub fn completion(&self) -> AudioPcmStreamCompletion {
-        self.completion.clone()
     }
     pub fn status(&self) -> AudioPcmStreamStatus {
         let capacity_frames = self.backend.capacity_frames();

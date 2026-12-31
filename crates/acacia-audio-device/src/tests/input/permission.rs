@@ -113,7 +113,7 @@ fn android_a_revoked_permission_reads_as_denied() {
 
 #[test]
 fn the_permission_the_host_holds_is_reported() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     assert_eq!(input.permission(), AudioInputPermission::Granted);
     input.request_permission().unwrap();
     assert_eq!(input.permission(), AudioInputPermission::Granted);
@@ -124,7 +124,7 @@ fn the_permission_the_host_holds_is_reported() {
 #[test]
 fn starting_needs_the_permission() {
     let clock = AudioClock(clock(48_000));
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     for state in [
         AudioInputPermission::Undetermined,
         AudioInputPermission::Pending,
@@ -155,7 +155,7 @@ fn starting_needs_the_permission() {
 
 #[test]
 fn a_request_turns_pending_and_the_answer_becomes_a_notice() {
-    let mut app = watched(AudioInput::new());
+    let mut app = watched(AudioInput::default());
     app.update();
     assert_eq!(permission_notices(&mut app), []);
 
@@ -194,7 +194,7 @@ fn a_request_turns_pending_and_the_answer_becomes_a_notice() {
 
 #[test]
 fn a_refused_permission_cannot_be_requested() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     input.permission_host().answer(AudioInputPermission::Denied);
     assert!(matches!(
         input.request_permission(),

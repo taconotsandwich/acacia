@@ -5,7 +5,7 @@ use std::{hint::black_box, sync::Arc, time::Instant};
 use acacia_app::App;
 use acacia_audio::{
     AUDIO_INSPECTION_DOMAIN, Audio, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions,
-    AudioPlugin, decode_audio_inspection_record, engine::AudioState,
+    AudioPlugin, decode_audio_inspection_record, engine::AudioMixerInternal as _, engine::AudioState,
 };
 use acacia_inspection::remote::{decode_frame, encode_frame};
 use acacia_inspection::{InspectionRegistry, InspectionRequest, MAX_FRAME_BYTES, PlaySessionId, WireMessage};

@@ -6,3 +6,10 @@ ffi_group = "Audio"
 returns = "StatusCode"
 params = [{ name = "language", type = "*const u8" }, { name = "len", type = "i32" }]
 doc = "Select the language language documents resolve to. Fails, keeping the old language, unless every resident document's asset in it is resident."
+
+[[functions]]
+name = "acacia_audio_delivery_get_language"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+doc = "Copy the selected language and return its length: 0 when none was ever selected, -1 without an audio world."

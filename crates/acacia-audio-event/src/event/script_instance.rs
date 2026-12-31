@@ -3,12 +3,16 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, Quantization};
-use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
+use acacia_audio_core::{AudioClip, AudioError, AudioEventId};
 use acacia_audio_device::AudioMixer;
+use acacia_audio_device::engine::access::{read_mixer, resolve_loaded_asset};
+use acacia_audio_device::engine::bus_handle;
+use acacia_audio_device::handles::AudioBus;
 use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
 use acacia_audio_voice::voice::modulation::AudioModulation;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
@@ -16,9 +20,9 @@ use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
-use super::script_audio::{AudioEventStopped, AudioMarker, missing_events, resolve_loaded_asset, unknown_or_released};
+use super::script_audio::{AudioEventStopped, AudioMarker, missing_events, unknown_or_released};
 use super::script_callbacks::{AudioSubscription, bind};
-use super::{AudioEvents, EventInstance, EventState};
+use super::{AudioEvents, AudioMusicTriggerStatus, EventInstance, EventState};
 
 /// The scope of the next `AudioEvents`. Zero is the scope of no
 /// `AudioEvents`, the one a default handle carries.
@@ -66,7 +70,7 @@ impl AudioEventInstance {
 
     /// The event this handle names in `events`: none for the default handle
     /// and for a handle another `AudioEvents` made.
-    fn id_in(&self, events: &AudioEvents) -> Result<AudioEventId, AudioError> {
+    pub(super) fn id_in(&self, events: &AudioEvents) -> Result<AudioEventId, AudioError> {
         if self.scope == 0 || self.scope != events.script_scope {
             return Err(unknown_or_released());
         }
@@ -182,12 +186,14 @@ impl AudioEventInstance {
     }
 
     /// Effective playback and bus-automation destination, inherited or authored.
-    pub fn bus(&self, ctx: &ScriptCtx<'_>) -> Result<AudioBusId, AudioError> {
+    pub fn bus(&self, ctx: &ScriptCtx<'_>) -> Result<AudioBus, AudioError> {
         let bus_name = self.read_instance(ctx, |_, _, instance| Ok(instance.bus().to_owned()))?;
-        let mixer = ctx
-            .resource::<AudioMixer>()
-            .ok_or_else(|| AudioError::InvalidBus("AudioMixer resource is not installed".into()))?;
-        mixer.find_bus(&bus_name).ok_or(AudioError::InvalidBus(bus_name))
+        read_mixer(ctx, |mixer| {
+            mixer
+                .find_bus(&bus_name)
+                .map(bus_handle)
+                .ok_or(AudioError::InvalidBus(bus_name))
+        })
     }
 
     /// Whether a nested instrument routes its child through this event's
@@ -410,14 +416,26 @@ impl AudioEventInstance {
         self.read_events(ctx, |events, id| events.modulator_handle(id, slot))
     }
 
-    /// Read the send level routed to `bus` at the pre- or post-fader tap.
-    pub fn get_send_level(&self, ctx: &ScriptCtx<'_>, bus: AudioBusId, pre_fader: bool) -> Result<f32, AudioError> {
-        let tap = if pre_fader {
-            AudioSendTap::PreFader
-        } else {
-            AudioSendTap::PostFader
-        };
-        self.read_events(ctx, |events, id| events.send_level(id, bus, tap))
+    /// Read the send level routed to `bus` at `tap`.
+    pub fn get_send_level(&self, ctx: &ScriptCtx<'_>, bus: AudioBus, tap: AudioSendTap) -> Result<f32, AudioError> {
+        self.read_events(ctx, |events, id| events.send_level(id, bus.id(), tap))
+    }
+
+    /// Ask the music this instance plays for the stinger of `trigger`. Refused
+    /// when the instance is not playing or no stinger table in it has the
+    /// trigger.
+    pub fn post_music_trigger(&self, ctx: &mut ScriptCtx<'_>, trigger: &str) -> Result<(), AudioError> {
+        self.write_events(ctx, |events, id| events.post_trigger(id, trigger))
+    }
+
+    /// What `trigger` has done on this instance since it started. A trigger
+    /// never posted reads as the default status.
+    pub fn get_music_trigger_status(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        trigger: &str,
+    ) -> Result<AudioMusicTriggerStatus, AudioError> {
+        self.read_events(ctx, |events, id| events.trigger_status(id, trigger))
     }
 
     /// Set a local, global, or owner parameter by name.

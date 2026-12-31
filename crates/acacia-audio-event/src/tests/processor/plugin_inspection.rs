@@ -1,5 +1,6 @@
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::AudioPluginFixture;
 
 #[test]

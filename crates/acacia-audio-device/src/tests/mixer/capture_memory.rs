@@ -6,6 +6,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::mixer::capture::CaptureShared;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 

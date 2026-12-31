@@ -5,6 +5,7 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::compensation::CompensationMeter;
 use acacia_audio_mixer::{mixer::compensation::CompensationPreparation, mixer::compensation::LatencyCompensation};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 

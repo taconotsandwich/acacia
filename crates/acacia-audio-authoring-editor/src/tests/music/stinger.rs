@@ -1,6 +1,7 @@
 //! The stinger table as it saves and as it fires: rows against the document they
 //! save, and that document in the engine that plays it.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::collections::BTreeSet;
 use std::sync::Arc;

@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

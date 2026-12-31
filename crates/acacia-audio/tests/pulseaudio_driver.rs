@@ -8,7 +8,7 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioBackend, AudioDevices};
+use acacia_audio::AudioBackend;
 use cpal::traits::{DeviceTrait, HostTrait};
 use serde_json::json;
 
@@ -35,7 +35,7 @@ fn assert_available() {
         assert_eq!(format.channels(), 2);
         assert_eq!(format.sample_rate(), 48000);
     }
-    let devices = AudioDevices::enumerate().unwrap();
+    let devices = acacia_audio::engine::enumerate_devices().unwrap();
     for id in ["pulseaudio:acacia_sink", "pulseaudio:acacia_sink.monitor"] {
         assert!(
             devices
@@ -43,7 +43,7 @@ fn assert_available() {
                 .any(|device| device.backend == AudioBackend::PulseAudio && device.id == id)
         );
     }
-    let backend = AudioBackend::enumerate()
+    let backend = acacia_audio::engine::audio_backends()
         .into_iter()
         .find(|info| info.backend == AudioBackend::PulseAudio)
         .unwrap();

@@ -4,6 +4,20 @@ namespace Acacia.Engine.Audio;
 
 public sealed partial class AudioClipAsset
 {
+    /// <summary>Clip length in sample frames.</summary>
+    public unsafe ulong Frames
+    {
+        get
+        {
+            ulong frames;
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_clip_get_frames(Handle, (IntPtr)(&frames)),
+                "Audio clip length read failed"
+            );
+            return frames;
+        }
+    }
+
     public unsafe ulong SampleBytes
     {
         get

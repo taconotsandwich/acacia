@@ -14,7 +14,6 @@ use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn harness() -> Harness {
     let config = AudioMixerSettings {

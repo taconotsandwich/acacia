@@ -120,7 +120,7 @@ pub unsafe extern "C" fn acacia_audio_bank_list(ids: *mut u64, capacity: u32, co
             return report("count", ArgError::Null { len: None });
         }
         let listed = read(|banks| {
-            let list: Vec<u64> = banks.list().iter().map(|bank| bank.id.0).collect();
+            let list: Vec<u64> = banks.list().iter().map(|bank| bank.0).collect();
             if !ids.is_empty() && !abi::copy_exact(ids, &list).is_complete() {
                 return Err(acacia_audio_bank::invalid("bank list capacity is too small"));
             }
@@ -348,6 +348,17 @@ pub extern "C" fn acacia_audio_clip_sample_bytes(handle: u64, out: Out<'_, u64>)
         value::write(
             out,
             super::clip::resolve_audio_clip_handle(handle).map(|clip| clip.sample_bytes()),
+        )
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clip_get_frames(handle: u64, out: Out<'_, u64>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        value::write(
+            out,
+            super::clip::resolve_audio_clip_handle(handle).map(|clip| clip.frames),
         )
     })
 }

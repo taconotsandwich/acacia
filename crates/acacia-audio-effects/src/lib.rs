@@ -9,7 +9,7 @@ pub mod time_pitch;
 mod curve;
 
 pub use cost::CpuCost;
-pub use curve::CurveShape;
+pub use curve::{CurveShape, CurveShapeInternal};
 pub use effects::config::parameters::AudioEffectConfigInternal;
 pub use effects::parameter::prepared::PreparedAudioEffectParameterValueInternal;
 pub use effects::sidechain::AudioEffectSidechainInternal;

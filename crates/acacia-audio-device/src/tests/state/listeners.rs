@@ -120,8 +120,8 @@ fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_com
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
 
     let default = ListenerZoneFilter::default();
-    assert_eq!(state.listener_zone_filter(0).unwrap(), default);
-    assert!(state.listener_zone_filter(8).is_err());
+    assert_eq!(state.get_listener_zone_filter(0).unwrap(), default);
+    assert!(state.get_listener_zone_filter(8).is_err());
     assert!(state.set_listener_zone_filter(8, default).is_err());
     state.set_listener_zone_filter(0, default).unwrap();
     assert!(rx.is_empty());
@@ -131,12 +131,12 @@ fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_com
         layers: 0x05,
     };
     state.set_listener_zone_filter(2, custom).unwrap();
-    assert_eq!(state.listener_zone_filter(2).unwrap(), custom);
+    assert_eq!(state.get_listener_zone_filter(2).unwrap(), custom);
     assert!(matches!(
         state.set_listener_zone_filter(3, custom),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(state.listener_zone_filter(3).unwrap(), default);
+    assert_eq!(state.get_listener_zone_filter(3).unwrap(), default);
 
     engine.apply_command(rx.recv().unwrap()).unwrap();
     assert_eq!(engine.listeners.zone_filter(2), custom);

@@ -93,7 +93,7 @@ fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
     );
     let mut ctx = LoadContext::new(acacia_core::AssetId::new());
     let raw = crate::stream::wav::WavLoader.load(&source, &mut ctx).unwrap();
-    assert_eq!(*raw.metadata, parsed);
+    assert_eq!(**acacia_audio_core::engine::clip_metadata(&raw), parsed);
     for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
         let mut imported = Vec::new();
         crate::stream::imported::write_imported_audio_header(
@@ -109,7 +109,7 @@ fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
         .unwrap();
         imported.extend(&source);
         let clip = crate::stream::wav::WavLoader.load(&imported, &mut ctx).unwrap();
-        assert_eq!(*clip.metadata, parsed);
+        assert_eq!(**acacia_audio_core::engine::clip_metadata(&clip), parsed);
         assert_eq!(clip.load_type, load_type);
     }
 }

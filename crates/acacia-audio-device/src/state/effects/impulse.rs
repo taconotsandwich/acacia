@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_mixer::effects::chain::parameters::PreparedEffectInternal;

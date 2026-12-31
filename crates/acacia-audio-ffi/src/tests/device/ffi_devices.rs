@@ -36,7 +36,7 @@ fn entry(
 /// A world whose device list holds a duplex device under one id, both
 /// defaults, an unknown format and a name outside ASCII.
 fn seeded_world() -> World {
-    let devices = AudioDevices::new();
+    let devices = AudioDevices::default();
     devices.cache().store(vec![
         entry(
             "core:mic",
@@ -104,7 +104,7 @@ fn info(index: u32) -> Result<(u8, u8, u16, u32), StatusCode> {
 #[test]
 fn device_backend_crosses_the_abi_independently_of_its_direction() {
     let mut world = World::new();
-    let devices = AudioDevices::new();
+    let devices = AudioDevices::default();
     let mut device = entry(
         "webaudio:microphone",
         "Microphone",
@@ -219,7 +219,7 @@ fn unwatch_is_idle_without_a_watcher() {
 #[ignore = "talks to the host audio devices"]
 fn watching_and_refreshing_the_host_fill_the_list_through_the_exports() {
     let mut world = World::new();
-    world.insert_resource(AudioDevices::new());
+    world.insert_resource(AudioDevices::default());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_devices_refresh(), StatusCode::Ok);
         let refreshed = acacia_audio_devices_count();

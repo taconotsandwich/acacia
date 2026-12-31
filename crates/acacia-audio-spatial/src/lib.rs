@@ -56,6 +56,7 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
 pub use geometry::GeometryOcclusionOptionsInternal;
+pub use schema::DiffractionInternal;
 pub use spatial::attenuation::AttenuationModelInternal;
 pub use spatial::listeners::ListenerSelectionInternal;
 pub use spatial::occlusion::RecordedOcclusionFilterInternal;

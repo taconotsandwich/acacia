@@ -349,7 +349,7 @@ impl<'w> ScriptCtx<'w> {
     // shared `WorldAccess` both arms reach the world by.
 
     /// Reborrow the host identity seams.
-    fn seams(&self) -> &'w ScriptSeams {
+    pub(crate) fn seams(&self) -> &'w ScriptSeams {
         self.seams
     }
 

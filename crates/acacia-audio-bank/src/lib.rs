@@ -13,7 +13,10 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
 use acacia_audio_clock::ports::ControlHost;
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_core::Asset;
+use acacia_loader::Handle;
 use std::sync::{
     Arc, Mutex, MutexGuard,
     atomic::{AtomicU64, Ordering},
@@ -109,6 +112,7 @@ impl<H: ControlHost> AudioBanks<H> {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// Create an empty, pinned bank under a name no other bank has.
     pub fn create(&self, name: &str) -> Result<AudioBank, AudioError> {
         validate_name(name)?;
         let mut registry = self.lock();
@@ -141,19 +145,20 @@ impl<H: ControlHost> AudioBanks<H> {
         Ok(id)
     }
 
-    pub fn info(&self, id: AudioBank) -> Result<AudioBankInfo, AudioError> {
+    pub(crate) fn info(&self, id: AudioBank) -> Result<AudioBankInfo, AudioError> {
         let registry = self.lock();
         let bank = registry.bank(id)?;
         Ok(bank.info(id))
     }
 
-    pub fn list(&self) -> Vec<AudioBankInfo> {
-        self.lock().banks.iter().map(|(&id, bank)| bank.info(id)).collect()
+    /// Every bank, in the order they were created.
+    pub fn list(&self) -> Vec<AudioBank> {
+        self.lock().banks.iter().map(|(&id, _)| id).collect()
     }
 
     /// Pinned banks are protected from trim; explicit unload still succeeds,
     /// waiting for existing residency leases when necessary.
-    pub fn set_pinned(&self, id: AudioBank, pinned: bool) -> Result<(), AudioError> {
+    pub(crate) fn set_pinned(&self, id: AudioBank, pinned: bool) -> Result<(), AudioError> {
         self.lock()
             .banks
             .get_mut(&id)
@@ -164,7 +169,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Request unload. Existing leases retain the bank and its lookup entries
     /// until their last owner releases them. New leases and inserts are refused.
-    pub fn unload(&self, id: AudioBank) -> Result<(), AudioError> {
+    pub(crate) fn unload(&self, id: AudioBank) -> Result<(), AudioError> {
         let mut registry = self.lock();
         let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.residency_leases != 0 {
@@ -199,16 +204,31 @@ impl<H: ControlHost> AudioBanks<H> {
         }
     }
 
-    pub fn memory(&self) -> acacia_audio_core::AudioMemory {
+    pub(crate) fn memory(&self) -> acacia_audio_core::AudioMemory {
         self.lock().memory.clone()
     }
 }
 
 /// What the device and event crates call on a registry they own: building
-/// one on their memory, charging the clips they play, and the leases,
-/// language switch and inspection their state and plugin keep.
+/// one on their memory, charging the clips they play, the leases, language
+/// switch and inspection their state and plugin keep, and the calls that name
+/// a bank by its id, which scripts make on the bank.
 pub trait AudioBanksInternal<H: ControlHost>: Sized {
     fn new(memory: acacia_audio_core::AudioMemory) -> Self;
+
+    /// The memory budget the banks reserve from.
+    fn memory(&self) -> acacia_audio_core::AudioMemory;
+
+    /// The language documents resolve to. With none selected they resolve to
+    /// their `reference`.
+    fn language(&self) -> Option<String>;
+
+    /// Resolve a bank entry or a resident original asset UUID. `None` leaves an
+    /// ordinary asset reference to the caller's asset server. Explicit missing
+    /// bank references and type mismatches are errors rather than fallbacks.
+    /// Asked for anything but a language document, a language document resolves
+    /// to what it means in the current language.
+    fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>>;
 
     fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError>;
 
@@ -231,6 +251,56 @@ pub trait AudioBanksInternal<H: ControlHost>: Sized {
     fn inspect(&self) -> (Vec<AudioBankInfo>, Vec<AudioBankAssetInspection>);
 
     fn inspect_language(&self) -> (Option<String>, Vec<AudioBankAssetInspection>);
+
+    /// What a bank is called and holds.
+    fn info(&self, id: AudioBank) -> Result<AudioBankInfo, AudioError>;
+
+    /// Pinned banks are protected from trim; explicit unload still succeeds,
+    /// waiting for existing residency leases when necessary.
+    fn set_pinned(&self, id: AudioBank, pinned: bool) -> Result<(), AudioError>;
+
+    /// Request unload. Existing leases retain the bank and its lookup entries
+    /// until their last owner releases them. New leases and inserts are refused.
+    fn unload(&self, id: AudioBank) -> Result<(), AudioError>;
+
+    /// Retain an immutable loaded asset version under its original identity.
+    /// Banks may share that version, but cannot publish conflicting versions
+    /// of one identity or use multiple entry names for the same identity.
+    fn insert(&self, id: AudioBank, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError>;
+
+    /// Return a loaded snapshot handle. Reloading or clearing it cannot change
+    /// the version retained by any bank.
+    fn asset<T: Asset>(&self, id: AudioBank, name: &str) -> Result<Handle<T>, AudioError>;
+
+    /// The kind of a bank entry.
+    fn asset_kind(&self, id: AudioBank, name: &str) -> Result<AudioBankAssetKind, AudioError>;
+
+    /// The names of every entry of a bank.
+    fn asset_names(&self, id: AudioBank) -> Result<Vec<String>, AudioError>;
+
+    /// Explicit bank reference for runtime-authored definitions. Imported
+    /// definitions may continue using their original asset UUIDs.
+    fn asset_reference(&self, id: AudioBank, name: &str) -> Result<String, AudioError>;
+
+    /// Drop one entry of a bank no lease retains.
+    fn remove_asset(&self, id: AudioBank, name: &str) -> Result<(), AudioError>;
+
+    /// Decode synchronously on the calling control thread using the existing
+    /// codec implementations. The reservation covers decode staging and both
+    /// PCM allocations during conversion into shared storage. Errors leave the
+    /// bank entry absent. Byte-backed streams retain their encoded allocation;
+    /// file-backed streams keep only their path and format metadata.
+    fn load_clip(
+        &self,
+        id: AudioBank,
+        name: &str,
+        source: StreamSource,
+        options: AudioBankLoadOptions,
+    ) -> Result<(), AudioError>;
+
+    /// Protect the complete bank from trim and entry removal. Explicit unload
+    /// becomes pending until all leases have dropped. Each retain is independent.
+    fn retain(&self, id: AudioBank) -> Result<AudioBankLease<H>, AudioError>;
 }
 
 impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
@@ -239,6 +309,18 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
             memory,
             ..Default::default()
         })))
+    }
+
+    fn memory(&self) -> acacia_audio_core::AudioMemory {
+        AudioBanks::memory(self)
+    }
+
+    fn language(&self) -> Option<String> {
+        AudioBanks::language(self)
+    }
+
+    fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>> {
+        AudioBanks::resolve(self, reference)
     }
 
     fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError> {
@@ -272,6 +354,56 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
         let registry = self.lock();
         let documents = registry.assets_where(|kind| kind == AudioBankAssetKind::LanguageVariants);
         (registry.language.clone(), documents)
+    }
+
+    fn info(&self, id: AudioBank) -> Result<AudioBankInfo, AudioError> {
+        AudioBanks::info(self, id)
+    }
+
+    fn set_pinned(&self, id: AudioBank, pinned: bool) -> Result<(), AudioError> {
+        AudioBanks::set_pinned(self, id, pinned)
+    }
+
+    fn unload(&self, id: AudioBank) -> Result<(), AudioError> {
+        AudioBanks::unload(self, id)
+    }
+
+    fn insert(&self, id: AudioBank, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError> {
+        AudioBanks::insert(self, id, name, asset)
+    }
+
+    fn asset<T: Asset>(&self, id: AudioBank, name: &str) -> Result<Handle<T>, AudioError> {
+        AudioBanks::asset(self, id, name)
+    }
+
+    fn asset_kind(&self, id: AudioBank, name: &str) -> Result<AudioBankAssetKind, AudioError> {
+        AudioBanks::asset_kind(self, id, name)
+    }
+
+    fn asset_names(&self, id: AudioBank) -> Result<Vec<String>, AudioError> {
+        AudioBanks::asset_names(self, id)
+    }
+
+    fn asset_reference(&self, id: AudioBank, name: &str) -> Result<String, AudioError> {
+        AudioBanks::asset_reference(self, id, name)
+    }
+
+    fn remove_asset(&self, id: AudioBank, name: &str) -> Result<(), AudioError> {
+        AudioBanks::remove_asset(self, id, name)
+    }
+
+    fn load_clip(
+        &self,
+        id: AudioBank,
+        name: &str,
+        source: StreamSource,
+        options: AudioBankLoadOptions,
+    ) -> Result<(), AudioError> {
+        AudioBanks::load_clip(self, id, name, source, options)
+    }
+
+    fn retain(&self, id: AudioBank) -> Result<AudioBankLease<H>, AudioError> {
+        AudioBanks::retain(self, id)
     }
 }
 

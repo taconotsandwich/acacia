@@ -10,6 +10,7 @@ use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 

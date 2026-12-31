@@ -30,7 +30,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn latency_compensation(&self) -> LatencyCompensationStatus {
+    pub(crate) fn latency_compensation(&self) -> LatencyCompensationStatus {
         self.compensation
             .as_ref()
             .map_or_else(Default::default, |meter| meter.read())

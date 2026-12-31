@@ -20,6 +20,7 @@ use acacia_audio_source_graph::AudioGraphSignal;
 use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 
 use super::*;
 use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;

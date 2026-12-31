@@ -62,6 +62,15 @@ pub enum AudioFileRecordingEvent {
     Frames { file_frame: u64, read: AudioPcmRead },
     Finished { status: AudioFileRecordingStatus },
 }
+
+impl AudioFileRecordingEvent {
+    /// Parse one complete JSON line. A line a crash cut short is not a saved
+    /// span and is refused.
+    pub fn parse(line: &str) -> Result<Self, AudioError> {
+        serde_json::from_str(line).map_err(|error| AudioError::Decode(error.to_string()))
+    }
+}
+
 #[derive(Default)]
 struct Shared {
     stop: AtomicBool,

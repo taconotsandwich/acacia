@@ -103,10 +103,16 @@ fn protected_pcm_monitoring_uses_the_same_capacity_policy_as_clip_voices() {
         ),
         Err(AudioError::NoVoiceSlot)
     ));
-    assert_eq!(writer.completion().playback_state(), AudioRenderState::Playing);
+    assert_eq!(
+        acacia_audio_pcm::engine::pcm_stream_completion(&writer).playback_state(),
+        AudioRenderState::Playing
+    );
     writer.finish();
     h.render(32);
-    assert_eq!(writer.completion().playback_state(), AudioRenderState::Finished);
+    assert_eq!(
+        acacia_audio_pcm::engine::pcm_stream_completion(&writer).playback_state(),
+        AudioRenderState::Finished
+    );
     h.tone(255);
 }
 

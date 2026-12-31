@@ -9,6 +9,7 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 #[test]

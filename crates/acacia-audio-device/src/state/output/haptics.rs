@@ -6,6 +6,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioBusId, AudioError};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 /// How long one update keeps a device moving. It outlives a normal frame, so
 /// motion is continuous, and a stalled mix (pause, a lost output) stops by itself.
 pub const LEASE_SECONDS: f32 = 0.1;

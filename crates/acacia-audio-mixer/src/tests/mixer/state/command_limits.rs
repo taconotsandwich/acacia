@@ -5,6 +5,7 @@ use crate::mixer::state::ActiveVoice;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioMemory, AudioVoiceId};
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_voice::voice::group::{GroupStart, MAX_GROUP_VOICES};
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;

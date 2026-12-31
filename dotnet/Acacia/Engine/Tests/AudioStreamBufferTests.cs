@@ -27,6 +27,20 @@ public class AudioStreamBufferTests
     }
 
     [Fact]
+    public void PrefetchesRequireALoadedClipAndRefuseUseAfterDisposal()
+    {
+        Assert.Throws<ArgumentNullException>(() => Audio.Audio.PrefetchStream(null!));
+        Assert.Throws<InvalidOperationException>(() =>
+            Audio.Audio.PrefetchStream(new AudioClipAsset(AssetId.FromStableName("audio:prefetch"), 1))
+        );
+        var prefetch = new AudioStreamPrefetch(12);
+        Assert.Throws<InvalidOperationException>(() => _ = prefetch.Frames);
+        Assert.Throws<InvalidOperationException>(() => prefetch.Dispose());
+        prefetch.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = prefetch.Frames);
+    }
+
+    [Fact]
     public void BufferControlsRequireAnAudioWorld()
     {
         Assert.Throws<InvalidOperationException>(() => Audio.Audio.StreamBuffers);

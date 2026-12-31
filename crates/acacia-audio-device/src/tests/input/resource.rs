@@ -39,7 +39,7 @@ fn an_idle_input_reads_nothing() {
 #[test]
 fn options_are_checked_before_the_host_is_touched() {
     let clock = AudioClock(clock(48_000));
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let cases = [
         (
             AudioInputOptions {
@@ -83,7 +83,7 @@ fn options_are_checked_before_the_host_is_touched() {
 #[test]
 fn an_unknown_device_is_a_device_error() {
     let clock = AudioClock(clock(48_000));
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let options = AudioInputOptions {
         device: Some("acacia-test:no-such-device".to_string()),
         ..AudioInputOptions::default()
@@ -208,7 +208,7 @@ fn the_watch_system_reports_a_lost_device_once() {
 #[ignore = "opens the default microphone"]
 fn captures_from_the_default_device() {
     let clock = AudioClock(clock(48_000));
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let mut input = match input.open(
         &AudioInputOptions::default(),
         &clock,

@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_device::state::output::secondary::CAPACITY_FRAMES;
 use acacia_audio_device::state::output::secondary::SinkKind;

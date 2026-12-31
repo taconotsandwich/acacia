@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
+use acacia_audio_mixer::components::AudioSourceComponent as _;
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_spatial::AudioListener3D;
@@ -217,34 +218,32 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .add_component(entity, acacia_ecs::transform3d::Transform3D::identity());
     app.world.add_component(
         entity,
-        AudioSource3D {
-            settings: AudioSourceSettings {
-                listeners: Default::default(),
-                sound_id: Some(sound),
-                sound: Some(acacia_loader::Handle::new(sound)),
-                instances: vec![AudioVoiceId(7)],
-                bus: acacia_audio_core::AudioBusId(2),
-                volume: 0.7,
-                playback_rate: 1.25,
-                time_stretch: Default::default(),
-                pan: -0.2,
-                min_distance: 2.0,
-                max_distance: 30.0,
-                attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
-                cone: Some(acacia_audio_spatial::spatial::cone::AudioCone {
-                    inner_angle: 60.0,
-                    outer_angle: 120.0,
-                    outer_gain: 0.2,
-                    ..Default::default()
-                }),
-                occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
-                    occlusion: 0.5,
-                    obstruction: 0.25,
-                },
-                looping: true,
-                play_on_start: true,
+        AudioSource3D::from(AudioSourceSettings {
+            listeners: Default::default(),
+            sound_id: Some(sound),
+            sound: Some(acacia_loader::Handle::new(sound)),
+            instances: vec![AudioVoiceId(7)],
+            bus: acacia_audio_core::AudioBusId(2),
+            volume: 0.7,
+            playback_rate: 1.25,
+            time_stretch: Default::default(),
+            pan: -0.2,
+            min_distance: 2.0,
+            max_distance: 30.0,
+            attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
+            cone: Some(acacia_audio_spatial::spatial::cone::AudioCone {
+                inner_angle: 60.0,
+                outer_angle: 120.0,
+                outer_gain: 0.2,
+                ..Default::default()
+            }),
+            occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
+                occlusion: 0.5,
+                obstruction: 0.25,
             },
-        },
+            looping: true,
+            play_on_start: true,
+        }),
     );
     app.world.add_component(
         entity,
@@ -271,30 +270,30 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<AudioSource3D>(loaded)
         .expect("audio component should load");
-    assert_eq!(component.sound_id, Some(sound));
-    assert_eq!(component.sound.as_ref().map(|sound| sound.id()), Some(sound));
-    assert!(component.instances.is_empty());
-    assert_eq!(component.bus, acacia_audio_core::AudioBusId(2));
-    assert_eq!(component.volume, 0.7);
-    assert_eq!(component.playback_rate, 1.25);
-    assert_eq!(component.pan, -0.2);
-    assert_eq!(component.cone.unwrap().inner_angle, 60.0);
-    assert_eq!(component.cone.unwrap().outer_gain, 0.2);
+    assert_eq!(component.settings().sound_id, Some(sound));
+    assert_eq!(component.settings().sound.as_ref().map(|sound| sound.id()), Some(sound));
+    assert!(component.settings().instances.is_empty());
+    assert_eq!(component.settings().bus, acacia_audio_core::AudioBusId(2));
+    assert_eq!(component.settings().volume, 0.7);
+    assert_eq!(component.settings().playback_rate, 1.25);
+    assert_eq!(component.settings().pan, -0.2);
+    assert_eq!(component.settings().cone.unwrap().inner_angle, 60.0);
+    assert_eq!(component.settings().cone.unwrap().outer_gain, 0.2);
     assert_eq!(
-        component.occlusion,
+        component.settings().occlusion,
         acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
             occlusion: 0.5,
             obstruction: 0.25
         }
     );
-    assert_eq!(component.min_distance, 2.0);
-    assert_eq!(component.max_distance, 30.0);
+    assert_eq!(component.settings().min_distance, 2.0);
+    assert_eq!(component.settings().max_distance, 30.0);
     assert!(matches!(
-        component.attenuation_model,
+        component.settings().attenuation_model,
         acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic
     ));
-    assert!(component.looping);
-    assert!(component.play_on_start);
+    assert!(component.settings().looping);
+    assert!(component.settings().play_on_start);
 
     let listener = loaded_app
         .world
@@ -396,6 +395,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     app.world
         .get_component_mut::<AudioSource3D>(entity)
         .unwrap()
+        .settings_mut()
         .instances
         .extend([tracked_voice, pooled_voice]);
 
@@ -420,7 +420,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     assert_eq!(state.voice_pool.virtual_count(), 0);
 
     let component = app.world.get_component::<AudioSource3D>(entity).unwrap();
-    assert!(component.instances.is_empty());
+    assert!(component.settings().instances.is_empty());
 }
 
 #[test]

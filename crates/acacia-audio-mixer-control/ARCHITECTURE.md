@@ -36,7 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `control::snapshots`, `control::compensation` | Snapshot registration, activation and `update_snapshots`; `set_latency_compensation` |
 | `control::spectrum`, `control::constant_q`, `control::onset`, `control::loudness`, `control::envelope` | Analysis taps per bus; spectrum, constant-Q and onset need `analysis` |
 | `control::pcm`, `control::capture` | `subscribe_pcm`, `start_recording`, `reap_pcm`; WAV bus capture (`wav`) |
-| `control::internal` | `AudioMixerInternal`: graph reset, bus inspection, snapshot events, memory and render resources, and the bus structure edits, for engine crates |
+| `control::internal` | `AudioMixerInternal`: every call that takes a bus, VCA, effect or automation id, graph reset, bus inspection, snapshot events and updates, latency and sample rate, impulse response updates, PCM reaping, memory and render resources, and the bus structure edits, for engine crates |
 | `preset`, `preset::assets` | `PreparedPreset`, `PlayPresetOptions`, `PresetPlayOptions`; `PendingAssets`, `PendingPresetLoad` (`convolution`) |
 | `inspection` | `AudioBusInspection`, `AudioVcaInspection`, `AudioEffectInspection`, `AudioEffectParameterInspection`, `AudioVoiceInspection` |
 | `fixture`, `test_effect`, `control::custom_effect_workload` | `MixerFixture`, a mixer without a device; a typed test effect; the custom effect workload (tests and `test-support`) |
@@ -83,11 +83,14 @@ runtime calls `update_snapshots` and drives snapshot events through
 5. Latency compensation aligns every route to one total delay; zero
    turns it off, and a chain over the budget bypasses compensation and
    reports `BudgetExceeded`.
-6. Scripts never change the bus structure. Effect slots, presets, sends,
-   sidechains, modulators and snapshot registration are `pub(crate)` on
-   `AudioMixer` and reach other engine crates only through
-   `AudioMixerInternal`, which the `acacia-audio` script module does not
-   export; the mixer settings and the authoring tools own that structure.
+6. A call that takes an id is `pub(crate)` on `AudioMixer` and reaches
+   other engine crates only through `AudioMixerInternal`, which the
+   `acacia-audio` script module does not export. Scripts use the handles
+   of `acacia-audio-device` (`AudioBus`, `AudioVca`, and the methods it
+   adds to `AudioEffect` and `AudioAutomation`), which call the same code.
+7. Scripts never change the bus structure: no handle adds a slot, a send,
+   a sidechain, a modulator or a snapshot; the mixer settings and the
+   authoring tools own that structure.
 
 ## Dependencies
 
@@ -100,7 +103,7 @@ runtime calls `update_snapshots` and drives snapshot events through
   `crossbeam-channel`.
 - Dependents: `acacia-audio-device`, `acacia-audio-event`,
   `acacia-audio-ffi`, `acacia-audio`, and optionally
-  `acacia-audio-mixer-editor` and `acacia-audio-monitor-editor`.
+  `acacia-audio-mixer-editor` and `acacia-audio-monitor-editor`; `acacia-audio-import` in tests.
 
 ## Features
 

@@ -3,6 +3,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingInternal as _;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -58,7 +59,7 @@ mod geometry;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod listener_sync;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-mod source_start;
+pub(crate) mod source_start;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod spatial_systems;
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
@@ -336,7 +337,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, crate::session::audio_session_watch);
         if app.world.get_resource::<acacia_audio_io::AudioDevices>().is_none() {
-            app.add_resource(acacia_audio_io::AudioDevices::new());
+            app.add_resource(acacia_audio_io::AudioDevices::default());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
@@ -344,7 +345,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, output::audio_output_switch);
         if app.world.get_resource::<acacia_audio_io::AudioInput>().is_none() {
-            app.add_resource(acacia_audio_io::AudioInput::new());
+            app.add_resource(acacia_audio_io::AudioInput::default());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
@@ -548,10 +549,10 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn clear_cloned_voices<T>(world: &mut acacia_ecs::World, _source: acacia_core::Entity, cloned: acacia_core::Entity)
 where
-    T: acacia_ecs::Component + std::ops::DerefMut<Target = acacia_audio_mixer::components::AudioSourceSettings>,
+    T: acacia_audio_mixer::components::AudioSourceComponent,
 {
     if let Some(mut source) = world.get_component_mut::<T>(cloned) {
-        source.instances.clear();
+        source.settings_mut().instances.clear();
     }
 }
 

@@ -2,6 +2,8 @@
 //! and the documents the windows saved, in an engine on no device, with what it
 //! renders held to what the tool drew and the panel said.
 
+use acacia_audio::AudioSourceComponent as _;
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
@@ -161,8 +163,8 @@ impl Played {
             }
             if let Some(stored) = node.components.get(SOURCE) {
                 let source = AudioSource3D::decode_component(stored).unwrap();
-                let settings = sounding(source.settings);
-                world.add_component(entity, AudioSource3D { settings });
+                let settings = sounding(source.settings().clone());
+                world.add_component(entity, AudioSource3D::from(settings));
                 played.voice = Some(entity);
             }
         }
@@ -188,15 +190,15 @@ impl Played {
         for (at, gain) in sources {
             let entity = played.entity(*at);
             let settings = sounding(AudioSourceSettings {
-                volume: source.settings.volume * gain,
-                ..source.settings.clone()
+                volume: source.settings().volume * gain,
+                ..source.settings().clone()
             });
             played
                 .stage
                 .engine
                 .app
                 .world
-                .add_component(entity, AudioSource3D { settings });
+                .add_component(entity, AudioSource3D::from(settings));
         }
         played.level()
     }

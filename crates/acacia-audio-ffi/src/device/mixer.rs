@@ -2,6 +2,7 @@ use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::ffi_types::FfiAudioLatencyCompensationStatus;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioMixer;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;

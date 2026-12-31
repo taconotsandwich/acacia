@@ -47,7 +47,7 @@ impl AudioClipData {
 
 #[derive(Debug, Clone)]
 pub struct AudioClip {
-    pub metadata: Arc<AudioClipMetadata>,
+    pub(crate) metadata: Arc<AudioClipMetadata>,
     pub load_type: AudioClipLoadType,
     pub(crate) data: AudioClipData,
     pub sample_rate: u32,
@@ -63,6 +63,16 @@ impl AudioClip {
             AudioClipData::Buffer(samples) => std::mem::size_of_val(samples.as_ref()) as u64,
             AudioClipData::Streaming { encoded, .. } => encoded.as_ref().map_or(0, |bytes| bytes.len() as u64),
         }
+    }
+
+    /// The cue points the file carries, in the order it lists them.
+    pub fn cues(&self) -> &[crate::AudioCue] {
+        &self.metadata.cues
+    }
+
+    /// The sample loops the file carries, in the order it lists them.
+    pub fn sample_loops(&self) -> &[crate::AudioSampleLoop] {
+        &self.metadata.loops
     }
 
     pub fn ambisonic_format(&self) -> Option<crate::AudioAmbisonicFormat> {

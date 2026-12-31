@@ -14,7 +14,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         self.structure_layout().map(|_| ())
     }
 
-    pub fn audio_output_channels(&self) -> Result<u16, GraphError> {
+    pub(crate) fn audio_output_channels(&self) -> Result<u16, GraphError> {
         let layout = self.structure_layout()?;
         match layout
             .outputs
@@ -27,7 +27,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         }
     }
 
-    pub fn structure_layout(&self) -> Result<AudioGraphLayout, GraphError> {
+    pub(crate) fn structure_layout(&self) -> Result<AudioGraphLayout, GraphError> {
         self.validate_layout(|node| {
             let SourceGraphNodeKind::Effect { effect, .. } = &node.kind else {
                 return Ok(node.kind.input_pins_with(&[]));

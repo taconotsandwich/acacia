@@ -1,5 +1,6 @@
 //! What the panel saved, on the output of the engine that plays it.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use std::sync::Arc;
 
 use acacia_audio::{Audio, AudioBankAsset, engine::AudioState};

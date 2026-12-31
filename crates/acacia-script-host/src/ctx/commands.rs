@@ -461,6 +461,20 @@ impl ScriptCtx<'_> {
         pending.unwrap_or_else(|| self.world_access().world().is_instance_enabled_by_id(entity, cid, 0))
     }
 
+    /// Whether `node` carries an enabled `T` and is active in the hierarchy.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`T` resolves to an id by name across script libraries"
+    )]
+    pub(crate) fn component_is_active<T: acacia_ecs::Component>(&self, node: Entity) -> bool {
+        self.resolve::<T>().is_some_and(|cid| {
+            let access = self.world_access();
+            access.has_component_by_id(node, cid)
+                && access.world().is_instance_enabled_by_id(node, cid, 0)
+                && access.is_active_in_hierarchy(node)
+        })
+    }
+
     /// Toggle a component on a node at the callback or declared-node barrier.
     pub fn set_component_enabled<T: acacia_ecs::Component + acacia_ecs::EnableableComponent>(
         &mut self,

@@ -37,8 +37,8 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The re-exports; nothing else |
-| `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioState`, `AudioEffectProcessor`, `ModulatorInternal`, the core `engine` traits, and the `engine` functions of the audio crates the editors call) |
-| `src/script.rs` | The script API: `AudioError`, clips, clock, effects (by kind and per-kind parameter enums), events (`AudioEventInstance`, `AudioEventScriptExt`, `AudioModulationScriptExt`, `AudioMarker`, `AudioEventStopped` and `AudioSubscription` under `native-scripts`), MIDI, mixer, modulator (`AudioModulator` and its target, combination and waveform), spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), clip, loudness, envelope, spectrum, constant-Q and onset analysis (`analysis` for the last three), source graphs, automation, mixer and bus settings, PCM streams and recordings, and MIDI devices, files and schedules |
+| `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioState`, `voice_handle`, `monitor_input`, `monitor_voice`, `AudioMixerInternal`, `AudioBanksInternal`, `DiffractionInternal`, `AudioEffectProcessor`, `ModulatorInternal`, the core `engine` traits, and the `engine` functions of the audio crates the editors call) |
+| `src/script.rs` | The script API: `AudioError`, clips, clock, effects (by kind and per-kind parameter enums), events (`AudioEventInstance`, `AudioEventScriptExt`, `AudioModulationScriptExt`, `AudioMarker`, `AudioEventStopped` and `AudioSubscription` under `native-scripts`), MIDI, mixer, modulator (`AudioModulator` and its target, combination and waveform), spatial and voice types, the sound handles (`AudioVoice`, and under `native-scripts` `AudioBus`, `AudioVca` and the extension traits that give `AudioEffect`, `AudioAutomation`, `AudioBank`, `AudioMixer`, input sessions and PCM streams their script calls), devices, input sessions, PCM taps, file recording (`wav`), clip, loudness, envelope, spectrum, constant-Q and onset analysis (`analysis` for the last three), source graphs, automation, mixer and bus settings, PCM streams and recordings, and MIDI devices, files and schedules |
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
 | `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output`; `mobile_benchmark` (`mobile-benchmark.test.ts` Android SDK pin checks) |
 | `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/fixtures/jack/native_lifecycle.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests and plain-JACK lifecycle harness (`jack_native_lifecycle`), each behind its backend feature |
@@ -119,7 +119,7 @@ every call lands in the sub-crate that defines it.
 - `script-bridge`: forwarded to the event and device crates; turned on
   by the `scripting` feature of `acacia-runtime` and the test features
   of `acacia-audio-ffi`.
-- `native-scripts`: forwarded to `acacia-audio-event`; turned on by the
+- `native-scripts`: forwarded to the event and device crates; turned on by the
   `script` feature of `acacia`.
 - `test-support`: forwarded to the analysis, event, pcm, voice and
   source-graph crates.

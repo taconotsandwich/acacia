@@ -3,6 +3,7 @@ use acacia_audio::{AudioBusConfig, AudioFade, AudioMixer, AudioMixerSettings, en
 use acacia_audio_ffi::ffi_types::{FfiAudioBusInfo, FfiAudioBusMeter};
 use acacia_audio_ffi::*;
 use acacia_audio_mixer::config::AudioVcaConfig;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;

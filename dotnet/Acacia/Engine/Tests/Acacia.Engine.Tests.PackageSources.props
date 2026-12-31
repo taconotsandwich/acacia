@@ -368,6 +368,7 @@
     <Compile Include="AudioPresetTests.cs" />
     <Compile Include="AudioProcessorTests.cs" />
     <Compile Include="AudioRecordingTests.cs" />
+    <Compile Include="AudioRoomSettingsTests.cs" />
     <Compile Include="AudioScheduleTests.cs" />
     <Compile Include="AudioSnapshotApiTests.cs" />
     <Compile Include="AudioSourceGraphCompositionTests.cs" />

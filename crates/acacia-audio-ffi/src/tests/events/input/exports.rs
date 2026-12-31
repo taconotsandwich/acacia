@@ -68,7 +68,7 @@ fn text(session: u64, read: unsafe extern "C" fn(u64, *mut u8, i32) -> i32) -> S
 fn answer(world: &mut World, state: AudioInputPermission) {
     let mut input = world.resource_mut::<AudioInput>();
     input.permission_host().answer(state);
-    input.take_permission_change();
+    acacia_audio_io::engine::watch_input(&mut input, |_| {});
 }
 
 /// Start with the default options: the host default device, mono, the
@@ -174,7 +174,7 @@ fn idle_format() -> FfiAudioInputFormat {
 pub(super) fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
     let (writer, reader) = ring(RING_FRAMES, usize::from(channels), &clock(RATE));
     let session = AudioInputSession::with_capture(reader, format(RATE, channels, RATE, channels)).unwrap();
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     acacia_audio_io::engine::track_input_session(&mut input, &session);
     let session = acacia_audio_io::engine::retain_managed_input(&mut input, session).0;
     let mut world = World::new();
@@ -190,7 +190,7 @@ fn session_in<T>(world: &World, session: u64, read: impl FnOnce(&AudioInputSessi
 #[test]
 fn the_permission_crosses_as_its_code_through_request_grant_and_deny() {
     let mut world = World::new();
-    world.insert_resource(AudioInput::new());
+    world.insert_resource(AudioInput::default());
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_audio_input_get_permission(), 2, "the fake starts granted");
         scope.with_mut(|world| answer(world, AudioInputPermission::Undetermined));
@@ -213,7 +213,7 @@ fn the_permission_crosses_as_its_code_through_request_grant_and_deny() {
 #[test]
 fn a_start_is_refused_before_the_device_opens() {
     let mut world = World::new();
-    world.insert_resource(AudioInput::new());
+    world.insert_resource(AudioInput::default());
     enter_world(&mut world, |scope| {
         assert_eq!(start_default(), StatusCode::InternalError);
         assert_eq!(

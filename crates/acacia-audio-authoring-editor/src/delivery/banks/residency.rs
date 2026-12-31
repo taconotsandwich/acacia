@@ -2,6 +2,7 @@
 //! editor's own: the game is not needed to see a group's memory, its shared
 //! clips or what refuses to fit.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -150,7 +151,11 @@ impl Residency {
     }
 
     pub fn banks(&self) -> Vec<AudioBankInfo> {
-        self.banks.list()
+        self.banks
+            .list()
+            .into_iter()
+            .filter_map(|bank| self.banks.info(bank).ok())
+            .collect()
     }
 
     pub fn memory(&self) -> AudioSampleMemory {

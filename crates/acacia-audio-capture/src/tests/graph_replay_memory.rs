@@ -3,6 +3,7 @@ use crate::{MixerCaptureDocument, RecordedGraph, RecordedGraphReplacement};
 use acacia_audio_capture_api::AudioCommandRecord;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_source_graph::{AudioGraphPin, GraphInputApplication};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 

@@ -1,4 +1,5 @@
 use super::support::{audio_world, make_audio_handle, runtime_memory};
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_ffi::ffi_types::{FfiAudioBankInfo, FfiAudioSampleMemory};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -163,6 +164,12 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             StatusCode::Ok
         );
         assert_eq!(size, 16);
+        let mut frames = 0;
+        assert_eq!(
+            acacia_audio_clip_get_frames(retained, Out::from(&mut frames)),
+            StatusCode::Ok
+        );
+        assert_eq!(frames, 2);
         assert_eq!(
             acacia_audio_set_memory_limit(runtime_memory().0, 0, 0),
             StatusCode::PoolFull

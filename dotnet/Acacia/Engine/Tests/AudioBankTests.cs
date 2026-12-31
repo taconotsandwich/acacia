@@ -27,9 +27,11 @@ public sealed class AudioBankTests
         Assert.Equal(2UL, memory.RejectedAllocations);
         using var handle = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
         Assert.Equal(8UL, handle.Asset.SampleBytes);
+        Assert.Equal(2UL, handle.Asset.Frames);
         var clip = handle.Asset;
         handle.Dispose();
         Assert.Throws<InvalidOperationException>(() => clip.SampleBytes);
+        Assert.Throws<InvalidOperationException>(() => clip.Frames);
     }
 
     [Fact]

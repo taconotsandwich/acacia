@@ -29,6 +29,8 @@ mod sound;
 #[path = "audio_qualification/syncs.rs"]
 mod syncs;
 
+use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::AudioMixerInternal as _;
 use std::sync::Arc;
 
 use acacia_audio::{Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, engine::AudioState};

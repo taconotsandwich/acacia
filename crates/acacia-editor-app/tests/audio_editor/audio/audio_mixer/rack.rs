@@ -2,6 +2,7 @@
 //! is one undo step, a handle the game has replaced is refused, and what this
 //! editor does not know stays on disk.
 
+use acacia_audio::engine::AudioMixerInternal as _;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};

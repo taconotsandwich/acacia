@@ -36,7 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `device::offline`, `device::command_capture` | Offline analysis jobs; command capture, logs, replay and its readings |
 | `device::midi` | MIDI access, devices, files, banks, the sampler and the scheduler |
 | `events` | Event-runtime entry points: `event`, `clock`, `inspection`, `modulator_control`, `notices`, `snapshots`, `output`, `source` (dimension features) |
-| `events::exports` | Entry points for delivery, mix HDR, music, output, reflection and game syncs |
+| `events::exports` | Entry points for delivery, mix HDR, music, output, reflection and diffraction, and game syncs |
 | `conversions`, `value`, `channels` | `FromFfi`, `IntoFfi`; `invalid`, `name`, `write`, `status_from_audio_error`, `code` and `acacia_audio_last_error`; speaker layouts and mix matrices |
 | `ffi_types` | The generated `src/ffi_types_audio.rs` and its parts |
 | `exports` | The per-area export lists, chained into one `domain_ffi_exports` table |

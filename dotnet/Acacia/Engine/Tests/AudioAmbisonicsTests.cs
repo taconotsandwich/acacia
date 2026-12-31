@@ -231,17 +231,15 @@ public class AudioAmbisonicsTests
 
         var voice = new AudioVoice(42);
         AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
-            Audio.Audio.RotateSoundfield(voice, default, Quaternion.Identity)
+            voice.RotateSoundfield(default, Quaternion.Identity)
         );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.RotateSoundfield(first, new Quaternion()));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            Audio.Audio.RotateSoundfield(voice, first, new Quaternion())
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            Audio.Audio.RotateSoundfield(voice, first, new Quaternion(float.NaN, 0, 0, 1))
+            voice.RotateSoundfield(first, new Quaternion(float.NaN, 0, 0, 1))
         );
         Assert.Throws<InvalidOperationException>(() =>
-            Audio.Audio.RotateSoundfield(default, first, Quaternion.Identity)
+            default(AudioVoice).RotateSoundfield(first, Quaternion.Identity)
         );
-        Assert.Throws<InvalidOperationException>(() => Audio.Audio.RotateSoundfield(voice, first, Quaternion.Identity));
+        Assert.Throws<InvalidOperationException>(() => voice.RotateSoundfield(first, Quaternion.Identity));
     }
 }

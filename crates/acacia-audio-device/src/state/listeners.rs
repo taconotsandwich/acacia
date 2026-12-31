@@ -30,7 +30,7 @@ impl AudioState {
             .map_err(|_| AudioError::CommandQueueFull)
     }
 
-    pub fn listener_zone_filter(&self, index: usize) -> Result<ListenerZoneFilter, AudioError> {
+    pub fn get_listener_zone_filter(&self, index: usize) -> Result<ListenerZoneFilter, AudioError> {
         validate_index(index)?;
         Ok(self.listeners().zone_filter(index))
     }

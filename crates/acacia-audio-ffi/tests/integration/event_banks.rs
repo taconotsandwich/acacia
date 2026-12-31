@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_ffi::ffi_types::FfiAudioBankInfo;
 
 const BLANK_INFO: FfiAudioBankInfo = FfiAudioBankInfo {

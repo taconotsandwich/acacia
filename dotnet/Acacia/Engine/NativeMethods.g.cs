@@ -7898,6 +7898,29 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_get_frames")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clip_get_frames_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_audio_clip_get_frames(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_get_frames_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_get_frames_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_get_frames", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_reverb_level")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_voice_set_reverb_level_native(uint voice, float level);
@@ -8290,6 +8313,78 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_stream_buffer_status", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Keep the first block of a streamed clip decoded until the returned handle is released.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_stream_prefetch_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_stream_prefetch_create_native(ulong clip, IntPtr @out);
+
+    internal static StatusCode acacia_audio_stream_prefetch_create(ulong clip, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_stream_prefetch_create_native(clip, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_stream_prefetch_create_native(clip, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_stream_prefetch_create", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read how many frames of the clip a prefetch keeps decoded.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_stream_prefetch_get_frames")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_stream_prefetch_get_frames_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_audio_stream_prefetch_get_frames(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_stream_prefetch_get_frames_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_stream_prefetch_get_frames_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_stream_prefetch_get_frames", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Give back the decoded block of a stream prefetch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_stream_prefetch_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_stream_prefetch_release_native(ulong handle);
+
+    internal static StatusCode acacia_audio_stream_prefetch_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_stream_prefetch_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_stream_prefetch_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_stream_prefetch_release", __ffiStart);
         }
     }
 
@@ -11923,6 +12018,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_listener", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Limit the zones a listener slot hears to one dimension, 2 or 3, and a layer mask.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_listener_zone_filter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_set_listener_zone_filter_native(uint index, byte dimension, uint layers);
+
+    internal static StatusCode acacia_audio_set_listener_zone_filter(uint index, byte dimension, uint layers)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_listener_zone_filter_native(index, dimension, layers);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_listener_zone_filter_native(index, dimension, layers);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_listener_zone_filter", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the zone dimension and layer mask of a listener slot.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_listener_zone_filter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_get_listener_zone_filter_native(uint index, IntPtr dimension, IntPtr layers);
+
+    internal static StatusCode acacia_audio_get_listener_zone_filter(uint index, IntPtr dimension, IntPtr layers)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_listener_zone_filter_native(index, dimension, layers);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_listener_zone_filter_native(index, dimension, layers);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_listener_zone_filter", __ffiStart);
         }
     }
 
@@ -19378,6 +19521,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Copy the selected language and return its length: 0 when none was ever selected, -1 without an audio world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_delivery_get_language")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_delivery_get_language_native(IntPtr @out, int capacity);
+
+    internal static int acacia_audio_delivery_get_language(IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_delivery_get_language_native(@out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_delivery_get_language_native(@out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_delivery_get_language", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_start_file_recording")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_input_start_file_recording_native(ulong session, IntPtr path, int len, byte format, uint buffer_ms, ulong max_frames, IntPtr @out);
@@ -21826,6 +21993,78 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reflect_set_settings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read how rooms turn into early reflections.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reflect_get_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reflect_get_settings_native(IntPtr enabled, IntPtr max_order, IntPtr max_reflections, IntPtr max_distance, IntPtr level_db);
+
+    internal static StatusCode acacia_audio_reflect_get_settings(IntPtr enabled, IntPtr max_order, IntPtr max_reflections, IntPtr max_distance, IntPtr level_db)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reflect_get_settings_native(enabled, max_order, max_reflections, max_distance, level_db);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reflect_get_settings_native(enabled, max_order, max_reflections, max_distance, level_db);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reflect_get_settings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set how sound bends through portals. Points hold two floats each: a turn in degrees and the obstruction it picks up.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reflect_set_diffraction")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reflect_set_diffraction_native(byte max_portals, byte shape, IntPtr points, uint count);
+
+    internal static StatusCode acacia_audio_reflect_set_diffraction(byte max_portals, byte shape, IntPtr points, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reflect_set_diffraction_native(max_portals, shape, points, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reflect_set_diffraction_native(max_portals, shape, points, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reflect_set_diffraction", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read how sound bends through portals. Returns the float count of the points, or -1, and writes them only when capacity holds all.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reflect_get_diffraction")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_reflect_get_diffraction_native(IntPtr max_portals, IntPtr shape, IntPtr points, int capacity);
+
+    internal static int acacia_audio_reflect_get_diffraction(IntPtr max_portals, IntPtr shape, IntPtr points, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reflect_get_diffraction_native(max_portals, shape, points, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reflect_get_diffraction_native(max_portals, shape, points, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reflect_get_diffraction", __ffiStart);
         }
     }
 

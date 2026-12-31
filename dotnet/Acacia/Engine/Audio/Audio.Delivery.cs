@@ -14,4 +14,16 @@ public static partial class Audio
                 "Audio language change failed"
             );
     }
+
+    /// <summary>The selected language, or null when none was ever selected.</summary>
+    public static string? Language
+    {
+        get
+        {
+            string language = AudioInterop.ReadText(0, (_, buffer, capacity) =>
+                NativeMethods.acacia_audio_delivery_get_language(buffer, capacity)
+            );
+            return language.Length == 0 ? null : language;
+        }
+    }
 }

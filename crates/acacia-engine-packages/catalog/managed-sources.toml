@@ -1093,15 +1093,17 @@ files = [
   "Audio/AudioVoiceMonitor.cs",
   "Audio/AudioVoiceStatus.cs",
   "Audio/Audio.Sync.cs",
-  "Audio/Audio.Mix.cs",
   "Audio/AudioHdrConfig.cs",
   "Audio/AudioHdrReleaseMode.cs",
   "Audio/Audio.Reflect.cs",
+  "Audio/AudioDiffractionSettings.cs",
   "Audio/AudioReflectSettings.cs",
-  "Audio/Audio.Music.cs",
   "Audio/AudioMusicTriggerStatus.cs",
   "Audio/Audio.Delivery.cs",
   "Audio/AudioLanguageVariantsAsset.cs",
+  "Audio/AudioStreamPrefetch.cs",
+  "Audio/CurveShape.cs",
+  "Audio/ListenerZoneFilter.cs",
 ]
 
 [[projects.groups]]
@@ -3451,6 +3453,7 @@ files = [
   "AudioPresetTests.cs",
   "AudioProcessorTests.cs",
   "AudioRecordingTests.cs",
+  "AudioRoomSettingsTests.cs",
   "AudioScheduleTests.cs",
   "AudioSnapshotApiTests.cs",
   "AudioSourceGraphCompositionTests.cs",

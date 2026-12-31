@@ -46,7 +46,7 @@ pub use device::banks::{
     acacia_audio_bank_get_name, acacia_audio_bank_insert_asset, acacia_audio_bank_list, acacia_audio_bank_load_bytes,
     acacia_audio_bank_load_file, acacia_audio_bank_release_lease, acacia_audio_bank_remove_asset,
     acacia_audio_bank_retain, acacia_audio_bank_set_pinned, acacia_audio_bank_trim, acacia_audio_bank_unload,
-    acacia_audio_clip_sample_bytes,
+    acacia_audio_clip_get_frames, acacia_audio_clip_sample_bytes,
 };
 pub use device::bus_cost::{
     acacia_audio_mixer_get_bus_cost, acacia_audio_mixer_reset_bus_cost, acacia_audio_mixer_reset_costs,
@@ -158,7 +158,8 @@ pub use device::listener::{
     acacia_audio_listener3d_set_weight, acacia_audio_listener3d_set_zone_layers,
 };
 pub use device::listeners::{
-    acacia_audio_get_listener, acacia_audio_get_listeners, acacia_audio_set_listener, acacia_audio_voice_get_listeners,
+    acacia_audio_get_listener, acacia_audio_get_listener_zone_filter, acacia_audio_get_listeners,
+    acacia_audio_set_listener, acacia_audio_set_listener_zone_filter, acacia_audio_voice_get_listeners,
     acacia_audio_voice_set_listeners,
 };
 pub use device::memory::{
@@ -301,6 +302,7 @@ pub use device::status::{
 };
 pub use device::stream_buffers::{
     acacia_audio_get_stream_buffer_status, acacia_audio_get_stream_buffers, acacia_audio_set_stream_buffers,
+    acacia_audio_stream_prefetch_create, acacia_audio_stream_prefetch_get_frames, acacia_audio_stream_prefetch_release,
 };
 pub use device::time_stretch::{
     acacia_audio_voice_get_time_stretch, acacia_audio_voice_get_time_stretch_lookahead, acacia_audio_voice_set_tempo,

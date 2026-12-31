@@ -193,6 +193,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     app.world
         .get_component_mut::<AudioSource3D>(entity)
         .unwrap()
+        .settings_mut()
         .instances
         .push(voice_id);
     acacia_audio_device::state::track_source(
@@ -211,7 +212,11 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
             .contains_key(&source3d_key(entity))
     );
     assert_eq!(
-        app.world.get_component::<AudioSource3D>(entity).unwrap().instances,
+        app.world
+            .get_component::<AudioSource3D>(entity)
+            .unwrap()
+            .settings()
+            .instances,
         vec![voice_id]
     );
 
@@ -226,6 +231,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         app.world
             .get_component::<AudioSource3D>(entity)
             .unwrap()
+            .settings()
             .instances
             .is_empty()
     );

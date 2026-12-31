@@ -20,6 +20,22 @@ pub unsafe extern "C" fn acacia_audio_delivery_set_language(language: *const u8,
     })
 }
 
+/// Copies the selected language and returns its length, 0 when none was ever
+/// selected and -1 without an audio world.
+///
+/// # Safety
+/// `out` is null or points to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_delivery_get_language(out: *mut u8, capacity: i32) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        crate::read_audio(|audio| value::copy_text(audio.language().as_deref().unwrap_or(""), out)).unwrap_or(-1)
+    })
+}
+
 #[cfg(test)]
 #[path = "../../tests/events/ffi_delivery.rs"]
 pub(crate) mod tests;

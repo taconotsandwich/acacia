@@ -21,7 +21,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `message` | `MidiMessage` (one complete message, SysEx framed by F0/F7) and `MAX_MIDI_MESSAGE_BYTES`; `validate` checks status, length and seven-bit data |
+| `message` | `MidiMessage` (one complete message, SysEx framed by F0/F7, at most `MidiMessage::MAX_BYTES`); `validate` checks status, length and seven-bit data |
 | `decoder` | `MidiDecoder`: incremental wire decoding with running status, fragmented SysEx and interleaved real-time bytes; `MidiDecoderStatus` counters |
 | `file` | `MidiFile::parse` for formats 0, 1 and 2 under `MidiFileOptions` budgets; `src/file/timeline.rs` lowers one sequence to sample offsets; `src/file/cursor.rs` walks it with seek and looping |
 | `bank` | `MidiSampleBank` and its definitions; `src/bank/articulation.rs` holds `MidiArticulation` and `MidiEnvelope`; `src/bank/dls/` parses RIFF DLS Level 1 collections (`wav` only) |

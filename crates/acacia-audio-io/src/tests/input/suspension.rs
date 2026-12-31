@@ -64,7 +64,7 @@ fn a_manual_roundtrip_between_callbacks_marks_the_next_capture_span() {
 
 #[test]
 fn opening_live_input_in_manual_mode_fails_before_permission_or_device_access() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     input.permission_host().answer(AudioInputPermission::Undetermined);
     let clock = clock(48_000);
     clock.set_manual_output(true);

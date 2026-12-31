@@ -78,7 +78,7 @@ fn backend_configuration_round_trips_and_fallback_keeps_the_selected_host() {
 
 #[test]
 fn inventory_reports_build_support_separately_from_host_availability() {
-    let entries = AudioBackend::enumerate();
+    let entries = crate::engine::audio_backends();
     assert_eq!(entries.len(), AudioBackend::ALL.len());
     assert_eq!(entries.iter().filter(|entry| entry.is_default).count(), 1);
     for entry in entries {

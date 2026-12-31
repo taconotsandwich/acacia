@@ -1,6 +1,7 @@
 //! What the language panel saved, played: the language a game sets plays the line
 //! the document names for it, and one the document does not name plays the reference.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;

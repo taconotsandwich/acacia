@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{
     AudioError, channels::AudioAmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
+use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
@@ -227,7 +228,7 @@ fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
                     };
                     assert_eq!(pcm.write_interleaved(samples), 8192);
                     pcm.finish();
-                    let voice = pcm.voice();
+                    let voice = pcm_stream_voice(&pcm);
                     audio.set_voice_listeners(voice, options.listeners).unwrap();
                     audio.set_time_stretch(voice, options.time_stretch).unwrap();
                     writer = Some(pcm);

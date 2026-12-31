@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the thirty-two *operations* rather than forwarding an
+//! The seam names the thirty-three *operations* rather than forwarding an
 //! `AssetOpError` or a `AssetState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -66,12 +66,12 @@ impl acacia_core::Asset for NodeAsset {
 
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
-    AssetOpError, add_asset_ref, asset_path, binary_asset, dependency_at, dependency_count, dependent_at,
-    dependent_count, dispose_group, get_loaded_by_id, group_error_at, group_error_count, group_failed_count,
-    group_has_failed, group_loaded_count, group_total_count, handle_asset_id, handle_error_message, handle_progress,
-    handle_state, id_for_key, load_by_id, load_group, load_label, preload_label, raw_bytes, release_asset_handle,
-    reload_from_bytes, resident_count, store_loader_handle, text_asset, type_name_for_id, unload_label,
-    with_loaded_asset,
+    AssetOpError, add_asset_ref, alloc_asset_handle, asset_path, binary_asset, dependency_at, dependency_count,
+    dependent_at, dependent_count, dispose_group, get_loaded_by_id, group_error_at, group_error_count,
+    group_failed_count, group_has_failed, group_loaded_count, group_total_count, handle_asset_id, handle_error_message,
+    handle_progress, handle_state, id_for_key, load_by_id, load_group, load_label, preload_label, raw_bytes,
+    release_asset_handle, reload_from_bytes, resident_count, store_loader_handle, text_asset, type_name_for_id,
+    unload_label, with_loaded_asset,
 };
 
 mod ctx_api;
@@ -168,6 +168,9 @@ type VisitLoadedAsset = fn(u64, &mut dyn FnMut(&dyn Any)) -> Result<(), AssetErr
 /// Write a handle's loader handle into a caller's `Handle<T>` slot.
 type StoreLoaderHandle = fn(u64, &mut dyn Any) -> Result<(), AssetError>;
 
+/// Give a caller's `UntypedHandle` a script handle.
+type AdoptLoaderHandle = fn(&dyn Any) -> Result<u64, AssetError>;
+
 /// A group handle's total, loaded and failed asset counts.
 type CountGroup = fn(u64) -> Result<(usize, usize, usize), AssetError>;
 
@@ -235,6 +238,11 @@ pub struct AssetSeam {
     /// handle and drops the old one, so the calling image never clones or
     /// drops a `Handle<T>` laid out by its own copy of `acacia-loader`.
     store_loader_handle: StoreLoaderHandle,
+    /// Enter an `acacia_loader::UntypedHandle` an engine package holds into the
+    /// table, answering with the script handle that stands for it. The table's
+    /// copy may point into the caller's image, whose code stays mapped for the
+    /// process.
+    adopt_loader_handle: AdoptLoaderHandle,
     /// Replace the buffer with the catalog dependencies an asset id declares.
     dependencies: fn(&World, AssetId, &mut Vec<AssetId>) -> Result<(), AssetError>,
     /// Replace the buffer with the catalog assets that declare a dependency on
@@ -294,6 +302,7 @@ impl AssetSeam {
             raw_bytes: |_, _, _| Err(AssetError::Unavailable),
             with_loaded: |_, _| Err(AssetError::Unavailable),
             store_loader_handle: |_, _| Err(AssetError::Unavailable),
+            adopt_loader_handle: |_| Err(AssetError::Unavailable),
             dependencies: |_, _, _| Err(AssetError::Unavailable),
             dependents: |_, _, _| Err(AssetError::Unavailable),
             load_label: |_, _| Err(AssetError::Unavailable),
@@ -322,6 +331,12 @@ impl AssetSeam {
             store_loader_handle: |handle, slot| match store_loader_handle(handle, slot).map_err(flatten)? {
                 true => Ok(()),
                 false => Err(AssetError::WrongType),
+            },
+            adopt_loader_handle: |handle| {
+                handle
+                    .downcast_ref::<acacia_loader::UntypedHandle>()
+                    .map(|handle| alloc_asset_handle(handle.clone()))
+                    .ok_or(AssetError::WrongType)
             },
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
             get_loaded: |world, id, expected| {

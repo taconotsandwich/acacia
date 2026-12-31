@@ -1,6 +1,7 @@
 //! The tween preview's binding of the one audio voice a node plays.
 
-use acacia_audio::{Audio, AudioPlaybackState, engine::AudioState};
+use acacia_audio::engine::{AudioState, voice_handle};
+use acacia_audio::{Audio, AudioPlaybackState};
 use acacia_ecs::{Entity, World};
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
@@ -50,9 +51,9 @@ fn bind_voice(
         return Err(TweenError::InvalidComposition);
     }
     let target = if volume {
-        TweenTarget::audio_volume(voice)
+        TweenTarget::audio_volume(voice_handle(voice))
     } else {
-        TweenTarget::audio_pitch(voice)
+        TweenTarget::audio_pitch(voice_handle(voice))
     };
     bindings.bind_target(name, target)?;
     Ok(())

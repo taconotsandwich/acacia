@@ -3,6 +3,7 @@ use crate::conversions::FromFfi;
 use acacia_audio_core::{AudioClip, AudioClipData};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 

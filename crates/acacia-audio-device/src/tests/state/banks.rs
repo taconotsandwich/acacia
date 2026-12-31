@@ -1,8 +1,10 @@
 use crate::*;
 use acacia_audio_bank::AudioBankAssetKind;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_core::{Asset, AssetId};

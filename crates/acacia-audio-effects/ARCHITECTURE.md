@@ -42,7 +42,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `effects::snapshot`, `effects::sidechain`, `effects::tail`, `effects::owned` | Processor snapshots over `postcard`; `AudioEffectSidechain`; `AudioEffectParameterRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |
 | `cost` | `CpuCost`, `Stopwatch`, `CostGroup`, `CostMeter`, `EffectMeter`; `cost::testing` is a controlled clock (`test-support`) |
-| `curve` | `CurveShape`, the automation and crossfade curve |
+| `curve` | `CurveShape`, the automation, crossfade and diffraction curve; `CurveShapeInternal`, which evaluates it |
 | `engine` | For engine crates: the parameters and name of an effect kind, reading `AudioEffectParameterValue`, and building, bounding and clamping `AudioEffectParameterInfo` |
 
 ## Key types

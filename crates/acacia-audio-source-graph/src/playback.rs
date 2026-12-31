@@ -93,8 +93,26 @@ impl AudioSourceGraph {
     pub fn options(&self) -> AudioSourceGraphOptions {
         self.0.options
     }
+}
 
-    pub fn instantiate(
+/// What plays a clip node, or why nothing can.
+pub type PreparedClip = Result<Box<dyn super::engine::clip::GraphClip>, AudioError>;
+
+pub trait SourceGraphInternal {
+    /// A renderer of its own state over this program. `prepare_clip` answers
+    /// what plays each clip node.
+    fn instantiate(
+        &self,
+        memory: &AudioMemory,
+        prepare_clip: impl FnMut(u32, &AudioClip, bool, bool) -> PreparedClip,
+    ) -> Result<Box<super::engine::GraphRenderer>, AudioError>;
+
+    fn clips(&self) -> impl Iterator<Item = &AudioClip>;
+    fn has_streams(&self) -> bool;
+}
+
+impl SourceGraphInternal for AudioSourceGraph {
+    fn instantiate(
         &self,
         memory: &AudioMemory,
         mut prepare_clip: impl FnMut(
@@ -106,14 +124,7 @@ impl AudioSourceGraph {
     ) -> Result<Box<super::engine::GraphRenderer>, AudioError> {
         self.0.instantiate_clips(memory, &mut prepare_clip)
     }
-}
 
-pub trait SourceGraphInternal {
-    fn clips(&self) -> impl Iterator<Item = &AudioClip>;
-    fn has_streams(&self) -> bool;
-}
-
-impl SourceGraphInternal for AudioSourceGraph {
     fn clips(&self) -> impl Iterator<Item = &AudioClip> {
         self.0.clips()
     }

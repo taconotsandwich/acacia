@@ -8,7 +8,7 @@ use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 fn clip() -> AudioClip {
     let mut clip = AudioClip::buffered(Arc::from([0.5; 1024]), 48_000, 1, 1024, 1024.0 / 48_000.0);
     // Deliberately unsorted: publication indices refer to metadata, not playback order or cue IDs.
-    clip.metadata = Arc::new(acacia_audio_core::AudioClipMetadata {
+    *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = Arc::new(acacia_audio_core::AudioClipMetadata {
         cues: [64, 0]
             .map(|frame| acacia_audio_core::AudioCue {
                 id: 123 + frame as u32,
@@ -125,7 +125,7 @@ fn invalid_clip_cues_fail_before_consuming_voice_capacity() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let mut clip = clip();
-    Arc::make_mut(&mut clip.metadata).cues[0].frame = 1025;
+    Arc::make_mut(acacia_audio_core::engine::clip_metadata_mut(&mut clip)).cues[0].frame = 1025;
     assert!(audio.play(&clip, &AudioPlayOptions::default()).is_err());
     assert!(receiver.is_empty());
     assert_eq!(audio.voice_pool.virtual_count(), 0);

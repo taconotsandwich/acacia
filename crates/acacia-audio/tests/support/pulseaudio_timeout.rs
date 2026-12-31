@@ -208,7 +208,7 @@ fn acacia_open_error(input: bool) -> Option<String> {
     };
     if input {
         let clock = AudioClock(Arc::new(DspClock::new(48000)));
-        AudioInput::new()
+        AudioInput::default()
             .open(
                 &AudioInputOptions {
                     device: Some("pulseaudio:acacia_sink.monitor".into()),

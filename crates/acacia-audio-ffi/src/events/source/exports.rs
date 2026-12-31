@@ -2,7 +2,6 @@ use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioSource,
 };
-use acacia_audio_device::AudioState;
 use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -135,17 +134,7 @@ pub extern "C" fn acacia_audio_source3d_has_sound(entity: FfiEntity) -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        update_all_source_voices::<AudioSource3DDomain>(
-            entity,
-            |state| {
-                !matches!(
-                    state,
-                    acacia_audio_voice::voice::source::AudioPlaybackState::Paused
-                        | acacia_audio_voice::voice::source::AudioPlaybackState::Invalid
-                )
-            },
-            AudioState::pause,
-        )
+        update_all_source_voices::<AudioSource3DDomain>(entity, acacia_audio_device::engine::sources::pause_voices)
     })
 }
 
@@ -154,11 +143,7 @@ pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCo
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        update_all_source_voices::<AudioSource3DDomain>(
-            entity,
-            |state| state == acacia_audio_voice::voice::source::AudioPlaybackState::Paused,
-            AudioState::resume,
-        )
+        update_all_source_voices::<AudioSource3DDomain>(entity, acacia_audio_device::engine::sources::resume_voices)
     })
 }
 
@@ -299,17 +284,7 @@ pub extern "C" fn acacia_audio_source2d_has_sound(entity: FfiEntity) -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        update_all_source_voices::<AudioSource2DDomain>(
-            entity,
-            |state| {
-                !matches!(
-                    state,
-                    acacia_audio_voice::voice::source::AudioPlaybackState::Paused
-                        | acacia_audio_voice::voice::source::AudioPlaybackState::Invalid
-                )
-            },
-            AudioState::pause,
-        )
+        update_all_source_voices::<AudioSource2DDomain>(entity, acacia_audio_device::engine::sources::pause_voices)
     })
 }
 
@@ -318,11 +293,7 @@ pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCo
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        update_all_source_voices::<AudioSource2DDomain>(
-            entity,
-            |state| state == acacia_audio_voice::voice::source::AudioPlaybackState::Paused,
-            AudioState::resume,
-        )
+        update_all_source_voices::<AudioSource2DDomain>(entity, acacia_audio_device::engine::sources::resume_voices)
     })
 }
 

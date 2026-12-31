@@ -1,4 +1,4 @@
-use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, AudioBusId, AudioFade, AudioVoiceId};
+use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, AudioBusId, AudioFade, AudioVoice};
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -41,27 +41,31 @@ pub fn describe(cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFa
 pub fn cleanup(
     cx: &mut ScriptCtx<'_>,
     test: &mut TestContext,
-    voice: &mut Option<AudioVoiceId>,
+    voice: &mut Option<AudioVoice>,
 ) -> Result<(), TestFailure> {
     let capture = cx
         .resource_mut::<AudioMixer>()
         .ok_or_else(|| failure("missing AudioMixer"))?
         .stop_capture(AudioBusId(0))
         .map_err(failure)?;
-    let mut audio = cx
-        .resource_mut::<Audio>()
-        .ok_or_else(|| failure("missing AudioState"))?;
-    audio.set_paused(false).map_err(failure)?;
-    if let Some(id) = voice.take() {
-        let monitor = audio.voice_monitor(id);
-        audio.stop(id, AudioFade::IMMEDIATE).map_err(failure)?;
-        audio.render(256).map_err(failure)?;
-        if let Some(monitor) = monitor {
-            Expect::is_true(monitor.read().state.is_terminal())?;
+    cx.resource_mut::<Audio>()
+        .ok_or_else(|| failure("missing AudioState"))?
+        .set_paused(false)
+        .map_err(failure)?;
+    if let Some(voice) = voice.take() {
+        let monitor = voice.get_monitor(cx);
+        voice.stop(cx, AudioFade::IMMEDIATE).map_err(failure)?;
+        {
+            let mut audio = cx.resource_mut::<Audio>().unwrap();
+            audio.render(256).map_err(failure)?;
+            if let Ok(monitor) = monitor {
+                Expect::is_true(monitor.read().state.is_terminal())?;
+            }
+            AudioState::of_mut(&mut audio).reconcile_voices();
         }
-        AudioState::of_mut(&mut audio).reconcile_voices();
-        Expect::is_true(audio.voice_monitor(id).is_none())?;
+        Expect::is_true(!voice.is_valid(cx))?;
     }
+    let audio = cx.resource::<Audio>().unwrap();
     acacia_test::engine::observe_value(
         test,
         "cleanup",

@@ -3,6 +3,7 @@
 //! the output with what it holds. The output is the test's to read in place of a
 //! device, and the motors are a stand-in, as no test host has any.
 
+use acacia_audio::engine::AudioMixerInternal as _;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::path::Path;
 

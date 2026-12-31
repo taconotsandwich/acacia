@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_bank::AudioBank;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;

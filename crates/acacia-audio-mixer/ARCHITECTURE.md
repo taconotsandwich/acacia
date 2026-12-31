@@ -46,7 +46,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `AudioBusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `AudioHdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
 | `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `device_id` (`parse`, `format`), `phase` (`PhaseLoadError` on Apple), `asio` (Windows: `host`, `session` for the shared driver, `realtime` for its callback, `driver` over `azo`); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
-| `engine`, `components`, `node_descriptors` | Backend ids and snapshot decoding for engine crates; `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |
+| `engine`, `components`, `node_descriptors` | Backends, their ids and snapshot decoding for engine crates; `AudioSourceSettings`, `AudioSource2D` and `AudioSource3D` (accessors that refuse what a voice cannot play), `AudioSourceComponent` (their settings, for engine crates); descriptor registration (dimension features) |
 
 ## Key types
 

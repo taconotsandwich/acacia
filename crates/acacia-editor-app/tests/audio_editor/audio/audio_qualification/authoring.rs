@@ -4,6 +4,7 @@
 use acacia_audio::{AudioSourceGraphDefinition, AudioSourceGraphOptions};
 use acacia_audio_source_graph::AudioEffectLookup;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_graph::GraphSourceDocument;
 
 use super::*;

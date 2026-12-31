@@ -1,7 +1,5 @@
 use acacia_audio_core::AudioError;
 
-pub const MAX_MIDI_MESSAGE_BYTES: usize = 1_048_576;
-
 /// One complete MIDI 1.0 message, including its status byte. SysEx includes
 /// F0/F7; interleaved real-time messages are delivered separately by the decoder.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -17,6 +15,9 @@ impl<'de> serde::Deserialize<'de> for MidiMessage {
 }
 
 impl MidiMessage {
+    /// The most bytes one message holds.
+    pub const MAX_BYTES: usize = 1_048_576;
+
     pub fn new(bytes: &[u8]) -> Result<Self, AudioError> {
         validate(bytes)?;
         Ok(Self(bytes.into()))
@@ -41,7 +42,7 @@ impl MidiMessage {
 }
 
 pub fn validate(bytes: &[u8]) -> Result<(), AudioError> {
-    if bytes.is_empty() || bytes.len() > MAX_MIDI_MESSAGE_BYTES {
+    if bytes.is_empty() || bytes.len() > MidiMessage::MAX_BYTES {
         return Err(super::invalid("message length must be 1..=1048576 bytes"));
     }
     let data = if bytes[0] == 0xf0 {

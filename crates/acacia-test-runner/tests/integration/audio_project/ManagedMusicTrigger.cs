@@ -13,15 +13,15 @@ public sealed class ManagedMusicTrigger
         using var definition = Assets.Load(Assets.Resolve<AudioEventAsset>("project://assets/audio/music_trigger_event.acaciadata"));
         AudioEventAsset asset = await definition.Ready;
         using var music = Audio.CreateEvent(asset);
-        Expect.Equal(default, Audio.GetMusicTriggerStatus(music, "hit"));
+        Expect.Equal(default, music.GetMusicTriggerStatus("hit"));
         bool refused = false;
-        try { Audio.PostMusicTrigger(music, "hit"); }
+        try { music.PostMusicTrigger("hit"); }
         catch (InvalidOperationException) { refused = true; }
         Expect.IsTrue(refused);
 
         music.Start();
-        Audio.PostMusicTrigger(music, "hit");
-        AudioMusicTriggerStatus posted = Audio.GetMusicTriggerStatus(music, "hit");
+        music.PostMusicTrigger("hit");
+        AudioMusicTriggerStatus posted = music.GetMusicTriggerStatus("hit");
         Expect.IsTrue(posted.Pending);
         Expect.IsTrue(posted.LastStartSample is null);
         Expect.IsTrue(posted.Error is null);
@@ -32,11 +32,11 @@ public sealed class ManagedMusicTrigger
         Expect.IsTrue(started.LastStartSample is not null);
         Expect.IsTrue(started.Error is null);
 
-        Audio.PostMusicTrigger(music, "broken");
+        music.PostMusicTrigger("broken");
         AudioMusicTriggerStatus failed = await Settled(test, music, "broken");
         Expect.IsTrue(failed.LastStartSample is null);
         Expect.IsTrue(failed.Error is { Length: > 0 });
-        Expect.Equal(started, Audio.GetMusicTriggerStatus(music, "hit"));
+        Expect.Equal(started, music.GetMusicTriggerStatus("hit"));
         test.Observe("music_trigger", new Dictionary<string, object?> {
             ["pending_read"] = true, ["start_sample_read"] = true, ["error_read"] = true,
         });
@@ -46,10 +46,10 @@ public sealed class ManagedMusicTrigger
     private static async Task<AudioMusicTriggerStatus> Settled(
         TestContext test, AudioEventInstance music, string trigger)
     {
-        AudioMusicTriggerStatus status = Audio.GetMusicTriggerStatus(music, trigger);
+        AudioMusicTriggerStatus status = music.GetMusicTriggerStatus(trigger);
         for (int frame = 0; status.Pending && frame < LoadFrames; frame++) {
             await test.Wait.Frames(1);
-            status = Audio.GetMusicTriggerStatus(music, trigger);
+            status = music.GetMusicTriggerStatus(trigger);
         }
         Expect.IsFalse(status.Pending);
         return status;

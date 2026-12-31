@@ -1,6 +1,7 @@
 use super::support::{audio_world, make_audio_handle};
 use acacia_audio::{AudioBusId, AudioMixer, AudioSnapshot, FadeShape};
 use acacia_audio_ffi::*;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::AssetId;
 use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;

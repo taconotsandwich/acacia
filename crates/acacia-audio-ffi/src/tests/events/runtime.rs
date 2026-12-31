@@ -5,6 +5,7 @@ use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, event::snapshot::AudioSnapshot};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::collections::HashMap;

@@ -82,11 +82,27 @@ pub use acacia_audio_device::event::notices::AudioInputPermissionChanged;
 pub use acacia_audio_device::event::notices::AudioOutputDeviceChanged;
 pub use acacia_audio_device::event::notices::AudioOutputDeviceFailed;
 pub use acacia_audio_device::event::notices::AudioSubdivisionEvent;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_device::handles::AudioAutomationScriptExt;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_device::handles::AudioBankScriptExt;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_device::handles::AudioBus;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_device::handles::AudioEffectScriptExt;
+pub use acacia_audio_device::handles::AudioInputSessionScriptExt;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_device::handles::AudioMixerScriptExt;
+pub use acacia_audio_device::handles::AudioPcmStreamScriptExt;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_device::handles::AudioVca;
+pub use acacia_audio_device::handles::AudioVoice;
 pub use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
 pub use acacia_audio_effects::AudioEffectKind;
 pub use acacia_audio_effects::AudioEffectParameterInfo;
 pub use acacia_audio_effects::AudioEffectParameterShape;
 pub use acacia_audio_effects::AudioEffectParameterValue;
+pub use acacia_audio_effects::CurveShape;
 pub use acacia_audio_effects::effects::params::AudioBandPassParam;
 pub use acacia_audio_effects::effects::params::AudioBitcrusherParam;
 pub use acacia_audio_effects::effects::params::AudioChorusParam;
@@ -114,6 +130,8 @@ pub use acacia_audio_effects::effects::params::AudioPitchShiftParam;
 pub use acacia_audio_effects::effects::params::AudioReverbParam;
 pub use acacia_audio_effects::effects::params::AudioTremoloParam;
 #[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioClockScriptExt;
+#[cfg(feature = "native-scripts")]
 pub use acacia_audio_event::AudioEventInstance;
 pub use acacia_audio_event::AudioEventPlayOptions;
 #[cfg(feature = "native-scripts")]
@@ -124,9 +142,15 @@ pub use acacia_audio_event::AudioEventStopped;
 pub use acacia_audio_event::AudioMarker;
 #[cfg(feature = "native-scripts")]
 pub use acacia_audio_event::AudioModulationScriptExt;
+#[cfg(all(feature = "native-scripts", any(feature = "dimension-2d", feature = "dimension-3d")))]
+pub use acacia_audio_event::AudioSourceScriptExt;
 pub use acacia_audio_event::AudioSpawnOptions;
+#[cfg(all(feature = "native-scripts", any(feature = "dimension-2d", feature = "dimension-3d")))]
+pub use acacia_audio_event::AudioSpawnScriptExt;
 #[cfg(feature = "native-scripts")]
 pub use acacia_audio_event::AudioSubscription;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioSyncScriptExt;
 pub use acacia_audio_event::EventState;
 pub use acacia_audio_event::event::AudioMusicTriggerStatus;
 pub use acacia_audio_event_model::AudioEvent;
@@ -180,6 +204,7 @@ pub use acacia_audio_midi_io::MidiDispatch;
 pub use acacia_audio_midi_io::MidiFileDispatch;
 pub use acacia_audio_midi_io::MidiFilePlayback;
 pub use acacia_audio_midi_io::MidiFilePlaybackStatus;
+pub use acacia_audio_midi_io::MidiFileTimelineScriptExt;
 pub use acacia_audio_midi_io::MidiInput;
 pub use acacia_audio_midi_io::MidiInputEvent;
 pub use acacia_audio_midi_io::MidiInputEventInfo;
@@ -265,6 +290,7 @@ pub use acacia_audio_source_graph::AudioSourceGraph;
 pub use acacia_audio_source_graph::AudioSourceGraphOptions;
 pub use acacia_audio_spatial::AudioAmbisonicOptions;
 pub use acacia_audio_spatial::AudioAmbisonicSpace;
+pub use acacia_audio_spatial::AudioDiffractionSettings;
 pub use acacia_audio_spatial::AudioListener;
 pub use acacia_audio_spatial::AudioListener2D;
 pub use acacia_audio_spatial::AudioListener3D;
@@ -284,9 +310,11 @@ pub use acacia_audio_spatial::spatial::cone::AudioCone;
 pub use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 pub use acacia_audio_spatial::spatial::listeners::AudioListenerBlend;
 pub use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
+pub use acacia_audio_spatial::spatial::listeners::ListenerZoneFilter;
 pub use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 pub use acacia_audio_voice::drift::AudioInputDriftOptions;
 pub use acacia_audio_voice::drift::AudioInputDriftStatus;
+pub use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
 pub use acacia_audio_voice::voice::granular::AudioGrainEnvelope;
 pub use acacia_audio_voice::voice::granular::AudioGranularOptions;
 pub use acacia_audio_voice::voice::granular::AudioGranularStatus;

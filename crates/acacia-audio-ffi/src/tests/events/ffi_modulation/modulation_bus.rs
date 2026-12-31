@@ -4,6 +4,7 @@ use crate::events::modulator_control::acacia_audio_bus_set_modulator;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_voice::{voice::modulation::AudioModulatorOwner, voice::modulation::ModulatorAction};
 
 /// Install `input` in `slot` of `bus`, returning the status and the handle

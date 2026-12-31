@@ -20,6 +20,7 @@ use acacia_audio::{
     AudioVoiceId, GraphError, engine::AudioState, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_core::DiagnosticSeverity;
 use acacia_graph::{GraphCompileError, GraphDocument};
 

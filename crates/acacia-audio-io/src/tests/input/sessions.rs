@@ -15,7 +15,7 @@ fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
 
 #[test]
 fn failed_open_preserves_live_sessions_and_dropping_an_owner_closes_only_its_capture() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let (mut writer, session) = attach(&mut input);
     let (_, other) = attach(&mut input);
     let weak = Arc::downgrade(&session.state);
@@ -130,7 +130,7 @@ fn drift_monitor_raises_latency_floor_to_cover_output_block_across_sample_rates(
         drift: Some(Default::default()),
         ..Default::default()
     };
-    session.monitor(&mut host, &options).unwrap();
+    crate::engine::monitor_input(&mut session, &mut host, &options).unwrap();
     let drift = session.monitor_drift().unwrap();
     assert!(
         drift.target_frames >= 8192,
@@ -141,7 +141,7 @@ fn drift_monitor_raises_latency_floor_to_cover_output_block_across_sample_rates(
 
 #[test]
 fn tracking_a_new_session_prunes_dropped_sessions() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let (_first_writer, first) = attach(&mut input);
     assert_eq!(input.sessions.len(), 1);
     drop(first);
@@ -173,7 +173,7 @@ fn converter_pops_exact_consumed_timestamp_block_before_next_block() {
 
 #[test]
 fn synthetic_microphone_loss_closes_session_and_notifies_input_watch() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let microphone = crate::input::testing::SyntheticMicrophone::new(acacia_audio_core::AudioInputPermission::Granted);
     input.attach_microphone(microphone.clone());
     let session = input

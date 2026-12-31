@@ -250,6 +250,26 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
+    /// <summary>
+    /// Give this bus an HDR window, or clear it with null. A window change keeps the reduction it holds. A runtime
+    /// update clears every window.
+    /// </summary>
+    public void SetHdr(AudioHdrConfig? config)
+    {
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_mix_set_bus_hdr(
+                Id.Value,
+                config is null ? (byte)0 : (byte)1,
+                config?.ThresholdDb ?? 0f,
+                config?.Ratio ?? 0f,
+                config?.AttackSeconds ?? 0f,
+                config?.ReleaseSeconds ?? 0f,
+                (byte)(config?.ReleaseMode ?? default)
+            ),
+            "HDR window change failed"
+        );
+    }
+
     public int EffectCount
     {
         get

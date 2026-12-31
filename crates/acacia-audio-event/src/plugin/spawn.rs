@@ -35,20 +35,20 @@ impl Default for AudioSpawnOptions {
     }
 }
 
+/// Where a 2D source is to be spawned, or why `options` cannot be spawned.
 #[cfg(feature = "dimension-2d")]
-pub fn spawn_2d(
-    world: &mut acacia_ecs::World,
-    sound: acacia_loader::Handle<AudioClip>,
+pub(crate) fn target_2d(
     options: &AudioSpawnOptions,
-) -> Result<Entity, AudioError> {
+    is_alive: impl Fn(Entity) -> bool,
+) -> Result<SpawnTarget<glam::Vec2>, AudioError> {
     if options.playback.placement.is_some() {
         return Err(AudioError::InvalidParameter {
             name: "placement",
             reason: "spawned audio source owns voice placement",
         });
     }
-    let target = match options.placement {
-        None => SpawnTarget2D::Create(glam::Vec2::ZERO),
+    Ok(match options.placement {
+        None => SpawnTarget::Create(glam::Vec2::ZERO),
         Some(AudioPlacement::At2D(position)) => {
             if !position.is_finite() {
                 return Err(AudioError::InvalidParameter {
@@ -56,16 +56,16 @@ pub fn spawn_2d(
                     reason: "must be finite",
                 });
             }
-            SpawnTarget2D::Create(position)
+            SpawnTarget::Create(position)
         }
         Some(AudioPlacement::Attached2D(entity)) => {
-            if !world.is_alive(entity) {
+            if !is_alive(entity) {
                 return Err(AudioError::InvalidParameter {
                     name: "entity",
                     reason: "attached entity is not alive",
                 });
             }
-            SpawnTarget2D::Attach(entity)
+            SpawnTarget::Attach(entity)
         }
         #[cfg(feature = "dimension-3d")]
         Some(AudioPlacement::At3D(_) | AudioPlacement::Attached3D(_)) => {
@@ -74,7 +74,16 @@ pub fn spawn_2d(
                 reason: "spawn_2d requires a 2D placement",
             });
         }
-    };
+    })
+}
+
+#[cfg(feature = "dimension-2d")]
+pub fn spawn_2d(
+    world: &mut acacia_ecs::World,
+    sound: acacia_loader::Handle<AudioClip>,
+    options: &AudioSpawnOptions,
+) -> Result<Entity, AudioError> {
+    let target = target_2d(options, |entity| world.is_alive(entity))?;
     let clip = if options.auto_play {
         if world.get_resource::<Audio>().is_none() {
             return Err(AudioError::InvalidParameter {
@@ -97,7 +106,7 @@ pub fn spawn_2d(
 
     world.register_component::<AudioSource2D>("AudioSource2D");
     let (entity, owned) = match target {
-        SpawnTarget2D::Create(position) => {
+        SpawnTarget::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D2);
             if let Some(mut transform) = world.get_component_mut::<acacia_ecs::Transform2D>(entity) {
                 transform.set_local_position(position);
@@ -111,7 +120,7 @@ pub fn spawn_2d(
             world.add_component(entity, source);
             (entity, true)
         }
-        SpawnTarget2D::Attach(entity) => {
+        SpawnTarget::Attach(entity) => {
             if let Some(mut source) = world.get_component_mut::<AudioSource2D>(entity) {
                 source.settings_mut().sound_id = Some(sound.id());
                 source.settings_mut().sound = Some(sound);
@@ -171,20 +180,20 @@ pub fn spawn_2d(
     Ok(entity)
 }
 
+/// Where a 3D source is to be spawned, or why `options` cannot be spawned.
 #[cfg(feature = "dimension-3d")]
-pub fn spawn_3d(
-    world: &mut acacia_ecs::World,
-    sound: acacia_loader::Handle<AudioClip>,
+pub(crate) fn target_3d(
     options: &AudioSpawnOptions,
-) -> Result<Entity, AudioError> {
+    is_alive: impl Fn(Entity) -> bool,
+) -> Result<SpawnTarget<glam::Vec3>, AudioError> {
     if options.playback.placement.is_some() {
         return Err(AudioError::InvalidParameter {
             name: "placement",
             reason: "spawned audio source owns voice placement",
         });
     }
-    let target = match options.placement {
-        None => SpawnTarget3D::Create(glam::Vec3::ZERO),
+    Ok(match options.placement {
+        None => SpawnTarget::Create(glam::Vec3::ZERO),
         Some(AudioPlacement::At3D(position)) => {
             if !position.is_finite() {
                 return Err(AudioError::InvalidParameter {
@@ -192,16 +201,16 @@ pub fn spawn_3d(
                     reason: "must be finite",
                 });
             }
-            SpawnTarget3D::Create(position)
+            SpawnTarget::Create(position)
         }
         Some(AudioPlacement::Attached3D(entity)) => {
-            if !world.is_alive(entity) {
+            if !is_alive(entity) {
                 return Err(AudioError::InvalidParameter {
                     name: "entity",
                     reason: "attached entity is not alive",
                 });
             }
-            SpawnTarget3D::Attach(entity)
+            SpawnTarget::Attach(entity)
         }
         #[cfg(feature = "dimension-2d")]
         Some(AudioPlacement::At2D(_) | AudioPlacement::Attached2D(_)) => {
@@ -210,7 +219,16 @@ pub fn spawn_3d(
                 reason: "spawn_3d requires a 3D placement",
             });
         }
-    };
+    })
+}
+
+#[cfg(feature = "dimension-3d")]
+pub fn spawn_3d(
+    world: &mut acacia_ecs::World,
+    sound: acacia_loader::Handle<AudioClip>,
+    options: &AudioSpawnOptions,
+) -> Result<Entity, AudioError> {
+    let target = target_3d(options, |entity| world.is_alive(entity))?;
     let clip = if options.auto_play {
         if world.get_resource::<Audio>().is_none() {
             return Err(AudioError::InvalidParameter {
@@ -233,7 +251,7 @@ pub fn spawn_3d(
 
     world.register_component::<AudioSource3D>("AudioSource3D");
     let (entity, owned) = match target {
-        SpawnTarget3D::Create(position) => {
+        SpawnTarget::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
             if let Some(mut transform) = world.get_component_mut::<acacia_ecs::Transform3D>(entity) {
                 transform.set_local_position(position);
@@ -247,7 +265,7 @@ pub fn spawn_3d(
             world.add_component(entity, source);
             (entity, true)
         }
-        SpawnTarget3D::Attach(entity) => {
+        SpawnTarget::Attach(entity) => {
             if let Some(mut source) = world.get_component_mut::<AudioSource3D>(entity) {
                 source.settings_mut().sound_id = Some(sound.id());
                 source.settings_mut().sound = Some(sound);
@@ -304,14 +322,9 @@ pub fn spawn_3d(
     Ok(entity)
 }
 
-#[cfg(feature = "dimension-2d")]
-enum SpawnTarget2D {
-    Create(glam::Vec2),
-    Attach(Entity),
-}
-
-#[cfg(feature = "dimension-3d")]
-enum SpawnTarget3D {
-    Create(glam::Vec3),
+/// A new node at a place, or the node the source is attached to.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) enum SpawnTarget<P> {
+    Create(P),
     Attach(Entity),
 }

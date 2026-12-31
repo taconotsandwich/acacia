@@ -1,17 +1,19 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_audio::engine::AudioState;
-use acacia_audio::{Audio, AudioFade, AudioPlaybackState, AudioVoiceId, AudioVoiceMonitor};
+use acacia_audio::{Audio, AudioFade, AudioPlaybackState, AudioVoice, AudioVoiceId, AudioVoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
 impl TweenTarget<f32> {
-    pub fn audio_volume(voice: AudioVoiceId) -> Self {
-        Self::adapter(AdapterTarget::AudioVolume { voice: voice.0 })
+    /// The linear volume of `voice`.
+    pub fn audio_volume(voice: AudioVoice) -> Self {
+        Self::adapter(AdapterTarget::AudioVolume { voice: voice.id().0 })
     }
 
-    pub fn audio_pitch(voice: AudioVoiceId) -> Self {
-        Self::adapter(AdapterTarget::AudioPitch { voice: voice.0 })
+    /// The playback rate of `voice`, which changes its pitch.
+    pub fn audio_pitch(voice: AudioVoice) -> Self {
+        Self::adapter(AdapterTarget::AudioPitch { voice: voice.id().0 })
     }
 }
 

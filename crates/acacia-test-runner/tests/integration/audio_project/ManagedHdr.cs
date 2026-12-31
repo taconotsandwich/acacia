@@ -20,17 +20,17 @@ public sealed class ManagedHdr
         });
         try {
             Signal(Audio.Render(64), Level);
-            Audio.SetBusHdr(master, new AudioHdrConfig {
+            master.SetHdr(new AudioHdrConfig {
                 ThresholdDb = -12f, Ratio = 4f, AttackSeconds = 0f, ReleaseSeconds = 0f,
             });
             Audio.Render(64);
             Signal(Audio.Render(64), held);
             bool refused = false;
-            try { Audio.SetBusHdr(master, new AudioHdrConfig { Ratio = 0.5f }); }
+            try { master.SetHdr(new AudioHdrConfig { Ratio = 0.5f }); }
             catch (InvalidOperationException) { refused = true; }
             Expect.IsTrue(refused);
             Signal(Audio.Render(64), held);
-            Audio.SetBusHdr(master, null);
+            master.SetHdr(null);
             Audio.Render(64);
             Signal(Audio.Render(64), Level);
             test.Observe("bus_hdr", new Dictionary<string, object?> {
@@ -38,7 +38,7 @@ public sealed class ManagedHdr
             });
         }
         finally {
-            Audio.SetBusHdr(master, null);
+            master.SetHdr(null);
             voice.Stop();
             Audio.Render(256);
         }

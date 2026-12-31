@@ -5,6 +5,7 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 use acacia_audio_spatial::spatial::rooms::RoomGraph3D;

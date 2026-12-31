@@ -7,6 +7,7 @@ use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
     acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get, acacia_audio_source3d_set,
 };
+use acacia_audio_mixer::components::AudioSourceComponent as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -134,13 +135,11 @@ fn deferred_source3d_set_reads_through_and_flushes() {
     enter_world(&mut world, |scope| {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let source = AudioSource3D {
-            settings: AudioSourceSettings {
-                volume: 0.2,
-                instances: vec![AudioVoiceId(3)],
-                ..AudioSourceSettings::default()
-            },
-        };
+        let source = AudioSource3D::from(AudioSourceSettings {
+            volume: 0.2,
+            instances: vec![AudioVoiceId(3)],
+            ..AudioSourceSettings::default()
+        });
         scope.with_mut(|world| world.add_component(e, source));
 
         enter_deferred();
@@ -153,7 +152,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
         assert_eq!((out.listener_mask, out.listener_blend), (129, 1));
-        scope.with_mut(|world| assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2));
+        scope.with_mut(|world| assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().settings().volume, 0.2));
 
         end_script_overlay();
         exit_deferred();
@@ -161,15 +160,15 @@ fn deferred_source3d_set_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             let flushed = world.get_component::<AudioSource3D>(e).unwrap();
-            assert_eq!(flushed.volume, 0.8);
+            assert_eq!(flushed.settings().volume, 0.8);
             assert_eq!(
-                flushed.listeners,
+                flushed.settings().listeners,
                 acacia_audio::AudioListenerSelection {
                     mask: 129,
                     blend: acacia_audio::AudioListenerBlend::Weighted
                 }
             );
-            assert_eq!(flushed.instances, vec![AudioVoiceId(3)]);
+            assert_eq!(flushed.settings().instances, vec![AudioVoiceId(3)]);
         });
 
         reset_dispatch_state();
@@ -184,13 +183,11 @@ fn deferred_source2d_set_reads_through_and_flushes() {
     enter_world(&mut world, |scope| {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let source = AudioSource2D {
-            settings: AudioSourceSettings {
-                volume: 0.25,
-                instances: vec![AudioVoiceId(4)],
-                ..AudioSourceSettings::default()
-            },
-        };
+        let source = AudioSource2D::from(AudioSourceSettings {
+            volume: 0.25,
+            instances: vec![AudioVoiceId(4)],
+            ..AudioSourceSettings::default()
+        });
         scope.with_mut(|world| world.add_component(e, source));
 
         enter_deferred();
@@ -203,7 +200,7 @@ fn deferred_source2d_set_reads_through_and_flushes() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<AudioSource2D>(e).unwrap().volume, 0.25);
+            assert_eq!(world.get_component::<AudioSource2D>(e).unwrap().settings().volume, 0.25);
         });
 
         end_script_overlay();
@@ -212,8 +209,8 @@ fn deferred_source2d_set_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             let flushed = world.get_component::<AudioSource2D>(e).unwrap();
-            assert_eq!(flushed.volume, 0.8);
-            assert_eq!(flushed.instances, vec![AudioVoiceId(4)]);
+            assert_eq!(flushed.settings().volume, 0.8);
+            assert_eq!(flushed.settings().instances, vec![AudioVoiceId(4)]);
         });
 
         reset_dispatch_state();

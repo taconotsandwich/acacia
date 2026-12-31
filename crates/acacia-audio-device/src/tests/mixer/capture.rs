@@ -1,3 +1,4 @@
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

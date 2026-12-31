@@ -97,7 +97,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_effect_param<'a>(
+    pub(crate) fn set_effect_param<'a>(
         &mut self,
         handle: AudioEffect,
         index: usize,
@@ -165,7 +165,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_effect_bypass(&mut self, handle: AudioEffect, bypass: bool) -> Result<(), AudioError> {
+    pub(crate) fn set_effect_bypass(&mut self, handle: AudioEffect, bypass: bool) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
         let effect = self.buses[bus_index]

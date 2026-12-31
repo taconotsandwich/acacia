@@ -33,7 +33,7 @@ impl std::fmt::Debug for AudioInputSession {
 }
 
 impl AudioInputSession {
-    pub fn new(state: SessionState, retired: RetiredMonitors) -> Self {
+    pub(crate) fn new(state: SessionState, retired: RetiredMonitors) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
@@ -134,17 +134,6 @@ impl AudioInputSession {
     pub fn error(&self) -> Option<String> {
         lock_input_session(self).error().map(str::to_owned)
     }
-    /// Play the microphone on a bus and return the voice, which `Audio`
-    /// controls like any other: volume, pan, pause, stop. A running monitor
-    /// is replaced. The voice ends on its own when the capture stops or the
-    /// device is lost.
-    pub fn monitor(
-        &mut self,
-        audio: &mut impl MonitorHost,
-        options: &AudioInputMonitorOptions,
-    ) -> Result<acacia_audio_core::AudioVoiceId, AudioError> {
-        lock_input_session(self).monitor(audio, options)
-    }
     /// Stop the monitor voice behind `fade`. The capture keeps running.
     pub fn stop_monitor(
         &mut self,
@@ -153,10 +142,6 @@ impl AudioInputSession {
     ) -> Result<(), AudioError> {
         lock_input_session(self).stop_monitor(audio, fade)
     }
-    pub fn monitor_voice(&self) -> Option<acacia_audio_core::AudioVoiceId> {
-        lock_input_session(self).monitor_voice()
-    }
-
     pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
         lock_input_session(self).monitor_drift()
     }

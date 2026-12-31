@@ -195,7 +195,7 @@ impl Slot {
             }
             self.published_owner = Some(candidate.owner);
         }
-        let current_filter = state.listener_zone_filter(index).expect("bounded listener index");
+        let current_filter = state.get_listener_zone_filter(index).expect("bounded listener index");
         if current_filter != candidate.zone_filter {
             let _ = state.set_listener_zone_filter(index, candidate.zone_filter);
         }

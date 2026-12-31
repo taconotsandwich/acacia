@@ -5,6 +5,7 @@ use acacia_audio_effects::effects::gain_to_db;
 use acacia_audio_event_model::parameter_value::{invalid, normalize};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::{event::bus_meters::AudioBusMeter, event::bus_meters::AudioBusMeterInspection};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 #[derive(Clone, Default)]
 struct MeterRow {

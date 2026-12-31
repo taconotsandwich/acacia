@@ -16,6 +16,7 @@ use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
 use acacia_audio_source_graph::GraphInputDisposition;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 

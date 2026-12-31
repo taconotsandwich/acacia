@@ -7,8 +7,8 @@ mod workloads;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioBackend, AudioClock, AudioDeviceKind, AudioDevices, AudioMixerSettings, AudioPlugin,
-    engine::AudioState, switch_audio_output_device,
+    Audio, AudioBackend, AudioClock, AudioDeviceKind, AudioMixerSettings, AudioPlugin, engine::AudioState,
+    switch_audio_output_device,
 };
 
 fn plays_on(app: &App, driver: &str) {
@@ -24,7 +24,7 @@ fn plays_on(app: &App, driver: &str) {
 #[test]
 #[ignore = "requires an installed ASIO driver that plays"]
 fn switches_asio_drivers_and_restores_output_after_failed_selection() {
-    let drivers: Vec<_> = AudioDevices::enumerate()
+    let drivers: Vec<_> = acacia_audio::engine::enumerate_devices()
         .unwrap()
         .into_iter()
         .filter(|device| device.backend == AudioBackend::Asio && device.kind == AudioDeviceKind::Output)

@@ -1,6 +1,7 @@
 //! A saved rule heard firing at its sync point, in the engine the preview runs:
 //! each kind of move the panel names, read off the samples it rendered.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use std::sync::Arc;
 
 use acacia_audio::{Audio, AudioBankAsset, engine::AudioState};

@@ -176,3 +176,31 @@ fn listener_ffi_layout_matches_managed_and_web_consumers() {
     assert_eq!(offset_of!(FfiAudioPlayOptions, listener_blend), 106);
     assert_eq!(size_of::<FfiAudioPlayOptions>(), 136);
 }
+
+#[test]
+fn a_zone_filter_reads_back_and_a_refused_one_changes_nothing() {
+    let read = |index| {
+        let (mut dimension, mut layers) = (0, 0);
+        let status = acacia_audio_get_listener_zone_filter(index, Out::from(&mut dimension), Out::from(&mut layers));
+        (status, dimension, layers)
+    };
+    let (tx, _rx) = crossbeam_channel::bounded(2);
+    let mut world = World::new();
+    world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_audio_set_listener_zone_filter(3, 2, 0b101), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_listener_zone_filter(4, 3, 0b010), StatusCode::Ok);
+        assert_ne!(acacia_audio_set_listener_zone_filter(3, 4, 1), StatusCode::Ok);
+        assert_ne!(acacia_audio_set_listener_zone_filter(8, 2, 1), StatusCode::Ok);
+        assert_eq!(read(3), (StatusCode::Ok, 2, 0b101));
+        assert_eq!(read(4), (StatusCode::Ok, 3, 0b010));
+        assert_ne!(read(8).0, StatusCode::Ok);
+        let mut dimension = 9;
+        assert_eq!(
+            acacia_audio_get_listener_zone_filter(3, Out::from(&mut dimension), Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!((peek_last_error().as_str(), dimension), ("layers: null pointer", 9));
+    })
+    .expect("no world is bound");
+}

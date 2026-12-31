@@ -9,8 +9,8 @@ use crate::value::invalid;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
-    spatial::listeners::AudioListenerSelection,
+    AudioGeometryDimension, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerZoneFilter,
 };
 
 const EMPTY: FfiAudioListener = FfiAudioListener {
@@ -120,6 +120,53 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
                     slot.write(listener.map_or(EMPTY, IntoFfi::into_ffi));
                 }
                 present.write(mask);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
+}
+
+/// Limits the zones listener slot `index` hears: those of `dimension`, 2 or 3,
+/// on one of `layers`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_set_listener_zone_filter(index: u32, dimension: u8, layers: u32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let dimension = match dimension {
+            2 => AudioGeometryDimension::TwoD,
+            3 => AudioGeometryDimension::ThreeD,
+            _ => return invalid("zone dimension must be 2 or 3"),
+        };
+        with_audio_state_mut(|audio| {
+            audio.set_listener_zone_filter(index as usize, ListenerZoneFilter { dimension, layers })
+        })
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_listener_zone_filter(
+    index: u32,
+    dimension: Out<'_, u8>,
+    layers: Out<'_, u32>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if dimension.is_null() {
+            return report("dimension", ArgError::Null { len: None });
+        }
+        if layers.is_null() {
+            return report("layers", ArgError::Null { len: None });
+        }
+        match crate::read_audio(|audio| audio.get_listener_zone_filter(index as usize))
+            .and_then(|result| result.map_err(status_from_audio_error))
+        {
+            Ok(filter) => {
+                dimension.write(match filter.dimension {
+                    AudioGeometryDimension::TwoD => 2,
+                    AudioGeometryDimension::ThreeD => 3,
+                });
+                layers.write(filter.layers);
                 StatusCode::Ok
             }
             Err(status) => status,

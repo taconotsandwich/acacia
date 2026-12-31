@@ -2,6 +2,7 @@
 //! mixer rendered, and a replay refuses a log it cannot reproduce before it
 //! renders anything.
 
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::sync::Arc;
 
 use acacia_audio_analysis::LoudnessAnalyzer;

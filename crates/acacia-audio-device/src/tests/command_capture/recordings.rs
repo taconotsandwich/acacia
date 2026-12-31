@@ -12,6 +12,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_audio_pcm::recording::AudioRecording;

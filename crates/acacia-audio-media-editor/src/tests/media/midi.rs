@@ -2,6 +2,7 @@
 //! runtime's own bank and synthesis. The samples are steady levels, so what comes
 //! out says which sample played, and whether anything did.
 
+use acacia_audio::engine::AudioMixerInternal as _;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;

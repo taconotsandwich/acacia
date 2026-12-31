@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -64,7 +65,10 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn update_impulse_responses(&mut self, mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>) {
+    pub(crate) fn update_impulse_responses(
+        &mut self,
+        mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
+    ) {
         let banks = self.banks.clone();
         let mut resolve = |reference: &str| banks.resolve(reference).unwrap_or_else(|| resolve(reference));
         self.update_bus_presets(&mut resolve);
@@ -109,7 +113,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
+    pub(crate) fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if self.effect_kind(handle) != Some(AudioEffectKind::ConvolutionReverb) {
             return Err(invalid("effect", "impulse response requires a convolution effect"));

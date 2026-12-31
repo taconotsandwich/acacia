@@ -1,8 +1,10 @@
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, BeatClock, Quantization};
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
+use acacia_audio_device::handles::AudioMixerScriptExt as _;
 use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
@@ -45,6 +47,11 @@ mod callbacks;
 mod modulation;
 #[path = "script_instance/scripts.rs"]
 mod scripts;
+#[path = "script_instance/services.rs"]
+mod services;
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "script_instance/sources.rs"]
+mod sources;
 
 struct TestCatalog {
     entries: Vec<CatalogEntry>,
@@ -475,7 +482,7 @@ fn create_play_and_release_lifecycle() {
         assert_eq!(created.state(ctx).unwrap(), EventState::Created);
         assert!(!created.is_released(ctx));
         assert!(!created.is_runtime_owned(ctx).unwrap());
-        assert_eq!(created.bus(ctx).unwrap(), AudioBusId::SFX);
+        assert_eq!(created.bus(ctx).unwrap().id(), AudioBusId::SFX);
         assert_eq!(created.asset_reference(ctx).unwrap(), "");
         assert_eq!(created.error(ctx).unwrap(), None);
 
@@ -810,7 +817,7 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         let clip_asset = Assets::load::<AudioClip>(ctx, clip_ref).unwrap();
         let inst = Audio::create_event(ctx, &prog_asset).unwrap();
 
-        assert_eq!(inst.bus(ctx).unwrap(), AudioBusId::VOICE);
+        assert_eq!(inst.bus(ctx).unwrap().id(), AudioBusId::VOICE);
         inst.set_programmer_clip(ctx, &clip_asset).unwrap();
 
         // Effects parameter read/write and bypass.
@@ -834,8 +841,16 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         assert!(inst.get_effect_kind(ctx, 7).is_err());
 
         // Sends & modulators.
-        assert_eq!(inst.get_send_level(ctx, AudioBusId::MUSIC, false).unwrap(), 0.4);
-        assert_eq!(inst.get_send_level(ctx, AudioBusId::MUSIC, true).unwrap(), 0.0);
+        assert_eq!(
+            inst.get_send_level(ctx, AudioMixer::music_bus(), AudioSendTap::PostFader)
+                .unwrap(),
+            0.4
+        );
+        assert_eq!(
+            inst.get_send_level(ctx, AudioMixer::music_bus(), AudioSendTap::PreFader)
+                .unwrap(),
+            0.0
+        );
         assert!(inst.get_modulator(ctx, 1).unwrap().is_none());
         let modulation = inst.get_modulator(ctx, 0).unwrap().expect("authored modulator");
         assert_eq!(modulation.owner(), AudioModulatorOwner::Event);
@@ -959,7 +974,7 @@ fn transitions_and_nested_child_and_parent_handles() {
         assert_ne!(child, parent);
         assert!(child.is_runtime_owned(ctx).unwrap());
         assert_eq!(child.asset_reference(ctx).unwrap(), "events/child");
-        assert_eq!(child.bus(ctx).unwrap(), AudioBusId::MUSIC);
+        assert_eq!(child.bus(ctx).unwrap().id(), AudioBusId::MUSIC);
         assert_eq!(child.parent(ctx).unwrap(), Some(parent));
 
         // Trigger and cancel a transition on the playing child.

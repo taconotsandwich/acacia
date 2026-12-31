@@ -5,6 +5,7 @@ use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::
 use acacia_audio_core::{AudioMemory, channels::AudioSpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_source_graph::{
     AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraph, AudioSourceGraphOptions,
 };

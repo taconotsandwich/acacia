@@ -176,3 +176,51 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
     assert_eq!(reopened.monitor().capacity_frames(), 960);
     assert_eq!(original.monitor().capacity_frames(), 960);
 }
+
+#[cfg(feature = "wav")]
+#[test]
+fn a_prefetch_holds_its_block_until_it_is_released() {
+    let (mut world, _rx) = super::support::voice_world();
+    let clip = acacia_loader::Handle::<acacia_audio::AudioClip>::new(acacia_core::AssetId::new());
+    acacia_loader::engine::handle_set_loading(&clip);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &clip,
+        acacia_audio_core::engine::streaming_encoded_clip(
+            "prefetch.wav".into(),
+            acacia_audio::AudioCodec::Wav,
+            super::support::generate_pcm16_wav_bytes(48_000, 1, 48_000).into(),
+            48_000,
+            1,
+            48_000,
+            1.0,
+        )
+    ));
+    let streamed =
+        acacia_scripting_core::assets::alloc_asset_handle(acacia_loader::handle::UntypedHandle::from_typed(&clip));
+    enter_world(&mut world, |_| {
+        let (status, prefetch) = kept(0, |out| acacia_audio_stream_prefetch_create(streamed, out));
+        assert_eq!(status, StatusCode::Ok);
+        let (status, frames) = kept(0, |out| acacia_audio_stream_prefetch_get_frames(prefetch, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(frames, 18_000);
+        assert_eq!(acacia_audio_stream_prefetch_release(prefetch), StatusCode::Ok);
+        assert_ne!(acacia_audio_stream_prefetch_release(prefetch), StatusCode::Ok);
+        let (status, _) = kept(0, |out| acacia_audio_stream_prefetch_get_frames(prefetch, out));
+        assert_ne!(status, StatusCode::Ok);
+
+        let buffered = super::support::make_audio_handle();
+        assert_ne!(
+            kept(0, |out| acacia_audio_stream_prefetch_create(buffered, out)).0,
+            StatusCode::Ok
+        );
+        assert_ne!(
+            kept(0, |out| acacia_audio_stream_prefetch_create(0, out)).0,
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_stream_prefetch_create(streamed, Out::null()),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+}

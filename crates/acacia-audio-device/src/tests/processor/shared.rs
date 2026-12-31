@@ -2,6 +2,7 @@ use crate::processor::AudioProcessors;
 use acacia_audio_core::memory::arc_storage_bytes;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::processor::shared::Shared;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;

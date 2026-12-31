@@ -115,7 +115,7 @@ impl AudioBackend {
         Self::Phase,
     ];
 
-    pub fn enumerate() -> Vec<AudioBackendInfo> {
+    pub(crate) fn enumerate() -> Vec<AudioBackendInfo> {
         let available = cpal::available_hosts();
         let default = cpal::default_host().id();
         Self::ALL
@@ -208,7 +208,7 @@ pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<c
             .map_err(AudioBackendError::InvalidDevice)?;
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    if backend.or_else(|| device.and_then(AudioBackend::from_device_id)) == Some(AudioBackend::Phase) {
+    if backend.or_else(|| device.and_then(crate::engine::backend_from_device_id)) == Some(AudioBackend::Phase) {
         return Err(AudioBackendError::PhaseOutputOnly);
     }
     let device_host = device

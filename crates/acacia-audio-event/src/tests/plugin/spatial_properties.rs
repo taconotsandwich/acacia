@@ -23,18 +23,16 @@ fn spatial_update_sends_component_runtime_properties() {
     );
     app.world.add_component(
         entity,
-        AudioSource3D {
-            settings: AudioSourceSettings {
-                instances: vec![AudioVoiceId(17)],
-                volume: 0.45,
-                playback_rate: 1.35,
-                pan: -0.25,
-                min_distance: 4.0,
-                max_distance: 64.0,
-                attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
-                ..Default::default()
-            },
-        },
+        AudioSource3D::from(AudioSourceSettings {
+            instances: vec![AudioVoiceId(17)],
+            volume: 0.45,
+            playback_rate: 1.35,
+            pan: -0.25,
+            min_distance: 4.0,
+            max_distance: 64.0,
+            attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
+            ..Default::default()
+        }),
     );
     app.world.add_component(
         entity,

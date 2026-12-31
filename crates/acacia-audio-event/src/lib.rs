@@ -63,10 +63,12 @@ pub use event::AudioBusBindingInspection;
 pub use event::AudioStateGroupInspection;
 #[cfg(feature = "native-scripts")]
 pub use event::{
-    AudioEventInstance, AudioEventScriptExt, AudioEventStopped, AudioMarker, AudioModulationScriptExt,
-    AudioSubscription,
+    AudioClockScriptExt, AudioEventInstance, AudioEventScriptExt, AudioEventStopped, AudioMarker,
+    AudioModulationScriptExt, AudioSubscription, AudioSyncScriptExt,
 };
 pub use event::{AudioEventPlayOptions, AudioEvents, EventInstance, EventState};
+#[cfg(all(feature = "native-scripts", any(feature = "dimension-2d", feature = "dimension-3d")))]
+pub use event::{AudioSourceScriptExt, AudioSpawnScriptExt};
 
 pub use event::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
 

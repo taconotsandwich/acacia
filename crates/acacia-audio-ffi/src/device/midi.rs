@@ -113,7 +113,7 @@ fn change<T>(id: u64, f: impl FnOnce(&mut Entry) -> Result<T, StatusCode>) -> Re
 /// a copy so the caller can reserve before it allocates.
 fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
     let data = data.map_err(|err| report("data", err))?;
-    if data.len() > acacia_audio_midi::message::MAX_MIDI_MESSAGE_BYTES {
+    if data.len() > acacia_audio_midi::message::MidiMessage::MAX_BYTES {
         return Err(value::invalid("MIDI message exceeds one MiB"));
     }
     Ok(data)

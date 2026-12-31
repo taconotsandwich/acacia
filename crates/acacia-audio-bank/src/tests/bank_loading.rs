@@ -69,7 +69,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
         panic!("buffered clip expected");
     };
     assert_eq!(&**samples, &[0.25, -0.25, 0.5, 0.0]);
-    assert_eq!((clip.metadata.cues[0].id, clip.metadata.cues[0].frame), (9, 2));
+    assert_eq!((clip.cues()[0].id, clip.cues()[0].frame), (9, 2));
     let memory = banks.memory().samples();
     assert_eq!(memory.pcm_bytes, 16);
     assert_eq!(memory.encoded_bytes, 0);
@@ -154,7 +154,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
         panic!("encoded stream expected");
     };
     assert!(Arc::ptr_eq(encoded, &bytes));
-    assert_eq!(clip.metadata.cues[0].frame, 2);
+    assert_eq!(clip.cues()[0].frame, 2);
 
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("stream.wav");
@@ -169,7 +169,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
     assert_eq!(disk.memory().samples().resident_bytes(), 0);
     let clip = disk.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
     assert_eq!(clip.frames, 4);
-    assert_eq!(clip.metadata.cues[0].frame, 2);
+    assert_eq!(clip.cues()[0].frame, 2);
 }
 
 struct UnreliableDecoder {
@@ -327,11 +327,11 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
         .load_clip(id, "clip", StreamSource::Path(path.clone().into()), options)
         .unwrap();
     let clip = banks.asset::<AudioClip>(id, "clip").unwrap().get().unwrap();
-    assert_eq!(clip.metadata.cues[0].frame, 2);
+    assert_eq!(clip.cues()[0].frame, 2);
     assert_eq!(memory.usage(category).peak_bytes, reader);
     assert_eq!(memory.usage(category).reserved_bytes, 0);
     let retained = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    assert!(retained > clip.metadata.storage_bytes().unwrap());
+    assert!(retained > acacia_audio_core::engine::clip_metadata(&clip).storage_bytes().unwrap());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     banks.remove_asset(id, "clip").unwrap();
     let external = memory.usage(None).reserved_bytes;
@@ -453,7 +453,7 @@ fn bank_byte_loading_copies_its_input_and_a_refusal_keeps_nothing() {
     assert_eq!(&**encoded, &*bytes);
     assert!(!Arc::ptr_eq(encoded, &bytes));
     assert_eq!(clip.frames, 4);
-    assert_eq!(clip.metadata.cues[0].frame, 2);
+    assert_eq!(clip.cues()[0].frame, 2);
     assert_eq!(banks.memory().samples().encoded_bytes, bytes.len() as u64);
     banks.remove_asset(id, "tone").unwrap();
     drop(clip);

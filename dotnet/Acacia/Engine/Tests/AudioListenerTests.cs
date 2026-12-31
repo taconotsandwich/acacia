@@ -249,6 +249,21 @@ public sealed class AudioListenerTests
     }
 
     [Fact]
+    public void ZoneFiltersRequireAListenerSlotAndAnAudioWorld()
+    {
+        var filter = new ListenerZoneFilter(AudioGeometryDimension.TwoD, 0b101);
+        foreach (int index in new[] { -1, 8, int.MaxValue })
+        {
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.GetListenerZoneFilter(index));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                Audio.Audio.SetListenerZoneFilter(index, filter)
+            );
+        }
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetListenerZoneFilter(7));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.SetListenerZoneFilter(7, filter));
+    }
+
+    [Fact]
     public void ListenerZoneLayersAndRoomPortalComponentsValidateBeforeNativeAccess()
     {
         var entity = new Entity(1);

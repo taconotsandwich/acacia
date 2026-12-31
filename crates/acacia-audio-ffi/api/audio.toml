@@ -137,6 +137,11 @@ name = "acacia_audio_clip_sample_bytes"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u64" }]
 
+[[functions]]
+name = "acacia_audio_clip_get_frames"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u64" }]
+
 # --- Static Audio functions ---
 
 [[functions]]
@@ -372,6 +377,27 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "out", type = "*mut AudioStreamBufferStatus" }]
 doc = "Read encoded decoder buffering and cumulative refill activity from the latest worker round. Excludes external PCM and device streams."
+
+[[functions]]
+name = "acacia_audio_stream_prefetch_create"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "clip", type = "u64" }, { name = "out", type = "*mut u64" }]
+doc = "Keep the first block of a streamed clip decoded until the returned handle is released."
+
+[[functions]]
+name = "acacia_audio_stream_prefetch_get_frames"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u64" }]
+doc = "Read how many frames of the clip a prefetch keeps decoded."
+
+[[functions]]
+name = "acacia_audio_stream_prefetch_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Give back the decoded block of a stream prefetch."
 
 [[types]]
 name = "AudioGranularOptions"
@@ -2380,6 +2406,28 @@ params = [
     { name = "listener", type = "*const AudioListener", web_single_value = true },
 ]
 doc = "Set listener slot 0..7; null removes it. A full command queue preserves the previous listener."
+
+[[functions]]
+name = "acacia_audio_set_listener_zone_filter"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "dimension", type = "u8" },
+    { name = "layers", type = "u32" },
+]
+doc = "Limit the zones a listener slot hears to one dimension, 2 or 3, and a layer mask."
+
+[[functions]]
+name = "acacia_audio_get_listener_zone_filter"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "dimension", type = "*mut u8" },
+    { name = "layers", type = "*mut u32" },
+]
+doc = "Read the zone dimension and layer mask of a listener slot."
 
 [[functions]]
 name = "acacia_audio_get_listener"

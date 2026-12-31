@@ -26,6 +26,7 @@ use acacia_audio_event_model::schema::SwitchContainer;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_mixer::{
     event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,

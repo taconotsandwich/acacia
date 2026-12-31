@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 /// A snapshot no read writes, to tell a written one apart.

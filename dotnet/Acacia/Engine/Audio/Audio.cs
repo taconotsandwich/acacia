@@ -101,33 +101,6 @@ public static partial class Audio
         }
     }
 
-    /// <summary>
-    /// Rotate a playing ACN/SN3D soundfield voice of <paramref name="order"/> (1 to 5) in Ambisonics axes.
-    /// </summary>
-    public static void RotateSoundfield(AudioVoice voice, AmbisonicOrder order, Quaternion rotation)
-    {
-        order.Validate();
-        AudioGuards.RequireParameter(
-            float.IsFinite(rotation.X)
-                && float.IsFinite(rotation.Y)
-                && float.IsFinite(rotation.Z)
-                && float.IsFinite(rotation.W)
-                && rotation != new Quaternion(),
-            "ambisonic soundfield",
-            "soundfield rotation must be finite and nonzero"
-        );
-
-        StatusCode status = NativeMethods.acacia_audio_rotate_soundfield(
-            voice.Id.NativeValue,
-            order.Value,
-            rotation.X,
-            rotation.Y,
-            rotation.Z,
-            rotation.W
-        );
-        AudioInterop.Check(status, "Audio soundfield rotation failed");
-    }
-
     /// <summary>Create or attach a 3D audio source.</summary>
     public static AudioSource3D Spawn3D(AudioClipAsset sound, in AudioSpawnOptions options = default)
     {

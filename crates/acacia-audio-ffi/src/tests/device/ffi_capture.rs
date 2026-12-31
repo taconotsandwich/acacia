@@ -2,6 +2,7 @@
 //! hand, the way the render thread feeds it, so every test knows exactly
 //! what reached the file.
 
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "wav")]
 use std::path::PathBuf;
 use std::ptr::null_mut;

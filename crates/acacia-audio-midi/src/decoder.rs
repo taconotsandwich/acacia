@@ -25,7 +25,7 @@ pub struct MidiDecoder {
 
 impl MidiDecoder {
     pub fn new(max_message_bytes: usize) -> Result<Self, AudioError> {
-        if !(3..=super::MAX_MIDI_MESSAGE_BYTES).contains(&max_message_bytes) {
+        if !(3..=super::MidiMessage::MAX_BYTES).contains(&max_message_bytes) {
             return Err(super::invalid("decoder capacity must be 3..=1048576 bytes"));
         }
         Ok(Self {

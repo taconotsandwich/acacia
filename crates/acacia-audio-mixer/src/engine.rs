@@ -5,7 +5,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::engine::Validate;
 use acacia_binary::Value;
 
-use crate::backend::AudioBackend;
+use crate::backend::{AudioBackend, AudioBackendInfo};
 use crate::event::snapshot::AudioSnapshot;
 
 /// Decode the binary value form and validate it.
@@ -30,6 +30,11 @@ pub const fn backend_id(backend: AudioBackend) -> &'static str {
         AudioBackend::PulseAudio => "pulseaudio",
         AudioBackend::Phase => "phase",
     }
+}
+
+/// Every backend, with what this build and host offer of it.
+pub fn audio_backends() -> Vec<AudioBackendInfo> {
+    AudioBackend::enumerate()
 }
 
 /// The backend whose id prefixes `id`.

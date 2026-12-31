@@ -5,6 +5,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 mod layered;
 
 impl AudioEvents {

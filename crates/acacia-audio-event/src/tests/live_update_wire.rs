@@ -2,6 +2,8 @@ use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, VcaId};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;

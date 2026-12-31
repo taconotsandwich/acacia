@@ -1,4 +1,5 @@
 use super::runtime::AudioEvents;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::{invalid, label_index};

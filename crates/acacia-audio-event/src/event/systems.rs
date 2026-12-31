@@ -6,6 +6,7 @@ use acacia_audio_device::notices::{
     AudioSubdivisionEvent, EngineQueueNotice, PendingNotice,
 };
 use acacia_audio_device::{Audio, AudioConcurrencyDecision, AudioMixer, AudioState};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }

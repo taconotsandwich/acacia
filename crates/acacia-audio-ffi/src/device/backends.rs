@@ -24,10 +24,7 @@ pub unsafe extern "C" fn acacia_audio_backends_list(out: *mut FfiAudioBackendInf
         if out.len() < count {
             return count as i32;
         }
-        for (slot, info) in out
-            .iter_mut()
-            .zip(acacia_audio_mixer::backend::AudioBackend::enumerate())
-        {
+        for (slot, info) in out.iter_mut().zip(acacia_audio_mixer::engine::audio_backends()) {
             slot.write(FfiAudioBackendInfo {
                 backend: info.backend as u8,
                 compiled: u8::from(info.compiled),

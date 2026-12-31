@@ -23,9 +23,7 @@ pub struct GraphComposition {
 }
 
 impl<H: ControlHost> AudioSourceGraphDefinition<H> {
-    /// Copy a definition with checked input defaults. The original definition
-    /// and already prepared programs keep their previous values.
-    pub fn with_preset(&self, preset: &GraphPreset) -> Result<Self, GraphError> {
+    pub(crate) fn with_preset(&self, preset: &GraphPreset) -> Result<Self, GraphError> {
         self.validate_structure()?;
         let mut graph = self.clone();
         for (name, value) in preset {
@@ -51,12 +49,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         Ok(graph)
     }
 
-    /// Insert independent nodes from a reusable definition. Bound inputs read
-    /// parent output pins; unbound value/trigger inputs become `namespace.name`.
-    /// Audio inputs require bindings. Presets cannot also have a connection.
-    /// The parent may still be under construction; validate it before preparing.
-    /// Any composition error leaves the parent unchanged.
-    pub fn compose(
+    pub(crate) fn compose(
         &mut self,
         namespace: &str,
         subgraph: &Self,

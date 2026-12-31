@@ -50,14 +50,12 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
     app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(
         entity,
-        AudioSource3D {
-            settings: AudioSourceSettings {
-                sound_id: Some(AssetId::new()),
-                volume: 0.75,
-                looping: true,
-                ..Default::default()
-            },
-        },
+        AudioSource3D::from(AudioSourceSettings {
+            sound_id: Some(AssetId::new()),
+            volume: 0.75,
+            looping: true,
+            ..Default::default()
+        }),
     );
     entity
 }

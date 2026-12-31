@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+#[cfg(feature = "convolution")]
 use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_effects::effects::AudioEffectConfig;

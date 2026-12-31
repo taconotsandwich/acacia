@@ -1,6 +1,7 @@
 use acacia_audio_clock::AudioClock;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;

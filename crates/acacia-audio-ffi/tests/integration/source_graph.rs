@@ -1,6 +1,7 @@
 use acacia_audio::{AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_ffi::ffi_types::{FfiAudioGraphClip, FfiAudioMemoryUsage};
 use acacia_audio_ffi::*;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};

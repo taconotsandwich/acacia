@@ -40,7 +40,7 @@ impl DeviceSpec {
             config
                 .output_device
                 .as_deref()
-                .and_then(acacia_audio_mixer::backend::AudioBackend::from_device_id)
+                .and_then(acacia_audio_mixer::engine::backend_from_device_id)
         }) == Some(acacia_audio_mixer::backend::AudioBackend::Phase)
         {
             super::super::phase::validate_device(config.output_device.as_deref()).map_err(OutputError::Platform)?;

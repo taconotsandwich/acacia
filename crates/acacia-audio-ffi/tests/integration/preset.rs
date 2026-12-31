@@ -5,6 +5,7 @@ use acacia_audio_ffi::ffi_types::{
 };
 use acacia_audio_ffi::ffi_types::{FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioPreset};
 use acacia_audio_ffi::*;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 

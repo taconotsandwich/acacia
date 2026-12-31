@@ -86,9 +86,6 @@ pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
             return crate::value::invalid("BPM must be positive and finite");
         }
         match write_resource::<BeatClock, _>(|clock| {
-            if bpm > f64::from(clock.sample_rate()) * 30.0 {
-                return crate::value::invalid("a half-beat must span at least one output sample");
-            }
             clock
                 .set_bpm(bpm)
                 .map_or_else(super::status_from_audio_error, |()| StatusCode::Ok)

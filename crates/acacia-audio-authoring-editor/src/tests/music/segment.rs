@@ -1,6 +1,7 @@
 //! Cues typed on the local grid against the lines the runtime's grid computes:
 //! in numbers, and on the output of the engine the saved document plays in.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::sync::Arc;
 

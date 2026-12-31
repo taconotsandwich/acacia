@@ -23,7 +23,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `AudioBanks`, `AudioBank`, `AudioBankInfo`, `MAX_AUDIO_BANKS`, `MAX_AUDIO_BANK_ASSETS`; create, pin, unload, trim; `AudioBanksInternal` |
+| `src/lib.rs` | `AudioBanks`, `AudioBank`, `AudioBankInfo`, `MAX_AUDIO_BANKS`, `MAX_AUDIO_BANK_ASSETS`; create, find, list, trim; what a call on one bank does; `AudioBanksInternal` |
 | `asset` | `AudioBankAsset` (one variant per kind, under its original `AssetId`) and `AudioBankAssetKind` |
 | `entries` | Insert, look up, remove and `resolve` entries; resident assets shared across banks |
 | `dependencies` | `retain_locked`: walks an asset's references and leases the banks holding them |
@@ -46,7 +46,13 @@ Package: `acacia-audio`. Zone: runtime.
 - `AudioBanksInternal`: what `acacia-audio-device`, `acacia-audio-event`
   and `acacia-audio-ffi` (and the `fixture` of
   `acacia-audio-mixer-control`) call on a registry: `new`, `admit`,
-  `entry`, `switch_language`, `retain_references`, `inspect`.
+  `entry`, `switch_language`, `retain_references`, `inspect`, and every
+  call that takes an `AudioBank` (`info`, `set_pinned`, `unload`,
+  `insert`, `asset`, `load_clip`, `retain`), `memory`, `language` and
+  `resolve`.
+- `AudioBank`: the handle of one bank. Its script methods are
+  `AudioBankScriptExt` in `acacia-audio-device`, which owns the registry
+  a script's calls reach.
 
 ## Flow
 

@@ -1,6 +1,7 @@
 use crate::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioError, AudioVoiceId, clip::AudioClip};
@@ -242,7 +243,7 @@ fn transpose_curves_work_on_external_pcm_and_preserve_the_finished_cursor() {
             ..Default::default()
         })
         .unwrap();
-    f.voice = stream.voice();
+    f.voice = pcm_stream_voice(&stream);
     let samples: Vec<_> = (0..16_000)
         .map(|index| (std::f32::consts::TAU * 375.0 * index as f32 / RATE as f32).sin() * 0.4)
         .collect();
@@ -254,7 +255,11 @@ fn transpose_curves_work_on_external_pcm_and_preserve_the_finished_cursor() {
     assert!((frequency(&output[6_000..15_000]) / 750.0 - 1.0).abs() < 0.03);
     assert!(output[16_001..].iter().all(|sample| *sample == 0.0));
     assert!(stream.status().voice_finished);
-    assert!((stream.completion().position_seconds() * f64::from(RATE) - 16_000.0).abs() < 1e-6);
+    assert!(
+        (acacia_audio_pcm::engine::pcm_stream_completion(&stream).position_seconds() * f64::from(RATE) - 16_000.0)
+            .abs()
+            < 1e-6
+    );
     assert_eq!(stream.status().underrun_frames, 0);
 }
 

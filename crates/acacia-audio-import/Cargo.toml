@@ -28,6 +28,7 @@ acacia-audio-clock = { path = "../acacia-audio-clock" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-event = { path = "../acacia-audio-event" }
+acacia-audio-mixer-control = { path = "../acacia-audio-mixer-control" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 crossbeam-channel.workspace = true
 tempfile.workspace = true

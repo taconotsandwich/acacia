@@ -46,7 +46,8 @@ fn a_buffered_clip_is_the_same_version_only_when_every_field_and_allocation_matc
         },
         {
             let mut changed = clip.clone();
-            changed.metadata = buffered().metadata;
+            *acacia_audio_core::engine::clip_metadata_mut(&mut changed) =
+                acacia_audio_core::engine::clip_metadata(&buffered()).clone();
             changed
         },
         {

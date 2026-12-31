@@ -30,7 +30,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
         ),
         (0, 0, 0)
     );
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let idle = acacia_audio_io::engine::retain_managed_input(&mut input, idle_session()).0;
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);

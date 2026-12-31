@@ -9,18 +9,17 @@ use acacia_audio_voice::{
 };
 
 impl<H: ControlHost> AudioMixer<H> {
-    /// Sidechain signals use one fixed render block of delay, in DSP samples.
-    pub fn modulation_latency_frames(&self) -> usize {
+    pub(crate) fn modulation_latency_frames(&self) -> usize {
         self.resources.limits.max_frames
     }
 
-    pub fn modulator_handle(&self, bus: AudioBusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
+    pub(crate) fn modulator_handle(&self, bus: AudioBusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
         Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.0, slot)))
     }
 
-    pub fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
+    pub(crate) fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
         let bus = handle.bus().ok_or_else(invalid_handle)?;
         validate_slot(handle.slot())?;
         let index = self.bus_index(bus)?;
@@ -62,12 +61,12 @@ impl<H: ControlHost> AudioMixer<H> {
     }
 
     /// Reset phase, seed and sidechain history, preserving the installation.
-    pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
+    pub(crate) fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Restart { release: false })
     }
 
     /// Release AHDSR from its current level. Other sources reject release.
-    pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
+    pub(crate) fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Release)
     }
 

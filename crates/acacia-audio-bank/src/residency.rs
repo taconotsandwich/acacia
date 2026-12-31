@@ -20,7 +20,7 @@ impl<H: ControlHost> AudioBankLease<H> {
 impl<H: ControlHost> AudioBanks<H> {
     /// Protect the complete bank from trim and entry removal. Explicit unload
     /// becomes pending until all leases have dropped. Each retain is independent.
-    pub fn retain(&self, id: AudioBank) -> Result<AudioBankLease<H>, AudioError> {
+    pub(crate) fn retain(&self, id: AudioBank) -> Result<AudioBankLease<H>, AudioError> {
         let mut registry = self.lock();
         let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.unloading {

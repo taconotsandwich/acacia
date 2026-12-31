@@ -1061,15 +1061,17 @@
     <Compile Include="Audio/AudioVoiceMonitor.cs" />
     <Compile Include="Audio/AudioVoiceStatus.cs" />
     <Compile Include="Audio/Audio.Sync.cs" />
-    <Compile Include="Audio/Audio.Mix.cs" />
     <Compile Include="Audio/AudioHdrConfig.cs" />
     <Compile Include="Audio/AudioHdrReleaseMode.cs" />
     <Compile Include="Audio/Audio.Reflect.cs" />
+    <Compile Include="Audio/AudioDiffractionSettings.cs" />
     <Compile Include="Audio/AudioReflectSettings.cs" />
-    <Compile Include="Audio/Audio.Music.cs" />
     <Compile Include="Audio/AudioMusicTriggerStatus.cs" />
     <Compile Include="Audio/Audio.Delivery.cs" />
     <Compile Include="Audio/AudioLanguageVariantsAsset.cs" />
+    <Compile Include="Audio/AudioStreamPrefetch.cs" />
+    <Compile Include="Audio/CurveShape.cs" />
+    <Compile Include="Audio/ListenerZoneFilter.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Behavior/BehaviorBindingProblem.cs" />

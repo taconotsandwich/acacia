@@ -4,7 +4,7 @@ use acacia_audio::{
 };
 
 pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
-    let devices = AudioDevices::new();
+    let devices = AudioDevices::default();
     devices.refresh().map_err(|error| error.to_string())?;
     let input = devices
         .default_input()

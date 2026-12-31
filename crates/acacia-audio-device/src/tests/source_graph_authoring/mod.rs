@@ -2,6 +2,7 @@
 //! the unchanged programmatic API builds, sample for sample.
 
 use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
