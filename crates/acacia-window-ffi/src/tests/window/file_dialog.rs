@@ -381,3 +381,62 @@ fn keep_screen_awake_and_set_icon_exports_match_engine_rules() {
     })
     .expect("no world bound");
 }
+
+#[test]
+fn full_handle_table_cancels_request_instead_of_orphaning_dialog() {
+    use acacia_window::engine::open_window_file_dialog;
+
+    use crate::file_dialog::start_file_dialog_op_with_insert;
+
+    let mut world = dialog_world(true);
+    enter_world(&mut world, |scope| {
+        let mut handle = 0u64;
+        // SAFETY: empty options slice and valid `Out` pointer.
+        let status = unsafe {
+            start_file_dialog_op_with_insert(
+                PRIMARY_WINDOW_ID,
+                std::ptr::null(),
+                0,
+                Out::from(&mut handle),
+                |world, options| open_window_file_dialog(world, PRIMARY_WINDOW_ID, options),
+                |_op| {
+                    acacia_scripting_core::error_buffer::set_last_error(
+                        "every window file dialog operation handle is in use",
+                    );
+                    0
+                },
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(handle, 0);
+        assert!(peek_last_error().contains("handle is in use"));
+
+        // No orphaned request may remain queued, and the window must not stay busy.
+        scope.with_mut(|world| {
+            assert!(
+                !world.resource::<WindowFileDialogs>().has_pending_requests(),
+                "full handle table must cancel the queued dialog request"
+            );
+            assert!(world.resource_mut::<WindowFileDialogs>().take_requests().is_empty());
+        });
+
+        let mut next_handle = 0u64;
+        // SAFETY: empty options slice.
+        let next_status = unsafe {
+            acacia_window_open_file_dialog_async_by_id(
+                PRIMARY_WINDOW_ID.0,
+                std::ptr::null(),
+                0,
+                Out::from(&mut next_handle),
+            )
+        };
+        assert_eq!(
+            next_status,
+            StatusCode::Ok,
+            "window must not remain FileDialogBusy after handle-table exhaustion"
+        );
+        assert_ne!(next_handle, 0);
+        assert_eq!(acacia_window_file_dialog_async_dispose(next_handle), StatusCode::Ok);
+    })
+    .expect("no world bound");
+}

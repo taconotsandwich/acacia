@@ -22,7 +22,7 @@ const MAX_EXTENSIONS_PER_FILTER: usize = 256;
 
 type DialogResult = Result<Option<Vec<String>>, WindowError>;
 
-struct FileDialogAsyncOp {
+pub(crate) struct FileDialogAsyncOp {
     task: Option<Task<Option<Vec<String>>, WindowError>>,
     result: Option<DialogResult>,
 }
@@ -157,11 +157,13 @@ fn encode_paths(paths: &[String]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-unsafe fn start_file_dialog_op(
+pub(crate) unsafe fn start_file_dialog_op_with_insert(
+    window_id: WindowId,
     options_ptr: *const u8,
     options_len: i32,
     out_handle: Out<'_, u64>,
     begin: impl FnOnce(&mut World, FileDialogOptions) -> Result<Task<Option<Vec<String>>, WindowError>, WindowError>,
+    insert: impl FnOnce(FileDialogAsyncOp) -> u64,
 ) -> StatusCode {
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
@@ -182,26 +184,48 @@ unsafe fn start_file_dialog_op(
     if let Err(error) = check_file_dialog_options(&options) {
         return window_error_status(&error);
     }
-    match write_world(|world| begin(world, options)) {
-        Some(Ok(task)) => {
-            let handle = FILE_DIALOG_ASYNC_OPS.insert_or_error(
-                FileDialogAsyncOp {
-                    task: Some(task),
-                    result: None,
-                },
-                "every window file dialog operation handle is in use",
-            );
-            if handle == 0 {
-                return StatusCode::InternalError;
+    match write_world(|world| {
+        let task = match begin(world, options) {
+            Ok(task) => task,
+            Err(error) => return Err(Some(error)),
+        };
+        let handle = insert(FileDialogAsyncOp {
+            task: Some(task),
+            result: None,
+        });
+        if handle == 0 {
+            if let Some(mut dialogs) = world.get_resource_mut::<acacia_window::WindowFileDialogs>() {
+                dialogs.cancel_active(window_id);
             }
+            return Err(None);
+        }
+        Ok(handle)
+    }) {
+        Some(Ok(handle)) => {
             out_handle.write(handle);
             StatusCode::Ok
         }
-        Some(Err(error)) => window_error_status(&error),
+        Some(Err(Some(error))) => window_error_status(&error),
+        Some(Err(None)) => StatusCode::InternalError,
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
         }
+    }
+}
+
+unsafe fn start_file_dialog_op(
+    window_id: WindowId,
+    options_ptr: *const u8,
+    options_len: i32,
+    out_handle: Out<'_, u64>,
+    begin: impl FnOnce(&mut World, FileDialogOptions) -> Result<Task<Option<Vec<String>>, WindowError>, WindowError>,
+) -> StatusCode {
+    // SAFETY: Forwarded from caller's safety contract.
+    unsafe {
+        start_file_dialog_op_with_insert(window_id, options_ptr, options_len, out_handle, begin, |op| {
+            FILE_DIALOG_ASYNC_OPS.insert_or_error(op, "every window file dialog operation handle is in use")
+        })
     }
 }
 
@@ -221,10 +245,11 @@ pub unsafe extern "C" fn acacia_window_open_file_dialog_async_by_id(
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let id = WindowId(window_id);
         // SAFETY: Forwarded from the export's safety contract.
         unsafe {
-            start_file_dialog_op(options_ptr, options_len, out_handle, |world, options| {
-                open_window_file_dialog(world, WindowId(window_id), options)
+            start_file_dialog_op(id, options_ptr, options_len, out_handle, |world, options| {
+                open_window_file_dialog(world, id, options)
             })
         }
     })
@@ -246,10 +271,11 @@ pub unsafe extern "C" fn acacia_window_save_file_dialog_async_by_id(
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let id = WindowId(window_id);
         // SAFETY: Forwarded from the export's safety contract.
         unsafe {
-            start_file_dialog_op(options_ptr, options_len, out_handle, |world, options| {
-                let task = save_window_file_dialog(world, WindowId(window_id), options)?;
+            start_file_dialog_op(id, options_ptr, options_len, out_handle, |world, options| {
+                let task = save_window_file_dialog(world, id, options)?;
                 Ok(task.map(|path| Ok(path.map(|path| vec![path]))))
             })
         }

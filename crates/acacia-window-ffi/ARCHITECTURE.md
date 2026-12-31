@@ -76,7 +76,9 @@ Package: `acacia-window`. Zone: runtime.
 11. File dialog options and selected paths cross as length-prefixed UTF-8
     (never NUL-terminated). File dialog handles live in a process-wide
     `SyncHandleTable`, so `acacia_window_file_dialog_async_dispose` runs
-    safely from CLR finalizer threads without a bound world.
+    safely from CLR finalizer threads without a bound world. If handle
+    insertion fails because the table is full, the active dialog request on
+    `WindowFileDialogs` is cancelled so no dialog is orphaned or left busy.
 
 ## Dependencies
 
