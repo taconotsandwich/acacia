@@ -65,6 +65,7 @@ fn publish_record(
                 type_name: "TestAsset".to_owned(),
                 object_sha256: object_sha256.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("manifest record");
@@ -256,6 +257,7 @@ fn stale_output_does_not_hide_a_later_structural_error() {
                     type_name: "TestAsset".to_owned(),
                     object_sha256: primary_digest,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: subasset_id,
@@ -263,6 +265,7 @@ fn stale_output_does_not_hide_a_later_structural_error() {
                     type_name: "TestAsset".to_owned(),
                     object_sha256: subasset_digest,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         })

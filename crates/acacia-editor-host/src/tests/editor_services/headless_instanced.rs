@@ -80,6 +80,7 @@ fn publish_model_fragment(
             type_name: "acacia.asset.model".into(),
             object_sha256: object_sha256.clone(),
             dependencies: Vec::new(),
+            references: Vec::new(),
         },
         ManifestOutput {
             asset_id: fragment_id,
@@ -87,6 +88,7 @@ fn publish_model_fragment(
             type_name: "acacia.node.nodeasset".into(),
             object_sha256,
             dependencies: Vec::new(),
+            references: Vec::new(),
         },
     ];
     acacia_editor_test_support::import_registry::register_outputs(write.registry_mut(), MODEL_SOURCE_PATH, &outputs);

@@ -59,6 +59,7 @@ impl Importer for MultiOutputImporter {
                     type_name: "acacia.mesh.mesh".to_string(),
                     output_path: primary_path,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 acacia_asset::ImportOutput {
                     asset_id: material_id,
@@ -66,6 +67,7 @@ impl Importer for MultiOutputImporter {
                     type_name: "Material".to_string(),
                     output_path: material_path,
                     dependencies: vec![request.asset_id()],
+                    references: Vec::new(),
                 },
             ],
         })
@@ -99,6 +101,7 @@ impl Importer for ShrinkingOutputImporter {
             type_name: "Parent".to_string(),
             output_path: primary_path,
             dependencies: Vec::new(),
+            references: Vec::new(),
         }];
         if mode == "with-child" {
             let fragment = "child/0.acaciadata";
@@ -111,6 +114,7 @@ impl Importer for ShrinkingOutputImporter {
                 type_name: "acacia.image.texture".to_string(),
                 output_path: child_path,
                 dependencies: vec![request.asset_id()],
+                references: Vec::new(),
             });
         } else if mode == "with-siblings" {
             for fragment in ["a", "b"] {
@@ -123,6 +127,7 @@ impl Importer for ShrinkingOutputImporter {
                     type_name: "acacia.image.texture".to_string(),
                     output_path: child_path,
                     dependencies: vec![request.asset_id()],
+                    references: Vec::new(),
                 });
             }
         } else if mode == "invalid" {
@@ -135,6 +140,7 @@ impl Importer for ShrinkingOutputImporter {
                 type_name: "acacia.image.texture".to_string(),
                 output_path: missing_path,
                 dependencies: vec![request.asset_id()],
+                references: Vec::new(),
             });
         }
         Ok(ImportResult { outputs })

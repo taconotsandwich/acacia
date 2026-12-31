@@ -84,6 +84,7 @@ pub(super) fn publish_ui_document(project: &Path, id: AssetId, markup: &str) {
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

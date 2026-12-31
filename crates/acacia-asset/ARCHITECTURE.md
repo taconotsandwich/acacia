@@ -58,7 +58,8 @@ Package: `acacia-core`. Zone: runtime.
 - `ImportManifest`: per target, one `ImportRecord` per source plus optional
   `CompiledOutput` entries and a `CompiledShaderLibrary`. `published_outputs`
   serves `Ready` / `Failed` `last_good` compiled objects and omits `BuildOnly`;
-  `dependents_of` / `dependent_sources_of` cover outputs and action deps.
+  `dependents_of` / `dependent_sources_of` cover action deps, output
+  dependencies and output `references` (no order, pin or load; may cycle).
 - `ProjectImportStore`: one validated, immutable generation of the
   registry and every target's manifest, selected by a HEAD file.
 - `ProjectImportWrite`: a write transaction over the store, with
@@ -105,7 +106,7 @@ by its own SHA-256, publishes it, loads it back, and then switches HEAD.
 7. `validate_for` refuses an analysis that depends on its own source or
    an unknown asset, or resolves a reference differently from the
    request; `validate_result` refuses an output that depends on itself
-   or on an asset the action did not declare.
+   or on an asset the action did not declare, and checks no reference.
 8. `AssetGroup` rejects a bad magic, an unknown version, duplicate
    ids, truncated records and trailing bytes.
 9. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`

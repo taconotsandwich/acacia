@@ -350,6 +350,7 @@ fn execute_result_accepts_declared_external_and_action_local_dependencies() {
                 type_name: "Source".to_owned(),
                 output_path: "/tmp/output/source".to_owned(),
                 dependencies: vec![external],
+                references: Vec::new(),
             },
             ImportOutput {
                 asset_id: child,
@@ -357,6 +358,7 @@ fn execute_result_accepts_declared_external_and_action_local_dependencies() {
                 type_name: "Child".to_owned(),
                 output_path: "/tmp/output/child".to_owned(),
                 dependencies: vec![source_id],
+                references: Vec::new(),
             },
         ],
     };

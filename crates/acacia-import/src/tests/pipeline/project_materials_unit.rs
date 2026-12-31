@@ -102,6 +102,7 @@ fn manifest_record(
             type_name: type_name.to_owned(),
             object_sha256: hash_bytes(format!("raw-{asset_id}").as_bytes()),
             dependencies: deps.to_vec(),
+            references: Vec::new(),
         }],
     }
 }

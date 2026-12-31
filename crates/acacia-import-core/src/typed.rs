@@ -94,6 +94,7 @@ pub fn write_output(
         type_name: type_name.into(),
         output_path,
         dependencies,
+        references: Vec::new(),
     })
 }
 

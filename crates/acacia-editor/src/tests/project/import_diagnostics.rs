@@ -53,6 +53,7 @@ fn background_import_diagnostics_fixture() -> BackgroundImportDiagnosticsFixture
                     type_name: "acacia.loader.text".to_string(),
                     object_sha256: acacia_asset::hash_bytes(b"unprepared-primary"),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: subasset_id,
@@ -60,6 +61,7 @@ fn background_import_diagnostics_fixture() -> BackgroundImportDiagnosticsFixture
                     type_name: "SubAsset".to_string(),
                     object_sha256: acacia_asset::hash_bytes(b"unprepared-child"),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         },

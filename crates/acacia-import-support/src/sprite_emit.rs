@@ -211,6 +211,7 @@ fn write_subasset_output(
         type_name: type_name.to_string(),
         output_path: path,
         dependencies,
+        references: Vec::new(),
     })
 }
 

@@ -54,6 +54,7 @@ pub(super) fn publish_node_artifact(
         type_name: "acacia.node.nodeasset".to_string(),
         object_sha256: object_sha256[0].clone(),
         dependencies: Vec::new(),
+        references: Vec::new(),
     }];
     if let Some(fragment) = subasset {
         outputs.push(ManifestOutput {
@@ -62,6 +63,7 @@ pub(super) fn publish_node_artifact(
             type_name: "acacia.node.nodeasset".to_string(),
             object_sha256: object_sha256[1].clone(),
             dependencies: Vec::new(),
+            references: Vec::new(),
         });
     }
     write

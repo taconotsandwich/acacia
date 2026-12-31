@@ -47,6 +47,7 @@ mod role_content {
         importer: &'static str,
         payload: Vec<u8>,
         dependencies: Vec<AssetId>,
+        references: Vec<AssetId>,
     }
 
     impl FixtureAsset {
@@ -58,6 +59,7 @@ mod role_content {
                 importer,
                 payload: path.as_bytes().to_vec(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }
         }
 
@@ -143,6 +145,7 @@ path = "Keyboard/Space"
                     subasset,
                     type_name: asset.type_name,
                     dependencies: &asset.dependencies,
+                    references: &asset.references,
                 },
                 &format!("{}.bin", asset.id),
                 &asset.payload,

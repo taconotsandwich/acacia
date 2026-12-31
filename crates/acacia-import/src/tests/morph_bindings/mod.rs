@@ -75,6 +75,7 @@ fn add_output(
                 type_name: type_name.to_owned(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("upsert manifest record");

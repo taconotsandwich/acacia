@@ -50,6 +50,7 @@ pub fn write_manifest_output(
                 type_name: "acacia.asset.model".to_string(),
                 object_sha256: object_sha256.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             },
             ManifestOutput {
                 asset_id,
@@ -57,6 +58,7 @@ pub fn write_manifest_output(
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             },
         ],
         None => vec![ManifestOutput {
@@ -65,6 +67,7 @@ pub fn write_manifest_output(
             type_name: type_name.to_string(),
             object_sha256,
             dependencies: Vec::new(),
+            references: Vec::new(),
         }],
     };
     acacia_editor_test_support::import_registry::register_outputs(write.registry_mut(), source_path, &outputs);

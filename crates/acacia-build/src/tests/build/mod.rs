@@ -117,6 +117,7 @@ fn record_import_output(
             subasset,
             type_name,
             dependencies: &[],
+            references: &[],
         },
         output_path
             .file_name()
@@ -130,14 +131,15 @@ fn record_import_output(
 }
 
 /// The manifest identity of a published test output: the source asset it was
-/// imported from, the asset the output itself is, how it is typed, and the
-/// assets it declares as dependencies.
+/// imported from, the asset the output itself is, how it is typed, the
+/// assets it declares as dependencies and the assets it references.
 struct PublishedOutput<'a> {
     primary_asset_id: AssetId,
     asset_id: AssetId,
     subasset: Option<&'a str>,
     type_name: &'a str,
     dependencies: &'a [AssetId],
+    references: &'a [AssetId],
 }
 
 fn publish_import_output(
@@ -153,6 +155,7 @@ fn publish_import_output(
         subasset,
         type_name,
         dependencies,
+        references,
     } = output;
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -198,6 +201,7 @@ fn publish_import_output(
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: dependencies.to_vec(),
+                references: references.to_vec(),
             }]
         } else {
             vec![
@@ -207,6 +211,7 @@ fn publish_import_output(
                     type_name: "TestPrimary".to_string(),
                     object_sha256: object_sha256.clone(),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 acacia_asset::ManifestOutput {
                     asset_id,
@@ -214,6 +219,7 @@ fn publish_import_output(
                     type_name: type_name.to_string(),
                     object_sha256,
                     dependencies: dependencies.to_vec(),
+                    references: references.to_vec(),
                 },
             ]
         },
@@ -256,6 +262,7 @@ fn write_import_output_with_dependencies(
             subasset: None,
             type_name: "TestAsset",
             dependencies,
+            references: &[],
         },
         file_name,
         contents,
@@ -284,6 +291,7 @@ fn write_node_import_output(
             subasset: Some("node.acacia"),
             type_name: "acacia.node.nodeasset",
             dependencies: &[],
+            references: &[],
         },
         file_name,
         contents,

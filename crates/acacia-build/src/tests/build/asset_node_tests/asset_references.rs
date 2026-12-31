@@ -505,6 +505,7 @@ fn step_pack_content_groups_excludes_ignored_still_registered_asset() {
             subasset: None,
             type_name: "acacia.image.texture",
             dependencies: &[],
+            references: &[],
         },
         "keep.tex",
         b"keep-texture",

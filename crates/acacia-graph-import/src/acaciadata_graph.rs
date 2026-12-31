@@ -422,6 +422,7 @@ fn install_graph_outputs(
             type_name: artifact.type_name.clone(),
             output_path: artifact.final_path.to_string_lossy().to_string(),
             dependencies: dependencies.clone(),
+            references: Vec::new(),
         })
         .collect::<Vec<_>>();
     Ok(ImportResult { outputs })

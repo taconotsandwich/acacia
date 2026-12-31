@@ -17,6 +17,9 @@ pub struct ImportOutput {
     pub type_name: String,
     pub output_path: String,
     pub dependencies: Vec<AssetId>,
+    /// Assets the output names without depending on them, as
+    /// [`crate::ManifestOutput::references`] records them.
+    pub references: Vec<AssetId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +42,7 @@ impl ImportResult {
                 type_name: type_name.into(),
                 output_path: output_path.into(),
                 dependencies,
+                references: Vec::new(),
             }],
         }
     }

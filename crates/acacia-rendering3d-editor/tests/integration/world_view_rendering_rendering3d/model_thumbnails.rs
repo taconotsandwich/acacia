@@ -84,6 +84,7 @@ fn write_manifest_output(
                     type_name: primary_type_name.to_string(),
                     object_sha256: object_sha256.clone(),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id,
@@ -91,6 +92,7 @@ fn write_manifest_output(
                     type_name: type_name.to_string(),
                     object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ]
         }
@@ -102,6 +104,7 @@ fn write_manifest_output(
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }]
         }
     };

@@ -75,6 +75,7 @@ fn publish(project: &Path, id: AssetId, text: &str) {
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

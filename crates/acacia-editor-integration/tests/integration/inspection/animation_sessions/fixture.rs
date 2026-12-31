@@ -150,6 +150,7 @@ fn publish(root: &Path, source: AssetId, outputs: &[(AssetId, Option<&str>, &str
                     type_name: (*type_name).to_owned(),
                     object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 })
                 .collect(),
         })

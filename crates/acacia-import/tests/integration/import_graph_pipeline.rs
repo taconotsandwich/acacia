@@ -184,6 +184,7 @@ fn reimporting_graph_drops_legacy_view_subasset_from_cache() {
         type_name: "acacia.graphview.graphview".to_owned(),
         object_sha256: stale_sha,
         dependencies: Vec::new(),
+        references: Vec::new(),
     });
     let old_importer = record.action.importer();
     let old_action = acacia_asset::ImportActionIdentity::new(

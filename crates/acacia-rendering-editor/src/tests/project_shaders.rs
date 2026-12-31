@@ -404,6 +404,7 @@ fn publish_test_records(
                     type_name: (*type_name).into(),
                     object_sha256: digest,
                     dependencies: deps.to_vec(),
+                    references: Vec::new(),
                 }],
             })
             .unwrap();

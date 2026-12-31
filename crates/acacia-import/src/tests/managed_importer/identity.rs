@@ -84,6 +84,7 @@ impl ActionCacheTransport for SharedActionCache {
                 type_name: output.type_name.clone(),
                 output_path: path.to_string_lossy().into_owned(),
                 dependencies: output.dependencies.clone(),
+                references: output.references.clone(),
             });
         }
         Ok(Some(CachedImport {

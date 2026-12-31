@@ -322,6 +322,7 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
                     type_name: "acacia.asset.model".to_string(),
                     object_sha256: primary_object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: subasset_id,
@@ -329,6 +330,7 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
                     type_name: "acacia.node.nodeasset".to_string(),
                     object_sha256: subasset_object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         })
