@@ -414,8 +414,9 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
         )
         .unwrap();
         assert!(
-            test_main.contains("#[global_allocator]") && test_main.contains("acacia_play_child::TestCountingAllocator"),
-            "{tests:?} test worker image must install TestCountingAllocator"
+            test_main.contains("#[global_allocator]")
+                && test_main.contains("acacia_test::engine::ProcessCountingAllocator"),
+            "{tests:?} test worker image must install ProcessCountingAllocator"
         );
     }
 }

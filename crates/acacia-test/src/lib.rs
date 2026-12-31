@@ -1,6 +1,7 @@
 extern crate self as acacia_test;
 
 mod aliases;
+mod allocator;
 mod command;
 mod descriptor;
 mod measure;

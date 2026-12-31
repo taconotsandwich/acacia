@@ -13,7 +13,8 @@ use crate::{
     TestFailure, TestOptions, TestOptionsError,
 };
 
-pub use crate::measure::{AllocationSnapshot, MeasurementWindow};
+pub use crate::allocator::{Heap, ProcessCountingAllocator};
+pub use crate::measure::MeasurementWindow;
 
 pub fn validate_measure_options(options: &MeasureOptions) -> Result<(), MeasureOptionsError> {
     options.validate()
@@ -21,26 +22,6 @@ pub fn validate_measure_options(options: &MeasureOptions) -> Result<(), MeasureO
 
 pub fn validate_measure_budget(budget: &MeasureBudget) -> Result<(), MeasureBudgetError> {
     budget.validate()
-}
-
-pub fn mark_counting_allocator_installed() {
-    crate::measure::mark_counting_allocator_installed();
-}
-
-pub fn is_counting_allocator_installed() -> bool {
-    crate::measure::is_counting_allocator_installed()
-}
-
-pub fn record_allocation(bytes: usize) {
-    crate::measure::record_allocation(bytes);
-}
-
-pub fn record_deallocation(bytes: usize) {
-    crate::measure::record_deallocation(bytes);
-}
-
-pub fn snapshot_allocations() -> AllocationSnapshot {
-    crate::measure::snapshot_allocations()
 }
 
 pub fn read_peak_rss_bytes() -> u64 {

@@ -464,6 +464,7 @@ wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-test = { path = "../acacia-test", default-features = false }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-loader = { path = "../acacia-loader", features = ["authoring", "lz4"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }

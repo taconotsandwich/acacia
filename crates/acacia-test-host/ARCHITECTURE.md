@@ -13,9 +13,6 @@ Package: `acacia-editor`. Zone: tooling.
   applies its `TestCommand`s, runs frame measurement windows and hard
   budget checks, collects logs, observations, measurements, snapshots
   and captures, and turns it all into a `TestResult`.
-- Owns `CountingAllocator`, the global counting allocator installed in
-  generated test worker binaries only (never in shipped players or the
-  editor).
 - Owns `Host`, the trait every place a test runs implements: step, clock,
   capture a frame, run a UI action, queue input, dispatch to the managed
   test dispatcher, shut down.
@@ -28,7 +25,6 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `allocator` | `CountingAllocator`: global allocator forwarding to `System` and updating `acacia-test` atomic heap counters in test worker binaries only |
 | `session` | `TestSession`, `MeasurementProbes`, `shutdown` |
 | `worker` | `serve`, `serve_stdio` and `WorkerServeError`: one JSON request line in, one response line out, 16 MiB per request |
 | `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `cancel`, `ManagedTestError` |

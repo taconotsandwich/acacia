@@ -141,6 +141,15 @@ pub(super) fn render_selected(
                 ),
             ])),
         );
+        if tests.is_enabled() {
+            dependencies.insert(
+                "acacia-test".into(),
+                toml::Value::Table(toml::Table::from_iter([
+                    ("path".into(), crates.join("acacia-test").display().to_string().into()),
+                    ("default-features".into(), false.into()),
+                ])),
+            );
+        }
     }
     dependencies.extend(script_dependencies(plugins, role, tests)?);
     for index in 0..plugins.len() {
@@ -149,8 +158,8 @@ pub(super) fn render_selected(
     if tests.is_enabled() {
         main.push_str(
             "#[global_allocator]\n\
-             static TEST_ALLOCATOR: acacia_play_child::TestCountingAllocator = \
-             acacia_play_child::TestCountingAllocator;\n\n",
+             static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator = \
+             acacia_test::engine::ProcessCountingAllocator;\n\n",
         );
     }
     manifest.insert("dependencies".into(), toml::Value::Table(dependencies));

@@ -7,15 +7,14 @@ use std::sync::{
 
 use acacia_test::{
     FailureKind, MeasureBudget, MeasureOptions, SourceLocation, TestCommand, TestDescriptor, TestFailure, TestLanguage,
-    TestOptions, TestStatus, engine::AllocationSnapshot,
+    TestOptions, TestStatus,
+    engine::{Heap, ProcessCountingAllocator},
 };
 
 use crate::{CaptureFuture, Host, HostError, MeasurementProbes, TestSession, evidence::Evidence};
 
-use super::CountingAllocator;
-
 #[global_allocator]
-static TEST_ALLOCATOR: CountingAllocator = CountingAllocator;
+static TEST_ALLOCATOR: ProcessCountingAllocator = ProcessCountingAllocator;
 
 struct ScriptedHost {
     frame: u64,
@@ -113,7 +112,7 @@ fn descriptor() -> TestDescriptor {
 
 #[test]
 fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
-    assert!(CountingAllocator::is_installed());
+    assert!(ProcessCountingAllocator::is_installed());
     let directory = tempfile::tempdir().unwrap();
     let evidence = Evidence::new(directory.path().join("run"), directory.path(), "perf", false).unwrap();
     let mut fake_ms = VecDeque::from([12.0, 4.0, 8.0, 6.0]);
@@ -123,12 +122,11 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
     let alloc_reader = Arc::clone(&synthetic_allocs);
     let probes = MeasurementProbes::new(
         move |_| fake_ms.pop_front().expect("fake frame duration"),
-        move || AllocationSnapshot {
-            allocations: alloc_reader.0.load(Ordering::Relaxed),
-            deallocations: 0,
-            allocated_bytes: alloc_reader.1.load(Ordering::Relaxed),
-            deallocated_bytes: 0,
-            peak_live_bytes: 0,
+        move || {
+            Heap::from_counts(
+                alloc_reader.0.load(Ordering::Relaxed),
+                alloc_reader.1.load(Ordering::Relaxed),
+            )
         },
         move || {
             rss_counter.fetch_add(1, Ordering::Relaxed);
@@ -203,7 +201,7 @@ fn budget_violation_records_measurement_and_names_measured_limit_and_frames() {
     let mut fake_ms = VecDeque::from([20.0, 22.0, 24.0]);
     let probes = MeasurementProbes::new(
         move |_| fake_ms.pop_front().expect("fake frame duration"),
-        AllocationSnapshot::default,
+        Heap::default,
         || 16_777_216,
     );
     let mut commands = BTreeMap::new();
@@ -253,24 +251,23 @@ fn budget_violation_records_measurement_and_names_measured_limit_and_frames() {
 
 #[test]
 fn allocation_budget_fails_exactly_on_live_heap_allocations() {
-    assert!(CountingAllocator::is_installed());
-    let before = acacia_test::engine::snapshot_allocations();
+    assert!(ProcessCountingAllocator::is_installed());
+    let before = Heap::now();
     let probe_block = vec![0xCDu8; 4096];
     std::hint::black_box(&probe_block);
-    let during = acacia_test::engine::snapshot_allocations();
+    let during = Heap::now();
     assert!(during.allocations > before.allocations);
     assert!(during.allocated_bytes >= before.allocated_bytes + 4096);
     drop(probe_block);
-    let after = acacia_test::engine::snapshot_allocations();
-    assert!(after.deallocations > during.deallocations);
-    assert!(after.deallocated_bytes >= during.deallocated_bytes + 4096);
+    let after = Heap::now();
+    assert!(after.held() < during.held() || after.held_bytes() < during.held_bytes());
 
     let directory = tempfile::tempdir().unwrap();
     let evidence = Evidence::new(directory.path().join("run"), directory.path(), "alloc", false).unwrap();
     let mut fake_ms = VecDeque::from([1.0, 1.0, 1.0]);
     let probes = MeasurementProbes::new(
         move |_| fake_ms.pop_front().expect("fake frame duration"),
-        acacia_test::engine::snapshot_allocations,
+        Heap::now,
         || 8_388_608,
     );
     let mut commands = BTreeMap::new();

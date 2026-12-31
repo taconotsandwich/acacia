@@ -166,16 +166,8 @@ fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
     assert!(window.is_warming_up());
     window.record_sample_frame(
         999.0,
-        AllocationSnapshot {
-            allocations: 0,
-            allocated_bytes: 0,
-            ..Default::default()
-        },
-        AllocationSnapshot {
-            allocations: 500,
-            allocated_bytes: 1_000_000,
-            ..Default::default()
-        },
+        Heap::from_counts(0, 0),
+        Heap::from_counts(500, 1_000_000),
         read_rss,
     );
     assert!(window.is_warming_up());
@@ -194,16 +186,8 @@ fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
     for (elapsed_ms, before_count, before_bytes, after_count, after_bytes) in fake_frames {
         window.record_sample_frame(
             elapsed_ms,
-            AllocationSnapshot {
-                allocations: before_count,
-                allocated_bytes: before_bytes,
-                ..Default::default()
-            },
-            AllocationSnapshot {
-                allocations: after_count,
-                allocated_bytes: after_bytes,
-                ..Default::default()
-            },
+            Heap::from_counts(before_count, before_bytes),
+            Heap::from_counts(after_count, after_bytes),
             read_rss,
         );
     }
@@ -245,12 +229,8 @@ fn stray_allocation_rounds_up_so_zero_allocation_budget_catches_it() {
         let delta = u64::from(frame == 5);
         window.record_sample_frame(
             1.0,
-            AllocationSnapshot::default(),
-            AllocationSnapshot {
-                allocations: delta,
-                allocated_bytes: delta * 64,
-                ..Default::default()
-            },
+            Heap::default(),
+            Heap::from_counts(delta, delta * 64),
             || 1024,
         );
     }

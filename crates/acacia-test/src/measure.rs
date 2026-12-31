@@ -1,8 +1,6 @@
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-
 use serde::{Deserialize, Serialize};
 
-use crate::{FailureKind, SourceLocation, TestFailure};
+use crate::{FailureKind, SourceLocation, TestFailure, allocator::Heap};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum MeasureOptionsError {
@@ -189,62 +187,6 @@ pub struct Measurement {
     pub managed_allocated_bytes_per_frame: Option<u64>,
 }
 
-/// Cumulative process heap counters updated by a test worker's counting
-/// global allocator.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct AllocationSnapshot {
-    pub allocations: u64,
-    pub allocated_bytes: u64,
-    pub deallocations: u64,
-    pub deallocated_bytes: u64,
-    pub peak_live_bytes: u64,
-}
-
-static COUNTING_ALLOCATOR_INSTALLED: AtomicBool = AtomicBool::new(false);
-static ALLOC_COUNT: AtomicU64 = AtomicU64::new(0);
-static ALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
-static DEALLOC_COUNT: AtomicU64 = AtomicU64::new(0);
-static DEALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
-static LIVE_BYTES: AtomicU64 = AtomicU64::new(0);
-static PEAK_LIVE_BYTES: AtomicU64 = AtomicU64::new(0);
-
-pub(crate) fn mark_counting_allocator_installed() {
-    COUNTING_ALLOCATOR_INSTALLED.store(true, Ordering::Release);
-}
-
-pub(crate) fn is_counting_allocator_installed() -> bool {
-    COUNTING_ALLOCATOR_INSTALLED.load(Ordering::Acquire)
-}
-
-pub(crate) fn record_allocation(bytes: usize) {
-    let bytes = bytes as u64;
-    ALLOC_COUNT.fetch_add(1, Ordering::Relaxed);
-    ALLOC_BYTES.fetch_add(bytes, Ordering::Relaxed);
-    let live = LIVE_BYTES.fetch_add(bytes, Ordering::Relaxed).wrapping_add(bytes);
-    PEAK_LIVE_BYTES.fetch_max(live, Ordering::Relaxed);
-}
-
-pub(crate) fn record_deallocation(bytes: usize) {
-    let bytes = bytes as u64;
-    DEALLOC_COUNT.fetch_add(1, Ordering::Release);
-    DEALLOC_BYTES.fetch_add(bytes, Ordering::Release);
-    let _ = LIVE_BYTES.try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
-        Some(current.saturating_sub(bytes))
-    });
-}
-
-pub(crate) fn snapshot_allocations() -> AllocationSnapshot {
-    let deallocations = DEALLOC_COUNT.load(Ordering::Acquire);
-    let deallocated_bytes = DEALLOC_BYTES.load(Ordering::Acquire);
-    AllocationSnapshot {
-        allocations: ALLOC_COUNT.load(Ordering::Relaxed),
-        allocated_bytes: ALLOC_BYTES.load(Ordering::Relaxed),
-        deallocations,
-        deallocated_bytes,
-        peak_live_bytes: PEAK_LIVE_BYTES.load(Ordering::Relaxed),
-    }
-}
-
 /// Host-side sampler for one measurement window. Warm-up frames are skipped
 /// completely; sample frames record duration and native allocation deltas;
 /// peak RSS is sampled once on the final measured frame.
@@ -321,8 +263,8 @@ impl MeasurementWindow {
     pub fn record_sample_frame(
         &mut self,
         elapsed_ms: f64,
-        before: AllocationSnapshot,
-        after: AllocationSnapshot,
+        before: Heap,
+        after: Heap,
         read_peak_rss: impl FnOnce() -> u64,
     ) {
         if self.warmup_remaining > 0 {

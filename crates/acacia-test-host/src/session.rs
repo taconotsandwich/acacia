@@ -6,17 +6,17 @@ use acacia_script_host::reference::NodeId;
 use acacia_test::native;
 use acacia_test::{
     FailureKind, Measurement, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus,
-    engine::{AllocationSnapshot, MeasurementWindow},
+    engine::{Heap, MeasurementWindow},
 };
 
 use crate::{Host, evidence::Evidence, managed};
 
 /// Injectable timing, heap-counter, and RSS probes for [`TestSession`].
-/// Production sessions use the wall clock, `CountingAllocator` counters, and
-/// OS peak RSS; tests override them with a fake clock and counter probes.
+/// Production sessions use the wall clock, `ProcessCountingAllocator` counters,
+/// and OS peak RSS; tests override them with a fake clock and counter probes.
 pub struct MeasurementProbes {
     frame_ms: Box<dyn FnMut(Duration) -> f64 + Send>,
-    snapshot_allocations: Box<dyn FnMut() -> AllocationSnapshot + Send>,
+    snapshot_allocations: Box<dyn FnMut() -> Heap + Send>,
     read_peak_rss: Box<dyn FnMut() -> u64 + Send>,
 }
 
@@ -24,7 +24,7 @@ impl Default for MeasurementProbes {
     fn default() -> Self {
         Self {
             frame_ms: Box::new(|elapsed| elapsed.as_secs_f64() * 1_000.0),
-            snapshot_allocations: Box::new(acacia_test::engine::snapshot_allocations),
+            snapshot_allocations: Box::new(Heap::now),
             read_peak_rss: Box::new(acacia_test::engine::read_peak_rss_bytes),
         }
     }
@@ -33,7 +33,7 @@ impl Default for MeasurementProbes {
 impl MeasurementProbes {
     pub fn new(
         frame_ms: impl FnMut(Duration) -> f64 + Send + 'static,
-        snapshot_allocations: impl FnMut() -> AllocationSnapshot + Send + 'static,
+        snapshot_allocations: impl FnMut() -> Heap + Send + 'static,
         read_peak_rss: impl FnMut() -> u64 + Send + 'static,
     ) -> Self {
         Self {

@@ -80,11 +80,7 @@ fn measure_run_with_fake_clock_and_counters_reads_rss_once() {
             move || ms
         },
         || {
-            let current = AllocationSnapshot {
-                allocations: alloc_step,
-                allocated_bytes: alloc_step * 64,
-                ..Default::default()
-            };
+            let current = Heap::from_counts(alloc_step, alloc_step * 64);
             alloc_step += 1;
             current
         },

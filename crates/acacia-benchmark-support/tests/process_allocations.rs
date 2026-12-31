@@ -5,7 +5,7 @@ use std::alloc::{Layout, alloc_zeroed};
 use std::hint::black_box;
 use std::thread;
 
-use acacia_benchmark_support::counting_alloc::{Heap, ProcessCountingAllocator};
+use acacia_test::engine::{Heap, ProcessCountingAllocator};
 
 #[global_allocator]
 static ALLOCATOR: ProcessCountingAllocator = ProcessCountingAllocator;

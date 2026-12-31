@@ -3,7 +3,8 @@ use std::time::Instant;
 use super::{TestContext, TestStep};
 use crate::{
     MeasureBudget, MeasureOptions, Measurement, SourceLocation, TestFailure,
-    measure::{AllocationSnapshot, read_peak_rss_bytes, snapshot_allocations, summarize_measurement},
+    allocator::Heap,
+    measure::{read_peak_rss_bytes, summarize_measurement},
 };
 
 pub struct Measure;
@@ -56,7 +57,7 @@ impl Measure {
                 let start = Instant::now();
                 move || start.elapsed().as_secs_f64() * 1_000.0
             },
-            snapshot_allocations,
+            Heap::now,
             read_peak_rss_bytes,
         )
     }
@@ -67,7 +68,7 @@ pub(crate) fn run_with<Timer: FnOnce() -> f64>(
     iterations: u32,
     mut body: impl FnMut(),
     mut start_timer: impl FnMut() -> Timer,
-    mut read_allocations: impl FnMut() -> AllocationSnapshot,
+    mut read_allocations: impl FnMut() -> Heap,
     read_peak_rss: impl FnOnce() -> u64,
 ) -> Result<Measurement, TestFailure> {
     if name.trim().is_empty() {

@@ -16,12 +16,26 @@ static FREED_BYTES: AtomicU64 = AtomicU64::new(0);
 /// [`Heap::now`] reads the counts.
 pub struct ProcessCountingAllocator;
 
+impl ProcessCountingAllocator {
+    /// Returns whether `ProcessCountingAllocator` is installed as this
+    /// process's `#[global_allocator]`.
+    pub fn is_installed() -> bool {
+        if ALLOCATIONS.load(Ordering::Relaxed) > 0 {
+            return true;
+        }
+        let probe = std::hint::black_box(Vec::<u8>::with_capacity(1));
+        drop(probe);
+        ALLOCATIONS.load(Ordering::Relaxed) > 0
+    }
+}
+
 /// What the process asked of a [`ProcessCountingAllocator`] so far. Resizing a
 /// block counts as a new block and a freed one, whether or not it moves.
 ///
 /// The counts are read one after the other, not at one moment. What other
 /// threads allocate meanwhile can make the blocks and bytes held a little too
 /// high, never too low.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Heap {
     pub allocations: u64,
     pub allocated_bytes: u64,
@@ -38,6 +52,15 @@ impl Heap {
             allocated_bytes: ALLOCATED_BYTES.load(Ordering::Relaxed),
             freed,
             freed_bytes,
+        }
+    }
+
+    pub fn from_counts(allocations: u64, allocated_bytes: u64) -> Self {
+        Self {
+            allocations,
+            allocated_bytes,
+            freed: 0,
+            freed_bytes: 0,
         }
     }
 

@@ -664,8 +664,8 @@ fn counting_allocator_is_installed_only_in_test_player_hosts() {
         let test_entry = render_host_main_rs(&[], &["project-tests".into()], RuntimeRole::Client, target);
         assert!(
             test_entry.contains("#[global_allocator]")
-                && test_entry.contains("acacia_test_host::allocator::CountingAllocator"),
-            "test worker host for {target:?} must install CountingAllocator"
+                && test_entry.contains("acacia_test::engine::ProcessCountingAllocator"),
+            "test worker host for {target:?} must install ProcessCountingAllocator"
         );
     }
 }
