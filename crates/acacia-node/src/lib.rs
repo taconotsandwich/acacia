@@ -106,8 +106,8 @@ pub use plugin::register_node_console_commands;
 pub use plugin::{
     InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeAssetReference, NodeDimension,
     NodeInitializationError, NodeMarker, NodePlugin, NodeRole, NodesOutsideRole, RoleIssue,
-    collect_node_asset_references, collect_resolvable_node_asset_references, create_node, empty_node_references,
-    ensure_node_runtime, initialize_node, is_node_entity, load_node_file_into_world,
+    collect_node_asset_references, collect_resolvable_node_asset_references, collect_value_asset_ids, create_node,
+    empty_node_references, ensure_node_runtime, initialize_node, is_node_entity, load_node_file_into_world,
     load_node_file_into_world_with_sources, load_registered_node_file, loaded_node_id_for_root, mark_node_entities,
     mark_node_entity, mark_node_subtree, node_dimension, nodes_outside_role, register_node_role_descriptor,
     register_node_runtime_components, register_render_layers_node_descriptor, register_tags_descriptor, remove_nodes,

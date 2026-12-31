@@ -9,3 +9,4 @@ mod registered_load;
 mod reparent;
 mod scene_readiness;
 mod unload;
+mod value_asset_ids;

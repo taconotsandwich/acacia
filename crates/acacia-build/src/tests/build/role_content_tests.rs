@@ -20,7 +20,10 @@ mod role_content {
     const ATLAS_TYPE: &str = "acacia.render2d.textureatlas";
     const SPRITE_CLIP_TYPE: &str = "acacia.animation2d.spriteanimationclip";
     const NODE_ASSET_TYPE: &str = "acacia.node.nodeasset";
-    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
+    #[cfg(any(
+        feature = "acacia-tilemap3d",
+        all(feature = "acacia-animation3d", feature = "acacia-rendering3d")
+    ))]
     const MESH_TYPE: &str = "acacia.mesh.mesh";
     #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     const MATERIAL_TYPE: &str = "acacia.material.pbrmaterial";
@@ -493,5 +496,98 @@ path = "Keyboard/Space"
                 other => panic!("expected UnpackableImportedNode, got: {other:?}"),
             }
         }
+    }
+
+    /// The published bytes of a data asset of `type_name` with `fields` after
+    /// its type header: what the `.acaciadata` importer writes for a type no
+    /// package imports, and a managed importer for an `AcaciaDataAsset`.
+    #[cfg(feature = "acacia-tilemap3d")]
+    fn data_asset_payload(type_name: &str, fields: &str) -> Vec<u8> {
+        let table: acacia_binary::Table = toml::from_str(&format!("type = \"{type_name}\"\n{fields}")).unwrap();
+        acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)).unwrap()
+    }
+
+    /// Meshes no node or tileset asks for, an input map, and two data assets
+    /// that reference each other. The quest names a mesh in a field, in a
+    /// struct, in a list and as a dictionary value, beside an unset reference,
+    /// an id the project does not have, the path of the spare mesh and the
+    /// input map; the journal names one more mesh.
+    #[cfg(feature = "acacia-tilemap3d")]
+    fn quest_and_journal() -> Vec<FixtureAsset> {
+        let mesh = |path| FixtureAsset::new(path, MESH_TYPE, "gltf");
+        let [lamp, chest, door, bell, key, spare] = [
+            "meshes/lamp.glb",
+            "meshes/chest.glb",
+            "meshes/door.glb",
+            "meshes/bell.glb",
+            "meshes/key.glb",
+            "meshes/spare.glb",
+        ]
+        .map(mesh);
+        let map = input_map_asset();
+        let quest = FixtureAsset::new("quest.acaciadata", "QuestData", "acaciadata");
+        let journal = FixtureAsset::new("journal.acaciadata", "JournalData", "acaciadata");
+        let quest_fields = format!(
+            "title = \"Find the lamp\"\nicon = \"{}\"\nnone = \"{}\"\nunset = \"\"\ngone = \"{}\"\n\
+             spare = \"assets/meshes/spare.glb\"\ncontrols = \"{}\"\njournal = \"{}\"\nstages = [\"{}\"]\n\
+             \n[reward]\nitem = \"{}\"\n\n[portraits]\nhero = \"{}\"\n",
+            lamp.id,
+            AssetId::NIL,
+            AssetId::new(),
+            map.id,
+            journal.id,
+            chest.id,
+            door.id,
+            bell.id,
+        );
+        let journal_fields = format!("quest = \"{}\"\nprop = \"{}\"\n", quest.id, key.id);
+        let quest = quest.with_payload(data_asset_payload("QuestData", &quest_fields));
+        let journal = journal.with_payload(data_asset_payload("JournalData", &journal_fields));
+        vec![lamp, chest, door, bell, key, spare, map, quest, journal]
+    }
+
+    #[cfg(feature = "acacia-tilemap3d")]
+    #[test]
+    fn a_server_packs_the_assets_its_data_assets_reference() {
+        let assets = quest_and_journal();
+        let packages = "[\"acacia-input\", \"acacia-tilemap3d\"]";
+        let packed = |role| {
+            let dir = tempfile::tempdir().unwrap();
+            let (ctx, result) = build_project(dir.path(), role, packages, &assets);
+            result.unwrap();
+            let catalog = catalog_of(&ctx);
+            assets
+                .iter()
+                .filter_map(|asset| Some((asset.path, catalog.resolve_id(asset.id)?.dependencies.len())))
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            packed(RuntimeRole::Server),
+            [
+                ("meshes/lamp.glb", 0),
+                ("meshes/chest.glb", 0),
+                ("meshes/door.glb", 0),
+                ("meshes/bell.glb", 0),
+                ("meshes/key.glb", 0),
+                ("quest.acaciadata", 0),
+                ("journal.acaciadata", 0),
+            ],
+            "a reference keeps its asset in the catalog without becoming a dependency the loader waits for"
+        );
+        assert_eq!(
+            packed(RuntimeRole::Client),
+            [
+                ("meshes/lamp.glb", 0),
+                ("meshes/chest.glb", 0),
+                ("meshes/door.glb", 0),
+                ("meshes/bell.glb", 0),
+                ("meshes/key.glb", 0),
+                ("meshes/spare.glb", 0),
+                ("controls.acaciadata", 0),
+                ("quest.acaciadata", 0),
+                ("journal.acaciadata", 0),
+            ]
+        );
     }
 }

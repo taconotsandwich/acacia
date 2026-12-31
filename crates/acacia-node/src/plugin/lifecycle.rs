@@ -259,6 +259,35 @@ pub fn collect_resolvable_node_asset_references(
     collect_references(registry, node_file, WalkPolicy::SkipUnreadable)
 }
 
+/// Appends every asset id a value without a schema names: each string, at any
+/// depth of its arrays and tables, that parses as an asset id other than
+/// [`AssetId::NIL`], in walk order with duplicates kept.
+///
+/// Such a value cannot tell a reference from a string that only looks like an
+/// id, so a caller keeps the ids its own catalog knows.
+pub fn collect_value_asset_ids(value: &acacia_binary::Value, ids: &mut Vec<AssetId>) {
+    match value {
+        acacia_binary::Value::String(text) => {
+            if let Ok(id) = text.parse::<AssetId>()
+                && id != AssetId::NIL
+            {
+                ids.push(id);
+            }
+        }
+        acacia_binary::Value::Array(items) => {
+            for item in items {
+                collect_value_asset_ids(item, ids);
+            }
+        }
+        acacia_binary::Value::Table(table) => {
+            for item in table.values() {
+                collect_value_asset_ids(item, ids);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(feature = "std")]
 pub(super) fn collect_node_asset_refs(
     registry: &NodeComponentRegistry,
