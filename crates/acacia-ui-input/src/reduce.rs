@@ -117,8 +117,9 @@ pub(crate) fn refresh_pseudo_states(
     pressed: Option<Entity>,
 ) {
     // Each line of ancestors is walked once here rather than asked about node
-    // by node below.
-    let mut lines: HashMap<Entity, PseudoState> = HashMap::new();
+    // by node below. The lines are as long as the tree is deep, so every node
+    // is looked for among them without hashing it.
+    let mut lines: Vec<(Entity, PseudoState)> = Vec::new();
     let mut changed_nodes: Vec<(Entity, PseudoState, PseudoState)> = Vec::new();
     {
         let views = UIWorldViews::new(world);
@@ -134,7 +135,10 @@ pub(crate) fn refresh_pseudo_states(
         ] {
             let mut climb = from;
             while let Some(node) = climb {
-                *lines.entry(node).or_insert_with(PseudoState::empty) |= flag;
+                match lines.iter_mut().find(|(on, _)| *on == node) {
+                    Some((_, held)) => *held |= flag,
+                    None => lines.push((node, flag)),
+                }
                 climb = view.parent(node);
             }
         }
@@ -145,7 +149,10 @@ pub(crate) fn refresh_pseudo_states(
             if !view.is_element(idx) {
                 continue;
             }
-            let mut new_state = lines.get(&idx).copied().unwrap_or_else(PseudoState::empty);
+            let mut new_state = lines
+                .iter()
+                .find(|(on, _)| *on == idx)
+                .map_or_else(PseudoState::empty, |(_, held)| *held);
             if controls::select::is_active(view, idx) {
                 new_state |= PseudoState::ACTIVE;
             }

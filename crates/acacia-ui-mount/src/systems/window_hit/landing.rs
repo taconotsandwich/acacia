@@ -7,6 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 
 use super::super::hit_test::{CanvasPlans, top_box_at};
+use super::super::scroll::bar::Scrollers;
 use super::super::{focus, scroll};
 use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
@@ -33,11 +34,12 @@ struct ReadFrom {
 }
 
 /// The landings read on a canvas since it last changed, by the point asked,
-/// and how its boxes stack, which every point not asked before is read from.
+/// and how its boxes stack and which of them scroll, which every point not
+/// asked before is read from.
 #[derive(Debug, Default)]
 pub(crate) struct Landings {
     read_from: Option<ReadFrom>,
-    plans: Option<CanvasPlans>,
+    plans: Option<(CanvasPlans, Scrollers)>,
     at: Vec<([u32; 2], Landing)>,
 }
 
@@ -68,13 +70,19 @@ thread_local! {
 /// element carries a mark and the placement mark is the one it was read at.
 /// An opacity the compositor carries moves without a mark and decides what
 /// stacks over what, so nothing is kept while an element has one. How the
-/// boxes stack is kept by the same rule, so a pointer that travels over a
-/// canvas at rest plans it once.
+/// boxes stack and which of them scroll are kept by the same rule, so a
+/// pointer that travels over a canvas at rest walks it once for each.
 pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 2]) -> Landing {
     let views = UIWorldViews::new(world);
     let view = views.tree(state);
+    let scroll_view = scroll::ScrollView {
+        dom: view,
+        layout_tree: &state.layout_tree,
+        inline_layout: &state.inline_layout,
+    };
+    let anew = || (CanvasPlans::of(view, state), Scrollers::of(scroll_view, state.root()));
     if !settled(view) {
-        return read(state, view, &CanvasPlans::of(view, state), position);
+        return read(state, scroll_view, &anew(), position);
     }
     let read_from = ReadFrom {
         mark: presentation_placement_mark(world, state),
@@ -91,11 +99,10 @@ pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 
         return *landing;
     }
     let kept = &mut *kept;
-    if kept.plans.as_ref().is_some_and(|plans| !plans.stand_for(state)) {
+    if kept.plans.as_ref().is_some_and(|(plans, _)| !plans.stand_for(state)) {
         kept.plans = None;
     }
-    let plans = kept.plans.get_or_insert_with(|| CanvasPlans::of(view, state));
-    let landing = read(state, view, plans, position);
+    let landing = read(state, scroll_view, kept.plans.get_or_insert_with(anew), position);
     if kept.at.len() >= KEPT {
         kept.at.clear();
     }
@@ -110,16 +117,18 @@ fn settled(view: UITreeView<'_, '_>) -> bool {
         .all(|node| view.dirty(node).is_empty() && view.compositor_opacity(node).is_none())
 }
 
-fn read(state: &MountedUIInstance, view: UITreeView<'_, '_>, plans: &CanvasPlans, position: [f32; 2]) -> Landing {
+fn read(
+    state: &MountedUIInstance,
+    view: scroll::ScrollView<'_, '_>,
+    (plans, scrollers): &(CanvasPlans, Scrollers),
+    position: [f32; 2],
+) -> Landing {
     #[cfg(test)]
     READS.with(|reads| reads.set(reads.get() + 1));
-    let top = top_box_at(view, state, plans, position);
-    let scroll_view = scroll::ScrollView {
-        dom: view,
-        layout_tree: &state.layout_tree,
-        inline_layout: &state.inline_layout,
-    };
-    let bar = scroll::bar::hit(scroll_view, state.root(), position).filter(|hit| !covered(view, state, top, hit.node));
+    let top = top_box_at(view.dom, state, plans, position);
+    let bar = scrollers
+        .hit(view, position)
+        .filter(|hit| !covered(view.dom, state, top, hit.node));
     Landing { bar, top }
 }
 

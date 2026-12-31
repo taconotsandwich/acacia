@@ -7,6 +7,7 @@ use crate::ecs_dom::collect_pre_order;
 use crate::engine::document_from_world;
 use crate::systems::geometry::coverage::share_coverage;
 use crate::systems::hit_test::PLANNED;
+use crate::systems::scroll::bar::WALKED;
 use crate::systems::scroll::scroll_to;
 use crate::systems::window_hit::landing::READS;
 use crate::systems::window_hit::{UICanvasTarget, UIModalReach, canvas_target_at};
@@ -52,6 +53,7 @@ fn world_of(markup: &str) -> (World, acacia_core::Entity) {
     rest(&mut world, canvas);
     READS.set(0);
     PLANNED.set(0);
+    WALKED.set(0);
     (world, canvas)
 }
 
@@ -81,6 +83,12 @@ fn reads() -> usize {
 /// How many times a canvas was planned since the last call.
 fn planned() -> usize {
     PLANNED.replace(0)
+}
+
+/// How many times a canvas was walked for its scrolling boxes since the last
+/// call.
+fn walked() -> usize {
+    WALKED.replace(0)
 }
 
 fn kept(world: &World, canvas: acacia_core::Entity) -> usize {
@@ -379,4 +387,90 @@ fn rows_put_in_taken_out_and_moved_are_what_the_points_land_on() {
         "the first row moved under the second"
     );
     assert_eq!(row_at(&world, [153.0, 30.0]), Some(0));
+}
+
+#[test]
+fn a_pointer_that_travels_along_a_bar_looks_for_the_scrolling_boxes_once() {
+    let (world, canvas) = world_of(PAGE);
+    let scroller = node_index(&world, canvas, "#scroller");
+
+    for step in 0..5 {
+        let landed = ask(&world, canvas, [188.0, 46.0 + step as f32]);
+        assert!(
+            matches!(&landed, Some(UICanvasTarget::Scrollbar(bar)) if bar.node == scroller),
+            "{landed:?}"
+        );
+    }
+    assert_eq!((reads(), walked()), (5, 1), "every point asks the boxes found once");
+}
+
+#[test]
+fn a_mark_of_any_kind_has_the_scrolling_boxes_looked_for_again() {
+    for flag in [
+        DirtyFlags::STYLE_DIRTY,
+        DirtyFlags::LAYOUT_DIRTY,
+        DirtyFlags::PAINT_DIRTY,
+        DirtyFlags::SEMANTICS_DIRTY,
+    ] {
+        let (mut world, canvas) = world_of(PAGE);
+        let panel = node_index(&world, canvas, "#panel");
+        ask(&world, canvas, ON_BAR);
+        assert_eq!(walked(), 1);
+
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.mark_local(world, panel, flag);
+        });
+        ask(&world, canvas, [188.0, 51.0]);
+        ask(&world, canvas, [188.0, 52.0]);
+        assert_eq!(walked(), 2, "what {flag:?} stands for may show at any ask");
+
+        rest(&mut world, canvas);
+        ask(&world, canvas, [188.0, 53.0]);
+        ask(&world, canvas, [188.0, 54.0]);
+        assert_eq!(walked(), 1, "the frame that took {flag:?} left another canvas");
+    }
+}
+
+#[test]
+fn a_bar_follows_the_box_it_scrolls_at_the_next_point() {
+    let (mut world, canvas) = world_of(PAGE);
+    let scroller = node_index(&world, canvas, "#scroller");
+    let Some(UICanvasTarget::Scrollbar(before)) = ask(&world, canvas, ON_BAR) else {
+        panic!("no bar at {ON_BAR:?}");
+    };
+
+    let moved = with_canvas_mut(&mut world, canvas, |world, state| {
+        scroll_to(world, state, scroller, [0.0, 40.0])
+    });
+    assert_eq!(moved, Some([0.0, 40.0]));
+    let Some(UICanvasTarget::Scrollbar(unsettled)) = ask(&world, canvas, [188.0, 51.0]) else {
+        panic!("no bar before any pass has run");
+    };
+    assert!(unsettled.bar.thumb[1] > before.bar.thumb[1], "{unsettled:?}");
+
+    rest(&mut world, canvas);
+    let Some(UICanvasTarget::Scrollbar(after)) = ask(&world, canvas, [188.0, 52.0]) else {
+        panic!("no bar after the frame settled");
+    };
+    assert_eq!(after.bar.thumb, unsettled.bar.thumb);
+}
+
+#[test]
+fn a_box_taken_off_the_canvas_has_no_bar_at_the_next_point() {
+    let (mut world, canvas) = world_of(PAGE);
+    assert!(matches!(
+        ask(&world, canvas, ON_BAR),
+        Some(UICanvasTarget::Scrollbar(_))
+    ));
+
+    let hidden = document_from_world(&mut world, canvas)
+        .get_element_by_id("scroller")
+        .expect("mounted")
+        .style()
+        .set_property("display", "none");
+    assert_eq!(hidden, Ok(true));
+    rest(&mut world, canvas);
+
+    let landed = ask(&world, canvas, [188.0, 51.0]);
+    assert!(!matches!(landed, Some(UICanvasTarget::Scrollbar(_))), "{landed:?}");
 }
