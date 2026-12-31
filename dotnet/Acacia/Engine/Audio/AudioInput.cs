@@ -43,30 +43,15 @@ public static unsafe partial class AudioInput
 
     internal static AudioInputSession Open(AudioInputOptions options, AudioMemory memory)
     {
-        if (options.Channels > MaxChannels)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioInputOptions.Channels)}",
-                options.Channels,
-                "Channels must be at most 64."
-            );
-        if (options.SourceChannel >= MaxChannels)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioInputOptions.SourceChannel)}",
-                options.SourceChannel,
-                "SourceChannel must be below 64."
-            );
-        if (options.SampleRate == 0)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioInputOptions.SampleRate)}",
-                options.SampleRate,
-                "SampleRate must be above zero."
-            );
-        if (options.LatencyMs == 0)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioInputOptions.LatencyMs)}",
-                options.LatencyMs,
-                "LatencyMs must be longer than zero."
-            );
+        AudioGuards.RequireParameter(options.Device is not { Length: 0 }, "device", "must name a device or be None");
+        AudioGuards.RequireParameter(options.Channels <= MaxChannels, "channels", "must be at most 64");
+        AudioGuards.RequireParameter(
+            options.SourceChannel is not ushort source || source < MaxChannels,
+            "source_channel",
+            "must be below 64"
+        );
+        AudioGuards.RequireParameter(options.SampleRate != 0, "sample_rate", "must be above zero");
+        AudioGuards.RequireParameter(options.LatencyMs != 0, "latency_ms", "must be longer than zero");
 
         if (
             options.Processing.EchoCancellation > AudioInputProcessingMode.RequireDisabled

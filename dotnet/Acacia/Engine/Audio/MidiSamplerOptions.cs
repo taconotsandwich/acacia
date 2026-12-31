@@ -14,14 +14,15 @@ public readonly record struct MidiSamplerOptions
     internal FfiMidiSamplerOptions ToNative()
     {
         Queue.Validate();
-        if (MaxVoices is 0 or > 256)
-            throw new ArgumentOutOfRangeException(nameof(MaxVoices));
-        if (DeviceId > 126)
-            throw new ArgumentOutOfRangeException(nameof(DeviceId));
-        if (MaxMessageBytes is < 3 or > 1_048_576)
-            throw new ArgumentOutOfRangeException(nameof(MaxMessageBytes));
-        if ((ulong)Queue.Capacity * MaxMessageBytes > 67_108_864)
-            throw new ArgumentOutOfRangeException(nameof(Queue), "Retained MIDI messages exceed 64 MiB.");
+        AudioGuards.RequireParameter(
+            MaxVoices is >= 1 and <= 256
+                && DeviceId <= 126
+                && MaxMessageBytes is >= 3 and <= 1_048_576
+                && (ulong)Queue.Capacity * MaxMessageBytes <= 67_108_864,
+            "MIDI sampler",
+            "requires 1..=256 voices, device ID 0..=126, decoder capacity 3..=1048576 bytes and at most 64 MiB "
+                + "of retained messages"
+        );
         return new()
         {
             MaxVoices = MaxVoices,

@@ -51,8 +51,11 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// </summary>
     public void ResetOscillatorPhase(double phase = 0)
     {
-        if (!double.IsFinite(phase) || phase < 0 || phase >= 1)
-            throw new ArgumentOutOfRangeException(nameof(phase));
+        AudioGuards.RequireParameter(
+            double.IsFinite(phase) && phase is >= 0 and < 1,
+            "phase",
+            "must be a finite fraction of one cycle in [0, 1)"
+        );
         ThrowIfInvalid();
         AudioInterop.Check(
             NativeMethods.acacia_audio_voice_reset_oscillator_phase(Id.NativeValue, phase),
@@ -146,8 +149,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 
     public void Stop(AudioFade fade)
     {
-        AudioGuards.RequireFade(fade, nameof(fade));
-        uint fadeMs = SecondsToMilliseconds(fade.Seconds);
+        uint fadeMs = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfInvalid();
         StatusCode status = NativeMethods.acacia_audio_voice_stop(Id.NativeValue, fadeMs, (byte)fade.Shape);
         if (status != StatusCode.Ok)
@@ -314,7 +316,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 
     public void FadeVolumeTo(float volume, AudioFade fade)
     {
-        AudioGuards.RequireNonNegative(volume, nameof(volume));
+        AudioGuards.RequireNonNegativeParameter(volume, "volume");
         AudioGuards.RequireFade(fade, nameof(fade));
         ThrowIfInvalid();
         StatusCode status = NativeMethods.acacia_audio_voice_set_volume(
@@ -342,7 +344,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
         set
         {
-            AudioGuards.RequirePositive(value, nameof(value));
+            AudioGuards.RequirePositiveParameter(value, "playback_rate");
             ThrowIfInvalid();
             StatusCode status = NativeMethods.acacia_audio_voice_set_playback_rate(Id.NativeValue, value);
             if (status != StatusCode.Ok)
@@ -362,7 +364,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
         set
         {
-            AudioGuards.RequirePan(value, nameof(value));
+            AudioGuards.RequirePanParameter(value);
             ThrowIfInvalid();
             StatusCode status = NativeMethods.acacia_audio_voice_set_pan(Id.NativeValue, value);
             if (status != StatusCode.Ok)
@@ -373,7 +375,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Move this voice to <paramref name="seconds"/> from the start of its clip.</summary>
     public void Seek(float seconds)
     {
-        AudioGuards.RequireNonNegative(seconds, nameof(seconds));
+        AudioGuards.RequireNonNegativeParameter(seconds, "seconds");
         ThrowIfInvalid();
         AudioInterop.Check(NativeMethods.acacia_audio_voice_seek(Id.NativeValue, seconds), "Audio voice seek failed");
     }
@@ -401,12 +403,8 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
         set
         {
-            if (value is { } region && region.Start >= region.End)
-                throw new ArgumentOutOfRangeException(
-                    nameof(value),
-                    value,
-                    "Audio loop region must be a non-empty frame range."
-                );
+            if (value is { } region)
+                AudioGuards.RequireLoopRegion(region);
             ThrowIfInvalid();
             byte hasRegion = value.HasValue ? (byte)1 : (byte)0;
             AudioInterop.Check(
@@ -445,8 +443,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Fade out at an absolute DSP sample or retained musical boundary.</summary>
     public void StopAt(AudioScheduledTime time, AudioFade fade)
     {
-        AudioGuards.RequireFade(fade, nameof(fade));
-        uint fadeMs = SecondsToMilliseconds(fade.Seconds);
+        uint fadeMs = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfInvalid();
         var (kind, value) = time.Native;
         AudioInterop.Check(
@@ -476,8 +473,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Add a listener path filter to the voice's manual occlusion; null clears it.</summary>
     public void SetListenerOcclusion(int listener, AudioOcclusion? occlusion)
     {
-        if ((uint)listener >= 8)
-            throw new ArgumentOutOfRangeException(nameof(listener));
+        Audio.RequireListenerIndex(listener);
         occlusion?.Validate();
         ThrowIfInvalid();
         AudioOcclusion value = occlusion.GetValueOrDefault();
@@ -495,8 +491,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 
     public unsafe AudioOcclusion? GetListenerOcclusion(int listener)
     {
-        if ((uint)listener >= 8)
-            throw new ArgumentOutOfRangeException(nameof(listener));
+        Audio.RequireListenerIndex(listener);
         ThrowIfInvalid();
         float occlusion = 0,
             obstruction = 0;

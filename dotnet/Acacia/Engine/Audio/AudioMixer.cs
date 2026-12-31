@@ -105,28 +105,29 @@ public static unsafe partial class AudioMixer
     private const int MinSpectrumWindow = 128;
     private const int MaxSpectrumWindow = 16_384;
 
+    private static void RequireSpectrumWindow(int windowSize) =>
+        AudioGuards.RequireParameter(
+            windowSize is >= MinSpectrumWindow and <= MaxSpectrumWindow && BitOperations.IsPow2(windowSize),
+            "window_size",
+            "must be a power of two in 128..=16384"
+        );
+
     /// <summary>Analyze post-fader mono-downmixed spectral flux with one hop of peak-picking lookahead.</summary>
     public static void StartOnset(AudioBusId bus, AudioOnsetOptions options)
     {
-        if (
-            options.WindowSize is < 128 or > 16384
-            || !BitOperations.IsPow2(options.WindowSize)
-            || options.HopSize < 1
-            || options.HopSize > options.WindowSize
-            || !float.IsFinite(options.Sensitivity)
-            || options.Sensitivity is < 0f or > 100f
-            || !float.IsFinite(options.HistoryMs)
-            || options.HistoryMs is < 1f or > 10000f
-            || !float.IsFinite(options.MinIntervalMs)
-            || options.MinIntervalMs is < 0f or > 10000f
-            || !float.IsFinite(options.SilenceDb)
-            || options.SilenceDb is < -160f or > 0f
-            || options.EventCapacity is < 1 or > 4096
-        )
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "Invalid onset window, threshold, timing, or queue capacity."
-            );
+        AudioGuards.RequireParameter(
+            options.HopSize >= 1
+                && options.HopSize <= options.WindowSize
+                && options.Sensitivity is >= 0f and <= 100f
+                && options.HistoryMs is >= 1f and <= 10000f
+                && options.MinIntervalMs is >= 0f and <= 10000f
+                && options.SilenceDb is >= -160f and <= 0f
+                && options.EventCapacity is >= 1 and <= 4096,
+            "onset",
+            "requires a positive hop no larger than the FFT window, sensitivity 0..=100, history 1..=10000 ms, "
+                + "interval 0..=10000 ms, silence -160..=0 dBFS, and capacity 1..=4096"
+        );
+        RequireSpectrumWindow(options.WindowSize);
         AudioInterop.Check(
             NativeMethods.acacia_audio_mixer_start_onset(
                 bus.Value,
@@ -187,17 +188,13 @@ public static unsafe partial class AudioMixer
 
     public static void StartEnvelope(AudioBusId bus, AudioEnvelopeOptions options)
     {
-        if (
-            !float.IsFinite(options.AttackMs)
-            || options.AttackMs is < 0f or > 60000f
-            || !float.IsFinite(options.ReleaseMs)
-            || options.ReleaseMs is < 0f or > 60000f
-            || options.HopSize is < 1 or > 65536
-        )
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "Envelope times must be in 0..60000 ms and hop size in 1..65536."
-            );
+        AudioGuards.RequireParameter(
+            options.AttackMs is >= 0f and <= 60000f
+                && options.ReleaseMs is >= 0f and <= 60000f
+                && options.HopSize is >= 1 and <= 65536,
+            "envelope",
+            "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive"
+        );
         EnumGuards.ThrowIfUndefined(options.Mode, nameof(options));
         AudioInterop.Check(
             NativeMethods.acacia_audio_mixer_start_envelope(
@@ -237,17 +234,15 @@ public static unsafe partial class AudioMixer
     /// <summary>Start post-fader constant-Q analysis. Kernels are prepared before installation.</summary>
     public static void StartConstantQ(AudioBusId bus, AudioConstantQOptions options)
     {
-        if (
-            !float.IsFinite(options.MinHz)
-            || options.MinHz <= 0f
-            || options.Bands is < 1 or > 256
-            || options.BandsPerOctave is < 1 or > 96
-            || options.HopSize is < 1 or > 65536
-        )
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "Invalid constant-Q frequencies, band count, or hop size."
-            );
+        AudioGuards.RequireParameter(
+            float.IsFinite(options.MinHz)
+                && options.MinHz > 0f
+                && options.Bands is >= 1 and <= 256
+                && options.BandsPerOctave is >= 1 and <= 96
+                && options.HopSize is >= 1 and <= 65536,
+            "constant_q",
+            "requires positive finite min_hz, 1..=256 bands, 1..=96 bands per octave, and 1..=65536 hop frames"
+        );
         EnumGuards.ThrowIfUndefined(options.Window, nameof(options));
         AudioInterop.Check(
             NativeMethods.acacia_audio_mixer_start_constant_q(
@@ -289,26 +284,20 @@ public static unsafe partial class AudioMixer
     /// </summary>
     public static void StartSpectrum(AudioBusId bus, AudioSpectrumOptions options)
     {
-        if (
-            options.WindowSize is < MinSpectrumWindow or > MaxSpectrumWindow
-            || !BitOperations.IsPow2(options.WindowSize)
-        )
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioSpectrumOptions.WindowSize)}",
-                options.WindowSize,
-                "WindowSize must be a power of two in 128..16384."
-            );
+        RequireSpectrumWindow(options.WindowSize);
         EnumGuards.ThrowIfUndefined(options.Window, $"{nameof(options)}.{nameof(AudioSpectrumOptions.Window)}");
-        if (options.HopSize < 0 || options.HopSize > options.WindowSize)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioSpectrumOptions.HopSize)}",
-                options.HopSize,
-                "HopSize must be between 0 and WindowSize."
-            );
-        if (!float.IsFinite(options.MinHz) || options.MinHz < 0f)
-            throw new ArgumentOutOfRangeException(nameof(options), "MinHz must be finite and non-negative.");
-        if (options.MaxHz is float maxHz && (!float.IsFinite(maxHz) || maxHz < options.MinHz))
-            throw new ArgumentOutOfRangeException(nameof(options), "MaxHz must be finite and at least MinHz.");
+        AudioGuards.RequireParameter(
+            options.HopSize >= 0 && options.HopSize <= options.WindowSize,
+            "hop_size",
+            "must be at most the window size"
+        );
+        AudioGuards.RequireParameter(
+            float.IsFinite(options.MinHz)
+                && options.MinHz >= 0f
+                && (options.MaxHz is not float maxHz || (float.IsFinite(maxHz) && maxHz >= options.MinHz)),
+            "frequency_range",
+            "must be finite and within 0..=Nyquist, with min <= max"
+        );
 
         AudioInterop.Check(
             NativeMethods.acacia_audio_mixer_start_spectrum(
@@ -429,12 +418,7 @@ public static unsafe partial class AudioMixer
     public static void StartCapture(AudioBusId bus, string path, AudioCaptureOptions options)
     {
         EnumGuards.ThrowIfUndefined(options.Format, $"{nameof(options)}.{nameof(AudioCaptureOptions.Format)}");
-        if (options.BufferMs == 0)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioCaptureOptions.BufferMs)}",
-                options.BufferMs,
-                "BufferMs must be longer than zero."
-            );
+        AudioGuards.RequireParameter(options.BufferMs != 0, "buffer_ms", "must be longer than zero");
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(path, nameof(path));
         fixed (byte* data = bytes)
         {
@@ -533,7 +517,7 @@ public static unsafe partial class AudioMixer
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         AudioFade transition = fade ?? AudioFade.Linear(snapshot.FadeInSeconds);
-        AudioGuards.RequireFade(transition, nameof(fade));
+        _ = AudioGuards.FadeMilliseconds(transition, nameof(fade));
         string name = snapshot.Name;
         RegisterSnapshot(snapshot);
         ActivateSnapshot(name, transition);
@@ -544,9 +528,10 @@ public static unsafe partial class AudioMixer
 
     public static unsafe void ActivateSnapshot(string name, AudioFade fade)
     {
+        ArgumentNullException.ThrowIfNull(name);
+        uint milliseconds = AudioGuards.FadeMilliseconds(fade, nameof(fade));
+        AudioGuards.RequireEvent(name.Length != 0, "unknown snapshot ''");
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        AudioGuards.RequireFade(fade, nameof(fade));
-        uint milliseconds = AudioVoice.SecondsToMilliseconds(fade.Seconds);
         fixed (byte* data = bytes)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_snapshot_activate(
@@ -564,9 +549,10 @@ public static unsafe partial class AudioMixer
 
     public static unsafe void DeactivateSnapshot(string name, AudioFade fade)
     {
+        ArgumentNullException.ThrowIfNull(name);
+        uint milliseconds = AudioGuards.FadeMilliseconds(fade, nameof(fade));
+        AudioGuards.RequireEvent(name.Length != 0, "unknown active snapshot ''");
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        AudioGuards.RequireFade(fade, nameof(fade));
-        uint milliseconds = AudioVoice.SecondsToMilliseconds(fade.Seconds);
         fixed (byte* data = bytes)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_snapshot_deactivate(

@@ -76,7 +76,7 @@ public static class AudioSettingsDataValues
                 _ => throw new FormatException("Unknown speaker layout kind."),
             };
         }
-        catch (ArgumentException error)
+        catch (AudioException error)
         {
             throw new FormatException(error.Message, error);
         }

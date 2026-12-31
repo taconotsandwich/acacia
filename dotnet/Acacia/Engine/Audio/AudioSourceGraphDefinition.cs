@@ -322,7 +322,7 @@ public sealed partial class AudioSourceGraphDefinition
     {
         ArgumentNullException.ThrowIfNull(memory);
         ulong owner = memory.RequireHandle();
-        ArgumentOutOfRangeException.ThrowIfZero(sampleRate);
+        AudioGuards.RequireGraph(sampleRate != 0, "source graph definition: mixer sample rate must be positive");
         var limits = options ?? new AudioSourceGraphOptions();
         limits.Validate();
         byte[] bytes = ToRuntimeBytes();

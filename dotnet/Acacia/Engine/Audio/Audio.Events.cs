@@ -55,7 +55,7 @@ public static partial class Audio
     public static unsafe void SetGlobalParameter(AudioParameter parameter, float value)
     {
         byte[] bytes = parameter.Utf8();
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        AudioGuards.RequireParameter(float.IsFinite(value), "event", "parameter must be finite");
         fixed (byte* data = bytes)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_set_global_parameter((IntPtr)data, bytes.Length, value),

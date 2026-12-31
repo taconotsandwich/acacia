@@ -7,8 +7,11 @@ public static class AudioClock
     public static unsafe AudioSchedule ScheduleQuantized(Quantization quantization)
     {
         Validate(quantization);
-        if (quantization == Quantization.Immediate)
-            throw new ArgumentOutOfRangeException(nameof(quantization));
+        AudioGuards.RequireParameter(
+            quantization != Quantization.Immediate,
+            "musical schedule",
+            "quantized schedule requires a musical grid"
+        );
         ulong handle;
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_schedule_quantized(
@@ -25,7 +28,11 @@ public static class AudioClock
     /// first rendered use. Absolute sample schedules remain fixed.</summary>
     public static unsafe AudioSchedule ScheduleBeat(double beat)
     {
-        AudioGuards.RequireNonNegative(beat, nameof(beat));
+        AudioGuards.RequireParameter(
+            double.IsFinite(beat) && beat >= 0,
+            "musical schedule",
+            "beat must be finite and nonnegative"
+        );
         ulong handle;
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_schedule_beat(beat, (IntPtr)(&handle)),
@@ -49,7 +56,7 @@ public static class AudioClock
         }
         set
         {
-            ArgumentOutOfRangeException.ThrowIfZero(value);
+            AudioGuards.RequireParameter(value != 0, "ticks_per_quarter_note", "must be nonzero");
             AudioInterop.Check(
                 NativeMethods.acacia_audio_clock_set_ticks_per_quarter_note(value),
                 "Tick resolution change failed"
@@ -69,8 +76,7 @@ public static class AudioClock
         get => ReadFinite(NativeMethods.acacia_audio_clock_get_bpm(), "Audio tempo read failed");
         set
         {
-            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            AudioGuards.RequireParameter(double.IsFinite(value) && value > 0, "bpm", "must be positive and finite");
             AudioInterop.Check(NativeMethods.acacia_audio_clock_set_bpm(value), "Audio tempo change failed");
         }
     }
@@ -116,8 +122,11 @@ public static class AudioClock
     public static void SubscribeSubdivision(Quantization quantization)
     {
         Validate(quantization);
-        if (quantization == Quantization.Immediate)
-            throw new ArgumentOutOfRangeException(nameof(quantization));
+        AudioGuards.RequireParameter(
+            quantization != Quantization.Immediate,
+            "subdivision",
+            "requires a nonzero musical grid"
+        );
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_subscribe_subdivision(quantization.WireKind, quantization.WireMultiple),
             "Audio subdivision change failed"

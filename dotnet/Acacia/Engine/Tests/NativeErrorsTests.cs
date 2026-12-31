@@ -70,7 +70,7 @@ public sealed class NativeErrorsTests
             .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue(1f)))
             .Output("value", new(1, pin));
 
-        var error = Assert.Throws<InvalidOperationException>(() => graph.Validate());
+        var error = AudioExceptionTests.Refused(AudioError.InvalidGraph, () => graph.Validate());
         Assert.Equal(
             $"Source graph validation failed (source graph node 1 pin '{pin}': unknown output pin)",
             error.Message

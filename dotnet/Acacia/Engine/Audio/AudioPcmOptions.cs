@@ -8,10 +8,10 @@ public readonly record struct AudioPcmOptions
 
     internal void Validate()
     {
-        if (CapacityFrames is 0 or > 1_048_576)
-            throw new ArgumentOutOfRangeException(
-                nameof(CapacityFrames),
-                "PCM capacity must be in 1..=1048576 frames."
-            );
+        AudioGuards.RequireParameter(
+            CapacityFrames is >= 1 and <= 1_048_576,
+            "capacity_frames",
+            "must be in 1..=1048576"
+        );
     }
 }

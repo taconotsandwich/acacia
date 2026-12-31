@@ -12,12 +12,15 @@ public readonly record struct AudioConcurrencyDucking
 
     internal void Validate()
     {
-        AudioGuards.RequireNonNegative(VolumeScale, nameof(VolumeScale));
-        if (VolumeScale > 1)
-            throw new ArgumentOutOfRangeException(nameof(VolumeScale));
+        AudioGuards.RequireEvent(
+            VolumeScale is >= 0 and <= 1
+                && float.IsFinite(AttackSeconds)
+                && AttackSeconds >= 0
+                && float.IsFinite(RecoverySeconds)
+                && RecoverySeconds >= 0,
+            "ducking needs gain in 0..1 and finite non-negative fade times"
+        );
         if (!EnumGuards.IsDefined(Mode))
             throw new ArgumentOutOfRangeException(nameof(Mode));
-        AudioGuards.RequireNonNegative(AttackSeconds, nameof(AttackSeconds));
-        AudioGuards.RequireNonNegative(RecoverySeconds, nameof(RecoverySeconds));
     }
 }

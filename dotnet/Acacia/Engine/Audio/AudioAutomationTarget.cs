@@ -80,7 +80,7 @@ public readonly record struct AudioAutomationTarget
     public static AudioAutomationTarget EffectParameter(AudioEffect effect, int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
+        AudioGuards.RequireParameter(index < 64, "automation", "requires a float effect parameter");
         FfiAudioEffectHandle handle = effect.RequireHandle();
         return new(
             handle.TargetKind == 0
@@ -96,35 +96,42 @@ public readonly record struct AudioAutomationTarget
     internal FfiAudioAutomationPoint Resolve(AudioAutomationPoint point)
     {
         FfiAudioAutomationPoint native = point.ToNative();
-        if (Kind == AudioAutomationTargetKind.VoicePan)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(point.Value, -1);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(point.Value, 1);
-        }
-        else if (Kind == AudioAutomationTargetKind.VoiceTransposition)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(point.Value, -24);
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(point.Value, 24);
-        }
-        else if (
-            Kind
-            is not AudioAutomationTargetKind.VoiceEffectParameter
-                and not AudioAutomationTargetKind.BusEffectParameter
-        )
-            AudioGuards.RequireNonNegative(point.Value, nameof(point.Value));
+        RequireInRange(point.Value);
         return native;
     }
 
     internal FfiAudioAutomationPoint[] Resolve(ReadOnlySpan<AudioAutomationPoint> points)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(points.Length, AudioAutomation.MaxPoints);
+        AudioGuards.RequireParameter(
+            points.Length <= AudioAutomation.MaxPoints,
+            "automation points",
+            "too many automation points"
+        );
         var native = new FfiAudioAutomationPoint[points.Length];
         for (int i = 0; i < points.Length; i++)
         {
-            native[i] = Resolve(points[i]);
-            if (i > 0 && points[i].DspSample <= points[i - 1].DspSample)
-                throw new ArgumentException("Automation points must have strictly increasing samples", nameof(points));
+            native[i] = points[i].ToNative();
+            AudioGuards.RequireParameter(
+                i == 0 || points[i].DspSample > points[i - 1].DspSample,
+                "automation points",
+                "automation points must have strictly increasing samples"
+            );
         }
+        foreach (AudioAutomationPoint point in points)
+            RequireInRange(point.Value);
         return native;
     }
+
+    private void RequireInRange(float value) =>
+        AudioGuards.RequireParameter(
+            Kind switch
+            {
+                AudioAutomationTargetKind.VoicePan => value is >= -1 and <= 1,
+                AudioAutomationTargetKind.VoiceTransposition => value is >= -24 and <= 24,
+                AudioAutomationTargetKind.VoiceEffectParameter or AudioAutomationTargetKind.BusEffectParameter => true,
+                _ => value >= 0,
+            },
+            "automation points",
+            "automation value is outside the target range"
+        );
 }

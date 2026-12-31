@@ -11,9 +11,8 @@ public readonly record struct AmbisonicOrder
 
     public AmbisonicOrder(byte value)
     {
-        if (value is < 1 or > 5)
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Ambisonic order must be between 1 and 5.");
         Value = value;
+        Validate();
     }
 
     public ushort ChannelCount
@@ -29,7 +28,7 @@ public readonly record struct AmbisonicOrder
     public void Validate()
     {
         if (Value is < 1 or > 5)
-            throw new ArgumentOutOfRangeException(nameof(Value), Value, "Ambisonic order must be between 1 and 5.");
+            throw AudioException.InvalidEvent($"order: {Value} must be between 1 and 5");
     }
 
     /// <summary>Encodes mono at a direction in the Ambisonics axes: X forward, Y left, Z up.</summary>

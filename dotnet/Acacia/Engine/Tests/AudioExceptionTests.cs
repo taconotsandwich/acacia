@@ -35,6 +35,17 @@ public sealed class AudioExceptionTests
         (AudioError.InputPermission, StatusCode.InvalidArgument, "microphone permission is denied"),
     ];
 
+    /// <summary>
+    /// Asserts that <paramref name="testCode"/> is refused as its Rust twin refuses it: an
+    /// <see cref="AudioException"/> carrying <paramref name="error"/>.
+    /// </summary>
+    internal static AudioException Refused(AudioError error, Action testCode)
+    {
+        AudioException thrown = Assert.Throws<AudioException>(testCode);
+        Assert.Equal(error, thrown.Error);
+        return thrown;
+    }
+
     [Fact]
     public void AnEngineAudioErrorIsAnAudioExceptionOfItsVariantAndAnyOtherFailureIsNot()
     {

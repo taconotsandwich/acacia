@@ -34,7 +34,7 @@ public readonly record struct AudioModulationTarget
     /// </summary>
     public static AudioModulationTarget Transposition(float amount = 1)
     {
-        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
+        AudioGuards.RequireParameter(float.IsFinite(amount), "transposition modulator", "amount must be finite");
         return new(5, amount: amount);
     }
 
@@ -46,17 +46,18 @@ public readonly record struct AudioModulationTarget
     /// </summary>
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectKind effect, int parameter, float amount)
     {
-        AudioModulator.ValidateSlot(slot);
         if (!EnumGuards.IsDefined(effect))
             throw new ArgumentOutOfRangeException(nameof(effect));
-        if (
-            parameter < 0
-            || parameter > ushort.MaxValue
-            || (effect == AudioEffectKind.Limiter && parameter == 1)
-            || (effect == AudioEffectKind.Custom && parameter >= 64)
-        )
-            throw new ArgumentOutOfRangeException(nameof(parameter));
-        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
+        AudioGuards.RequireParameter(
+            slot is >= 0 and < 8
+                && parameter is >= 0 and <= ushort.MaxValue
+                && !(effect == AudioEffectKind.Limiter && parameter == 1)
+                && !(effect == AudioEffectKind.Custom && parameter >= 64)
+                && float.IsFinite(amount),
+            "effect modulator",
+            "requires slot 0..8, finite amount and a valid parameter index; "
+                + "latency-changing lookahead is not modulatable"
+        );
         return new(3, slot: slot, effect: effect, parameter: parameter, amount: amount);
     }
 

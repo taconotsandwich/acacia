@@ -49,17 +49,20 @@ public class AudioGranularTests
                 },
                 options with
                 {
-                    Envelope = (AudioGrainEnvelope)4,
-                },
-                options with
-                {
                     Probability = -1,
                 },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => voice.Granular = invalid);
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SeekGranular(double.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SeekGranular(0, -1));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.Granular = invalid);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            voice.Granular = options with { Envelope = (AudioGrainEnvelope)4 }
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.SeekGranular(double.NaN));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.SeekGranular(0, -1));
+        var sound = new AudioClipAsset(AssetId.FromStableName("audio:test"), 1);
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            Audio.Audio.PlayGranular(sound, options: new AudioPlayOptions { Looping = true })
+        );
     }
 
     [Fact]

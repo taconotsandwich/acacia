@@ -53,19 +53,19 @@ public sealed class AudioCommandCaptureTests
         saved[0] = 0;
         Assert.Equal(log.ToJson(), restored.ToJson());
         memory.SetLimit(0, AudioMemoryCategory.Recording);
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => AudioCommandReplay.Create(restored, memory));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Recording);
         memory.SetLimit(0, AudioMemoryCategory.Streams);
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => AudioCommandReplay.Create(restored, memory));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Streams);
         memory.SetLimit(0, AudioMemoryCategory.Dsp);
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => AudioCommandReplay.Create(restored, memory));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
         memory.SetLimit(0, AudioMemoryCategory.Samples);
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => AudioCommandReplay.Create(restored, memory));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Samples);
         using var replay = AudioCommandReplay.Create(restored, memory);
@@ -78,7 +78,7 @@ public sealed class AudioCommandCaptureTests
         Assert.Equal(0ul, replay.PositionFrames);
         Assert.False(replay.IsFinished);
         float[] invalid = [7, 7, 7];
-        Assert.Throws<InvalidOperationException>(() => replay.Render(invalid));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => replay.Render(invalid));
         Assert.Equal(new float[] { 7, 7, 7 }, invalid);
         Assert.Equal(0ul, replay.PositionFrames);
         var samples = await Task.Run(() =>
@@ -130,10 +130,10 @@ public sealed class AudioCommandCaptureTests
         incomplete["status"]!["recording"] = true;
         var active = AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString()));
         Assert.True(active.Status.Recording);
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(active, memory));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioCommandReplay.Create(active, memory));
         incomplete["status"]!["recording"] = false;
         incomplete["status"]!["missed_commands"] = 1;
-        Assert.Throws<InvalidOperationException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioCommandReplay.Create(
                 AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString())),
                 memory
@@ -141,7 +141,7 @@ public sealed class AudioCommandCaptureTests
         );
         incomplete["status"]!["missed_commands"] = 0;
         incomplete["checkpoint"] = null;
-        Assert.Throws<InvalidOperationException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioCommandReplay.Create(
                 AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString())),
                 memory

@@ -8,7 +8,10 @@ public readonly record struct AudioBankLoadOptions(AudioCodec Codec, AudioClipLo
     {
         EnumGuards.ThrowIfUndefined(Codec, nameof(Codec));
         EnumGuards.ThrowIfUndefined(LoadType, nameof(LoadType));
-        if (LoadType == AudioClipLoadType.Buffer)
-            ArgumentOutOfRangeException.ThrowIfZero(MaxFrames);
+        AudioGuards.RequireParameter(
+            LoadType != AudioClipLoadType.Buffer || MaxFrames != 0,
+            "audio bank",
+            "buffered bank loads require a positive frame bound"
+        );
     }
 }

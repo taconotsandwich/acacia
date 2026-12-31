@@ -9,7 +9,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
     private readonly List<IntPtr> _allocations = new();
     internal IntPtr Pointer { get; private set; }
 
-    internal AudioPresetScope(AudioPreset? preset)
+    internal AudioPresetScope(AudioPreset? preset, bool bus = false)
     {
         if (preset is null)
             return;
@@ -18,28 +18,22 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             ArgumentNullException.ThrowIfNull(preset.Effects);
             ArgumentNullException.ThrowIfNull(preset.Sends);
             ArgumentNullException.ThrowIfNull(preset.Modulators);
-            if (preset.Effects.Count > 8 || preset.Sends.Count > 8 || preset.Modulators.Count > 8)
-                throw new ArgumentException(
-                    "An audio preset supports at most eight effects, eight sends and eight modulators.",
-                    nameof(preset)
-                );
+            RequireCounts(preset.Effects.Count, preset.Sends.Count, preset.Modulators.Count);
             AudioEffectPreset[] effects = preset.Effects.ToArray();
             AudioVoiceSend[] sends = preset.Sends.ToArray();
             AudioModulator?[] modulators = preset.Modulators.ToArray();
-            if (effects.Length > 8 || sends.Length > 8 || modulators.Length > 8)
-                throw new ArgumentException(
-                    "A voice preset supports at most eight effects, eight sends and eight modulators.",
-                    nameof(preset)
-                );
+            RequireCounts(effects.Length, sends.Length, modulators.Length);
 
-            FfiAudioEffectPreset* effectBuffer = Allocate<FfiAudioEffectPreset>(effects.Length);
-            for (int slot = 0; slot < effects.Length; slot++)
-                effectBuffer[slot] = ConvertEffect(effects[slot]);
+            FfiAudioModulator* modulatorBuffer = Allocate<FfiAudioModulator>(modulators.Length);
+            for (int slot = 0; slot < modulators.Length; slot++)
+            {
+                modulatorBuffer[slot] = modulators[slot]?.ToNative() ?? default;
+            }
 
             FfiAudioVoiceSend* sendBuffer = Allocate<FfiAudioVoiceSend>(sends.Length);
             for (int slot = 0; slot < sends.Length; slot++)
             {
-                AudioGuards.RequireNonNegative(sends[slot].Level, nameof(preset));
+                RequireSendLevel(sends[slot].Level, bus);
                 sendBuffer[slot] = new FfiAudioVoiceSend
                 {
                     Bus = sends[slot].Bus.Value,
@@ -47,12 +41,11 @@ internal sealed unsafe class AudioPresetScope : IDisposable
                     PreFader = sends[slot].PreFader ? (byte)1 : (byte)0,
                 };
             }
+
+            FfiAudioEffectPreset* effectBuffer = Allocate<FfiAudioEffectPreset>(effects.Length);
+            for (int slot = 0; slot < effects.Length; slot++)
+                effectBuffer[slot] = ConvertEffect(effects[slot]);
             FfiAudioPreset* value = Allocate<FfiAudioPreset>(1);
-            FfiAudioModulator* modulatorBuffer = Allocate<FfiAudioModulator>(modulators.Length);
-            for (int slot = 0; slot < modulators.Length; slot++)
-            {
-                modulatorBuffer[slot] = modulators[slot]?.ToNative() ?? default;
-            }
             *value = new FfiAudioPreset
             {
                 Effects = (IntPtr)effectBuffer,
@@ -77,8 +70,11 @@ internal sealed unsafe class AudioPresetScope : IDisposable
         AudioEffectParameter[] parameters = effect.Parameters?.ToArray() ?? Array.Empty<AudioEffectParameter>();
         effect = effect with { Parameters = parameters };
         effect.Validate();
-        if (parameters.Length > 64)
-            throw new ArgumentException("A preset effect supports at most 64 parameter edits.", nameof(effect));
+        AudioGuards.RequireParameter(
+            parameters.Length <= 64,
+            "effect preset",
+            "at most 64 parameter edits are supported"
+        );
         FfiAudioEffectParameter* parameterBuffer = Allocate<FfiAudioEffectParameter>(parameters.Length);
         for (int index = 0; index < parameters.Length; index++)
         {
@@ -137,6 +133,22 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             default:
                 throw new ArgumentException("Unknown audio effect parameter value type.", nameof(value));
         }
+    }
+
+    private static void RequireCounts(int effects, int sends, int modulators) =>
+        AudioGuards.RequireParameter(
+            effects <= 8 && sends <= 8 && modulators <= 8,
+            "audio preset",
+            "at most eight effects, eight sends and eight modulators are supported"
+        );
+
+    private static void RequireSendLevel(float level, bool bus)
+    {
+        bool valid = float.IsFinite(level) && level >= 0;
+        if (bus)
+            AudioGuards.RequireParameter(valid, "bus preset", "invalid send, routing cycle or capacity exhausted");
+        else
+            AudioGuards.RequireParameter(valid, "send level", "must be finite and non-negative");
     }
 
     private T* Allocate<T>(int count)

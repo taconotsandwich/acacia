@@ -8,13 +8,10 @@ public readonly record struct MidiFileOptions
     public uint MaxEvents { get; init; } = 1_048_576;
     public ushort MaxTracks { get; init; } = 1024;
 
-    internal void Validate()
-    {
-        if (MaxBytes is < 14 or > 67_108_864)
-            throw new ArgumentOutOfRangeException(nameof(MaxBytes));
-        if (MaxEvents is 0 or > 1_048_576)
-            throw new ArgumentOutOfRangeException(nameof(MaxEvents));
-        if (MaxTracks == 0)
-            throw new ArgumentOutOfRangeException(nameof(MaxTracks));
-    }
+    internal void Validate() =>
+        AudioGuards.RequireParameter(
+            MaxBytes is >= 14 and <= 67_108_864 && MaxEvents is >= 1 and <= 1_048_576 && MaxTracks != 0,
+            "MIDI file",
+            "limits require 14..=67108864 bytes, 1..=1048576 events and at least one track"
+        );
 }

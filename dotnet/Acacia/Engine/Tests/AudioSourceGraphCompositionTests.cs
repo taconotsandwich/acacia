@@ -52,20 +52,20 @@ public class AudioSourceGraphCompositionTests
             .Node(1, AudioSourceGraphNode.Oscillator())
             .Output("audio", new(1, "audio"));
         byte[] original = parent.ToRuntimeBytes();
-        Assert.Throws<InvalidOperationException>(() => parent.Compose("bad", Gain()));
+        AudioExceptionTests.Refused(AudioError.InvalidGraph, () => parent.Compose("bad", Gain()));
         Assert.Equal(original, parent.ToRuntimeBytes());
         var child = Gain();
         original = child.ToRuntimeBytes();
         var copy = child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new(0.25f) });
         Assert.NotEqual(original, copy.ToRuntimeBytes());
         Assert.Equal(original, child.ToRuntimeBytes());
-        Assert.Throws<InvalidOperationException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
             child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new(true) })
         );
         Assert.Throws<InvalidOperationException>(() =>
             child.WithPreset(new Dictionary<string, AudioGraphValue> { ["gain"] = new(float.NaN) })
         );
-        Assert.Throws<InvalidOperationException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
             child.WithPreset(new Dictionary<string, AudioGraphValue> { ["missing"] = new(1f) })
         );
     }

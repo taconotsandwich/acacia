@@ -26,6 +26,10 @@ internal sealed class AudioSourceGraphNode
     public static AudioSourceGraphNode Oscillator(AudioOscillatorOptions? options = null)
     {
         var o = options ?? new AudioOscillatorOptions();
+        AudioGuards.RequireGraph(
+            double.IsFinite(o.Frequency) && o.Frequency > 0,
+            "frequency must be finite and positive"
+        );
         _ = o.ToNative();
         return new(
             Table(
@@ -95,7 +99,7 @@ internal sealed class AudioSourceGraphNode
     public static AudioSourceGraphNode Granular(string clip, AudioGranularOptions? options = null, bool autoplay = true)
     {
         var o = options ?? new AudioGranularOptions();
-        _ = o.ToNative();
+        InGraph(() => o.ToNative());
         return new(
             Table(
                 ("type", "granular"),
@@ -128,9 +132,8 @@ internal sealed class AudioSourceGraphNode
 
     public static AudioSourceGraphNode Effect(AudioEffectPreset preset, ushort channels)
     {
-        preset.Validate();
-        if (preset.Sidechain.HasValue)
-            throw new ArgumentException("Bus detector input requires a voice or bus effect chain.", nameof(preset));
+        AudioGuards.RequireGraph(!preset.Sidechain.HasValue, "bus detector input requires a voice or bus effect chain");
+        InGraph(() => preset.Validate());
         var effect =
             preset.Kind == AudioEffectKind.Custom
                 ? Table(("processor", preset.Processor!))
@@ -151,6 +154,22 @@ internal sealed class AudioSourceGraphNode
                 ("effect", Table(("effect", effect), ("parameters", parameters), ("bypass", preset.Bypass)))
             )
         );
+    }
+
+    /// <summary>
+    /// Runs a check Rust makes on a node's settings while it validates the graph: Rust refuses the graph, in the
+    /// words of the settings' refusal.
+    /// </summary>
+    private static void InGraph(Action check)
+    {
+        try
+        {
+            check();
+        }
+        catch (AudioException refusal)
+        {
+            throw AudioException.InvalidGraph(refusal.Message);
+        }
     }
 
     private static object PresetValue(AudioEffectParameterValue value) =>

@@ -65,8 +65,11 @@ internal sealed class AudioInspection
 
     public static AudioInspection FromJson(ReadOnlySpan<byte> json)
     {
-        if (json.Length == 0 || json.Length > MaxBytes)
-            throw new ArgumentOutOfRangeException(nameof(json));
+        AudioGuards.RequireParameter(
+            json.Length is > 0 and <= MaxBytes,
+            "inspection",
+            "invalid inspection JSON or snapshot exceeds 16 MiB"
+        );
         return new(json.ToArray());
     }
 

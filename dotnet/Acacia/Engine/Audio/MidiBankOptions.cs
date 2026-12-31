@@ -10,19 +10,16 @@ public readonly record struct MidiBankOptions
     public uint MaxInstruments { get; init; } = 4096;
     public uint MaxRegions { get; init; } = 65_536;
 
-    public void Validate()
-    {
-        if (MaxFileBytes is < 12 or > 536_870_912)
-            throw new ArgumentOutOfRangeException(nameof(MaxFileBytes));
-        if (MaxDecodedBytes is < 4 or > 536_870_912)
-            throw new ArgumentOutOfRangeException(nameof(MaxDecodedBytes));
-        if (MaxSamples is 0 or > 65_536)
-            throw new ArgumentOutOfRangeException(nameof(MaxSamples));
-        if (MaxInstruments is 0 or > 16_384)
-            throw new ArgumentOutOfRangeException(nameof(MaxInstruments));
-        if (MaxRegions is 0 or > 262_144)
-            throw new ArgumentOutOfRangeException(nameof(MaxRegions));
-    }
+    public void Validate() =>
+        AudioGuards.RequireParameter(
+            MaxFileBytes is >= 12 and <= 536_870_912
+                && MaxDecodedBytes is >= 4 and <= 536_870_912
+                && MaxSamples is >= 1 and <= 65_536
+                && MaxInstruments is >= 1 and <= 16_384
+                && MaxRegions is >= 1 and <= 262_144,
+            "MIDI sample bank",
+            "sample-bank limits exceed their supported ranges"
+        );
 
     internal FfiMidiBankOptions ToNative()
     {

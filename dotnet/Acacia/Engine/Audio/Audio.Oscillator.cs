@@ -12,8 +12,11 @@ public static partial class Audio
     {
         FfiAudioOscillatorOptions generator = (oscillator ?? new AudioOscillatorOptions()).ToNative();
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
-            throw new ArgumentException("Live oscillators have no clip to seek or loop.", nameof(options));
+        AudioGuards.RequireParameter(
+            !(options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue),
+            "oscillator",
+            "live oscillators have no clip to seek or loop"
+        );
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;
         uint voice;

@@ -65,7 +65,17 @@ public class AudioAnalysisTests
                 },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartOnset(AudioBusId.Master, invalid));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                AudioMixer.StartOnset(AudioBusId.Master, invalid)
+            );
+        Assert.Equal(
+            "invalid audio parameter window_size: must be a power of two in 128..=16384",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () =>
+                    AudioMixer.StartOnset(AudioBusId.Master, options with { WindowSize = 1000 })
+                )
+                .Message
+        );
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartOnset(AudioBusId.Master, options));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopOnset(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetOnset(AudioBusId.Master));
@@ -112,13 +122,18 @@ public class AudioAnalysisTests
                 {
                     HopSize = 65537,
                 },
-                options with
-                {
-                    Mode = (AudioEnvelopeMode)2,
-                },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartEnvelope(AudioBusId.Master, invalid));
+            Assert.Equal(
+                "invalid audio parameter envelope: attack/release must be finite in 0..=60000 ms, hop size in "
+                    + "1..=65536, and sample rate positive",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () => AudioMixer.StartEnvelope(AudioBusId.Master, invalid))
+                    .Message
+            );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartEnvelope(AudioBusId.Master, options with { Mode = (AudioEnvelopeMode)2 })
+        );
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartEnvelope(AudioBusId.Master, options));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopEnvelope(AudioBusId.Master));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.ResetEnvelope(AudioBusId.Master));
@@ -180,13 +195,14 @@ public class AudioAnalysisTests
                 {
                     HopSize = 65537,
                 },
-                options with
-                {
-                    Window = (AudioSpectrumWindow)6,
-                },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartConstantQ(AudioBusId.Master, invalid));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                AudioMixer.StartConstantQ(AudioBusId.Master, invalid)
+            );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartConstantQ(AudioBusId.Master, options with { Window = (AudioSpectrumWindow)6 })
+        );
         Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadConstantQ(AudioBusId.Master, null!));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StartConstantQ(AudioBusId.Master, options));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.StopConstantQ(AudioBusId.Master));
@@ -243,25 +259,38 @@ public class AudioAnalysisTests
     public void StartSpectrum_BadOptions_ThrowBeforeNativeCall()
     {
         foreach (int windowSize in new[] { 0, -2048, 64, 1000, 32_768 })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { WindowSize = windowSize })
             );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = -1 })
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = 2049 })
+        Assert.Equal(
+            "invalid audio parameter hop_size: must be at most the window size",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () =>
+                    AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { HopSize = 2049 })
+                )
+                .Message
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { Window = (AudioSpectrumWindow)6 })
         );
         foreach (float minHz in new[] { -1f, float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = minHz })
             );
         foreach (float maxHz in new[] { 99f, float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                AudioMixer.StartSpectrum(AudioBusId.Master, new AudioSpectrumOptions { MinHz = 100f, MaxHz = maxHz })
+            Assert.Equal(
+                "invalid audio parameter frequency_range: must be finite and within 0..=Nyquist, with min <= max",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () =>
+                        AudioMixer.StartSpectrum(
+                            AudioBusId.Master,
+                            new AudioSpectrumOptions { MinHz = 100f, MaxHz = maxHz }
+                        )
+                    )
+                    .Message
             );
         Assert.Throws<ArgumentNullException>(() => AudioMixer.ReadSpectrum(AudioBusId.Master, null!));
     }

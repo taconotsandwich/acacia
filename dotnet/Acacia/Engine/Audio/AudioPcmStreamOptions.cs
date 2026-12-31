@@ -19,26 +19,23 @@ public readonly record struct AudioPcmStreamOptions
 
     internal FfiAudioPcmStreamOptions ToNative()
     {
-        if (SampleRate == 0)
-            throw new ArgumentOutOfRangeException(nameof(SampleRate));
-        if (Channels is 0 or > 64)
-            throw new ArgumentOutOfRangeException(nameof(Channels));
         if (Ambisonic is { } soundfield)
         {
             _ = soundfield.ToNative();
-            if (Channels != 4)
-                throw new ArgumentException("Ambisonic PCM requires four channels.", nameof(Channels));
+            AudioGuards.RequireParameter(Channels == 4, "ambisonic stream", "requires four source channels");
         }
-        if (LatencyMs == 0)
-            throw new ArgumentOutOfRangeException(nameof(LatencyMs));
         ulong frames = ((ulong)SampleRate * LatencyMs + 999) / 1000;
-        if (frames > 1_048_576ul / Channels)
-            throw new ArgumentOutOfRangeException(
-                nameof(LatencyMs),
-                "PCM ring may hold at most 1048576 interleaved samples."
-            );
-        AudioGuards.RequireNonNegative(Volume, nameof(Volume));
-        AudioGuards.RequireFade(FadeIn, nameof(FadeIn));
+        AudioGuards.RequireParameter(
+            SampleRate != 0 && Channels is >= 1 and <= 64 && LatencyMs != 0 && frames * Channels <= 1_048_576,
+            "format",
+            "nonzero rate/latency, 1..=64 channels, and at most 1048576 buffered samples required"
+        );
+        AudioGuards.RequireParameter(
+            float.IsFinite(Volume) && Volume >= 0f,
+            "volume",
+            "must be finite and non-negative"
+        );
+        _ = AudioGuards.FadeMilliseconds(FadeIn, nameof(FadeIn));
         return new FfiAudioPcmStreamOptions
         {
             SampleRate = SampleRate,

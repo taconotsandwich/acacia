@@ -47,9 +47,6 @@ public static partial class Audio
         }
     }
 
-    internal static void RequireListenerIndex(int index)
-    {
-        if (index < 0 || index >= MaxListeners)
-            throw new ArgumentOutOfRangeException(nameof(index));
-    }
+    internal static void RequireListenerIndex(int index) =>
+        AudioGuards.RequireParameter(index is >= 0 and < MaxListeners, "listener", "listener index must be in 0..8");
 }

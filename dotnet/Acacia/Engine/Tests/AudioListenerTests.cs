@@ -37,11 +37,23 @@ public sealed class AudioListenerTests
             default(AudioVoice).SetGeometryOcclusion(default(AudioGeometryOcclusion))
         );
         foreach (float interval in new[] { -1, 61, float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                default(AudioVoice).SetGeometryOcclusion(value with { QueryIntervalSeconds = interval })
+        {
+            var options = value with { QueryIntervalSeconds = interval };
+            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                default(AudioVoice).SetGeometryOcclusion(options)
             );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            default(AudioVoice).SetGeometryOcclusion(value with { Blocked = new AudioOcclusion { Obstruction = 2 } })
+            Assert.Equal(
+                "invalid audio parameter geometry occlusion: query interval must be finite and in 0..=60 seconds",
+                refused.Message
+            );
+        }
+        var blocked = value with { Blocked = new AudioOcclusion { Obstruction = 2 } };
+        AudioException occlusion = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            default(AudioVoice).SetGeometryOcclusion(blocked)
+        );
+        Assert.Equal(
+            "invalid audio parameter occlusion: occlusion and obstruction must be finite and in 0..=1",
+            occlusion.Message
         );
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetGeometryOcclusion(value));
         Assert.Throws<InvalidOperationException>(() => default(AudioVoice).GeometryOcclusion);
@@ -54,15 +66,15 @@ public sealed class AudioListenerTests
         var voice = default(AudioVoice);
         foreach (int index in new[] { -1, 8, int.MaxValue })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetListenerOcclusion(index));
-            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(index, null));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.GetListenerOcclusion(index));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => voice.SetListenerOcclusion(index, null));
         }
         foreach (float value in new[] { -1, 2, float.NaN, float.PositiveInfinity })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 voice.SetListenerOcclusion(0, new AudioOcclusion { Occlusion = value })
             );
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 voice.SetListenerOcclusion(7, new AudioOcclusion { Obstruction = value })
             );
         }
@@ -152,11 +164,20 @@ public sealed class AudioListenerTests
                 new AudioListener { Weight = float.NaN },
             }
         )
-            Assert.ThrowsAny<ArgumentException>(() => Audio.Audio.SetListener(0, value));
+        {
+            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                Audio.Audio.SetListener(0, value)
+            );
+            Assert.Equal(
+                "invalid audio parameter listener: pose must be finite with nonparallel orientation axes; "
+                    + "volume and weight must be finite and nonnegative",
+                refused.Message
+            );
+        }
         foreach (int index in new[] { -1, 8, int.MaxValue })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SetListener(index, null));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.GetListener(index));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SetListener(index, null));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.GetListener(index));
         }
     }
 

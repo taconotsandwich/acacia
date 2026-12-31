@@ -77,8 +77,11 @@ public sealed unsafe class AudioPcmStream : IDisposable
     /// </summary>
     public bool TryResizeBuffer(uint capacityFrames)
     {
-        if (capacityFrames == 0 || capacityFrames > 1_048_576u / Format.Channels)
-            throw new ArgumentOutOfRangeException(nameof(capacityFrames));
+        AudioGuards.RequireParameter(
+            capacityFrames != 0 && capacityFrames <= 1_048_576u / Format.Channels,
+            "capacity_frames",
+            "requires 1..=1048576 buffered samples"
+        );
         byte resized;
         AudioInterop.Check(
             NativeMethods.acacia_audio_pcm_stream_try_resize_buffer(

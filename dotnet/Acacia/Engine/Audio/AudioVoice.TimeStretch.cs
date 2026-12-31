@@ -42,8 +42,11 @@ public readonly partial struct AudioVoice
         get => TimeStretch.Tempo;
         set
         {
-            if (!float.IsFinite(value) || value < 0.25f || value > 4)
-                throw new ArgumentOutOfRangeException(nameof(value));
+            AudioGuards.RequireParameter(
+                float.IsFinite(value) && value is >= 0.25f and <= 4f,
+                "tempo",
+                "must be finite and in 0.25..=4.0"
+            );
             ThrowIfInvalid();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_voice_set_tempo(Id.NativeValue, value),
@@ -57,8 +60,11 @@ public readonly partial struct AudioVoice
         get => TimeStretch.TransposeSemitones;
         set
         {
-            if (!float.IsFinite(value) || value < -24 || value > 24)
-                throw new ArgumentOutOfRangeException(nameof(value));
+            AudioGuards.RequireParameter(
+                float.IsFinite(value) && value is >= -24f and <= 24f,
+                "transposition",
+                "must be finite and in -24..=24 semitones"
+            );
             ThrowIfInvalid();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_voice_set_transpose_semitones(Id.NativeValue, value),

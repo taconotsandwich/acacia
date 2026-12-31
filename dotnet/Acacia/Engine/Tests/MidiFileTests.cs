@@ -12,14 +12,14 @@ public class MidiFileTests
         using var memory = AudioMemory.Create();
         byte[] bytes = Bytes(0, 96, [0, 0x90, 60, 100, 96, 0xff, 0x2f, 0]);
         memory.SetLimit(0);
-        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => MidiFile.Parse(memory, bytes));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue);
         using var file = await Task.Run(() => MidiFile.Parse(memory, bytes), TestContext.Current.CancellationToken);
         ulong fileBytes = memory.Usage().ReservedBytes;
         Assert.True(fileBytes > 0);
         memory.SetLimit(fileBytes);
-        Assert.Throws<InvalidOperationException>(() => file.CreateTimeline(0, 48_000));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => file.CreateTimeline(0, 48_000));
         Assert.Equal(fileBytes, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue);
         using var timeline = file.CreateTimeline(0, 48_000);
@@ -193,23 +193,25 @@ public class MidiFileTests
                 new MidiFileOptions { MaxTracks = 0 },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => MidiFile.Parse(memory, bytes, options));
-        Assert.Throws<InvalidOperationException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => MidiFile.Parse(memory, bytes, options));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             MidiFile.Parse(memory, bytes, new MidiFileOptions { MaxEvents = 1 })
         );
-        Assert.Throws<InvalidOperationException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             MidiFile.Parse(memory, bytes, new MidiFileOptions { MaxBytes = 14 })
         );
         for (int length = 0; length < bytes.Length; length++)
         {
             int count = length;
-            Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes.AsSpan(0, count)));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                MidiFile.Parse(memory, bytes.AsSpan(0, count))
+            );
         }
         using var file = MidiFile.Parse(memory, bytes);
         Assert.Throws<InvalidOperationException>(() => file.GetTrack(1));
         Assert.Throws<InvalidOperationException>(() => file.GetEvent(0, 2));
-        Assert.Throws<InvalidOperationException>(() => file.CreateTimeline(1, 48_000));
-        Assert.Throws<InvalidOperationException>(() => file.CreateTimeline(0, 0));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => file.CreateTimeline(1, 48_000));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => file.CreateTimeline(0, 0));
         using var timeline = file.CreateTimeline(0, 48_000);
         Assert.Throws<InvalidOperationException>(() => timeline.GetEvent(2));
         Assert.Throws<InvalidOperationException>(() => timeline.CreatePlayback(0));

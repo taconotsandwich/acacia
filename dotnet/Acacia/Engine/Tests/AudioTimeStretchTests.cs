@@ -15,17 +15,20 @@ public sealed class AudioTimeStretchTests
             {
                 new AudioTimeStretchOptions(0, 0, AudioTimeStretchQuality.Balanced),
                 new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
-                new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255),
             }
         )
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimeStretch = options);
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                Audio.Audio.PlayEvent(null!, new AudioEventPlayOptions { TimeStretch = options })
-            );
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TimeStretch = options);
+            var play = new AudioEventPlayOptions { TimeStretch = options };
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayEvent(null!, play));
         }
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Tempo = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.TransposeSemitones = 25);
+        var quality = new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimeStretch = quality);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.Audio.PlayEvent(null!, new AudioEventPlayOptions { TimeStretch = quality })
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.Tempo = float.NaN);
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TransposeSemitones = 25);
         new AudioEventPlayOptions { TimeStretch = new(0.75f, 7, AudioTimeStretchQuality.HighQuality) }.Validate();
     }
 
@@ -40,13 +43,15 @@ public sealed class AudioTimeStretchTests
             {
                 new AudioTimeStretchOptions(0, 0, AudioTimeStretchQuality.Balanced),
                 new AudioTimeStretchOptions(1, float.NaN, AudioTimeStretchQuality.Balanced),
-                new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255),
             }
         )
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => source2D.TimeStretch = options);
-            Assert.Throws<ArgumentOutOfRangeException>(() => source3D.TimeStretch = options);
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => source2D.TimeStretch = options);
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => source3D.TimeStretch = options);
         }
+        var quality = new AudioTimeStretchOptions(1, 0, (AudioTimeStretchQuality)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.TimeStretch = quality);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.TimeStretch = quality);
     }
 
     [Fact]
@@ -75,12 +80,12 @@ public sealed class AudioTimeStretchTests
     {
         foreach (float tempo in new[] { 0, 0.24f, 4.01f, float.NaN, float.PositiveInfinity })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                FfiAudioPlayOptions.From(
-                    new AudioPlayOptions { TimeStretch = new(tempo, 0, AudioTimeStretchQuality.Balanced) }
-                )
+            var options = new AudioPlayOptions { TimeStretch = new(tempo, 0, AudioTimeStretchQuality.Balanced) };
+            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                FfiAudioPlayOptions.From(options)
             );
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Equal("invalid audio parameter tempo: must be finite and in 0.25..=4.0", refused.Message);
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             {
                 var voice = default(AudioVoice);
                 voice.Tempo = tempo;
@@ -88,12 +93,15 @@ public sealed class AudioTimeStretchTests
         }
         foreach (float transpose in new[] { -24.1f, 24.1f, float.NaN, float.NegativeInfinity })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                FfiAudioPlayOptions.From(
-                    new AudioPlayOptions { TimeStretch = new(1, transpose, AudioTimeStretchQuality.Balanced) }
-                )
+            var options = new AudioPlayOptions { TimeStretch = new(1, transpose, AudioTimeStretchQuality.Balanced) };
+            AudioException refused = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                FfiAudioPlayOptions.From(options)
             );
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Equal(
+                "invalid audio parameter transposition: must be finite and in -24..=24 semitones",
+                refused.Message
+            );
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             {
                 var voice = default(AudioVoice);
                 voice.TransposeSemitones = transpose;

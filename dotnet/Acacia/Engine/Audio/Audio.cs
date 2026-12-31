@@ -68,11 +68,11 @@ public static partial class Audio
         EnsureUsableAsset(clip);
         order.Validate();
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.MixMatrix is not null || options.Ambisonic is not null || options.Spatializer is not null)
-            throw new ArgumentException(
-                "Soundfield playback owns channel decoding and cannot use a point spatializer or a custom mix matrix.",
-                nameof(options)
-            );
+        AudioGuards.RequireParameter(
+            options.MixMatrix is null && options.Ambisonic is null && options.Spatializer is null,
+            "ambisonic soundfield",
+            "soundfield playback owns channel decoding and cannot use a point spatializer or a custom mix matrix"
+        );
 
         unsafe
         {
@@ -107,14 +107,15 @@ public static partial class Audio
     public static void RotateSoundfield(AudioVoice voice, AmbisonicOrder order, Quaternion rotation)
     {
         order.Validate();
-        if (
-            !float.IsFinite(rotation.X)
-            || !float.IsFinite(rotation.Y)
-            || !float.IsFinite(rotation.Z)
-            || !float.IsFinite(rotation.W)
-            || rotation == new Quaternion()
-        )
-            throw new ArgumentOutOfRangeException(nameof(rotation), "Rotation must be finite and nonzero.");
+        AudioGuards.RequireParameter(
+            float.IsFinite(rotation.X)
+                && float.IsFinite(rotation.Y)
+                && float.IsFinite(rotation.Z)
+                && float.IsFinite(rotation.W)
+                && rotation != new Quaternion(),
+            "ambisonic soundfield",
+            "soundfield rotation must be finite and nonzero"
+        );
 
         StatusCode status = NativeMethods.acacia_audio_rotate_soundfield(
             voice.Id.NativeValue,
@@ -133,11 +134,11 @@ public static partial class Audio
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
-        if (options.Playback.Placement.HasValue)
-            throw new ArgumentException(
-                "Spawned audio source owns voice placement; use AudioSpawnOptions.Placement instead.",
-                nameof(options)
-            );
+        AudioGuards.RequireParameter(
+            !options.Playback.Placement.HasValue,
+            "placement",
+            "spawned audio source owns voice placement"
+        );
 
         if (options.Placement is { } placement)
         {
@@ -161,7 +162,7 @@ public static partial class Audio
                     return source;
                 }
                 default:
-                    throw new ArgumentException("Spawn3D requires a 3D placement.", nameof(options));
+                    throw AudioException.InvalidParameter("placement", "spawn_3d requires a 3D placement");
             }
         }
 
@@ -176,11 +177,11 @@ public static partial class Audio
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
         AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
-        if (options.Playback.Placement.HasValue)
-            throw new ArgumentException(
-                "Spawned audio source owns voice placement; use AudioSpawnOptions.Placement instead.",
-                nameof(options)
-            );
+        AudioGuards.RequireParameter(
+            !options.Playback.Placement.HasValue,
+            "placement",
+            "spawned audio source owns voice placement"
+        );
 
         if (options.Placement is { } placement)
         {
@@ -204,7 +205,7 @@ public static partial class Audio
                     return source;
                 }
                 default:
-                    throw new ArgumentException("Spawn2D requires a 2D placement.", nameof(options));
+                    throw AudioException.InvalidParameter("placement", "spawn_2d requires a 2D placement");
             }
         }
 
@@ -215,8 +216,12 @@ public static partial class Audio
 
     public static unsafe void SetDefaultSpatializer(AudioSpatializer? spatializer)
     {
-        if (spatializer is { } selection && string.IsNullOrWhiteSpace(selection.Name))
-            throw new ArgumentException("Spatializer must name a registered renderer.", nameof(spatializer));
+        if (spatializer is { } selection)
+            AudioGuards.RequireParameter(
+                !string.IsNullOrWhiteSpace(selection.Name),
+                "spatializer",
+                "must name a registered spatializer with its build feature enabled"
+            );
         byte[]? bytes = spatializer is { } renderer ? System.Text.Encoding.UTF8.GetBytes(renderer.Name) : null;
         fixed (byte* name = bytes)
             AudioInterop.Check(
@@ -248,7 +253,11 @@ public static partial class Audio
         }
         set
         {
-            AudioGuards.RequireMasterVolume(value, nameof(value));
+            AudioGuards.RequireParameter(
+                float.IsFinite(value) && value is >= 0f and <= 1f,
+                "master volume",
+                "must be finite and in the range 0..=1"
+            );
             StatusCode status = NativeMethods.acacia_audio_set_master_volume(value);
             if (status != StatusCode.Ok)
                 throw AudioException.Failure("Audio master volume change failed", status);
@@ -266,7 +275,7 @@ public static partial class Audio
         }
         set
         {
-            AudioGuards.RequirePositive(value, nameof(value));
+            AudioGuards.RequirePositiveParameter(value, "speed of sound");
             StatusCode status = NativeMethods.acacia_audio_set_speed_of_sound(value);
             if (status != StatusCode.Ok)
                 throw AudioException.Failure("Audio speed-of-sound change failed", status);

@@ -8,10 +8,10 @@ public readonly record struct AudioRecordingOptions
 
     internal void Validate()
     {
-        if (MaxFrames is 0 or > 67_108_864)
-            throw new ArgumentOutOfRangeException(
-                nameof(MaxFrames),
-                "Recording must fit a positive 256 MiB PCM buffer at the source channel count."
-            );
+        AudioGuards.RequireParameter(
+            MaxFrames is >= 1 and <= 67_108_864,
+            "max_frames",
+            "must be positive and fit a 256 MiB PCM buffer"
+        );
     }
 }

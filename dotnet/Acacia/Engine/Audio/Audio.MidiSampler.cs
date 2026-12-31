@@ -11,11 +11,17 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(bank);
         var native = (sampler ?? new MidiSamplerOptions()).ToNative();
-        if (timeline is null && native.Looping != 0)
-            throw new ArgumentException("Looping requires a MIDI file timeline.", nameof(sampler));
+        AudioGuards.RequireParameter(
+            timeline is not null || native.Looping == 0,
+            "MIDI sampler",
+            "looping requires a MIDI file with positive duration"
+        );
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
-            throw new ArgumentException("Use MIDI looping and seek controls.", nameof(options));
+        AudioGuards.RequireParameter(
+            !(options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue),
+            "MIDI sampler",
+            "use MIDI timeline controls for seek and looping"
+        );
         lock (bank.Handle.Gate)
         {
             if (timeline is not null)

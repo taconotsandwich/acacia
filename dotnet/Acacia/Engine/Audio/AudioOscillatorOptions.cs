@@ -15,8 +15,11 @@ public readonly record struct AudioOscillatorOptions
     {
         if (!EnumGuards.IsDefined(Waveform))
             throw new ArgumentOutOfRangeException(nameof(Waveform));
-        if (!double.IsFinite(Frequency) || Frequency <= 0)
-            throw new ArgumentOutOfRangeException(nameof(Frequency));
+        AudioGuards.RequireParameter(
+            double.IsFinite(Frequency) && Frequency > 0,
+            "frequency",
+            "must be finite, positive, and below the mixer Nyquist frequency"
+        );
         return new FfiAudioOscillatorOptions
         {
             Waveform = (byte)Waveform,

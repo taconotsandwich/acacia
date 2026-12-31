@@ -8,7 +8,11 @@ public readonly partial struct AudioVoice
     public void ReplaceGraph(AudioSourceGraph graph, ulong dspSample = 0, AudioFade fade = default)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        AudioGuards.RequireNonNegative(fade.Seconds, nameof(fade));
+        AudioGuards.RequireParameter(
+            float.IsFinite(fade.Seconds) && fade.Seconds >= 0f,
+            "seconds",
+            "must be finite and non-negative"
+        );
         EnumGuards.ThrowIfUndefined(fade.Shape, nameof(fade));
         StatusCode status = NativeMethods.acacia_audio_graph_replace(
             Id.NativeValue,

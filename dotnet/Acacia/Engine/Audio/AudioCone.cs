@@ -15,15 +15,20 @@ public readonly record struct AudioCone
 
     internal void Validate()
     {
-        RuntimeReferenceGuards.RequireFiniteComponents(Forward, nameof(Forward));
-        AudioGuards.RequirePositive(Forward.LengthSquared(), nameof(Forward));
-        RuntimeReferenceGuards.RequireFinite(InnerAngle, nameof(InnerAngle));
-        RuntimeReferenceGuards.RequireFinite(OuterAngle, nameof(OuterAngle));
-        ArgumentOutOfRangeException.ThrowIfLessThan(InnerAngle, 0f);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(InnerAngle, 360f);
-        ArgumentOutOfRangeException.ThrowIfLessThan(OuterAngle, InnerAngle);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(OuterAngle, 360f);
-        AudioGuards.RequireMasterVolume(OuterGain, nameof(OuterGain));
+        float forwardLength = Forward.LengthSquared();
+        AudioGuards.RequireParameter(
+            float.IsFinite(Forward.X)
+                && float.IsFinite(Forward.Y)
+                && float.IsFinite(Forward.Z)
+                && float.IsFinite(forwardLength)
+                && forwardLength != 0f
+                && InnerAngle is >= 0f and <= 360f
+                && OuterAngle >= InnerAngle
+                && OuterAngle <= 360f
+                && OuterGain is >= 0f and <= 1f,
+            "cone",
+            "requires a finite nonzero forward, 0 <= inner <= outer <= 360 degrees and gain in 0..=1"
+        );
     }
 
     internal FfiAudioCone ToNative()

@@ -13,12 +13,14 @@ public readonly record struct AudioConcurrencySettings
 
     internal FfiAudioConcurrencySettings ToNative()
     {
-        if (MaxCount is 0 or > 4096)
-            throw new ArgumentOutOfRangeException(nameof(MaxCount));
+        AudioGuards.RequireEvent(MaxCount is >= 1 and <= 4096, "concurrency count must be between 1 and 4096");
         if (!EnumGuards.IsDefined(Rule))
             throw new ArgumentOutOfRangeException(nameof(Rule));
-        AudioGuards.RequireNonNegative(RetriggerSeconds, nameof(RetriggerSeconds));
-        AudioGuards.RequireFade(StealFade, nameof(StealFade));
+        AudioGuards.RequireEvent(
+            float.IsFinite(RetriggerSeconds) && RetriggerSeconds >= 0,
+            "concurrency retrigger time must be finite and non-negative"
+        );
+        _ = AudioGuards.FadeMilliseconds(StealFade, nameof(StealFade));
         Ducking.Validate();
         return new FfiAudioConcurrencySettings
         {

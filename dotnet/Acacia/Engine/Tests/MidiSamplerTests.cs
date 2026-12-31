@@ -72,10 +72,16 @@ public class MidiSamplerTests
                 },
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.PlayMidi(bank, sampler: invalid));
-        Assert.Throws<ArgumentException>(() => Audio.Audio.PlayMidi(bank, sampler: options));
-        Assert.Throws<ArgumentException>(() => Audio.Audio.PlayMidi(bank, options: new() { Looping = true }));
-        Assert.Throws<ArgumentException>(() => Audio.Audio.PlayMidi(bank, options: new() { StartTime = 1 }));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                Audio.Audio.PlayMidi(bank, sampler: invalid)
+            );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.PlayMidi(bank, sampler: options));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            Audio.Audio.PlayMidi(bank, options: new() { Looping = true })
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            Audio.Audio.PlayMidi(bank, options: new() { StartTime = 1 })
+        );
         Assert.Throws<ArgumentException>(() =>
             Audio.Audio.PlayMidi(bank, options: new() { Placement = default(AudioPlacement) })
         );

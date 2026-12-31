@@ -35,7 +35,9 @@ public static partial class Audio
 
     public static unsafe AudioConcurrencySettings? GetConcurrency(string name)
     {
-        byte[] bytes = ConcurrencyName(name);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        if (bytes.Length > 256)
+            throw new ArgumentOutOfRangeException(nameof(name));
         FfiAudioConcurrencySettings value;
         fixed (byte* data = bytes)
         {
@@ -48,7 +50,8 @@ public static partial class Audio
 
     public static unsafe void RemoveConcurrency(string name)
     {
-        byte[] bytes = ConcurrencyName(name);
+        // No group is configured under a name Rust refuses to configure.
+        byte[] bytes = ConcurrencyName(name, "unknown concurrency group");
         fixed (byte* data = bytes)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_concurrency_remove((IntPtr)data, bytes.Length),
@@ -56,11 +59,14 @@ public static partial class Audio
             );
     }
 
-    internal static byte[] ConcurrencyName(string name)
+    internal static byte[] ConcurrencyName(string name) =>
+        ConcurrencyName(name, "concurrency names need 1 to 256 UTF-8 bytes");
+
+    private static byte[] ConcurrencyName(string name, string refusal)
     {
-        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        if (bytes.Length > 256)
-            throw new ArgumentOutOfRangeException(nameof(name));
+        ArgumentNullException.ThrowIfNull(name);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        AudioGuards.RequireEvent(!string.IsNullOrWhiteSpace(name) && bytes.Length <= 256, refusal);
         return bytes;
     }
 }

@@ -142,24 +142,36 @@ public class AudioConcurrencyTests
     public void InvalidPlaybackGroupsAreRejectedBeforeNativeCalls()
     {
         foreach (
-            IReadOnlyList<string> groups in new IReadOnlyList<string>[]
+            (IReadOnlyList<string> groups, string message) in new (IReadOnlyList<string>, string)[]
             {
-                new[] { "same", "same" },
-                new[] { " " },
-                new string[] { null! },
-                Enumerable.Range(0, 9).Select(i => i.ToString()).ToArray(),
-                new[] { new string('界', 86) },
+                (new[] { "same", "same" }, "duplicate concurrency group"),
+                (new[] { " " }, "concurrency names need 1 to 256 UTF-8 bytes"),
+                (
+                    Enumerable.Range(0, 9).Select(i => i.ToString()).ToArray(),
+                    "at most eight concurrency groups are supported"
+                ),
+                (new[] { new string('界', 86) }, "concurrency names need 1 to 256 UTF-8 bytes"),
             }
         )
         {
             var options = new AudioConcurrencyOptions { Groups = groups };
-            Assert.ThrowsAny<ArgumentException>(() =>
-                new AudioPlayScope(new AudioPlayOptions { Concurrency = options })
+            Assert.Equal(
+                $"invalid audio event: {message}",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidEvent, () =>
+                        new AudioPlayScope(new AudioPlayOptions { Concurrency = options })
+                    )
+                    .Message
             );
-            Assert.ThrowsAny<ArgumentException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
                 Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options })
             );
         }
+        var unnamed = new AudioConcurrencyOptions { Groups = new string[] { null! } };
+        Assert.ThrowsAny<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions { Concurrency = unnamed }));
+        Assert.ThrowsAny<ArgumentException>(() =>
+            Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = unnamed })
+        );
     }
 
     [Fact]
@@ -197,23 +209,50 @@ public class AudioConcurrencyTests
     public void InvalidSettingsFailBeforeEnteringTheNativeRuntime()
     {
         foreach (
+            (AudioConcurrencySettings value, string message) in new (AudioConcurrencySettings, string)[]
+            {
+                (default, "concurrency count must be between 1 and 4096"),
+                (new() { MaxCount = 4097 }, "concurrency count must be between 1 and 4096"),
+                (new() { RetriggerSeconds = float.NaN }, "concurrency retrigger time must be finite and non-negative"),
+                (new() { RetriggerSeconds = -1 }, "concurrency retrigger time must be finite and non-negative"),
+                (
+                    new() { Ducking = new AudioConcurrencyDucking { VolumeScale = 1.1f } },
+                    "ducking needs gain in 0..1 and finite non-negative fade times"
+                ),
+                (
+                    new() { Ducking = new AudioConcurrencyDucking { AttackSeconds = float.NaN } },
+                    "ducking needs gain in 0..1 and finite non-negative fade times"
+                ),
+                (
+                    new() { Ducking = new AudioConcurrencyDucking { RecoverySeconds = -1 } },
+                    "ducking needs gain in 0..1 and finite non-negative fade times"
+                ),
+            }
+        )
+            Assert.Equal(
+                $"invalid audio event: {message}",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidEvent, () => Audio.Audio.ConfigureConcurrency("dialogue", value))
+                    .Message
+            );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            Audio.Audio.ConfigureConcurrency(
+                "dialogue",
+                new AudioConcurrencySettings { StealFade = new AudioFade { Seconds = -1 } }
+            )
+        );
+        foreach (
             var value in new[]
             {
-                default(AudioConcurrencySettings),
-                new AudioConcurrencySettings { MaxCount = 4097 },
                 new AudioConcurrencySettings { Rule = (AudioConcurrencyRule)255 },
-                new AudioConcurrencySettings { RetriggerSeconds = float.NaN },
-                new AudioConcurrencySettings { RetriggerSeconds = -1 },
-                new AudioConcurrencySettings { StealFade = new AudioFade { Seconds = -1 } },
-                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { VolumeScale = 1.1f } },
                 new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { Mode = (AudioDuckingMode)255 } },
-                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { AttackSeconds = float.NaN } },
-                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { RecoverySeconds = -1 } },
             }
         )
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ConfigureConcurrency("dialogue", value));
-        Assert.Throws<ArgumentException>(() => Audio.Audio.ConfigureConcurrency(" ", new()));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.ConfigureConcurrency(new string('界', 86), new()));
+        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.ConfigureConcurrency(" ", new()));
+        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
+            Audio.Audio.ConfigureConcurrency(new string('界', 86), new())
+        );
     }
 
     [Fact]

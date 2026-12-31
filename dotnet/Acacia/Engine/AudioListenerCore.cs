@@ -16,7 +16,8 @@ internal sealed class AudioListenerCore(Entity entity, AudioListenerVtable vtabl
         }
         set
         {
-            Audio.Audio.RequireListenerIndex(value);
+            if (value < 0 || value >= Audio.Audio.MaxListeners)
+                throw new ArgumentOutOfRangeException(nameof(value));
             AudioInterop.Check(vtable.SetIndex(entity, (byte)value), "Audio listener index change failed");
         }
     }

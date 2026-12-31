@@ -35,15 +35,18 @@ public sealed class AudioBankTests
     [Fact]
     public void BankEntryPointsRejectInvalidNamesHandlesAndLoadOptions()
     {
-        Assert.Throws<ArgumentException>(() => AudioBanks.Create(""));
-        Assert.Throws<ArgumentException>(() => AudioBanks.Create("a\nb"));
-        Assert.Throws<ArgumentException>(() => AudioBanks.Create(new string('x', 257)));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioBanks.Create(""));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioBanks.Create("a\nb"));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioBanks.Create(new string('x', 257)));
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Unload());
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Retain());
         var bank = new AudioBank(123);
         Assert.Equal(123UL, bank.Value);
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 0))
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            bank.LoadClip("", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Streaming, 0))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             bank.LoadClip("tone", "tone.wav", new((AudioCodec)99, AudioClipLoadType.Streaming, 0))
@@ -51,7 +54,20 @@ public sealed class AudioBankTests
         Assert.Throws<ArgumentException>(() =>
             bank.LoadClip("tone", ReadOnlySpan<byte>.Empty, new(AudioCodec.Wav, AudioClipLoadType.Streaming, 0))
         );
-        Assert.Throws<ArgumentException>(() => bank.Asset<AudioClipAsset>("a\0b"));
+        Assert.Equal(
+            "invalid audio parameter audio bank: unknown bank asset",
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.Asset<AudioClipAsset>("a\0b")).Message
+        );
+        Assert.Equal(
+            "invalid audio parameter audio bank: bank asset type does not match",
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.Asset<Asset>("tone")).Message
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.AssetKind(""));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.RemoveAsset(new string('x', 257)));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.AssetReference("a\0b"));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            bank.Insert("a\nb", new AudioLanguageVariantsAsset(AssetId.New(), ulong.MaxValue))
+        );
         Assert.Throws<ArgumentNullException>(() => bank.Insert("tone", null!));
     }
 
