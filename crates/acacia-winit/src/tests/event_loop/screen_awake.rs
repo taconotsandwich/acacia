@@ -185,6 +185,47 @@ fn default_linux_backend_stays_false_and_warns_once() {
     );
 }
 
+/// The execution state of the calling thread, read by setting `state` in its
+/// place: `SetThreadExecutionState` answers with the state it replaces.
+#[cfg(target_os = "windows")]
+fn replace_thread_execution_state(state: u32) -> u32 {
+    // SAFETY: `SetThreadExecutionState` takes a bitmask of Win32 power flags
+    // for the calling thread and has no other precondition.
+    unsafe { windows_sys::Win32::System::Power::SetThreadExecutionState(state) }
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn windows_backend_holds_the_wake_request_until_the_last_window_releases_it() {
+    use windows_sys::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+
+    // The backend asks for the display too, but a session without a display
+    // does not answer with that flag, so the system flag it sets in the same
+    // call is the one read back.
+    const HELD: u32 = ES_CONTINUOUS | ES_SYSTEM_REQUIRED;
+    let secondary = WindowId(1);
+    let mut tracker = ScreenAwakeTracker::default();
+
+    assert!(tracker.set(WindowId::PRIMARY, true));
+    assert!(tracker.set(secondary, true));
+    assert_eq!(replace_thread_execution_state(HELD), HELD);
+
+    tracker.release_window(WindowId::PRIMARY);
+    assert_eq!(replace_thread_execution_state(HELD), HELD);
+
+    tracker.release_window(secondary);
+    assert_eq!(replace_thread_execution_state(ES_CONTINUOUS), ES_CONTINUOUS);
+
+    assert!(tracker.set(WindowId::PRIMARY, true));
+    assert_eq!(replace_thread_execution_state(HELD), HELD);
+    tracker.release_all();
+    assert_eq!(replace_thread_execution_state(ES_CONTINUOUS), ES_CONTINUOUS);
+
+    assert!(tracker.set(secondary, true));
+    drop(tracker);
+    assert_eq!(replace_thread_execution_state(ES_CONTINUOUS), ES_CONTINUOUS);
+}
+
 #[test]
 fn keep_awake_requested_before_native_window_exists_is_applied_on_create() {
     use acacia_app::App;
