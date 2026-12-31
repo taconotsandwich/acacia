@@ -213,3 +213,51 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn terrain_sculpt_tool_uses_shipped_terrain_sculpt_icon() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    manifest(temp.path(), &[]);
+    let mut state = EditorState::default();
+    state.set_project("Tools", temp.path().to_string_lossy(), "Loaded");
+    state.new_world("assets/worlds/main.acacia");
+    let mut session = EditorSession::from_state(state);
+    let declarations = serde_json::from_str(
+        r#"{"tools":[{"id":"acacia.terrain3d.sculpt","displayName":"Sculpt Terrain",
+            "icon":"builtin:terrain-sculpt","order":0,"dimensions":["3d"],"engine":true}]}"#,
+    )
+    .unwrap();
+    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| None);
+    let (mut app, thread, entity) = service_fixture_with(session);
+    run_until_idle(&mut app);
+    let store = app.world.resource::<UIDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let tools = document.element_handle(&app.world, "viewport-declared-tools").unwrap();
+    let item = |local: &str| {
+        document
+            .collection_item_handle(
+                &app.world,
+                tools,
+                &acacia_ui_mount::UISelectionKey::Text("acacia.terrain3d.sculpt".into()),
+                local,
+            )
+            .unwrap()
+    };
+    let icon = item("declared-tool-builtin-icon");
+    let image = item("declared-tool-icon");
+    assert!(!document.is_hidden_at(&app.world, document.resolve(&app.world, icon).unwrap()));
+    assert!(document.is_hidden_at(&app.world, document.resolve(&app.world, image).unwrap()));
+    let button = item("declared-tool");
+    drop(store);
+    component_icons::assert_icon(&app, entity, icon, "terrain-sculpt", 16.0);
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .all(|target| target.container != button)
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
