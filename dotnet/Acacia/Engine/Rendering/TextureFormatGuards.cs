@@ -21,7 +21,7 @@ internal static class TextureFormatGuards
             throw new ArgumentOutOfRangeException(
                 paramName,
                 format,
-                $"TextureFormat.{format} is not supported for RenderTexture."
+                $"TextureFormat.{format} is not supported for RuntimeRenderTexture."
             );
         }
     }

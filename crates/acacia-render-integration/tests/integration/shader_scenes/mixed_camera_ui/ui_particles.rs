@@ -240,7 +240,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         Some(render(rt_b))
     );
 
-    // An HDR RenderTexture is handed over through the same source; paint
+    // An HDR render texture is handed over through the same source; paint
     // cannot show it, so the element draws nothing for it.
     UIDocumentStore::with_instance_mut(&mut app.world, canvas, |world, state| {
         state.set_value(world, fx_handle, "camera", "hdr_cam").unwrap();
@@ -358,7 +358,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     );
     app.world.add_component(main_cam, WorldTransform2D::default());
 
-    // VFX camera sees only layer 1 and draws transparent background + particle to RenderTexture.
+    // VFX camera sees only layer 1 and draws transparent background + particle to a render texture.
     let vfx_cam = app.world.spawn();
     app.world.add_component(vfx_cam, Name::new("particles_cam"));
     app.world.add_component(

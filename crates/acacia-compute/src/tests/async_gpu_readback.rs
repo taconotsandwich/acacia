@@ -1,5 +1,5 @@
 use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, RenderTextureRegistry, TextureReadbackQueue};
-use acacia_rendering_script::{RenderTexture, RenderTextureDescriptor};
+use acacia_rendering_script::{RenderTextureDescriptor, RuntimeRenderTexture};
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::*;
@@ -57,7 +57,7 @@ fn request_texture_reports_a_world_without_a_readback_queue() {
     harness.insert_resource(RenderTextureRegistry::new());
     let node = harness.spawn();
     harness.ctx(node, |ctx| {
-        let texture = RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+        let texture = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
 
         assert_eq!(
             AsyncGpuReadback::request_texture(ctx, &texture).err(),
@@ -74,7 +74,7 @@ fn request_texture_queues_without_a_gpu_device_or_submission() {
     let node = harness.spawn();
 
     let request = harness.ctx(node, |ctx| {
-        let texture = RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+        let texture = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
         let request = AsyncGpuReadback::request_texture(ctx, &texture).unwrap();
         assert_eq!(ctx.resource::<TextureReadbackQueue>().unwrap().len(), 1);
         assert!(!request.done());
@@ -94,7 +94,7 @@ fn declared_access_script_queues_buffer_and_texture_readbacks() {
 
     use acacia_script_rs::script::{Update, script};
 
-    #[script(access(call_write(ComputeBuffer, RenderTexture, AsyncGpuReadback)))]
+    #[script(access(call_write(ComputeBuffer, RuntimeRenderTexture, AsyncGpuReadback)))]
     #[derive(Clone, Default)]
     struct ReadbackRequester {
         buffer_req: Option<Arc<GpuReadbackRequest>>,
@@ -104,7 +104,7 @@ fn declared_access_script_queues_buffer_and_texture_readbacks() {
     impl Update for ReadbackRequester {
         fn update(&mut self, cx: &mut ScriptCtx) {
             let buffer = ComputeBuffer::new(cx, 1, 4, ComputeBufferType::Default).unwrap();
-            let texture = RenderTexture::new(cx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+            let texture = RuntimeRenderTexture::new(cx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
             self.buffer_req = Some(Arc::new(AsyncGpuReadback::request_buffer(cx, &buffer).unwrap()));
             self.texture_req = Some(Arc::new(AsyncGpuReadback::request_texture(cx, &texture).unwrap()));
         }

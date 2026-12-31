@@ -14,7 +14,7 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuTextureId, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat, TextureStore};
 use acacia_image::Texture;
 use acacia_node::NodeAsset;
-use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::render_texture_asset::RenderTexture;
 use acacia_rhi::Handle;
 use acacia_ui_core::DomTree;
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId, UIImageSource};
@@ -432,7 +432,7 @@ fn a_catalog_image_something_else_replaces_is_let_go() {
 #[test]
 fn a_render_texture_asset_is_copied_like_the_texture_it_draws_into() {
     let mut harness = Harness::new();
-    let image = UIImage::from(AssetRef::<RenderTextureAsset>::new(AssetId::new()));
+    let image = UIImage::from(AssetRef::<RenderTexture>::new(AssetId::new()));
     assert_eq!(harness.set(image), Ok(()));
     assert_eq!(harness.drawn(), Some(UIImageSource::Dynamic(harness.source())));
     assert_eq!(harness.sources(), 1);
@@ -489,7 +489,7 @@ fn a_canvas_is_named_while_an_element_of_it_copies_its_image() {
     let copied = [
         render(target),
         runtime(texture),
-        UIImage::from(AssetRef::<RenderTextureAsset>::new(AssetId::new())),
+        UIImage::from(AssetRef::<RenderTexture>::new(AssetId::new())),
     ];
     for image in copied {
         assert_eq!(harness.set(image), Ok(()));

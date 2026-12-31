@@ -14,7 +14,7 @@ use acacia_gpu::readback::{
     BufferReadbackQueue, ReadbackRegistry, TextureReadbackQueue, execute_buffer_readbacks, execute_texture_readbacks,
 };
 use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus, RenderTextureRegistry, TextureFormat, TextureStore};
-use acacia_rendering_ffi::texture::acacia_render_texture_destroy;
+use acacia_rendering_ffi::texture::acacia_runtime_render_texture_destroy;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -548,7 +548,7 @@ fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() 
                 StatusCode::Ok
             );
             assert_eq!(tex_len, expected_tex.len() as i32);
-            assert_eq!(acacia_render_texture_destroy(rt_handle), StatusCode::Ok);
+            assert_eq!(acacia_runtime_render_texture_destroy(rt_handle), StatusCode::Ok);
 
             // End-of-frame runs readbacks before release.
             scope.with_mut(|world| {

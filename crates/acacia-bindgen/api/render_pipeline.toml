@@ -334,7 +334,7 @@ params = [
     { name = "texture_handle", type = "u64" },
     { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Import a persistent RenderTexture handle into the scoped RenderGraph."
+doc = "Import a persistent RuntimeRenderTexture handle into the scoped RenderGraph."
 
 [[functions]]
 name = "acacia_render_graph_import_buffer"

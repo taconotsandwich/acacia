@@ -3374,14 +3374,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_frame_render_cameras();
         #[cfg(feature = "acacia-rendering")]
-        fn acacia_render_texture_create();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_render_texture_destroy();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_render_texture_get_height();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_render_texture_get_width();
-        #[cfg(feature = "acacia-rendering")]
         fn acacia_render_zones_get();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_renderer_get_feature_count();
@@ -3477,6 +3469,14 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_runtime_mesh_get_info();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_runtime_mesh_update();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_render_texture_create();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_render_texture_destroy();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_render_texture_get_height();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_render_texture_get_width();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_runtime_texture_apply();
         #[cfg(feature = "acacia-rendering")]
@@ -8364,14 +8364,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_frame_render_cameras as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_render_texture_create as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_render_texture_destroy as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_render_texture_get_height as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_render_texture_get_width as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_render_zones_get as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_renderer_get_feature_count as *const () as usize);
@@ -8467,6 +8459,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_runtime_mesh_get_info as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_runtime_mesh_update as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_render_texture_create as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_render_texture_destroy as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_render_texture_get_height as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_render_texture_get_width as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_runtime_texture_apply as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

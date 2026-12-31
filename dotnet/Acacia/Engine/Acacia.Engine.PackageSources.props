@@ -1760,7 +1760,7 @@
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
     <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/MaterialInstanceAsset.cs" />
-    <Compile Include="Rendering/RenderTexture.cs" />
+    <Compile Include="Rendering/RuntimeRenderTexture.cs" />
     <Compile Include="Rendering/FilterMode.cs" />
     <Compile Include="Rendering/RenderTextureAsset.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />

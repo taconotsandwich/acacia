@@ -643,7 +643,7 @@ fn dynamic_runtime_and_render_texture_cookies_update_on_change_only() {
     assert!(p3[1] >= p3[0].saturating_add(40), "frame 3 green: {p3:?}");
     assert_eq!(app.world.resource::<LightCookies3D>().atlas_stats().copy_count, 2);
 
-    // Switch to a RenderTexture cookie blitted via blit_texture_to_render_texture.
+    // Switch to a render texture cookie blitted via blit_texture_to_render_texture.
     let rt_handle = app
         .world
         .resource_mut::<RenderTextureRegistry>()

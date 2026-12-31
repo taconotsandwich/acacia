@@ -26886,7 +26886,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Request an async GPU-to-CPU readback from a RenderTexture. Writes the readback handle and tightly packed byte length.</summary>
+    /// <summary>Request an async GPU-to-CPU readback from a RuntimeRenderTexture. Writes the readback handle and tightly packed byte length.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_readback_request_texture_native(ulong render_texture_handle, IntPtr out_handle, IntPtr out_byte_length);
@@ -43189,7 +43189,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Import a persistent RenderTexture handle into the scoped RenderGraph.</summary>
+    /// <summary>Import a persistent RuntimeRenderTexture handle into the scoped RenderGraph.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_import_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_import_texture_native(IntPtr name_ptr, int name_len, ulong texture_handle, IntPtr out_handle);
@@ -49915,97 +49915,97 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Create a new RenderTexture with the given dimensions and format.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_create")]
+    /// <summary>Create a new RuntimeRenderTexture with the given dimensions and format.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_render_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
 
-    internal static StatusCode acacia_render_texture_create(uint width, uint height, byte format, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_render_texture_create(uint width, uint height, byte format, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_create_native(width, height, format, out_handle);
+            return acacia_runtime_render_texture_create_native(width, height, format, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_create_native(width, height, format, out_handle);
+            return acacia_runtime_render_texture_create_native(width, height, format, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_create", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Destroy a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_destroy")]
+    /// <summary>Destroy a RuntimeRenderTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_destroy_native(ulong handle);
+    private static partial StatusCode acacia_runtime_render_texture_destroy_native(ulong handle);
 
-    internal static StatusCode acacia_render_texture_destroy(ulong handle)
+    internal static StatusCode acacia_runtime_render_texture_destroy(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_destroy_native(handle);
+            return acacia_runtime_render_texture_destroy_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_destroy_native(handle);
+            return acacia_runtime_render_texture_destroy_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_destroy", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_destroy", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the width of a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_width")]
+    /// <summary>Get the width of a RuntimeRenderTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_get_width_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_render_texture_get_width_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_render_texture_get_width(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_render_texture_get_width(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_get_width_native(handle, @out);
+            return acacia_runtime_render_texture_get_width_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_get_width_native(handle, @out);
+            return acacia_runtime_render_texture_get_width_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_get_width", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_get_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the height of a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_height")]
+    /// <summary>Get the height of a RuntimeRenderTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_get_height_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_render_texture_get_height_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_render_texture_get_height(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_render_texture_get_height(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_get_height_native(handle, @out);
+            return acacia_runtime_render_texture_get_height_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_get_height_native(handle, @out);
+            return acacia_runtime_render_texture_get_height_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_get_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_get_height", __ffiStart);
         }
     }
 

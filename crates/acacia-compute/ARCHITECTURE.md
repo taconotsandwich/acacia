@@ -21,7 +21,7 @@ Package: `acacia-compute`. Zone: runtime.
 - `ComputeBuffer::new` and `set_data` go to `ComputeBufferRegistry`.
 - `AsyncGpuReadback::request_buffer` queues a `ComputeBuffer` on
   `BufferReadbackQueue` (`GpuComputePlugin` submits at frame end);
-  `request_texture` queues a `acacia-rendering-script` `RenderTexture` on
+  `request_texture` queues a `acacia-rendering-script` `RuntimeRenderTexture` on
   `TextureReadbackQueue` (`GpuPlugin` submits at frame end). Both
   hand back `acacia-gpu`'s `GpuReadbackRequest`.
 - Each call type implements `CallAccess`, so a declared-access script
@@ -88,7 +88,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `acacia-core` for `TextureRef`; `acacia-gpu` (`compute`) for the
   registries, queue, checks, readback requests and `DroppedHandles`;
-  `acacia-rendering-script` for `RenderTexture`; `acacia-shader`
+  `acacia-rendering-script` for `RuntimeRenderTexture`; `acacia-shader`
   (`compute`) for `Shader`, `ShaderVariantCache` and
   `engine::shader_compute_package`; `acacia-script-host` (`std`) for
   `ScriptCtx`, `AssetHandle` and `CallAccess`; `acacia-ecs` for the

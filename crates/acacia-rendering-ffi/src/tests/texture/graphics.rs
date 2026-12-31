@@ -11,7 +11,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::types::FfiTextureRef;
 
 use super::*;
-use crate::texture::{acacia_render_texture_create, acacia_runtime_texture_create};
+use crate::texture::{acacia_runtime_render_texture_create, acacia_runtime_texture_create};
 
 #[test]
 fn graphics_blit_refuses_null_nil_bad_wire_same_target_missing_gpu_and_no_world() {
@@ -28,7 +28,7 @@ fn graphics_blit_refuses_null_nil_bad_wire_same_target_missing_gpu_and_no_world(
         );
         let mut dst = 0_u64;
         assert_eq!(
-            acacia_render_texture_create(4, 2, GpuTextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut dst)),
+            acacia_runtime_render_texture_create(4, 2, GpuTextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut dst)),
             StatusCode::Ok
         );
         let mut rejected = 0_u64;
@@ -37,7 +37,7 @@ fn graphics_blit_refuses_null_nil_bad_wire_same_target_missing_gpu_and_no_world(
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_render_texture_create(4, 2, GpuTextureFormat::Rgba8Unorm as u8, Out::from(&mut rejected)),
+            acacia_runtime_render_texture_create(4, 2, GpuTextureFormat::Rgba8Unorm as u8, Out::from(&mut rejected)),
             StatusCode::InvalidArgument
         );
 

@@ -52,7 +52,7 @@ impl EditorState {
             .map(|manifest| manifest.components.clone())
             .unwrap_or_default();
         let mut data_asset_types = self.data_asset_type_names.clone();
-        let render_texture_type = "RenderTextureAsset";
+        let render_texture_type = crate::data_fields::RENDER_TEXTURE_TYPE_NAME;
         if component_descriptors
             .iter()
             .flat_map(|component| &component.fields)

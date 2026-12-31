@@ -16,10 +16,10 @@ pub use properties::{
     acacia_runtime_texture_set_wrap_mode,
 };
 
-mod render_texture;
-pub use render_texture::{
-    acacia_render_texture_create, acacia_render_texture_destroy, acacia_render_texture_get_height,
-    acacia_render_texture_get_width,
+mod runtime_render_texture;
+pub use runtime_render_texture::{
+    acacia_runtime_render_texture_create, acacia_runtime_render_texture_destroy,
+    acacia_runtime_render_texture_get_height, acacia_runtime_render_texture_get_width,
 };
 
 mod graphics;

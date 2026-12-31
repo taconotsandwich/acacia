@@ -5,8 +5,8 @@ use acacia_gpu::{
     ComputeShaderPackage, ComputeShaderRegistry, DroppedHandles, GpuDevice, PendingDispatch, ShaderModuleStore,
     check_indirect_arguments,
 };
-use acacia_rendering_script::RenderTexture;
-use acacia_rendering_script::engine::{render_texture_handle, render_texture_sample_count};
+use acacia_rendering_script::RuntimeRenderTexture;
+use acacia_rendering_script::engine::{runtime_render_texture_handle, runtime_render_texture_sample_count};
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -135,14 +135,14 @@ impl ComputeShader {
         &self,
         ctx: &mut ScriptCtx<'_>,
         name: &str,
-        texture: &RenderTexture,
+        texture: &RuntimeRenderTexture,
     ) -> Result<(), ComputeShaderError> {
         Ok(shaders_mut(ctx)?.set_storage_texture_binding(
             self.handle,
             name,
-            render_texture_handle(texture),
+            runtime_render_texture_handle(texture),
             texture.format(),
-            render_texture_sample_count(texture),
+            runtime_render_texture_sample_count(texture),
         )?)
     }
 

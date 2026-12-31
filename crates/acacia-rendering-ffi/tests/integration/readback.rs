@@ -520,9 +520,9 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
     use acacia_gpu::render_texture::RenderTextureRegistry;
     use acacia_image::Texture;
     use acacia_loader::AssetServer;
-    use acacia_render::render_texture_asset::{RenderTextureAsset, RenderTextureAssetLoader};
+    use acacia_render::render_texture_asset::{RenderTexture, RenderTextureAssetLoader};
     use acacia_rendering_ffi::texture::{
-        acacia_graphics_blit, acacia_render_texture_create, acacia_runtime_texture_apply,
+        acacia_graphics_blit, acacia_runtime_render_texture_create, acacia_runtime_texture_apply,
         acacia_runtime_texture_create, acacia_runtime_texture_destroy, acacia_runtime_texture_set_pixels,
     };
     use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureUsages};
@@ -608,7 +608,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
         }
     };
 
-    // Loaded Texture asset (4x4 green) and RenderTextureAsset (4x4 sRGB).
+    // Loaded Texture asset (4x4 green) and RenderTexture (4x4 sRGB).
     let asset_id = AssetId::from_stable_name("blit-test-image-asset");
     let _img_keepalive = world
         .resource::<AssetServer>()
@@ -623,16 +623,17 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
     .unwrap();
     let _rt_keepalive = world
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(rt_asset_id, &rt_asset_bytes);
+        .load_from_bytes::<RenderTexture>(rt_asset_id, &rt_asset_bytes);
 
     {
         let _lock = WORLD_PTR_LOCK.lock().unwrap();
         enter_world(&mut world, |scope| {
-            let (st, dst) =
-                out_value(|out| acacia_render_texture_create(4, 4, GpuTextureFormat::Rgba8UnormSrgb as u8, out));
+            let (st, dst) = out_value(|out| {
+                acacia_runtime_render_texture_create(4, 4, GpuTextureFormat::Rgba8UnormSrgb as u8, out)
+            });
             assert_eq!(st, StatusCode::Ok);
 
-            // 1. RuntimeTexture (Rgba8UnormSrgb red) -> destination RenderTexture.
+            // 1. RuntimeTexture (Rgba8UnormSrgb red) -> destination RuntimeRenderTexture.
             let (st, rt_red) =
                 out_value(|out| acacia_runtime_texture_create(4, 4, GpuTextureFormat::Rgba8UnormSrgb as u8, out));
             assert_eq!(st, StatusCode::Ok);
@@ -646,9 +647,10 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             assert_eq!(acacia_graphics_blit(Some(&runtime_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| assert_solid(&read_rt(w, dst), [255, 0, 0, 255], 2, "runtime srgb red"));
 
-            // 2. RenderTexture (populated by blitting blue into it) -> destination RenderTexture.
-            let (st, src_render) =
-                out_value(|out| acacia_render_texture_create(4, 4, GpuTextureFormat::Rgba8UnormSrgb as u8, out));
+            // 2. RuntimeRenderTexture (populated by blitting blue into it) -> destination RuntimeRenderTexture.
+            let (st, src_render) = out_value(|out| {
+                acacia_runtime_render_texture_create(4, 4, GpuTextureFormat::Rgba8UnormSrgb as u8, out)
+            });
             assert_eq!(st, StatusCode::Ok);
             let (st, rt_blue) =
                 out_value(|out| acacia_runtime_texture_create(4, 4, GpuTextureFormat::Rgba8UnormSrgb as u8, out));
@@ -665,7 +667,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             assert_eq!(acacia_graphics_blit(Some(&render_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| assert_solid(&read_rt(w, dst), [0, 0, 255, 255], 2, "render texture blue"));
 
-            // 3. Imported Texture asset (4x4 green) -> destination RenderTexture,
+            // 3. Imported Texture asset (4x4 green) -> destination RuntimeRenderTexture,
             // and verify the temporary uploaded TextureStore slot is destroyed after blit.
             let free_slot_index = scope.with_mut(|w| {
                 let gpu = w.resource::<GpuDevice>().clone();
@@ -716,7 +718,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
                 textures.destroy(reused).unwrap();
             });
 
-            // 4. RenderTextureAsset -> destination RenderTexture (write yellow into the asset's target first).
+            // 4. RenderTexture -> destination RuntimeRenderTexture (write yellow into the asset's target first).
             let rt_asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RenderAsset(rt_asset_id)));
             let asset_target_bits = scope.with_mut(|w| {
                 let gpu_id = acacia_render::resolve_sampled(
@@ -754,7 +756,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             });
             assert_eq!(acacia_graphics_blit(Some(&rt_asset_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| assert_solid(&read_rt(w, dst), [255, 255, 0, 255], 2, "render asset yellow"));
-            // Blitting a RenderTextureAsset onto its own backing target is refused as source == dest.
+            // Blitting a RenderTexture onto its own backing target is refused as source == dest.
             assert_eq!(
                 acacia_graphics_blit(Some(&rt_asset_ref), asset_target_bits),
                 StatusCode::InvalidArgument

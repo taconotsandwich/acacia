@@ -14,7 +14,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_loader::{AssetServer, Handle as AssetHandle};
 use acacia_rhi::Handle;
 
-use crate::render_texture_asset::{RenderTextureAsset, resolve_target};
+use crate::render_texture_asset::{RenderTexture, resolve_target};
 use crate::texture_upload::upload_image_texture;
 
 /// CPU-readable straight-alpha RGBA8 pixels of a resolved texture, rows top to
@@ -242,7 +242,7 @@ fn render_asset_target(world: &mut World, id: AssetId) -> Result<u64, TextureRes
         let server = world
             .get_resource::<AssetServer>()
             .ok_or(TextureResolveError::MissingResource("AssetServer"))?;
-        let handle = asset_handle::<RenderTextureAsset>(&server, id)?;
+        let handle = asset_handle::<RenderTexture>(&server, id)?;
         if handle.get().is_none() {
             return Err(TextureResolveError::AssetNotLoaded {
                 id,

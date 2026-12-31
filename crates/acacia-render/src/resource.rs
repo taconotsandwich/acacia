@@ -48,7 +48,7 @@ pub enum VirtualResourceDesc {
     ImportedGpuBuffer {
         handle: GpuBufferId,
     },
-    /// Script `RenderTexture` handle resolved to an [`Self::ImportedTexture`] before execution.
+    /// Script `RuntimeRenderTexture` handle resolved to an [`Self::ImportedTexture`] before execution.
     PendingRenderTexture {
         handle_bits: u64,
     },

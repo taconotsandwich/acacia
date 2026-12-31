@@ -3,7 +3,7 @@ use acacia_render::RenderGraphError;
 use acacia_render::engine::{RhiRenderGraph, wrap_rhi_graph};
 use acacia_script_host::test_harness::ScriptHarness;
 
-use crate::{RenderGraphScriptExt, RenderTexture};
+use crate::{RenderGraphScriptExt, RuntimeRenderTexture};
 
 #[test]
 fn render_graph_import_texture_imports_owned_render_texture_and_refuses_bad_names() {
@@ -12,7 +12,7 @@ fn render_graph_import_texture_imports_owned_render_texture_and_refuses_bad_name
     let node = harness.spawn();
 
     harness.ctx(node, |ctx| {
-        let rt = RenderTexture::create_ldr(ctx, 16, 16).unwrap();
+        let rt = RuntimeRenderTexture::create_ldr(ctx, 16, 16).unwrap();
         let mut graph = wrap_rhi_graph(RhiRenderGraph::new(16, 16), None);
 
         let handle = graph.import_texture("owned_target", &rt).unwrap();

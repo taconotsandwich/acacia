@@ -7,7 +7,7 @@ public readonly record struct RenderTextureDescriptor
     public RenderTextureDescriptor(int width, int height, TextureFormat format = TextureFormat.Rgba8UnormSrgb)
     {
         if (width <= 0 || height <= 0)
-            throw new ArgumentException("RenderTexture dimensions must be positive.");
+            throw new ArgumentException("RuntimeRenderTexture dimensions must be positive.");
         TextureFormatGuards.ThrowIfUnsupportedRenderTextureFormat(format, nameof(format));
 
         Width = width;

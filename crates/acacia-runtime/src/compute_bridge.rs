@@ -18,7 +18,7 @@ use acacia_render::engine::{
     ComputePassContext, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
     RenderResources,
 };
-use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::render_texture_asset::RenderTexture;
 use acacia_render::{TextureResolveError, resolve_sampled, texture_asset_handle};
 
 struct GpuComputeBridgeBackend;
@@ -195,7 +195,7 @@ pub fn resolve_compute_texture_bindings_system(world: &mut World) {
                         false,
                         world
                             .get_resource::<AssetServer>()
-                            .and_then(|server| server.get_handle::<RenderTextureAsset>(id))
+                            .and_then(|server| server.get_handle::<RenderTexture>(id))
                             .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
                     ),
                     _ => (false, None),
@@ -247,7 +247,7 @@ fn asset_keepalive(world: &World, texture: acacia_core::TextureRef) -> Option<Ar
             .get_handle::<acacia_image::Texture>(id)
             .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
         TextureRefParts::RenderAsset(id) => server
-            .get_handle::<RenderTextureAsset>(id)
+            .get_handle::<RenderTexture>(id)
             .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
         _ => None,
     }

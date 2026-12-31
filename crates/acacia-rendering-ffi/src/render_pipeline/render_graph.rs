@@ -653,7 +653,7 @@ pub unsafe extern "C" fn acacia_render_graph_create_buffer(
     })
 }
 
-/// Import an external `RenderTexture` handle into the active render graph.
+/// Import an external `RuntimeRenderTexture` handle into the active render graph.
 ///
 /// # Safety
 /// `name_ptr` points to `name_len` readable UTF-8 bytes.

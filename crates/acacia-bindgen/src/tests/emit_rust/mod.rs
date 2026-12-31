@@ -722,6 +722,14 @@ fn inferred_ffi_package_matches_each_disjunction_prefix() {
 }
 
 #[test]
+fn inferred_ffi_package_places_runtime_render_texture_exports_in_rendering() {
+    assert_eq!(
+        inferred_ffi_package("acacia_runtime_render_texture_create"),
+        Some("acacia-rendering")
+    );
+}
+
+#[test]
 fn inferred_ffi_package_matches_collider_and_joint_exports() {
     assert_eq!(
         inferred_ffi_package("acacia_collider3d_set_shape"),

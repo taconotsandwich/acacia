@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTe
 use acacia_render::engine::{
     GraphicsBlitQueue, ImageTexture, graphics_device_limits_from_rhi, msaa_sample_count_from_u32,
 };
-use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::render_texture_asset::RenderTexture;
 use acacia_render::{
     CameraRenderers, Graphics, GraphicsDeviceLimits, GraphicsError, MsaaSampleCount, RenderConfigError,
     RenderTargetSettings,
@@ -12,8 +12,8 @@ use acacia_render::{
 use acacia_rhi::Handle;
 use acacia_script_host::ctx::{Assets, ScriptCtx};
 
-use crate::RenderTexture;
-use crate::engine::render_texture_handle;
+use crate::RuntimeRenderTexture;
+use crate::engine::runtime_render_texture_handle;
 
 /// Script-facing GPU blit, quality-level, active MSAA sample count, and device
 /// limit queries for [`Graphics`], matching C# `Graphics.Blit`,
@@ -31,7 +31,7 @@ pub trait GraphicsScriptExt: crate::engine::Sealed {
     ///
     /// Refuses a nil source, a source equal to `dest`, a dead runtime or
     /// render texture handle, or an asset that is not loaded.
-    fn blit(ctx: &mut ScriptCtx<'_>, source: TextureRef, dest: &RenderTexture) -> Result<(), GraphicsError>;
+    fn blit(ctx: &mut ScriptCtx<'_>, source: TextureRef, dest: &RuntimeRenderTexture) -> Result<(), GraphicsError>;
 
     /// The index of the render pipeline quality level set for the cameras, or
     /// `None` while automatic selection picks the highest level the device's
@@ -54,11 +54,11 @@ pub trait GraphicsScriptExt: crate::engine::Sealed {
 }
 
 impl GraphicsScriptExt for Graphics {
-    fn blit(ctx: &mut ScriptCtx<'_>, source: TextureRef, dest: &RenderTexture) -> Result<(), GraphicsError> {
+    fn blit(ctx: &mut ScriptCtx<'_>, source: TextureRef, dest: &RuntimeRenderTexture) -> Result<(), GraphicsError> {
         if source.is_nil() {
             return Err(GraphicsError::NilBlitSource);
         }
-        let dest_handle = render_texture_handle(dest);
+        let dest_handle = runtime_render_texture_handle(dest);
         if matches!(texture_ref_parts(source), TextureRefParts::Render(bits) if bits == dest_handle.value()) {
             return Err(GraphicsError::SameBlitTarget);
         }
@@ -97,10 +97,7 @@ impl GraphicsScriptExt for Graphics {
                 }
             }
             TextureRefParts::RenderAsset(id) => {
-                if !matches!(
-                    Assets::get_loaded::<RenderTextureAsset>(ctx, AssetRef::new(id)),
-                    Ok(Some(_))
-                ) {
+                if !matches!(Assets::get_loaded::<RenderTexture>(ctx, AssetRef::new(id)), Ok(Some(_))) {
                     return Err(GraphicsError::BlitAssetNotLoaded);
                 }
             }

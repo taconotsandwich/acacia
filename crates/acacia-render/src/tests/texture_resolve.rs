@@ -104,8 +104,8 @@ fn a_render_texture_asset_resolves_to_the_one_target_its_id_draws_into() {
     let id = AssetId::new();
     let _asset = world
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(id, &render_texture_asset(16, 8));
-    let texture = TextureRef::from(AssetRef::<RenderTextureAsset>::new(id));
+        .load_from_bytes::<RenderTexture>(id, &render_texture_asset(16, 8));
+    let texture = TextureRef::from(AssetRef::<RenderTexture>::new(id));
 
     let first = resolve(&mut world, texture).unwrap();
     assert_eq!(resolve(&mut world, texture), Ok(first));
@@ -184,7 +184,7 @@ fn an_asset_kind_needs_its_own_asset_type_and_a_finished_load() {
         let server = world.resource::<AssetServer>();
         (
             server.load_from_bytes::<Texture>(image, &atex()),
-            server.load_from_bytes::<RenderTextureAsset>(target, &render_texture_asset(4, 4)),
+            server.load_from_bytes::<RenderTexture>(target, &render_texture_asset(4, 4)),
             server.load_from_bytes::<Texture>(broken, b"no image"),
         )
     };
@@ -209,7 +209,7 @@ fn an_asset_kind_needs_its_own_asset_type_and_a_finished_load() {
             TextureRefParts::RenderAsset(image),
             TextureResolveError::WrongAssetType {
                 id: image,
-                expected: RenderTextureAsset::TYPE_NAME,
+                expected: RenderTexture::TYPE_NAME,
             },
         ),
         (
@@ -236,7 +236,7 @@ fn a_texture_asset_handle_needs_a_texture_in_the_catalog_or_the_server() {
     let target = AssetId::new();
     let unknown = AssetId::new();
     let loaded = server.load_from_bytes::<Texture>(image, &atex());
-    let _target = server.load_from_bytes::<RenderTextureAsset>(target, &render_texture_asset(4, 4));
+    let _target = server.load_from_bytes::<RenderTexture>(target, &render_texture_asset(4, 4));
 
     assert_eq!(
         texture_asset_handle(&server, image).map(|handle| handle.id()),
@@ -305,12 +305,9 @@ fn each_missing_resource_is_named() {
     let target = AssetId::new();
     let _target = world
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(target, &render_texture_asset(4, 4));
+        .load_from_bytes::<RenderTexture>(target, &render_texture_asset(4, 4));
     assert_eq!(
-        resolve(
-            &mut world,
-            TextureRef::from(AssetRef::<RenderTextureAsset>::new(target))
-        ),
+        resolve(&mut world, TextureRef::from(AssetRef::<RenderTexture>::new(target))),
         Err(TextureResolveError::MissingResource("RenderTextureRegistry"))
     );
 }
@@ -397,7 +394,7 @@ fn resolve_rgba8_pixels_refuses_nil_and_render_kinds() {
     );
 
     let render = texture_ref_from_parts(TextureRefParts::Render(1 << 32));
-    let render_asset = TextureRef::from(AssetRef::<RenderTextureAsset>::new(AssetId::new()));
+    let render_asset = TextureRef::from(AssetRef::<RenderTexture>::new(AssetId::new()));
     assert_eq!(
         resolve_rgba8_pixels(&world, render, 256),
         Err(TextureResolveError::NoCpuPixels(render))
@@ -430,7 +427,7 @@ fn resolve_rgba8_pixels_reports_missing_resources_and_asset_errors() {
     let _handles = {
         let server = world.resource::<AssetServer>();
         (
-            server.load_from_bytes::<RenderTextureAsset>(wrong_id, &render_texture_asset(4, 4)),
+            server.load_from_bytes::<RenderTexture>(wrong_id, &render_texture_asset(4, 4)),
             server.load_from_bytes::<Texture>(broken_id, b"not an image"),
         )
     };

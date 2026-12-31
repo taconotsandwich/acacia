@@ -393,7 +393,7 @@ public sealed class Light2DExceptionTests
             AssetRef<TextureAsset>.From(id),
             AssetRef<RenderTextureAsset>.From(id),
             TextureRef.From(RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001)),
-            TextureRef.From(RenderTexture.WrapBorrowed(0x0000_0004_0000_0002)),
+            TextureRef.From(RuntimeRenderTexture.WrapBorrowed(0x0000_0004_0000_0002)),
         ];
         foreach (TextureRef cookie in cookies)
         {

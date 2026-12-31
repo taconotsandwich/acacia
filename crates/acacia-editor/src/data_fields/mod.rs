@@ -30,6 +30,7 @@ mod merge;
 mod tests;
 
 pub use crate::project::DATA_MANIFEST_FILE;
+pub(crate) use builtins::RENDER_TEXTURE_TYPE_NAME;
 pub use builtins::builtin_engine_data_schema;
 
 /// One editable field on a data-asset type: the TOML key it reads and writes,

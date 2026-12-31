@@ -35,7 +35,7 @@ use acacia_gpu::{
     TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
 };
 use acacia_image::Texture;
-use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::render_texture_asset::RenderTexture;
 use acacia_render::{TextureResolveError, resolve_sampled};
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_api::UICommandError;
@@ -130,8 +130,8 @@ impl From<AssetRef<Texture>> for UIImage {
     }
 }
 
-impl From<AssetRef<RenderTextureAsset>> for UIImage {
-    fn from(texture: AssetRef<RenderTextureAsset>) -> Self {
+impl From<AssetRef<RenderTexture>> for UIImage {
+    fn from(texture: AssetRef<RenderTexture>) -> Self {
         Self::Texture(texture.into())
     }
 }

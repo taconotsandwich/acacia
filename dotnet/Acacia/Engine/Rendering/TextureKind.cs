@@ -12,6 +12,6 @@ public enum TextureKind : byte
     /// <summary>A <c>RuntimeTexture</c> a script created and fills.</summary>
     Runtime = 3,
 
-    /// <summary>A <c>RenderTexture</c> a script created and renders into.</summary>
+    /// <summary>A <c>RuntimeRenderTexture</c> a script created and renders into.</summary>
     Render = 4,
 }

@@ -4,45 +4,47 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>
 /// An offscreen render target texture.
-/// Wraps a native RenderTexture handle via FFI.
+/// Wraps a native RuntimeRenderTexture handle via FFI.
 /// </summary>
-public sealed class RenderTexture : IDisposable
+public sealed class RuntimeRenderTexture : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
     private readonly bool _ownsHandle;
     private readonly TextureFormat? _format;
 
-    public RenderTexture(RenderTextureDescriptor descriptor)
+    public RuntimeRenderTexture(RenderTextureDescriptor descriptor)
         : this(descriptor.Width, descriptor.Height, descriptor.Format) { }
 
     /// <summary>
     /// Create a new render texture with the given dimensions and format.
     /// </summary>
-    public RenderTexture(int width, int height, TextureFormat format = TextureFormat.Rgba8UnormSrgb)
+    public RuntimeRenderTexture(int width, int height, TextureFormat format = TextureFormat.Rgba8UnormSrgb)
     {
         if (width <= 0 || height <= 0)
-            throw new ArgumentException("RenderTexture dimensions must be positive.");
+            throw new ArgumentException("RuntimeRenderTexture dimensions must be positive.");
         TextureFormatGuards.ThrowIfUnsupportedRenderTextureFormat(format, nameof(format));
 
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_render_texture_create(
+            var status = NativeMethods.acacia_runtime_render_texture_create(
                 (uint)width,
                 (uint)height,
                 (byte)format,
                 (nint)(&handle)
             );
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to create RenderTexture", status));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("failed to create RuntimeRenderTexture", status)
+                );
         }
         _handle = handle;
         _ownsHandle = true;
         _format = format;
     }
 
-    private RenderTexture(ulong handle, bool ownsHandle)
+    private RuntimeRenderTexture(ulong handle, bool ownsHandle)
     {
         _handle = handle;
         _ownsHandle = ownsHandle;
@@ -66,19 +68,19 @@ public sealed class RenderTexture : IDisposable
     /// </summary>
     internal ulong LastHandle => _handle;
 
-    internal static RenderTexture WrapBorrowed(ulong handle)
+    internal static RuntimeRenderTexture WrapBorrowed(ulong handle)
     {
-        return new RenderTexture(handle, ownsHandle: false);
+        return new RuntimeRenderTexture(handle, ownsHandle: false);
     }
 
-    public static RenderTexture CreateHdr(int width, int height)
+    public static RuntimeRenderTexture CreateHdr(int width, int height)
     {
-        return new RenderTexture(width, height, TextureFormat.Rgba16Float);
+        return new RuntimeRenderTexture(width, height, TextureFormat.Rgba16Float);
     }
 
-    public static RenderTexture CreateLdr(int width, int height)
+    public static RuntimeRenderTexture CreateLdr(int width, int height)
     {
-        return new RenderTexture(width, height, TextureFormat.Rgba8UnormSrgb);
+        return new RuntimeRenderTexture(width, height, TextureFormat.Rgba8UnormSrgb);
     }
 
     /// <summary>True when this wrapper was constructed with a known managed descriptor.</summary>
@@ -91,7 +93,9 @@ public sealed class RenderTexture : IDisposable
         {
             ThrowIfDisposed();
             return _format
-                ?? throw new InvalidOperationException("Format is not available for a borrowed RenderTexture handle.");
+                ?? throw new InvalidOperationException(
+                    "Format is not available for a borrowed RuntimeRenderTexture handle."
+                );
         }
     }
 
@@ -115,8 +119,8 @@ public sealed class RenderTexture : IDisposable
             unsafe
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_render_texture_get_width(_handle, (nint)(&w)),
-                    "failed to read RenderTexture width"
+                    NativeMethods.acacia_runtime_render_texture_get_width(_handle, (nint)(&w)),
+                    "failed to read RuntimeRenderTexture width"
                 );
             }
             return (int)w;
@@ -133,8 +137,8 @@ public sealed class RenderTexture : IDisposable
             unsafe
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_render_texture_get_height(_handle, (nint)(&h)),
-                    "failed to read RenderTexture height"
+                    NativeMethods.acacia_runtime_render_texture_get_height(_handle, (nint)(&h)),
+                    "failed to read RuntimeRenderTexture height"
                 );
             }
             return (int)h;
@@ -145,7 +149,7 @@ public sealed class RenderTexture : IDisposable
     public void Release()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
-            NativeMethods.acacia_render_texture_destroy(_handle);
+            NativeMethods.acacia_runtime_render_texture_destroy(_handle);
     }
 
     public void Dispose()
@@ -154,7 +158,7 @@ public sealed class RenderTexture : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    ~RenderTexture()
+    ~RuntimeRenderTexture()
     {
         try
         {
@@ -166,7 +170,7 @@ public sealed class RenderTexture : IDisposable
     private void ThrowIfDisposed()
     {
         if (Volatile.Read(ref _disposed) != 0)
-            throw new ObjectDisposedException(nameof(RenderTexture));
+            throw new ObjectDisposedException(nameof(RuntimeRenderTexture));
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

@@ -36,9 +36,9 @@ public class TextureRefTests
     public void NullOwners_GiveEmpty()
     {
         Assert.Equal(TextureRef.Empty, TextureRef.From((RuntimeTexture?)null));
-        Assert.Equal(TextureRef.Empty, TextureRef.From((RenderTexture?)null));
+        Assert.Equal(TextureRef.Empty, TextureRef.From((RuntimeRenderTexture?)null));
         TextureRef runtime = (RuntimeTexture?)null;
-        TextureRef render = (RenderTexture?)null;
+        TextureRef render = (RuntimeRenderTexture?)null;
         Assert.True(runtime.IsEmpty);
         Assert.True(render.IsEmpty);
     }
@@ -47,7 +47,7 @@ public class TextureRefTests
     public void Owners_NameTheirHandle_AndKeepItAfterDisposal()
     {
         var runtime = RuntimeTexture.WrapBorrowed(0x0000_0001_0000_0007);
-        var render = RenderTexture.WrapBorrowed(0x0000_0001_0000_0007);
+        var render = RuntimeRenderTexture.WrapBorrowed(0x0000_0001_0000_0007);
         TextureRef runtimeRef = runtime;
         TextureRef renderRef = render;
 
@@ -68,7 +68,7 @@ public class TextureRefTests
         FfiTextureRef image = TextureRef.From(AssetRef<TextureAsset>.From(SomeId)).ToFfi();
         FfiTextureRef target = TextureRef.From(AssetRef<RenderTextureAsset>.From(SomeId)).ToFfi();
         FfiTextureRef runtime = TextureRef.From(RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001)).ToFfi();
-        FfiTextureRef render = TextureRef.From(RenderTexture.WrapBorrowed(0x0000_0004_0000_0002)).ToFfi();
+        FfiTextureRef render = TextureRef.From(RuntimeRenderTexture.WrapBorrowed(0x0000_0004_0000_0002)).ToFfi();
 
         Assert.Equal(32, sizeof(FfiTextureRef));
         Assert.Equal(((byte)0, 0UL), (empty.Kind, empty.Handle));
@@ -95,7 +95,7 @@ public class TextureRefTests
             AssetRef<TextureAsset>.From(SomeId),
             AssetRef<RenderTextureAsset>.From(SomeId),
             RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001),
-            RenderTexture.WrapBorrowed(0x0000_0004_0000_0002),
+            RuntimeRenderTexture.WrapBorrowed(0x0000_0004_0000_0002),
         ];
 
         foreach (TextureRef reference in references)

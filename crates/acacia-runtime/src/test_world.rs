@@ -407,7 +407,7 @@ pub unsafe extern "C" fn acacia_test_compute_readback_fill_texture(
             let result = world.resource_scope::<TextureStore, _>(|world, mut textures| {
                 let mut rt_reg = world.resource_mut::<RenderTextureRegistry>();
                 let Some(target) = rt_reg.ensure_gpu_target(rt_h, &gpu, &mut textures) else {
-                    return Err("invalid RenderTexture handle".to_owned());
+                    return Err("invalid RuntimeRenderTexture handle".to_owned());
                 };
                 let rt = rt_reg.get(rt_h).unwrap();
                 let bpp = rt.format.bytes_per_pixel();
@@ -437,7 +437,7 @@ pub unsafe extern "C" fn acacia_test_compute_readback_fill_texture(
                 Some(Ok(_)) => StatusCode::Ok,
                 Some(Err(message)) => {
                     set_last_error(&message);
-                    if message == "invalid RenderTexture handle" {
+                    if message == "invalid RuntimeRenderTexture handle" {
                         StatusCode::InvalidArgument
                     } else {
                         StatusCode::InternalError

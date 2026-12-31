@@ -24,7 +24,7 @@ public class UIImageTests
     public void Textures_ConvertFromEveryReferenceAndOwner()
     {
         var runtime = RuntimeTexture.WrapBorrowed(0x0000_0001_0000_0007);
-        var render = RenderTexture.WrapBorrowed(0x0000_0001_0000_0008);
+        var render = RuntimeRenderTexture.WrapBorrowed(0x0000_0001_0000_0008);
 
         UIImage fromAsset = AssetRef<TextureAsset>.From(SomeId);
         UIImage fromRenderAsset = AssetRef<RenderTextureAsset>.From(SomeId);
@@ -53,7 +53,7 @@ public class UIImageTests
         Assert.Equal(UIImage.Empty, UIImage.From(AssetRef<TextureAsset>.Empty));
         Assert.Equal(UIImage.Empty, UIImage.From(AssetRef<RenderTextureAsset>.Empty));
         Assert.Equal(UIImage.Empty, UIImage.From((RuntimeTexture?)null));
-        Assert.Equal(UIImage.Empty, UIImage.From((RenderTexture?)null));
+        Assert.Equal(UIImage.Empty, UIImage.From((RuntimeRenderTexture?)null));
         Assert.Equal(UIImage.Empty, UIImage.From(AssetRef<SpriteAsset>.Empty));
     }
 
@@ -75,7 +75,7 @@ public class UIImageTests
     {
         UIImage first = RuntimeTexture.WrapBorrowed(0x0000_0001_0000_0002);
         UIImage same = RuntimeTexture.WrapBorrowed(0x0000_0001_0000_0002);
-        UIImage other = RenderTexture.WrapBorrowed(0x0000_0001_0000_0002);
+        UIImage other = RuntimeRenderTexture.WrapBorrowed(0x0000_0001_0000_0002);
 
         Assert.True(first == same);
         Assert.False(first != same);
@@ -94,7 +94,7 @@ public class UIImageTests
             AssetRef<TextureAsset>.From(SomeId),
             AssetRef<RenderTextureAsset>.From(SomeId),
             RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001),
-            RenderTexture.WrapBorrowed(0x0000_0004_0000_0002),
+            RuntimeRenderTexture.WrapBorrowed(0x0000_0004_0000_0002),
             AssetRef<SpriteAsset>.From(SomeId),
         ];
         foreach (UIImage image in images)

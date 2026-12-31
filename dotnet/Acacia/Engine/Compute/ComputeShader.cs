@@ -198,7 +198,7 @@ public sealed class ComputeShader : IDisposable
     }
 
     /// <summary>Bind an owned render texture to a write-only storage texture binding by name.</summary>
-    public void SetStorageTexture(string name, RenderTexture texture)
+    public void SetStorageTexture(string name, RuntimeRenderTexture texture)
     {
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));

@@ -4,12 +4,27 @@ use acacia_api_desc::{DescriptorKey, DescriptorRef, DescriptorValue, FieldType};
 
 use super::{DataFieldDescriptor, DataTypeSchema};
 
+/// The catalog key of the engine's render texture asset, the `type` header of
+/// its `.acaciadata` files.
+pub(crate) const RENDER_TEXTURE_TYPE_NAME: &str = "acacia.render.rendertexture";
+
 /// Resolve an engine-owned data schema.
 ///
 /// Built-ins are intentionally not merged into
 /// [`super::DataAssetManifest::type_names`], so engine internals do not appear
 /// in the project's "New Data Asset" menu.
 pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
+    if type_header == RENDER_TEXTURE_TYPE_NAME {
+        return Some(schema(
+            type_header,
+            "RenderTextureAsset",
+            vec![
+                defaulted("width", FieldType::U32, toml::Value::Integer(256)),
+                defaulted("height", FieldType::U32, toml::Value::Integer(256)),
+                defaulted("format", FieldType::U32, toml::Value::Integer(0)),
+            ],
+        ));
+    }
     let (namespace, short) = if let Some(qualified) = type_header.strip_prefix("Acacia.Engine.") {
         (Some("Acacia.Engine"), qualified.rsplit('.').next()?)
     } else if let Some(qualified) = type_header.strip_prefix("Acacia.Editor.") {
@@ -20,15 +35,6 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         return None;
     };
     let engine_builtin = match short {
-        "RenderTextureAsset" => Some(schema(
-            type_header,
-            "RenderTextureAsset",
-            vec![
-                defaulted("width", FieldType::U32, toml::Value::Integer(256)),
-                defaulted("height", FieldType::U32, toml::Value::Integer(256)),
-                defaulted("format", FieldType::U32, toml::Value::Integer(0)),
-            ],
-        )),
         "AcaciaRenderer3DAsset" => Some(renderer_schema(
             type_header,
             "AcaciaRenderer3DAsset",

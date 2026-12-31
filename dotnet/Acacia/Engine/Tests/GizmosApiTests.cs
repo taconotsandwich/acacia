@@ -89,7 +89,7 @@ public class GizmosApiTests
             Assert.Equal(8, Gizmos3D.CaptureAndResetForTests().Length);
 
             Gizmos3D.Icon(Vector3.One, RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001), 16f, Color.White);
-            Gizmos3D.Icon(Vector3.One, RenderTexture.WrapBorrowed(0x0000_0004_0000_0002), 16f, Color.White);
+            Gizmos3D.Icon(Vector3.One, RuntimeRenderTexture.WrapBorrowed(0x0000_0004_0000_0002), 16f, Color.White);
             Gizmos3D.Icon(Vector3.One, AssetRef<RenderTextureAsset>.From(new AssetId(targetGuid)), 16f, Color.White);
             byte[] bytes = Gizmos3D.CaptureAndResetForTests();
             AssertHeader(bytes, expectedIs2D: false);

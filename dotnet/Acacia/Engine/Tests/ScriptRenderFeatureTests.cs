@@ -136,10 +136,13 @@ public sealed class ScriptRenderFeatureTests
             .Where(method => method.Name == nameof(RenderGraph.ImportTexture))
             .ToArray();
         var single = Assert.Single(overloads);
-        Assert.Equal([typeof(string), typeof(RenderTexture)], single.GetParameters().Select(p => p.ParameterType));
+        Assert.Equal(
+            [typeof(string), typeof(RuntimeRenderTexture)],
+            single.GetParameters().Select(p => p.ParameterType)
+        );
 
         var graph = RenderGraph.CreateRecording();
-        var rt = RenderTexture.WrapBorrowed(42);
+        var rt = RuntimeRenderTexture.WrapBorrowed(42);
         Assert.Throws<ArgumentNullException>(() => graph.ImportTexture(null!, rt));
         Assert.Throws<ArgumentNullException>(() => graph.ImportTexture("ext", null!));
         Assert.Throws<RenderGraphException>(() => graph.ImportTexture("   ", rt));

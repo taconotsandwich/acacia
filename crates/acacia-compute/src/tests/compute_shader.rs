@@ -393,8 +393,8 @@ fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
         let values = ComputeBuffer::new(ctx, 4, 4, ComputeBufferType::Default).unwrap();
         let args = ComputeBuffer::new(ctx, 3, 4, ComputeBufferType::IndirectArguments).unwrap();
         let runtime_tex = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8Unorm).unwrap();
-        let matching_rt = RenderTexture::new(ctx, RenderTextureDescriptor::hdr(4, 4)).unwrap();
-        let wrong_format_rt = RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+        let matching_rt = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::hdr(4, 4)).unwrap();
+        let wrong_format_rt = RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
         let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
         let render_asset_ref = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
 
@@ -475,7 +475,7 @@ fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
             assert_eq!(entry.texture_bindings.get("source").unwrap().texture, render_asset_ref);
             assert_eq!(
                 entry.storage_texture_bindings.get("target"),
-                Some(&render_texture_handle(&matching_rt).value())
+                Some(&runtime_render_texture_handle(&matching_rt).value())
             );
         }
 

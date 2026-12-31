@@ -53,7 +53,7 @@ public readonly struct TextureRef : IEquatable<TextureRef>
         texture is null ? Empty : new TextureRef(TextureKind.Runtime, texture.LastHandle, default);
 
     /// <summary>The render texture <paramref name="texture"/> owns; <c>null</c> gives <see cref="Empty"/>.</summary>
-    public static TextureRef From(RenderTexture? texture) =>
+    public static TextureRef From(RuntimeRenderTexture? texture) =>
         texture is null ? Empty : new TextureRef(TextureKind.Render, texture.LastHandle, default);
 
     public static implicit operator TextureRef(AssetRef<TextureAsset> asset) => From(asset);
@@ -62,7 +62,7 @@ public readonly struct TextureRef : IEquatable<TextureRef>
 
     public static implicit operator TextureRef(RuntimeTexture? texture) => From(texture);
 
-    public static implicit operator TextureRef(RenderTexture? texture) => From(texture);
+    public static implicit operator TextureRef(RuntimeRenderTexture? texture) => From(texture);
 
     private static TextureRef FromAsset(TextureKind kind, AssetId id) =>
         id.IsEmpty ? Empty : new TextureRef(kind, 0, id);

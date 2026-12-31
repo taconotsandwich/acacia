@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
-use crate::texture::acacia_render_texture_create;
+use crate::texture::acacia_runtime_render_texture_create;
 
 #[test]
 fn texture_creation_reports_why_a_size_is_refused() {
@@ -61,7 +61,7 @@ fn texture_creation_reports_why_a_size_is_refused() {
 
         let mut target = 0_u64;
         assert_eq!(
-            acacia_render_texture_create(
+            acacia_runtime_render_texture_create(
                 limit + 1,
                 1,
                 TextureFormat::Rgba8UnormSrgb as u8,
@@ -84,7 +84,7 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     use acacia_app::App;
     use acacia_gpu::plugin::drain_dropped_textures_system;
 
-    use crate::texture::acacia_render_texture_destroy;
+    use crate::texture::acacia_runtime_render_texture_destroy;
 
     let mut app_a = App::new();
     app_a.add_resource(RuntimeTextureRegistry::new());
@@ -108,7 +108,7 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_render_texture_create(4, 4, TextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut target)),
+            acacia_runtime_render_texture_create(4, 4, TextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut target)),
             StatusCode::Ok
         );
         (rt, target)
@@ -123,7 +123,7 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_render_texture_create(4, 4, TextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut target)),
+            acacia_runtime_render_texture_create(4, 4, TextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut target)),
             StatusCode::Ok
         );
         (rt, target)
@@ -134,9 +134,9 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     let (rt_status, target_status, bogus_rt_status, bogus_target_status) = std::thread::spawn(move || {
         (
             acacia_runtime_texture_destroy(rt_a),
-            acacia_render_texture_destroy(target_a),
+            acacia_runtime_render_texture_destroy(target_a),
             acacia_runtime_texture_destroy(1 << 32),
-            acacia_render_texture_destroy(0),
+            acacia_runtime_render_texture_destroy(0),
         )
     })
     .join()
@@ -192,7 +192,7 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     let (late_rt, late_target) = std::thread::spawn(move || {
         (
             acacia_runtime_texture_destroy(rt_b),
-            acacia_render_texture_destroy(target_b),
+            acacia_runtime_render_texture_destroy(target_b),
         )
     })
     .join()

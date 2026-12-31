@@ -14,7 +14,7 @@ use acacia_gpu::{
     TextureStore,
 };
 use acacia_loader::{AssetError, AssetProvider, AssetServer, CatalogEntry, DevelopmentCatalog, GroupDescriptor};
-use acacia_render::render_texture_asset::{RenderTextureAsset, RenderTextureAssetLoader};
+use acacia_render::render_texture_asset::{RenderTexture, RenderTextureAssetLoader};
 use acacia_render::{CameraViewport, CameraViewportProviders};
 use acacia_rhi::{Handle, TextureFormat};
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
@@ -285,7 +285,7 @@ fn render_image(target: Handle<RenderTextureEntry>) -> UIImage {
 
 /// The image of the render texture asset `id`.
 fn asset_image(id: AssetId) -> UIImage {
-    UIImage::from(AssetRef::<RenderTextureAsset>::new(id))
+    UIImage::from(AssetRef::<RenderTexture>::new(id))
 }
 
 /// Two 4x2 render textures of `formats` in `authored`, on `gpu`.
@@ -358,7 +358,7 @@ fn an_image_that_cannot_be_drawn_replaces_the_one_before_it_with_nothing() {
 
     let loading = AssetId::new();
     let mut catalog = DevelopmentCatalog::new();
-    catalog.register(loading, RenderTextureAsset::TYPE_NAME, "loading.acaciadata", None);
+    catalog.register(loading, RenderTexture::TYPE_NAME, "loading.acaciadata", None);
     let mut server = AssetServer::new();
     server.register_loader(RenderTextureAssetLoader);
     server.add_catalog(catalog);
@@ -569,7 +569,7 @@ fn a_render_texture_asset_is_drawn_while_it_is_loaded() {
     set_element_image(&mut authored, canvas, element, asset_image(id)).unwrap();
     let mut server = AssetServer::new();
     server.register_loader(RenderTextureAssetLoader);
-    let _loaded = server.load_from_bytes::<RenderTextureAsset>(id, &bytes);
+    let _loaded = server.load_from_bytes::<RenderTexture>(id, &bytes);
     let (mut world, _) = showing(&gpu, &mut authored, |world| world.insert_resource(server));
     let first = held(&world, element);
     assert!(first.is_some());
@@ -585,7 +585,7 @@ fn a_render_texture_asset_is_drawn_while_it_is_loaded() {
 
     let _loaded = world
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(id, &bytes);
+        .load_from_bytes::<RenderTexture>(id, &bytes);
     frame(&mut world);
     assert!(held(&world, element) > first, "the asset draws again once it is loaded");
 

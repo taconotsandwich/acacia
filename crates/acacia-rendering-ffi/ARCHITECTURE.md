@@ -46,7 +46,7 @@ Package: `acacia-rendering`. Zone: runtime.
   writes, component probe 65) over `acacia-render`'s `TextRenderer`,
   `acacia_camera_render_overrides_*` (deferred overlay writes, component
   probe 86) over `CameraRenderOverrides`, and registers `"acacia.text.font"`,
-  `"acacia.material.materialinstance"` and `"RenderTextureAsset"` as
+  `"acacia.material.materialinstance"` and `"acacia.render.rendertexture"` as
   requested assets.
 - Answers loaded-asset queries for `Texture` handles.
 - Shares code with sibling `-ffi` crates: `RemovedGpuResources` and the
@@ -98,7 +98,7 @@ Package: `acacia-rendering`. Zone: runtime.
    size is `InvalidArgument` with the registry's reason as the last error.
 7. `acacia_runtime_texture_destroy` and `acacia_screen_capture_release`
    destroy immediately when a world is bound, while
-   `acacia_render_texture_destroy` defers bound destroys onto
+   `acacia_runtime_render_texture_destroy` defers bound destroys onto
    `DroppedHandles` for `TextureRelease` so a render texture disposed after
    a same-frame readback request stays alive until copied; with no world
    bound (such as the CLR finalizer thread), all three route known registry

@@ -181,7 +181,7 @@ public static class Graphics
     }
 
     /// <summary>
-    /// Blit a source texture into a destination <see cref="RenderTexture"/> on the GPU.
+    /// Blit a source texture into a destination <see cref="RuntimeRenderTexture"/> on the GPU.
     /// Runs immediately so subsequent dispatches and readbacks observe the new pixels.
     /// </summary>
     /// <remarks>
@@ -194,7 +194,7 @@ public static class Graphics
     /// <exception cref="ArgumentException">
     /// <paramref name="source"/> is <see cref="TextureRef.Empty"/> or names <paramref name="dest"/>.
     /// </exception>
-    public static void Blit(TextureRef source, RenderTexture dest)
+    public static void Blit(TextureRef source, RuntimeRenderTexture dest)
     {
         ArgumentNullException.ThrowIfNull(dest);
         if (source.IsEmpty)
@@ -203,7 +203,7 @@ public static class Graphics
         ulong destHandle = dest.Handle;
         if (source.Kind == TextureKind.Render && rawSource.Handle == destHandle)
             throw new ArgumentException(
-                "Blit source and destination cannot be the same RenderTexture.",
+                "Blit source and destination cannot be the same RuntimeRenderTexture.",
                 nameof(source)
             );
         unsafe
