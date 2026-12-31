@@ -50,6 +50,18 @@ fn lod_crowd(c: &mut Criterion<Instructions>) {
             b.iter(|| workload.steady());
         }
     );
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("animation.lod.keyed.independent.1.0", (1, 61)),
+            ("animation.lod.keyed.independent.64.0", (64, 61)),
+        ],
+        |b, &(count, keys)| {
+            let mut workload = LodCrowdWorkload::keyed(count, false, 0, keys);
+            workload.frame();
+            b.iter(|| workload.steady());
+        }
+    );
     group.finish();
 }
 

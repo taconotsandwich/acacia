@@ -6,7 +6,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use crate::asset::FloatCurve;
-pub use crate::curve::sampling::{CurveKeySource, sample_keys, sample_keys_derivative, wrap_time};
+pub use crate::curve::sampling::{CurveKeySource, CurveSegmentHint, sample_keys, sample_keys_derivative, wrap_time};
 use crate::curve::{Curve, CurveBacking, CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue};
 use crate::ease::{Ease, EaseDirection, EaseWire, StepPosition};
 use crate::error::CurveError;
@@ -25,6 +25,13 @@ pub fn curve_is_compressed<T>(curve: &Curve<T>) -> bool {
 /// Borrow the compressed key backing of `curve`, if any.
 pub fn curve_compressed_backing<T>(curve: &Curve<T>) -> Option<&dyn CurveBacking<T>> {
     curve.compressed_backing_internal()
+}
+
+/// Evaluate `curve` at `time` as [`Curve::sample`] does, bit for bit, without searching its
+/// keys when `time` falls in the segment `hint` remembers or in one beside it. `hint` then
+/// remembers the segment this read found.
+pub fn curve_sample_near<T: CurveValue>(curve: &Curve<T>, time: f32, hint: &mut CurveSegmentHint) -> T {
+    curve.sample_near_internal(time, hint)
 }
 
 /// Validate that `curve` is stored losslessly and satisfies normalized `[0, 1]` bounds.

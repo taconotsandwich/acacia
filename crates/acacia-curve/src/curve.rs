@@ -16,7 +16,7 @@ use crate::{CurveError, Ease};
 
 pub(crate) mod sampling;
 mod value;
-use sampling::{CurveKeySource, sample_keys, sample_keys_derivative};
+use sampling::{CurveKeySource, CurveSegmentHint, sample_keys, sample_keys_derivative, sample_keys_near};
 pub use value::CurveValue;
 pub(crate) use value::{hermite_slope, hermite_turning_fractions};
 
@@ -572,16 +572,13 @@ pub fn find_segment_by(
     };
     let upper = lower + 1;
 
-    let seg_start = time_at(lower);
-    let seg_end = time_at(upper);
-    let seg_len = seg_end - seg_start;
+    (lower, segment_fraction(time_at(lower), time_at(upper), time))
+}
 
-    let alpha = if seg_len > 0.0 {
-        (time - seg_start) / seg_len
-    } else {
-        0.0
-    };
-    (lower, alpha)
+/// How far `time` lies into the segment from `start` to `end`, or `0.0` for one without length.
+fn segment_fraction(start: f32, end: f32, time: f32) -> f32 {
+    let length = end - start;
+    if length > 0.0 { (time - start) / length } else { 0.0 }
 }
 
 /// Stepped key index (glTF `STEP`) over any sorted timestamp slice under IEEE total order.
@@ -667,6 +664,19 @@ impl<T: CurveValue> Curve<T> {
             self.pre_extrapolation,
             self.post_extrapolation,
             time,
+        );
+        value
+    }
+
+    /// [`Curve::sample`], reading the segment `hint` remembers without a search.
+    pub(crate) fn sample_near_internal(&self, time: f32, hint: &mut CurveSegmentHint) -> T {
+        let Ok(value) = sample_keys_near(
+            &self.storage,
+            self.interpolation,
+            self.pre_extrapolation,
+            self.post_extrapolation,
+            time,
+            hint,
         );
         value
     }
