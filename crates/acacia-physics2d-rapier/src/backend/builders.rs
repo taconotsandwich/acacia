@@ -1,12 +1,12 @@
 use acacia_core::BodyType;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
-use acacia_physics_rapier::dim2::{combine_rule, interaction_groups};
+use acacia_physics_rapier::dim2::{body_type_to_rapier, combine_rule, interaction_groups};
 use acacia_physics2d::components::{Collider2D, ColliderShape2D, Joint2D, JointKind2D, Rigidbody2D};
 use acacia_physics2d::engine::is_valid_edge;
 use glam::Vec2;
 use rapier2d::math::Vector;
 use rapier2d::prelude::{
-    Collider, ColliderBuilder, ColliderHandle, FixedJoint, GenericJoint, InteractionGroups, PrismaticJoint,
+    Collider, ColliderBuilder, ColliderHandle, FixedJoint, GenericJoint, InteractionGroups, LockedAxes, PrismaticJoint,
     RevoluteJoint, RigidBody, RigidBodyBuilder, RigidBodyHandle, RopeJoint, SharedShape, SpringJoint,
 };
 
@@ -29,6 +29,25 @@ pub(super) fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) ->
         builder = builder.lock_rotations();
     }
     builder.build()
+}
+
+/// Whether the sync has nothing to write to `body`: it stands at `pose` and
+/// holds what `rb` asks for. A body that matches is left unborrowed, since
+/// Rapier goes over every mutably borrowed body again in its next step. Both
+/// planar rotation locks count, because the sync sets them on its first write.
+pub(super) fn body_matches(body: &RigidBody, rb: &Rigidbody2D, pose: &rapier2d::math::Pose) -> bool {
+    let locked = body.locked_axes();
+    body.position() == pose
+        && body.next_position() == pose
+        && body.body_type() == body_type_to_rapier(rb.body_type())
+        && body.gravity_scale() == rb.gravity_scale()
+        && body.linear_damping() == rb.linear_damping()
+        && body.angular_damping() == rb.angular_damping()
+        && locked.contains(LockedAxes::TRANSLATION_LOCKED_X) == rb.freeze_position().x
+        && locked.contains(LockedAxes::TRANSLATION_LOCKED_Y) == rb.freeze_position().y
+        && locked.contains(LockedAxes::ROTATION_LOCKED_X | LockedAxes::ROTATION_LOCKED_Y)
+        && locked.contains(LockedAxes::ROTATION_LOCKED_Z) == rb.freeze_rotation()
+        && body.is_ccd_enabled() == rb.ccd_enabled()
 }
 
 /// The rapier shape for `shape`. Colliders and shape queries both build their

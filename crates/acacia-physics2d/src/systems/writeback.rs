@@ -6,10 +6,12 @@
 
 use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
+use acacia_ecs::query::filter::With;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, MutRef, Transform2D, World, WorldTransform2D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
+use hashbrown::HashSet;
 
 use crate::components::{PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
@@ -103,13 +105,23 @@ pub fn physics_writeback_2d(
     }
 }
 
+/// Keeps the world transform of every parent of a rigidbody for the
+/// writeback, which asks for no other. A world without a parented body keeps
+/// none and reads no transform.
 pub fn cache_parent_transforms_2d(
+    body_parents: Query<&'static Parent, Active, With<Rigidbody2D>>,
     globals: Query<(Entity, &'static WorldTransform2D), Active>,
     mut cache: ResMut<PhysicsParentTransformCache2D>,
 ) {
     cache.clear();
+    let parents: HashSet<Entity> = body_parents.iter().map(|parent| parent.0).collect();
+    if parents.is_empty() {
+        return;
+    }
     for (entity, transform) in globals.iter() {
-        cache.insert(entity, *transform);
+        if parents.contains(&entity) {
+            cache.insert(entity, *transform);
+        }
     }
 }
 
@@ -232,3 +244,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
 // Silence unused-import warning when only the exclusive path is exercised.
 #[allow(dead_code)]
 fn _kept(_: &PhysicsWorld2D) {}
+
+#[cfg(test)]
+#[path = "../tests/systems/writeback/mod.rs"]
+mod tests;

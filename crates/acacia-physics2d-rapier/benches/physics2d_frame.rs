@@ -116,6 +116,22 @@ fn stacks(count: usize) -> App {
     app
 }
 
+/// `count` pieces of a level that never move and touch nothing: every other
+/// one a static body, the rest colliders without a body of their own.
+fn level(count: usize) -> App {
+    let mut app = game();
+    for index in 0..count {
+        let position = Vec2::new(index as f32 * STACK_SPACING, 0.0);
+        if index % 2 == 0 {
+            spawn_body(&mut app, BodyType::Static, crate_collider(), position);
+        } else {
+            let piece = place(&mut app, position);
+            app.world.insert(piece, crate_collider());
+        }
+    }
+    app
+}
+
 fn settle(app: &mut App, count: usize) {
     for _ in 0..SETTLE_LIMIT {
         frame(app);
@@ -257,6 +273,22 @@ fn step_cases(c: &mut Criterion<Instructions>) {
             assert_eq!(sleeping(&app), count, "a resting body woke up");
         },
     );
+    criterion_case!(group, "physics2d.step.static.5000", |b| {
+        const COUNT: usize = 5_000;
+        let mut app = level(COUNT);
+        frames(&mut app, FRAMES);
+        let before = fixed_steps(&app);
+        b.iter(|| frames(&mut app, FRAMES));
+        assert_eq!(fixed_steps(&app) - before, FRAMES);
+        with_physics(&app, |world| {
+            assert_eq!(world.body_count(), COUNT, "every piece of the level has its body");
+            assert_eq!(
+                world.collider_count(),
+                COUNT,
+                "every piece of the level has its collider"
+            );
+        });
+    });
     criterion_parameterized_cases!(
         group,
         [

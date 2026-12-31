@@ -299,10 +299,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         self.core.integration_parameters.num_internal_stabilization_iterations = config.position_iterations as usize;
         self.core.integration_parameters.max_ccd_substeps = if config.ccd_enabled { 1 } else { 0 };
         self.step_simulation(&gravity);
-        for (_, body) in self.core.rigid_body_set.iter_mut() {
-            body.reset_forces(false);
-            body.reset_torques(false);
-        }
+        self.reset_applied_forces();
     }
 
     fn sync_joint(&mut self, joint_entity: Entity, body_a: Entity, body_b: Entity, joint: &Joint3D) {

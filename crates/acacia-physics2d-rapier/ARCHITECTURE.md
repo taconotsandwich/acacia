@@ -66,6 +66,9 @@ Package: `acacia-physics2d`. Zone: runtime.
 6. The Kani proofs check that collision layers map to Rapier groups as
    `CollisionFilter::allows` decides, and that query filtering matches
    the membership predicate.
+7. Syncing a tracked body borrows it or its collider mutably only when
+   the pose, the settings or the collision groups differ: Rapier goes
+   over every mutably borrowed body and collider again in its next step.
 
 ## Dependencies
 

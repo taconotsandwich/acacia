@@ -18,6 +18,9 @@ pub struct RapierBackend3D {
     pub(crate) core: RapierCore,
     pub pending_collision_events: Vec<CollisionEvent3D>,
     pub pending_trigger_events: Vec<TriggerEvent3D>,
+    /// The bodies that hold a force or torque after a step, kept so the list
+    /// holds its capacity.
+    forced_bodies: Vec<RigidBodyHandle>,
 }
 
 impl RapierBackend3D {
@@ -26,6 +29,27 @@ impl RapierBackend3D {
             core: RapierCore::new(),
             pending_collision_events: Vec::new(),
             pending_trigger_events: Vec::new(),
+            forced_bodies: Vec::new(),
+        }
+    }
+
+    /// Clear the forces and torques the bodies took into the last step, so
+    /// each acts for one step. Only a body that holds one is borrowed mutably:
+    /// Rapier takes a mutably borrowed body as changed by the user and goes
+    /// over it again in its next step.
+    pub(crate) fn reset_applied_forces(&mut self) {
+        let bodies = &mut self.core.rigid_body_set;
+        self.forced_bodies.extend(
+            bodies
+                .iter()
+                .filter(|(_, body)| body.user_force() != Vector::ZERO || body.user_torque() != AngVector::ZERO)
+                .map(|(handle, _)| handle),
+        );
+        for handle in self.forced_bodies.drain(..) {
+            if let Some(body) = bodies.get_mut(handle) {
+                body.reset_forces(false);
+                body.reset_torques(false);
+            }
         }
     }
 

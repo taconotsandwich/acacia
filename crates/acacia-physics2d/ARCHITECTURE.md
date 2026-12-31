@@ -64,8 +64,8 @@ Package: `acacia-physics2d`. Zone: runtime.
    body's world, and steps every world at the configured fixed delta.
 4. `joint_break_check_2d` estimates force as impulse over dt and breaks
    joints past their thresholds.
-5. `cache_parent_transforms_2d` and `physics_writeback_2d` write every
-   non-static body's world pose and parent-relative local pose back.
+5. `cache_parent_transforms_2d` keeps the pose of each body's parent only;
+   `physics_writeback_2d` writes non-static world and local poses back.
 6. `physics_publish_events_2d` drains every world's events into ECS
    events and, when the resource exists, the `EngineEventQueue`.
 

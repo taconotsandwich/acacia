@@ -1,5 +1,6 @@
 //! A 2D physics backend that keeps the bodies a test builds by hand and
-//! records the scene queries it is asked, answering each with a canned value,
+//! records the bodies it is asked to sync and the scene queries it is asked,
+//! answering each query with a canned value,
 //! and the world registry that mints its worlds on it: what the engine
 //! gravity tests and the script tests hand a world.
 
@@ -136,6 +137,8 @@ pub(crate) struct Body {
 pub(crate) struct TestBackend {
     /// The bodies the test built, by entity.
     pub(crate) bodies: HashMap<Entity, Body>,
+    /// The entities whose body the systems asked it to sync, oldest first.
+    pub(crate) synced: Vec<Entity>,
     queries: Queries,
     collisions: Vec<CollisionEvent2D>,
     triggers: Vec<TriggerEvent2D>,
@@ -152,7 +155,9 @@ impl TestBackend {
 }
 
 impl PhysicsBackend2D for TestBackend {
-    fn sync_entity(&mut self, _: Entity, _: &Rigidbody2D, _: Vec2, _: f32, _: Option<&Collider2D>) {}
+    fn sync_entity(&mut self, entity: Entity, _: &Rigidbody2D, _: Vec2, _: f32, _: Option<&Collider2D>) {
+        self.synced.push(entity);
+    }
     fn rebuild_collider(&mut self, _: Entity, _: &Collider2D) {}
     fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider2D, _: Vec2, _: f32) {}
     fn remove_body(&mut self, entity: Entity) {

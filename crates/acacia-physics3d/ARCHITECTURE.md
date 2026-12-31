@@ -63,8 +63,8 @@ Package: `acacia-physics3d`. Zone: runtime.
    configured fixed delta.
 4. `joint_break_check_3d` breaks joints past their force or torque
    thresholds.
-5. `cache_parent_transforms` and `physics_writeback_3d` write every
-   non-static body's world pose and parent-relative local pose back.
+5. `cache_parent_transforms` keeps the pose of each body's parent only;
+   `physics_writeback_3d` writes non-static world and local poses back.
 6. `physics_publish_events_3d` drains the world's events into ECS events
    and, when the resource exists, the `EngineEventQueue`.
 7. `physics_debug_draw` fills `DebugDrawBuffer` when

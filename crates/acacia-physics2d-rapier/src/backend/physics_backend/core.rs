@@ -13,7 +13,8 @@ use smallvec::SmallVec;
 
 use super::super::RapierBackend2D;
 use super::super::builders::{
-    apply_mass_override, build_rapier_body, build_rapier_collider, build_rapier_joint_2d, compute_interaction_groups,
+    apply_mass_override, body_matches, build_rapier_body, build_rapier_collider, build_rapier_joint_2d,
+    compute_interaction_groups,
 };
 use super::queries;
 
@@ -28,7 +29,12 @@ impl PhysicsBackend2D for RapierBackend2D {
     ) {
         let pose = pose_from_pos_angle(global_pos, global_rot);
         if let Some(body_handle) = self.lookup_body(entity) {
-            if let Some(body) = self.core.rigid_body_set.get_mut(body_handle) {
+            let matches = self
+                .core
+                .rigid_body_set
+                .get(body_handle)
+                .is_some_and(|body| body_matches(body, rb, &pose));
+            if !matches && let Some(body) = self.core.rigid_body_set.get_mut(body_handle) {
                 body.set_position(pose, true);
                 body.set_body_type(body_type_to_rapier(rb.body_type()), true);
                 body.set_gravity_scale(rb.gravity_scale(), true);
@@ -40,8 +46,15 @@ impl PhysicsBackend2D for RapierBackend2D {
             }
             match (collider, self.lookup_collider(entity)) {
                 (Some(collider), Some(ch)) => {
-                    if let Some(col) = self.core.collider_set.get_mut(ch) {
-                        col.set_collision_groups(compute_interaction_groups(Some(collider)));
+                    let groups = compute_interaction_groups(Some(collider));
+                    if self
+                        .core
+                        .collider_set
+                        .get(ch)
+                        .is_some_and(|col| col.collision_groups() != groups)
+                        && let Some(col) = self.core.collider_set.get_mut(ch)
+                    {
+                        col.set_collision_groups(groups);
                     }
                 }
                 (None, Some(_)) => self.remove_collider(entity),

@@ -79,13 +79,14 @@ type ChildColliderQuery2D<'w> = Query<
 >;
 
 type ParentQuery<'w> = Query<'w, (Entity, &'static Parent), Active>;
-type RigidbodyWorldQuery<'w> = Query<'w, (Entity, &'static Rigidbody2D), Active>;
+/// The rigidbodies the routing leaves out: those without a world transform.
+type UnplacedRigidbodyQuery<'w> = Query<'w, (Entity, &'static Rigidbody2D), Active, Without<WorldTransform2D>>;
 type PhysicsSyncQueries<'w> = (
     SyncQuery<'w>,
     ChangedColliderQuery<'w>,
     ChildColliderQuery2D<'w>,
     ParentQuery<'w>,
-    RigidbodyWorldQuery<'w>,
+    UnplacedRigidbodyQuery<'w>,
 );
 
 /// Walk the `Parent` chain starting from `start` (the child collider's
