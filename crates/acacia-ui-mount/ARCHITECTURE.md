@@ -70,6 +70,8 @@ Package: `acacia-ui`. Zone: runtime.
    Scroll glide, fling, and smooth scroll motion run through `UIMotionPort`.
 7. Input and presentation share one hit test: a box is hit where it is
    drawn, inside every clip above it, on the canvas `window_hit` names.
+   `window_hit/landing.rs` keeps what a point landed on while no element
+   carries a mark or a compositor opacity and the placement mark stands.
 8. Container queries, then `anchor()` insets, settle by repeated layout passes;
    what never settles is reported, not cut off by an iteration cap.
 9. Semantics share paint/hit-test `display` and `visibility` gating
@@ -81,10 +83,9 @@ Package: `acacia-ui`. Zone: runtime.
     before paint through an exchange the element reuses across copied images. A sprite or texture asset draws by asset id, through the resolvers markup images use.
 11. A non-empty `title` creates one internal `popover="hint"` under the root, anchored to its owner
     with fixed UA styling, excluded from selector child counts and raising no `toggle`.
-12. Parts resolve into `UIPartStyles` without layout nodes, moving no boxes.
-    `<details>` orders its first direct `<summary>` (or a synthesized one
-    hidden from selectors) first via `VisualOrder`, enforces `name`
-    accordions and queues `toggle` events.
+12. Parts resolve into `UIPartStyles` without layout nodes, moving no boxes. `<details>`
+    orders its first direct `<summary>` (or a synthesized one hidden from selectors)
+    first via `VisualOrder`, enforces `name` accordions and queues `toggle` events.
 13. `<select>` reconciles selection against live `<option>`/`<optgroup>`
     children; a leading `<button>` replaces the default label and rewrites
     its `<selectedcontent>` on selection and label edits.
@@ -109,11 +110,10 @@ Package: `acacia-ui`. Zone: runtime.
 17. Interaction, select, text, `value`, `dir` and child edits notify the
     selector and automatic-direction readers they affect; only elements
     whose matches flip restyle. Cell span writes invalidate layout.
-18. Code dispatch collects a node's listener slots on reaching the node and
-    calls each only while its slot is still there, a `once` slot removed
-    first, holding a clone of the callback and no store borrow. A listener
-    may remove itself, its node or the document; one added to the node
-    being dispatched waits for the next event.
+18. Code dispatch collects a node's listener slots on reaching the node and calls each
+    only while its slot is still there, a `once` slot removed first, holding a clone of
+    the callback and no store borrow. A listener may remove itself, its node or the
+    document; one added to the node being dispatched waits for the next event.
 19. A line height smaller than the content area leaves the leading
     negative, so an inline box's descent may be negative and its box lie
     wholly above the baseline; a line box is the span between its boxes'

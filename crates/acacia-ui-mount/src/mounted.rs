@@ -171,6 +171,9 @@ pub struct MountedUIInstance {
     pub(crate) anonymous_tables: crate::systems::layout::anonymous_tables::AnonymousTables,
     /// Image alpha masks used for `hit-test-alpha`.
     pub(crate) image_coverage: acacia_ui_paint::UICoverageMasks,
+    /// What points on this canvas landed on since it last changed. Behind a
+    /// lock because a hit test reads the canvas without owning it.
+    pub(crate) landings: std::sync::Mutex<crate::systems::window_hit::landing::Landings>,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<Entity>,
     pub structural_readers: crate::systems::style::RelationIndex,
     /// The cascade, in tree order.
@@ -372,6 +375,7 @@ impl MountedUIInstance {
             inline_layout: InlineLayoutState::default(),
             anonymous_tables: Default::default(),
             image_coverage: Default::default(),
+            landings: Default::default(),
             pending_layout_structure: Default::default(),
             structural_readers: Default::default(),
             stylesheet_link_slots: vec![None; stylesheet_links],
