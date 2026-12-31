@@ -262,6 +262,29 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_key_off(Id.NativeValue), "Audio voice key-off failed");
     }
 
+    /// <summary>How much of this voice the reverb zones it is in receive, finite and not negative.</summary>
+    public unsafe float ReverbLevel
+    {
+        get
+        {
+            ThrowIfInvalid();
+            float level;
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_reverb_level(Id.NativeValue, (IntPtr)(&level)),
+                "Audio voice reverb level read failed"
+            );
+            return level;
+        }
+        set
+        {
+            ThrowIfInvalid();
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_reverb_level(Id.NativeValue, value),
+                "Audio voice reverb level change failed"
+            );
+        }
+    }
+
     public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
         ArgumentNullException.ThrowIfNull(target);

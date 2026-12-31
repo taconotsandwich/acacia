@@ -47,6 +47,29 @@ public static partial class Audio
         }
     }
 
+    /// <summary>The zones a listener slot hears.</summary>
+    public static unsafe ListenerZoneFilter GetListenerZoneFilter(int index)
+    {
+        RequireListenerIndex(index);
+        byte dimension;
+        uint layers;
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_get_listener_zone_filter((uint)index, (IntPtr)(&dimension), (IntPtr)(&layers)),
+            "Listener zone filter read failed"
+        );
+        return new((AudioGeometryDimension)dimension, layers);
+    }
+
+    /// <summary>Choose the zones a listener slot hears.</summary>
+    public static void SetListenerZoneFilter(int index, ListenerZoneFilter filter)
+    {
+        RequireListenerIndex(index);
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_set_listener_zone_filter((uint)index, (byte)filter.Dimension, filter.Layers),
+            "Listener zone filter change failed"
+        );
+    }
+
     internal static void RequireListenerIndex(int index) =>
         AudioGuards.RequireParameter(index is >= 0 and < MaxListeners, "listener", "listener index must be in 0..8");
 }

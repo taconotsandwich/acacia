@@ -12,3 +12,40 @@ params = [
     { name = "level_db", type = "f32" },
 ]
 doc = "Set how rooms turn into early reflections. Takes effect on the next room update."
+
+[[functions]]
+name = "acacia_audio_reflect_get_settings"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "enabled", type = "*mut u8" },
+    { name = "max_order", type = "*mut u8" },
+    { name = "max_reflections", type = "*mut u16" },
+    { name = "max_distance", type = "*mut f32" },
+    { name = "level_db", type = "*mut f32" },
+]
+doc = "Read how rooms turn into early reflections."
+
+[[functions]]
+name = "acacia_audio_reflect_set_diffraction"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "max_portals", type = "u8" },
+    { name = "shape", type = "u8" },
+    { name = "points", type = "*const f32" },
+    { name = "count", type = "u32" },
+]
+doc = "Set how sound bends through portals. Points hold two floats each: a turn in degrees and the obstruction it picks up."
+
+[[functions]]
+name = "acacia_audio_reflect_get_diffraction"
+ffi_group = "Audio"
+returns = "i32"
+params = [
+    { name = "max_portals", type = "*mut u8", web_single_value = true },
+    { name = "shape", type = "*mut u8", web_single_value = true },
+    { name = "points", type = "*mut f32", web_length = "capacity" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Read how sound bends through portals. Returns the float count of the points, or -1, and writes them only when capacity holds all."

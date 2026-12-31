@@ -79,12 +79,12 @@ public sealed partial class AudioEventInstance : IDisposable
     }
 
     /// <summary>Effective playback and bus-automation destination, inherited or authored.</summary>
-    public AudioBusId Bus
+    public AudioBus Bus
     {
         get
         {
             ThrowIfReleased();
-            return AudioMixer.GetBus(AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus)).Id;
+            return AudioMixer.GetBus(AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus));
         }
     }
 
@@ -589,11 +589,16 @@ public sealed partial class AudioEventInstance : IDisposable
         );
     }
 
-    public float GetSendLevel(AudioBusId bus, AudioSendTap tap = AudioSendTap.PostFader)
+    public float GetSendLevel(AudioBus bus, AudioSendTap tap = AudioSendTap.PostFader)
     {
+        ArgumentNullException.ThrowIfNull(bus);
         ThrowIfReleased();
         return RequireFinite(
-            NativeMethods.acacia_audio_event_get_send(Id, bus.Value, tap == AudioSendTap.PreFader ? (byte)1 : (byte)0)
+            NativeMethods.acacia_audio_event_get_send(
+                Id,
+                bus.Id.Value,
+                tap == AudioSendTap.PreFader ? (byte)1 : (byte)0
+            )
         );
     }
 

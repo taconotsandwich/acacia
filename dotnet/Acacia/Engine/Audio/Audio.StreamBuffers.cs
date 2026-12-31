@@ -2,6 +2,21 @@ namespace Acacia.Engine.Audio;
 
 public static partial class Audio
 {
+    /// <summary>
+    /// Keep the first block of a streamed clip decoded, so its voices start without waiting for the decoder. Dispose
+    /// the result to give the block back.
+    /// </summary>
+    public static unsafe AudioStreamPrefetch PrefetchStream(AudioClipAsset clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        ulong handle;
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_stream_prefetch_create(clip.Handle, (IntPtr)(&handle)),
+            "Stream prefetch failed"
+        );
+        return new(handle);
+    }
+
     /// <summary>Read aggregate encoded buffering without retaining decoders or audio buffers.</summary>
     public static unsafe AudioStreamBufferStatus StreamBufferStatus
     {

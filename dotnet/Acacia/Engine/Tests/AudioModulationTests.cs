@@ -129,7 +129,7 @@ public class AudioModulationTests
     public void EventSendsValidateOwnershipBeforeNativeCalls()
     {
         var instance = new AudioEventInstance(42);
-        AudioBusId bus = new(9);
+        AudioBus bus = new(new AudioBusId(9));
         Assert.Throws<InvalidOperationException>(() => instance.GetSendLevel(bus));
         instance.Invalidate();
         Assert.Throws<ObjectDisposedException>(() => instance.GetSendLevel(bus));
