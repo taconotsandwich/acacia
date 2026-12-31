@@ -306,6 +306,9 @@ pub(super) fn repair_t_junctions_pub(polygons: &mut [NavMeshPolygon3D], vertices
     repair_t_junctions(polygons, vertices);
 }
 
+/// A vertex an edge may pass through: its index, then x, y and z.
+type Candidate = (u32, f32, f32, f32);
+
 fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
     // Collect a list of (index, x, y, z) for every vertex actively
     // used by some polygon. Orphan vertices (e.g. left over from
@@ -326,7 +329,7 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
     }
     // Sorted by x, so an edge reads only the candidates inside its x range.
     // A candidate with no x order is inside every range.
-    let (mut candidates, unordered): (Vec<(u32, f32, f32, f32)>, Vec<(u32, f32, f32, f32)>) = used
+    let (mut candidates, unordered): (Vec<Candidate>, Vec<Candidate>) = used
         .iter()
         .enumerate()
         .filter_map(|(i, u)| {

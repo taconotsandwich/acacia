@@ -20,6 +20,9 @@ fn priority_share_high_importance_self_gets_permissive_plane() {
     assert!(s < 0.05, "priority-99 self should have restrictive plane; got {s}");
 }
 
+/// One change to a stepped simulation.
+type Change = fn(&mut RvoSimulation);
+
 /// Faster than any agent here may go, so no solve gives it.
 const PLANTED: Vec2 = Vec2::new(7.0, 7.0);
 
@@ -77,7 +80,7 @@ fn an_agent_whose_inputs_did_not_change_keeps_its_solve() {
 
 #[test]
 fn an_agent_solves_again_when_one_of_its_own_inputs_changes() {
-    let changes: [(&str, fn(&mut RvoSimulation)); 7] = [
+    let changes: [(&str, Change); 7] = [
         ("position", |simulation| {
             simulation.set_position(watched(), Vec2::new(0.25, 0.0));
         }),
@@ -104,7 +107,7 @@ fn an_agent_solves_again_when_one_of_its_own_inputs_changes() {
 
 #[test]
 fn an_agent_solves_again_when_a_neighbour_changes() {
-    let changes: [(&str, fn(&mut RvoSimulation)); 5] = [
+    let changes: [(&str, Change); 5] = [
         ("position", |simulation| {
             simulation.set_position(neighbour(), Vec2::new(2.5, 0.0));
         }),
@@ -125,7 +128,7 @@ fn an_agent_solves_again_when_a_neighbour_changes() {
 
 #[test]
 fn every_agent_solves_again_when_the_obstacles_change() {
-    let changes: [(&str, fn(&mut RvoSimulation)); 4] = [
+    let changes: [(&str, Change); 4] = [
         ("one more", |simulation| {
             simulation.add_static_obstacle(Vec2::new(-3.0, 4.0), Vec2::new(-3.0, -1.0));
         }),
