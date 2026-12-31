@@ -341,6 +341,7 @@ fn extension_filtered_asset_shortcut_only_fires_for_matching_asset() {
     };
     use acacia_editor_host::managed_editor::AssetActionDeclaration;
 
+    crate::initialize_editor_registry();
     let png_id = acacia_core::AssetId::new().to_string();
     let txt_id = acacia_core::AssetId::new().to_string();
     let mut state = EditorState::default();

@@ -328,6 +328,7 @@ fn the_create_button_is_semibold() {
 
 #[test]
 fn rename_project_dialog_shows_save_name_reports_errors_and_renames_open_project() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("kept-folder");
     std::fs::create_dir_all(&project_dir).unwrap();
