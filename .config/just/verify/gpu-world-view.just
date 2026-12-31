@@ -95,4 +95,4 @@ gpu-world-view-rendering-tilemap3d:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-tilemap-rendering3d:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-tilemap,acacia-rendering3d --test integration -- world_view_tilemap_rendering3d::capture::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-tilemap,acacia-rendering3d --test integration -- world_view_rendering_tilemap::tile_picking:: world_view_tilemap_rendering3d::capture::
