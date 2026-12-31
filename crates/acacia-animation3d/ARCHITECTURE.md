@@ -137,7 +137,7 @@ Package: `acacia-animation3d`. Zone: runtime.
   own asset table, and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency; the
   self dev-dependency turns `native-scripts` on in every test build. `engine::blend_shapes` tests judge each rule;
   the `blend_shapes::script_world` tests run them through `BlendShapes` and need `runtime-render`.
-- Steps: `breadth.acacia-animation3d` (`authoring`), `formal.reachability.benchmark-workloads`,
+- Steps: `breadth.acacia-animation3d` (`authoring`), `.blend-shapes` (the `BlendShapes` tests, with `runtime-render`), `formal.reachability.benchmark-workloads`,
   `gpu.animation-morph-target` (`acacia-rendering3d-shader-aot` `mesh_deform`), and exact-name steps in
   `.config/just/verify/animation.just` (`animation.playback.*`, `scheduling.*`, `identity.*`, `preview.*`) and
   `animation-inspection.just` (`layers.*`, `inspection.*`).
