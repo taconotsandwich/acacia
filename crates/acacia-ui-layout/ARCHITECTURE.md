@@ -43,7 +43,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `LayoutTree`: `Entity`-keyed nodes addressed by `taffy::NodeId` (encoding
   `Entity` bits, generation 0 reserved for anonymous boxes), each with its
-  parent, children, `taffy` cache, layout, and hoisted out-of-flow boxes.
+  parent, children, `taffy` cache, layout, placed box, containing block and hoisted out-of-flow boxes.
   `NodeStore` holds them in pages by key index, one table for entities and one for anonymous ids.
 - `LayoutStyle`: what `computed_to_taffy` returns. It derefs to
   `taffy::Style` and carries `CalcId` handles for `calc()` lengths that

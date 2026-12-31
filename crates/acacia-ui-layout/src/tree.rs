@@ -5,7 +5,7 @@ mod table;
 mod taffy_view;
 
 use acacia_core::{Entity, Rect};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::calc_style::{LayoutStyle, NodeCalc};
 use crate::table::{TableBox, TableGeometry};
@@ -58,6 +58,14 @@ struct LayoutNode {
     /// Re-entrancy guard while probing a node's own intrinsic `min-*`/`max-*`
     /// keyword limits.
     resolving_limits: bool,
+    /// The box the last layout gave the node when it reached it from the
+    /// root, as [`place_from_root`] found it: fractional, as layout gave it.
+    /// Paint rounds edges onto device pixels; layout never does.
+    placed: Option<taffy::Layout>,
+    /// The pass of the tree that placed the node last.
+    placed_in: u64,
+    /// The box the node hung from as a hoisted box when it was placed last.
+    containing_block: Option<taffy::NodeId>,
 }
 
 pub struct LayoutTree {
@@ -65,11 +73,11 @@ pub struct LayoutTree {
     next_anonymous: u32,
     root: Option<taffy::NodeId>,
     viewport_size: Option<[f32; 2]>,
-    /// Each box the last layout reached from the root, as
-    /// [`place_from_root`] found it: fractional, as layout gave it. Paint
-    /// rounds edges onto device pixels; layout never does.
-    placed: HashMap<taffy::NodeId, taffy::Layout>,
-    containing_blocks: HashMap<taffy::NodeId, taffy::NodeId>,
+    /// Each box the last layout reached from the root. A node removed since
+    /// stays listed until the next layout.
+    placed: Vec<taffy::NodeId>,
+    /// How many layouts placed boxes from the root.
+    pass: u64,
     changed: HashSet<taffy::NodeId>,
 }
 
@@ -104,8 +112,8 @@ impl LayoutTree {
             next_anonymous: 1,
             root: None,
             viewport_size: None,
-            placed: HashMap::new(),
-            containing_blocks: HashMap::new(),
+            placed: Vec::new(),
+            pass: 0,
             changed: HashSet::new(),
         }
     }
@@ -146,6 +154,9 @@ impl LayoutTree {
             inline_context: false,
             inline_last_baseline: None,
             resolving_limits: false,
+            placed: None,
+            placed_in: 0,
+            containing_block: None,
         }
     }
 
@@ -251,21 +262,25 @@ impl LayoutTree {
         if self.root == Some(node) {
             self.root = None;
         }
-        self.placed.remove(&node);
-        if let Some(cb) = self.containing_blocks.remove(&node)
-            && self.is_live(cb)
+        let entry = self.node_mut(node);
+        let containing_block = entry.containing_block;
+        let parent = entry.parent;
+        let hoisted = std::mem::take(&mut entry.hoisted_children);
+        if let Some(cb) = containing_block
+            && let Some(entry) = self.nodes.get_mut(node_id_to_entity(cb))
         {
-            self.node_mut(cb).hoisted_children.retain(|&entry| entry != node);
+            entry.hoisted_children.retain(|&entry| entry != node);
         }
         self.changed.remove(&node);
-        if let Some(parent) = self.node(node).parent {
+        if let Some(parent) = parent {
             self.node_mut(parent).children.retain(|&entry| entry != node);
             self.mark_dirty(parent);
         }
-        let hoisted = std::mem::take(&mut self.node_mut(node).hoisted_children);
         for child in hoisted {
-            if self.containing_blocks.get(&child) == Some(&node) {
-                self.containing_blocks.remove(&child);
+            if let Some(entry) = self.nodes.get_mut(node_id_to_entity(child))
+                && entry.containing_block == Some(node)
+            {
+                entry.containing_block = None;
             }
         }
         let children = std::mem::take(&mut self.node_mut(node).children);
@@ -400,7 +415,7 @@ impl LayoutTree {
     }
 
     pub fn containing_block(&self, node: taffy::NodeId) -> Option<taffy::NodeId> {
-        self.containing_blocks.get(&node).copied()
+        self.nodes.get(node_id_to_entity(node))?.containing_block
     }
 
     pub fn hoisted_children(&self, node: taffy::NodeId) -> &[taffy::NodeId] {
@@ -467,39 +482,45 @@ impl LayoutTree {
             let mut view = LayoutTreeView { tree: self, delegate };
             view.resolve_node_box(root, viewport, available);
             taffy::compute_root_layout(&mut view, root, available);
-            let prev_placed = std::mem::take(&mut self.placed);
-            let mut next_placed = HashMap::with_capacity(prev_placed.len());
-            let mut containing_blocks = std::mem::take(&mut self.containing_blocks);
-            containing_blocks.clear();
-            let mut changed = std::mem::take(&mut self.changed);
-            let mut resized = Vec::new();
-            place_from_root(
-                self,
-                root,
-                &prev_placed,
-                &mut next_placed,
-                &mut containing_blocks,
-                &mut resized,
-                &mut changed,
-            );
+            self.pass = self.pass.checked_add(1).expect("layout passes exhausted");
+            let pass = self.pass;
+            let placed_before = std::mem::take(&mut self.placed);
+            let mut placing = Placing {
+                placed: Vec::with_capacity(placed_before.len()),
+                resized: Vec::new(),
+                changed: std::mem::take(&mut self.changed),
+            };
+            place_from_root(self, root, Hung::Root, &mut placing);
+            let Placing {
+                placed,
+                mut resized,
+                mut changed,
+            } = placing;
             let zero = taffy::Layout::with_order(0);
-            for (node, previous) in prev_placed {
-                if !next_placed.contains_key(&node) && self.is_live(node) {
-                    self.node_mut(node).final_layout = zero;
-                    if previous.size != zero.size {
-                        resized.push(node);
-                    }
-                    if previous.location != zero.location
-                        || previous.size != zero.size
-                        || previous.border != zero.border
-                        || previous.padding != zero.padding
-                    {
-                        changed.insert(node);
-                    }
+            for node in placed_before {
+                let Some(entry) = self.nodes.get_mut(node_id_to_entity(node)) else {
+                    continue;
+                };
+                if entry.placed_in == pass {
+                    continue;
+                }
+                let Some(previous) = entry.placed.take() else {
+                    continue;
+                };
+                entry.containing_block = None;
+                entry.final_layout = zero;
+                if previous.size != zero.size {
+                    resized.push(node);
+                }
+                if previous.location != zero.location
+                    || previous.size != zero.size
+                    || previous.border != zero.border
+                    || previous.padding != zero.padding
+                {
+                    changed.insert(node);
                 }
             }
-            self.placed = next_placed;
-            self.containing_blocks = containing_blocks;
+            self.placed = placed;
             self.changed = changed;
             for node in resized {
                 let data = &mut self.node_mut(node).data;
@@ -565,10 +586,8 @@ impl LayoutTree {
     /// The box the last layout gave `node`; one the root has never reached
     /// keeps its initial layout.
     fn final_layout(&self, node: taffy::NodeId) -> &taffy::Layout {
-        match self.placed.get(&node) {
-            Some(layout) => layout,
-            None => &self.node(node).final_layout,
-        }
+        let entry = self.node(node);
+        entry.placed.as_ref().unwrap_or(&entry.final_layout)
     }
 
     pub fn root(&self) -> Option<taffy::NodeId> {
@@ -643,27 +662,46 @@ impl Default for LayoutTree {
     }
 }
 
+/// What placing boxes from the root gathers: each box reached, in the order
+/// it was reached, the ones whose size changed and the ones whose box did.
+struct Placing {
+    placed: Vec<taffy::NodeId>,
+    resized: Vec<taffy::NodeId>,
+    changed: HashSet<taffy::NodeId>,
+}
+
+/// How [`place_from_root`] came to a box.
+#[derive(Clone, Copy)]
+enum Hung {
+    Root,
+    /// As a child, which places an in-flow box only.
+    Child,
+    /// As a box hoisted to the containing block named.
+    Hoisted(taffy::NodeId),
+}
+
 /// Records the box layout gave `node` and every box under it that the root
 /// reaches, each hoisted box against the containing block it hangs from, and
-/// notes the ones that moved or resized since `prev_placed`.
+/// notes the ones that moved or resized since the layout before.
 ///
 /// Boxes keep the fractions layout gave them: rounding happens once, when
 /// paint snaps edges onto device pixels.
-fn place_from_root(
-    tree: &LayoutTree,
-    node: taffy::NodeId,
-    prev_placed: &HashMap<taffy::NodeId, taffy::Layout>,
-    next_placed: &mut HashMap<taffy::NodeId, taffy::Layout>,
-    containing_blocks: &mut HashMap<taffy::NodeId, taffy::NodeId>,
-    resized: &mut Vec<taffy::NodeId>,
-    changed: &mut HashSet<taffy::NodeId>,
-) {
-    let entry = tree.node(node);
+fn place_from_root(tree: &mut LayoutTree, node: taffy::NodeId, hung: Hung, placing: &mut Placing) {
+    let pass = tree.pass;
+    let entry = tree.node_mut(node);
+    if matches!(hung, Hung::Child) && entry.style.position.is_out_of_flow() {
+        return;
+    }
     let layout = entry.unrounded_layout;
-    let previous = prev_placed.get(&node);
-    next_placed.insert(node, layout);
+    let previous = entry.placed.replace(layout);
+    entry.placed_in = pass;
+    entry.containing_block = match hung {
+        Hung::Hoisted(containing_block) => Some(containing_block),
+        Hung::Root | Hung::Child => None,
+    };
+    placing.placed.push(node);
     if previous.is_none_or(|previous| previous.size != layout.size) {
-        resized.push(node);
+        placing.resized.push(node);
     }
     if previous.is_none_or(|previous| {
         previous.location != layout.location
@@ -671,34 +709,19 @@ fn place_from_root(
             || previous.border != layout.border
             || previous.padding != layout.padding
     }) {
-        changed.insert(node);
+        placing.changed.insert(node);
     }
     if entry.style.display == taffy::Display::None {
         return;
     }
-    for &child in &entry.children {
-        if !tree.node(child).style.position.is_out_of_flow() {
-            place_from_root(
-                tree,
-                child,
-                prev_placed,
-                next_placed,
-                containing_blocks,
-                resized,
-                changed,
-            );
-        }
+    let children = entry.children.len();
+    let hoisted = entry.hoisted_children.len();
+    for index in 0..children {
+        let child = tree.node(node).children[index];
+        place_from_root(tree, child, Hung::Child, placing);
     }
-    for &hoisted in &entry.hoisted_children {
-        containing_blocks.insert(hoisted, node);
-        place_from_root(
-            tree,
-            hoisted,
-            prev_placed,
-            next_placed,
-            containing_blocks,
-            resized,
-            changed,
-        );
+    for index in 0..hoisted {
+        let child = tree.node(node).hoisted_children[index];
+        place_from_root(tree, child, Hung::Hoisted(node), placing);
     }
 }
