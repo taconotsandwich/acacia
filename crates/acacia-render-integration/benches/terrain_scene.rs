@@ -2,16 +2,17 @@
 //! 257 heights to a side, with four blended layers, streamed around the
 //! camera.
 
+use std::collections::BTreeMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use acacia_app::App;
-use acacia_core::HeightmapFormat;
+use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture, engine::texture_new};
 use acacia_light3d::{DirectionalLight3D, ShadowConfig};
-use acacia_loader::Handle;
+use acacia_loader::{AssetError, AssetLoader, AssetServer, Handle, LoadContext};
 use acacia_render::FrameTargetDescriptor;
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
@@ -68,7 +69,7 @@ pub(crate) struct Hills {
     camera: Entity,
     view: View,
     terrain: Option<Entity>,
-    content: TerrainTileData,
+    _tile: Handle<TerrainTileData>,
 }
 
 impl Hills {
@@ -76,6 +77,7 @@ impl Hills {
     pub(crate) fn new(gpu: &GpuDevice, view: View, drawn: bool) -> Self {
         let target = FrameTargetDescriptor::game_view(scenes::WIDTH, scenes::HEIGHT).with_debug_readback();
         let (mut app, camera) = scenes::base_app(gpu, target);
+        let tile = load_tile(&mut app);
         app.add_plugin(TerrainPlugin3D);
         app.add_plugin(TerrainRenderPlugin3D);
         app.world.register_component::<Children>("Children");
@@ -84,22 +86,23 @@ impl Hills {
         let sun = app.world.spawn();
         app.world
             .add_component(sun, DirectionalLight3D::default().with_casts_shadows(false));
+        // Low before the camera: the hills shade the valleys it looks at.
         app.world.add_component(
             sun,
             acacia_ecs::engine::world_transform_3d(
                 Vec3::ZERO,
-                Quat::from_rotation_y(0.7) * Quat::from_rotation_x(0.35),
+                Quat::from_rotation_y(2.4) * Quat::from_rotation_x(0.25),
                 Vec3::ONE,
             ),
         );
-        let terrain = drawn.then(|| spawn_terrain(&mut app));
+        let terrain = drawn.then(|| spawn_terrain(&mut app, tile.id()));
         let mut hills = Self {
             app,
             sun,
             camera,
             view,
             terrain,
-            content: tile_content(),
+            _tile: tile,
         };
         let middle = hills.ground();
         hills.stand_at(middle);
@@ -132,12 +135,6 @@ impl Hills {
         **camera.as_mut().expect("the camera") = self.view.transform(ground);
     }
 
-    /// Hand every tile that loads its content, as the loader does between two
-    /// frames.
-    pub(crate) fn deliver(&mut self) {
-        deliver(&self.app, self.terrain, &self.content);
-    }
-
     /// The tiles in each state: unloaded, on their way in, and active.
     pub(crate) fn tiles(&self) -> [usize; 3] {
         let mut count = [0; 3];
@@ -158,13 +155,6 @@ impl Hills {
             .filter(|tile| tile.state == TileState::Active)
             .map(|tile| tile.coord)
             .collect()
-    }
-
-    /// The app and what hands its tiles their content before a frame, for a
-    /// helper that draws frames of the app.
-    pub(crate) fn split(&mut self) -> (&mut App, impl FnMut(&mut App) + use<>) {
-        let (terrain, content) = (self.terrain, self.content.clone());
-        (&mut self.app, move |app| deliver(app, terrain, &content))
     }
 
     /// Load four tiles at a time, as a game does, instead of all at once.
@@ -203,18 +193,33 @@ fn tiles(app: &App, terrain: Option<Entity>) -> Vec<TerrainTile> {
         .collect()
 }
 
-fn deliver(app: &App, terrain: Option<Entity>, content: &TerrainTileData) {
-    for tile in tiles(app, terrain) {
-        if tile.state == TileState::Loading {
-            let handle = tile.tile_data.expect("a loading tile has a handle");
-            if handle.get().is_none() {
-                assert!(acacia_loader::engine::handle_set_loaded(&handle, content.clone()));
-            }
-        }
+/// Gives the one content of all tiles, whatever the bytes.
+struct TileLoader(TerrainTileData);
+
+impl AssetLoader for TileLoader {
+    type Asset = TerrainTileData;
+
+    fn load(&self, _bytes: &[u8], _context: &mut LoadContext) -> Result<TerrainTileData, AssetError> {
+        Ok(self.0.clone())
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
     }
 }
 
-fn spawn_terrain(app: &mut App) -> Entity {
+/// Load the one tile asset every cell lists. The loader has to be there before
+/// the terrain's own: a server keeps the first of a type.
+fn load_tile(app: &mut App) -> Handle<TerrainTileData> {
+    let mut server = app.world.resource_mut::<AssetServer>();
+    server.register_loader(TileLoader(tile_content()));
+    let tile = server.load_from_bytes(AssetId::new(), &[]);
+    assert!(tile.get().is_some(), "the tile loads at once");
+    tile
+}
+
+/// The terrain, with `tile` in every cell.
+fn spawn_terrain(app: &mut App, tile: AssetId) -> Entity {
     let colors = [[70, 110, 40], [120, 90, 60], [130, 130, 130], [200, 190, 150]];
     let layers = colors.into_iter().enumerate().map(|(index, color)| {
         let mut layer = TerrainLayer::new(format!("layer {index}"), checkers(color), Vec2::splat(4.0));
@@ -233,7 +238,9 @@ fn spawn_terrain(app: &mut App) -> Entity {
         friction: 0.5,
         restitution: 0.0,
         collision_filter: Default::default(),
-        tiles: std::collections::BTreeMap::new(),
+        tiles: (0..SIDE * SIDE)
+            .map(|index| ([index % SIDE, index / SIDE], tile))
+            .collect::<BTreeMap<_, _>>(),
     });
     let streaming = StreamingConfig {
         max_concurrent_loads: u32::MAX,

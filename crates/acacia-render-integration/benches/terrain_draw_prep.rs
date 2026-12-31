@@ -30,8 +30,7 @@ const STEP: f32 = 64.0;
 /// The hills, or the same frame without them, drawn until nothing loads.
 fn drawn(gpu: &GpuDevice, terrain: bool) -> Hills {
     let mut hills = Hills::new(gpu, View::NearGround, terrain);
-    let (app, deliver) = hills.split();
-    let picture = frame_room::warm_up(app, gpu, deliver);
+    let picture = frame_room::warm_up(&mut hills.app, gpu, |_| {});
     // The pass is in every frame, with and without a terrain to draw.
     assert!(
         picture.has_pass(|pass| pass == "terrain_gbuffer"),
@@ -80,7 +79,6 @@ fn count_moving(b: &mut Bencher<'_, Instructions>, gpu: &GpuDevice) {
             for frame in 1..=MOVING_FRAMES {
                 hills.stand_at(start + Vec2::X * (f32::from(frame) * STEP));
                 counted_frame(&mut hills, gpu);
-                hills.deliver();
             }
             let after = hills.active();
             let new = after.iter().filter(|tile| !before.contains(tile)).count();
