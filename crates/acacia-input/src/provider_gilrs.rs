@@ -11,6 +11,8 @@ use crate::types::{GamepadModel, GamepadTrigger, InputControlBindingKind, InputT
 use acacia_core::Color;
 
 mod haptics;
+#[cfg(all(feature = "hid-haptics", any(target_os = "linux", target_os = "windows")))]
+mod hid_haptics;
 mod outputs;
 
 use outputs::{PadChange, PadOutputBackend};
@@ -26,9 +28,20 @@ pub struct GilrsProvider {
     haptics: haptics::PadHaptics<gilrs::ff::Effect>,
 }
 
+/// What drives the trigger effects and light bars in this build.
+#[cfg(all(feature = "hid-haptics", any(target_os = "linux", target_os = "windows")))]
+fn output_backend() -> Option<Box<dyn PadOutputBackend>> {
+    Some(Box::new(hid_haptics::HidHaptics::new()))
+}
+
+#[cfg(not(all(feature = "hid-haptics", any(target_os = "linux", target_os = "windows"))))]
+fn output_backend() -> Option<Box<dyn PadOutputBackend>> {
+    None
+}
+
 impl GilrsProvider {
     pub fn new() -> Result<Self, Box<gilrs::Error>> {
-        Self::build(gilrs::GilrsBuilder::new(), None)
+        Self::build(gilrs::GilrsBuilder::new(), output_backend())
     }
 
     /// A provider that reads the pads and moves none of their motors, trigger
