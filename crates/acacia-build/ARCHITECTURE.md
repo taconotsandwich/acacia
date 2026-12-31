@@ -102,13 +102,13 @@ optionally measure the bundle. The import service shuts down after node packing.
 6. Release builds remap home, cargo, engine and project paths
    (`release_paths`). `wasm-bindgen` runs at the version in the engine
    source's `Cargo.lock`. The size report never fails a build.
-7. A managed engine build passes the `EngineBuildSettings` root in the
-   engine output root as `AcaciaDotnetOutputRoot` and holds its `.lock`
-   (`DotnetOutput`); no output root fails it (`BuildError::Paths`).
-8. App-host test builds and managed importer builds compile project scripts with
-   the editor-flavor settings and reference `Acacia.Editor.dll`. Test builds'
-   assembly list and weaver outputs use the editor paths from `acacia-paths`.
+7. A managed engine build passes the `EngineBuildSettings` root in the engine output root as
+   `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); no output root fails it (`BuildError::Paths`).
+8. App-host test builds and managed importer builds compile project scripts with the editor-flavor settings and
+   reference `Acacia.Editor.dll`. Test builds' assembly list and weaver outputs use the editor paths from `acacia-paths`.
 9. A settings file stages only if `acacia_engine_packages::engine_packages_read_settings` says the role's packages read it.
+10. Every script build first calls `prepare_sdk_dotnet`, whose `DotnetSdk::with_project_acacia_sdk_source` keeps the
+    project's generated `NuGet.Config`; a `NuGet.Config` the user wrote is left as it is and printed once as a warning.
 
 ## Dependencies
 

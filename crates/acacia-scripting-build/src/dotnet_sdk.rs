@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_paths::{AcaciaPathError, AcaciaPaths, install::InstallLayout};
 
+use crate::acacia_sdk::AuthoredNugetConfig;
+
 #[path = "dotnet_sdk/control.rs"]
 mod control;
 pub use control::DotnetSdkControl;
@@ -166,22 +168,47 @@ impl DotnetSdk {
     /// modifying the user's real `~/.nuget` configuration or package cache.
     pub fn with_acacia_sdk_source(&self, feed_dir: &Path, version: &str) -> Result<Self, DotnetSdkError> {
         let fallback = crate::acacia_sdk::detect_host_nuget_packages_dir();
-        self.with_acacia_sdk_source_and_fallback(feed_dir, version, fallback.as_deref())
+        let (sdk, _) = self.with_sdk_home(None, feed_dir, version, fallback.as_deref())?;
+        Ok(sdk)
     }
 
-    pub(crate) fn with_acacia_sdk_source_and_fallback(
+    /// [`Self::with_acacia_sdk_source`] for a build of the project in
+    /// `project_dir`. The NuGet configuration of the private CLI home is also
+    /// written, with the same bytes, as `NuGet.Config` in `project_dir`, where
+    /// NuGet finds it for a restore the engine does not start, so an IDE or a
+    /// plain `dotnet restore` asks the local feed alone for an engine package
+    /// too. The file is written only when its bytes would change.
+    ///
+    /// A `NuGet.Config` there that the engine did not generate is never
+    /// written: the handle is as [`Self::with_acacia_sdk_source`] answers it,
+    /// and the file is answered the first time this process meets it, for the
+    /// caller to report.
+    pub fn with_project_acacia_sdk_source(
         &self,
+        project_dir: &Path,
+        feed_dir: &Path,
+        version: &str,
+    ) -> Result<(Self, Option<AuthoredNugetConfig>), DotnetSdkError> {
+        let fallback = crate::acacia_sdk::detect_host_nuget_packages_dir();
+        let (sdk, authored) = self.with_sdk_home(Some(project_dir), feed_dir, version, fallback.as_deref())?;
+        Ok((sdk, authored.and_then(AuthoredNugetConfig::once)))
+    }
+
+    pub(crate) fn with_sdk_home(
+        &self,
+        project_dir: Option<&Path>,
         feed_dir: &Path,
         version: &str,
         fallback: Option<&Path>,
-    ) -> Result<Self, DotnetSdkError> {
-        let (sdk_home, nuget_packages) =
-            crate::acacia_sdk::prepare_private_sdk_home(&self.cli_home, feed_dir, version, fallback)?;
-        Ok(Self {
+    ) -> Result<(Self, Option<AuthoredNugetConfig>), DotnetSdkError> {
+        let (sdk_home, nuget_packages, authored) =
+            crate::acacia_sdk::prepare_private_sdk_home(&self.cli_home, feed_dir, version, fallback, project_dir)?;
+        let sdk = Self {
             cli_home: sdk_home,
             nuget_packages: Some(nuget_packages),
             ..self.clone()
-        })
+        };
+        Ok((sdk, authored))
     }
 
     /// The private CLI home is also the child's `HOME`: .NET keeps the X509

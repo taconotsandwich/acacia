@@ -7,7 +7,7 @@ pub mod nativeaot;
 pub mod script_test_assembly;
 
 pub use acacia_sdk::{
-    ACACIA_SDK_PACKAGE_ID, ACACIA_SDK_SOURCE_ENV, acacia_sdk_nupkg_name, ensure_acacia_sdk_source,
+    ACACIA_SDK_PACKAGE_ID, ACACIA_SDK_SOURCE_ENV, AuthoredNugetConfig, acacia_sdk_nupkg_name, ensure_acacia_sdk_source,
     pack_workspace_acacia_sdk, resolve_acacia_sdk_source,
 };
 pub use dotnet_output::{

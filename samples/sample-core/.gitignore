@@ -1,4 +1,5 @@
 /caches/
 /.acacia/
 /builds/
+/NuGet.Config
 /target/

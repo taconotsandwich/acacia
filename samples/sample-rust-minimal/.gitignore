@@ -1,5 +1,6 @@
 /caches/
 /.acacia/
 /builds/
+/NuGet.Config
 /assets/scripts/rust/target/
 /target/

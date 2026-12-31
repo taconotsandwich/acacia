@@ -300,7 +300,11 @@ pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathB
         acacia_engine_identity::ENGINE_VERSION,
         &ctx.dotnet_control(),
     )?;
-    let sdk_dotnet = dotnet.with_acacia_sdk_source(&sdk_source, acacia_engine_identity::ENGINE_VERSION)?;
+    let (sdk_dotnet, authored_nuget_config) =
+        dotnet.with_project_acacia_sdk_source(&ctx.project_dir, &sdk_source, acacia_engine_identity::ENGINE_VERSION)?;
+    if let Some(authored) = authored_nuget_config {
+        eprintln!("  warning: {authored}");
+    }
     Ok((sdk_dotnet, sdk_source))
 }
 

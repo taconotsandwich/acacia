@@ -9,10 +9,21 @@ use crate::project::EditorProjectError;
 
 use super::process::{BuildCancelHandle, run_cancellable_command};
 
+/// The SDK handle a script build of the project in `project_dir` runs, which
+/// restores `Acacia.Sdk` from the engine's feed, and the project's own
+/// `NuGet.Config` when it has one the engine did not generate and this
+/// process has not reported.
 pub(super) fn prepare_sdk_dotnet(
     cancel: &BuildCancelHandle,
     dotnet: &acacia_scripting_build::DotnetSdk,
-) -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
+    project_dir: &Path,
+) -> Result<
+    (
+        acacia_scripting_build::DotnetSdk,
+        Option<acacia_scripting_build::AuthoredNugetConfig>,
+    ),
+    EditorProjectError,
+> {
     let workspace = acacia_paths::engine_source_root();
     let control = acacia_scripting_build::DotnetSdkControl {
         deadline: None,
@@ -32,7 +43,7 @@ pub(super) fn prepare_sdk_dotnet(
         }
     })?;
     dotnet
-        .with_acacia_sdk_source(&sdk_source, scaffold::ACACIA_SDK_VERSION)
+        .with_project_acacia_sdk_source(project_dir, &sdk_source, scaffold::ACACIA_SDK_VERSION)
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))
 }
 
