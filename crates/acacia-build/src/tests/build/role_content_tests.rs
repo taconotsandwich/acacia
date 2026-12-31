@@ -180,6 +180,7 @@ path = "Keyboard/Space"
 
     /// Each packed asset of `assets` with the assets its catalog entry
     /// depends on, all by path.
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     fn packed_dependencies(ctx: &BuildContext, assets: &[FixtureAsset]) -> Vec<(&'static str, Vec<&'static str>)> {
         let catalog = catalog_of(ctx);
         assets
