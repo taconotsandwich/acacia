@@ -94,12 +94,12 @@ impl AcaciaApp {
                     &canvas,
                     self.input_queue.clone(),
                     window.clone(),
-                    self.event_proxy.clone(),
+                    self.event_proxy().clone(),
                 ));
             }
             self.web_frame_pump = Some(WebFramePump::start(
                 window.clone(),
-                self.event_proxy.clone(),
+                self.event_proxy().clone(),
                 self.web_frame_gate.clone(),
             ));
             window.request_redraw();
@@ -683,6 +683,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.finish_exiting();
+    }
+}
+
+impl AcaciaApp {
+    /// Release platform wake assertions and native resources, then shut down
+    /// the application. Invoked from `ApplicationHandler::exiting`.
+    pub(super) fn finish_exiting(&mut self) {
         self.screen_awake.release_all();
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         self.clipboard.take();

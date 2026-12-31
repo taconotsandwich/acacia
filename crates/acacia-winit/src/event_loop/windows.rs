@@ -177,7 +177,7 @@ impl AcaciaApp {
             #[cfg(feature = "accessibility")]
             self.accessibility.insert(
                 id,
-                accesskit_winit::Adapter::with_event_loop_proxy(event_loop, &window, self.event_proxy.clone()),
+                accesskit_winit::Adapter::with_event_loop_proxy(event_loop, &window, self.event_proxy().clone()),
             );
             let deferred = id != PRIMARY_WINDOW_ID
                 || self
@@ -289,7 +289,16 @@ impl AcaciaApp {
             state.text_input_enabled = false;
             state.theme = resolved_theme;
         });
+        let _ = self.apply_created_window_keep_screen_awake(id);
         true
+    }
+
+    /// Apply any standing keep-screen-awake request for a window whose native
+    /// handle just came into existence, updating its reported state.
+    pub(super) fn apply_created_window_keep_screen_awake(&mut self, id: AcaciaWindowId) -> bool {
+        let applied = self.screen_awake.on_window_created(id);
+        self.update_window_state(id, |state| state.keep_screen_awake = applied);
+        applied
     }
 
     #[cfg(target_os = "macos")]

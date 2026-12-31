@@ -184,3 +184,192 @@ fn default_linux_backend_stays_false_and_warns_once() {
         0
     );
 }
+
+#[test]
+fn keep_awake_requested_before_native_window_exists_is_applied_on_create() {
+    use acacia_app::App;
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowDescriptor, WindowState, Windows};
+
+    use super::super::AcaciaApp;
+
+    let mut app = App::new();
+    let primary_state = WindowState::default();
+    let mut windows = Windows::from_primary(primary_state.clone());
+    let secondary = WindowId(1);
+    windows.insert(WindowState::from_descriptor_for(secondary, &WindowDescriptor::default()));
+    app.world.insert_resource(primary_state);
+    app.world.insert_resource(windows);
+
+    let (backend, counts) = MockBackend::new(false);
+    let mut host = AcaciaApp::new_for_test(app, backend);
+
+    // Request before the native window exists (including after a failed create).
+    let ((), warnings) = capture_warnings(|| {
+        host.apply_keep_screen_awake_command(PRIMARY_WINDOW_ID, true);
+        host.apply_keep_screen_awake_command(secondary, true);
+    });
+    assert!(warnings.is_empty(), "pre-window request must not warn: {warnings:?}");
+    assert_eq!(counts.acquires.load(Ordering::SeqCst), 0);
+    assert!(!host.app.world.resource::<WindowState>().keep_screen_awake);
+    assert!(
+        !host
+            .app
+            .world
+            .resource::<Windows>()
+            .get(secondary)
+            .unwrap()
+            .keep_screen_awake
+    );
+
+    // Clearing a pending request before creation means create does not acquire.
+    host.apply_keep_screen_awake_command(secondary, false);
+
+    // Once the primary native window is created, its standing request applies.
+    assert!(host.apply_created_window_keep_screen_awake(PRIMARY_WINDOW_ID));
+    assert_eq!(counts.acquires.load(Ordering::SeqCst), 1);
+    assert!(host.app.world.resource::<WindowState>().keep_screen_awake);
+    assert!(
+        host.app
+            .world
+            .resource::<Windows>()
+            .get(PRIMARY_WINDOW_ID)
+            .unwrap()
+            .keep_screen_awake
+    );
+
+    // Secondary cleared its request before creation, so creating it stays false.
+    assert!(!host.apply_created_window_keep_screen_awake(secondary));
+    assert_eq!(counts.acquires.load(Ordering::SeqCst), 1);
+    assert!(
+        !host
+            .app
+            .world
+            .resource::<Windows>()
+            .get(secondary)
+            .unwrap()
+            .keep_screen_awake
+    );
+
+    // Closing a window with a pending (pre-create) request drops it cleanly.
+    let tertiary = WindowId(2);
+    host.apply_keep_screen_awake_command(tertiary, true);
+    host.remove_native_window(tertiary);
+    assert!(!host.apply_created_window_keep_screen_awake(tertiary));
+}
+
+#[test]
+fn window_close_path_releases_keep_screen_awake_only_when_last_window_closes() {
+    use acacia_app::App;
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowDescriptor, WindowState, Windows};
+
+    use super::super::AcaciaApp;
+
+    let mut app = App::new();
+    let primary_state = WindowState::default();
+    let mut windows = Windows::from_primary(primary_state.clone());
+    let secondary = WindowId(1);
+    windows.insert(WindowState::from_descriptor_for(secondary, &WindowDescriptor::default()));
+    app.world.insert_resource(primary_state);
+    app.world.insert_resource(windows);
+
+    let (backend, counts) = MockBackend::new(false);
+    let mut host = AcaciaApp::new_for_test(app, backend);
+
+    host.apply_keep_screen_awake_command(PRIMARY_WINDOW_ID, true);
+    host.apply_keep_screen_awake_command(secondary, true);
+    assert!(host.apply_created_window_keep_screen_awake(PRIMARY_WINDOW_ID));
+    assert!(host.apply_created_window_keep_screen_awake(secondary));
+    assert_eq!(counts.acquires.load(Ordering::SeqCst), 1);
+    assert_eq!(counts.releases.load(Ordering::SeqCst), 0);
+
+    // Closing the secondary window through `remove_native_window` keeps the
+    // platform wake assertion held for the still-open primary window.
+    host.remove_native_window(secondary);
+    assert!(host.app.world.resource::<Windows>().get(secondary).is_none());
+    assert_eq!(counts.releases.load(Ordering::SeqCst), 0);
+
+    // Closing the primary window through `remove_native_window` releases it.
+    host.remove_native_window(PRIMARY_WINDOW_ID);
+    assert_eq!(counts.releases.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn quit_path_releases_keep_screen_awake_and_shuts_down_app() {
+    use acacia_app::App;
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
+
+    use super::super::AcaciaApp;
+
+    let shutdown_ran = Arc::new(AtomicUsize::new(0));
+    let shutdown_flag = shutdown_ran.clone();
+    let mut app = App::new();
+    app.add_shutdown_hook("test-quit", move |_| {
+        shutdown_flag.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    });
+    let primary_state = WindowState::default();
+    app.world.insert_resource(Windows::from_primary(primary_state.clone()));
+    app.world.insert_resource(primary_state);
+
+    let (backend, counts) = MockBackend::new(false);
+    let mut host = AcaciaApp::new_for_test(app, backend);
+
+    host.apply_keep_screen_awake_command(PRIMARY_WINDOW_ID, true);
+    assert!(host.apply_created_window_keep_screen_awake(PRIMARY_WINDOW_ID));
+    assert_eq!(counts.acquires.load(Ordering::SeqCst), 1);
+    assert_eq!(counts.releases.load(Ordering::SeqCst), 0);
+
+    // Exercise the exact `ApplicationHandler::exiting` teardown path.
+    host.finish_exiting();
+    assert_eq!(counts.releases.load(Ordering::SeqCst), 1);
+    assert_eq!(shutdown_ran.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn unsupported_window_icon_warns_once() {
+    use acacia_app::App;
+    use acacia_window::PRIMARY_WINDOW_ID;
+
+    use super::super::AcaciaApp;
+    use super::super::frame::WindowIconSupport;
+
+    let (backend, _) = MockBackend::new(false);
+    let mut host = AcaciaApp::new_for_test(App::new(), backend);
+
+    let (supported, logs_ok) =
+        capture_warnings(|| host.apply_window_icon_support(PRIMARY_WINDOW_ID, WindowIconSupport::Supported));
+    assert!(supported);
+    assert!(logs_ok.is_empty());
+
+    let (first, logs_first) = capture_warnings(|| {
+        host.apply_window_icon_support(
+            PRIMARY_WINDOW_ID,
+            WindowIconSupport::Unsupported("Wayland does not support per-window runtime icons"),
+        )
+    });
+    assert!(!first);
+    assert_eq!(
+        logs_first
+            .iter()
+            .filter(|entry| entry.contains("runtime window icon"))
+            .count(),
+        1,
+        "first unsupported set_icon must warn once, got: {logs_first:?}"
+    );
+
+    let (second, logs_second) = capture_warnings(|| {
+        host.apply_window_icon_support(
+            WindowId(1),
+            WindowIconSupport::Unsupported("Wayland does not support per-window runtime icons"),
+        )
+    });
+    assert!(!second);
+    assert_eq!(
+        logs_second
+            .iter()
+            .filter(|entry| entry.contains("runtime window icon"))
+            .count(),
+        0,
+        "subsequent unsupported set_icon calls must not warn again, got: {logs_second:?}"
+    );
+}

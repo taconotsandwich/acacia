@@ -18,64 +18,97 @@ pub(super) trait ScreenAwakeBackend {
     fn release(&mut self);
 }
 
-pub(super) struct ScreenAwakeTracker<B: ScreenAwakeBackend = PlatformScreenAwake> {
-    backend: B,
+pub(super) struct ScreenAwakeTracker {
+    backend: Box<dyn ScreenAwakeBackend>,
+    requested_windows: BTreeSet<AcaciaWindowId>,
     active_windows: BTreeSet<AcaciaWindowId>,
     warned_failure: bool,
 }
 
-impl Default for ScreenAwakeTracker<PlatformScreenAwake> {
+impl Default for ScreenAwakeTracker {
     fn default() -> Self {
         Self::with_backend(PlatformScreenAwake::new())
     }
 }
 
-impl<B: ScreenAwakeBackend> ScreenAwakeTracker<B> {
-    pub(super) fn with_backend(backend: B) -> Self {
+impl ScreenAwakeTracker {
+    pub(super) fn with_backend(backend: impl ScreenAwakeBackend + 'static) -> Self {
         Self {
-            backend,
+            backend: Box::new(backend),
+            requested_windows: BTreeSet::new(),
             active_windows: BTreeSet::new(),
             warned_failure: false,
         }
     }
 
-    /// Apply a keep-screen-awake request for `id`, returning the actually
-    /// applied state for that window.
-    pub(super) fn set(&mut self, id: AcaciaWindowId, keep_awake: bool) -> bool {
+    fn activate(&mut self, id: AcaciaWindowId) -> bool {
+        if self.active_windows.contains(&id) {
+            return true;
+        }
+        if self.active_windows.is_empty()
+            && let Err(reason) = self.backend.acquire()
+        {
+            if !self.warned_failure {
+                self.warned_failure = true;
+                tracing::warn!(
+                    window = id.0,
+                    %reason,
+                    "keep screen awake request could not be applied on this platform"
+                );
+            }
+            return false;
+        }
+        self.active_windows.insert(id);
+        true
+    }
+
+    fn deactivate(&mut self, id: AcaciaWindowId) {
+        if self.active_windows.remove(&id) && self.active_windows.is_empty() {
+            self.backend.release();
+        }
+    }
+
+    /// Record a keep-screen-awake request for `id`, applying it immediately
+    /// when `window_exists` is `true` or retaining it until
+    /// [`Self::on_window_created`] when the native window does not exist yet.
+    /// Returns the actually applied state for that window.
+    pub(super) fn request(&mut self, id: AcaciaWindowId, keep_awake: bool, window_exists: bool) -> bool {
         if keep_awake {
-            if self.active_windows.contains(&id) {
-                return true;
-            }
-            if self.active_windows.is_empty()
-                && let Err(reason) = self.backend.acquire()
-            {
-                if !self.warned_failure {
-                    self.warned_failure = true;
-                    tracing::warn!(
-                        window = id.0,
-                        %reason,
-                        "keep screen awake request could not be applied on this platform"
-                    );
-                }
-                return false;
-            }
-            self.active_windows.insert(id);
-            true
+            self.requested_windows.insert(id);
+            if window_exists { self.activate(id) } else { false }
         } else {
-            if self.active_windows.remove(&id) && self.active_windows.is_empty() {
-                self.backend.release();
-            }
+            self.requested_windows.remove(&id);
+            self.deactivate(id);
             false
         }
     }
 
-    /// Release any keep-screen-awake request held by a closing window.
+    /// Apply any standing keep-screen-awake request once `id`'s native window
+    /// exists, returning the actually applied state.
+    pub(super) fn on_window_created(&mut self, id: AcaciaWindowId) -> bool {
+        if self.requested_windows.contains(&id) {
+            self.activate(id)
+        } else {
+            false
+        }
+    }
+
+    /// Apply a keep-screen-awake request for an existing window `id`.
+    #[cfg(test)]
+    pub(super) fn set(&mut self, id: AcaciaWindowId, keep_awake: bool) -> bool {
+        self.request(id, keep_awake, true)
+    }
+
+    /// Release any standing or active keep-screen-awake request for a closing
+    /// window.
     pub(super) fn release_window(&mut self, id: AcaciaWindowId) {
-        let _ = self.set(id, false);
+        self.requested_windows.remove(&id);
+        self.deactivate(id);
     }
 
     /// Release all keep-screen-awake requests when the application exits.
     pub(super) fn release_all(&mut self) {
+        self.requested_windows.clear();
         if !self.active_windows.is_empty() {
             self.active_windows.clear();
             self.backend.release();
@@ -88,7 +121,7 @@ impl<B: ScreenAwakeBackend> ScreenAwakeTracker<B> {
     }
 }
 
-impl<B: ScreenAwakeBackend> Drop for ScreenAwakeTracker<B> {
+impl Drop for ScreenAwakeTracker {
     fn drop(&mut self) {
         self.release_all();
     }
