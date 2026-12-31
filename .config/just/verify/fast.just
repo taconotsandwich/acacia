@@ -600,7 +600,7 @@ fast-window-docs:
 
 # project test native SDK
 [private, group("fast"), group("test-framework")]
-[metadata("id=fast.test-framework-native-sdk", "timeout=1200", "host=any", "kind=libtest")]
+[metadata("id=fast.test-framework-native-sdk", "timeout=1200", "host=per-host", "kind=libtest")]
 fast-test-framework-native-sdk:
     cargo test --locked -p acacia-test --lib --features native
 
@@ -624,7 +624,7 @@ fast-test-framework-process:
 
 # project test framework documentation tests
 [private, group("fast"), group("test-framework")]
-[metadata("id=fast.test-framework-native-sdk-docs", "timeout=1200", "host=any")]
+[metadata("id=fast.test-framework-native-sdk-docs", "timeout=1200", "host=per-host")]
 fast-test-framework-native-sdk-docs:
     cargo test --locked -p acacia-test --no-default-features --doc --features native
 
