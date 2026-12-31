@@ -66,24 +66,19 @@ pub extern "C" fn acacia_render_texture_create(
     })
 }
 
-/// Destroy a RenderTexture. When called on a thread with no bound world
-/// (such as the CLR finalizer thread), queues the handle on its owning
-/// registry's `DroppedHandles` for destruction on the next `TextureRelease`.
+/// Destroy a RenderTexture at the next `TextureRelease`, keeping it alive for
+/// any queued readback submitted earlier in the same frame. When called on a
+/// thread with no bound world (such as the CLR finalizer thread), queues the
+/// handle on its owning registry's `DroppedHandles`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match with_world_mut(|world| {
-            let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
-            let world = &mut *gpu_resources.world;
-            let mut reg = world.resource_mut::<RenderTextureRegistry>();
+        match with_world(|world| {
+            let reg = world.resource::<RenderTextureRegistry>();
             let h: Handle<RenderTextureEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            let destroyed = if let Some(texture_store) = gpu_resources.textures.as_mut() {
-                reg.destroy_with_gpu_textures(h, texture_store)
-            } else {
-                reg.destroy(h)
-            };
-            if destroyed {
+            if reg.get(h).is_some() {
+                reg.dropped_handles().push(h);
                 StatusCode::Ok
             } else {
                 set_last_error("invalid render texture handle");

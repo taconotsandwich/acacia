@@ -219,26 +219,19 @@ pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<
     })
 }
 
-/// Destroy a compute buffer. When called on a thread with no bound world (such
-/// as the CLR finalizer thread), queues the handle on its owning registry's
-/// `DroppedHandles` for destruction on the next `ComputeRelease`.
+/// Destroy a compute buffer at the next `ComputeRelease`, keeping it alive
+/// for any queued readback or dispatch submitted earlier in the same frame.
+/// When called on a thread with no bound world (such as the CLR finalizer
+/// thread), queues the handle on its owning registry's `DroppedHandles`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match with_world_mut(|world| {
+        match with_world(|world| {
             let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            let mut gpu_resources = take_compute_buffer_gpu_resources(world, false);
-            let world = &mut *gpu_resources.world;
-            let destroyed = {
-                let mut reg = world.resource_mut::<ComputeBufferRegistry>();
-                if let Some(buffer_store) = gpu_resources.buffers.as_mut() {
-                    reg.destroy_with_gpu_buffer(h, buffer_store)
-                } else {
-                    reg.destroy(h)
-                }
-            };
-            if destroyed {
+            let reg = world.resource::<ComputeBufferRegistry>();
+            if reg.get(h).is_some() {
+                reg.dropped_handles().push(h);
                 StatusCode::Ok
             } else {
                 set_last_error("invalid compute buffer handle");

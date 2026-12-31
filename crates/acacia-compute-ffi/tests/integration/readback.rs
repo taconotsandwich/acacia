@@ -2,8 +2,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use acacia_compute_ffi::{
-    acacia_compute_buffer_create, acacia_compute_buffer_set_data, acacia_readback_get_data, acacia_readback_poll,
-    acacia_readback_release, acacia_readback_request_buffer, acacia_readback_request_texture,
+    acacia_compute_buffer_create, acacia_compute_buffer_destroy, acacia_compute_buffer_set_data,
+    acacia_readback_get_data, acacia_readback_poll, acacia_readback_release, acacia_readback_request_buffer,
+    acacia_readback_request_texture,
 };
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};
@@ -13,6 +14,7 @@ use acacia_gpu::readback::{
     BufferReadbackQueue, ReadbackRegistry, TextureReadbackQueue, execute_buffer_readbacks, execute_texture_readbacks,
 };
 use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus, RenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_rendering_ffi::texture::acacia_render_texture_destroy;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -466,6 +468,154 @@ fn readback_request_buffer_reads_bytes_written_later_in_the_same_frame() {
         .expect("no world is bound");
     }
 
+    let _ = world.remove_resource::<BufferStore>();
+    if let Some(gpu) = world.remove_resource::<GpuDevice>() {
+        gpu.poll_and_destroy().expect("readback GPU resources retire");
+    }
+}
+
+#[test]
+fn destroy_right_after_readback_request_still_returns_buffer_and_texture_data() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut world = compute_world();
+    world.insert_resource(gpu);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(TextureStore::new());
+    world.insert_resource(RenderTextureRegistry::new());
+
+    let expected_buf = [11_u8, 22, 33, 44, 55];
+    let width = 2_u32;
+    let height = 2_u32;
+    let expected_tex = [210_u8, 120, 45, 255].repeat((width * height) as usize);
+
+    {
+        let _lock = WORLD_PTR_LOCK.lock().unwrap();
+        enter_world(&mut world, |scope| {
+            let buffer_handle = create_compute_buffer(expected_buf.len() as i32);
+            assert_eq!(set_compute_data(buffer_handle, &expected_buf), StatusCode::Ok);
+
+            let rt_handle = scope.with_mut(|world| {
+                let gpu = world.remove_resource::<GpuDevice>().unwrap();
+                let mut textures = world.remove_resource::<TextureStore>().unwrap();
+                let rt_h = world
+                    .resource_mut::<RenderTextureRegistry>()
+                    .create_with_gpu(width, height, TextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
+                    .unwrap();
+                let color_id = acacia_gpu::engine::RenderTextureState::of(
+                    world.resource::<RenderTextureRegistry>().get(rt_h).unwrap(),
+                )
+                .color_texture
+                .unwrap();
+                gpu.write_texture(
+                    acacia_gpu::api::TexelCopyTextureInfo {
+                        texture: textures.texture(color_id).unwrap(),
+                        mip_level: 0,
+                        origin: acacia_rhi::Origin3d::default(),
+                        aspect: acacia_rhi::TextureAspect::All,
+                    },
+                    &expected_tex,
+                    acacia_rhi::BufferDataLayout {
+                        offset: 0,
+                        bytes_per_row: Some(width * 4),
+                        rows_per_image: Some(height),
+                    },
+                    acacia_rhi::Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    },
+                )
+                .unwrap();
+                world.insert_resource(textures);
+                world.insert_resource(gpu);
+                rt_h.value()
+            });
+
+            // Request then immediately destroy both handles in the same frame (C# Dispose).
+            let mut buf_rb = 0_u64;
+            assert_eq!(
+                acacia_readback_request_buffer(buffer_handle, Out::from(&mut buf_rb)),
+                StatusCode::Ok
+            );
+            assert_eq!(acacia_compute_buffer_destroy(buffer_handle), StatusCode::Ok);
+
+            let mut tex_rb = 0_u64;
+            let mut tex_len = 0_i32;
+            assert_eq!(
+                acacia_readback_request_texture(rt_handle, Out::from(&mut tex_rb), Out::from(&mut tex_len)),
+                StatusCode::Ok
+            );
+            assert_eq!(tex_len, expected_tex.len() as i32);
+            assert_eq!(acacia_render_texture_destroy(rt_handle), StatusCode::Ok);
+
+            // End-of-frame runs readbacks before release.
+            scope.with_mut(|world| {
+                flush_buffer_readbacks(world);
+                acacia_gpu::plugin::drain_dropped_compute_objects_system(world);
+                flush_texture_readbacks(world);
+                acacia_gpu::plugin::drain_dropped_textures_system(world);
+            });
+
+            let mut wait = |handle: u64| {
+                let deadline = Instant::now() + Duration::from_secs(30);
+                loop {
+                    scope.with_mut(|world| world.resource::<GpuDevice>().poll_wait().unwrap());
+                    let mut polled = 0_u8;
+                    assert_eq!(acacia_readback_poll(handle, Out::from(&mut polled)), StatusCode::Ok);
+                    if polled != ReadbackStatus::Pending as u8 || Instant::now() >= deadline {
+                        return polled;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            };
+            assert_eq!(
+                wait(buf_rb),
+                ReadbackStatus::Done as u8,
+                "buffer readback must succeed when buffer is destroyed right after request"
+            );
+            assert_eq!(
+                wait(tex_rb),
+                ReadbackStatus::Done as u8,
+                "texture readback must succeed when render texture is destroyed right after request"
+            );
+
+            let mut buf_out = vec![0_u8; expected_buf.len()];
+            // SAFETY: `buf_out` has `expected_buf.len()` writable bytes.
+            let buf_status = unsafe { acacia_readback_get_data(buf_rb, buf_out.as_mut_ptr(), buf_out.len() as i32) };
+            assert_eq!(buf_status, StatusCode::Ok);
+            assert_eq!(buf_out, expected_buf);
+
+            let mut tex_out = vec![0_u8; expected_tex.len()];
+            // SAFETY: `tex_out` has `expected_tex.len()` writable bytes.
+            let tex_status = unsafe { acacia_readback_get_data(tex_rb, tex_out.as_mut_ptr(), tex_out.len() as i32) };
+            assert_eq!(tex_status, StatusCode::Ok);
+            assert_eq!(tex_out, expected_tex);
+
+            assert_eq!(acacia_readback_release(buf_rb), StatusCode::Ok);
+            assert_eq!(acacia_readback_release(tex_rb), StatusCode::Ok);
+            scope.with_mut(|world| {
+                assert!(
+                    world
+                        .resource::<ComputeBufferRegistry>()
+                        .get(acacia_rhi::Handle::from_bits(buffer_handle).unwrap())
+                        .is_none(),
+                    "ComputeRelease must destroy the deferred compute buffer"
+                );
+                assert!(
+                    world
+                        .resource::<RenderTextureRegistry>()
+                        .get(acacia_rhi::Handle::from_bits(rt_handle).unwrap())
+                        .is_none(),
+                    "TextureRelease must destroy the deferred render texture"
+                );
+            });
+        })
+        .expect("no world is bound");
+    }
+
+    let _ = world.remove_resource::<TextureStore>();
     let _ = world.remove_resource::<BufferStore>();
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
         gpu.poll_and_destroy().expect("readback GPU resources retire");

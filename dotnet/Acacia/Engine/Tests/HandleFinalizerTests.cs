@@ -128,7 +128,12 @@ public sealed class HandleFinalizerTests
             computeShader.Dispose();
             computeShader.Dispose();
 
-            // Explicit Dispose runs synchronously on the script thread and evicts immediately.
+            // Explicit Dispose evicts non-deferred handles immediately while
+            // RenderTexture and ComputeBuffer defer release to TextureRelease / ComputeRelease
+            // so same-frame AsyncGpuReadback requests still copy before destruction.
+            AssertImmediateEvictedAndDeferredLive(handles);
+
+            Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_drain_dropped_handles());
             AssertAllEvicted(handles);
         }
         finally
@@ -266,6 +271,60 @@ public sealed class HandleFinalizerTests
 
     private static void AssertAllEvicted(CreatedHandles handles) =>
         AssertAllStatus(handles, StatusCode.InvalidArgument);
+
+    private static unsafe void AssertImmediateEvictedAndDeferredLive(CreatedHandles handles)
+    {
+        FfiRuntimeMeshInfo meshInfo;
+        Assert.Equal(
+            StatusCode.InvalidArgument,
+            NativeMethods.acacia_runtime_mesh_get_info(handles.RuntimeMesh, (nint)(&meshInfo))
+        );
+
+        uint texWidth;
+        Assert.Equal(
+            StatusCode.InvalidArgument,
+            NativeMethods.acacia_runtime_texture_get_width(handles.RuntimeTexture, (nint)(&texWidth))
+        );
+
+        uint rtWidth;
+        Assert.Equal(
+            StatusCode.Ok,
+            NativeMethods.acacia_render_texture_get_width(handles.RenderTexture, (nint)(&rtWidth))
+        );
+
+        byte captureStatus;
+        Assert.Equal(
+            StatusCode.InvalidArgument,
+            NativeMethods.acacia_screen_capture_poll(handles.ScreenCapture, (nint)(&captureStatus))
+        );
+
+        byte readbackStatus;
+        Assert.Equal(
+            StatusCode.InvalidArgument,
+            NativeMethods.acacia_readback_poll(handles.GpuReadback, (nint)(&readbackStatus))
+        );
+
+        int bufferCount;
+        Assert.Equal(
+            StatusCode.Ok,
+            NativeMethods.acacia_compute_buffer_get_count(handles.ComputeBuffer, (nint)(&bufferCount))
+        );
+
+        byte[] kernelName = Encoding.UTF8.GetBytes("main");
+        int kernelIndex;
+        fixed (byte* ptr = kernelName)
+        {
+            Assert.Equal(
+                StatusCode.InvalidArgument,
+                NativeMethods.acacia_compute_shader_find_kernel(
+                    handles.ComputeShader,
+                    (nint)ptr,
+                    kernelName.Length,
+                    (nint)(&kernelIndex)
+                )
+            );
+        }
+    }
 
     private static unsafe void AssertAllStatus(CreatedHandles handles, StatusCode expected)
     {

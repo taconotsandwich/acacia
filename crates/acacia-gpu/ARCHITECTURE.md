@@ -126,6 +126,7 @@ Package: `acacia-rendering`. Zone: runtime.
   that `acacia-video-vulkan` never turns it on.
 - `editor-backend`: `wgpu-alternative` plus `new_with_backend_factory`,
   so editor renderers and their Play children select the same backend set.
+- `test-fixtures`: enables `new_with_backend_factory` for managed test harnesses.
 
 ## Testing
 

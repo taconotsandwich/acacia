@@ -46,10 +46,13 @@ Package: `acacia-compute`. Zone: runtime.
 3. A buffer read syncs from the GPU first when a device is present;
    buffer and readback reads copy as much as fits.
 4. Readback requests queue pending `ReadbackRegistry` slots onto
-   `BufferReadbackQueue` or `TextureReadbackQueue` for `PostRender`
-   submission after the frame's dispatches and rendering. A readback request
-   without those queue resources, or any non-destroy call with no world
-   bound, returns `InternalError`; `acacia_compute_buffer_destroy`,
+   `BufferReadbackQueue` or `TextureReadbackQueue` for frame-end
+   (`PostRender` or `end_unrendered_frame`) submission after the frame's
+   dispatches and rendering. `acacia_compute_buffer_destroy` defers bound
+   destroys onto `DroppedHandles` for `ComputeRelease` so a buffer disposed
+   after a same-frame readback request stays alive until copied. A readback
+   request without those queue resources, or any non-destroy call with no
+   world bound, returns `InternalError`; `acacia_compute_buffer_destroy`,
    `acacia_compute_shader_destroy` and `acacia_readback_release` route
    off-thread finalizer calls (no bound world) through each registry's
    `queue_finalized`, returning `Ok` when queued or when the owning registry

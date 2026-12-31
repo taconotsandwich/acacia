@@ -13,6 +13,9 @@ use crate::plugins::base::{add_package_plugins_before_gpu, add_world_plugins};
 use crate::plugins::{add_platform_plugins_for_config, add_platform_plugins_from_gpu};
 use crate::{PlayerGraphics, PlayerOutput, RuntimeConfig};
 
+#[cfg(feature = "acacia-compute")]
+pub mod compute_readback;
+
 /// The config of a headless player with every package this runtime enables but
 /// those `left_out` names.
 fn headless_player_config(left_out: &[&str]) -> RuntimeConfig {
