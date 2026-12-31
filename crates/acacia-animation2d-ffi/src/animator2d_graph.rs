@@ -8,6 +8,7 @@ use acacia_animation_core::engine::{
 use acacia_animation_core::{
     AnimationFade, AnimationParameterKind, AnimationParameterName, FollowOnOptions, StateTarget,
 };
+use acacia_animation_ffi::parameter_access::ParameterValue;
 use acacia_animation2d::graph::AnimationGraph2D;
 use acacia_animation2d::{Animator2D, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
@@ -16,20 +17,19 @@ use acacia_core::{AssetId, Entity};
 use acacia_curve::engine::ease_from_wire;
 use acacia_ffi_abi::{ArgError, IdIn, IdOut, Out, required, utf8};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, read_world, write_world};
-use acacia_scripting_core::script_commands::{is_deferred, overlay_get_value, overlay_record_value};
+use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode, report};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 use acacia_scripting_ffi::ffi::curve::FfiEase;
 use acacia_value::Value;
 
+use crate::animator2d_access::{
+    MISSING_ANIMATOR2D, read_animator, read_parameter, show_animator_change, write_parameter,
+};
 use crate::commands::Animation2dCommand;
 use crate::ffi_helpers::{invalid_argument, parse_bool_byte};
-
-pub(crate) const ANIMATOR2D_OVERLAY: &str = "acacia.animation2d.animator2d";
-pub(crate) const MISSING_ANIMATOR2D: &str = "entity has no Animator2D";
 
 pub(crate) fn write_graph_2d(world: &mut acacia_ecs::World, entity: Entity, id: AssetId) {
     let handle = match world.get_resource::<AssetServer>() {
@@ -55,33 +55,18 @@ pub extern "C" fn acacia_animator2d_set_graph(entity: FfiEntity, asset_id_ptr: I
         }
         let e = Entity::from(entity);
         if is_deferred() {
-            return read_world(|world| {
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
-                }
-                let mut current = match overlay_get_value::<Animator2D>(e, ANIMATOR2D_OVERLAY)
-                    .or_else(|| world.get_component::<Animator2D>(e).map(|a| a.clone()))
-                {
-                    Some(a) => a,
-                    None => {
-                        set_last_error(MISSING_ANIMATOR2D);
-                        return StatusCode::ComponentNotFound;
-                    }
-                };
-                engine::animator_2d_set_graph_handle(&mut current, acacia_loader::Handle::new(id));
-                engine::animator_2d_reset_graph_state(&mut current);
-                overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
-                push_domain_command(Animation2dCommand::SetGraph2D {
-                    entity: e,
-                    graph_id: id,
-                });
-                StatusCode::Ok
-            })
-            .unwrap_or_else(|| {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
+            let shown = show_animator_change(e, |animator| {
+                engine::animator_2d_set_graph_handle(animator, acacia_loader::Handle::new(id));
+                engine::animator_2d_reset_graph_state(animator);
             });
+            if let Err(status) = shown {
+                return status;
+            }
+            push_domain_command(Animation2dCommand::SetGraph2D {
+                entity: e,
+                graph_id: id,
+            });
+            return StatusCode::Ok;
         }
         write_world(|world| {
             if !world.is_alive(e) {
@@ -109,13 +94,10 @@ pub extern "C" fn acacia_animator2d_graph(entity: FfiEntity, out_asset_id_ptr: I
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out_asset_id_ptr.write(*animator.graph_instance().id().value().as_bytes());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out_asset_id_ptr.write(*animator.graph_instance().id().value().as_bytes());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -125,12 +107,11 @@ pub extern "C" fn acacia_animator2d_graph(entity: FfiEntity, out_asset_id_ptr: I
 pub extern "C" fn acacia_animator2d_set_float(entity: FfiEntity, parameter: u32, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
-        write_component::<Animator2D, (AnimationParameterName, f32), &'static str>(
+        write_parameter(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| engine::check_animator_2d_set_float(animator, name, value),
             engine::apply_animator_2d_set_float,
+            |(name, value)| Some((*name, ParameterValue::Float(*value))),
         )
     })
 }
@@ -145,12 +126,11 @@ pub extern "C" fn acacia_animator2d_set_bool(entity: FfiEntity, parameter: u32, 
             Ok(b) => b,
             Err(status) => return status,
         };
-        write_component::<Animator2D, (AnimationParameterName, bool), &'static str>(
+        write_parameter(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| engine::check_animator_2d_set_bool(animator, name, b),
             engine::apply_animator_2d_set_bool,
+            |(name, value)| Some((*name, ParameterValue::Bool(*value))),
         )
     })
 }
@@ -161,12 +141,11 @@ pub extern "C" fn acacia_animator2d_set_bool(entity: FfiEntity, parameter: u32, 
 pub extern "C" fn acacia_animator2d_set_int(entity: FfiEntity, parameter: u32, value: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
-        write_component::<Animator2D, (AnimationParameterName, i32), &'static str>(
+        write_parameter(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| engine::check_animator_2d_set_int(animator, name, value),
             engine::apply_animator_2d_set_int,
+            |(name, value)| Some((*name, ParameterValue::Int(*value))),
         )
     })
 }
@@ -177,12 +156,11 @@ pub extern "C" fn acacia_animator2d_set_int(entity: FfiEntity, parameter: u32, v
 pub extern "C" fn acacia_animator2d_set_trigger(entity: FfiEntity, parameter: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
-        write_component::<Animator2D, AnimationParameterName, &'static str>(
+        write_parameter(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| engine::check_animator_2d_set_trigger(animator, name),
             engine::apply_animator_2d_set_trigger,
+            |_| None,
         )
     })
 }
@@ -248,14 +226,17 @@ pub extern "C" fn acacia_animator2d_get_float(entity: FfiEntity, parameter: u32,
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => match engine::animator_2d_float_named(&animator, name) {
-                Some(value) => {
-                    out.write(value);
-                    StatusCode::Ok
-                }
-                None => invalid_argument("unknown float parameter"),
-            },
+        match read_parameter(
+            Entity::from(entity),
+            name,
+            ParameterValue::float,
+            engine::animator_2d_float_named,
+            "unknown float parameter",
+        ) {
+            Ok(value) => {
+                out.write(value);
+                StatusCode::Ok
+            }
             Err(status) => status,
         }
     })
@@ -270,14 +251,17 @@ pub extern "C" fn acacia_animator2d_get_bool(entity: FfiEntity, parameter: u32, 
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => match engine::animator_2d_bool_named(&animator, name) {
-                Some(value) => {
-                    out.write(u8::from(value));
-                    StatusCode::Ok
-                }
-                None => invalid_argument("unknown bool parameter"),
-            },
+        match read_parameter(
+            Entity::from(entity),
+            name,
+            ParameterValue::bool,
+            engine::animator_2d_bool_named,
+            "unknown bool parameter",
+        ) {
+            Ok(value) => {
+                out.write(u8::from(value));
+                StatusCode::Ok
+            }
             Err(status) => status,
         }
     })
@@ -292,14 +276,17 @@ pub extern "C" fn acacia_animator2d_get_int(entity: FfiEntity, parameter: u32, o
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => match engine::animator_2d_int_named(&animator, name) {
-                Some(value) => {
-                    out.write(value);
-                    StatusCode::Ok
-                }
-                None => invalid_argument("unknown int parameter"),
-            },
+        match read_parameter(
+            Entity::from(entity),
+            name,
+            ParameterValue::int,
+            engine::animator_2d_int_named,
+            "unknown int parameter",
+        ) {
+            Ok(value) => {
+                out.write(value);
+                StatusCode::Ok
+            }
             Err(status) => status,
         }
     })
@@ -312,36 +299,22 @@ fn set_owned_2d(entity: FfiEntity, owner: u64, name: &str, value: Value) -> Stat
     }
     let e = Entity::from(entity);
     if is_deferred() {
-        return read_world(|world| {
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            let mut current = match overlay_get_value::<Animator2D>(e, ANIMATOR2D_OVERLAY)
-                .or_else(|| world.get_component::<Animator2D>(e).map(|a| a.clone()))
-            {
-                Some(a) => a,
-                None => {
-                    set_last_error(MISSING_ANIMATOR2D);
-                    return StatusCode::ComponentNotFound;
-                }
-            };
-            if !engine::animator_2d_set_owned_parameter(&mut current, owner, name, value.clone()) {
-                return invalid_argument("unknown parameter, wrong kind, non-finite value or too many overrides");
-            }
-            overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
-            push_domain_command(Animation2dCommand::SetOwnedParameter2D {
-                entity: e,
-                owner,
-                name: name.to_owned(),
-                value,
-            });
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        let shown = show_animator_change(e, |animator| {
+            engine::animator_2d_set_owned_parameter(animator, owner, name, value.clone())
         });
+        return match shown {
+            Ok(true) => {
+                push_domain_command(Animation2dCommand::SetOwnedParameter2D {
+                    entity: e,
+                    owner,
+                    name: name.to_owned(),
+                    value,
+                });
+                StatusCode::Ok
+            }
+            Ok(false) => invalid_argument("unknown parameter, wrong kind, non-finite value or too many overrides"),
+            Err(status) => status,
+        };
     }
     write_world(|world| {
         if !world.is_alive(e) {

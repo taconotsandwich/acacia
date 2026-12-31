@@ -17,7 +17,7 @@ use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode, report};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
-use crate::animator2d_graph::MISSING_ANIMATOR2D;
+use crate::animator2d_access::MISSING_ANIMATOR2D;
 use crate::commands::Animation2dCommand;
 use crate::ffi_helpers::invalid_argument;
 

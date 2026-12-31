@@ -3,6 +3,11 @@
 //! `TransformAnimationTarget2D`, `SkeletonCollider`, `RagdollMapping2D`),
 //! `Skeleton2D`/`AnimationClip2D` asset queries, and `CustomSkin2D`.
 
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
+
 pub(crate) const SPRITE_ANIMATOR_OVERLAY: &str = "acacia.animation2d.sprite_animator";
 pub(crate) const MISSING_SPRITE_ANIMATOR: &str = "entity has no SpriteAnimator";
 
@@ -44,6 +49,7 @@ pub use custom_skin2d::{
 };
 
 mod animator2d;
+mod animator2d_access;
 pub use animator2d::{
     acacia_animator2d_capture_checkpoint, acacia_animator2d_clear_skin, acacia_animator2d_get_auto_play,
     acacia_animator2d_get_clock, acacia_animator2d_get_flip_x, acacia_animator2d_get_flip_y,
