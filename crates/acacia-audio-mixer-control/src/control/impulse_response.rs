@@ -109,7 +109,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
+    pub(crate) fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if self.effect_kind(handle) != Some(AudioEffectKind::ConvolutionReverb) {
             return Err(invalid("effect", "impulse response requires a convolution effect"));

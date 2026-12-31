@@ -3,6 +3,7 @@
 //! change made to its text is turning those into `bank:` references of sounds
 //! whose samples say what is being heard.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;

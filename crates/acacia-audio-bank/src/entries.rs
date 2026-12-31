@@ -24,7 +24,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// Retain an immutable loaded asset version under its original identity.
     /// Banks may share that version, but cannot publish conflicting versions
     /// of one identity or use multiple entry names for the same identity.
-    pub fn insert(&self, id: AudioBank, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError> {
+    pub(crate) fn insert(&self, id: AudioBank, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError> {
         validate_name(name)?;
         asset.validate()?;
         self.lock().insert_asset(id, name, asset)
@@ -32,15 +32,15 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Return a loaded snapshot handle. Reloading or clearing it cannot change
     /// the version retained by any bank.
-    pub fn asset<T: Asset>(&self, id: AudioBank, name: &str) -> Result<Handle<T>, AudioError> {
+    pub(crate) fn asset<T: Asset>(&self, id: AudioBank, name: &str) -> Result<Handle<T>, AudioError> {
         self.lookup(id, name)?.typed()
     }
 
-    pub fn asset_kind(&self, id: AudioBank, name: &str) -> Result<AudioBankAssetKind, AudioError> {
+    pub(crate) fn asset_kind(&self, id: AudioBank, name: &str) -> Result<AudioBankAssetKind, AudioError> {
         Ok(self.lookup(id, name)?.kind())
     }
 
-    pub fn asset_names(&self, id: AudioBank) -> Result<Vec<String>, AudioError> {
+    pub(crate) fn asset_names(&self, id: AudioBank) -> Result<Vec<String>, AudioError> {
         Ok(self
             .lock()
             .bank(id)?
@@ -52,7 +52,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Explicit bank reference for runtime-authored definitions. Imported
     /// definitions may continue using their original asset UUIDs.
-    pub fn asset_reference(&self, id: AudioBank, name: &str) -> Result<String, AudioError> {
+    pub(crate) fn asset_reference(&self, id: AudioBank, name: &str) -> Result<String, AudioError> {
         self.lookup(id, name)?;
         Ok(format!("bank:{}/{}", id.0, name))
     }
@@ -83,7 +83,7 @@ impl<H: ControlHost> AudioBanks<H> {
         Some(value.typed())
     }
 
-    pub fn remove_asset(&self, id: AudioBank, name: &str) -> Result<(), AudioError> {
+    pub(crate) fn remove_asset(&self, id: AudioBank, name: &str) -> Result<(), AudioError> {
         let mut registry = self.lock();
         let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.residency_leases != 0 {

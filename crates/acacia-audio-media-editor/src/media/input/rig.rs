@@ -4,6 +4,8 @@
 //! `InputCommand::Start` opens the microphone, and whatever ends a capture puts
 //! the engine back as it was, which closes the output device too.
 
+use acacia_audio::engine::AudioMixerInternal as _;
+use acacia_audio::engine::monitor_input;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -187,7 +189,7 @@ impl InputRig {
             return;
         };
         let mut audio = self.app.world.resource_mut::<Audio>();
-        match capture.monitor(&mut *audio, options) {
+        match monitor_input(capture, &mut *audio, options) {
             Ok(voice) => {
                 self.monitor = Some(MonitorStatus {
                     voice,

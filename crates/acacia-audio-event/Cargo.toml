@@ -71,7 +71,7 @@ script-bridge = ["acacia-audio-device/script-bridge", "acacia-audio-pcm/script-b
 # The `AudioEventInstance` and `AudioEventScriptExt` calls of Rust scripts,
 # which reach `AudioEvents` through `ScriptCtx`. The `script` feature of
 # `acacia` turns it on.
-native-scripts = ["dep:acacia-script-host"]
+native-scripts = ["dep:acacia-script-host", "acacia-audio-device/native-scripts"]
 # AudioWorklet output consumes prepared PCM on the browser's audio thread.
 # Without this feature, a main-thread timer schedules Web Audio buffers.
 # The hosting side must build wasm with

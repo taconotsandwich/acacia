@@ -11,6 +11,7 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::VoiceStart};
+use acacia_audio_pcm::engine::pcm_stream_voice;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::AudioGraphPin;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
@@ -230,7 +231,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                             };
                             assert_eq!(pcm.write_interleaved(samples), 8192);
                             pcm.finish();
-                            let voice = pcm.voice();
+                            let voice = pcm_stream_voice(&pcm);
                             if let Some(matrix) = &matrix {
                                 audio.set_voice_mix_matrix(voice, Some(matrix)).unwrap();
                             }

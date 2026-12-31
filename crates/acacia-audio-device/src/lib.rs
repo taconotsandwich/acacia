@@ -23,6 +23,7 @@ pub use command_capture::{RecordedGraph, RecordedGraphReplacement, RecordedGraph
 pub use command_capture::RecordedVoiceGroup;
 pub use command_capture::{RecordedPreparedVoice, RecordedTransition};
 
+pub mod handles;
 pub mod mixer;
 pub mod plugin;
 pub mod processor;

@@ -2,6 +2,7 @@
 //! loop and marker, and a wall's material, each played from what its window
 //! saved. Then the documents are closed and opened again.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 

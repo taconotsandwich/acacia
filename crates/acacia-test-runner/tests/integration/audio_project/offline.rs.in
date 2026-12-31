@@ -1,7 +1,7 @@
 use super::evidence::{cleanup, describe, failure};
 use acacia_audio::{
     AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, Audio, engine::AudioState, AudioBusId,
-    AudioChannelMixMatrix, AudioPlayOptions, AudioVoiceId,
+    AudioChannelMixMatrix, AudioPlayOptions, AudioVoice,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
@@ -10,7 +10,7 @@ use serde_json::json;
 
 const BLOCKS: [usize; 6] = [1, 513, 17, 4096, 8191, 37];
 
-pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<AudioVoiceId, TestFailure> {
+pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<AudioVoice, TestFailure> {
     let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
     cx.resource_mut::<Audio>()
         .ok_or_else(|| failure("missing AudioState"))?
@@ -38,7 +38,7 @@ pub(super) fn signal(samples: &[f32]) -> Result<(), TestFailure> {
 #[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "offline"], max_frames = 30)]
 #[derive(Default)]
 struct OfflineSignal {
-    voice: Option<AudioVoiceId>,
+    voice: Option<AudioVoice>,
 }
 
 impl ScriptTest for OfflineSignal {
@@ -57,14 +57,13 @@ impl ScriptTest for OfflineSignal {
         cx: &mut ScriptCtx<'_>,
         test: &mut TestContext,
     ) -> Result<TestStep, TestFailure> {
+        let voice = self.voice.unwrap();
+        let monitor = voice.get_monitor(cx).map_err(failure)?;
         let mut audio = cx
             .resource_mut::<Audio>()
             .ok_or_else(|| failure("missing AudioState"))?;
         let clock = AudioState::of(&audio).clock_handle();
         let start = clock.current_samples();
-        let monitor = audio
-            .voice_monitor(self.voice.unwrap())
-            .ok_or_else(|| failure("missing monitor"))?;
         let mut frames = 0;
         for count in BLOCKS {
             signal(&audio.render(count).map_err(failure)?)?;
@@ -97,7 +96,7 @@ impl ScriptTest for OfflineSignal {
             "dsp_start": start, "dsp_end": clock.current_samples(), "drift_frames": drift,
             "left": 0.125, "right": -0.25, "clock_pause_verified": true}),
         )?;
-        super::time_pitch::check(AudioState::of_mut(&mut audio), test, self.voice.unwrap())?;
+        super::time_pitch::check(AudioState::of_mut(&mut audio), test, voice.id())?;
         Ok(TestStep::Complete)
     }
 
@@ -113,7 +112,7 @@ impl ScriptTest for OfflineSignal {
 #[acacia_test(fixture = "assets/worlds/audio.acacia", tags = ["audio", "native", "offline"], max_frames = 30)]
 #[derive(Default)]
 struct OfflineRecording {
-    voice: Option<AudioVoiceId>,
+    voice: Option<AudioVoice>,
     directory: Option<tempfile::TempDir>,
 }
 

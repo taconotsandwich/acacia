@@ -1,6 +1,7 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_device::state::output::haptics::LEASE_SECONDS;
 use acacia_audio_device::{Audio, AudioMixer, AudioState, HapticMotors};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;

@@ -1,5 +1,6 @@
 use crate::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
 use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};

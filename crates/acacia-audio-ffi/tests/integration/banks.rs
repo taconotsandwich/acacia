@@ -1,4 +1,5 @@
 use super::support::{audio_world, make_audio_handle, runtime_memory};
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_ffi::ffi_types::{FfiAudioBankInfo, FfiAudioSampleMemory};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;

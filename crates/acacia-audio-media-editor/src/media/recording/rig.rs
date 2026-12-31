@@ -6,6 +6,7 @@
 //! than drop a frame. Whatever ends a take closes its file: a kept one goes to the
 //! window, and any other is removed.
 
+use acacia_audio::engine::AudioMixerInternal as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

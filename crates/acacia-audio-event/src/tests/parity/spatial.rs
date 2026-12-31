@@ -3,6 +3,7 @@
 //! shuts.
 
 use acacia_app::App;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::{AssetLoaderPlugin, Handle};

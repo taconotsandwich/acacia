@@ -8,6 +8,7 @@ use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {

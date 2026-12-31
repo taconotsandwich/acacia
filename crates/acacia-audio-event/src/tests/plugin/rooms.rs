@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::AudioEventDefinition;

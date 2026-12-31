@@ -1,3 +1,4 @@
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::AudioSpeakerLayout;

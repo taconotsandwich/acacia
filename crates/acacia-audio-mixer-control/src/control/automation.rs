@@ -12,7 +12,7 @@ use std::ops::RangeInclusive;
 
 impl<H: ControlHost> AudioMixer<H> {
     /// Schedule a curve, replacing and invalidating any prior handle for this target.
-    pub fn schedule_automation(
+    pub(crate) fn schedule_automation(
         &mut self,
         target: AudioAutomationTarget,
         points: &[AudioAutomationPoint],
@@ -20,11 +20,11 @@ impl<H: ControlHost> AudioMixer<H> {
         engine::schedule(self, target, points)
     }
 
-    pub fn automation_points(&self, handle: AudioAutomation) -> Result<&[AudioAutomationPoint], AudioError> {
+    pub(crate) fn automation_points(&self, handle: AudioAutomation) -> Result<&[AudioAutomationPoint], AudioError> {
         engine::points(self, handle)
     }
 
-    pub fn replace_automation(
+    pub(crate) fn replace_automation(
         &mut self,
         handle: AudioAutomation,
         points: &[AudioAutomationPoint],
@@ -32,7 +32,7 @@ impl<H: ControlHost> AudioMixer<H> {
         engine::replace(self, handle, points)
     }
 
-    pub fn add_automation_point(
+    pub(crate) fn add_automation_point(
         &mut self,
         handle: AudioAutomation,
         point: AudioAutomationPoint,
@@ -40,7 +40,7 @@ impl<H: ControlHost> AudioMixer<H> {
         engine::add_point(self, handle, point)
     }
 
-    pub fn remove_automation_points(
+    pub(crate) fn remove_automation_points(
         &mut self,
         handle: AudioAutomation,
         range: RangeInclusive<u64>,
@@ -48,7 +48,7 @@ impl<H: ControlHost> AudioMixer<H> {
         engine::remove_points(self, handle, range)
     }
 
-    pub fn cancel_automation(&mut self, handle: AudioAutomation) -> Result<(), AudioError> {
+    pub(crate) fn cancel_automation(&mut self, handle: AudioAutomation) -> Result<(), AudioError> {
         engine::cancel(self, handle)
     }
 }

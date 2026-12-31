@@ -1,5 +1,6 @@
 //! The music panels, proved on the text they save.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 #[path = "music/matrix.rs"]
 mod matrix;

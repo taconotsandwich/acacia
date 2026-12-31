@@ -14,6 +14,7 @@ mod variants;
 #[path = "event/virtualization.rs"]
 mod virtualization;
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 

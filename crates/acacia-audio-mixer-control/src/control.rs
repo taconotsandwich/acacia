@@ -237,50 +237,50 @@ impl<H: ControlHost> AudioMixer<H> {
         &self.processors
     }
 
-    pub fn buses(&self) -> &[BusInfo] {
+    pub(crate) fn buses(&self) -> &[BusInfo] {
         &self.buses
     }
     pub fn sample_rate(&self) -> u32 {
         self.resources.sample_rate
     }
-    pub fn vcas(&self) -> &[VcaInfo] {
+    pub(crate) fn vcas(&self) -> &[VcaInfo] {
         &self.vcas
     }
-    pub fn bus(&self, id: AudioBusId) -> Option<&BusInfo> {
+    pub(crate) fn bus(&self, id: AudioBusId) -> Option<&BusInfo> {
         self.layout.index(id).map(|i| &self.buses[i])
     }
-    pub fn bus_volume(&self, id: AudioBusId) -> Option<f32> {
+    pub(crate) fn bus_volume(&self, id: AudioBusId) -> Option<f32> {
         self.bus(id).map(|bus| bus.volume)
     }
-    pub fn bus_muted(&self, id: AudioBusId) -> Option<bool> {
+    pub(crate) fn bus_muted(&self, id: AudioBusId) -> Option<bool> {
         self.bus(id).map(|bus| bus.muted)
     }
-    pub fn bus_soloed(&self, id: AudioBusId) -> Option<bool> {
+    pub(crate) fn bus_soloed(&self, id: AudioBusId) -> Option<bool> {
         self.bus(id).map(|bus| bus.soloed)
     }
-    pub fn bus_paused(&self, id: AudioBusId) -> Option<bool> {
+    pub(crate) fn bus_paused(&self, id: AudioBusId) -> Option<bool> {
         self.bus(id).map(|bus| bus.paused)
     }
-    pub fn find_bus(&self, path: &str) -> Option<AudioBusId> {
+    pub(crate) fn find_bus(&self, path: &str) -> Option<AudioBusId> {
         self.buses.iter().find(|b| b.path == path).map(|b| b.id)
     }
-    pub fn find_vca(&self, name: &str) -> Option<VcaId> {
+    pub(crate) fn find_vca(&self, name: &str) -> Option<VcaId> {
         self.vcas.iter().find(|v| v.name == name).map(|v| v.id)
     }
 
-    pub fn get_vca(&self, id: VcaId) -> Option<&VcaInfo> {
+    pub(crate) fn vca(&self, id: VcaId) -> Option<&VcaInfo> {
         self.vcas.get(id.0 as usize)
     }
-    pub fn vca_volume(&self, id: VcaId) -> Option<f32> {
-        self.get_vca(id).map(|vca| vca.volume)
+    pub(crate) fn vca_volume(&self, id: VcaId) -> Option<f32> {
+        self.vca(id).map(|vca| vca.volume)
     }
 
-    pub fn bus_meter(&self, id: AudioBusId) -> Option<BusMeterSnapshot> {
+    pub(crate) fn bus_meter(&self, id: AudioBusId) -> Option<BusMeterSnapshot> {
         self.bus(id).map(BusInfo::meter)
     }
 
     /// The bus's HDR window as the render last ran it, if it has one.
-    pub fn bus_hdr(&self, id: AudioBusId) -> Option<acacia_audio_mixer::BusHdrInspection> {
+    pub(crate) fn bus_hdr(&self, id: AudioBusId) -> Option<acacia_audio_mixer::BusHdrInspection> {
         self.bus(id)?.meter.hdr().read(id)
     }
 
@@ -290,7 +290,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
     }
 
-    pub fn set_bus_volume(&mut self, bus: AudioBusId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
+    pub(crate) fn set_bus_volume(&mut self, bus: AudioBusId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let index = self.bus_index(bus)?;
@@ -299,7 +299,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_bus_muted(&mut self, bus: AudioBusId, muted: bool) -> Result<(), AudioError> {
+    pub(crate) fn set_bus_muted(&mut self, bus: AudioBusId, muted: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         self.sender.send(AudioCommand::SetBusMute { bus_id: bus, muted })?;
         self.buses[index].muted = muted;
@@ -309,21 +309,21 @@ impl<H: ControlHost> AudioMixer<H> {
     /// Add or remove a bus from the solo set. Solo includes its descendants,
     /// incoming audio paths, and effect returns. Other paths keep advancing;
     /// their output cannot enter the selected mix. Mute and pause still apply.
-    pub fn set_bus_soloed(&mut self, bus: AudioBusId, soloed: bool) -> Result<(), AudioError> {
+    pub(crate) fn set_bus_soloed(&mut self, bus: AudioBusId, soloed: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         self.sender.send(AudioCommand::SetBusSolo { bus_id: bus, soloed })?;
         self.buses[index].soloed = soloed;
         Ok(())
     }
 
-    pub fn set_bus_paused(&mut self, bus: AudioBusId, paused: bool) -> Result<(), AudioError> {
+    pub(crate) fn set_bus_paused(&mut self, bus: AudioBusId, paused: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         self.sender.send(AudioCommand::SetBusPause { bus_id: bus, paused })?;
         self.buses[index].paused = paused;
         Ok(())
     }
 
-    pub fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
+    pub(crate) fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let target = self

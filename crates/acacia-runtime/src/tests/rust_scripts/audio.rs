@@ -1,7 +1,7 @@
 #[path = "fixtures/audio.rs"]
 mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
-use acacia_audio::engine::AudioState;
+use acacia_audio::engine::{AudioMixerInternal as _, AudioState};
 use acacia_audio::{
     Audio, AudioBeatEvent, AudioBusId, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput,
     AudioMixer, AudioMixerSettings, BeatClock, DspClock,

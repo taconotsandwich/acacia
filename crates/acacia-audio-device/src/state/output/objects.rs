@@ -5,6 +5,7 @@
 //! as commands, so the block size cannot move the result and replay sees it all.
 
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::cmp::Reverse;
 
 use crate::{AudioMixer, AudioState};

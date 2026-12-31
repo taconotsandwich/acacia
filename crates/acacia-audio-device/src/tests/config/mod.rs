@@ -6,6 +6,7 @@ use acacia_audio_mixer::{
     config::AudioBusConfig, config::AudioMixerSettings, config::AudioSendConfig, config::AudioSidechainConfig,
     config::AudioVcaConfig, config::db_to_linear,
 };
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_binary::{Table, Value};
 
 mod concurrency;

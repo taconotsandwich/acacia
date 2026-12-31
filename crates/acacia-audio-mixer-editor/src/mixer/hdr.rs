@@ -4,6 +4,7 @@
 //! its voices render at, which includes it.
 
 use acacia_app::App;
+use acacia_audio::engine::AudioMixerInternal as _;
 use acacia_audio::engine::Validate;
 use acacia_audio::{
     Audio, AudioClip, AudioFade, AudioHdrConfig, AudioHdrReleaseMode, AudioInspection, AudioLiveEdit, AudioMixer,

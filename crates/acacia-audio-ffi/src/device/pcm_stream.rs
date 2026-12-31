@@ -1,6 +1,7 @@
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus,
 };
+use acacia_audio_pcm::engine::pcm_stream_voice;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -87,7 +88,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
             out,
             |audio| {
                 let stream = AudioState::of_mut(audio).play_pcm_stream(options)?;
-                voice_id = stream.voice().0;
+                voice_id = pcm_stream_voice(&stream).0;
                 Ok(stream)
             },
             ManagedSubscriptions::insert_stream,

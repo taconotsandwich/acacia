@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
-    Audio, AudioBeatEvent, AudioBusId, AudioClip, AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer,
-    AudioMixerSettings, AudioPlayOptions, BeatClock,
+    Audio, AudioBeatEvent, AudioClip, AudioClock, AudioDevices, AudioEffectScriptExt, AudioEvents, AudioInput,
+    AudioMixer, AudioMixerScriptExt, AudioMixerSettings, AudioPlayOptions, BeatClock,
 };
 use acacia_script_rs::script::{Events, ScriptCtx, Update, script};
 
@@ -13,11 +13,11 @@ static MIXER_BUS_UPDATES: AtomicUsize = AtomicUsize::new(0);
 
 mod script_mixer {
     use super::MIXER_BUS_UPDATES;
-    use acacia_audio::script::{AudioBusId, AudioFade, AudioMixer};
+    use acacia_audio::script::{AudioBus, AudioMixer, AudioMixerScriptExt};
     use acacia_script_rs::script::{ScriptCtx, Update, script};
     use std::sync::atomic::Ordering;
 
-    #[script(access(resource_write(AudioMixer)))]
+    #[script(access(call_write(AudioBus)))]
     #[derive(Default, Clone)]
     struct AudioMixerBusProbe {
         applied: bool,
@@ -28,19 +28,16 @@ mod script_mixer {
             if self.applied {
                 return;
             }
-            let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
-            let music = mixer.find_bus("Music").expect("default Music bus");
-            assert_eq!(music, AudioBusId::MUSIC);
-            mixer
-                .set_bus_volume(music, 0.25, AudioFade::IMMEDIATE)
-                .expect("set bus volume");
-            assert_eq!(mixer.bus_volume(music), Some(0.25));
-            mixer.set_bus_muted(music, true).expect("mute bus");
-            assert_eq!(mixer.bus_muted(music), Some(true));
-            mixer.set_bus_soloed(music, true).expect("solo bus");
-            assert_eq!(mixer.bus_soloed(music), Some(true));
-            mixer.set_bus_paused(music, true).expect("pause bus");
-            assert_eq!(mixer.bus_paused(music), Some(true));
+            let music = AudioMixer::get_bus_by_path(cx, "Music").expect("default Music bus");
+            assert_eq!(music, AudioMixer::music_bus());
+            music.set_volume(cx, 0.25).expect("set bus volume");
+            assert_eq!(music.volume(cx).expect("bus volume"), 0.25);
+            music.set_muted(cx, true).expect("mute bus");
+            assert!(music.muted(cx).expect("bus mute"));
+            music.set_soloed(cx, true).expect("solo bus");
+            assert!(music.soloed(cx).expect("bus solo"));
+            music.set_paused(cx, true).expect("pause bus");
+            assert!(music.paused(cx).expect("bus pause"));
             self.applied = true;
             MIXER_BUS_UPDATES.fetch_add(1, Ordering::SeqCst);
         }
@@ -77,21 +74,22 @@ impl Update for AudioProbe {
             input.close_all();
         }
         {
-            let mut audio = cx.resource_mut::<Audio>().expect("host audio");
-            let clip = AudioClip::buffered(Arc::from([0.5; 16]), 48_000, 1, 16, 0.0);
-            audio
-                .play(&clip, &AudioPlayOptions::default())
-                .expect("script plays a clip");
+            let voice = {
+                let mut audio = cx.resource_mut::<Audio>().expect("host audio");
+                let clip = AudioClip::buffered(Arc::from([0.5; 16]), 48_000, 1, 16, 0.0);
+                audio
+                    .play(&clip, &AudioPlayOptions::default())
+                    .expect("script plays a clip")
+            };
+            voice.set_volume(cx, 0.5).expect("script changes its voice");
+            assert_eq!(voice.volume(cx).expect("voice volume"), 0.5);
+            voice.set_volume(cx, 1.0).expect("script restores its voice");
         }
-        {
-            let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
-            let effect = mixer
-                .effect_handle(AudioBusId(0), 0)
-                .expect("the master bus holds its authored effect");
-            mixer
-                .set_effect_param(effect, 0, -6.0)
-                .expect("script changes its parameter");
-        }
+        AudioMixer::master_bus()
+            .get_effect(cx, 0)
+            .expect("the master bus holds its authored effect")
+            .set_parameter(cx, 0, -6.0)
+            .expect("script changes its parameter");
         self.started = true;
         STARTS.fetch_add(1, Ordering::SeqCst);
     }

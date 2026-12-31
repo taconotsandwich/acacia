@@ -12,7 +12,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 
 use super::{enter, output_turn, write_manifest};
 
-use acacia_audio::engine::AudioState;
+use acacia_audio::engine::{AudioMixerInternal as _, AudioState};
 use acacia_audio::{Audio, AudioClip, AudioEnvelopeOptions, AudioMixer, AudioOutputMode, AudioPlayOptions};
 use acacia_input::control_path::InputDeviceId;
 use acacia_input::engine::InputState;

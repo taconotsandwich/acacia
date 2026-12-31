@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioEffect;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
+    pub(crate) fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
         let acacia_audio_clock::AudioEffectTargetKind::Bus(bus) = handle.target_kind else {
             return None;
         };
@@ -11,7 +11,7 @@ impl<H: ControlHost> AudioMixer<H> {
         (effect.generation == handle.generation).then_some(effect)
     }
 
-    pub fn effect_handle(&self, bus: AudioBusId, slot: usize) -> Option<AudioEffect> {
+    pub(crate) fn effect_handle(&self, bus: AudioBusId, slot: usize) -> Option<AudioEffect> {
         let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
         Some(AudioEffect {
             target_kind: acacia_audio_clock::AudioEffectTargetKind::Bus(bus),
@@ -31,7 +31,7 @@ impl<H: ControlHost> AudioMixer<H> {
     }
 
     /// Zero-based processing position, independent of the handle's storage slot.
-    pub fn effect_position(&self, handle: AudioEffect) -> Option<usize> {
+    pub(crate) fn effect_position(&self, handle: AudioEffect) -> Option<usize> {
         let (bus, slot) = self.validate_effect_handle(handle).ok()?;
         self.bus(bus)?.effect_order.position(slot)
     }
@@ -52,16 +52,16 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn effect_count(&self, bus: AudioBusId) -> Result<usize, AudioError> {
+    pub(crate) fn effect_count(&self, bus: AudioBusId) -> Result<usize, AudioError> {
         let index = self.bus_index(bus)?;
         Ok(self.buses[index].effects.iter().flatten().count())
     }
 
-    pub fn effect_kind(&self, handle: AudioEffect) -> Option<AudioEffectKind> {
+    pub(crate) fn effect_kind(&self, handle: AudioEffect) -> Option<AudioEffectKind> {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(
+    pub(crate) fn effect_param(
         &self,
         handle: AudioEffect,
         index: usize,
@@ -83,20 +83,20 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn reset_effect_cost(&self, handle: AudioEffect) -> Result<(), AudioError> {
+    pub(crate) fn reset_effect_cost(&self, handle: AudioEffect) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         self.bus(bus).expect("validated bus").meter.effects()[slot].cost.reset();
         Ok(())
     }
 
-    pub fn effect_cost(&self, handle: AudioEffect) -> Option<CpuCost> {
+    pub(crate) fn effect_cost(&self, handle: AudioEffect) -> Option<CpuCost> {
         let (bus, slot) = self.validate_effect_handle(handle).ok()?;
         self.bus(bus)?.effect_cost(slot)
     }
 
     /// Intrinsic processing delay in output frames, as reported by the
     /// latest rendered block, or the prepared effect before its first block.
-    pub fn effect_latency_frames(&self, handle: AudioEffect) -> Option<usize> {
+    pub(crate) fn effect_latency_frames(&self, handle: AudioEffect) -> Option<usize> {
         let (bus, slot) = self.validate_effect_handle(handle).ok()?;
         let effect = self.effect(handle)?;
         Some(
@@ -106,7 +106,7 @@ impl<H: ControlHost> AudioMixer<H> {
         )
     }
 
-    pub fn bus_effect_latency_frames(&self, bus: AudioBusId) -> Option<usize> {
+    pub(crate) fn bus_effect_latency_frames(&self, bus: AudioBusId) -> Option<usize> {
         let bus = self.bus(bus)?;
         Some(
             bus.effects
@@ -195,7 +195,7 @@ impl<H: ControlHost> AudioMixer<H> {
     }
 
     #[cfg(not(feature = "convolution"))]
-    pub fn set_impulse_response(
+    pub(crate) fn set_impulse_response(
         &mut self,
         _handle: AudioEffect,
         _clip: &acacia_audio_core::AudioClip,

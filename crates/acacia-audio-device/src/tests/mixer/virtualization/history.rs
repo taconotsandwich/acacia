@@ -5,6 +5,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_pcm::engine::pcm_stream_voice;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};
 use acacia_audio_voice::voice::monitor::AudioVoiceStatus;
@@ -191,7 +192,7 @@ fn promotion_clears_compensation_history_even_if_the_intervening_voice_starves()
         })
         .unwrap();
     assert_eq!(h.render(32), [0.0; 64]);
-    h.audio.stop(high.voice(), AudioFade::IMMEDIATE).unwrap();
+    h.audio.stop(pcm_stream_voice(&high), AudioFade::IMMEDIATE).unwrap();
     let mut promoted = [0.0; 32];
     render_without_memory_operations(&mut h, &mut promoted);
     assert_eq!(promoted, [0.0; 32]);

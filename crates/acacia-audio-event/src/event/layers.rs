@@ -9,6 +9,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_event_model::{EventLayer, Instrument};
 use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_voice::voice::group::MAX_GROUP_VOICES;
 use acacia_core::AssetState;
 

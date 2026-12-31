@@ -13,6 +13,7 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::transition::TransitionDestinationInternal as _;
 use acacia_audio_event_model::{EventTransition, Instrument};
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::AssetState;
 use acacia_loader::Handle;
 use std::sync::Arc;

@@ -2,6 +2,7 @@
 //! and the documents the windows saved, in an engine on no device, with what it
 //! renders held to what the tool drew and the panel said.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use acacia_audio::engine::Validate;
 use std::sync::Arc;
 

@@ -153,9 +153,6 @@ pub struct AudioPcmStream {
 }
 
 impl AudioPcmStream {
-    pub fn voice(&self) -> AudioVoiceId {
-        self.backend.voice()
-    }
     pub fn format(&self) -> AudioPcmFormat {
         self.backend.format()
     }

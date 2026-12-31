@@ -2,6 +2,7 @@
 //! over localized lines, each language in a bank of its own.
 
 use super::*;
+use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;

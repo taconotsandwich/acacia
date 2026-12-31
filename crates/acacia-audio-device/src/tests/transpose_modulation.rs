@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use super::*;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
@@ -115,7 +116,7 @@ fn transpose_modulation_is_callback_independent_with_playback_rate_and_pcm_strea
                     .collect();
                 assert_eq!(stream.write_interleaved(&pcm), pcm.len());
                 stream.finish();
-                f.voice = stream.voice();
+                f.voice = pcm_stream_voice(&stream);
                 stream
             });
             f.audio
@@ -293,7 +294,7 @@ fn transpose_modulation_advances_through_stream_starvation_and_tape_stop() {
                         ..Default::default()
                     })
                     .unwrap();
-                f.voice = stream.voice();
+                f.voice = pcm_stream_voice(&stream);
                 if primed {
                     // Reach the prebuffer threshold, then empty this generation.
                     assert_eq!(stream.write_interleaved(&[0.0; 12_000]), 12_000);

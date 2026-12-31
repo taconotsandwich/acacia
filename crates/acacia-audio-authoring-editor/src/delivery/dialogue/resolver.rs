@@ -2,6 +2,7 @@
 //! the event over and over, with a silent stand-in for each line, so the test
 //! needs nothing of the project loaded and can only say what the game would.
 
+use acacia_audio::engine::AudioBanksInternal as _;
 use std::sync::Arc;
 
 use acacia_app::App;

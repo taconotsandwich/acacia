@@ -12,6 +12,7 @@ use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 #[path = "commands/musical.rs"]
 mod musical;

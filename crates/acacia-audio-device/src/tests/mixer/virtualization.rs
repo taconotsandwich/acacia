@@ -1,6 +1,7 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
+use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use crate::AudioState;
 use acacia_audio_effects::{
@@ -293,7 +294,7 @@ fn virtual_pcm_stream_consumes_input_and_finishes_after_its_writer() {
             ..Default::default()
         })
         .unwrap();
-    let monitor = h.audio.voice_monitor(writer.voice()).unwrap();
+    let monitor = h.audio.voice_monitor(pcm_stream_voice(&writer)).unwrap();
     assert_eq!(writer.write_interleaved(&[0.25; 32]), 32);
     h.tone(255);
     h.render(16);

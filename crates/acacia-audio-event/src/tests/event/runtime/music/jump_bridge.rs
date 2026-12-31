@@ -13,6 +13,7 @@ use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_event_model::tempo::SegmentCues;
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 const PAN: f32 = std::f32::consts::FRAC_1_SQRT_2;
 

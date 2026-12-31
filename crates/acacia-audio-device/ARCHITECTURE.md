@@ -17,8 +17,8 @@ Package: `acacia-audio`. Zone: runtime.
   spatializers and per-domain lane state.
 - Owns playback control: `play`, streamed/live/oscillator/granular/MIDI
   voices, stop/pause/seek/loops, volume/rate/pan/placement, effect param
-  and modulator controls, automation, time stretch and tape speed (chain
-  and preset edits stay on `AudioState`, not `Audio`).
+  and modulator controls, automation, time stretch and tape speed.
+- Owns the script handles over it: `AudioVoice`, `AudioBus`, `AudioVca`.
 - Owns the output: device and mode switching, manual rendering, haptic
   motors, audio objects, soundfield output and secondary outputs.
 - Owns source tracking (`AudioSourceTracking`, `AudioSourceKey`), source
@@ -34,7 +34,8 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState`, `engine::PlayOn` (what an `AudioPlayable` starts) and host-bound aliases; re-exports |
+| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState`, `engine::PlayOn` (what an `AudioPlayable` starts), `engine::voice_handle` and host-bound aliases; re-exports |
+| `handles`, `engine::access` | One module per handle: `voice`, `voice_sources`, `bus`, `vca`, and the extension traits in `mixer`, `effect`, `automation`, `bank`, `input` and `pcm`; how a script call borrows `AudioState` and `AudioMixer` (`native-scripts`) |
 | `state` | `Audio` (`state::audio`), `AudioState`, `TrackedVoice`, `AudioLaneStates`; `try_send`, `mixer_parts`, runtime install and replacement |
 | `state::play`, `state::playback`, `state::playhead` | `play`, voice controls and queries (`prepare`, `group`, `transition`, `command`); seek and loops |
 | `state::effects`, `state::preset`, `state::modulation`, `state::routing`, `state::automation` | Voice effect chains and impulse responses; voice presets; modulators; sends; `AutomationHost` for voices |
@@ -58,8 +59,11 @@ Package: `acacia-audio`. Zone: runtime.
   returns a refused command with its payload intact.
 - `DeviceHost`: the `ControlHost` whose `State` is `AudioState`.
   `AudioState` also implements `ScheduleHost`, `SpatializerHost`,
-  `MidiHost` and `AutomationHost`. `Audio` implements `MonitorHost`, so a
-  game passes it to `AudioInputSession::monitor`.
+  `MidiHost` and `AutomationHost`; `Audio` implements `MonitorHost`.
+- `AudioVoice`, `AudioBus`, `AudioVca`: `Copy` ids whose methods take the
+  `ScriptCtx`, borrow the resource for one call and run the `AudioState`
+  or `AudioMixerInternal` code engine systems call. Each claims its access
+  (`CallAccess`): `AudioVoice` that of `Audio`, the others `AudioMixer` too.
 - `AudioPlayable`: the sealed trait `play` accepts: `AudioClip`,
   `AudioSourceGraph`, or an `Arc` of either.
 - `Concurrency`: group limits, admissions, steals and the
@@ -77,18 +81,15 @@ it and inserts it with an `AudioMixer` built from `mixer_parts`. A
 `play` reserves storage, prepares the voice on the control thread,
 admits it through concurrency and the `VoicePool`, and sends the start
 command. Each frame the event plugin's systems drive `AudioState`
-through `AudioStateInternal`: stream pumping on wasm32, room paths and
-reflections, geometry rays, audio objects, secondary outputs, pending
-output requests, and the `mixer` systems for impulse responses and PCM
-reaping.
+through `AudioStateInternal`: stream pumping on wasm32, spatial paths and
+rays, outputs and their requests, impulse responses and PCM reaping.
 
 ## Invariants and decisions
 
 1. A refused start rolls back its voice allocation and leaves tracking
    unchanged; storage is reserved before the command is sent.
-2. Banks and sample budgets survive a runtime replacement; voices,
-   sources, reverb sends and pending output requests do not, and the
-   concurrency clock is rebased onto the replacement's clock.
+2. Banks and sample budgets survive a runtime replacement; voices, sources,
+   reverb sends and pending output requests do not, and concurrency time rebases.
 3. A device switch or output loss keeps live voices and mixer state;
    native loss retries the selected device, then the host default.
 4. A secondary output reads one bus through a PCM subscription and
@@ -99,10 +100,10 @@ reaping.
 6. Haptic motors are driven only from the main thread from levels the
    audio thread publishes through atomics.
 7. A concurrency group with members playing refuses removal and change
-   when the mixer settings are reapplied, and keeps its settings until
-   they finish.
-8. Dropping `AudioState` retires command capture, retires its runtime
-   generation and retires monitors.
+   on reapplied mixer settings, and keeps its settings until they finish.
+8. Dropping `AudioState` retires command capture, its generation and monitors.
+9. `Audio` has no call that takes a voice, effect or automation id: a
+   script has the handle, engine code goes through `AudioState`.
 
 ## Dependencies
 
@@ -114,8 +115,8 @@ reaping.
   `acacia-audio-mixer-control`, `acacia-audio-capture`, `acacia-audio-io`,
   `acacia-audio-event-model`, `acacia-audio-bank`.
 - Engine: `acacia-core`, `acacia-ecs`, `acacia-events`, `acacia-loader`,
-  `acacia-binary`, `acacia-graph` (`graph-authoring`); `cpal` (not
-  wasm32-unknown-unknown), `glam`, `serde_json`, `crossbeam-channel`.
+  `acacia-binary`, `acacia-graph` (`graph-authoring`), `acacia-script-host`
+  (`native-scripts`); `cpal` (not wasm32), `glam`, `serde_json`, `crossbeam-channel`.
 - Dependents: `acacia-audio-event`, `acacia-audio-ffi`, `acacia-audio`;
   optionally `acacia-audio-session-editor`; `acacia-audio-import` in tests.
 
@@ -125,12 +126,11 @@ reaping.
   `graph-authoring`, `physics-2d`, `physics-3d`, `dimension-2d`,
   `dimension-3d`: forwarded to the audio crates below; `physics-2d` and
   `physics-3d` add geometry occlusion queries.
-- `vorbis`, `flac`, `mp3`, `opus`, `qoa`: forwarded to
-  `acacia-audio-codec`.
+- `vorbis`, `flac`, `mp3`, `opus`, `qoa`: forwarded to `acacia-audio-codec`.
 - `asio`, `jack`, `pipewire`, `pulseaudio`, `web-worklet`: forwarded to
   `acacia-audio-io`; `server` to `acacia-audio-mixer`.
-- `script-bridge`: the state the `acacia-audio-ffi` exports read.
-- `test-support`: makes state internals public.
+- `script-bridge`: the state the `acacia-audio-ffi` exports read;
+  `native-scripts`: the script calls of the handles; `test-support`: state internals.
 - `acacia-audio-event` turns on every feature except the codec ones;
   `acacia-audio-ffi` turns on `wav`, `convolution`, `analysis` and the
   dimension features; `acacia-audio` turns on `script-bridge`.
@@ -138,7 +138,7 @@ reaping.
 ## Testing
 
 - Unit tests in `src/tests/` under `ThreadCountingAllocator`: state and
-  playback, voices, presets and effects, automation, streams
+  playback, script handles, voices, presets, effects, automation, streams
   (`src/tests/stream/`), command capture (`src/tests/command_capture/`),
   source graphs, spatial, geometry, outputs, soundfields, analysis, input,
   MIDI and PCM. Fixtures in `src/tests/source_graph_authoring/` use

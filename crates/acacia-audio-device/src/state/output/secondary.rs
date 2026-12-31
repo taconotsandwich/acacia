@@ -3,6 +3,7 @@
 //! behind costs the main output nothing.
 
 use acacia_audio_mixer::config::AudioConfigInternal;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::{Arc, Mutex};
 
 use crate::AudioMixer;

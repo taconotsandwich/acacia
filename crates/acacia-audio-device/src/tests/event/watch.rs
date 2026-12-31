@@ -1,6 +1,7 @@
 use super::super::{AudioInputDeviceLost, AudioInputPermissionChanged, audio_device_watch, audio_input_watch};
 use acacia_app::App;
 use acacia_audio_clock::DspClock;
+use acacia_audio_io::engine::monitor_input;
 use acacia_audio_io::input::session::SessionState;
 use acacia_audio_io::{
     AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioDevices, AudioInput, AudioInputMonitorOptions,
@@ -116,9 +117,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     };
     let mut audio = AudioState::new(sender, &config).into_audio();
     let mut engine = MixerEngine::new_from_config(&config);
-    session
-        .monitor(&mut audio, &AudioInputMonitorOptions::default())
-        .unwrap();
+    monitor_input(&mut session, &mut audio, &AudioInputMonitorOptions::default()).unwrap();
     engine.apply_command(receiver.recv().unwrap()).unwrap();
     writer.write(&[0.5; 8]);
     drop(session);

@@ -834,8 +834,16 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         assert!(inst.get_effect_kind(ctx, 7).is_err());
 
         // Sends & modulators.
-        assert_eq!(inst.get_send_level(ctx, AudioBusId::MUSIC, false).unwrap(), 0.4);
-        assert_eq!(inst.get_send_level(ctx, AudioBusId::MUSIC, true).unwrap(), 0.0);
+        assert_eq!(
+            inst.get_send_level(ctx, AudioBusId::MUSIC, AudioSendTap::PostFader)
+                .unwrap(),
+            0.4
+        );
+        assert_eq!(
+            inst.get_send_level(ctx, AudioBusId::MUSIC, AudioSendTap::PreFader)
+                .unwrap(),
+            0.0
+        );
         assert!(inst.get_modulator(ctx, 1).unwrap().is_none());
         let modulation = inst.get_modulator(ctx, 0).unwrap().expect("authored modulator");
         assert_eq!(modulation.owner(), AudioModulatorOwner::Event);

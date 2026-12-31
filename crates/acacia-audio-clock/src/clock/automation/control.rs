@@ -102,7 +102,6 @@ pub trait AudioAutomationTargetInternal: Sized + Copy {
     fn voice_slot(self, send_slot: impl FnOnce(AudioBusId, AudioSendTap) -> Option<usize>)
     -> Result<usize, AudioError>;
 
-    #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool;
 }
 
@@ -139,7 +138,6 @@ impl AudioAutomationTargetInternal for AudioAutomationTarget {
         }
     }
 
-    #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool {
         matches!(
             self,

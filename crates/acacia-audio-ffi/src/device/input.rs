@@ -2,6 +2,8 @@
 
 use crate::conversions::IntoFfi;
 use acacia_audio_core::AudioInputPermission;
+use acacia_audio_io::engine::monitor_input;
+use acacia_audio_io::engine::monitor_voice;
 use core::mem::MaybeUninit;
 
 use crate::ffi_types::{
@@ -401,7 +403,11 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
             },
         };
         let voice = change_with::<Audio, _>(WITH_STATE, |input, audio| {
-            acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId(session))?.monitor(audio, &options)
+            monitor_input(
+                acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId(session))?,
+                audio,
+                &options,
+            )
         });
         value::write(out, voice.map(|voice| voice.0))
     })
@@ -428,7 +434,7 @@ pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fa
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_, u32>) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let voice = read(session, |input| input.monitor_voice().map(|voice| voice.0));
+        let voice = read(session, |input| monitor_voice(input).map(|voice| voice.0));
         value::write_optional(out, voice)
     })
 }

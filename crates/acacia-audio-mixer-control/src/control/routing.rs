@@ -22,11 +22,11 @@ impl Default for Sidechain {
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn sends(&self) -> impl Iterator<Item = &BusSend> {
+    pub(crate) fn sends(&self) -> impl Iterator<Item = &BusSend> {
         self.layout.sends().iter().flatten()
     }
 
-    pub fn send_level(&self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Option<f32> {
+    pub(crate) fn send_level(&self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Option<f32> {
         let source = self.layout.index(source)? as u16;
         let target = self.layout.index(target)? as u16;
         self.sends()

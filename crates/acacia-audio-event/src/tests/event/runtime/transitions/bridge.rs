@@ -7,6 +7,7 @@ use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn authored() -> AudioEventDefinition {
     let mut data = with_transition(false);

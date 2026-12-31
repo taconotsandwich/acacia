@@ -1,48 +1,29 @@
 //! Script-facing [`Audio`] service resource backed by [`AudioState`].
 
-use std::ops::{Range, RangeInclusive};
-
 use acacia_audio_analysis::AudioEnvelopeOptions;
-use acacia_audio_clock::{
-    AudioAutomationPoint, AudioAutomationTarget, AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap,
-    AudioSessionState,
-};
+use acacia_audio_clock::AudioSessionState;
 use acacia_audio_codec::stream::buffers::{AudioStreamBufferOptions, AudioStreamBufferStatus};
-use acacia_audio_core::{
-    AudioBusId, AudioChannelMixMatrix, AudioClip, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId,
-};
-use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterValue};
+use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioSpeakerLayout};
 use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_midi::bank::MidiSampleBank;
 use acacia_audio_midi::file::MidiFileTimeline;
-use acacia_audio_midi::message::MidiMessage;
-use acacia_audio_midi::sampler::{MidiSamplerMonitor, MidiSamplerOptions};
+use acacia_audio_midi::sampler::MidiSamplerOptions;
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::backend::AudioBackend;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
-use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
 use acacia_audio_mixer::schema::output::{AmbisonicOrder, AudioObjectConfig, SecondaryOutputConfig};
-use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
+use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{AudioPcmStream, AudioPcmStreamOptions};
-use acacia_audio_pcm::recording::{AudioRecording, AudioRecordingOptions};
-use acacia_audio_pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmSubscription};
-use acacia_audio_source_graph::{AudioGraphReplacementState, AudioGraphValue, AudioSourceGraph};
-use acacia_audio_spatial::geometry::{AudioGeometryOcclusion, AudioGeometryOcclusionState};
+use acacia_audio_spatial::ListenerZoneFilter;
 use acacia_audio_spatial::schema::{AudioDiffractionSettings, AudioReflectSettings};
-use acacia_audio_spatial::spatial::cone::AudioCone;
-use acacia_audio_spatial::spatial::listeners::{AudioListener, AudioListenerSelection, ListenerSet};
-use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
-use acacia_audio_spatial::{AudioAmbisonicOptions, ListenerZoneFilter};
+use acacia_audio_spatial::spatial::listeners::{AudioListener, ListenerSet};
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
-use acacia_audio_voice::voice::granular::{AudioGranularOptions, GranularMonitor};
-use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulator};
-use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
-use acacia_audio_voice::voice::source::AudioPlaybackState;
-use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use glam::Quat;
 
 use super::AudioState;
+use crate::handles::AudioVoice;
 use crate::{AudioBanks, AudioMixer, AudioPlayable};
 
 /// Script-facing audio service resource backed by [`AudioState`].
@@ -83,68 +64,13 @@ impl Audio {
         self.state.web_autoplay_resumed()
     }
 
+    /// Play a clip or source graph and return its voice.
     pub fn play(
         &mut self,
         source: &(impl AudioPlayable + ?Sized),
         options: &AudioPlayOptions,
-    ) -> Result<AudioVoiceId, AudioError> {
-        self.state.play(source, options)
-    }
-
-    pub fn key_off(&self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
-        self.state.key_off(voice_id)
-    }
-
-    pub fn stop(&mut self, voice_id: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError> {
-        self.state.stop(voice_id, fade)
-    }
-
-    pub fn stop_at(&self, voice_id: AudioVoiceId, at: AudioScheduledTime, fade: AudioFade) -> Result<(), AudioError> {
-        self.state.stop_at(voice_id, at, fade)
-    }
-
-    pub fn pause(&mut self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
-        self.state.pause(voice_id)
-    }
-
-    pub fn resume(&mut self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
-        self.state.resume(voice_id)
-    }
-
-    pub fn set_volume(&mut self, voice_id: AudioVoiceId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
-        self.state.set_volume(voice_id, volume, fade)
-    }
-
-    pub fn set_playback_rate(&mut self, voice_id: AudioVoiceId, playback_rate: f32) -> Result<(), AudioError> {
-        self.state.set_playback_rate(voice_id, playback_rate)
-    }
-
-    pub fn set_pan(&mut self, voice_id: AudioVoiceId, pan: f32) -> Result<(), AudioError> {
-        self.state.set_pan(voice_id, pan)
-    }
-
-    pub fn voice_state(&self, voice_id: AudioVoiceId) -> AudioPlaybackState {
-        self.state.voice_state(voice_id)
-    }
-
-    pub fn set_placement(&mut self, voice_id: AudioVoiceId, placement: AudioPlacement) -> Result<(), AudioError> {
-        self.state.set_placement(voice_id, placement)
-    }
-
-    pub fn voice_volume(&self, voice_id: AudioVoiceId) -> Option<f32> {
-        self.state.voice_volume(voice_id)
-    }
-
-    pub fn voice_playback_rate(&self, voice_id: AudioVoiceId) -> Option<f32> {
-        self.state.voice_playback_rate(voice_id)
-    }
-
-    pub fn voice_pan(&self, voice_id: AudioVoiceId) -> Option<f32> {
-        self.state.voice_pan(voice_id)
-    }
-
-    pub fn voice_monitor(&self, voice: AudioVoiceId) -> Option<AudioVoiceMonitor> {
-        self.state.voice_monitor(voice)
+    ) -> Result<AudioVoice, AudioError> {
+        self.state.play(source, options).map(AudioVoice::of)
     }
 
     pub fn master_volume(&self) -> f32 {
@@ -171,42 +97,14 @@ impl Audio {
         self.state.set_speed_of_sound(speed)
     }
 
-    pub fn seek(&mut self, voice_id: AudioVoiceId, seconds: f32) -> Result<(), AudioError> {
-        self.state.seek(voice_id, seconds)
-    }
-
-    pub fn set_loop_region(&mut self, voice_id: AudioVoiceId, region: Option<Range<u64>>) -> Result<(), AudioError> {
-        self.state.set_loop_region(voice_id, region)
-    }
-
-    pub fn set_looping(&mut self, voice_id: AudioVoiceId, looping: bool) -> Result<(), AudioError> {
-        self.state.set_looping(voice_id, looping)
-    }
-
-    pub fn voice_looping(&self, voice_id: AudioVoiceId) -> bool {
-        self.state.voice_looping(voice_id)
-    }
-
-    pub fn voice_loop_region(&self, voice_id: AudioVoiceId) -> Option<Range<u64>> {
-        self.state.voice_loop_region(voice_id)
-    }
-
+    /// Play an ambisonic clip of `order` as a soundfield and return its voice.
     pub fn play_soundfield(
         &mut self,
         clip: &AudioClip,
         order: AmbisonicOrder,
         options: &AudioPlayOptions,
-    ) -> Result<AudioVoiceId, AudioError> {
-        self.state.play_soundfield(clip, order, options)
-    }
-
-    pub fn rotate_soundfield(
-        &mut self,
-        voice: AudioVoiceId,
-        order: AmbisonicOrder,
-        rotation: Quat,
-    ) -> Result<(), AudioError> {
-        self.state.rotate_soundfield(voice, order, rotation)
+    ) -> Result<AudioVoice, AudioError> {
+        self.state.play_soundfield(clip, order, options).map(AudioVoice::of)
     }
 
     pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
@@ -233,43 +131,6 @@ impl Audio {
         self.state.set_listener_zone_filter(index, filter)
     }
 
-    pub fn voice_listeners(&self, voice: AudioVoiceId) -> Result<AudioListenerSelection, AudioError> {
-        self.state.voice_listeners(voice)
-    }
-
-    pub fn set_voice_listeners(
-        &self,
-        voice_id: AudioVoiceId,
-        selection: AudioListenerSelection,
-    ) -> Result<(), AudioError> {
-        self.state.set_voice_listeners(voice_id, selection)
-    }
-
-    pub fn voice_listener_occlusion(
-        &self,
-        voice_id: AudioVoiceId,
-        listener: usize,
-    ) -> Result<Option<AudioOcclusion>, AudioError> {
-        self.state.voice_listener_occlusion(voice_id, listener)
-    }
-
-    pub fn set_listener_occlusion(
-        &self,
-        voice_id: AudioVoiceId,
-        listener: usize,
-        occlusion: Option<AudioOcclusion>,
-    ) -> Result<(), AudioError> {
-        self.state.set_listener_occlusion(voice_id, listener, occlusion)
-    }
-
-    pub fn set_cone(&self, voice_id: AudioVoiceId, cone: Option<AudioCone>) -> Result<(), AudioError> {
-        self.state.set_cone(voice_id, cone)
-    }
-
-    pub fn set_occlusion(&self, voice_id: AudioVoiceId, occlusion: AudioOcclusion) -> Result<(), AudioError> {
-        self.state.set_occlusion(voice_id, occlusion)
-    }
-
     pub fn diffraction_settings(&self) -> &AudioDiffractionSettings {
         self.state.diffraction_settings()
     }
@@ -284,57 +145,6 @@ impl Audio {
 
     pub fn set_reflection_settings(&mut self, settings: AudioReflectSettings) -> Result<(), AudioError> {
         self.state.set_reflection_settings(settings)
-    }
-
-    pub fn voice_reverb_level(&self, voice: AudioVoiceId) -> Result<f32, AudioError> {
-        self.state.voice_reverb_level(voice)
-    }
-
-    pub fn set_reverb_level(&mut self, voice: AudioVoiceId, level: f32) -> Result<(), AudioError> {
-        self.state.set_reverb_level(voice, level)
-    }
-
-    pub fn voice_geometry_occlusion(
-        &self,
-        voice: AudioVoiceId,
-    ) -> Result<Option<AudioGeometryOcclusionState>, AudioError> {
-        self.state.voice_geometry_occlusion(voice)
-    }
-
-    pub fn set_geometry_occlusion(
-        &mut self,
-        voice: AudioVoiceId,
-        options: Option<AudioGeometryOcclusion>,
-    ) -> Result<(), AudioError> {
-        self.state.set_geometry_occlusion(voice, options)
-    }
-
-    pub fn voice_ambisonic_options(&self, voice: AudioVoiceId) -> Result<Option<AudioAmbisonicOptions>, AudioError> {
-        self.state.voice_ambisonic_options(voice)
-    }
-
-    pub fn set_ambisonic_rotation(&self, voice: AudioVoiceId, rotation: Quat) -> Result<(), AudioError> {
-        self.state.set_ambisonic_rotation(voice, rotation)
-    }
-
-    pub fn voice_mix_matrix(&self, voice: AudioVoiceId) -> Result<Option<&AudioChannelMixMatrix>, AudioError> {
-        self.state.voice_mix_matrix(voice)
-    }
-
-    pub fn set_voice_mix_matrix(
-        &mut self,
-        voice_id: AudioVoiceId,
-        matrix: Option<&AudioChannelMixMatrix>,
-    ) -> Result<(), AudioError> {
-        self.state.set_voice_mix_matrix(voice_id, matrix)
-    }
-
-    pub fn send_level(&self, voice: AudioVoiceId, target: AudioBusId, tap: AudioSendTap) -> Result<f32, AudioError> {
-        self.state.send_level(voice, target, tap)
-    }
-
-    pub fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<AudioHdrConfig>) -> Result<(), AudioError> {
-        self.state.set_bus_hdr(bus, config)
     }
 
     pub fn configure_concurrency(&mut self, name: &str, settings: AudioConcurrencySettings) -> Result<(), AudioError> {
@@ -363,22 +173,6 @@ impl Audio {
 
     pub fn play_pcm_stream(&mut self, options: AudioPcmStreamOptions) -> Result<AudioPcmStream, AudioError> {
         self.state.play_pcm_stream(options)
-    }
-
-    pub fn subscribe_pcm(
-        &mut self,
-        voice: AudioVoiceId,
-        options: AudioPcmOptions,
-    ) -> Result<AudioPcmSubscription, AudioError> {
-        self.state.subscribe_pcm(voice, options)
-    }
-
-    pub fn start_voice_recording(
-        &mut self,
-        voice: AudioVoiceId,
-        options: AudioRecordingOptions,
-    ) -> Result<AudioRecording, AudioError> {
-        self.state.start_voice_recording(voice, options)
     }
 
     pub fn prefetch_stream(&self, clip: &AudioClip) -> Result<AudioStreamPrefetch, AudioError> {
@@ -494,252 +288,36 @@ impl Audio {
         self.state.modulation_latency_frames()
     }
 
-    pub fn modulator_handle(&self, voice: AudioVoiceId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
-        self.state.modulator_handle(voice, slot)
-    }
-
-    pub fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
-        self.state.modulator(handle)
-    }
-
-    pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
-        self.state.restart_modulator(handle)
-    }
-
-    pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
-        self.state.release_modulator(handle)
-    }
-
-    pub fn schedule_automation(
-        &mut self,
-        target: AudioAutomationTarget,
-        points: &[AudioAutomationPoint],
-    ) -> Result<acacia_audio_clock::AudioAutomation, AudioError> {
-        self.state.schedule_automation(target, points)
-    }
-
-    pub fn automation_points(
-        &self,
-        handle: acacia_audio_clock::AudioAutomation,
-    ) -> Result<&[AudioAutomationPoint], AudioError> {
-        self.state.automation_points(handle)
-    }
-
-    pub fn replace_automation(
-        &mut self,
-        handle: acacia_audio_clock::AudioAutomation,
-        points: &[AudioAutomationPoint],
-    ) -> Result<(), AudioError> {
-        self.state.replace_automation(handle, points)
-    }
-
-    pub fn add_automation_point(
-        &mut self,
-        handle: acacia_audio_clock::AudioAutomation,
-        point: AudioAutomationPoint,
-    ) -> Result<(), AudioError> {
-        self.state.add_automation_point(handle, point)
-    }
-
-    pub fn remove_automation_points(
-        &mut self,
-        handle: acacia_audio_clock::AudioAutomation,
-        range: RangeInclusive<u64>,
-    ) -> Result<(), AudioError> {
-        self.state.remove_automation_points(handle, range)
-    }
-
-    pub fn cancel_automation(&mut self, handle: acacia_audio_clock::AudioAutomation) -> Result<(), AudioError> {
-        self.state.cancel_automation(handle)
-    }
-
-    pub fn effect_handle(&self, voice: AudioVoiceId, slot: usize) -> Option<AudioEffect> {
-        self.state.effect_handle(voice, slot)
-    }
-
-    pub fn effect_position(&self, handle: AudioEffect) -> Option<usize> {
-        self.state.effect_position(handle)
-    }
-
-    pub fn effect_count(&self, voice: AudioVoiceId) -> Result<usize, AudioError> {
-        self.state.effect_count(voice)
-    }
-
-    pub fn effect_kind(&self, handle: AudioEffect) -> Option<AudioEffectKind> {
-        self.state.effect_kind(handle)
-    }
-
-    pub fn effect_param(&self, handle: AudioEffect, index: usize) -> Option<AudioEffectParameterValue<'_>> {
-        self.state.effect_param(handle, index)
-    }
-
-    pub fn set_effect_param<'a>(
-        &mut self,
-        handle: AudioEffect,
-        index: usize,
-        value: impl Into<AudioEffectParameterValue<'a>>,
-    ) -> Result<(), AudioError> {
-        self.state.set_effect_param(handle, index, value)
-    }
-
-    pub fn set_effect_bypass(&mut self, handle: AudioEffect, bypass: bool) -> Result<(), AudioError> {
-        self.state.set_effect_bypass(handle, bypass)
-    }
-
-    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
-        self.state.set_impulse_response(handle, clip)
-    }
-
+    /// Play a synthesized waveform and return its voice.
     pub fn play_oscillator(
         &mut self,
         oscillator: AudioOscillatorOptions,
         options: &AudioPlayOptions,
-    ) -> Result<AudioVoiceId, AudioError> {
-        self.state.play_oscillator(oscillator, options)
+    ) -> Result<AudioVoice, AudioError> {
+        self.state.play_oscillator(oscillator, options).map(AudioVoice::of)
     }
 
-    pub fn oscillator(&self, voice: AudioVoiceId) -> Result<AudioOscillatorOptions, AudioError> {
-        self.state.oscillator(voice)
-    }
-
-    pub fn set_oscillator(
-        &mut self,
-        voice_id: AudioVoiceId,
-        oscillator: AudioOscillatorOptions,
-    ) -> Result<(), AudioError> {
-        self.state.set_oscillator(voice_id, oscillator)
-    }
-
-    pub fn reset_oscillator_phase(&mut self, voice_id: AudioVoiceId, phase: f64) -> Result<(), AudioError> {
-        self.state.reset_oscillator_phase(voice_id, phase)
-    }
-
+    /// Play grains of `clip` and return the voice.
     pub fn play_granular(
         &mut self,
         clip: &AudioClip,
         granular: AudioGranularOptions,
         options: &AudioPlayOptions,
-    ) -> Result<AudioVoiceId, AudioError> {
-        self.state.play_granular(clip, granular, options)
+    ) -> Result<AudioVoice, AudioError> {
+        self.state.play_granular(clip, granular, options).map(AudioVoice::of)
     }
 
-    pub fn granular(&self, voice: AudioVoiceId) -> Result<AudioGranularOptions, AudioError> {
-        self.state.granular(voice)
-    }
-
-    pub fn granular_monitor(&self, voice: AudioVoiceId) -> Result<GranularMonitor, AudioError> {
-        self.state.granular_monitor(voice)
-    }
-
-    pub fn set_granular(&mut self, voice_id: AudioVoiceId, options: AudioGranularOptions) -> Result<(), AudioError> {
-        self.state.set_granular(voice_id, options)
-    }
-
-    pub fn seek_granular(
-        &self,
-        voice_id: AudioVoiceId,
-        seconds: f64,
-        interpolation_seconds: f32,
-    ) -> Result<(), AudioError> {
-        self.state.seek_granular(voice_id, seconds, interpolation_seconds)
-    }
-
+    /// Play a MIDI sampler, with a file when `timeline` names one, and return its
+    /// voice.
     pub fn play_midi(
         &mut self,
         bank: &MidiSampleBank,
         timeline: Option<&MidiFileTimeline>,
         sampler: MidiSamplerOptions,
         options: &AudioPlayOptions,
-    ) -> Result<AudioVoiceId, AudioError> {
-        self.state.play_midi(bank, timeline, sampler, options)
-    }
-
-    pub fn midi_sampler(&self, voice: AudioVoiceId) -> Result<MidiSamplerOptions, AudioError> {
-        self.state.midi_sampler(voice)
-    }
-
-    pub fn midi_sampler_monitor(&self, voice: AudioVoiceId) -> Result<MidiSamplerMonitor, AudioError> {
-        self.state.midi_sampler_monitor(voice)
-    }
-
-    pub fn send_midi(
-        &self,
-        voice_id: AudioVoiceId,
-        message: MidiMessage,
-        at: impl Into<AudioScheduledTime>,
-    ) -> Result<(), AudioError> {
-        self.state.send_midi(voice_id, message, at)
-    }
-
-    pub fn clear_midi_messages(&self, voice_id: AudioVoiceId) -> Result<(), AudioError> {
-        self.state.clear_midi_messages(voice_id)
-    }
-
-    pub fn seek_midi(&self, voice_id: AudioVoiceId, frame: u64) -> Result<(), AudioError> {
-        self.state.seek_midi(voice_id, frame)
-    }
-
-    pub fn set_midi_looping(&mut self, voice_id: AudioVoiceId, looping: bool) -> Result<(), AudioError> {
-        self.state.set_midi_looping(voice_id, looping)
-    }
-
-    pub fn set_tempo(&mut self, voice: AudioVoiceId, tempo: f32) -> Result<(), AudioError> {
-        self.state.set_tempo(voice, tempo)
-    }
-
-    pub fn set_transpose_semitones(&mut self, voice: AudioVoiceId, transpose_semitones: f32) -> Result<(), AudioError> {
-        self.state.set_transpose_semitones(voice, transpose_semitones)
-    }
-
-    pub fn time_stretch_lookahead_frames(&self, voice: AudioVoiceId) -> Result<u32, AudioError> {
-        self.state.time_stretch_lookahead_frames(voice)
-    }
-
-    pub fn time_stretch(&self, voice: AudioVoiceId) -> Result<AudioTimeStretchOptions, AudioError> {
-        self.state.time_stretch(voice)
-    }
-
-    pub fn set_time_stretch(
-        &mut self,
-        voice_id: AudioVoiceId,
-        options: AudioTimeStretchOptions,
-    ) -> Result<(), AudioError> {
-        self.state.set_time_stretch(voice_id, options)
-    }
-
-    pub fn set_tape_speed(&mut self, voice_id: AudioVoiceId, speed: f32, ramp: AudioFade) -> Result<(), AudioError> {
-        self.state.set_tape_speed(voice_id, speed, ramp)
-    }
-
-    pub fn tape_speed(&self, voice_id: AudioVoiceId) -> Result<f32, AudioError> {
-        self.state.tape_speed(voice_id)
-    }
-
-    pub fn replace_graph(
-        &mut self,
-        voice: AudioVoiceId,
-        graph: &AudioSourceGraph,
-        at: u64,
-        fade: AudioFade,
-    ) -> Result<(), AudioError> {
-        self.state.replace_graph(voice, graph, at, fade)
-    }
-
-    pub fn graph_replacement_state(&self, voice: AudioVoiceId) -> Result<AudioGraphReplacementState, AudioError> {
-        self.state.graph_replacement_state(voice)
-    }
-
-    pub fn set_graph_value(
-        &mut self,
-        voice: AudioVoiceId,
-        name: &str,
-        value: AudioGraphValue,
-        at: u64,
-    ) -> Result<(), AudioError> {
-        self.state.set_graph_value(voice, name, value, at)
-    }
-
-    pub fn trigger_graph(&mut self, voice: AudioVoiceId, name: &str, at: u64) -> Result<(), AudioError> {
-        self.state.trigger_graph(voice, name, at)
+    ) -> Result<AudioVoice, AudioError> {
+        self.state
+            .play_midi(bank, timeline, sampler, options)
+            .map(AudioVoice::of)
     }
 }

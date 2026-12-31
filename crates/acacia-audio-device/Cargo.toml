@@ -69,6 +69,8 @@ script-bridge = ["acacia-audio-clock/script-bridge", "acacia-audio-capture/scrip
 # the wasm memory the worklet shares. Without the feature, or without
 # atomics, main-thread output stays selected; native targets ignore it.
 web-worklet = ["acacia-audio-io/web-worklet"]
+# The calls Rust scripts make on the sound handles.
+native-scripts = ["dep:acacia-script-host"]
 server = ["acacia-audio-mixer/server", ]
 
 [dependencies]
@@ -97,6 +99,7 @@ acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 glam.workspace              = true
 serde_json.workspace        = true
 crossbeam-channel.workspace = true
@@ -105,6 +108,9 @@ crossbeam-channel.workspace = true
 cpal.workspace = true
 
 [dev-dependencies]
+acacia-audio-device = { path = ".", default-features = false, features = ["native-scripts"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "assets"] }
+acacia-script-rs = { path = "../acacia-script-rs" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 libc.workspace = true

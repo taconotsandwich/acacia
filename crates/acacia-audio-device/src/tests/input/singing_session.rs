@@ -1,6 +1,7 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_io::AudioInputMonitorOptions;
 use acacia_audio_io::AudioInputSession;
+use acacia_audio_io::engine::monitor_input;
 #[cfg(test)]
 use acacia_audio_mixer::input::ring::construction::capture_ring;
 use acacia_audio_mixer::input::types::AudioInputDiagnostics;
@@ -85,7 +86,7 @@ impl Session {
                 },
             )
             .unwrap();
-        (clip, voice)
+        (clip, voice.id())
     }
 }
 
@@ -99,20 +100,19 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
     let memory = session.memory.clone();
     let clock = AudioState::of(&session.audio).clock_handle();
     let (clip, backing) = session.backing();
-    let position = session.audio.voice_monitor(backing).unwrap();
-    let monitor = session
-        .input
-        .monitor(
-            &mut session.audio,
-            &AudioInputMonitorOptions {
-                latency_ms: 10,
-                // Both sides share one test clock; preserve exact PCM here.
-                drift: None,
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    session.audio.set_pan(monitor, 1.0).unwrap();
+    let position = AudioState::of(&session.audio).voice_monitor(backing).unwrap();
+    let monitor = monitor_input(
+        &mut session.input,
+        &mut session.audio,
+        &AudioInputMonitorOptions {
+            latency_ms: 10,
+            // Both sides share one test clock; preserve exact PCM here.
+            drift: None,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    AudioState::of_mut(&mut session.audio).set_pan(monitor, 1.0).unwrap();
     let recording = session
         .input
         .start_recording(AudioRecordingOptions {
@@ -146,12 +146,13 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
                 acacia_audio_io::session::Session::for_clock(&clock).complete_resume(revision, Ok(()));
             }
             if second.is_multiple_of(4) {
-                session
-                    .audio
+                AudioState::of_mut(&mut session.audio)
                     .set_tempo(backing, [0.8, 1.25, 1.0][second / 4 % 3])
                     .unwrap();
-                session.audio.set_loop_region(backing, Some(12_000..84_000)).unwrap();
-                session.audio.seek(backing, 0.5).unwrap();
+                AudioState::of_mut(&mut session.audio)
+                    .set_loop_region(backing, Some(12_000..84_000))
+                    .unwrap();
+                AudioState::of_mut(&mut session.audio).seek(backing, 0.5).unwrap();
             }
             session.apply_commands();
         }
@@ -219,7 +220,9 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
         .input
         .stop_monitor(&mut session.audio, AudioFade::IMMEDIATE)
         .unwrap();
-    session.audio.stop(backing, AudioFade::IMMEDIATE).unwrap();
+    AudioState::of_mut(&mut session.audio)
+        .stop(backing, AudioFade::IMMEDIATE)
+        .unwrap();
     session.apply_commands();
     session.input.stop();
     drop((session, clip, position, take));
@@ -264,18 +267,17 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
             max_frames: BLOCK as u32 * 8,
         })
         .unwrap();
-    let monitor = session
-        .input
-        .monitor(
-            &mut session.audio,
-            &AudioInputMonitorOptions {
-                latency_ms: 10,
-                drift: None,
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    session.audio.set_pan(monitor, 1.0).unwrap();
+    let monitor = monitor_input(
+        &mut session.input,
+        &mut session.audio,
+        &AudioInputMonitorOptions {
+            latency_ms: 10,
+            drift: None,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    AudioState::of_mut(&mut session.audio).set_pan(monitor, 1.0).unwrap();
     session.apply_commands();
     let mut expected = Vec::new();
     for block in 0..8 {

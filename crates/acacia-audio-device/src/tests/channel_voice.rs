@@ -1,6 +1,7 @@
 use acacia_audio_core::{
     AudioBusId, AudioError, channels::AudioChannelMixMatrix, clip::AudioClip, clip::AudioClipData,
 };
+use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::AudioFade;
@@ -224,7 +225,7 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
                         };
                         assert_eq!(pcm.write_interleaved(samples), 8192);
                         pcm.finish();
-                        let voice = pcm.voice();
+                        let voice = pcm_stream_voice(&pcm);
                         writer = Some(pcm);
                         audio.set_voice_mix_matrix(voice, Some(&matrix)).unwrap();
                         if stretched {
@@ -450,5 +451,5 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
         })
         .unwrap();
     apply(&mut mixer, &rx);
-    assert!(mixer.active_voices.contains_key(&stream.voice()));
+    assert!(mixer.active_voices.contains_key(&pcm_stream_voice(&stream)));
 }

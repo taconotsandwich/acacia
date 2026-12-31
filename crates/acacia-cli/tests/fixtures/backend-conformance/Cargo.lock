@@ -305,6 +305,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-loader",
+ "acacia-script-host",
  "cpal",
  "crossbeam-channel",
  "glam 0.34.2",

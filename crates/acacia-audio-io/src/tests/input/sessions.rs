@@ -130,7 +130,7 @@ fn drift_monitor_raises_latency_floor_to_cover_output_block_across_sample_rates(
         drift: Some(Default::default()),
         ..Default::default()
     };
-    session.monitor(&mut host, &options).unwrap();
+    crate::engine::monitor_input(&mut session, &mut host, &options).unwrap();
     let drift = session.monitor_drift().unwrap();
     assert!(
         drift.target_frames >= 8192,

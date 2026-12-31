@@ -1,6 +1,8 @@
 //! The game in Play: a fader moved live and heard, the move written to the mix,
 //! a capture proven by its replay, and the profiler reading what the game plays.
 
+use acacia_audio::engine::AudioBanksInternal as _;
+use acacia_audio::engine::AudioMixerInternal as _;
 use std::cell::RefCell;
 use std::f32::consts::FRAC_1_SQRT_2;
 

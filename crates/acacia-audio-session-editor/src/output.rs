@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioBanksInternal as _;
 use std::cell::Cell;
 use std::path::Path;
 use std::sync::Arc;

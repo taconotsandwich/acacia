@@ -2,6 +2,7 @@ use super::mixer;
 use crate::ffi_types::{FfiAudioBusInfo, FfiAudioBusMeter};
 use crate::value;
 use acacia_audio_core::{AudioBusId, AudioError, VcaId};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 
@@ -137,7 +138,7 @@ pub unsafe extern "C" fn acacia_audio_vca_find(name: *const u8, len: i32, out: O
 pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capacity: i32) -> i32 {
     acacia_ffi_abi::guard(|| {
         mixer::read(|mixer| {
-            let vca = mixer.get_vca(VcaId(vca)).ok_or_else(missing_vca)?;
+            let vca = mixer.vca(VcaId(vca)).ok_or_else(missing_vca)?;
             // SAFETY: the caller passes `out` as null or writable for `capacity`
             // bytes, as this export's contract states.
             let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -151,7 +152,7 @@ pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capac
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_get_volume(vca: u32) -> f32 {
     acacia_ffi_abi::guard(|| {
-        mixer::read(|mixer| mixer.get_vca(VcaId(vca)).map(|vca| vca.volume).ok_or_else(missing_vca)).unwrap_or(f32::NAN)
+        mixer::read(|mixer| mixer.vca(VcaId(vca)).map(|vca| vca.volume).ok_or_else(missing_vca)).unwrap_or(f32::NAN)
     })
 }
 

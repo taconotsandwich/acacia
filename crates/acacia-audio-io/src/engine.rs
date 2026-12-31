@@ -5,11 +5,11 @@
 use std::sync::Arc;
 use std::sync::{MutexGuard, PoisonError};
 
-#[cfg(feature = "script-bridge")]
-use acacia_audio_core::AudioError;
-use acacia_audio_core::AudioInputPermission;
+use acacia_audio_core::{AudioError, AudioInputPermission, AudioVoiceId};
 
-use crate::input::{AudioInput, AudioInputSession, AudioInputSessionId, session::SessionState};
+use crate::input::{
+    AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId, MonitorHost, session::SessionState,
+};
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 
 #[cfg(feature = "script-bridge")]
@@ -75,6 +75,22 @@ pub fn watch_input(input: &mut AudioInput, mut lost: impl FnMut(AudioInputSessio
 
 pub fn lock_input_session(session: &AudioInputSession) -> MutexGuard<'_, SessionState> {
     session.state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Play the microphone of `session` on a bus and return the voice. A running
+/// monitor is replaced. The voice ends on its own when the capture stops or the
+/// device is lost.
+pub fn monitor_input(
+    session: &mut AudioInputSession,
+    audio: &mut impl MonitorHost,
+    options: &AudioInputMonitorOptions,
+) -> Result<AudioVoiceId, AudioError> {
+    lock_input_session(session).monitor(audio, options)
+}
+
+/// The voice playing the microphone of `session`, while one is.
+pub fn monitor_voice(session: &AudioInputSession) -> Option<AudioVoiceId> {
+    lock_input_session(session).monitor_voice()
 }
 
 /// Watch a session a test built, as one the input opened.

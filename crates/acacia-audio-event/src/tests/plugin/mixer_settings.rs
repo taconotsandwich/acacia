@@ -1,4 +1,5 @@
 use acacia_app::{App, AuthoringSettingsProvider, SettingsError, SettingsProvider};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioEvents;

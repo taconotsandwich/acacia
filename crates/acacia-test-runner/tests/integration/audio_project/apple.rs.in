@@ -2,7 +2,7 @@ use super::{apple_capture::AppleCapture, evidence::failure};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
     AudioOutputDeviceChanged, AudioOutputDeviceFailed, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioBusId, AudioFade,
-    AudioRenderState, AudioVoiceId, AudioVoiceMonitor,
+    AudioRenderState, AudioVoice, AudioVoiceMonitor,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{EventProbe, Expect, ScriptTest, TestContext, TestStep};
@@ -29,7 +29,7 @@ enum Step {
 #[derive(Default)]
 struct AppleOutputLifecycle {
     step: Step,
-    voice: Option<AudioVoiceId>,
+    voice: Option<AudioVoice>,
     monitor: Option<AudioVoiceMonitor>,
     output_changes: Option<EventProbe<AudioOutputDeviceChanged>>,
     output_failures: Option<EventProbe<AudioOutputDeviceFailed>>,
@@ -104,10 +104,11 @@ impl AppleOutputLifecycle {
     }
 
     fn close(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), TestFailure> {
-        let mut audio = cx.resource_mut::<Audio>().unwrap();
-        audio
-            .stop(self.voice.unwrap(), AudioFade::IMMEDIATE)
+        self.voice
+            .unwrap()
+            .stop(cx, AudioFade::IMMEDIATE)
             .map_err(failure)?;
+        let mut audio = cx.resource_mut::<Audio>().unwrap();
         audio
             .set_output_mode(AudioOutputMode::Manual)
             .map_err(failure)?;
@@ -144,12 +145,12 @@ impl ScriptTest for AppleOutputLifecycle {
             "interruption_coverage": "separate injected-session probes"}))?;
         self.output_changes = Some(test.watch_events::<AudioOutputDeviceChanged>(cx));
         self.output_failures = Some(test.watch_events::<AudioOutputDeviceFailed>(cx));
-        self.voice = Some(super::offline::play(cx)?);
+        let voice = super::offline::play(cx)?;
+        self.voice = Some(voice);
+        self.monitor = Some(voice.get_monitor(cx).map_err(failure)?);
         let mut audio = cx.resource_mut::<Audio>().unwrap();
         self.previous_volume = audio.master_volume();
         audio.set_master_volume(0.0).map_err(failure)?;
-        self.monitor = audio.voice_monitor(self.voice.unwrap());
-        Expect::is_true(self.monitor.is_some())?;
         AudioState::of_mut(&mut audio)
             .set_output_fallback_backend(None)
             .map_err(failure)?;
@@ -320,7 +321,7 @@ impl ScriptTest for AppleOutputLifecycle {
                     audio.render(256).map_err(failure)?;
                     if self.monitor.as_ref().unwrap().read().state.is_terminal() {
                         AudioState::of_mut(&mut audio).reconcile_voices();
-                        Expect::is_true(audio.voice_monitor(self.voice.unwrap()).is_none())?;
+                        Expect::is_true(AudioState::of(&audio).voice_monitor(self.voice.unwrap().id()).is_none())?;
                         Expect::is_true(audio.output_format().is_none())?;
                         audio
                             .set_master_volume(self.previous_volume)
@@ -349,10 +350,10 @@ impl ScriptTest for AppleOutputLifecycle {
         self.recording = None;
         self.capture = None;
         self.processing = None;
+        if let Some(voice) = self.voice.take() {
+            voice.stop(cx, AudioFade::IMMEDIATE).map_err(failure)?;
+        }
         if let Some(mut audio) = cx.resource_mut::<Audio>() {
-            if let Some(voice) = self.voice.take() {
-                audio.stop(voice, AudioFade::IMMEDIATE).map_err(failure)?;
-            }
             audio
                 .set_output_mode(AudioOutputMode::Manual)
                 .map_err(failure)?;

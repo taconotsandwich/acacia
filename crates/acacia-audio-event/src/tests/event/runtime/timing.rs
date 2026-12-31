@@ -6,6 +6,7 @@ use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn loop_definition() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });

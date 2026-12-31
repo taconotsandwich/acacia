@@ -5,6 +5,7 @@ use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_pcm::AudioPcmFormat;
+use acacia_audio_pcm::engine::pcm_stream_voice;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -125,7 +126,7 @@ fn stopped_stream_cannot_write_or_restart_and_validation_does_not_queue() {
     }
     assert!(rx.is_empty());
     let mut stream = audio.play_pcm_stream(options()).unwrap();
-    audio.stop(stream.voice(), AudioFade::IMMEDIATE).unwrap();
+    audio.stop(pcm_stream_voice(&stream), AudioFade::IMMEDIATE).unwrap();
     apply(&mut mixer, &rx);
     assert!(stream.completion().stopped());
     assert_eq!(stream.write_interleaved(&[0.2; 10]), 0);
@@ -187,7 +188,7 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
         bytes
     );
     apply(&mut mixer, &rx);
-    audio.stop(stream.voice(), AudioFade::IMMEDIATE).unwrap();
+    audio.stop(pcm_stream_voice(&stream), AudioFade::IMMEDIATE).unwrap();
     apply(&mut mixer, &rx);
     mixer.drain_reclaims();
     assert!(memory.usage(None).reserved_bytes > bytes);

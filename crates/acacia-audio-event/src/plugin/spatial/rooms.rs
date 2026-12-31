@@ -2,6 +2,7 @@
 //! components into per-dimension voice routes, reverb sends, reflections, and
 //! room tones.
 
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::collections::{HashMap, HashSet};
 
 use acacia_app::App;

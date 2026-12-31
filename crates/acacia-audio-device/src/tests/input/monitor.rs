@@ -1,4 +1,7 @@
 use acacia_audio_core::AudioError;
+use acacia_audio_io::engine::monitor_input;
+use acacia_audio_io::engine::monitor_voice;
+use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use acacia_audio_io::{AudioInputMonitorOptions, AudioInputSession};
 use acacia_audio_mixer::input::types::AudioInputDiagnostics;
@@ -43,7 +46,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
         concurrency: concurrency.clone(),
         ..Default::default()
     };
-    let first = rig.input.monitor(&mut rig.audio, &options).unwrap();
+    let first = monitor_input(&mut rig.input, &mut rig.audio, &options).unwrap();
     rig.apply_commands();
     assert!(
         rig.audio
@@ -56,8 +59,8 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
             })
             .is_err()
     );
-    assert_eq!(rig.input.monitor_voice(), Some(first));
-    let second = rig.input.monitor(&mut rig.audio, &options).unwrap();
+    assert_eq!(monitor_voice(&rig.input), Some(first));
+    let second = monitor_input(&mut rig.input, &mut rig.audio, &options).unwrap();
     assert_ne!(first, second);
     rig.apply_commands();
     assert!(rig.audio.remove_concurrency("live").is_err());
@@ -70,7 +73,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
             ..Default::default()
         })
         .unwrap();
-    assert_ne!(stream.voice(), second);
+    assert_ne!(pcm_stream_voice(&stream), second);
     assert!(rig.input.is_capturing());
 }
 
@@ -107,7 +110,7 @@ impl Rig {
             latency_ms,
             ..AudioInputMonitorOptions::default()
         };
-        let voice = self.input.monitor(&mut self.audio, &options).unwrap();
+        let voice = monitor_input(&mut self.input, &mut self.audio, &options).unwrap();
         self.apply_commands();
         voice
     }
@@ -141,8 +144,11 @@ fn the_monitor_voice_plays_the_microphone_one_latency_behind() {
     // The write that fills one latency starts the voice, and the render of
     // that same period already plays it: one block less than the latency.
     let delay = LATENCY_FRAMES - BLOCK;
-    assert_eq!(rig.input.monitor_voice(), Some(voice));
-    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Playing);
+    assert_eq!(monitor_voice(&rig.input), Some(voice));
+    assert_eq!(
+        AudioState::of(&rig.audio).voice_state(voice),
+        AudioPlaybackState::Playing
+    );
     assert!(output[..delay].iter().all(|sample| *sample == 0.0));
     assert_eq!(output[delay..], signal[..signal.len() - delay]);
     let mut read = vec![0.0; signal.len()];
@@ -167,12 +173,15 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     rig.apply_commands();
     let output = rig.render(BLOCK, 1);
 
-    assert_eq!(rig.input.monitor_voice(), None);
+    assert_eq!(monitor_voice(&rig.input), None);
     assert!(rig.input.is_capturing());
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     AudioState::of_mut(&mut rig.audio).reconcile_voices();
-    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Invalid);
+    assert_eq!(
+        AudioState::of(&rig.audio).voice_state(voice),
+        AudioPlaybackState::Invalid
+    );
     acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
     assert_eq!(
         acacia_audio_io::engine::lock_input_session(&rig.input).retired.len(),
@@ -201,7 +210,7 @@ fn stopping_the_capture_lets_the_voice_play_out_its_queue() {
     let output = rig.render(LATENCY_FRAMES + BLOCK, 1);
 
     assert!(!rig.input.is_capturing());
-    assert_eq!(rig.input.monitor_voice(), None);
+    assert_eq!(monitor_voice(&rig.input), None);
     assert_eq!(output[..LATENCY_FRAMES], signal[..]);
     assert!(output[LATENCY_FRAMES..].iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
@@ -223,7 +232,7 @@ fn a_lost_device_ends_the_monitor_with_the_capture() {
 
     assert!(acacia_audio_io::engine::lock_input_session(&rig.input).take_lost());
     assert!(!rig.input.is_capturing());
-    assert_eq!(rig.input.monitor_voice(), None);
+    assert_eq!(monitor_voice(&rig.input), None);
     assert_eq!(acacia_audio_io::engine::lock_input_session(&rig.input).retired.len(), 1);
     rig.render(BLOCK, 1);
     assert!(!rig.mixer.active_voices.contains_key(&voice));
@@ -240,17 +249,19 @@ fn a_lost_device_ends_the_monitor_with_the_capture() {
 fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
     let mut rig = rig(RATE, 1);
     let voice = rig.monitor(LATENCY_MS);
-    rig.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
+    AudioState::of_mut(&mut rig.audio)
+        .stop(voice, AudioFade::IMMEDIATE)
+        .unwrap();
     rig.apply_commands();
     rig.render(BLOCK, 1);
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    assert_eq!(rig.input.monitor_voice(), Some(voice));
+    assert_eq!(monitor_voice(&rig.input), Some(voice));
 
     let Rig { input, .. } = rig;
     let mut app = watched_session(&input);
     app.update();
 
-    assert_eq!(input.monitor_voice(), None);
+    assert_eq!(monitor_voice(&input), None);
     assert!(acacia_audio_io::engine::lock_input_session(&input).retired.is_empty());
     assert!(input.is_capturing());
 }
@@ -264,16 +275,17 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
 
     let mut idle = idle_session();
     assert!(matches!(
-        idle.monitor(&mut audio, &options),
+        monitor_input(&mut idle, &mut audio, &options),
         Err(AudioError::InvalidParameter { name: "input", .. })
     ));
-    assert_eq!(idle.monitor_voice(), None);
+    assert_eq!(monitor_voice(&idle), None);
     idle.stop_monitor(&mut audio, AudioFade::IMMEDIATE).unwrap();
 
     let (_writer, reader) = ring(RING_FRAMES, 1, &clock(RATE));
     let mut input = AudioInputSession::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
     assert!(matches!(
-        input.monitor(
+        monitor_input(
+            &mut input,
             &mut audio,
             &AudioInputMonitorOptions {
                 latency_ms: 0,
@@ -297,9 +309,9 @@ fn a_monitor_voice_has_no_clip_to_seek_or_loop() {
     let voice = rig.monitor(LATENCY_MS);
 
     for result in [
-        rig.audio.seek(voice, 0.0),
-        rig.audio.set_looping(voice, true),
-        rig.audio.set_loop_region(voice, Some(0..1)),
+        AudioState::of_mut(&mut rig.audio).seek(voice, 0.0),
+        AudioState::of_mut(&mut rig.audio).set_looping(voice, true),
+        AudioState::of_mut(&mut rig.audio).set_loop_region(voice, Some(0..1)),
     ] {
         assert!(matches!(
             result,
@@ -309,8 +321,13 @@ fn a_monitor_voice_has_no_clip_to_seek_or_loop() {
             })
         ));
     }
-    rig.audio.set_volume(voice, 0.5, AudioFade::IMMEDIATE).unwrap();
-    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Playing);
+    AudioState::of_mut(&mut rig.audio)
+        .set_volume(voice, 0.5, AudioFade::IMMEDIATE)
+        .unwrap();
+    assert_eq!(
+        AudioState::of(&rig.audio).voice_state(voice),
+        AudioPlaybackState::Playing
+    );
 }
 
 #[test]
@@ -378,10 +395,10 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
         ..Default::default()
     };
     assert!(matches!(
-        rig.input.monitor(&mut rig.audio, &options),
+        monitor_input(&mut rig.input, &mut rig.audio, &options),
         Err(AudioError::MemoryBudget { .. })
     ));
-    assert_eq!(rig.input.monitor_voice(), Some(first));
+    assert_eq!(monitor_voice(&rig.input), Some(first));
     assert!(rig.commands.is_empty());
     rig.writer.write(&[0.25; LATENCY_FRAMES]);
     assert_eq!(rig.render(BLOCK, 1), vec![0.25; BLOCK]);

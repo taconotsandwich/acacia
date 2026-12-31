@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioMixer, AudioPlugin, Audio, engine::AudioState, AudioBusId, AudioPlayOptions,
+    AudioClip, AudioClock, AudioMixer, AudioPlugin, Audio,
+    engine::{AudioMixerInternal as _, AudioState}, AudioBusId, AudioPlayOptions,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;

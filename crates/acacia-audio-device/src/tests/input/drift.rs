@@ -1,4 +1,6 @@
 use acacia_audio_io::AudioInputMonitorOptions;
+use acacia_audio_io::engine::monitor_input;
+use acacia_audio_io::engine::monitor_voice;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
 use acacia_audio_voice::drift::{DriftController, DriftMeter};
 
@@ -57,7 +59,7 @@ fn callback_jitter_is_filtered_and_a_clock_break_resets_the_controller() {
 fn monitor_correction_reaches_rendering_without_callback_allocations() {
     let mut rig = super::monitor::rig(48_000, 1);
     let options = AudioInputMonitorOptions::default();
-    let voice = rig.input.monitor(&mut rig.audio, &options).unwrap();
+    let voice = monitor_input(&mut rig.input, &mut rig.audio, &options).unwrap();
     rig.apply_commands();
     rig.writer.write(&[0.25; 1200]);
     let mut out = [0.0; 480];
@@ -77,14 +79,14 @@ fn monitor_correction_reaches_rendering_without_callback_allocations() {
     assert_eq!(rig.input.diagnostics().monitor_underrun_frames, 0);
     assert_eq!(rig.input.diagnostics().monitor_overflow_frames, 0);
     assert!(out.iter().all(|value| (*value - 0.25).abs() < 0.001));
-    assert_eq!(rig.input.monitor_voice(), Some(voice));
+    assert_eq!(monitor_voice(&rig.input), Some(voice));
 }
 
 #[test]
 fn invalid_or_rejected_replacement_keeps_the_current_monitor() {
     let mut rig = super::monitor::rig(48_000, 1);
     let options = AudioInputMonitorOptions::default();
-    let voice = rig.input.monitor(&mut rig.audio, &options).unwrap();
+    let voice = monitor_input(&mut rig.input, &mut rig.audio, &options).unwrap();
     rig.apply_commands();
     for drift in [
         AudioInputDriftOptions {
@@ -105,33 +107,33 @@ fn invalid_or_rejected_replacement_keeps_the_current_monitor() {
         },
     ] {
         assert!(
-            rig.input
-                .monitor(
-                    &mut rig.audio,
-                    &AudioInputMonitorOptions {
-                        drift: Some(drift),
-                        ..options.clone()
-                    }
-                )
-                .is_err()
-        );
-        assert_eq!(rig.input.monitor_voice(), Some(voice));
-    }
-    assert!(
-        rig.input
-            .monitor(
+            monitor_input(
+                &mut rig.input,
                 &mut rig.audio,
                 &AudioInputMonitorOptions {
-                    volume: -1.0,
+                    drift: Some(drift),
                     ..options.clone()
                 }
             )
             .is_err()
+        );
+        assert_eq!(monitor_voice(&rig.input), Some(voice));
+    }
+    assert!(
+        monitor_input(
+            &mut rig.input,
+            &mut rig.audio,
+            &AudioInputMonitorOptions {
+                volume: -1.0,
+                ..options.clone()
+            }
+        )
+        .is_err()
     );
-    assert_eq!(rig.input.monitor_voice(), Some(voice));
+    assert_eq!(monitor_voice(&rig.input), Some(voice));
     let mut accepted = options;
     accepted.drift = None;
-    let next = rig.input.monitor(&mut rig.audio, &accepted).unwrap();
+    let next = monitor_input(&mut rig.input, &mut rig.audio, &accepted).unwrap();
     assert_ne!(voice, next);
     assert_eq!(rig.input.monitor_drift(), None);
 }
@@ -139,15 +141,15 @@ fn invalid_or_rejected_replacement_keeps_the_current_monitor() {
 #[test]
 fn short_requested_latency_leaves_room_for_the_resampling_filter() {
     let mut rig = super::monitor::rig(16_000, 1);
-    rig.input
-        .monitor(
-            &mut rig.audio,
-            &AudioInputMonitorOptions {
-                latency_ms: 1,
-                ..Default::default()
-            },
-        )
-        .unwrap();
+    monitor_input(
+        &mut rig.input,
+        &mut rig.audio,
+        &AudioInputMonitorOptions {
+            latency_ms: 1,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     assert!(
         rig.input.monitor_drift().unwrap().target_frames
             >= acacia_audio_core::resample::MAX_FILTER_LOOKAHEAD as u32 + 32

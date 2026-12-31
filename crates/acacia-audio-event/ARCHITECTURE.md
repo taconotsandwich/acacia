@@ -55,7 +55,7 @@ Package: `acacia-audio`. Zone: runtime.
   events and snapshots through the banks before the asset server.
 - `AudioEventInstance` (`native-scripts`): the Rust script handle, `Copy`
   data of an event id and the scope of its `AudioEvents`, made by the
-  sealed `AudioEventScriptExt` of `Audio` from an `AssetHandle<AudioEvent>`.
+  sealed `AudioEventScriptExt` of `Audio`; borrows through `device::engine::access`.
 - `AudioInspection`: an owned control-thread view; controls are the last
   accepted values, and meters and playheads are separate render-thread
   observations.

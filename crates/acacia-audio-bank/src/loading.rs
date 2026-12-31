@@ -25,7 +25,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// PCM allocations during conversion into shared storage. Errors leave the
     /// bank entry absent. Byte-backed streams retain their encoded allocation;
     /// file-backed streams keep only their path and format metadata.
-    pub fn load_clip(
+    pub(crate) fn load_clip(
         &self,
         id: AudioBank,
         name: &str,
