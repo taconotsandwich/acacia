@@ -1,4 +1,7 @@
-use super::{registry::BenchmarkSelection, storage::target_prefix};
+use super::{
+    registry::BenchmarkSelection,
+    storage::{Program, target_prefix},
+};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -158,17 +161,9 @@ pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result
         if target.runner == acacia_bench::registry::Runner::ProjectTest
             && let Some(override_bin) = std::env::var_os("ACACIA_BENCH_PROJECT_TEST_BIN")
         {
-            let path = PathBuf::from(override_bin);
-            let bytes = fs::read(&path).map_err(|error| {
-                format!(
-                    "{}: read ACACIA_BENCH_PROJECT_TEST_BIN {}: {error}",
-                    target.id,
-                    path.display()
-                )
-            })?;
             fields.insert(
-                format!("{}project-test-bin", target_prefix("tool", &target.id)),
-                hex(&Sha256::digest(bytes)),
+                test_program_field(&target.id),
+                test_program_sha256(&target.id, Path::new(&override_bin))?,
             );
         }
         for (program, arguments) in &target.tools {
@@ -237,6 +232,34 @@ pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result
         }
     }
     Ok(fields)
+}
+
+/// Names in `fields` the test programs `programs` kept a copy of, in place of
+/// what `ACACIA_BENCH_PROJECT_TEST_BIN` named when `fields` was made: that
+/// file can change before it is copied, and the copy is what runs.
+pub(super) fn record_kept_test_programs(
+    fields: &mut BTreeMap<String, String>,
+    selection: &BenchmarkSelection,
+    programs: &[Program],
+) -> Result<(), String> {
+    for target in &selection.targets {
+        if let Some(recorded) = fields.get_mut(&test_program_field(&target.id))
+            && let Some(program) = programs.iter().find(|program| program.target == target.id)
+        {
+            *recorded = test_program_sha256(&target.id, &program.executable)?;
+        }
+    }
+    Ok(())
+}
+
+fn test_program_field(target: &str) -> String {
+    format!("{}project-test-bin", target_prefix("tool", target))
+}
+
+fn test_program_sha256(target: &str, path: &Path) -> Result<String, String> {
+    fs::read(path)
+        .map(|bytes| hex(&Sha256::digest(bytes)))
+        .map_err(|error| format!("{target}: read project test program {}: {error}", path.display()))
 }
 
 fn version(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {

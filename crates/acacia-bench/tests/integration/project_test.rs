@@ -1,4 +1,5 @@
 use super::baseline_all::{expected, workspace};
+use sha2::{Digest, Sha256};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -203,4 +204,42 @@ fn project_test_runner_checks_records_and_gates_exact_measurements() {
         "{combined}"
     );
     assert!(!combined.contains("artifact_root"), "{combined}");
+}
+
+/// The tool of this target stands for whoever rebuilds the program while a
+/// run is prepared: it asks for its version after the program was first read
+/// and before it is copied, and changes the program as it does.
+#[cfg(unix)]
+#[test]
+fn a_run_records_the_test_program_it_kept() {
+    let workspace = workspace();
+    let storage = tempfile::tempdir().unwrap();
+    let tools = tempfile::tempdir().unwrap();
+    let (root, home) = (workspace.path(), storage.path());
+    let registry = format!("{REGISTRY}tools={{sh=[\"-c\",\"echo >> $ACACIA_BENCH_PROJECT_TEST_BIN\"]}}\n");
+    fs::write(
+        root.join("benchmarks.toml"),
+        crate::test_support::registry_text(&registry).unwrap(),
+    )
+    .unwrap();
+    write_project(root, "v1");
+    let fake_acacia = build_fake_acacia(tools.path());
+    let state_file = tools.path().join("state.txt");
+    write_state(&state_file, 256, true);
+
+    let record = ["record", "scene-perf", "--repeat=1", "--baseline=main", "--reason=init"];
+    expected(&invoke_with_bin(root, home, &fake_acacia, &state_file, &record), 0);
+
+    let baseline: serde_json::Value =
+        serde_json::from_slice(&fs::read(home.join("baselines/scene-perf/main.json")).unwrap()).unwrap();
+    let artifact = &baseline["run"]["artifact"];
+    let recorded = artifact["fingerprint"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find_map(|(field, sha256)| field.ends_with("project-test-bin").then_some(sha256))
+        .unwrap();
+    let kept = fs::read(artifact["programs"][0]["executable"].as_str().unwrap()).unwrap();
+    let sha256: String = Sha256::digest(kept).iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(recorded.as_str(), Some(sha256.as_str()));
 }
