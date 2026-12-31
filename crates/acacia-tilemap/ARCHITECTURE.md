@@ -68,12 +68,11 @@ Package: `acacia-tilemap`. Zone: runtime.
    with `YSort` or `IsometricSort` slice contiguous shader bands (rows,
    half-rows, isometric diagonals, or cells under a non-vertical projection)
    reusing one uniform and bind-group set so sprites interleave in sort order.
-2. Pipeline group 0 is `SpriteRenderResources`'s layout object (bind groups
-   match by layout identity); `TilemapRenderResources` rebuilds on layout or
-   target format changes. Lit pipelines add group 3 (`normal_bgl`) using the
-   tileset's linear normal map or a 1x1 neutral fallback, rotate normals by
-   each cell's flip flags, discard zero-alpha fragments, and write
-   `TilemapInfo::sort_layer` into `@location(1).a` (replace, never blended).
+2. Pipeline group 0 matches `SpriteRenderResources`'s layout identity;
+   `TilemapRenderResources` rebuilds on layout or format changes. Lit passes
+   add group 3 (`normal_bgl`, linear normal map or 1x1 fallback), flip normals,
+   discard empty `(a=0,rgb=0)` texels, and write `TilemapInfo::sort_layer`
+   to `@location(1).a` without blending.
 3. Hydration applies each tile-data asset once (`TilemapHydrationState`),
    keeping edits until the handle changes.
 4. 2D collision dirties per 64x64 chunk (`TILEMAP_COLLISION_CHUNK_SIZE`) and

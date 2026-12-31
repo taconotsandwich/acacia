@@ -175,6 +175,7 @@ fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureI
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {
+        acacia_light2d::frame_prep::prepare_lights_2d(&mut app.world, None);
         acacia_render::engine::run_feature_passes(
             &AcaciaSpritesFeature::with_target("sprite_color"),
             &mut graph,
@@ -342,7 +343,10 @@ fn terrain2d_lit_color_respects_target_sort_layers() {
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            AmbientLight::default().with_target_sort_layers(vec![SortLayer::new(target_layer)]),
+            AmbientLight::default()
+                .with_intensity(1.0)
+                .unwrap()
+                .with_target_sort_layers(vec![SortLayer::new(target_layer)]),
         );
         let textures = draw(&mut app, &gpu, color, normal);
         pollster::block_on(acacia_gpu::read_texture_rgba8(

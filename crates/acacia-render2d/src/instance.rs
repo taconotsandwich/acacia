@@ -108,6 +108,7 @@ pub fn unpack_atlas_index(flags_atlas: u32) -> u32 {
     (flags_atlas >> INSTANCE_ATLAS_SHIFT) & INSTANCE_ATLAS_MASK
 }
 
+#[cfg(test)]
 #[inline]
 pub(crate) fn unpack_sort_layer(flags_atlas: u32) -> u8 {
     ((flags_atlas >> INSTANCE_SORT_LAYER_SHIFT) & INSTANCE_SORT_LAYER_MASK) as u8

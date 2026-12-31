@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, AssetRef, Color, CompareFunction, Rect};
+use acacia_core::{Asset, AssetId, AssetRef, Color, CompareFunction, Rect};
 use acacia_ecs::Transform2D;
 use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetServer, DevelopmentCatalog, Handle};
@@ -509,8 +509,18 @@ fn polygon_sliced_and_tiled_sprites_respect_target_sort_layers() {
         acacia_render2d::engine::set_sprite_mesh(
             &mut poly_inner,
             Some(SpriteMesh {
-                vertices: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                vertices: vec![
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(16.0, 0.0),
+                    Vec2::new(16.0, 48.0),
+                    Vec2::new(0.0, 48.0),
+                ],
+                uvs: vec![
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::new(1.0, 1.0),
+                    Vec2::new(0.0, 1.0),
+                ],
                 indices: vec![0, 1, 2, 0, 2, 3],
             }),
         );

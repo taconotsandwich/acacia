@@ -598,6 +598,9 @@ fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sortin
     use glam::Vec4;
 
     let mut world = world_with_camera((400, 400));
+    world.register_component::<SortingGroup>("SortingGroup");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
     let atlas = loaded_atlas();
     let mut inner = crate::engine::sprite_from_atlas(
         atlas,
