@@ -157,12 +157,12 @@ fn cs_phase1(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     if hiz_cull(center, radius) {
         let r = atomicAdd(&rejected_indices[0], 1u);
-        rejected_indices[1u + r] = idx;
+        atomicStore(&rejected_indices[1u + r], idx);
         return;
     }
 
     let v = atomicAdd(&visible_indices[0], 1u);
-    visible_indices[1u + v] = idx;
+    atomicStore(&visible_indices[1u + v], idx);
 }
 #else
 #ifdef PHASE2
@@ -191,7 +191,7 @@ fn cs_phase2(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     let v = atomicAdd(&visible_indices[0], 1u);
-    visible_indices[1u + v] = idx;
+    atomicStore(&visible_indices[1u + v], idx);
 }
 #else
 @compute @workgroup_size(64, 1, 1)
