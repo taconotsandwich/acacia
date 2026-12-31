@@ -570,3 +570,79 @@ fn metadata_barrier_and_multi_file_rewrites_coalesce_cleanly() {
         vec!["hero".to_string()]
     );
 }
+
+#[test]
+fn abort_operation_scope_route_restores_files_without_undo_or_redo_and_refuses_invalid_scopes() {
+    use crate::host::EditorHost;
+    use acacia_editor_protocol::routes::api;
+    use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
+
+    let (_temp, project_dir, mut session) = project_session();
+    let (file_a, _) = seed_imported_file(&mut session, &project_dir, "assets/stroke/a.txt", b"a0");
+    let (file_b, _) = seed_imported_file(&mut session, &project_dir, "assets/stroke/b.txt", b"b0");
+    assert!(session.clear_undo_history().is_success());
+    let gen_before = current_generation(&project_dir);
+
+    let host = EditorHost::new();
+    let end_req = |id: u64| {
+        EditorHostRequest::new(api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE)
+            .with_argument("id", EditorHostValue::U64(id))
+    };
+    let abort_req = |id: u64| {
+        EditorHostRequest::new(api::EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE)
+            .with_argument("id", EditorHostValue::U64(id))
+    };
+
+    // Outside any open scope: exact same error kind and message shape as EndOperationScope.
+    let end_outside = host.dispatch(&mut session, end_req(42));
+    let abort_outside = host.dispatch(&mut session, abort_req(42));
+    let end_err = end_outside.error.expect("end outside scope must fail");
+    let abort_err = abort_outside.error.expect("abort outside scope must fail");
+    assert_eq!(abort_err.kind, EditorHostErrorKind::State);
+    assert_eq!(abort_err.kind, end_err.kind);
+    assert_eq!(abort_err.message, end_err.message);
+
+    // Non-innermost scope id is refused with the same NotInnermost error shape as EndOperationScope.
+    let outer = session.begin_operation_scope("Outer");
+    let inner = session.begin_operation_scope("Inner");
+    let end_non_inner = host.dispatch(&mut session, end_req(outer));
+    let abort_non_inner = host.dispatch(&mut session, abort_req(outer));
+    assert_eq!(
+        abort_non_inner.error.as_ref().map(|e| (&e.kind, &e.message)),
+        end_non_inner.error.as_ref().map(|e| (&e.kind, &e.message))
+    );
+    assert!(host.dispatch(&mut session, abort_req(inner)).is_success());
+    assert!(host.dispatch(&mut session, abort_req(outer)).is_success());
+
+    // Begin via route, write multiple times across two files, then abort via route:
+    // restores every touched file and import generation in 1 write per file, leaving no undo/redo.
+    let began = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE)
+            .with_argument("label", "Sculpt terrain".into()),
+    );
+    let Some(EditorHostValue::U64(scope_id)) = began.value else {
+        panic!("expected scope id, got {began:?}");
+    };
+    write_ok(&mut session, "assets/stroke/a.txt", b"a1", "a1");
+    write_ok(&mut session, "assets/stroke/b.txt", b"b1", "b1");
+    write_ok(&mut session, "assets/stroke/a.txt", b"a2", "a2");
+
+    reset_replay_counts();
+    let aborted = host.dispatch(&mut session, abort_req(scope_id));
+    assert!(aborted.is_success(), "{aborted:?}");
+    assert_eq!(replay_counts(), (2, 1));
+    assert_eq!(std::fs::read(&file_a).unwrap(), b"a0");
+    assert_eq!(std::fs::read(&file_b).unwrap(), b"b0");
+    assert_eq!(current_generation(&project_dir), gen_before);
+    assert!(!session.can_undo());
+    assert!(!session.can_redo());
+    assert_eq!(session.asset_undo_op_count(), 0);
+    assert_eq!(session.asset_redo_op_count(), 0);
+
+    // Aborting the already-aborted scope fails with NotOpen.
+    let second_abort = host.dispatch(&mut session, abort_req(scope_id));
+    let second_err = second_abort.error.expect("second abort must fail");
+    assert_eq!(second_err.kind, EditorHostErrorKind::State);
+    assert!(second_err.message.contains("is not open"));
+}

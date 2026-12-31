@@ -38,6 +38,29 @@ impl EditorSession {
                 );
             }
         };
+        self.finish_abort_operation_scope(&transaction_ids)
+    }
+
+    /// Abort the innermost open scope `id`, rolling back every edit recorded
+    /// inside it without creating an undo or redo step. Fails with the same
+    /// error shape as [`Self::end_operation_scope`] when `id` is not open or
+    /// is not the innermost open scope.
+    pub fn abort_operation_scope_id(&mut self, id: u64) -> EditorCommandResult {
+        let transaction_ids = match self.workspace.state.abort_operation_scope_id(id) {
+            Ok(ids) => ids,
+            Err(error) => {
+                return EditorCommandResult::failed(
+                    error.to_string(),
+                    "history",
+                    EditorCommandErrorKind::State,
+                    Vec::new(),
+                );
+            }
+        };
+        self.finish_abort_operation_scope(&transaction_ids)
+    }
+
+    fn finish_abort_operation_scope(&mut self, transaction_ids: &[crate::EditorTransactionId]) -> EditorCommandResult {
         if self.workspace.state.operation_scope_depth() == 0 {
             self.workspace.finish_outermost_scope();
         }
@@ -48,11 +71,11 @@ impl EditorSession {
                 vec![EditorRefreshHint::History],
             );
         }
-        let replays = match self.workspace.abort_operation(&transaction_ids) {
+        let replays = match self.workspace.abort_operation(transaction_ids) {
             Ok(replays) => replays,
             Err(err) => return self.report_project_error("Abort scope failed", "history", err),
         };
-        if let Err(err) = self.extensions.custom_operations_mut().abort(&transaction_ids) {
+        if let Err(err) = self.extensions.custom_operations_mut().abort(transaction_ids) {
             return self.report_history_failure("Abort scope failed", &err);
         }
         for replay in &replays {

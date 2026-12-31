@@ -30,6 +30,9 @@ public static class EditorUndo
     public static void EndOperationScope(OperationScope scope) =>
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
 
+    internal static void AbortOperationScope(OperationScope scope) =>
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
+
     /// <summary>Apply <paramref name="operation"/> as one undo step under its label.</summary>
     public static void Execute(EditorOperation operation) =>
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_EXECUTE, EditorApi.Arg("operation", operation));

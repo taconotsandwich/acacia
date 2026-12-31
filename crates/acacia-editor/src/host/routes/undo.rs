@@ -56,5 +56,9 @@ pub(in crate::host) fn dispatch(
             Ok(id) => command_response(host.end_operation_scope(id), None),
             Err(response) => response,
         },
+        UndoRoute::UndoEditorUndoAbortOperationScope => match integer_arg::<u64>(request, "id") {
+            Ok(id) => command_response(host.abort_operation_scope_id(id), None),
+            Err(response) => response,
+        },
     }
 }

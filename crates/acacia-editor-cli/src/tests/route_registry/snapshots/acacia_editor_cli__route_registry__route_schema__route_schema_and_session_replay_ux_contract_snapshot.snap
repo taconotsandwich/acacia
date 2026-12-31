@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 288,
-  "registeredRouteCount": 288,
+  "describedRouteCount": 289,
+  "registeredRouteCount": 289,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -2614,6 +2614,27 @@ expression: value
       ],
       "kind": "command",
       "refresh": [
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Undo.AbortOperationScope",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "u64"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "world",
+        "assets",
+        "selection",
+        "inspector",
         "history"
       ],
       "requirements": [],

@@ -1,4 +1,4 @@
-use super::command_state::EditorCommand;
+use super::command_state::{EditorCommand, SelectionState};
 use crate::EditorTransactionId;
 
 /// The undo operation scopes open on a command history, innermost last.
@@ -18,6 +18,8 @@ struct OpenScope {
     id: u64,
     label: String,
     recorded_start: usize,
+    selection: SelectionState,
+    viewport_status: String,
 }
 
 /// Why an undo operation scope could not end.
@@ -32,12 +34,14 @@ pub enum OperationScopeError {
 }
 
 impl OperationScopes {
-    pub(super) fn begin(&mut self, label: &str) -> u64 {
+    pub(super) fn begin(&mut self, label: &str, selection: SelectionState, viewport_status: String) -> u64 {
         self.last_id += 1;
         self.open.push(OpenScope {
             id: self.last_id,
             label: label.to_string(),
             recorded_start: self.recorded.len(),
+            selection,
+            viewport_status,
         });
         self.last_id
     }
@@ -250,6 +254,31 @@ impl OperationScopes {
         Ok(self.recorded.drain(start.min(self.recorded.len())..).collect())
     }
 
+    /// Close scope `id` when it is the innermost open scope without emitting
+    /// an undo step, returning every command recorded since it began along with
+    /// its pre-scope selection and viewport status.
+    pub(super) fn abort_innermost(
+        &mut self,
+        id: u64,
+    ) -> Result<(Vec<EditorCommand>, SelectionState, String), OperationScopeError> {
+        let innermost = self.open.last().map(|scope| scope.id);
+        if innermost != Some(id) {
+            return Err(match innermost {
+                Some(innermost) if self.open.iter().any(|scope| scope.id == id) => {
+                    OperationScopeError::NotInnermost { id, innermost }
+                }
+                _ => OperationScopeError::NotOpen(id),
+            });
+        }
+        let scope = self.open.pop().expect("the innermost scope was checked above");
+        let start = scope.recorded_start.min(self.recorded.len());
+        Ok((
+            self.recorded.drain(start..).collect(),
+            scope.selection,
+            scope.viewport_status,
+        ))
+    }
+
     /// The open scopes without what they recorded, for a history that
     /// replaces this one.
     pub(super) fn carried_over(&self) -> Self {
@@ -261,6 +290,8 @@ impl OperationScopes {
                     id: scope.id,
                     label: scope.label.clone(),
                     recorded_start: 0,
+                    selection: SelectionState::default(),
+                    viewport_status: String::new(),
                 })
                 .collect(),
             recorded: Vec::new(),

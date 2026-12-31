@@ -155,4 +155,25 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::History],
         notes: ["Errors when the scope is not the innermost open one, was never begun, or already ended."],
     }
+    EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE => UndoEditorUndoAbortOperationScope {
+        api: "Acacia.Editor.Session.Undo.AbortOperationScope",
+        kind: Command,
+        scope: Session,
+        agent: false,
+        description: "Abort an undo operation scope, rolling back every edit recorded inside it \
+            without creating an undo or redo step.",
+        arguments: [
+            ("id", "u64", true, "Scope id the begin route returned."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [
+            crate::routes::RefreshTarget::World,
+            crate::routes::RefreshTarget::Assets,
+            crate::routes::RefreshTarget::Selection,
+            crate::routes::RefreshTarget::Inspector,
+            crate::routes::RefreshTarget::History,
+        ],
+        notes: ["Errors when the scope is not the innermost open one, was never begun, or already ended."],
+    }
 }

@@ -154,6 +154,7 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_UNDO_REDO = "Acacia.Editor.Session.Undo.Redo";
     internal const string EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE = "Acacia.Editor.Session.Undo.BeginOperationScope";
     internal const string EDITOR_SESSION_UNDO_END_OPERATION_SCOPE = "Acacia.Editor.Session.Undo.EndOperationScope";
+    internal const string EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE = "Acacia.Editor.Session.Undo.AbortOperationScope";
     internal const string EDITOR_SESSION_SELECTION_NODES = "Acacia.Editor.Session.Selection.Nodes";
     internal const string EDITOR_SESSION_SELECTION_ACTIVE = "Acacia.Editor.Session.Selection.Active";
     internal const string EDITOR_SESSION_SELECTION_SET = "Acacia.Editor.Session.Selection.Set";
