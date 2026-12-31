@@ -90,6 +90,9 @@ pub struct TerrainRenderResources {
     /// The bind group of the copy of `view` this frame reads. Each copy
     /// keeps its own, so a frame binds without making one.
     pub view_bind_group: BindGroup,
+    /// Raw bytes of the last `ViewUniform` streamed into `view`, so an idle
+    /// camera skips mutating this resource and preserves its change tick.
+    last_view: [u8; std::mem::size_of::<ViewUniform>()],
     /// Frame-local shadow uses and output draws without view history keep
     /// separate logical uses here. Output histories own their own family.
     pub(crate) uniforms: TerrainUniformStreams,
@@ -150,7 +153,10 @@ impl TerrainRenderResources {
             ..Default::default()
         })?;
         let view = StreamedBuffer::new("acacia.terrain.view_uniform", BufferUsages::UNIFORM);
-        let view_bind_group = stream_view_uniform(gpu, &view, &view_bgl, &ViewUniform::zeroed())?;
+        let initial_view = ViewUniform::zeroed();
+        let view_bind_group = stream_view_uniform(gpu, &view, &view_bgl, &initial_view)?;
+        let mut last_view = [0u8; std::mem::size_of::<ViewUniform>()];
+        last_view.copy_from_slice(bytemuck::bytes_of(&initial_view));
         Ok(Self {
             forward,
             gbuffer_shader,
@@ -169,16 +175,29 @@ impl TerrainRenderResources {
             grid_meshes: HashMap::new(),
             view,
             view_bind_group,
+            last_view,
             uniforms: TerrainUniformStreams::default(),
             layer_params: StreamedBuffers::new("acacia.terrain.layer_params_uniform", BufferUsages::UNIFORM),
             cascade_views: StreamedBuffers::new("acacia.terrain.shadow.cascade_view_proj", BufferUsages::UNIFORM),
         })
     }
 
+    /// True when `uniform` matches the view bytes already bound in `view`.
+    pub(crate) fn view_matches(&self, uniform: &ViewUniform) -> bool {
+        self.last_view == bytemuck::bytes_of(uniform)
+    }
+
+    /// True when the clipmap grid index buffer for `base_resolution` is already cached.
+    pub(crate) fn has_grid_mesh(&self, base_resolution: u32) -> bool {
+        let resolution = crate::grid_mesh::rendered_base_resolution(base_resolution);
+        self.grid_meshes.contains_key(&resolution)
+    }
+
     /// Streams `uniform` as this frame's view and binds the copy it lands
     /// in.
     pub(crate) fn stream_view(&mut self, gpu: &GpuDevice, uniform: &ViewUniform) -> Result<(), GpuError> {
         self.view_bind_group = stream_view_uniform(gpu, &self.view, &self.view_bgl, uniform)?;
+        self.last_view.copy_from_slice(bytemuck::bytes_of(uniform));
         Ok(())
     }
 

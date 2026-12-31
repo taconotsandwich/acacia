@@ -107,6 +107,11 @@ pub struct TerrainGpuReleaseQueue(Vec<(Entity, UVec2)>);
 impl Resource for TerrainGpuReleaseQueue {}
 
 impl TerrainGpuReleaseQueue {
+    /// True when no tile slots are waiting to be released.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Queue the GPU texture-array slot of the tile at `coord` under the
     /// terrain `parent` for release. Called by tile eviction, including the
     /// script tile release of the C ABI and of `Terrain3D::release_tile`.

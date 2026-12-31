@@ -599,6 +599,43 @@ fn raycast_through_hole_continues_past() {
 }
 
 #[test]
+fn raycast_starting_within_one_step_above_terrain_hits() {
+    let resolution = 4;
+    let heightmap = build_r16_heightmap(resolution, 0x8000);
+    let mask = HoleMask::new(resolution);
+    let surface_y = sample_height_nearest(&heightmap, HeightmapFormat::R16Unorm, resolution, (0.0, 10.0), 1, 1);
+    let origin = Vec3::new(5.0, surface_y + 0.15, 5.0);
+    let hit = raycast_terrain(
+        UVec2::new(1, 1),
+        10.0,
+        (0.0, 10.0),
+        origin,
+        Vec3::NEG_Y,
+        10.0,
+        0.5,
+        |_| {
+            Some(TileSampleData {
+                heightmap: &heightmap,
+                format: HeightmapFormat::R16Unorm,
+                hole_mask: Some(&mask),
+                resolution,
+            })
+        },
+    )
+    .expect("ray starting 0.15m above terrain must hit within the first step");
+    assert!(
+        (hit.distance - 0.15).abs() < 0.02,
+        "expected hit at distance ~0.15, got {}",
+        hit.distance
+    );
+    assert!(
+        (hit.position.y - surface_y).abs() < 0.02,
+        "expected hit y ~{surface_y}, got {}",
+        hit.position.y
+    );
+}
+
+#[test]
 fn terrain_surface_normal_is_continuous_across_tile_border() {
     use std::collections::BTreeMap;
 

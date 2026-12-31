@@ -95,3 +95,36 @@ fn a_pipeline_drawing_terrain_or_none_at_all_stays_quiet() {
         assert!(logged.is_empty(), "{logged:?}");
     }
 }
+
+#[test]
+fn drain_release_queue_leaves_empty_queue_unchanged() {
+    use acacia_ecs::System;
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::system::param::{Res, ResMut};
+
+    #[derive(Default)]
+    struct QueueChanged(bool);
+    impl acacia_ecs::Resource for QueueChanged {}
+
+    fn observe(queue: Res<'_, TerrainGpuReleaseQueue>, mut seen: ResMut<'_, QueueChanged>) {
+        seen.0 = queue.is_changed();
+    }
+
+    let mut world = World::new();
+    world.insert_resource(TerrainGpuReleaseQueue::default());
+    world.insert_resource(QueueChanged::default());
+    let mut observe_sys = observe.into_system();
+    observe_sys.initialize(&mut world);
+
+    // First observation consumes the initial insertion stamp.
+    observe_sys.run(&mut world);
+    assert!(world.resource::<QueueChanged>().0);
+
+    // Draining an empty queue must not touch the resource's change tick.
+    drain_terrain_gpu_release_queue_system(&mut world);
+    observe_sys.run(&mut world);
+    assert!(
+        !world.resource::<QueueChanged>().0,
+        "idle drain of empty TerrainGpuReleaseQueue must not mark it changed"
+    );
+}
