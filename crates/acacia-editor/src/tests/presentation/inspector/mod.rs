@@ -4,7 +4,7 @@ use crate::state::{AssetEntry, InspectorField, InspectorSection, Node, SectionKi
 
 /// Build an `InspectorOptions` over the given asset/node slices, mirroring
 /// what `from_snapshot` produces but without needing a full snapshot.
-fn options<'a>(assets: &'a [AssetEntry], nodes: &'a [Node]) -> InspectorOptions<'a> {
+fn options<'a>(assets: &'a [AssetEntry], nodes: &'a [std::sync::Arc<Node>]) -> InspectorOptions<'a> {
     InspectorOptions { assets, nodes }
 }
 

@@ -3,6 +3,7 @@ use super::console::ConsoleEntry;
 use super::node_validation::{validate_node_name, validate_node_transform, validate_node_transform_2d};
 use super::value_format::{parse_euler_degrees_to_quat, parse_f32_scalar, parse_vec2, parse_vec3};
 use super::{EditorState, EditorStateError, NodeDimension};
+use std::sync::Arc;
 
 impl EditorState {
     pub fn flush_selected_node_inspector(
@@ -22,7 +23,7 @@ impl EditorState {
 
         let name = name.trim();
         validate_node_name(&self.selected_node_id, name)?;
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = (*self.nodes[index]).clone();
         next_node.name = name.to_string();
         next_node.position = parse_vec3(position)?;
         next_node.rotation = parse_euler_degrees_to_quat(rotation)?;
@@ -40,7 +41,7 @@ impl EditorState {
         next_node.refresh_inspector_fields();
         let mut after = self.current_world_state();
         let label_name = self.nodes[index].label_for_status();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         after.viewport_status = format!("Edited {label_name} inspector.");
 
         self.execute_command(EditorCommand::World {
@@ -82,7 +83,7 @@ impl EditorState {
                     });
                 }
 
-                let mut next_node = node.clone();
+                let mut next_node = node.as_ref().clone();
                 if next_node.dimension == NodeDimension::D2 {
                     let mut transform_2d = next_node.transform_2d.clone().unwrap_or_default();
                     match field {
@@ -142,7 +143,7 @@ impl EditorState {
             });
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = (*self.nodes[index]).clone();
         if next_node.dimension == NodeDimension::D2 {
             let mut transform_2d = next_node.transform_2d.clone().unwrap_or_default();
             match field {
@@ -189,7 +190,7 @@ impl EditorState {
 
         next_node.refresh_inspector_fields();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         after.viewport_status = format!("Edited {} transform.", self.nodes[index].label_for_status());
 
         self.execute_command(EditorCommand::World {

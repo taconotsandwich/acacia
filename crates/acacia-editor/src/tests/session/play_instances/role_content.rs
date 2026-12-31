@@ -264,7 +264,15 @@ fn an_edited_node_names_no_node_the_focused_game_lacks() {
 #[test]
 fn a_role_edited_during_play_changes_nothing_the_games_hold() {
     let mut edited = Edited::in_game(0);
-    let mut nodes = edited.play.session.edit_context().state().expanded_nodes().to_vec();
+    let mut nodes = edited
+        .play
+        .session
+        .edit_context()
+        .state()
+        .expanded_nodes()
+        .iter()
+        .map(|node| (**node).clone())
+        .collect::<Vec<_>>();
     let role = nodes[1].components.remove("NodeRole").unwrap();
     nodes[0].components.insert("NodeRole".to_owned(), role);
     edited.play.session.edit_context().state().set_nodes(nodes);

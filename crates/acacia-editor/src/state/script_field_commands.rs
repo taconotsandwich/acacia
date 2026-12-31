@@ -1,4 +1,5 @@
 use acacia_api_desc::FieldType;
+use std::sync::Arc;
 
 use super::command_state::EditorCommand;
 use super::component_field_commands::apply_owner_array_op;
@@ -147,7 +148,7 @@ impl EditorState {
             &self.nodes
         };
         if let Some(node) = nodes.iter().find(|node| node.id == node_id) {
-            return Ok(node.clone());
+            return Ok(Node::clone(node));
         }
         self.push_console_entry(ConsoleEntry::warn(
             format!("Node '{node_id}' no longer exists."),
@@ -186,15 +187,15 @@ impl EditorState {
         if self.expansion.contains_key(&node.id) {
             let (root, overrides) =
                 Self::instance_overrides_holding(&self.nodes, &self.expansion, &node.id, node, &next_node, script)?;
-            after.nodes[root].overrides = overrides;
-            after.nodes[root].refresh_inspector_fields();
+            Arc::make_mut(&mut after.nodes[root]).overrides = overrides;
+            Arc::make_mut(&mut after.nodes[root]).refresh_inspector_fields();
         } else {
             let index = self
                 .nodes
                 .iter()
                 .position(|candidate| candidate.id == node.id)
                 .ok_or_else(|| EditorStateError::InvalidNodeId(node.id.clone()))?;
-            after.nodes[index] = next_node;
+            after.nodes[index] = Arc::new(next_node);
         }
         let status_verb = match verb {
             "Edit" => "Edited",

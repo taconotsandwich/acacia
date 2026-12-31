@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use uuid::Uuid;
 
@@ -84,7 +85,7 @@ impl EditorState {
             node.parent_id.as_deref(),
         )?;
         validate_node_transform(&node)?;
-        after_nodes.push(node);
+        after_nodes.push(Arc::new(node));
 
         let mut after = self.current_world_state();
         after.nodes = after_nodes;
@@ -208,7 +209,7 @@ impl EditorState {
     /// root's `(id, name)`, or `None` when `source_id` is unknown or the copied
     /// root would break a dimension edge (warned to the console, exactly as the
     /// single-node path did).
-    fn duplicate_subtree_into(&mut self, working: &mut Vec<Node>, source_id: &str) -> Option<(String, String)> {
+    fn duplicate_subtree_into(&mut self, working: &mut Vec<Arc<Node>>, source_id: &str) -> Option<(String, String)> {
         let source = self.nodes.iter().find(|node| node.id == source_id).cloned()?;
 
         let subtree_ids = self.descendant_ids(&source.id);
@@ -250,7 +251,7 @@ impl EditorState {
         let mut duplicate_root_id = String::new();
         let mut duplicate_root_name = String::new();
         for source_node in subtree_nodes {
-            let mut duplicate = source_node.clone();
+            let mut duplicate = Node::clone(&source_node);
             duplicate.id = id_map
                 .get(&source_node.id)
                 .cloned()
@@ -268,7 +269,7 @@ impl EditorState {
                     .and_then(|parent_id| id_map.get(parent_id).cloned());
             }
             duplicate.refresh_inspector_fields();
-            working.push(duplicate);
+            working.push(Arc::new(duplicate));
         }
         Some((duplicate_root_id, duplicate_root_name))
     }
@@ -321,8 +322,8 @@ impl EditorState {
 
         let old_name = self.nodes[index].name.clone();
         let mut after = self.current_world_state();
-        after.nodes[index].name = name.to_string();
-        after.nodes[index].refresh_inspector_fields();
+        Arc::make_mut(&mut after.nodes[index]).name = name.to_string();
+        Arc::make_mut(&mut after.nodes[index]).refresh_inspector_fields();
         after.viewport_status = format!("Renamed node: {name}");
 
         self.execute_command(EditorCommand::World {
@@ -345,14 +346,14 @@ impl EditorState {
             return Ok(());
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = Node::clone(&self.nodes[index]);
         next_node.active = active;
         normalize_active_components(&mut next_node.components, active);
         next_node.refresh_inspector_fields();
 
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         self.commit_node_active(&label_name, active, after);
         Ok(())
     }
@@ -399,8 +400,8 @@ impl EditorState {
         prune_overrides(&mut overrides);
 
         let mut after = self.current_world_state();
-        after.nodes[index].overrides = (!overrides.is_empty()).then_some(overrides);
-        after.nodes[index].refresh_inspector_fields();
+        Arc::make_mut(&mut after.nodes[index]).overrides = (!overrides.is_empty()).then_some(overrides);
+        Arc::make_mut(&mut after.nodes[index]).refresh_inspector_fields();
         self.commit_node_active(&label_name, active, after);
         Ok(())
     }

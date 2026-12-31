@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_node::TransformData2D;
 
@@ -36,7 +37,7 @@ fn is_script_identifier(value: &str) -> bool {
     chars.all(|value| value == '_' || value.is_ascii_alphanumeric())
 }
 
-pub(super) fn validate_node_graph(nodes: &[Node]) -> Result<(), EditorStateError> {
+pub(super) fn validate_node_graph(nodes: &[Arc<Node>]) -> Result<(), EditorStateError> {
     // Where each id stands in `nodes`, so an id is hashed once as a node and
     // once as a parent, and the walks below follow places, not ids.
     let mut place_by_id = HashMap::with_capacity(nodes.len());

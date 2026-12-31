@@ -552,7 +552,7 @@ fn undo_redo_reparent_preserves_dimensions() {
             .nodes
             .iter()
             .find(|node| node.id == id)
-            .map(Node::dimension)
+            .map(|node| node.dimension())
             .expect("node exists")
     };
     assert_eq!(kind_of(&state, &logic), NodeDimension::General);

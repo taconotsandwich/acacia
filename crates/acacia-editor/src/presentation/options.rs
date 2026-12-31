@@ -61,12 +61,14 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             .chain(snapshot.selected_node_ids.iter())
             .filter(|id| seen.insert(id.as_str()))
             .filter_map(|id| snapshot.nodes.iter().find(|node| &node.id == id))
+            .map(|node| &**node)
             .collect()
     } else {
         snapshot
             .nodes
             .iter()
             .find(|node| node.id == snapshot.inspector_target_id)
+            .map(|node| &**node)
             .into_iter()
             .collect()
     };

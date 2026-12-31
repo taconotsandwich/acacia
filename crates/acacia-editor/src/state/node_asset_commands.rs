@@ -1,4 +1,5 @@
 use acacia_node::{NodeData, NodeFile, TransformData2D};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use super::command_state::{EditorCommand, SelectionState};
@@ -84,7 +85,7 @@ impl EditorState {
         node.refresh_inspector_fields();
 
         let mut after = self.current_world_state();
-        after.nodes.push(node);
+        after.nodes.push(Arc::new(node));
         after.selection = SelectionState::node(new_id.clone());
         after.viewport_status = format!("Instantiated node asset {node_asset_path}.");
         self.execute_command(EditorCommand::World {
@@ -127,7 +128,7 @@ impl EditorState {
             reference_type_defaults: self.reference_type_defaults.clone(),
             reference_owner_layouts: self.reference_owner_layouts.clone(),
             reference_schema: self.reference_schema.clone(),
-            nodes: vec![node].into(),
+            nodes: vec![Arc::new(node)].into(),
             ..Self::default()
         };
         state.rebuild_expanded();

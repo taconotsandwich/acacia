@@ -72,6 +72,7 @@ pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &
     let target_nodes: Vec<&Node> = targets
         .iter()
         .filter_map(|target| snapshot.nodes.iter().find(|node| node.id == *target))
+        .map(|node| &**node)
         .collect();
     if target_nodes.is_empty() || target_nodes.len() != targets.len() {
         return object([

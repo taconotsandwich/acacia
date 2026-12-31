@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_api_desc::{ComponentDescriptor, FieldType};
 
@@ -128,7 +129,7 @@ impl EditorState {
     /// the source's again. `owner`, the component or script the change is
     /// for, names a reference table that does not serialize.
     pub(super) fn instance_overrides_holding(
-        nodes: &[Node],
+        nodes: &[Arc<Node>],
         expansion: &HashMap<String, ExpansionMeta>,
         node_id: &str,
         before: &Node,
@@ -200,7 +201,7 @@ impl EditorState {
             return Err(EditorStateError::ComponentNotAttached(descriptor.name));
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = Node::clone(&self.nodes[index]);
         next_node.components.remove(&descriptor.name);
         let label_name = self.nodes[index].label_for_status();
         self.commit_world_owner_edit(
@@ -227,7 +228,7 @@ impl EditorState {
             return Err(EditorStateError::ComponentNotAttached(descriptor.name.clone()));
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = Node::clone(&self.nodes[index]);
         next_node
             .components
             .insert(descriptor.name.clone(), acacia_binary::Value::Table(defaults));
@@ -245,7 +246,11 @@ impl EditorState {
     pub(super) fn resolve_owner_attach_target(&mut self, node_id: &str) -> Result<(bool, Node), EditorStateError> {
         let instance = self.expansion.contains_key(node_id);
         let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
-        let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
+        let Some(node) = nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .map(|node| (**node).clone())
+        else {
             self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
@@ -291,15 +296,15 @@ impl EditorState {
                 &next_node,
                 owner.name(),
             )?;
-            after.nodes[root].overrides = overrides;
-            after.nodes[root].refresh_inspector_fields();
+            Arc::make_mut(&mut after.nodes[root]).overrides = overrides;
+            Arc::make_mut(&mut after.nodes[root]).refresh_inspector_fields();
         } else {
             let index = self
                 .nodes
                 .iter()
                 .position(|node| node.id == node_id)
                 .expect("the node was found among the world's nodes");
-            after.nodes[index] = next_node;
+            after.nodes[index] = Arc::new(next_node);
         }
         after.selection = SelectionState::node(node_id.to_string());
         after.viewport_status = viewport_status;
@@ -327,7 +332,7 @@ impl EditorState {
         next_node.refresh_inspector_fields();
 
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         after.selection = SelectionState::node(node_id.to_string());
         after.viewport_status = viewport_status;
 

@@ -162,7 +162,7 @@ fn rename_updates_disk_open_world_and_cached_instance_overrides_with_undo() {
     let path = temp.path().join("assets/enemy.acacia");
     let source = "[node.components.Tags]\nnames = [\"Enemy.Boss\"]\n";
     std::fs::write(&path, source).unwrap();
-    state.nodes[0].overrides = Some(
+    std::sync::Arc::make_mut(&mut state.nodes[0]).overrides = Some(
         toml::from_str(&format!(
             "schema = {OVERRIDE_SCHEMA}\n[components.Tags]\nnames = [\"Enemy.Boss\"]\n"
         ))
@@ -329,7 +329,7 @@ dimension = "general"
 fn rename_visits_added_instance_nodes_and_restores_them_on_undo() {
     for canonical in [false, true] {
         let (_temp, mut state) = state();
-        state.nodes[0].overrides = Some(added_node_tags(canonical));
+        std::sync::Arc::make_mut(&mut state.nodes[0]).overrides = Some(added_node_tags(canonical));
         let before = state.nodes[0].overrides.clone();
         let op = crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Opponent").unwrap();
         let after = toml::to_string(state.nodes[0].overrides.as_ref().unwrap()).unwrap();
@@ -350,7 +350,8 @@ fn rename_visits_added_instance_nodes_and_restores_them_on_undo() {
 #[test]
 fn rename_rejects_duplicate_unsaved_membership_before_writing_settings() {
     let (temp, mut state) = state();
-    state.nodes[0].components = toml::from_str("[Tags]\nnames = [\"Enemy\", \"Quest\"]\n").unwrap();
+    std::sync::Arc::make_mut(&mut state.nodes[0]).components =
+        toml::from_str("[Tags]\nnames = [\"Enemy\", \"Quest\"]\n").unwrap();
     let before = state.nodes[0].clone();
     let settings = temp.path().join("settings/project/tags.acaciadata");
     let bytes = std::fs::read(&settings).unwrap();
@@ -363,9 +364,9 @@ fn rename_rejects_duplicate_unsaved_membership_before_writing_settings() {
 fn removal_rejects_unsaved_added_node_references_before_writing_settings() {
     for canonical in [false, true] {
         let (temp, mut state) = state();
-        state.nodes[0].components.clear();
+        std::sync::Arc::make_mut(&mut state.nodes[0]).components.clear();
         state.expanded_nodes.clear();
-        state.nodes[0].overrides = Some(added_node_tags(canonical));
+        std::sync::Arc::make_mut(&mut state.nodes[0]).overrides = Some(added_node_tags(canonical));
         let settings = temp.path().join("settings/project/tags.acaciadata");
         let bytes = std::fs::read(&settings).unwrap();
         assert!(crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "").is_err());

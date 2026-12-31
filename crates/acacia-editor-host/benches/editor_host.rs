@@ -1,6 +1,7 @@
 //! Host-side instruction counts for what the editor host does around a
 //! session: keeping the scene view's world in step with the authored one on
-//! each drawn frame, and showing one move of a gizmo drag.
+//! each drawn frame, and showing the first move of a gizmo drag and a later
+//! one.
 
 use acacia_benchmark_support::{Instructions, criterion_case};
 use acacia_editor::session::{EditorRefreshHint, EditorSession};
@@ -92,6 +93,24 @@ fn setup_gizmo_drag(node_count: usize) -> GizmoDragState {
 }
 
 const DRAGGED_TO: [f32; 3] = [1.0, 2.0, 3.0];
+const DRAGGED_ON_TO: [f32; 3] = [2.0, 3.0, 4.0];
+
+/// One move of the drag, shown.
+fn drag_to(state: &mut GizmoDragState, position: [f32; 3]) -> (bool, Vec<EditorRefreshHint>) {
+    let moved = state
+        .session
+        .set_node_transform_preview(&state.moved, position, [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
+    let hints = state.render.refresh_editor(&mut state.session, &moved.refresh_hints);
+    (moved.is_success(), hints)
+}
+
+fn assert_dragged_to(state: &GizmoDragState, (moved, hints): &(bool, Vec<EditorRefreshHint>), position: [f32; 3]) {
+    assert!(*moved, "the preview moves the node");
+    assert!(hints.contains(&EditorRefreshHint::World));
+    let nodes = state.session.editor_state().expanded_nodes();
+    let node = nodes.iter().find(|node| node.id == state.moved);
+    assert_eq!(node.map(|node| node.position), Some(position));
+}
 
 fn suite(c: &mut Criterion<Instructions>) {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
@@ -114,23 +133,22 @@ fn suite(c: &mut Criterion<Instructions>) {
         count(
             b,
             || setup_gizmo_drag(1_000),
-            |state| {
-                let moved = state.session.set_node_transform_preview(
-                    &state.moved,
-                    DRAGGED_TO,
-                    [0.0, 0.0, 0.0, 1.0],
-                    [1.0, 1.0, 1.0],
-                );
-                let hints = state.render.refresh_editor(&mut state.session, &moved.refresh_hints);
-                (moved.is_success(), hints)
+            |state| drag_to(state, DRAGGED_TO),
+            |state, shown| assert_dragged_to(state, shown, DRAGGED_TO),
+        );
+    });
+
+    criterion_case!(group, "editor.host.gizmo-drag-move.later.1000-nodes", |b| {
+        count(
+            b,
+            || {
+                let mut state = setup_gizmo_drag(1_000);
+                let shown = drag_to(&mut state, DRAGGED_TO);
+                assert_dragged_to(&state, &shown, DRAGGED_TO);
+                state
             },
-            |state, (moved, hints)| {
-                assert!(moved, "the preview moves the node");
-                assert!(hints.contains(&EditorRefreshHint::World));
-                let nodes = state.session.editor_state().expanded_nodes();
-                let node = nodes.iter().find(|node| node.id == state.moved);
-                assert_eq!(node.map(|node| node.position), Some(DRAGGED_TO));
-            },
+            |state| drag_to(state, DRAGGED_ON_TO),
+            |state, shown| assert_dragged_to(state, shown, DRAGGED_ON_TO),
         );
     });
 

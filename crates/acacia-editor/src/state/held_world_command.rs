@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
@@ -35,8 +36,8 @@ pub(crate) struct HeldWorldCommand {
     /// The world the command finds and the one it leaves, node instances
     /// expanded, so a component or script on an instance's member shows as it
     /// does in the world.
-    before: Vec<Node>,
-    after: Vec<Node>,
+    before: Vec<Arc<Node>>,
+    after: Vec<Arc<Node>>,
     /// Where each node of `after` that an instance holds comes from.
     expansion: HashMap<String, ExpansionMeta>,
 }
@@ -69,14 +70,14 @@ pub(crate) struct HeldComponentChange {
 
 impl HeldWorldCommand {
     /// The authored nodes the command leaves.
-    fn authored(&self) -> &[Node] {
+    fn authored(&self) -> &[Arc<Node>] {
         match &self.command {
             EditorCommand::World { after, .. } => after.nodes.as_slice(),
             _ => &[],
         }
     }
 
-    fn authored_mut(&mut self) -> &mut [Node] {
+    fn authored_mut(&mut self) -> &mut [Arc<Node>] {
         match &mut self.command {
             EditorCommand::World { after, .. } => after.nodes.as_mut_slice(),
             _ => &mut [],
@@ -202,7 +203,7 @@ impl EditorState {
         self.component_values_in(&self.expanded_nodes, node_id, component)
     }
 
-    fn component_values_in(&self, nodes: &[Node], node_id: &str, component: &str) -> Option<acacia_binary::Table> {
+    fn component_values_in(&self, nodes: &[Arc<Node>], node_id: &str, component: &str) -> Option<acacia_binary::Table> {
         let stored = nodes
             .iter()
             .find(|node| node.id == node_id)?
@@ -230,7 +231,7 @@ impl EditorState {
         self.script_values_in(&self.expanded_nodes, node_id, script)
     }
 
-    fn script_values_in(&self, nodes: &[Node], node_id: &str, script: &str) -> Option<acacia_binary::Table> {
+    fn script_values_in(&self, nodes: &[Arc<Node>], node_id: &str, script: &str) -> Option<acacia_binary::Table> {
         let stored = nodes
             .iter()
             .find(|node| node.id == node_id)?
@@ -262,7 +263,7 @@ impl EditorState {
             .find(|node| node.id == node_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?
             .clone();
-        let mut next = node.clone();
+        let mut next = Node::clone(&node);
         {
             let table = next
                 .components
@@ -337,7 +338,7 @@ impl EditorState {
             .find(|node| node.id == node_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?
             .clone();
-        let mut next = node.clone();
+        let mut next = Node::clone(&node);
         {
             let table = next
                 .scripts
@@ -379,7 +380,7 @@ impl EditorState {
         if held.expansion.contains_key(node_id) {
             let (root, overrides) =
                 Self::instance_overrides_holding(held.authored(), &held.expansion, node_id, before, &next, owner)?;
-            let root = &mut held.authored_mut()[root];
+            let root = Arc::make_mut(&mut held.authored_mut()[root]);
             root.overrides = overrides;
             root.refresh_inspector_fields();
         } else {
@@ -388,7 +389,7 @@ impl EditorState {
                 .iter_mut()
                 .find(|node| node.id == node_id)
                 .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
-            *node = next;
+            *node = Arc::new(next);
         }
         self.expand_held(held);
         Ok(())

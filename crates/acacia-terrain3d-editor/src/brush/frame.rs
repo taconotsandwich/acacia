@@ -1,6 +1,7 @@
 //! Node lookup and world-to-terrain-local coordinate frame conversion.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -22,7 +23,7 @@ pub(super) struct TerrainBrushFrame {
 
 impl TerrainBrushFrame {
     pub(super) fn resolve(
-        nodes: &[Node],
+        nodes: &[Arc<Node>],
         node_id: &str,
         world_origin_xz: Vec2,
         world_position: Vec3,
@@ -166,7 +167,7 @@ fn optional_table_f32(table: &Table, key: &str, node_id: &str) -> Result<f32, Br
     Ok(number)
 }
 
-fn compose_node_world_matrix(nodes: &[Node], node_id: &str) -> Result<Mat4, BrushError> {
+fn compose_node_world_matrix(nodes: &[Arc<Node>], node_id: &str) -> Result<Mat4, BrushError> {
     let mut chain = Vec::new();
     let mut visited = HashSet::new();
     let mut current = Some(node_id);

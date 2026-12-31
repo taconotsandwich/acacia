@@ -1,4 +1,5 @@
 use acacia_node::TransformData2D;
+use std::sync::Arc;
 use uuid::Uuid;
 
 use super::command_state::{EditorCommand, SelectionState};
@@ -162,7 +163,7 @@ impl EditorState {
         node.refresh_inspector_fields();
 
         let mut after_nodes = self.nodes.clone();
-        after_nodes.push(node);
+        after_nodes.push(Arc::new(node));
 
         let mut after = self.current_world_state();
         after.nodes = after_nodes;

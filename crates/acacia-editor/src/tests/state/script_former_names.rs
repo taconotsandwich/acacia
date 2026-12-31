@@ -141,7 +141,7 @@ fn instance_normalization_matches_former_keys_against_the_source() {
 fn reference_world_with_former_keys() -> (EditorState, String, u64) {
     const OWNER: &str = "Game.OwnerScript";
     let (mut state, node_id, enemy_id, _) = graph_reference_script_state();
-    let mut node = state.nodes.remove(0);
+    let mut node = std::sync::Arc::unwrap_or_clone(state.nodes.remove(0));
     let mut stored = node.scripts[OWNER].as_table().unwrap().clone();
     let target = stored.remove("target").unwrap();
     stored.insert("aim".to_string(), target);
@@ -216,7 +216,7 @@ fn instance_script_layers_under_former_keys_preview_and_save_under_the_current_k
         }
     }
     state.set_script_behavior_manifest(vec![behavior], None);
-    let mut node = state.nodes[0].clone();
+    let mut node = (*state.nodes[0]).clone();
     node.overrides = Some(
         toml::from_str(&format!(
             r#"

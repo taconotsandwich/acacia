@@ -42,7 +42,12 @@ fn refused(host: &mut EditorFixture, request: EditorHostRequest) -> acacia_edito
 }
 
 fn nodes(host: &EditorFixture) -> Vec<Node> {
-    host.session.snapshot().nodes.to_vec()
+    host.session
+        .snapshot()
+        .nodes
+        .iter()
+        .map(|node| (**node).clone())
+        .collect()
 }
 
 /// A root with the children First, Middle and Last, where Middle holds Left

@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 impl EditorState {
     pub(in crate::state) fn try_revert_instance_component_reference(
@@ -193,7 +194,7 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         after.viewport_status = format!("Edited {label_name} {}.", owner.name());
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
@@ -268,12 +269,12 @@ impl EditorState {
         if next_overrides == self.nodes[root_index].overrides {
             return Ok(());
         }
-        let mut next_root = self.nodes[root_index].clone();
+        let mut next_root = (*self.nodes[root_index]).clone();
         next_root.overrides = next_overrides;
         next_root.refresh_inspector_fields();
         let label_name = self.nodes[root_index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[root_index] = next_root;
+        after.nodes[root_index] = Arc::new(next_root);
         after.viewport_status = format!("{verb} {label_name} {}.", owner.name());
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),

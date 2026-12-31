@@ -87,6 +87,7 @@ pub(super) fn node_scripts_value(snapshot: &EditorPanelSnapshot, targets: &[Stri
     let target_nodes: Vec<&Node> = targets
         .iter()
         .filter_map(|id| snapshot.nodes.iter().find(|node| node.id == *id))
+        .map(|node| &**node)
         .collect();
     if target_nodes.is_empty() || target_nodes.len() != targets.len() {
         return EditorHostValue::List(Vec::new());

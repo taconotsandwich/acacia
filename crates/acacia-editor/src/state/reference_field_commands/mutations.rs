@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 impl EditorState {
     pub fn set_reference_editor_metadata(&mut self, metadata: SerializedReferenceEditorMetadata) {
@@ -21,17 +22,28 @@ impl EditorState {
         self.rebuild_expanded();
         let mut next_nodes = self.nodes.clone();
         for node in next_nodes.iter_mut().filter(|node| node.instance.is_none()) {
-            self.sweep_unreachable_references(node)
-                .map_err(|message| EditorStateError::InvalidReferenceGraph {
+            let mut swept = (**node).clone();
+            self.sweep_unreachable_references(&mut swept).map_err(|message| {
+                EditorStateError::InvalidReferenceGraph {
                     node_id: node.id.clone(),
                     message,
-                })?;
+                }
+            })?;
+            // A node the sweep left as it was stays the shared one.
+            if swept != **node {
+                *node = Arc::new(swept);
+            }
         }
 
         let instance_nodes = self
             .expanded_nodes
             .iter()
-            .filter_map(|node| self.expansion.get(&node.id).cloned().map(|meta| (node.clone(), meta)))
+            .filter_map(|node| {
+                self.expansion
+                    .get(&node.id)
+                    .cloned()
+                    .map(|meta| ((**node).clone(), meta))
+            })
             .collect::<Vec<_>>();
         for (mut effective, meta) in instance_nodes {
             self.sweep_unreachable_references(&mut effective).map_err(|message| {
@@ -43,6 +55,7 @@ impl EditorState {
             let root = next_nodes
                 .iter_mut()
                 .find(|node| node.id == meta.instance_root_id)
+                .map(Arc::make_mut)
                 .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
             let mut overrides = read_override_delta(root.overrides.as_ref(), &meta.instance_root_id)?;
             if effective.refs == meta.source_baseline_refs {
@@ -176,7 +189,7 @@ impl EditorState {
             .expanded_nodes
             .iter()
             .find(|node| node.id == node_id)
-            .cloned()
+            .map(|node| (**node).clone())
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
         let owners = match owner {
             ReferenceFieldOwner::Component(_) => &mut effective.components,
@@ -251,12 +264,12 @@ impl EditorState {
         if next_overrides == self.nodes[root_index].overrides {
             return Ok(true);
         }
-        let mut next_root = self.nodes[root_index].clone();
+        let mut next_root = (*self.nodes[root_index]).clone();
         next_root.overrides = next_overrides;
         next_root.refresh_inspector_fields();
         let label_name = self.nodes[root_index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[root_index] = next_root;
+        after.nodes[root_index] = Arc::new(next_root);
         after.viewport_status = format!("{verb} {label_name} {}.", owner.name());
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
@@ -281,9 +294,15 @@ impl EditorState {
         let root_type = self.reference_root_type(owner, path, &segments)?;
         let meta = self.expansion.get(node_id).cloned();
         let mut current = if meta.is_some() {
-            self.expanded_nodes.iter().find(|node| node.id == node_id).cloned()
+            self.expanded_nodes
+                .iter()
+                .find(|node| node.id == node_id)
+                .map(|node| (**node).clone())
         } else {
-            self.nodes.iter().find(|node| node.id == node_id).cloned()
+            self.nodes
+                .iter()
+                .find(|node| node.id == node_id)
+                .map(|node| (**node).clone())
         }
         .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
         self.rename_former_owner_keys(&mut current, owner);

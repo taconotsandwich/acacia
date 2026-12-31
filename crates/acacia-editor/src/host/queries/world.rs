@@ -8,7 +8,7 @@ use crate::host::{
     route_args::{no_world_document_response, string_arg},
     values::{object, world_node_value_with_children},
 };
-use crate::state::{EditorPanelSnapshot, NodeDimension};
+use crate::state::{EditorPanelSnapshot, Node, NodeDimension};
 
 pub(in crate::host) fn answer(
     snapshot: &EditorPanelSnapshot,
@@ -68,8 +68,7 @@ pub(in crate::host) fn root_nodes(snapshot: &EditorPanelSnapshot) -> EditorHostR
         .nodes
         .iter()
         .filter(|node| node.parent_id.is_none())
-        .cloned()
-        .map(|node| world_node_value_with_children(snapshot, node))
+        .map(|node| world_node_value_with_children(snapshot, Node::clone(node)))
         .collect::<Vec<_>>();
     EditorHostResponse::success(Some(EditorHostValue::List(roots)))
 }
@@ -89,8 +88,7 @@ pub(in crate::host) fn node_children(
         .nodes
         .iter()
         .filter(|node| node.parent_id.as_deref() == Some(node_id.as_str()))
-        .cloned()
-        .map(|node| world_node_value_with_children(snapshot, node))
+        .map(|node| world_node_value_with_children(snapshot, Node::clone(node)))
         .collect();
     EditorHostResponse::success(Some(EditorHostValue::List(children)))
 }
@@ -100,10 +98,10 @@ pub(in crate::host) fn world_node(snapshot: &EditorPanelSnapshot, request: &Edit
         Ok(node_id) => node_id,
         Err(response) => return response,
     };
-    let Some(node) = snapshot.nodes.iter().find(|node| node.id == node_id).cloned() else {
+    let Some(node) = snapshot.nodes.iter().find(|node| node.id == node_id) else {
         return missing_node_response(&node_id);
     };
-    EditorHostResponse::success(Some(world_node_value_with_children(snapshot, node)))
+    EditorHostResponse::success(Some(world_node_value_with_children(snapshot, Node::clone(node))))
 }
 
 pub(in crate::host) fn find_node_by_name(

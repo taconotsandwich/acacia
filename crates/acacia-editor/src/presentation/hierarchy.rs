@@ -1,5 +1,6 @@
 use crate::state::{EditorDiagnostic, EditorPanelSnapshot, Node, NodeDimension};
 use acacia_api_desc::{ComponentDescriptor, EditorIcons, RoleScope};
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 
 /// The roles the Hierarchy can be viewed as, in the order its switch lists
@@ -83,8 +84,8 @@ pub fn node_kind_icon_token(node: &Node) -> &'static str {
 /// carries the active node as a member (the session invariant), so no gate on
 /// "the set contains the active node" is needed: the active node always highlights
 /// and the set only ever widens the highlight to its fellow members.
-pub fn flatten_hierarchy(
-    nodes: &[Node],
+pub fn flatten_hierarchy<N: Borrow<Node>>(
+    nodes: &[N],
     active_id: &str,
     collapsed: &HashSet<String>,
     selected_ids: &HashSet<String>,
@@ -100,7 +101,7 @@ pub fn flatten_hierarchy(
         let script_query = filter_lc.strip_prefix("s:").map(|query| query.trim().to_string());
         let mut rows = Vec::new();
         for index in preorder_indices(nodes) {
-            let node = &nodes[index];
+            let node: &Node = nodes[index].borrow();
             let matches = if let Some(query) = &script_query {
                 node.scripts
                     .keys()
@@ -143,7 +144,7 @@ pub fn flatten_hierarchy(
         .collect();
 
     while let Some((index, depth)) = stack.pop() {
-        let node = &nodes[index];
+        let node: &Node = nodes[index].borrow();
         let children = child_indices_sorted(nodes, &node.id);
         let has_children = !children.is_empty();
         let expanded = !collapsed.contains(&node.id);
@@ -177,17 +178,17 @@ pub fn flatten_hierarchy(
     rows
 }
 
-fn active_in_tree_by_index(nodes: &[Node]) -> HashMap<usize, bool> {
-    fn resolve(
+fn active_in_tree_by_index<N: Borrow<Node>>(nodes: &[N]) -> HashMap<usize, bool> {
+    fn resolve<N: Borrow<Node>>(
         index: usize,
-        nodes: &[Node],
+        nodes: &[N],
         id_to_index: &HashMap<&str, usize>,
         memo: &mut HashMap<usize, bool>,
     ) -> bool {
         if let Some(value) = memo.get(&index) {
             return *value;
         }
-        let node = &nodes[index];
+        let node: &Node = nodes[index].borrow();
         let active = node.active
             && node
                 .parent_id
@@ -202,7 +203,7 @@ fn active_in_tree_by_index(nodes: &[Node]) -> HashMap<usize, bool> {
     let id_to_index = nodes
         .iter()
         .enumerate()
-        .map(|(index, node)| (node.id.as_str(), index))
+        .map(|(index, node)| (node.borrow().id.as_str(), index))
         .collect::<HashMap<_, _>>();
     let mut memo = HashMap::new();
     for index in 0..nodes.len() {
@@ -213,37 +214,37 @@ fn active_in_tree_by_index(nodes: &[Node]) -> HashMap<usize, bool> {
 
 /// Full pre-order traversal of the world-node tree (ignoring collapse), used to
 /// keep filtered results in a stable, tree-like order.
-pub fn preorder_indices(nodes: &[Node]) -> Vec<usize> {
+pub fn preorder_indices<N: Borrow<Node>>(nodes: &[N]) -> Vec<usize> {
     let mut out = Vec::with_capacity(nodes.len());
     let mut stack: Vec<usize> = root_indices_sorted(nodes).into_iter().rev().collect();
     while let Some(index) = stack.pop() {
         out.push(index);
-        for child_index in child_indices_sorted(nodes, &nodes[index].id).into_iter().rev() {
+        for child_index in child_indices_sorted(nodes, &nodes[index].borrow().id).into_iter().rev() {
             stack.push(child_index);
         }
     }
     out
 }
 
-pub fn root_indices_sorted(nodes: &[Node]) -> Vec<usize> {
+pub fn root_indices_sorted<N: Borrow<Node>>(nodes: &[N]) -> Vec<usize> {
     let mut indices = nodes
         .iter()
         .enumerate()
-        .filter(|(_, node)| node.parent_id.is_none())
+        .filter(|(_, node)| Borrow::<Node>::borrow(*node).parent_id.is_none())
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    indices.sort_by_key(|&index| (nodes[index].order, index));
+    indices.sort_by_key(|&index| (nodes[index].borrow().order, index));
     indices
 }
 
-pub fn child_indices_sorted(nodes: &[Node], parent_id: &str) -> Vec<usize> {
+pub fn child_indices_sorted<N: Borrow<Node>>(nodes: &[N], parent_id: &str) -> Vec<usize> {
     let mut indices = nodes
         .iter()
         .enumerate()
-        .filter(|(_, node)| node.parent_id.as_deref() == Some(parent_id))
+        .filter(|(_, node)| Borrow::<Node>::borrow(*node).parent_id.as_deref() == Some(parent_id))
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    indices.sort_by_key(|&index| (nodes[index].order, index));
+    indices.sort_by_key(|&index| (nodes[index].borrow().order, index));
     indices
 }
 

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_node::validate_dimension_edge_kinds;
 
@@ -55,13 +56,13 @@ impl EditorState {
 
     /// The expanded world view (node instances materialized). Equals the
     /// authored nodes when no instances are present.
-    pub fn expanded_nodes(&self) -> &[Node] {
+    pub fn expanded_nodes(&self) -> &[Arc<Node>] {
         &self.expanded_nodes
     }
 
     /// The list behind [`Self::expanded_nodes`], shared: comparing it with
     /// a later one costs nothing while no edit came between them.
-    pub(crate) fn shared_nodes(&self) -> Revised<Vec<Node>> {
+    pub(crate) fn shared_nodes(&self) -> Revised<Vec<Arc<Node>>> {
         self.expanded_nodes.clone()
     }
 
@@ -82,7 +83,7 @@ impl EditorState {
         self.nodes
             .iter()
             .find(|node| node.id == id)
-            .map(Node::dimension)
+            .map(|node| node.dimension())
             .unwrap_or(NodeDimension::D3)
     }
 
@@ -234,7 +235,7 @@ impl EditorState {
 /// slice lets a batched duplicate resolve each copy's name against a working set
 /// that already carries the copies made earlier in the same batch (keeping every
 /// copy's name unique).
-pub(super) fn next_duplicate_node_name_in(nodes: &[Node], source_name: &str) -> String {
+pub(super) fn next_duplicate_node_name_in(nodes: &[Arc<Node>], source_name: &str) -> String {
     let base = if source_name.is_empty() { "Node" } else { source_name };
     for suffix in 0.. {
         let copy_suffix = if suffix == 0 {
@@ -259,7 +260,7 @@ pub(super) fn next_duplicate_node_name_in(nodes: &[Node], source_name: &str) -> 
 /// batched duplicate order each copy root against a working set that already
 /// carries the copies made earlier in the same batch (so sibling copies land one
 /// after another, not on top of each other).
-pub(super) fn next_sibling_order_in(nodes: &[Node], parent_id: Option<&str>) -> i32 {
+pub(super) fn next_sibling_order_in(nodes: &[Arc<Node>], parent_id: Option<&str>) -> i32 {
     nodes
         .iter()
         .filter(|node| node.parent_id.as_deref() == parent_id)

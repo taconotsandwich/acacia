@@ -58,6 +58,8 @@ mod instance_script_overrides;
 pub(crate) mod instance_script_references;
 #[path = "instances.rs"]
 mod instances;
+#[path = "node_sharing.rs"]
+mod node_sharing;
 #[path = "presets.rs"]
 mod presets;
 #[path = "reference_contract_fixtures.rs"]

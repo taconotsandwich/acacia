@@ -4,13 +4,14 @@ use acacia_editor::state::{AssetEntry, EditorPanelSnapshot, Node, Revised};
 use acacia_editor_protocol::jobs::events::EventLog;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// The session as its events last told it, which the next look is compared to.
 #[derive(Debug, Default)]
 pub(super) struct Samples {
     /// The publish the events were last told from; none before the first look.
     pub(super) version: u64,
-    nodes: Revised<Vec<Node>>,
+    nodes: Revised<Vec<Arc<Node>>>,
     pub(super) world_revision: u64,
     assets: Revised<Vec<AssetEntry>>,
     pub(super) assets_revision: u64,

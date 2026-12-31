@@ -1,4 +1,5 @@
 use acacia_node::TransformData2D;
+use std::sync::Arc;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
@@ -34,7 +35,7 @@ impl EditorState {
 
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         after.selection = SelectionState::node(node_id.to_string());
         after.viewport_status = format!("Edited {label_name} transform.");
 
@@ -132,7 +133,7 @@ impl EditorState {
         }
 
         let label_name = self.nodes[index].label_for_status();
-        self.nodes[index] = next_node;
+        self.nodes[index] = Arc::new(next_node);
         self.rebuild_expanded();
         self.viewport_status = format!("Editing {label_name} transform.");
         Ok(())
@@ -190,7 +191,7 @@ impl EditorState {
 
         let label_name = self.nodes[index].label_for_status();
         let mut before = self.current_world_state();
-        before.nodes[index] = start_node;
+        before.nodes[index] = Arc::new(start_node);
         before.selection = SelectionState::node(node_id.to_string());
         before.viewport_status = format!("Selected node: {label_name}");
         let mut after = self.current_world_state();

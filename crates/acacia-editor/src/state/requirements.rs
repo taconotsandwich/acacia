@@ -66,7 +66,7 @@ impl EditorState {
         let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id) else {
             return Ok(());
         };
-        let mut remaining = node.clone();
+        let mut remaining = Node::clone(node);
         if remaining.scripts.remove(removed).is_none() {
             remaining.components.remove(removed);
         }

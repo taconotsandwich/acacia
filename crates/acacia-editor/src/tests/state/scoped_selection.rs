@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::state::{AssetEntry, EditorState, Node};
 use uuid::Uuid;
 
@@ -8,7 +10,10 @@ fn open_scopes_forget_runtime_selections_without_losing_their_edits() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new(authored.clone(), "Authored")]);
     state.rename_node(&authored, "Before scope").unwrap();
-    assert!(state.select_running_nodes(std::slice::from_ref(&runtime), &[Node::new(runtime.clone(), "Runtime")],));
+    assert!(state.select_running_nodes(
+        std::slice::from_ref(&runtime),
+        &[Arc::new(Node::new(runtime.clone(), "Runtime"))],
+    ));
     let outer = state.begin_operation_scope("Edit while running");
     state.rename_node(&authored, "Scoped").unwrap();
     let inner = state.begin_operation_scope("Select authored");
@@ -45,7 +50,10 @@ fn forgetting_a_runtime_active_node_keeps_the_authored_nodes_its_restore_selects
         Node::new(kept.clone(), "Kept"),
         Node::new(clicked.clone(), "Clicked"),
     ]);
-    assert!(state.select_running_nodes(&[runtime.clone(), kept.clone()], &[Node::new(runtime, "Runtime")]));
+    assert!(state.select_running_nodes(
+        &[runtime.clone(), kept.clone()],
+        &[Arc::new(Node::new(runtime, "Runtime"))]
+    ));
     state.select_node(&clicked);
     state.forget_running_nodes();
 
@@ -60,14 +68,14 @@ fn the_nodes_the_next_game_holds_stay_selected_and_the_history_forgets_the_other
     let node = |id: &String| Node::new(id.clone(), "Node");
     let mut state = EditorState::default();
     state.set_nodes(vec![node(&authored)]);
-    let first = [node(&shared), node(&gone), node(&authored)];
+    let first = [node(&shared), node(&gone), node(&authored)].map(Arc::new);
     assert!(state.select_running_nodes(&[gone.clone(), shared.clone()], &first));
     state.select_node(&authored);
     state.set_inspector_locked(true);
     state.undo().unwrap();
     assert_eq!(state.selected_node_ids(), [gone.clone(), shared.clone()]);
 
-    state.keep_selection_in(&[node(&shared), node(&authored)]);
+    state.keep_selection_in(&[node(&shared), node(&authored)].map(Arc::new));
     assert_eq!(state.selected_node_ids(), std::slice::from_ref(&shared));
     assert!(state.inspector_locked());
     state.redo().unwrap();
@@ -78,7 +86,7 @@ fn the_nodes_the_next_game_holds_stay_selected_and_the_history_forgets_the_other
         "the history restores what the game holds"
     );
 
-    state.keep_selection_in(&[node(&shared)]);
+    state.keep_selection_in(&[Arc::new(node(&shared))]);
     assert!(
         !state.inspector_locked(),
         "a node of the open world leaves the lock too"

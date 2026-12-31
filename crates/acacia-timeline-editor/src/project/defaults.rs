@@ -51,7 +51,13 @@ pub(super) fn timeline_default_binding_target(state: &EditorState, target: Track
     state
         .selected_node()
         .filter(|node| fits(node, target))
-        .or_else(|| state.expanded_nodes().iter().find(|node| fits(node, target)))
+        .or_else(|| {
+            state
+                .expanded_nodes()
+                .iter()
+                .map(|node| &**node)
+                .find(|node| fits(node, target))
+        })
         .map(|node| node.name.clone())
 }
 

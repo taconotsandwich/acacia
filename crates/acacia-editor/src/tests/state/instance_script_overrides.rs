@@ -306,7 +306,7 @@ fn instance_script_overrides_revert_a_reference_whose_source_id_is_reused() {
         refs.insert(if rid == held { 3 } else { rid }, entry.clone()).unwrap();
     }
     let key = state.expansion[&member].source_node_key.clone();
-    let delta = state.nodes[0]
+    let delta = std::sync::Arc::make_mut(&mut state.nodes[0])
         .overrides
         .as_mut()
         .unwrap()
@@ -371,7 +371,10 @@ fn instance_script_overrides_reference_revert_preserves_component_reference_edit
         refs.insert(if rid == held { 3 } else { rid }, entry.clone()).unwrap();
     }
     let key = state.expansion[&member].source_node_key.clone();
-    let overrides = state.nodes[0].overrides.as_mut().unwrap();
+    let overrides = std::sync::Arc::make_mut(&mut state.nodes[0])
+        .overrides
+        .as_mut()
+        .unwrap();
     super::super::node_instance_overrides::set_override_refs(overrides, &key, acacia_binary::to_value(refs).unwrap());
     super::super::node_instance_overrides::set_override_owner_field(
         overrides,
@@ -406,8 +409,8 @@ fn instance_script_overrides_reference_revert_restores_cycles_and_preserves_the_
         .unwrap();
     refs.insert(4, direct_reference_entry("Game.FriendlyTarget", 21, 3))
         .unwrap();
-    state.nodes[0].refs = refs;
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0]).refs = refs;
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .scripts
         .get_mut(script)
         .unwrap()
@@ -431,7 +434,10 @@ fn instance_script_overrides_reference_revert_restores_cycles_and_preserves_the_
         .unwrap();
     let key = state.expansion[&member].source_node_key.clone();
     super::super::node_instance_overrides::set_override_refs(
-        state.nodes[0].overrides.as_mut().unwrap(),
+        std::sync::Arc::make_mut(&mut state.nodes[0])
+            .overrides
+            .as_mut()
+            .unwrap(),
         &key,
         acacia_binary::to_value(refs).unwrap(),
     );

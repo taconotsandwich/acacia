@@ -317,7 +317,7 @@ fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
     child.position = [0.0, 3.0, 0.0];
     child.scripts.insert(TURRET.to_owned(), turret(2.0));
     let mut snapshot = EditorState::default().snapshot();
-    snapshot.nodes = vec![parent, child].into();
+    snapshot.nodes = [parent, child].map(std::sync::Arc::new).to_vec().into();
     gizmos.draw(&snapshot);
     let composed = batches.borrow()[0].targets[0].clone();
     assert_eq!(composed.position, [10.0, 6.0, 0.0]);
@@ -331,7 +331,7 @@ fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
     let mut second = Node::new(SELECTED, "Cycle B");
     second.parent_id = Some(BASE.to_owned());
     second.position = [0.0, 2.0, 0.0];
-    snapshot.nodes = vec![first, second].into();
+    snapshot.nodes = [first, second].map(std::sync::Arc::new).to_vec().into();
     gizmos.draw(&snapshot);
     let cyclic = batches.borrow()[0].targets[0].clone();
     assert_eq!(cyclic.position, [1.0, 2.0, 0.0]);
@@ -393,7 +393,7 @@ fn invalid_gizmo_shapes_are_dropped_and_reported_once_while_valid_shapes_draw() 
     let mut node = Node::new(SELECTED, "Turret");
     node.scripts.insert(TURRET.to_owned(), turret(1.0));
     let mut snapshot = EditorState::default().snapshot();
-    snapshot.nodes = vec![node].into();
+    snapshot.nodes = vec![std::sync::Arc::new(node)].into();
 
     let first = gizmos.draw(&snapshot);
     assert_eq!(first.errors.len(), 3, "{:?}", first.errors);
