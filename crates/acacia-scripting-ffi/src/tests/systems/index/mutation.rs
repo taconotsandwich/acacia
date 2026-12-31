@@ -202,3 +202,53 @@ fn started_start_only_script_leaves_update_phase_index() {
 
     assert_eq!(index.update_phase().count(), 0);
 }
+
+#[test]
+fn an_enable_bit_cleared_in_the_world_reaches_only_the_script_type_it_belongs_to() {
+    let first = ScriptTypeId::from_raw_unchecked(31);
+    let second = ScriptTypeId::from_raw_unchecked(32);
+    let mask = CallbackMask(CallbackMask::CB_UPDATE);
+    let mut world = World::new();
+    world.register_component::<Disabled>("Disabled");
+    let alone = world.spawn();
+    let both = world.spawn();
+    let mut map = ScriptTypeMap::new();
+    register(&mut map, first, mask);
+    register(&mut map, second, mask);
+    world.insert_resource(map);
+    let scripts = [(alone, first, 1), (both, first, 2), (both, second, 3)];
+    let mut store = ManagedScriptStore::new();
+    for (entity, script_type, handle) in scripts {
+        store
+            .insert(
+                entity,
+                script_type,
+                ManagedScriptEntry::new(slot(entity, handle, mask), Vec::new()),
+                0,
+            )
+            .unwrap();
+        store.set_lifecycle_active(entity, script_type, true).unwrap();
+    }
+    world.insert_resource(store);
+    for (entity, script_type, _) in scripts {
+        acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
+    }
+    assert!(ensure_dispatch_index(&mut world));
+    assert!(refresh_indexed_phase_activity(&mut world));
+    let enabled = |world: &World| {
+        let mut enabled = world
+            .resource::<ScriptDispatchIndex>()
+            .ordered()
+            .map(|entry| (entry.gc_handle, entry.enabled))
+            .collect::<Vec<_>>();
+        enabled.sort_unstable();
+        enabled
+    };
+    assert_eq!(enabled(&world), vec![(1, 1), (2, 1), (3, 1)]);
+
+    let component = acacia_scripting_core::managed_component::component_id(&world, second).unwrap();
+    assert!(world.set_instance_enabled_by_id(both, component, 0, false));
+    assert!(refresh_indexed_phase_activity(&mut world));
+
+    assert_eq!(enabled(&world), vec![(1, 1), (2, 1), (3, 0)]);
+}
