@@ -185,7 +185,7 @@ public static partial class Assets
         RegisterCatalogType<Particles.ParticleEffectAsset>("acacia.vfx.particleeffect");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
-        RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");
+        RegisterDataAssetType<Behavior.BehaviorGraphAsset>("acacia.behavior.behaviorgraph");
 #endif
     }
 

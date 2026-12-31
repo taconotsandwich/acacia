@@ -18,10 +18,11 @@ namespace Acacia.Engine.Behavior;
 /// <see cref="ToRuntimeBytes"/> / <see cref="FromRuntimeBytes"/>.
 /// </para>
 /// </remarks>
+[AssetCatalogType("acacia.behavior.behaviorgraph")]
 public sealed class BehaviorGraphAsset : AcaciaDataAsset
 {
     /// <summary>The <c>type</c> value used by runtime behavior graph <c>.acaciadata</c> envelopes.</summary>
-    public const string AcaciaDataTypeName = "BehaviorGraphAsset";
+    public const string AcaciaDataTypeName = "acacia.behavior.behaviorgraph";
 
     /// <summary>
     /// The <c>.acaciadata</c> field that stores the base64 encoded <see cref="ToRuntimeBytes"/> payload.

@@ -10,6 +10,10 @@ namespace Acacia.SourceGenerator
         public string FullyQualifiedName { get; }
         public string CodeQualifiedName { get; }
         public string SimpleName { get; }
+
+        /// <summary>The name the type registers under, which its files carry.</summary>
+        public string TypeName { get; }
+
         public ulong TypeId { get; }
         public bool IsAbstract { get; }
         public List<DataFieldInfo> Fields { get; }
@@ -19,6 +23,7 @@ namespace Acacia.SourceGenerator
             string fullyQualifiedName,
             string codeQualifiedName,
             string simpleName,
+            string typeName,
             ulong typeId,
             bool isAbstract,
             List<DataFieldInfo> fields,
@@ -28,6 +33,7 @@ namespace Acacia.SourceGenerator
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
             SimpleName = simpleName;
+            TypeName = typeName;
             TypeId = typeId;
             IsAbstract = isAbstract;
             Fields = fields;

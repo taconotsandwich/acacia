@@ -98,7 +98,7 @@ impl Stage {
         provider.insert(id, graph_asset(&graph(BtNodeKind::Parallel, HOLD)));
         let catalog = format!(
             "schema = {TOML_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
-             [[entries]]\nasset_id = \"{id}\"\ntype_name = \"BehaviorGraphAsset\"\ncontent_group = 1\n\
+             [[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.behavior.behaviorgraph\"\ncontent_group = 1\n\
              offset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
              keys = [\"project://assets/{id}.acaciagraph\"]\n"
         );

@@ -68,6 +68,7 @@ namespace Acacia.SourceGenerator
                 fullyQualifiedName,
                 codeQualifiedName,
                 symbol.Name,
+                DescriptorKeys.AssetKey(symbol),
                 typeId,
                 symbol.IsAbstract,
                 fields,
@@ -312,7 +313,7 @@ namespace Acacia.SourceGenerator
                     continue;
                 sb.AppendLine(
                     $"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \""
-                        + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                        + $"{GeneratorStrings.LiteralBody(d.TypeName)}\");"
                 );
             }
             sb.AppendLine("        }");
@@ -324,14 +325,14 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine(
                     "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
                         + $".RegisterDataAssetType<{d.CodeQualifiedName}>(\""
-                        + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                        + $"{GeneratorStrings.LiteralBody(d.TypeName)}\");"
                 );
                 if (d.IsAbstract)
                     continue;
 
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
-                sb.AppendLine($"                \"{GeneratorStrings.LiteralBody(d.SimpleName)}\",");
+                sb.AppendLine($"                \"{GeneratorStrings.LiteralBody(d.TypeName)}\",");
                 sb.AppendLine($"                typeof({d.CodeQualifiedName}),");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
@@ -348,7 +349,7 @@ namespace Acacia.SourceGenerator
                         "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
                             + $".RegisterProjectSettings<{d.CodeQualifiedName}>(\""
                             + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\", \""
-                            + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                            + $"{GeneratorStrings.LiteralBody(d.TypeName)}\");"
                     );
                 }
             }

@@ -85,7 +85,7 @@ fn a_typed_task_kind_and_its_rows_come_from_the_manifest() {
     assert_eq!(blank.asset, AssetId::NIL);
     assert_eq!(
         blank.expected.as_ref().map(|expected| expected.key.as_str()),
-        Some("BehaviorGraphAsset")
+        Some("acacia.behavior.behaviorgraph")
     );
 }
 

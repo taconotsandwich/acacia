@@ -61,9 +61,10 @@ Package: `acacia-behavior`. Zone: runtime.
 ## Testing
 
 - `src/tests/behavior/`: wire conversion, the `ACBS` layout, owner
-  cleanup, and the `clock`, `detach`, `lifecycle`, `native`, `owner_end`
-  and `rust_owner` modules; the last runs `#[script]`s in a
-  `ScriptHarness`.
+  cleanup, and the `catalog`, `clock`, `detach`, `lifecycle`, `native`,
+  `owner_end` and `rust_owner` modules; `catalog` asks for a behavior
+  graph through `acacia_asset_type_compatible_ref`, and `rust_owner` runs
+  `#[script]`s in a `ScriptHarness`.
 - `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
   parallel-region tests using `acacia-script-cs::test_harness` and
   `ScriptTestAssembly`. Each brain runs a compiled graph asset from
@@ -87,5 +88,6 @@ Package: `acacia-behavior`. Zone: runtime.
 - The C exports, called from
   `dotnet/Acacia/Engine/Behavior/BehaviorRunner.Native.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
-- `register` (detach hook, export table), called from
+- `register` (detach hook, `BehaviorGraph`'s catalog id as a requested
+  asset type, export table), called from
   `crates/acacia-runtime/src/package_ffi.rs`.

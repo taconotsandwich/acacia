@@ -30,6 +30,9 @@ pub fn register() {
             );
         },
     );
+    acacia_scripting_core::requested_assets::register::<Behavior>(&[
+        <acacia_behavior::BehaviorGraph as acacia_core::Asset>::TYPE_NAME,
+    ]);
     retain_domain_ffi_exports();
 }
 

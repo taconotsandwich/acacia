@@ -74,7 +74,7 @@ fn every_loader_a_package_set_registers_is_listed_by_a_package_in_the_set() {
 /// The types whose assets the boot data store reads. A data asset is a script's
 /// to decode, so no loader serves it.
 #[cfg(feature = "server")]
-const DATA_ASSETS: [&str; 1] = ["BehaviorGraphAsset"];
+const DATA_ASSETS: [&str; 1] = ["acacia.behavior.behaviorgraph"];
 
 /// An export packs every asset type a package of its role lists, so a server
 /// that has no loader for one of them fails the content it was given.

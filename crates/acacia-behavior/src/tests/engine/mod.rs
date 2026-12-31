@@ -232,7 +232,7 @@ fn write_u32(bytes: &mut Vec<u8>, value: u32) {
 
 /// Every asset is a behavior graph.
 fn any_graph(_: AssetId) -> Result<String, String> {
-    Ok("BehaviorGraphAsset".to_string())
+    Ok("acacia.behavior.behaviorgraph".to_string())
 }
 
 /// One brain on a world, answered the way a script host answers one: every
