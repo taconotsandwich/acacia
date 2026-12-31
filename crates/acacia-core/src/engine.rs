@@ -16,7 +16,7 @@ pub const VIEW_2D_DEPTH: f32 = 1000.0;
 
 /// The asset types a typed asset reference may turn into a [`TextureRef`],
 /// and the kind each names. Only `acacia_image::Texture` (`Asset`) and
-/// acacia-render's `RenderTextureAsset` (`RenderAsset`) implement it; games
+/// acacia-render's `RenderTexture` (`RenderAsset`) implement it; games
 /// cannot name it, so they cannot turn another asset's id into a texture.
 pub trait TextureAssetType: Asset {
     /// The kind of texture this asset type names: `Asset` or `RenderAsset`.

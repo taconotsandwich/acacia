@@ -15,7 +15,7 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor
 use crate::CameraViewportProviders;
 
 /// System set in `LateUpdate` and `PreRender` that resolves newly assigned
-/// `RenderTextureAsset` camera targets before culling, UI layout, and drawing.
+/// `RenderTexture` camera targets before culling, UI layout, and drawing.
 pub const PREPARE_CAMERA_TARGETS_SET: &str = "PrepareCameraTargets";
 
 /// Why setting a camera's target texture failed.
@@ -89,35 +89,35 @@ pub fn check_camera_target_texture_in_world(
 
 /// An authored render texture: the size and color format of the one
 /// registry render texture a camera draws into for this asset id. Scripts
-/// name it through `AssetRef<RenderTextureAsset>`; its fields stay with the
+/// name it through `AssetRef<RenderTexture>`; its fields stay with the
 /// loader and the target resolution.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct RenderTextureAsset {
+pub struct RenderTexture {
     pub(crate) width: u32,
     pub(crate) height: u32,
     #[serde(default)]
     pub(crate) format: u8,
 }
 
-impl Resource for RenderTextureAsset {}
-impl Asset for RenderTextureAsset {
-    const TYPE_NAME: &'static str = "RenderTextureAsset";
+impl Resource for RenderTexture {}
+impl Asset for RenderTexture {
+    const TYPE_NAME: &'static str = "acacia.render.rendertexture";
 }
 
-/// An `AssetRef<RenderTextureAsset>` names an authored render texture.
-impl acacia_core::engine::TextureAssetType for RenderTextureAsset {
+/// An `AssetRef<RenderTexture>` names an authored render texture.
+impl acacia_core::engine::TextureAssetType for RenderTexture {
     const KIND: TextureKind = TextureKind::RenderAsset;
 }
 
 pub struct RenderTextureAssetLoader;
 
 impl AssetLoader for RenderTextureAssetLoader {
-    type Asset = RenderTextureAsset;
+    type Asset = RenderTexture;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
         let value =
             acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let asset: RenderTextureAsset =
+        let asset: RenderTexture =
             acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         if asset.width == 0 || asset.height == 0 || !matches!(asset.format, 0 | 1) {
             return Err(AssetError::Deserialize(
@@ -141,13 +141,13 @@ impl DescriptorFieldGroup for RenderTextureAssetField {
         vec![acacia_api_desc::field_descriptor!(
             field,
             _display,
-            AssetRef::<RenderTextureAsset>::descriptor_field_type()
+            AssetRef::<RenderTexture>::descriptor_field_type()
         )]
     }
 
     fn encode_group(value: &TextureRef, field: &str, table: &mut Table) {
         let encoded = match texture_ref_parts(*value) {
-            TextureRefParts::RenderAsset(id) => AssetRef::<RenderTextureAsset>::new(id).encode_field(),
+            TextureRefParts::RenderAsset(id) => AssetRef::<RenderTexture>::new(id).encode_field(),
             _ => Value::String(String::new()),
         };
         table.insert(field.to_string(), encoded);
@@ -159,7 +159,7 @@ impl DescriptorFieldGroup for RenderTextureAssetField {
     }
 }
 
-fn asset_reference(component: &str, field: &str, table: &Table) -> Result<AssetRef<RenderTextureAsset>, NodeError> {
+fn asset_reference(component: &str, field: &str, table: &Table) -> Result<AssetRef<RenderTexture>, NodeError> {
     table
         .get(field)
         .map(|value| AssetRef::decode_field(component, field, value))
@@ -170,7 +170,7 @@ pub trait RenderTextureCamera: Component {
     fn target_texture(&self) -> TextureRef;
 }
 
-/// Start loading or resolving a deserialized camera's `RenderTextureAsset`
+/// Start loading or resolving a deserialized camera's `RenderTexture`
 /// target immediately so live editor edits see the registry target without
 /// waiting for a frame tick.
 pub fn with_render_texture_asset<C: RenderTextureCamera>(
@@ -186,11 +186,11 @@ pub fn with_render_texture_asset<C: RenderTextureCamera>(
 }
 
 struct AssetTarget {
-    asset: Handle<RenderTextureAsset>,
+    asset: Handle<RenderTexture>,
     target: Option<acacia_rhi::Handle<RenderTextureEntry>>,
 }
 
-/// Resolved registry render textures backing loaded [`RenderTextureAsset`]s.
+/// Resolved registry render textures backing loaded [`RenderTexture`]s.
 #[derive(Default)]
 pub struct AssetTargets(HashMap<AssetId, AssetTarget>);
 impl Resource for AssetTargets {}
@@ -339,7 +339,7 @@ pub(crate) fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
         }
         entry.asset.get()?;
     }
-    let asset = world.get_resource::<AssetServer>()?.load::<RenderTextureAsset>(id);
+    let asset = world.get_resource::<AssetServer>()?.load::<RenderTexture>(id);
     let mut targets = world.remove_resource::<AssetTargets>().unwrap_or_default();
     let entry = targets.0.entry(id).or_insert(AssetTarget { asset, target: None });
     let result = (|| {

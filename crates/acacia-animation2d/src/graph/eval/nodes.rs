@@ -11,7 +11,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
             GraphNode2D::RestPose { out } => {
                 self.arena
                     .slot_mut(*out)
-                    .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                    .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
                 set_slot_sampled_clips(&mut self.slot_sampled_clips, *out, Vec::new());
             }
             GraphNode2D::Clip {
@@ -41,7 +41,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
             } => {
                 let w = alpha_param.map_or(*alpha, |idx| self.params.float(idx)).clamp(0.0, 1.0);
                 self.arena
-                    .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                    .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
                 {
                     let (slots, scratch) = (&self.arena.slots, &mut self.arena.scratch_slots);
                     scratch[0].copy_from(&slots[usize::from(*a)]);
@@ -78,7 +78,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
             } => {
                 let w = alpha_param.map_or(*alpha, |idx| self.params.float(idx)).clamp(0.0, 1.0);
                 self.arena
-                    .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                    .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
                 {
                     let (slots, scratch) = (&self.arena.slots, &mut self.arena.scratch_slots);
                     scratch[0].copy_from(&slots[usize::from(*base)]);
@@ -141,7 +141,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
         let Some(clip) = resolve_clip_2d(self.ctx.asset_server, clip_id) else {
             self.arena
                 .slot_mut(out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             return None;
         };
         let prev = read_f32(self.state, cursor_offset);
@@ -155,7 +155,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
             next,
             loop_mode,
             self.ctx.skin,
-            self.ctx.custom_skin,
+            self.ctx.runtime_skin,
             touched,
             out_slot,
         );
@@ -178,7 +178,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
         if entries.is_empty() {
             self.arena
                 .slot_mut(out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
             return;
         }
@@ -230,7 +230,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
         if entries.is_empty() {
             self.arena
                 .slot_mut(out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
             return;
         }
@@ -276,12 +276,12 @@ impl Evaluation2D<'_, '_, '_, '_> {
         if entry_count == 0 {
             self.arena
                 .slot_mut(out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
             return;
         }
         self.arena
-            .ensure_scratch_slots(entry_count + 1, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+            .ensure_scratch_slots(entry_count + 1, self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
         self.arena.scratch_weights.clear();
         let mut ranges: Vec<(Vec<SampledClipRange2D>, f32)> = Vec::with_capacity(entry_count);
 
@@ -291,7 +291,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 self.arena.scratch_slots[slot_idx].reset_to_rest(
                     self.ctx.skeleton,
                     self.ctx.skin,
-                    self.ctx.custom_skin,
+                    self.ctx.runtime_skin,
                 );
                 continue;
             };
@@ -317,7 +317,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
                     next,
                     loop_mode,
                     self.ctx.skin,
-                    self.ctx.custom_skin,
+                    self.ctx.runtime_skin,
                     touched,
                     &mut scratch_slots[slot_idx],
                 );
@@ -373,7 +373,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 continue;
             };
             self.arena
-                .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .ensure_scratch_slots(2, self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             {
                 let (scratch_slots, touched) = (&mut self.arena.scratch_slots, &mut self.arena.touched_scratch);
                 sample_clip_2d_with_scratch(
@@ -383,7 +383,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
                     sample.cursor,
                     LoopMode::Once,
                     self.ctx.skin,
-                    self.ctx.custom_skin,
+                    self.ctx.runtime_skin,
                     touched,
                     &mut scratch_slots[0],
                 );

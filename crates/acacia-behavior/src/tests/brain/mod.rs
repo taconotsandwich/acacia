@@ -26,7 +26,7 @@ const MANIFEST: &str = r#"{
     "category": null, "tooltip": null,
     "fields": [
       {"name": "Graph", "kind": "assetRef",
-       "assetType": "BehaviorGraphAsset", "required": false},
+       "assetType": "acacia.behavior.behaviorgraph", "required": false},
       {"name": "Label", "kind": "string", "required": true},
       {"name": "Mode", "kind": "choice", "enumType": "Test.Mode",
        "values": ["Calm", "Busy"], "required": false, "default": "Calm"},
@@ -336,7 +336,7 @@ fn asset_server(graphs: &[(AssetId, Vec<u8>)]) -> AssetServer {
     for (id, bytes) in graphs {
         provider.insert(*id, bytes.clone());
         catalog.push_str(&format!(
-            "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"BehaviorGraphAsset\"\ncontent_group = 1\n\
+            "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.behavior.behaviorgraph\"\ncontent_group = 1\n\
              offset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
              keys = [\"project://assets/{id}.acaciagraph\"]\n"
         ));

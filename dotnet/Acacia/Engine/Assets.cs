@@ -64,7 +64,7 @@ public static partial class Assets
         );
         RegisterAssetServerAsset<FontAsset>("acacia.text.font", static (id, handle) => new FontAsset(id, handle));
         RegisterCatalogType<MaterialInstanceAsset>("acacia.material.materialinstance");
-        RegisterCatalogType<RenderTextureAsset>("RenderTextureAsset");
+        RegisterCatalogType<RenderTextureAsset>("acacia.render.rendertexture");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterAssetServerAsset<Lighting3D.LightmapDataAsset>("acacia.light3d.lightmapdata", static (id, handle) =>
@@ -185,7 +185,7 @@ public static partial class Assets
         RegisterCatalogType<Particles.ParticleEffectAsset>("acacia.vfx.particleeffect");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
-        RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");
+        RegisterDataAssetType<Behavior.BehaviorGraphAsset>("acacia.behavior.behaviorgraph");
 #endif
     }
 

@@ -28,7 +28,7 @@ Package: `acacia-compute`. Zone: runtime.
 | `src/lib.rs` | The export table and `register` |
 | `buffers` | Compute buffer and readback exports |
 | `shader` | Instantiate, find kernel, dispatch, indirect dispatch, destroy |
-| `parameters` | Float, int, vector, buffer, sampled texture (`FfiTextureRef`) and storage texture (`RenderTexture`) parameters |
+| `parameters` | Float, int, vector, buffer, sampled texture (`FfiTextureRef`) and storage texture (`RuntimeRenderTexture`) parameters |
 | `test_fixtures` | With `test-fixtures`: `acacia_test_compute_shader_install` and `acacia_test_compute_render_texture_create` for managed binding tests |
 
 ## Key types
@@ -83,7 +83,7 @@ Package: `acacia-compute`. Zone: runtime.
   dispatch kernel checks, a shader destroyed after a same-frame dispatch
   living until frame end.
 - `tests/integration/readback.rs`: round trips an unaligned buffer and
-  `RenderTexture`s (`Rgba8UnormSrgb`, `Rgba16Float`) through GPU readback.
+  `RuntimeRenderTexture`s (`Rgba8UnormSrgb`, `Rgba16Float`) through GPU readback.
 - `dotnet/Acacia/Engine/Tests/ComputeShaderTextureBindingTests.cs`: C#
   `SetTexture`, `SetStorageTexture` and set-time refusals in
   `fast.dotnet-engine-tests`.

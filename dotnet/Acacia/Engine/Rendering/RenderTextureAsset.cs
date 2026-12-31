@@ -7,5 +7,5 @@ namespace Acacia.Engine.Rendering;
 /// a camera draws into for this asset. Scripts name one through
 /// <c>AssetRef&lt;RenderTextureAsset&gt;</c>.
 /// </summary>
-[AssetCatalogType("RenderTextureAsset")]
+[AssetCatalogType("acacia.render.rendertexture")]
 public sealed class RenderTextureAsset : Asset;

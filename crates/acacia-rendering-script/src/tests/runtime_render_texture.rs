@@ -5,7 +5,7 @@ use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{Update, script};
 
 use super::*;
-use crate::script::RenderTexture as ScriptRenderTexture;
+use crate::script::RuntimeRenderTexture as ScriptRuntimeRenderTexture;
 
 fn harness_with(limits: GraphicsLimits) -> (ScriptHarness, acacia_ecs::Entity) {
     let mut harness = ScriptHarness::new();
@@ -23,15 +23,15 @@ fn creation_refuses_zero_size_bad_format_and_side_over_limit() {
     let (mut harness, node) = harness_with(limits);
     harness.ctx(node, |ctx| {
         assert_eq!(
-            RenderTexture::new(ctx, RenderTextureDescriptor::ldr(0, 4)).err(),
-            Some(RenderTextureError::ZeroSize { width: 0, height: 4 })
+            RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(0, 4)).err(),
+            Some(RuntimeRenderTextureError::ZeroSize { width: 0, height: 4 })
         );
         assert_eq!(
-            RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 0)).err(),
-            Some(RenderTextureError::ZeroSize { width: 4, height: 0 })
+            RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 0)).err(),
+            Some(RuntimeRenderTextureError::ZeroSize { width: 4, height: 0 })
         );
         assert_eq!(
-            RenderTexture::new(
+            RuntimeRenderTexture::new(
                 ctx,
                 RenderTextureDescriptor {
                     width: 4,
@@ -40,13 +40,13 @@ fn creation_refuses_zero_size_bad_format_and_side_over_limit() {
                 }
             )
             .err(),
-            Some(RenderTextureError::UnsupportedFormat {
+            Some(RuntimeRenderTextureError::UnsupportedFormat {
                 format: TextureFormat::Rgba8Unorm,
             })
         );
         assert_eq!(
-            RenderTexture::new(ctx, RenderTextureDescriptor::hdr(17, 4)).err(),
-            Some(RenderTextureError::SideOverLimit {
+            RuntimeRenderTexture::new(ctx, RenderTextureDescriptor::hdr(17, 4)).err(),
+            Some(RuntimeRenderTextureError::SideOverLimit {
                 width: 17,
                 height: 4,
                 limit: 16,
@@ -61,8 +61,8 @@ fn missing_registry_returns_error() {
     let node = harness.spawn();
     harness.ctx(node, |ctx| {
         assert_eq!(
-            RenderTexture::create_ldr(ctx, 4, 4).err(),
-            Some(RenderTextureError::MissingResource("RenderTextureRegistry"))
+            RuntimeRenderTexture::create_ldr(ctx, 4, 4).err(),
+            Some(RuntimeRenderTextureError::MissingResource("RenderTextureRegistry"))
         );
     });
 }
@@ -71,14 +71,14 @@ fn missing_registry_returns_error() {
 fn descriptor_and_owner_properties_match_creation() {
     let (mut harness, node) = harness_with(GraphicsLimits::default());
     harness.ctx(node, |ctx| {
-        let hdr = RenderTexture::create_hdr(ctx, 8, 4).unwrap();
+        let hdr = RuntimeRenderTexture::create_hdr(ctx, 8, 4).unwrap();
         assert_eq!(hdr.width(), 8);
         assert_eq!(hdr.height(), 4);
         assert_eq!(hdr.format(), TextureFormat::Rgba16Float);
         assert!(hdr.is_hdr());
-        assert_eq!(crate::engine::render_texture_sample_count(&hdr), 1);
+        assert_eq!(crate::engine::runtime_render_texture_sample_count(&hdr), 1);
 
-        let ldr = RenderTexture::create_ldr(ctx, 4, 2).unwrap();
+        let ldr = RuntimeRenderTexture::create_ldr(ctx, 4, 2).unwrap();
         assert_eq!(ldr.format(), TextureFormat::Rgba8UnormSrgb);
         assert!(!ldr.is_hdr());
     });
@@ -88,7 +88,7 @@ fn descriptor_and_owner_properties_match_creation() {
 fn texture_ref_and_drop_queue_destruction_once() {
     let (mut harness, node) = harness_with(GraphicsLimits::default());
     let (texture_ref, handle) = harness.ctx(node, |ctx| {
-        let texture = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let texture = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
         let texture_ref = TextureRef::from(&texture);
         assert_eq!(texture_ref.kind(), Some(TextureKind::Render));
         let handle = texture.handle();
@@ -103,19 +103,19 @@ fn texture_ref_and_drop_queue_destruction_once() {
         assert!(registry.destroy(handle));
         drop(registry);
 
-        let next = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let next = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
         TextureRef::from(&next)
     });
     assert_ne!(texture_ref, next_ref);
 }
 
-#[script(access(call_write(ScriptRenderTexture)))]
+#[script(access(call_write(ScriptRuntimeRenderTexture)))]
 #[derive(Clone, Default)]
 struct TargetScript;
 
 impl Update for TargetScript {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
-        let texture = ScriptRenderTexture::create_hdr(ctx, 4, 4).unwrap();
+        let texture = ScriptRuntimeRenderTexture::create_hdr(ctx, 4, 4).unwrap();
         assert_eq!(TextureRef::from(&texture).kind(), Some(TextureKind::Render));
     }
 }

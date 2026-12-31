@@ -16,8 +16,8 @@ public sealed class WindowIconNativeTests : IDisposable
         "acacia_window_set_icon_by_id",
         "acacia_runtime_texture_create",
         "acacia_runtime_texture_destroy",
-        "acacia_render_texture_create",
-        "acacia_render_texture_destroy",
+        "acacia_runtime_render_texture_create",
+        "acacia_runtime_render_texture_destroy",
         "acacia_error_get_last",
         "acacia_error_clear",
     ];
@@ -46,7 +46,7 @@ public sealed class WindowIconNativeTests : IDisposable
             var main = Window.Window.Main;
 
             using var runtimeTex = new RuntimeTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
-            using var renderTex = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
+            using var renderTex = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
 
             main.SetIcon(TextureRef.From(runtimeTex));
             main.SetIcon(TextureRef.Empty);

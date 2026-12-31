@@ -202,8 +202,10 @@ public sealed partial class RenderGraph
         return new RenderBufferHandle(raw);
     }
 
-    /// <summary>Import an owned <see cref="RenderTexture"/> into the graph under <paramref name="name"/>.</summary>
-    public RenderTextureHandle ImportTexture(string name, RenderTexture texture)
+    /// <summary>
+    /// Import an owned <see cref="RuntimeRenderTexture"/> into the graph under <paramref name="name"/>.
+    /// </summary>
+    public RenderTextureHandle ImportTexture(string name, RuntimeRenderTexture texture)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(texture);

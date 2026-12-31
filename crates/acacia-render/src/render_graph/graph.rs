@@ -160,11 +160,11 @@ impl RenderGraph {
         Ok(RenderBufferHandle::new(self.id, id))
     }
 
-    /// Import an external `RenderTexture` (by raw handle bits) into the graph.
+    /// Import an external `RuntimeRenderTexture` (by raw handle bits) into the graph.
     ///
     /// Exposed to the C ABI and `acacia-rendering-script`'s
     /// `RenderGraphScriptExt` through `crate::engine::render_graph_import_texture`
-    /// so scripts can only import an owned `RenderTexture`.
+    /// so scripts can only import an owned `RuntimeRenderTexture`.
     pub(crate) fn import_texture_raw(
         &mut self,
         name: &str,

@@ -4,7 +4,7 @@
 
 use acacia_animation_core::BoneIndex;
 use acacia_animation2d::skeleton::{
-    BonePose2D, CustomSkinTable2D, IKConstraintIndex, PathConstraintIndex, PhysicsConstraintIndex, SlotIndex,
+    BonePose2D, IKConstraintIndex, PathConstraintIndex, PhysicsConstraintIndex, RuntimeSkinTable2D, SlotIndex,
     TransformConstraintIndex,
 };
 use acacia_animation2d::{Animator2D, Animator2DError, engine};
@@ -313,14 +313,14 @@ pub extern "C" fn acacia_animator2d_sample_point_attachment(
                 set_last_error(MISSING_ANIMATOR2D);
                 return StatusCode::ComponentNotFound;
             };
-            let custom_skin = world
-                .get_resource::<CustomSkinTable2D>()
-                .and_then(|table| table.get(engine::animator_2d_custom_skin(&animator)));
+            let runtime_skin = world
+                .get_resource::<RuntimeSkinTable2D>()
+                .and_then(|table| table.get(engine::animator_2d_runtime_skin(&animator)));
             let world_tf = world.get_component::<WorldTransform2D>(e);
             let local_tf = world.get_component::<Transform2D>(e);
             match engine::animator_2d_sample_point_attachment(
                 &animator,
-                custom_skin.as_deref(),
+                runtime_skin.as_deref(),
                 SlotIndex { value: slot },
                 world_tf.as_deref(),
                 local_tf.as_deref(),
@@ -373,14 +373,14 @@ pub extern "C" fn acacia_animator2d_hit_test_bounding_box(
                 set_last_error(MISSING_ANIMATOR2D);
                 return StatusCode::ComponentNotFound;
             };
-            let custom_skin = world
-                .get_resource::<CustomSkinTable2D>()
-                .and_then(|table| table.get(engine::animator_2d_custom_skin(&animator)));
+            let runtime_skin = world
+                .get_resource::<RuntimeSkinTable2D>()
+                .and_then(|table| table.get(engine::animator_2d_runtime_skin(&animator)));
             let world_tf = world.get_component::<WorldTransform2D>(e);
             let local_tf = world.get_component::<Transform2D>(e);
             match engine::animator_2d_hit_test_bounding_box(
                 &animator,
-                custom_skin.as_deref(),
+                runtime_skin.as_deref(),
                 point,
                 world_tf.as_deref(),
                 local_tf.as_deref(),

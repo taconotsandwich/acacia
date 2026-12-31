@@ -297,7 +297,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_sprite_animator")
         || name.starts_with("acacia_animator2d")
         || name.starts_with("acacia_animation_clip2d")
-        || name.starts_with("acacia_custom_skin2d")
+        || name.starts_with("acacia_runtime_skin2d")
         || name.starts_with("acacia_skeleton2d")
         || name.starts_with("acacia_skeleton_renderer")
         || name.starts_with("acacia_skeleton_shadow_caster")
@@ -378,6 +378,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         "acacia_gizmos",
         "acacia_graphics",
         "acacia_render",
+        "acacia_runtime_render_texture",
         "acacia_runtime_texture",
         "acacia_shader",
         "acacia_text_renderer",

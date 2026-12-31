@@ -80,7 +80,7 @@ struct GraphicsBlitUniform(FilterUniformSlot);
 impl Resource for GraphicsBlitUniform {}
 
 /// Blit any [`TextureRef`] (`Asset`, `RenderAsset`, `Runtime`, `Render`) into
-/// an owned `RenderTexture` on the GPU using `record_color_matrix`.
+/// an owned `RuntimeRenderTexture` on the GPU using `record_color_matrix`.
 ///
 /// The source texture's format determines how its texels are sampled and the
 /// destination's format how they are written, matching render-graph blits.

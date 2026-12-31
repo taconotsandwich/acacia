@@ -9,10 +9,10 @@ use acacia_scripting_core::report;
 
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 
-/// Create a new RenderTexture.
+/// Create a new RuntimeRenderTexture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render_texture_create(
+pub extern "C" fn acacia_runtime_render_texture_create(
     width: u32,
     height: u32,
     format: u8,
@@ -66,13 +66,13 @@ pub extern "C" fn acacia_render_texture_create(
     })
 }
 
-/// Destroy a RenderTexture at the next `TextureRelease`, keeping it alive for
+/// Destroy a RuntimeRenderTexture at the next `TextureRelease`, keeping it alive for
 /// any queued readback submitted earlier in the same frame. When called on a
 /// thread with no bound world (such as the CLR finalizer thread), queues the
 /// handle on its owning registry's `DroppedHandles`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
+pub extern "C" fn acacia_runtime_render_texture_destroy(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world(|world| {
             let reg = world.resource::<RenderTextureRegistry>();
@@ -100,10 +100,10 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     })
 }
 
-/// Get the width of a RenderTexture.
+/// Get the width of a RuntimeRenderTexture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
+pub extern "C" fn acacia_runtime_render_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
@@ -131,10 +131,10 @@ pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>
     })
 }
 
-/// Get the height of a RenderTexture.
+/// Get the height of a RuntimeRenderTexture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
+pub extern "C" fn acacia_runtime_render_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });

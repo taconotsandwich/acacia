@@ -12,7 +12,7 @@ public sealed class ComputeShaderTextureBindingTests
     public void SetTexture_And_SetStorageTexture_ValidateManagedArgumentsBeforeNativeCall()
     {
         var shader = ComputeShader.WrapBorrowed(123);
-        var renderTexture = RenderTexture.WrapBorrowed(456);
+        var renderTexture = RuntimeRenderTexture.WrapBorrowed(456);
 
         Assert.Throws<ArgumentException>(() => shader.SetTexture("", TextureRef.Empty));
         Assert.Throws<ArgumentException>(() => shader.SetTexture(" ", TextureRef.Empty));
@@ -25,7 +25,9 @@ public sealed class ComputeShaderTextureBindingTests
 
         shader.Dispose();
         Assert.Throws<ObjectDisposedException>(() => shader.SetTexture("source", TextureRef.Empty));
-        Assert.Throws<ObjectDisposedException>(() => shader.SetStorageTexture("target", RenderTexture.WrapBorrowed(1)));
+        Assert.Throws<ObjectDisposedException>(() =>
+            shader.SetStorageTexture("target", RuntimeRenderTexture.WrapBorrowed(1))
+        );
     }
 
     [Fact]
@@ -45,8 +47,8 @@ public sealed class ComputeShaderTextureBindingTests
                 "acacia_compute_shader_destroy",
                 "acacia_runtime_texture_create",
                 "acacia_runtime_texture_destroy",
-                "acacia_render_texture_create",
-                "acacia_render_texture_destroy",
+                "acacia_runtime_render_texture_create",
+                "acacia_runtime_render_texture_destroy",
                 "acacia_error_get_last",
                 "acacia_error_clear"
             )
@@ -66,14 +68,14 @@ public sealed class ComputeShaderTextureBindingTests
             Assert.Contains("missing texture binding 'source'", missingSource.Message, StringComparison.Ordinal);
 
             using var runtimeTex = new RuntimeTexture(4, 4, TextureFormat.Rgba8Unorm);
-            using var rgba16Rt = new RenderTexture(4, 4, TextureFormat.Rgba16Float);
-            using var rgba32Rt = new RenderTexture(4, 4, TextureFormat.Rgba32Float);
+            using var rgba16Rt = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba16Float);
+            using var rgba32Rt = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba32Float);
             ulong msaaHandle = NativeTestFixtures.acacia_test_compute_render_texture_create(
                 (byte)TextureFormat.Rgba16Float,
                 4
             );
             Assert.NotEqual(0UL, msaaHandle);
-            var msaaRt = RenderTexture.WrapBorrowed(msaaHandle);
+            var msaaRt = RuntimeRenderTexture.WrapBorrowed(msaaHandle);
 
             // SetTexture accepts every TextureRef kind, including implicit conversions from RuntimeTexture.
             shader.SetTexture("source", runtimeTex);
@@ -120,7 +122,7 @@ public sealed class ComputeShaderTextureBindingTests
             );
             Assert.Contains("single-sample", multisampled.Message, StringComparison.Ordinal);
 
-            var deadRt = RenderTexture.WrapBorrowed(0x0000_0001_FFFF_FFFFUL);
+            var deadRt = RuntimeRenderTexture.WrapBorrowed(0x0000_0001_FFFF_FFFFUL);
             var invalidRt = Assert.Throws<InvalidOperationException>(() => shader.SetStorageTexture("target", deadRt));
             Assert.Contains("invalid render texture handle", invalidRt.Message, StringComparison.Ordinal);
 
@@ -160,9 +162,9 @@ public sealed class ComputeShaderTextureBindingTests
                 "acacia_compute_buffer_set_data",
                 "acacia_compute_buffer_get_count",
                 "acacia_compute_buffer_destroy",
-                "acacia_render_texture_create",
-                "acacia_render_texture_get_width",
-                "acacia_render_texture_destroy",
+                "acacia_runtime_render_texture_create",
+                "acacia_runtime_render_texture_get_width",
+                "acacia_runtime_render_texture_destroy",
                 "acacia_readback_request_buffer",
                 "acacia_readback_request_texture",
                 "acacia_readback_poll",
@@ -186,7 +188,7 @@ public sealed class ComputeShaderTextureBindingTests
             buffer.Dispose();
 
             byte[] expectedPixels = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255];
-            var renderTexture = new RenderTexture(2, 2, TextureFormat.Rgba8UnormSrgb);
+            var renderTexture = new RuntimeRenderTexture(2, 2, TextureFormat.Rgba8UnormSrgb);
             ulong rawTextureHandle = renderTexture.Handle;
             unsafe
             {
@@ -233,7 +235,7 @@ public sealed class ComputeShaderTextureBindingTests
                 uint width;
                 Assert.Equal(
                     StatusCode.InvalidArgument,
-                    NativeMethods.acacia_render_texture_get_width(rawTextureHandle, (nint)(&width))
+                    NativeMethods.acacia_runtime_render_texture_get_width(rawTextureHandle, (nint)(&width))
                 );
             }
         }

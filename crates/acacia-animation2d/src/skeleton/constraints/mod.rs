@@ -13,7 +13,7 @@ pub use path_physics::{FfdLookup2D, PhysicsConstraintState2D, solve_path_constra
 
 use super::asset::{Skeleton2D, UpdateOp2D};
 use super::pose::{SkeletonPose2D, compute_bone_world_affine};
-use super::skin::{CustomSkinData2D, Skin2D};
+use super::skin::{RuntimeSkinData2D, Skin2D};
 use super::types::{
     BonePose2D, IKConstraintData2D, PathConstraintData2D, PhysicsConstraintData2D, TransformConstraintData2D,
 };
@@ -204,7 +204,7 @@ impl SkeletonConstraintState2D {
 /// Caller-supplied inputs for one skeleton evaluation step.
 pub struct SkeletonConstraintContext2D<'a> {
     pub skin: Option<&'a Skin2D>,
-    pub custom_skin: Option<&'a CustomSkinData2D>,
+    pub runtime_skin: Option<&'a RuntimeSkinData2D>,
     /// Caller-provided step duration in seconds (0.0 for static/scrubbed evaluation).
     pub delta_seconds: f32,
     /// Optional lookup returning FFD vertex offsets for `(slot_index, attachment_name)`.
@@ -215,7 +215,7 @@ impl Default for SkeletonConstraintContext2D<'_> {
     fn default() -> Self {
         Self {
             skin: None,
-            custom_skin: None,
+            runtime_skin: None,
             delta_seconds: 0.0,
             ffd_lookup: None,
         }
@@ -275,7 +275,7 @@ pub fn evaluate_pose_with_constraints<'a>(
                     data,
                     ov,
                     ctx.skin,
-                    ctx.custom_skin,
+                    ctx.runtime_skin,
                     ctx.ffd_lookup,
                     &mut state.path_vertices_scratch,
                     &mut state.bone_lengths_scratch,

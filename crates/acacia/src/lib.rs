@@ -201,12 +201,12 @@ pub mod rendering {
         GraphTextureSize, Graphics, GraphicsDeviceLimits, GraphicsError, MaterialInstance, MaterialPassTag,
         MsaaSampleCount, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext,
         RenderGraphError, RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents,
-        RenderSortCriteria, RenderStateBlock, RenderTextureAsset, RenderTextureHandle, RendererListDesc,
-        RenderingPaths, ScreenSize, SortLayerSettings, TargetTextureError, TextRenderer,
+        RenderSortCriteria, RenderStateBlock, RenderTexture, RenderTextureHandle, RendererListDesc, RenderingPaths,
+        ScreenSize, SortLayerSettings, TargetTextureError, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
-        CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor,
-        RenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError,
+        CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTextureDescriptor, RuntimeRenderTexture,
+        RuntimeRenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError,
         ScreenCaptureRequest,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};

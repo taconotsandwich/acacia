@@ -121,7 +121,7 @@ public sealed class CursorTests
             );
             Assert.Contains("software", softwareError.Message, StringComparison.Ordinal);
 
-            using var renderTexture = RenderTexture.WrapBorrowed(1);
+            using var renderTexture = RuntimeRenderTexture.WrapBorrowed(1);
             var renderError = Assert.Throws<InvalidOperationException>(() =>
                 Cursor.SetCursor(renderTexture, Vector2.Zero)
             );

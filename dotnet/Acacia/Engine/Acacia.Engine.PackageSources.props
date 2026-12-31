@@ -493,7 +493,6 @@
     <Compile Include="Animation2D/Animator2D.Tracks.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
     <Compile Include="Animation2D/BonePose2D.cs" />
-    <Compile Include="Animation2D/CustomSkin2D.cs" />
     <Compile Include="Animation2D/IKConstraintIndex.cs" />
     <Compile Include="Animation2D/Montage2DAsset.cs" />
     <Compile Include="Animation2D/PathConstraintIndex.cs" />
@@ -501,6 +500,7 @@
     <Compile Include="Animation2D/RagdollBoneEntry2D.cs" />
     <Compile Include="Animation2D/RagdollMapping2D.cs" />
     <Compile Include="Animation2D/RagdollMode2D.cs" />
+    <Compile Include="Animation2D/RuntimeSkin2D.cs" />
     <Compile Include="Animation2D/Skeleton2DAsset.cs" />
     <Compile Include="Animation2D/SkeletonCollider.cs" />
     <Compile Include="Animation2D/SkeletonRenderer.cs" />
@@ -1762,7 +1762,7 @@
     <Compile Include="Rendering/GraphicsRuntimeInfoJson.cs" />
     <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/MaterialInstanceAsset.cs" />
-    <Compile Include="Rendering/RenderTexture.cs" />
+    <Compile Include="Rendering/RuntimeRenderTexture.cs" />
     <Compile Include="Rendering/FilterMode.cs" />
     <Compile Include="Rendering/RenderTextureAsset.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />

@@ -1,7 +1,7 @@
 # acacia-rendering-script
 
 The Rust script surface of the rendering package for texture owners:
-`RuntimeTexture`, `RenderTexture` and `RenderTextureDescriptor`, the
+`RuntimeTexture`, `RuntimeRenderTexture` and `RenderTextureDescriptor`, the
 twins of the C# classes in `Acacia.Engine.Rendering`. They are owning
 handles into the registries that `acacia-gpu` owns.
 
@@ -12,7 +12,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `RuntimeTexture::new`, pixel reads and writes (`set_pixel`, `get_pixel`,
   `set_pixels`, `get_pixels`), `apply`, `set_filter_mode` and
   `set_wrap_mode` run against `RuntimeTextureRegistry`.
-- `RenderTexture::new`, `create_hdr` and `create_ldr` run against
+- `RuntimeRenderTexture::new`, `create_hdr` and `create_ldr` run against
   `RenderTextureRegistry::create_checked` with `RenderTextureDescriptor`.
 - `CameraRefScriptExt` extends `acacia_render::CameraRef` with checked
   `CameraRef::from_entity(ctx, entity)` over `acacia_render::is_camera_target`.
@@ -23,9 +23,9 @@ Package: `acacia-rendering`. Zone: runtime.
   `Graphics::active_msaa_sample_count` over `RenderTargetSettings`, and
   `Graphics::device_limits` over `GpuDevice`.
 - `RenderGraphScriptExt` extends `acacia_render::render_graph::RenderGraph`
-  with `import_texture(name, &RenderTexture)` over
+  with `import_texture(name, &RuntimeRenderTexture)` over
   `acacia_render::engine::render_graph_import_texture`.
-- Implements `From<&RuntimeTexture>` and `From<&RenderTexture>` for
+- Implements `From<&RuntimeTexture>` and `From<&RuntimeRenderTexture>` for
   `acacia_core::TextureRef`.
 - `ScreenCapture::request` and `ScreenCaptureRequest` (`done`, `has_error`,
   `width`, `height`, `get_pixels`, `to_texture`, `release`, `Drop`) run
@@ -41,25 +41,25 @@ Package: `acacia-rendering`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `runtime_texture` | `RuntimeTexture`, `From<&RuntimeTexture> for TextureRef`, `Drop` |
-| `render_texture` | `RenderTextureDescriptor`, `RenderTexture`, `From<&RenderTexture> for TextureRef`, `Drop` |
+| `runtime_render_texture` | `RenderTextureDescriptor`, `RuntimeRenderTexture`, `From<&RuntimeRenderTexture> for TextureRef`, `Drop` |
 | `screen_capture` | `ScreenCapture`, `ScreenCaptureRequest`, `Drop` |
 | `camera_ref_ext` | Sealed `CameraRefScriptExt` adding `CameraRef::from_entity` over `is_camera_target` |
 | `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue`, `quality_level` / `set_quality_level` over `CameraRenderers`, `active_msaa_sample_count` over `RenderTargetSettings`, and `device_limits` over `GpuDevice` |
-| `render_graph_ext` | Sealed `RenderGraphScriptExt` adding `RenderGraph::import_texture(name, &RenderTexture)` |
-| `error` | `RuntimeTextureError`, `RenderTextureError` and `ScreenCaptureError` |
+| `render_graph_ext` | Sealed `RenderGraphScriptExt` adding `RenderGraph::import_texture(name, &RuntimeRenderTexture)` |
+| `error` | `RuntimeTextureError`, `RuntimeRenderTextureError` and `ScreenCaptureError` |
 | `src/engine.rs` | Seal trait plus engine-only handle, format and sample count accessors |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
-- `RuntimeTexture`, `RenderTexture`, `ScreenCaptureRequest`: owning script
+- `RuntimeTexture`, `RuntimeRenderTexture`, `ScreenCaptureRequest`: owning script
   handles over `RuntimeTextureEntry`, `RenderTextureEntry` and
   `ReadbackEntry`.
 - `ScreenCapture`: entry point requesting a frame capture into
   `ScreenCaptureRequests`.
 - `RenderTextureDescriptor`: value struct with `width`, `height`, `format`,
   `is_hdr`, `hdr` and `ldr`.
-- `RuntimeTextureError`, `RenderTextureError`, `ScreenCaptureError`:
+- `RuntimeTextureError`, `RuntimeRenderTextureError`, `ScreenCaptureError`:
   failures returned without panicking.
 
 ## Invariants and decisions
@@ -77,7 +77,7 @@ Package: `acacia-rendering`. Zone: runtime.
 4. `acacia-rendering-script` lives outside `acacia-gpu` because
    `acacia-script-host` with `ui` reaches `acacia-gpu` through
    `acacia-ui-mount`, so `acacia-gpu` cannot depend on it in turn.
-5. `RenderTexture` and `RuntimeTexture` expose only members matching the
+5. `RuntimeRenderTexture` and `RuntimeTexture` expose only members matching the
    C# classes; format and sample count accessors needed by other engine
    crates stay in `src/engine.rs`.
 
@@ -88,7 +88,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-gpu` for the registries, `DroppedHandles`, `TextureFormat`,
   `TextureFilterMode` and error types; `acacia-render` for `Graphics`,
   `GraphicsError`, `RenderGraph`, `RenderTextureHandle`, `RenderGraphError`,
-  `RenderTextureAsset`, `GraphicsBlitQueue` and `engine::render_graph_import_texture`;
+  `RenderTexture`, `GraphicsBlitQueue` and `engine::render_graph_import_texture`;
   `acacia-rhi` for `Handle`; `acacia-script-host` (`std`) for `ScriptCtx` and `CallAccess`.
   External: `thiserror`. Dev: `acacia-script-host` (`test-harness`) and
   `acacia-script-rs`.
@@ -96,7 +96,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/runtime_texture.rs`, `src/tests/render_texture.rs`,
+- `src/tests/runtime_texture.rs`, `src/tests/runtime_render_texture.rs`,
   `src/tests/screen_capture.rs`, `src/tests/camera_ref_ext.rs`,
   `src/tests/graphics_ext.rs` and `src/tests/render_graph_ext.rs` run in a
   `ScriptHarness` with the registries inserted, checking creation refusals,
@@ -109,8 +109,8 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `script`: `CameraRefScriptExt`, `GraphicsScriptExt`, `RenderGraphScriptExt`,
-  `RuntimeTexture`, `RenderTexture`, `RenderTextureDescriptor`, `ScreenCapture`,
-  `ScreenCaptureRequest`, `RuntimeTextureError`, `RenderTextureError` and
+  `RuntimeTexture`, `RuntimeRenderTexture`, `RenderTextureDescriptor`, `ScreenCapture`,
+  `ScreenCaptureRequest`, `RuntimeTextureError`, `RuntimeRenderTextureError` and
   `ScreenCaptureError`, re-exported by the `rendering` module of `acacia`.
 - The host exposes `RuntimeTextureRegistry`, `RenderTextureRegistry`,
   `ReadbackRegistry`, `ScreenCaptureRequests`, `GraphicsBlitQueue`,

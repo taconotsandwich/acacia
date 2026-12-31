@@ -9,9 +9,9 @@ use acacia_ecs::{Transform2D, WorldTransform2D, decompose_affine_2d};
 use glam::{Affine2, Vec2};
 
 use crate::skeleton::{
-    BonePose2D, CustomSkin2D, CustomSkinData2D, CustomSkinHandle2D, IKConstraintIndex, IKConstraintOverride2D,
-    MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_SLOTS_2D, PathConstraintIndex, PathConstraintOverride2D,
-    PhysicsConstraintIndex, PhysicsConstraintOverride2D, ResolvedAttachment2D, Skeleton2D, Skin2D, SlotIndex,
+    BonePose2D, IKConstraintIndex, IKConstraintOverride2D, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_SLOTS_2D,
+    PathConstraintIndex, PathConstraintOverride2D, PhysicsConstraintIndex, PhysicsConstraintOverride2D,
+    ResolvedAttachment2D, RuntimeSkin2D, RuntimeSkinData2D, RuntimeSkinHandle2D, Skeleton2D, Skin2D, SlotIndex,
     TransformConstraintIndex, TransformConstraintOverride2D,
 };
 use crate::tracks::{AnimationClip2D, MAX_TRACKS_2D, TrackMixerError2D};
@@ -206,15 +206,15 @@ impl Animator2D {
 
     // --- Skins & persistent slot attachment overrides -----------------------
 
-    /// Binds a runtime composite [`CustomSkin2D`] on this animator.
-    pub fn set_custom_skin(&mut self, skin: &CustomSkin2D) {
-        self.set_custom_skin_binding(skin.handle(), skin.pin_binding());
+    /// Binds a runtime composite [`RuntimeSkin2D`] on this animator.
+    pub fn set_runtime_skin(&mut self, skin: &RuntimeSkin2D) {
+        self.set_runtime_skin_binding(skin.handle(), skin.pin_binding());
     }
 
-    /// Clears both the authored [`Skin2D`] asset and any bound [`CustomSkin2D`].
+    /// Clears both the authored [`Skin2D`] asset and any bound [`RuntimeSkin2D`].
     pub fn clear_skin(&mut self) {
         self.set_skin_handle(acacia_loader::Handle::new(AssetId::NIL));
-        self.set_custom_skin_handle(CustomSkinHandle2D::INVALID);
+        self.set_runtime_skin_handle(RuntimeSkinHandle2D::INVALID);
     }
 
     /// Sets a persistent attachment override on `slot` (`None` hides the slot).
@@ -549,7 +549,7 @@ impl Animator2D {
         &self,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
         slot: SlotIndex,
         entity_world: Option<&WorldTransform2D>,
         entity_local: Option<&Transform2D>,
@@ -557,7 +557,7 @@ impl Animator2D {
         let slot_data = skeleton.slots().get(usize::from(slot.value))?;
         let attachment = self
             .pose
-            .resolve_slot_attachment(skeleton, slot.value, skin, custom_skin)?;
+            .resolve_slot_attachment(skeleton, slot.value, skin, runtime_skin)?;
         let ResolvedAttachment2D::Point(point) = attachment else {
             return None;
         };
@@ -576,7 +576,7 @@ impl Animator2D {
         &self,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
         world_point: Vec2,
         entity_world: Option<&WorldTransform2D>,
         entity_local: Option<&Transform2D>,
@@ -605,7 +605,8 @@ impl Animator2D {
                 continue;
             };
             let Some(ResolvedAttachment2D::BoundingBox(bbox)) =
-                self.pose.resolve_slot_attachment(skeleton, slot_idx, skin, custom_skin)
+                self.pose
+                    .resolve_slot_attachment(skeleton, slot_idx, skin, runtime_skin)
             else {
                 continue;
             };

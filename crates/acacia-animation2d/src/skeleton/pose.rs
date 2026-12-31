@@ -7,7 +7,7 @@ use glam::{Affine2, Mat2, Vec2};
 
 use super::asset::{Skeleton2D, UpdateOp2D};
 use super::attachment::{PointAttachment2D, ResolvedAttachment2D, VertexVertices2D};
-use super::skin::{CustomSkinData2D, Skin2D};
+use super::skin::{RuntimeSkinData2D, Skin2D};
 use super::types::{BoneInheritMode, BonePose2D};
 
 const AXIS_EPSILON_SQ: f32 = 1e-8;
@@ -391,12 +391,12 @@ impl SkeletonPose2D {
     }
 
     /// Recomputes `skin_required` activity flags for bones and constraints from
-    /// `skeleton`'s default skin plus the active `skin` and `custom_skin`.
+    /// `skeleton`'s default skin plus the active `skin` and `runtime_skin`.
     pub fn refresh_skin_activity(
         &mut self,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
     ) {
         let default_skin = skeleton.default_skin();
         for (i, bone) in skeleton.bones().iter().enumerate() {
@@ -407,7 +407,7 @@ impl SkeletonPose2D {
             self.bone_active[i] = !bone.skin_required
                 || default_skin.bones().binary_search(&idx).is_ok()
                 || skin.is_some_and(|s| s.bones().binary_search(&idx).is_ok())
-                || custom_skin.is_some_and(|s| s.bones().binary_search(&idx).is_ok());
+                || runtime_skin.is_some_and(|s| s.bones().binary_search(&idx).is_ok());
         }
         for (i, c) in skeleton.ik_constraints().iter().enumerate() {
             if i >= self.ik_active.len() {
@@ -417,7 +417,7 @@ impl SkeletonPose2D {
             self.ik_active[i] = !c.skin_required
                 || default_skin.ik_constraints().binary_search(&idx).is_ok()
                 || skin.is_some_and(|s| s.ik_constraints().binary_search(&idx).is_ok())
-                || custom_skin.is_some_and(|s| s.ik_constraints().binary_search(&idx).is_ok());
+                || runtime_skin.is_some_and(|s| s.ik_constraints().binary_search(&idx).is_ok());
         }
         for (i, c) in skeleton.transform_constraints().iter().enumerate() {
             if i >= self.transform_active.len() {
@@ -427,7 +427,7 @@ impl SkeletonPose2D {
             self.transform_active[i] = !c.skin_required
                 || default_skin.transform_constraints().binary_search(&idx).is_ok()
                 || skin.is_some_and(|s| s.transform_constraints().binary_search(&idx).is_ok())
-                || custom_skin.is_some_and(|s| s.transform_constraints().binary_search(&idx).is_ok());
+                || runtime_skin.is_some_and(|s| s.transform_constraints().binary_search(&idx).is_ok());
         }
         for (i, c) in skeleton.path_constraints().iter().enumerate() {
             if i >= self.path_active.len() {
@@ -437,7 +437,7 @@ impl SkeletonPose2D {
             self.path_active[i] = !c.skin_required
                 || default_skin.path_constraints().binary_search(&idx).is_ok()
                 || skin.is_some_and(|s| s.path_constraints().binary_search(&idx).is_ok())
-                || custom_skin.is_some_and(|s| s.path_constraints().binary_search(&idx).is_ok());
+                || runtime_skin.is_some_and(|s| s.path_constraints().binary_search(&idx).is_ok());
         }
         for (i, c) in skeleton.physics_constraints().iter().enumerate() {
             if i >= self.physics_active.len() {
@@ -447,7 +447,7 @@ impl SkeletonPose2D {
             self.physics_active[i] = !c.skin_required
                 || default_skin.physics_constraints().binary_search(&idx).is_ok()
                 || skin.is_some_and(|s| s.physics_constraints().binary_search(&idx).is_ok())
-                || custom_skin.is_some_and(|s| s.physics_constraints().binary_search(&idx).is_ok());
+                || runtime_skin.is_some_and(|s| s.physics_constraints().binary_search(&idx).is_ok());
         }
     }
 
@@ -562,16 +562,16 @@ impl SkeletonPose2D {
     }
 
     /// Resolves the active attachment on `slot_index` in priority order:
-    /// `custom_skin` -> `skin` -> `skeleton.default_skin()`.
+    /// `runtime_skin` -> `skin` -> `skeleton.default_skin()`.
     pub fn resolve_slot_attachment<'a>(
         &self,
         skeleton: &'a Skeleton2D,
         slot_index: u16,
         skin: Option<&'a Skin2D>,
-        custom_skin: Option<&'a CustomSkinData2D>,
+        runtime_skin: Option<&'a RuntimeSkinData2D>,
     ) -> Option<&'a ResolvedAttachment2D> {
         let name = self.slots.get(usize::from(slot_index))?.attachment.as_deref()?;
-        if let Some(custom) = custom_skin
+        if let Some(custom) = runtime_skin
             && let Some(att) = custom.attachment(slot_index, name)
         {
             return Some(att);

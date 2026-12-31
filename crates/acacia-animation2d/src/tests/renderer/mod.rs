@@ -754,7 +754,7 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
     use crate::renderer::SkeletonTextureCache2D;
     use crate::renderer::resources::upload_skeleton_textures;
     use crate::skeleton::{
-        Attachment2D, CustomSkinData2D, CustomSkinTable2D, RegionAttachment2D, SKELETON2D_FORMAT_VERSION,
+        Attachment2D, RegionAttachment2D, RuntimeSkinData2D, RuntimeSkinTable2D, SKELETON2D_FORMAT_VERSION,
         SkeletonCounts2D, Skin2D, StoredSkin2D, StoredSkinEntry2D,
     };
 
@@ -803,26 +803,26 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
     let mut world = World::new();
     world.register_component::<Animator2D>("Animator2D");
     world.register_component::<SkeletonRenderer>("SkeletonRenderer");
-    world.insert_resource(CustomSkinTable2D::new());
+    world.insert_resource(RuntimeSkinTable2D::new());
     world.insert_resource(SkeletonTextureCache2D::new());
 
     let custom_handle = {
-        let mut custom = CustomSkinData2D::new(skel_handle.id());
+        let mut custom = RuntimeSkinData2D::new(skel_handle.id());
         custom.add_skin(&skin_handle.get().unwrap()).unwrap();
-        world.resource_mut::<CustomSkinTable2D>().insert(custom).unwrap()
+        world.resource_mut::<RuntimeSkinTable2D>().insert(custom).unwrap()
     };
 
-    // Spawn 12 entities sharing the same Skeleton2D, Skin2D, and CustomSkinData2D.
+    // Spawn 12 entities sharing the same Skeleton2D, Skin2D, and RuntimeSkinData2D.
     for _ in 0..12 {
         let e = world.spawn();
         let mut anim = Animator2D::new(skel_handle.clone());
         anim.set_skin_handle(skin_handle.clone());
-        anim.set_custom_skin_handle(custom_handle);
+        anim.set_runtime_skin_handle(custom_handle);
         world.add_component(e, anim);
         world.add_component(e, SkeletonRenderer::new());
     }
 
-    // Frame 1: scans default_skin (once) + skin (once) + custom_skin (once), NOT 12x!
+    // Frame 1: scans default_skin (once) + skin (once) + runtime_skin (once), NOT 12x!
     upload_skeleton_textures(&mut world);
     let expected_first = default_entry_count + 1 + 1;
     assert_eq!(
@@ -850,9 +850,9 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
         expected_first as u64
     );
 
-    // Mutating CustomSkinData2D bumps its revision -> rescans ONLY the 1 custom-skin entry (0 after clear).
+    // Mutating RuntimeSkinData2D bumps its revision -> rescans ONLY the 1 runtime-skin entry (0 after clear).
     world
-        .resource::<CustomSkinTable2D>()
+        .resource::<RuntimeSkinTable2D>()
         .add_skin(custom_handle, &skin_handle.get().unwrap())
         .unwrap();
     upload_skeleton_textures(&mut world);

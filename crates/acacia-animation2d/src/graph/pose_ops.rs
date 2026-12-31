@@ -8,7 +8,7 @@ use acacia_core::acacia_math::delta_angle;
 use acacia_core::{Color, NodePose2D};
 
 use crate::skeleton::{
-    BonePose2D, CustomSkinData2D, IKConstraintOverride2D, PathConstraintOverride2D, PhysicsConstraintOverride2D,
+    BonePose2D, IKConstraintOverride2D, PathConstraintOverride2D, PhysicsConstraintOverride2D, RuntimeSkinData2D,
     Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D, TransformConstraintOverride2D,
 };
 use crate::tracks::blend::{TimelineApplyParams, apply_clip_timelines};
@@ -27,10 +27,10 @@ impl PoseSlot2D {
     pub fn from_rest_pose(
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
     ) -> Self {
         let mut pose = SkeletonPose2D::new(skeleton);
-        pose.refresh_skin_activity(skeleton, skin, custom_skin);
+        pose.refresh_skin_activity(skeleton, skin, runtime_skin);
         Self {
             pose,
             deform: DeformState2D::new(),
@@ -42,10 +42,10 @@ impl PoseSlot2D {
         &mut self,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
     ) {
         self.pose.reset_to_setup_pose(skeleton);
-        self.pose.refresh_skin_activity(skeleton, skin, custom_skin);
+        self.pose.refresh_skin_activity(skeleton, skin, runtime_skin);
         self.deform.reset();
         self.constraints.reset_overrides();
     }
@@ -95,10 +95,10 @@ impl PoseArena2D {
         count: usize,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
     ) -> Self {
         let mut arena = Self::default();
-        arena.prepare(count, skeleton, skin, custom_skin);
+        arena.prepare(count, skeleton, skin, runtime_skin);
         arena
     }
 
@@ -114,7 +114,7 @@ impl PoseArena2D {
         count: usize,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
     ) {
         let needed = count.max(1);
         let shape_matches = self.slots.first().is_some_and(|s| s.matches_skeleton_shape(skeleton));
@@ -123,10 +123,11 @@ impl PoseArena2D {
             self.scratch_slots.clear();
         }
         for slot in self.slots.iter_mut().take(needed) {
-            slot.reset_to_rest(skeleton, skin, custom_skin);
+            slot.reset_to_rest(skeleton, skin, runtime_skin);
         }
         while self.slots.len() < needed {
-            self.slots.push(PoseSlot2D::from_rest_pose(skeleton, skin, custom_skin));
+            self.slots
+                .push(PoseSlot2D::from_rest_pose(skeleton, skin, runtime_skin));
         }
     }
 
@@ -135,7 +136,7 @@ impl PoseArena2D {
         count: usize,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
-        custom_skin: Option<&CustomSkinData2D>,
+        runtime_skin: Option<&RuntimeSkinData2D>,
     ) {
         let shape_matches = self
             .scratch_slots
@@ -146,7 +147,7 @@ impl PoseArena2D {
         }
         while self.scratch_slots.len() < count {
             self.scratch_slots
-                .push(PoseSlot2D::from_rest_pose(skeleton, skin, custom_skin));
+                .push(PoseSlot2D::from_rest_pose(skeleton, skin, runtime_skin));
         }
     }
 
@@ -203,7 +204,7 @@ pub fn sample_clip_2d(
     raw_cursor: f32,
     loop_mode: LoopMode,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     out: &mut PoseSlot2D,
 ) {
     let mut touched = HashSet::new();
@@ -214,7 +215,7 @@ pub fn sample_clip_2d(
         raw_cursor,
         loop_mode,
         skin,
-        custom_skin,
+        runtime_skin,
         &mut touched,
         out,
     );
@@ -228,11 +229,11 @@ pub(crate) fn sample_clip_2d_with_scratch(
     raw_cursor: f32,
     loop_mode: LoopMode,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     touched: &mut HashSet<PropertyId2D>,
     out: &mut PoseSlot2D,
 ) {
-    out.reset_to_rest(skeleton, skin, custom_skin);
+    out.reset_to_rest(skeleton, skin, runtime_skin);
     touched.clear();
     let time = wrap_clip_time_2d(raw_cursor, clip.duration(), loop_mode);
     let params = TimelineApplyParams {
@@ -250,7 +251,7 @@ pub(crate) fn sample_clip_2d_with_scratch(
         allow_attachment: true,
         allow_draw_order: true,
         active_skin: skin,
-        custom_skin,
+        runtime_skin,
     };
     apply_clip_timelines(
         skeleton,

@@ -32,7 +32,7 @@ fn render_texture_assets_reject_invalid_extents_and_non_color_formats() {
 fn a_render_texture_field_describes_one_render_texture_asset_reference() {
     let render_texture = acacia_api_desc::FieldType::AssetRef {
         asset_type: Some(acacia_api_desc::DescriptorRef::new(
-            acacia_api_desc::DescriptorKey::new("RenderTextureAsset").unwrap(),
+            acacia_api_desc::DescriptorKey::new("acacia.render.rendertexture").unwrap(),
         )),
     };
     let fields = RenderTextureAssetField::group_fields("targetTexture", "Target Texture");
@@ -44,7 +44,7 @@ fn a_render_texture_field_describes_one_render_texture_asset_reference() {
 #[test]
 fn saved_field_round_trips_asset_and_nil_and_saves_runtime_render_targets_as_nil() {
     let asset_id = AssetId::from_stable_name("saved-camera-target");
-    let asset_ref = TextureRef::from(AssetRef::<RenderTextureAsset>::new(asset_id));
+    let asset_ref = TextureRef::from(AssetRef::<RenderTexture>::new(asset_id));
 
     let mut table = Table::new();
     RenderTextureAssetField::encode_group(&asset_ref, "TargetTexture", &mut table);
@@ -119,15 +119,15 @@ fn resolve_camera_target_answers_frame_render_texture_or_not_ready() {
     assert_eq!(resolve_camera_target(world, runtime_tex), CameraTargetTexture::NotReady);
 
     let pending_id = AssetId::from_stable_name("pending-rt-asset");
-    let pending_ref = TextureRef::from(AssetRef::<RenderTextureAsset>::new(pending_id));
+    let pending_ref = TextureRef::from(AssetRef::<RenderTexture>::new(pending_id));
     assert_eq!(resolve_camera_target(world, pending_ref), CameraTargetTexture::NotReady);
 
     let loaded_id = AssetId::from_stable_name("loaded-rt-asset");
     let bytes = encoded_render_texture_asset(64, 48, 0);
     let _loaded = world
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(loaded_id, &bytes);
-    let loaded_ref = TextureRef::from(AssetRef::<RenderTextureAsset>::new(loaded_id));
+        .load_from_bytes::<RenderTexture>(loaded_id, &bytes);
+    let loaded_ref = TextureRef::from(AssetRef::<RenderTexture>::new(loaded_id));
     assert_eq!(resolve_camera_target(world, loaded_ref), CameraTargetTexture::NotReady);
     let resolved_bits = resolve_target(world, loaded_id).expect("loaded asset resolves");
     assert_eq!(
@@ -178,7 +178,7 @@ fn only_active_cameras_drawing_into_a_ready_render_texture_report_their_target()
     world.add_component(
         unready,
         Lens {
-            target: TextureRef::from(AssetRef::<RenderTextureAsset>::new(AssetId::from_stable_name(
+            target: TextureRef::from(AssetRef::<RenderTexture>::new(AssetId::from_stable_name(
                 "unready-lens",
             ))),
         },
@@ -209,8 +209,8 @@ fn target_set_in_update_resolves_in_the_same_frame_and_idle_frames_do_not_stamp_
     let _loaded = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(asset_id, &bytes);
-    let asset_ref = TextureRef::from(AssetRef::<RenderTextureAsset>::new(asset_id));
+        .load_from_bytes::<RenderTexture>(asset_id, &bytes);
+    let asset_ref = TextureRef::from(AssetRef::<RenderTexture>::new(asset_id));
 
     let entity = app.world.spawn();
     app.world.add_component(

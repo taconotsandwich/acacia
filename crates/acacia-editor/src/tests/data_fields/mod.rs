@@ -221,6 +221,15 @@ fn builtin_engine_schema_resolves_bare_header_with_original_full_name() {
 }
 
 #[test]
+fn builtin_engine_schema_resolves_the_render_texture_catalog_key() {
+    let schema = builtin_engine_data_schema("acacia.render.rendertexture").unwrap();
+
+    assert_eq!(schema.full_name, "acacia.render.rendertexture");
+    let keys: Vec<&str> = schema.fields.iter().map(|field| field.key.as_str()).collect();
+    assert_eq!(keys, ["width", "height", "format"]);
+}
+
+#[test]
 fn builtin_engine_schema_rejects_non_engine_qualified_header_collision() {
     assert!(builtin_engine_data_schema("Game.Scripts.AcaciaShadowFeatureAsset").is_none());
     assert!(builtin_engine_data_schema("Acacia.Editor.AcaciaShadowFeatureAsset").is_none());

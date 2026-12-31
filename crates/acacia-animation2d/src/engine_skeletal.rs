@@ -40,8 +40,8 @@ use std::sync::Arc;
 
 #[cfg(feature = "render")]
 use crate::skeleton::{
-    CustomSkinData2D, CustomSkinHandle2D, CustomSkinPin2D, IKConstraintIndex, MAX_BONES_2D, MAX_CONSTRAINTS_2D,
-    MAX_SLOTS_2D, PathConstraintIndex, PhysicsConstraintIndex, SkeletonPose2D, SlotIndex, TransformConstraintIndex,
+    IKConstraintIndex, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_SLOTS_2D, PathConstraintIndex, PhysicsConstraintIndex,
+    RuntimeSkinData2D, RuntimeSkinHandle2D, RuntimeSkinPin2D, SkeletonPose2D, SlotIndex, TransformConstraintIndex,
 };
 #[cfg(feature = "render")]
 use crate::sockets::SocketAttachment2D;
@@ -237,23 +237,23 @@ pub fn animator_2d_set_skin(animator: &mut Animator2D, skin: Handle<Skin2D>) {
 }
 
 #[cfg(feature = "render")]
-pub fn animator_2d_custom_skin(animator: &Animator2D) -> CustomSkinHandle2D {
-    animator.custom_skin()
+pub fn animator_2d_runtime_skin(animator: &Animator2D) -> RuntimeSkinHandle2D {
+    animator.runtime_skin()
 }
 
 #[cfg(feature = "render")]
-pub fn animator_2d_set_custom_skin(animator: &mut Animator2D, custom_skin: CustomSkinHandle2D) {
-    animator.set_custom_skin_handle(custom_skin);
+pub fn animator_2d_set_runtime_skin(animator: &mut Animator2D, runtime_skin: RuntimeSkinHandle2D) {
+    animator.set_runtime_skin_handle(runtime_skin);
 }
 
 #[cfg(feature = "render")]
-pub fn animator_2d_bind_custom_skin(
+pub fn animator_2d_bind_runtime_skin(
     animator: &mut Animator2D,
-    binding: Option<(CustomSkinHandle2D, Arc<CustomSkinPin2D>)>,
+    binding: Option<(RuntimeSkinHandle2D, Arc<RuntimeSkinPin2D>)>,
 ) {
     match binding {
-        Some((handle, pin)) => animator.set_custom_skin_binding(handle, Some(pin)),
-        None => animator.set_custom_skin_binding(CustomSkinHandle2D::INVALID, None),
+        Some((handle, pin)) => animator.set_runtime_skin_binding(handle, Some(pin)),
+        None => animator.set_runtime_skin_binding(RuntimeSkinHandle2D::INVALID, None),
     }
 }
 
@@ -369,7 +369,7 @@ pub fn animator_2d_bone_world_pose(
 #[cfg(feature = "render")]
 pub fn animator_2d_sample_point_attachment(
     animator: &Animator2D,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     slot: SlotIndex,
     entity_world: Option<&WorldTransform2D>,
     entity_local: Option<&Transform2D>,
@@ -379,7 +379,7 @@ pub fn animator_2d_sample_point_attachment(
     animator.compute_point_attachment_world_pose(
         &skeleton,
         skin.as_deref(),
-        custom_skin,
+        runtime_skin,
         slot,
         entity_world,
         entity_local,
@@ -389,7 +389,7 @@ pub fn animator_2d_sample_point_attachment(
 #[cfg(feature = "render")]
 pub fn animator_2d_hit_test_bounding_box(
     animator: &Animator2D,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     world_point: Vec2,
     entity_world: Option<&WorldTransform2D>,
     entity_local: Option<&Transform2D>,
@@ -399,7 +399,7 @@ pub fn animator_2d_hit_test_bounding_box(
     animator.hit_test_bounding_box_world(
         &skeleton,
         skin.as_deref(),
-        custom_skin,
+        runtime_skin,
         world_point,
         entity_world,
         entity_local,

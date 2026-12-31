@@ -53,7 +53,7 @@ public readonly struct UIImage : IEquatable<UIImage>
     public static UIImage From(RuntimeTexture? texture) => From(TextureRef.From(texture));
 
     /// <summary>The render texture <paramref name="texture"/> owns; <c>null</c> gives <see cref="Empty"/>.</summary>
-    public static UIImage From(RenderTexture? texture) => From(TextureRef.From(texture));
+    public static UIImage From(RuntimeRenderTexture? texture) => From(TextureRef.From(texture));
 
     public static implicit operator UIImage(AssetRef<TextureAsset> texture) => From(texture);
 
@@ -61,7 +61,7 @@ public readonly struct UIImage : IEquatable<UIImage>
 
     public static implicit operator UIImage(RuntimeTexture? texture) => From(texture);
 
-    public static implicit operator UIImage(RenderTexture? texture) => From(texture);
+    public static implicit operator UIImage(RuntimeRenderTexture? texture) => From(texture);
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D

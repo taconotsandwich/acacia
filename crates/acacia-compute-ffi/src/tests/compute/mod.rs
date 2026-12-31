@@ -264,7 +264,7 @@ fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
         assert_eq!(handle, 0);
         assert_eq!(byte_len, 0);
 
-        // Multisampled RenderTexture is rejected with InvalidArgument.
+        // Multisampled RuntimeRenderTexture is rejected with InvalidArgument.
         scope.with_mut(|world| {
             let h = acacia_rhi::Handle::from_bits(rt_handle).unwrap();
             let mut render_texture_registry = world.resource_mut::<RenderTextureRegistry>();

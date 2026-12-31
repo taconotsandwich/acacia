@@ -58,7 +58,7 @@ impl From<acacia_gpu::RuntimeTextureError> for RuntimeTextureError {
 /// Why a render texture call from a Rust script failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
-pub enum RenderTextureError {
+pub enum RuntimeRenderTextureError {
     /// The world lacks the named resource that render textures need.
     #[error("the world has no {0}, which render textures need")]
     MissingResource(&'static str),
@@ -78,7 +78,7 @@ pub enum RenderTextureError {
     InvalidSampleCount { sample_count: u32 },
 }
 
-impl From<acacia_gpu::RenderTextureError> for RenderTextureError {
+impl From<acacia_gpu::RenderTextureError> for RuntimeRenderTextureError {
     fn from(error: acacia_gpu::RenderTextureError) -> Self {
         match error {
             acacia_gpu::RenderTextureError::ZeroSize { width, height } => Self::ZeroSize { width, height },

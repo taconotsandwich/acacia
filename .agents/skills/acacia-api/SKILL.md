@@ -35,6 +35,14 @@ keep the two languages, and the C ABI under them, saying the same thing.
    exception: Rust `AcaciaRenderPipelineAsset` is the asset's data and keeps
    the C# name, since `AcaciaRenderPipeline` names the pipeline itself, in Rust
    and in C#, not its asset.
+
+   An object that a script creates while the game runs, and that can be used
+   where an asset of that kind can, is named `Runtime` and the asset's Rust
+   name, the same in Rust and C#: `Texture` is the asset, `RuntimeTexture` the
+   object a script makes. The plain name is never used for the live object.
+   An object with no asset of its kind takes no prefix (`ComputeBuffer`), and
+   neither does plain data that is not used in an asset's place
+   (`TileData2D`, `BoneMask`).
 6. C# keeps its overloads. Rust has none, so each C# overload that does more
    than fill in a default gets a Rust twin of its own: the C# name followed
    by the words that tell it apart. `Options.Reset<T>(fieldName)` is

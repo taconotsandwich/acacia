@@ -19,7 +19,7 @@ public class RenderingApiValidationTests
     public void RenderTexture_RejectsInvalidFormatBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, (TextureFormat)255));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTexture(16, 16, (TextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeRenderTexture(16, 16, (TextureFormat)255));
         foreach (
             var format in new[]
             {
@@ -34,7 +34,7 @@ public class RenderingApiValidationTests
         )
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, format));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTexture(16, 16, format));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeRenderTexture(16, 16, format));
         }
     }
 
@@ -158,7 +158,7 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentNullException>(() => shader.SetBuffer("buffer", null!));
         Assert.Throws<ArgumentException>(() => shader.SetTexture("", TextureRef.Empty));
         Assert.Throws<ArgumentNullException>(() => shader.SetStorageTexture("storage", null!));
-        Assert.Throws<ArgumentException>(() => shader.SetStorageTexture("", RenderTexture.WrapBorrowed(1)));
+        Assert.Throws<ArgumentException>(() => shader.SetStorageTexture("", RuntimeRenderTexture.WrapBorrowed(1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(-1, 1, 1, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(0, 0, 1, 1));
     }
@@ -196,8 +196,8 @@ public class RenderingApiValidationTests
         Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new short[3]));
         Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new List<short>()));
 
-        Assert.Throws<ArgumentNullException>(() => AsyncGpuReadback.Request((RenderTexture)null!));
-        var rt = RenderTexture.WrapBorrowed(456);
+        Assert.Throws<ArgumentNullException>(() => AsyncGpuReadback.Request((RuntimeRenderTexture)null!));
+        var rt = RuntimeRenderTexture.WrapBorrowed(456);
         rt.Dispose();
         Assert.Throws<ObjectDisposedException>(() => AsyncGpuReadback.Request(rt));
     }
@@ -247,7 +247,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void Graphics_BlitRefusesNullEmptySameTargetAndDisposedDestinationBeforeNativeCall()
     {
-        var dest = RenderTexture.WrapBorrowed(42);
+        var dest = RuntimeRenderTexture.WrapBorrowed(42);
         Assert.Throws<ArgumentNullException>(() => Graphics.Blit(RuntimeTexture.WrapBorrowed(1), null!));
         Assert.Throws<ArgumentException>(() => Graphics.Blit(TextureRef.Empty, dest));
         Assert.Throws<ArgumentException>(() => Graphics.Blit(dest, dest));

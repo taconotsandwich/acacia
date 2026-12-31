@@ -6,7 +6,7 @@ use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
-use crate::RenderTextureError;
+use crate::RuntimeRenderTextureError;
 
 /// Description of an offscreen render texture, the twin of C#
 /// `RenderTextureDescriptor`.
@@ -46,7 +46,7 @@ impl RenderTextureDescriptor {
 }
 
 /// An offscreen render target texture owned by a Rust script, the twin of C#
-/// `RenderTexture`.
+/// `RuntimeRenderTexture`.
 ///
 /// It lives in the world's `RenderTextureRegistry`, reached by name through
 /// the script context, so it works the same from the host and from a plugin
@@ -54,9 +54,9 @@ impl RenderTextureDescriptor {
 /// `GpuPlugin` destroys the entry in `PostRender`.
 ///
 /// Its size, format and sample count never change after creation. A
-/// declared-access script declares `call_write(RenderTexture)` to create
+/// declared-access script declares `call_write(RuntimeRenderTexture)` to create
 /// render textures.
-pub struct RenderTexture {
+pub struct RuntimeRenderTexture {
     handle: Handle<RenderTextureEntry>,
     width: u32,
     height: u32,
@@ -65,7 +65,7 @@ pub struct RenderTexture {
     dropped: DroppedHandles<RenderTextureEntry>,
 }
 
-impl CallAccess for RenderTexture {
+impl CallAccess for RuntimeRenderTexture {
     const READ: &'static [LayoutClaim] = &[];
     const WRITE: &'static [LayoutClaim] = &[layout_claim::<RenderTextureRegistry>(
         "RenderTextureRegistry",
@@ -73,12 +73,15 @@ impl CallAccess for RenderTexture {
     )];
 }
 
-impl RenderTexture {
+impl RuntimeRenderTexture {
     /// Create a render texture described by `descriptor`.
-    pub fn new(ctx: &mut ScriptCtx<'_>, descriptor: RenderTextureDescriptor) -> Result<Self, RenderTextureError> {
+    pub fn new(
+        ctx: &mut ScriptCtx<'_>,
+        descriptor: RenderTextureDescriptor,
+    ) -> Result<Self, RuntimeRenderTextureError> {
         let mut registry = ctx
             .resource_mut::<RenderTextureRegistry>()
-            .ok_or(RenderTextureError::MissingResource("RenderTextureRegistry"))?;
+            .ok_or(RuntimeRenderTextureError::MissingResource("RenderTextureRegistry"))?;
         let sample_count = 1;
         let handle = registry.create_checked(descriptor.width, descriptor.height, descriptor.format, sample_count)?;
         Ok(Self {
@@ -92,12 +95,12 @@ impl RenderTexture {
     }
 
     /// Create an HDR render texture using [`TextureFormat::Rgba16Float`].
-    pub fn create_hdr(ctx: &mut ScriptCtx<'_>, width: u32, height: u32) -> Result<Self, RenderTextureError> {
+    pub fn create_hdr(ctx: &mut ScriptCtx<'_>, width: u32, height: u32) -> Result<Self, RuntimeRenderTextureError> {
         Self::new(ctx, RenderTextureDescriptor::hdr(width, height))
     }
 
     /// Create an LDR render texture using [`TextureFormat::Rgba8UnormSrgb`].
-    pub fn create_ldr(ctx: &mut ScriptCtx<'_>, width: u32, height: u32) -> Result<Self, RenderTextureError> {
+    pub fn create_ldr(ctx: &mut ScriptCtx<'_>, width: u32, height: u32) -> Result<Self, RuntimeRenderTextureError> {
         Self::new(ctx, RenderTextureDescriptor::ldr(width, height))
     }
 
@@ -135,18 +138,18 @@ impl RenderTexture {
     }
 }
 
-impl From<&RenderTexture> for TextureRef {
-    fn from(texture: &RenderTexture) -> Self {
+impl From<&RuntimeRenderTexture> for TextureRef {
+    fn from(texture: &RuntimeRenderTexture) -> Self {
         texture_ref_from_parts(TextureRefParts::Render(texture.handle.value()))
     }
 }
 
-impl Drop for RenderTexture {
+impl Drop for RuntimeRenderTexture {
     fn drop(&mut self) {
         self.dropped.push(self.handle);
     }
 }
 
 #[cfg(test)]
-#[path = "tests/render_texture.rs"]
+#[path = "tests/runtime_render_texture.rs"]
 mod tests;

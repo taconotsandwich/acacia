@@ -137,10 +137,10 @@ params = [
 ]
 doc = "Set the wrap mode of a RuntimeTexture."
 
-# --- RenderTexture API ---
+# --- RuntimeRenderTexture API ---
 
 [[functions]]
-name = "acacia_render_texture_create"
+name = "acacia_runtime_render_texture_create"
 returns = "StatusCode"
 params = [
     { name = "width", type = "u32" },
@@ -148,31 +148,31 @@ params = [
     { name = "format", type = "u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Create a new RenderTexture with the given dimensions and format."
+doc = "Create a new RuntimeRenderTexture with the given dimensions and format."
 
 [[functions]]
-name = "acacia_render_texture_destroy"
+name = "acacia_runtime_render_texture_destroy"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
-doc = "Destroy a RenderTexture."
+doc = "Destroy a RuntimeRenderTexture."
 
 [[functions]]
-name = "acacia_render_texture_get_width"
+name = "acacia_runtime_render_texture_get_width"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "out", type = "*mut u32" },
 ]
-doc = "Get the width of a RenderTexture."
+doc = "Get the width of a RuntimeRenderTexture."
 
 [[functions]]
-name = "acacia_render_texture_get_height"
+name = "acacia_runtime_render_texture_get_height"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "out", type = "*mut u32" },
 ]
-doc = "Get the height of a RenderTexture."
+doc = "Get the height of a RuntimeRenderTexture."
 
 # --- Graphics static API ---
 

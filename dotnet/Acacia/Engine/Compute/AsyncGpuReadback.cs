@@ -30,7 +30,7 @@ public static class AsyncGpuReadback
     /// Request a readback from a render texture. The GPU copy runs at the end
     /// of the current frame after compute dispatches and rendering.
     /// </summary>
-    public static GpuReadbackRequest Request(RenderTexture src)
+    public static GpuReadbackRequest Request(RuntimeRenderTexture src)
     {
         ArgumentNullException.ThrowIfNull(src);
         ulong rtHandle = src.Handle;

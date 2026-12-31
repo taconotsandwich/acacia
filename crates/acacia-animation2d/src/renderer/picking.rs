@@ -17,7 +17,7 @@ use crate::renderer::batch::{
 use crate::renderer::component::SkeletonRenderer;
 use crate::skeletal_animator::Animator2D;
 use crate::skeleton::{
-    CustomSkinData2D, CustomSkinTable2D, ResolvedAttachment2D, Skeleton2D, SkeletonPose2D, Skin2D, VertexVertices2D,
+    ResolvedAttachment2D, RuntimeSkinData2D, RuntimeSkinTable2D, Skeleton2D, SkeletonPose2D, Skin2D, VertexVertices2D,
 };
 use crate::tracks::DeformState2D;
 
@@ -85,7 +85,7 @@ pub fn pick_skeleton_2d_at(
     accept_entity: impl Fn(Entity) -> bool,
 ) -> Option<(u128, Entity)> {
     let server = world.get_resource::<AssetServer>();
-    let custom_skins = world.get_resource::<CustomSkinTable2D>();
+    let runtime_skins = world.get_resource::<RuntimeSkinTable2D>();
 
     let mut entities: Vec<(Entity, WorldTransform2D)> = Vec::new();
     world.query_each::<(Entity, &Animator2D, &SkeletonRenderer, &WorldTransform2D), Active, ()>(
@@ -114,16 +114,16 @@ pub fn pick_skeleton_2d_at(
             continue;
         };
         let skin = resolve_asset_arc(animator.skin(), server.as_deref());
-        let custom_skin = custom_skins
+        let runtime_skin = runtime_skins
             .as_deref()
-            .and_then(|table| table.get(animator.custom_skin()));
+            .and_then(|table| table.get(animator.runtime_skin()));
 
         let mut fallback_pose = None;
         let pose = effective_pose(
             &animator,
             &skeleton,
             skin.as_deref(),
-            custom_skin.as_deref(),
+            runtime_skin.as_deref(),
             &mut fallback_pose,
         );
         let depth = sort_depth(world, entity, transform.position());
@@ -137,7 +137,7 @@ pub fn pick_skeleton_2d_at(
             pose,
             animator.deform_state(),
             skin.as_deref(),
-            custom_skin.as_deref(),
+            runtime_skin.as_deref(),
             &renderer,
             &mut scratch,
         ) && best.is_none_or(|(prev_key, _)| hit_key >= prev_key)
@@ -153,7 +153,7 @@ fn effective_pose<'a>(
     animator: &'a Animator2D,
     skeleton: &Skeleton2D,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     fallback_slot: &'a mut Option<SkeletonPose2D>,
 ) -> &'a SkeletonPose2D {
     *fallback_slot = None;
@@ -163,7 +163,7 @@ fn effective_pose<'a>(
     } else {
         let mut setup = SkeletonPose2D::new(skeleton);
         setup.set_flip(animator.flip_x(), animator.flip_y());
-        setup.refresh_skin_activity(skeleton, skin, custom_skin);
+        setup.refresh_skin_activity(skeleton, skin, runtime_skin);
         setup.evaluate_world_transforms(skeleton);
         *fallback_slot = Some(setup);
         fallback_slot.as_ref().expect("populated fallback pose")
@@ -180,7 +180,7 @@ fn pick_single_entity(
     pose: &SkeletonPose2D,
     deform_state: &DeformState2D,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     renderer: &SkeletonRenderer,
     scratch: &mut SkeletonBatchScratch2D,
 ) -> Option<u128> {
@@ -210,7 +210,7 @@ fn pick_single_entity(
             clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };
-        let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, custom_skin) else {
+        let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, runtime_skin) else {
             clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };
@@ -373,19 +373,19 @@ pub fn collect_skeleton_2d_guides(
     let animator = world.get_component::<Animator2D>(entity)?;
     let transform = world.get_component::<WorldTransform2D>(entity)?;
     let server = world.get_resource::<AssetServer>();
-    let custom_skins = world.get_resource::<CustomSkinTable2D>();
+    let runtime_skins = world.get_resource::<RuntimeSkinTable2D>();
     let skeleton = resolve_asset_arc(animator.skeleton(), server.as_deref())?;
     let skin = resolve_asset_arc(animator.skin(), server.as_deref());
-    let custom_skin = custom_skins
+    let runtime_skin = runtime_skins
         .as_deref()
-        .and_then(|table| table.get(animator.custom_skin()));
+        .and_then(|table| table.get(animator.runtime_skin()));
 
     let mut fallback = None;
     let pose = effective_pose(
         &animator,
         &skeleton,
         skin.as_deref(),
-        custom_skin.as_deref(),
+        runtime_skin.as_deref(),
         &mut fallback,
     );
     let entity_affine = transform.affine();
@@ -452,7 +452,7 @@ pub fn collect_skeleton_2d_guides(
             parent_mesh,
             deform_inherit,
             ..
-        }) = pose.resolve_slot_attachment(&skeleton, slot_idx, skin.as_deref(), custom_skin.as_deref())
+        }) = pose.resolve_slot_attachment(&skeleton, slot_idx, skin.as_deref(), runtime_skin.as_deref())
         else {
             continue;
         };

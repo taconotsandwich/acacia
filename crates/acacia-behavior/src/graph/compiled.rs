@@ -59,7 +59,7 @@ impl acacia_core::Resource for BehaviorGraph {}
 
 /// A compiled graph is the data asset the managed `BehaviorGraphAsset` loads.
 impl acacia_core::Asset for BehaviorGraph {
-    const TYPE_NAME: &'static str = "BehaviorGraphAsset";
+    const TYPE_NAME: &'static str = "acacia.behavior.behaviorgraph";
 }
 
 impl BehaviorGraph {

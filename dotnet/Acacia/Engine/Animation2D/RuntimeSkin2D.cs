@@ -9,7 +9,7 @@ namespace Acacia.Engine.Animation2D;
 /// and modular characters).
 /// </summary>
 /// <remarks>
-/// Binding a <see cref="CustomSkin2D"/> with <see cref="Animator2D.SetCustomSkin"/>
+/// Binding a <see cref="RuntimeSkin2D"/> with <see cref="Animator2D.SetRuntimeSkin"/>
 /// pins its underlying composite skin while any <see cref="Animator2D"/> (or
 /// captured <see cref="Animation.AnimationCheckpoint"/>) remains bound to it, so
 /// dropping the managed reference without calling <see cref="Dispose"/> never
@@ -18,13 +18,13 @@ namespace Acacia.Engine.Animation2D;
 /// <see cref="Dispose"/> explicitly releases the composite skin immediately,
 /// even if an animator is still bound to it.
 /// </remarks>
-public sealed class CustomSkin2D : IDisposable
+public sealed class RuntimeSkin2D : IDisposable
 {
     private readonly object _gate = new();
     private ulong _handle;
 
     /// <summary>Create an empty runtime composite skin targeting <paramref name="skeleton"/>.</summary>
-    public unsafe CustomSkin2D(AssetRef<Skeleton2DAsset> skeleton)
+    public unsafe RuntimeSkin2D(AssetRef<Skeleton2DAsset> skeleton)
     {
         if (skeleton.IsEmpty)
             throw new ArgumentException("Skeleton reference must not be empty.", nameof(skeleton));
@@ -32,11 +32,11 @@ public sealed class CustomSkin2D : IDisposable
         UuidConvert.ToBigEndian(skeleton.Id.Value, new Span<byte>(idBytes, 16));
         ulong handle = 0;
         Animation2DInterop.ThrowIfFailed(
-            NativeMethods.acacia_custom_skin2d_create((IntPtr)idBytes, (IntPtr)(&handle)),
-            "CustomSkin2D creation failed"
+            NativeMethods.acacia_runtime_skin2d_create((IntPtr)idBytes, (IntPtr)(&handle)),
+            "RuntimeSkin2D creation failed"
         );
         if (handle == 0)
-            throw new InvalidOperationException("CustomSkin2D creation returned an invalid handle.");
+            throw new InvalidOperationException("RuntimeSkin2D creation returned an invalid handle.");
         _handle = handle;
     }
 
@@ -63,8 +63,8 @@ public sealed class CustomSkin2D : IDisposable
         {
             ThrowIfDisposed();
             Animation2DInterop.ThrowIfFailed(
-                NativeMethods.acacia_custom_skin2d_add_skin(_handle, (IntPtr)idBytes),
-                "CustomSkin2D add skin failed"
+                NativeMethods.acacia_runtime_skin2d_add_skin(_handle, (IntPtr)idBytes),
+                "RuntimeSkin2D add skin failed"
             );
         }
     }
@@ -85,14 +85,14 @@ public sealed class CustomSkin2D : IDisposable
             fixed (byte* namePtr = nameBytes)
             {
                 Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_custom_skin2d_copy_slot_entry(
+                    NativeMethods.acacia_runtime_skin2d_copy_slot_entry(
                         _handle,
                         slot.Value,
                         (IntPtr)namePtr,
                         nameBytes.Length,
                         (IntPtr)idBytes
                     ),
-                    "CustomSkin2D copy slot entry failed"
+                    "RuntimeSkin2D copy slot entry failed"
                 );
             }
         }
@@ -111,14 +111,14 @@ public sealed class CustomSkin2D : IDisposable
             fixed (byte* namePtr = nameBytes)
             {
                 Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_custom_skin2d_remove_slot_entry(
+                    NativeMethods.acacia_runtime_skin2d_remove_slot_entry(
                         _handle,
                         slot.Value,
                         (IntPtr)namePtr,
                         nameBytes.Length,
                         (IntPtr)(&removed)
                     ),
-                    "CustomSkin2D remove slot entry failed"
+                    "RuntimeSkin2D remove slot entry failed"
                 );
             }
         }
@@ -132,8 +132,8 @@ public sealed class CustomSkin2D : IDisposable
         {
             ThrowIfDisposed();
             Animation2DInterop.ThrowIfFailed(
-                NativeMethods.acacia_custom_skin2d_clear(_handle),
-                "CustomSkin2D clear failed"
+                NativeMethods.acacia_runtime_skin2d_clear(_handle),
+                "RuntimeSkin2D clear failed"
             );
         }
     }
@@ -161,12 +161,12 @@ public sealed class CustomSkin2D : IDisposable
             _handle = 0;
         }
         if (explicitDispose)
-            NativeMethods.acacia_custom_skin2d_release(handle);
+            NativeMethods.acacia_runtime_skin2d_release(handle);
         else
-            NativeMethods.acacia_custom_skin2d_finalize(handle);
+            NativeMethods.acacia_runtime_skin2d_finalize(handle);
     }
 
-    ~CustomSkin2D()
+    ~RuntimeSkin2D()
     {
         // Safe without a bound thread-local world; retains the native entry while any Animator2D remains bound.
         try

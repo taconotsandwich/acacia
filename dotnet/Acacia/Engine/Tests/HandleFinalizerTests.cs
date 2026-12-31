@@ -14,7 +14,7 @@ public sealed class HandleFinalizerTests
     private readonly record struct CreatedHandles(
         ulong RuntimeMesh,
         ulong RuntimeTexture,
-        ulong RenderTexture,
+        ulong RuntimeRenderTexture,
         ulong ScreenCapture,
         ulong GpuReadback,
         ulong ComputeBuffer,
@@ -34,9 +34,9 @@ public sealed class HandleFinalizerTests
         "acacia_runtime_texture_create",
         "acacia_runtime_texture_get_width",
         "acacia_runtime_texture_destroy",
-        "acacia_render_texture_create",
-        "acacia_render_texture_get_width",
-        "acacia_render_texture_destroy",
+        "acacia_runtime_render_texture_create",
+        "acacia_runtime_render_texture_get_width",
+        "acacia_runtime_render_texture_destroy",
         "acacia_screen_capture_request",
         "acacia_screen_capture_poll",
         "acacia_screen_capture_release",
@@ -91,7 +91,7 @@ public sealed class HandleFinalizerTests
         {
             var mesh = new RuntimeMesh(TriangleMeshData());
             var texture = new RuntimeTexture(2, 2, TextureFormat.Rgba8Unorm);
-            var renderTexture = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
+            var renderTexture = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
             ulong captureHandle = RequestScreenCaptureHandle();
             var screenCapture = new ScreenCaptureRequest(captureHandle, ownsHandle: true);
             ulong readbackHandle = RequestScreenCaptureHandle();
@@ -128,7 +128,7 @@ public sealed class HandleFinalizerTests
             computeShader.Dispose();
             computeShader.Dispose();
 
-            // Explicit Dispose evicts non-deferred handles immediately while RenderTexture,
+            // Explicit Dispose evicts non-deferred handles immediately while RuntimeRenderTexture,
             // ComputeBuffer and ComputeShader defer release to TextureRelease / ComputeRelease,
             // so same-frame AsyncGpuReadback requests still copy and same-frame dispatches
             // still run before destruction.
@@ -170,7 +170,7 @@ public sealed class HandleFinalizerTests
         {
             using var mesh = new RuntimeMesh(TriangleMeshData());
             using var texture = new RuntimeTexture(2, 2, TextureFormat.Rgba8Unorm);
-            using var renderTexture = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
+            using var renderTexture = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
             ulong captureHandle = RequestScreenCaptureHandle();
             using var screenCapture = new ScreenCaptureRequest(captureHandle, ownsHandle: true);
             ulong readbackHandle = RequestScreenCaptureHandle();
@@ -205,7 +205,7 @@ public sealed class HandleFinalizerTests
     {
         var mesh = new RuntimeMesh(TriangleMeshData());
         var texture = new RuntimeTexture(2, 2, TextureFormat.Rgba8Unorm);
-        var renderTexture = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
+        var renderTexture = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
         ulong captureHandle = RequestScreenCaptureHandle();
         var screenCapture = new ScreenCaptureRequest(captureHandle, ownsHandle: true);
         ulong readbackHandle = RequestScreenCaptureHandle();
@@ -290,7 +290,7 @@ public sealed class HandleFinalizerTests
         uint rtWidth;
         Assert.Equal(
             StatusCode.Ok,
-            NativeMethods.acacia_render_texture_get_width(handles.RenderTexture, (nint)(&rtWidth))
+            NativeMethods.acacia_runtime_render_texture_get_width(handles.RuntimeRenderTexture, (nint)(&rtWidth))
         );
 
         byte captureStatus;
@@ -339,7 +339,10 @@ public sealed class HandleFinalizerTests
         );
 
         uint rtWidth;
-        Assert.Equal(expected, NativeMethods.acacia_render_texture_get_width(handles.RenderTexture, (nint)(&rtWidth)));
+        Assert.Equal(
+            expected,
+            NativeMethods.acacia_runtime_render_texture_get_width(handles.RuntimeRenderTexture, (nint)(&rtWidth))
+        );
 
         byte captureStatus;
         Assert.Equal(expected, NativeMethods.acacia_screen_capture_poll(handles.ScreenCapture, (nint)(&captureStatus)));

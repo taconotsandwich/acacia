@@ -13,7 +13,7 @@ use super::{
 use crate::skeleton::asset::Skeleton2D;
 use crate::skeleton::attachment::{PathAttachment2D, ResolvedAttachment2D, VertexVertices2D};
 use crate::skeleton::pose::SkeletonPose2D;
-use crate::skeleton::skin::{CustomSkinData2D, Skin2D};
+use crate::skeleton::skin::{RuntimeSkinData2D, Skin2D};
 use crate::skeleton::types::{
     PathConstraintData2D, PathPositionMode, PathRotateMode, PathSpacingMode, PhysicsConstraintData2D,
 };
@@ -149,7 +149,7 @@ pub fn solve_path_constraint_2d<'a>(
     data: &PathConstraintData2D,
     ov: PathConstraintOverride2D,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     ffd_lookup: Option<&'a FfdLookup2D<'a>>,
     scratch_vertices: &mut Vec<Vec2>,
 ) {
@@ -163,7 +163,7 @@ pub fn solve_path_constraint_2d<'a>(
         data,
         ov,
         skin,
-        custom_skin,
+        runtime_skin,
         ffd_lookup,
         scratch_vertices,
         &mut bone_lengths,
@@ -180,7 +180,7 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
     data: &PathConstraintData2D,
     ov: PathConstraintOverride2D,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     ffd_lookup: Option<&'a FfdLookup2D<'a>>,
     scratch_vertices: &mut Vec<Vec2>,
     bone_lengths_scratch: &mut Vec<f32>,
@@ -199,7 +199,7 @@ pub(super) fn solve_path_constraint_with_scratch<'a>(
     };
     let ffd = ffd_lookup.and_then(|f| f(data.target_slot, att_name));
     let Some(ResolvedAttachment2D::Path(path_att)) =
-        pose.resolve_slot_attachment(skeleton, data.target_slot, skin, custom_skin)
+        pose.resolve_slot_attachment(skeleton, data.target_slot, skin, runtime_skin)
     else {
         return;
     };

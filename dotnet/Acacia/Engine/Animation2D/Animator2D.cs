@@ -52,20 +52,20 @@ public sealed partial class Animator2D : Component2D
     }
 
     /// <summary>
-    /// Bind a runtime composite <see cref="CustomSkin2D"/> (or clear it when null).
-    /// A bound skin stays alive if its managed <see cref="CustomSkin2D"/> wrapper is
-    /// garbage-collected, whereas an explicit <see cref="CustomSkin2D.Dispose"/>
+    /// Bind a runtime composite <see cref="RuntimeSkin2D"/> (or clear it when null).
+    /// A bound skin stays alive if its managed <see cref="RuntimeSkin2D"/> wrapper is
+    /// garbage-collected, whereas an explicit <see cref="RuntimeSkin2D.Dispose"/>
     /// releases it immediately.
     /// </summary>
-    public void SetCustomSkin(CustomSkin2D? skin)
+    public void SetRuntimeSkin(RuntimeSkin2D? skin)
     {
         ulong handle = skin is null ? 0UL : skin.Handle;
-        StatusCode status = NativeMethods.acacia_animator2d_set_custom_skin(Entity, handle);
+        StatusCode status = NativeMethods.acacia_animator2d_set_runtime_skin(Entity, handle);
         GC.KeepAlive(skin);
-        Animation2DInterop.ThrowIfFailed(status, "Animator2D custom skin write failed");
+        Animation2DInterop.ThrowIfFailed(status, "Animator2D runtime skin write failed");
     }
 
-    /// <summary>Clear both the authored <see cref="Skin2DAsset"/> and any <see cref="CustomSkin2D"/>.</summary>
+    /// <summary>Clear both the authored <see cref="Skin2DAsset"/> and any <see cref="RuntimeSkin2D"/>.</summary>
     public void ClearSkin() =>
         Animation2DInterop.ThrowIfFailed(
             NativeMethods.acacia_animator2d_clear_skin(Entity),

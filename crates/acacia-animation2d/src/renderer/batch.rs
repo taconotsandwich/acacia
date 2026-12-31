@@ -19,7 +19,7 @@ use crate::renderer::component::SkeletonRenderer;
 use crate::renderer::resources::SkeletonTextureCache2D;
 use crate::skeletal_animator::Animator2D;
 use crate::skeleton::{
-    CustomSkinData2D, CustomSkinTable2D, ResolvedAttachment2D, Skeleton2D, SkeletonClipper2D, SkeletonPose2D, Skin2D,
+    ResolvedAttachment2D, RuntimeSkinData2D, RuntimeSkinTable2D, Skeleton2D, SkeletonClipper2D, SkeletonPose2D, Skin2D,
     SkinEntryKey, SlotBlendMode,
 };
 use crate::tracks::DeformState2D;
@@ -237,7 +237,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
     };
 
     let server = world.get_resource::<AssetServer>();
-    let custom_skins = world.get_resource::<CustomSkinTable2D>();
+    let runtime_skins = world.get_resource::<RuntimeSkinTable2D>();
     let atlas_cache = world.get_resource::<SpriteAtlasTextures>();
     let normal_cache = world.get_resource::<SpriteNormalMapBindings>();
     let override_cache = world.get_resource::<SkeletonTextureCache2D>();
@@ -270,7 +270,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
 
     let ctx = BatchResolveContext {
         server: server.as_deref(),
-        custom_skins: custom_skins.as_deref(),
+        runtime_skins: runtime_skins.as_deref(),
         atlas_cache: atlas_cache.as_deref(),
         normal_cache: normal_cache.as_deref(),
         override_cache: override_cache.as_deref(),
@@ -287,7 +287,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
             continue;
         };
         let skin = resolve_asset_arc(animator.skin(), ctx.server);
-        let custom_skin = ctx.custom_skins.and_then(|table| table.get(animator.custom_skin()));
+        let runtime_skin = ctx.runtime_skins.and_then(|table| table.get(animator.runtime_skin()));
 
         let fallback_pose;
         let pose = if animator.pose().bone_count() == skeleton.bones().len()
@@ -297,7 +297,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
         } else {
             let mut setup = SkeletonPose2D::new(&skeleton);
             setup.set_flip(animator.flip_x(), animator.flip_y());
-            setup.refresh_skin_activity(&skeleton, skin.as_deref(), custom_skin.as_deref());
+            setup.refresh_skin_activity(&skeleton, skin.as_deref(), runtime_skin.as_deref());
             setup.evaluate_world_transforms(&skeleton);
             fallback_pose = setup;
             &fallback_pose
@@ -314,7 +314,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
             pose,
             animator.deform_state(),
             skin.as_deref(),
-            custom_skin.as_deref(),
+            runtime_skin.as_deref(),
             &renderer,
             &ctx,
             &mut scratch,
@@ -322,14 +322,14 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
         );
     }
 
-    drop((server, custom_skins, atlas_cache, normal_cache, override_cache));
+    drop((server, runtime_skins, atlas_cache, normal_cache, override_cache));
     world.insert_resource(scratch);
     world.insert_resource(prepared);
 }
 
 struct BatchResolveContext<'a> {
     server: Option<&'a AssetServer>,
-    custom_skins: Option<&'a CustomSkinTable2D>,
+    runtime_skins: Option<&'a RuntimeSkinTable2D>,
     atlas_cache: Option<&'a SpriteAtlasTextures>,
     normal_cache: Option<&'a SpriteNormalMapBindings>,
     override_cache: Option<&'a SkeletonTextureCache2D>,
@@ -395,7 +395,7 @@ fn batch_single_entity(
     pose: &SkeletonPose2D,
     deform_state: &DeformState2D,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     renderer: &SkeletonRenderer,
     ctx: &BatchResolveContext<'_>,
     scratch: &mut SkeletonBatchScratch2D,
@@ -432,7 +432,7 @@ fn batch_single_entity(
             clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };
-        let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, custom_skin) else {
+        let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, runtime_skin) else {
             clip_state.finish_slot(slot_idx, &mut scratch.clipper);
             continue;
         };

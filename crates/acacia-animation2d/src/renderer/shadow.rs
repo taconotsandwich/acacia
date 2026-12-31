@@ -18,8 +18,8 @@ use crate::renderer::batch::resolve_mesh_deform_offsets;
 #[cfg(feature = "lighting-2d")]
 use crate::skeletal_animator::Animator2D;
 #[cfg(feature = "lighting-2d")]
-use crate::skeleton::CustomSkinTable2D;
-use crate::skeleton::{CustomSkinData2D, ResolvedAttachment2D, Skeleton2D, SkeletonClipper2D, SkeletonPose2D, Skin2D};
+use crate::skeleton::RuntimeSkinTable2D;
+use crate::skeleton::{ResolvedAttachment2D, RuntimeSkinData2D, Skeleton2D, SkeletonClipper2D, SkeletonPose2D, Skin2D};
 use crate::tracks::DeformState2D;
 
 const HULL_EPSILON: f32 = 1e-6;
@@ -146,7 +146,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
     pose: &SkeletonPose2D,
     deform_state: &DeformState2D,
     skin: Option<&Skin2D>,
-    custom_skin: Option<&CustomSkinData2D>,
+    runtime_skin: Option<&RuntimeSkinData2D>,
     out_polygon: &mut Vec<Vec2>,
 ) {
     out_polygon.clear();
@@ -165,7 +165,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
             return;
         };
         let Some(ResolvedAttachment2D::BoundingBox(bbox)) =
-            pose.resolve_slot_attachment(skeleton, slot_idx, skin, custom_skin)
+            pose.resolve_slot_attachment(skeleton, slot_idx, skin, runtime_skin)
         else {
             return;
         };
@@ -199,7 +199,7 @@ pub fn compute_skeleton_shadow_polygon_2d(
             clipper.finish_slot(slot_idx);
             continue;
         };
-        let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, custom_skin) else {
+        let Some(attachment) = pose.resolve_slot_attachment(skeleton, slot_idx, skin, runtime_skin) else {
             clipper.finish_slot(slot_idx);
             continue;
         };
@@ -300,7 +300,7 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
     let mut occluders: Vec<(Entity, Vec<Vec2>)> = Vec::new();
     {
         let server = world.get_resource::<AssetServer>();
-        let custom_skins = world.get_resource::<CustomSkinTable2D>();
+        let runtime_skins = world.get_resource::<RuntimeSkinTable2D>();
 
         world.query_each::<(Entity, &Animator2D, &SkeletonShadowCaster, Option<&SkeletonRenderer>), Active, ()>(
             |(entity, animator, caster, active_renderer)| {
@@ -311,9 +311,9 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
                     return;
                 };
                 let skin = resolve_asset_arc(animator.skin(), server.as_deref());
-                let custom_skin = custom_skins
+                let runtime_skin = runtime_skins
                     .as_deref()
-                    .and_then(|table| table.get(animator.custom_skin()));
+                    .and_then(|table| table.get(animator.runtime_skin()));
 
                 let fallback_pose;
                 let pose = if animator.pose().bone_count() == skeleton.bones().len()
@@ -323,7 +323,7 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
                 } else {
                     let mut setup = SkeletonPose2D::new(&skeleton);
                     setup.set_flip(animator.flip_x(), animator.flip_y());
-                    setup.refresh_skin_activity(&skeleton, skin.as_deref(), custom_skin.as_deref());
+                    setup.refresh_skin_activity(&skeleton, skin.as_deref(), runtime_skin.as_deref());
                     setup.evaluate_world_transforms(&skeleton);
                     fallback_pose = setup;
                     &fallback_pose
@@ -336,7 +336,7 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
                     pose,
                     animator.deform_state(),
                     skin.as_deref(),
-                    custom_skin.as_deref(),
+                    runtime_skin.as_deref(),
                     &mut polygon,
                 );
                 if polygon.len() >= 3 {

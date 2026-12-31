@@ -97,8 +97,8 @@ acacia-animation-core	Acacia.Engine	variant	TagEventType	Exit	unit	script
 acacia-animation2d	Acacia.Engine	const	BonePose2D	IDENTITY		script
 acacia-animation2d	Acacia.Engine	data_enum	SkeletonRendererError			script
 acacia-animation2d	Acacia.Engine	enum	Animator2DError			script
-acacia-animation2d	Acacia.Engine	enum	CustomSkin2DError			script
 acacia-animation2d	Acacia.Engine	enum	RagdollMode2D			script
+acacia-animation2d	Acacia.Engine	enum	RuntimeSkin2DError			script
 acacia-animation2d	Acacia.Engine	enum	SpritePlayError			script
 acacia-animation2d	Acacia.Engine	enum	SpriteReplacement			script
 acacia-animation2d	Acacia.Engine	enum	TrackMixBlend			script
@@ -191,7 +191,6 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	set_bone_local_override	self|
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_bool	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_clip	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_clock	self	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	set_custom_skin	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_empty_track	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_flip_x	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_flip_y	self	script
@@ -206,6 +205,7 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	set_owned_int	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_mix	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_position	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_physics_constraint_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_runtime_skin	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_skeleton	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_skin	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_slot_attachment	self|fallible	script
@@ -228,11 +228,6 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	with_flip_y	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	with_speed	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	with_update_mode	self	script
 acacia-animation2d	Acacia.Engine	method	BonePose2D	new	assoc	script
-acacia-animation2d	Acacia.Engine	method	CustomSkin2D	add_skin	self|fallible	script
-acacia-animation2d	Acacia.Engine	method	CustomSkin2D	clear	self|fallible	script
-acacia-animation2d	Acacia.Engine	method	CustomSkin2D	copy_slot_entry	self|fallible	script
-acacia-animation2d	Acacia.Engine	method	CustomSkin2D	new	ctx|fallible	script
-acacia-animation2d	Acacia.Engine	method	CustomSkin2D	remove_slot_entry	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	RagdollBoneEntry2D	new	assoc	script
 acacia-animation2d	Acacia.Engine	method	RagdollBoneEntry2D	with_physics_weight	self	script
 acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	blend_duration	self	script
@@ -250,6 +245,11 @@ acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_blend_duration	sel
 acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_bones	self	script
 acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_mode	self	script
 acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_recovery_root_bone	self	script
+acacia-animation2d	Acacia.Engine	method	RuntimeSkin2D	add_skin	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	RuntimeSkin2D	clear	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	RuntimeSkin2D	copy_slot_entry	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	RuntimeSkin2D	new	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	RuntimeSkin2D	remove_slot_entry	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Skeleton2D	bone_count	self	script
 acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_bone_index	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_clip	self|fallible	script
@@ -363,13 +363,13 @@ acacia-animation2d	Acacia.Engine	struct	AnimationClip2D			script
 acacia-animation2d	Acacia.Engine	struct	AnimationGraph2D			script
 acacia-animation2d	Acacia.Engine	struct	Animator2D			script
 acacia-animation2d	Acacia.Engine	struct	BonePose2D		pub_fields=trs,shear	script
-acacia-animation2d	Acacia.Engine	struct	CustomSkin2D			script
 acacia-animation2d	Acacia.Engine	struct	IKConstraintIndex		pub_fields=value	script
 acacia-animation2d	Acacia.Engine	struct	Montage2D			script
 acacia-animation2d	Acacia.Engine	struct	PathConstraintIndex		pub_fields=value	script
 acacia-animation2d	Acacia.Engine	struct	PhysicsConstraintIndex		pub_fields=value	script
 acacia-animation2d	Acacia.Engine	struct	RagdollBoneEntry2D		pub_fields=bone_name,body_entity,physics_weight	script
 acacia-animation2d	Acacia.Engine	struct	RagdollMapping2D			script
+acacia-animation2d	Acacia.Engine	struct	RuntimeSkin2D			script
 acacia-animation2d	Acacia.Engine	struct	Skeleton2D			script
 acacia-animation2d	Acacia.Engine	struct	SkeletonCollider			script
 acacia-animation2d	Acacia.Engine	struct	SkeletonRenderer			script
@@ -398,16 +398,16 @@ acacia-animation2d	Acacia.Engine	variant	Animator2DError	QueueFull	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	TrackNotActive	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	TrackOutOfBounds	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	UnresolvedAsset	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	CapacityExceeded	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	EmptyAsset	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	NoSkinStore	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	SkeletonMismatch	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	SkinNotFound	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	SlotEntryNotFound	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	UnresolvedAsset	unit	script
-acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	WorldDropped	unit	script
 acacia-animation2d	Acacia.Engine	variant	RagdollMode2D	Animated	unit	script
 acacia-animation2d	Acacia.Engine	variant	RagdollMode2D	Ragdoll	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	CapacityExceeded	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	EmptyAsset	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	NoSkinStore	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	SkeletonMismatch	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	SkinNotFound	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	SlotEntryNotFound	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	UnresolvedAsset	unit	script
+acacia-animation2d	Acacia.Engine	variant	RuntimeSkin2DError	WorldDropped	unit	script
 acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	ColorOutOfRange	unit	script
 acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	NonFiniteColor	unit	script
 acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	SlotIndexOutOfRange	data	script
@@ -7345,7 +7345,7 @@ acacia-render	Acacia.Engine	struct	RenderGraphContext			script
 acacia-render	Acacia.Engine	struct	RenderPipelineEvent			script
 acacia-render	Acacia.Engine	struct	RenderPipelineEvents			script
 acacia-render	Acacia.Engine	struct	RenderStateBlock			script
-acacia-render	Acacia.Engine	struct	RenderTextureAsset			script
+acacia-render	Acacia.Engine	struct	RenderTexture			script
 acacia-render	Acacia.Engine	struct	RenderTextureHandle			script
 acacia-render	Acacia.Engine	struct	RendererListDesc			script
 acacia-render	Acacia.Engine	struct	RenderingPaths			script
@@ -8085,7 +8085,7 @@ acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndexOutOfRange	in
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndexOutOfRange	vertex_count		script
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndicesNotTriangular	count		script
 acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::NonFiniteVertexData	channel		script
-acacia-rendering-script	Acacia.Engine	data_enum	RenderTextureError			script
+acacia-rendering-script	Acacia.Engine	data_enum	RuntimeRenderTextureError			script
 acacia-rendering-script	Acacia.Engine	data_enum	RuntimeTextureError			script
 acacia-rendering-script	Acacia.Engine	data_enum	ScreenCaptureError			script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		script
@@ -8098,16 +8098,16 @@ acacia-rendering-script	Acacia.Engine	method	GraphicsScriptExt	device_limits	tra
 acacia-rendering-script	Acacia.Engine	method	GraphicsScriptExt	quality_level	trait|fallible	script
 acacia-rendering-script	Acacia.Engine	method	GraphicsScriptExt	set_quality_level	trait|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderGraphScriptExt	import_texture	trait|fallible	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_hdr	ctx|fallible	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_ldr	ctx|fallible	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	format	self	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	height	self	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	is_hdr	self	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	new	ctx|fallible	script
-acacia-rendering-script	Acacia.Engine	method	RenderTexture	width	self	script
 acacia-rendering-script	Acacia.Engine	method	RenderTextureDescriptor	hdr	assoc	script
 acacia-rendering-script	Acacia.Engine	method	RenderTextureDescriptor	is_hdr	self	script
 acacia-rendering-script	Acacia.Engine	method	RenderTextureDescriptor	ldr	assoc	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	create_hdr	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	create_ldr	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	format	self	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	height	self	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	is_hdr	self	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	new	ctx|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RuntimeRenderTexture	width	self	script
 acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	apply	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	get_pixel	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	get_pixels	self|fallible	script
@@ -8126,19 +8126,19 @@ acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	height	self|fa
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	release	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	to_texture	self|fallible	script
 acacia-rendering-script	Acacia.Engine	method	ScreenCaptureRequest	width	self|fallible	script
-acacia-rendering-script	Acacia.Engine	struct	RenderTexture			script
 acacia-rendering-script	Acacia.Engine	struct	RenderTextureDescriptor		pub_fields=width,height,format	script
+acacia-rendering-script	Acacia.Engine	struct	RuntimeRenderTexture			script
 acacia-rendering-script	Acacia.Engine	struct	RuntimeTexture			script
 acacia-rendering-script	Acacia.Engine	struct	ScreenCapture			script
 acacia-rendering-script	Acacia.Engine	struct	ScreenCaptureRequest			script
 acacia-rendering-script	Acacia.Engine	trait	CameraRefScriptExt			script
 acacia-rendering-script	Acacia.Engine	trait	GraphicsScriptExt			script
 acacia-rendering-script	Acacia.Engine	trait	RenderGraphScriptExt			script
-acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	InvalidSampleCount	data	script
-acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	MissingResource	data	script
-acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	SideOverLimit	data	script
-acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	UnsupportedFormat	data	script
-acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	ZeroSize	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeRenderTextureError	InvalidSampleCount	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeRenderTextureError	MissingResource	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeRenderTextureError	SideOverLimit	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeRenderTextureError	UnsupportedFormat	data	script
+acacia-rendering-script	Acacia.Engine	variant	RuntimeRenderTextureError	ZeroSize	data	script
 acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	Allocation	data	script
 acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	DataLengthMismatch	data	script
 acacia-rendering-script	Acacia.Engine	variant	RuntimeTextureError	InvalidHandle	unit	script
@@ -8153,13 +8153,13 @@ acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	InvalidHandle	u
 acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	MissingResource	data	script
 acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	NotReady	unit	script
 acacia-rendering-script	Acacia.Engine	variant	ScreenCaptureError	RuntimeTexture	data	script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::InvalidSampleCount	sample_count		script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::SideOverLimit	height		script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::SideOverLimit	limit		script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::SideOverLimit	width		script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::UnsupportedFormat	format		script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::ZeroSize	height		script
-acacia-rendering-script	Acacia.Engine	variant_field	RenderTextureError::ZeroSize	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::InvalidSampleCount	sample_count		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::SideOverLimit	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::SideOverLimit	limit		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::SideOverLimit	width		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::UnsupportedFormat	format		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::ZeroSize	height		script
+acacia-rendering-script	Acacia.Engine	variant_field	RuntimeRenderTextureError::ZeroSize	width		script
 acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::Allocation	bytes		script
 acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::Allocation	height		script
 acacia-rendering-script	Acacia.Engine	variant_field	RuntimeTextureError::Allocation	width		script

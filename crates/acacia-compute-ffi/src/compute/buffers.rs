@@ -295,7 +295,7 @@ pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle:
     })
 }
 
-/// Request an async GPU-to-CPU readback from a [`RenderTexture`], queued for
+/// Request an async GPU-to-CPU readback from a [`RuntimeRenderTexture`], queued for
 /// `Phase::PostRender` after this frame's compute dispatches and rendering.
 ///
 /// Writes the readback handle to `out_handle` and the tightly packed byte
@@ -324,19 +324,19 @@ pub extern "C" fn acacia_readback_request_texture(
                     return StatusCode::InternalError;
                 };
                 let Some(rt) = rt_reg.get(rt_h) else {
-                    set_last_error("invalid RenderTexture handle");
+                    set_last_error("invalid RuntimeRenderTexture handle");
                     return StatusCode::InvalidArgument;
                 };
                 if rt.width == 0 || rt.height == 0 {
-                    set_last_error("cannot read back a zero-sized RenderTexture");
+                    set_last_error("cannot read back a zero-sized RuntimeRenderTexture");
                     return StatusCode::InvalidArgument;
                 }
                 if acacia_gpu::engine::RenderTextureState::of(rt).sample_count != 1 {
-                    set_last_error("cannot read back a multisampled RenderTexture");
+                    set_last_error("cannot read back a multisampled RuntimeRenderTexture");
                     return StatusCode::InvalidArgument;
                 }
                 if !rt.format.supports_render_texture() {
-                    set_last_error("unsupported RenderTexture format for GPU readback");
+                    set_last_error("unsupported RuntimeRenderTexture format for GPU readback");
                     return StatusCode::InvalidArgument;
                 }
                 let bpp = rt.format.bytes_per_pixel();
@@ -345,7 +345,7 @@ pub extern "C" fn acacia_readback_request_texture(
                     .and_then(|pixels| pixels.checked_mul(bpp))
                     .and_then(|total| i32::try_from(total).ok())
                 else {
-                    set_last_error("RenderTexture readback byte length exceeds i32::MAX");
+                    set_last_error("RuntimeRenderTexture readback byte length exceeds i32::MAX");
                     return StatusCode::InvalidArgument;
                 };
                 byte_length

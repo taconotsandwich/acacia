@@ -196,8 +196,8 @@ public class CameraOutputApiTests
                 "acacia_camera2d_set",
                 "acacia_camera3d_get",
                 "acacia_camera3d_set",
-                "acacia_render_texture_create",
-                "acacia_render_texture_destroy"
+                "acacia_runtime_render_texture_create",
+                "acacia_runtime_render_texture_destroy"
             )
         )
             return;
@@ -208,8 +208,8 @@ public class CameraOutputApiTests
         Camera2D camera2d = harness.AddComponent<Camera2D>(node2d);
         Camera3D camera3d = harness.AddComponent<Camera3D>(node3d);
 
-        using var colorRt = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
-        using var floatRt = new RenderTexture(4, 4, TextureFormat.R32Float);
+        using var colorRt = new RuntimeRenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
+        using var floatRt = new RuntimeRenderTexture(4, 4, TextureFormat.R32Float);
         var runtimeTex = RuntimeTexture.WrapBorrowed(1);
         AssetRef<RenderTextureAsset> rtAsset = AssetRef<RenderTextureAsset>.From(AssetId.New());
         AssetRef<TextureAsset> texAsset = AssetRef<TextureAsset>.From(AssetId.New());
@@ -237,8 +237,8 @@ public class CameraOutputApiTests
     private static void VerifyCameraTargets(
         Func<TextureRef> getTarget,
         Action<TextureRef> setTarget,
-        RenderTexture colorRt,
-        RenderTexture floatRt,
+        RuntimeRenderTexture colorRt,
+        RuntimeRenderTexture floatRt,
         RuntimeTexture runtimeTex,
         AssetRef<RenderTextureAsset> rtAsset,
         AssetRef<TextureAsset> texAsset

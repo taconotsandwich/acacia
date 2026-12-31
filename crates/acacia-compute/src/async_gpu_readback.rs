@@ -1,6 +1,6 @@
 use acacia_gpu::{BufferReadbackQueue, ComputeBufferRegistry, GpuReadbackRequest, TextureReadbackQueue};
-use acacia_rendering_script::RenderTexture;
-use acacia_rendering_script::engine::render_texture_handle;
+use acacia_rendering_script::RuntimeRenderTexture;
+use acacia_rendering_script::engine::runtime_render_texture_handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
@@ -61,7 +61,7 @@ impl AsyncGpuReadback {
     /// rendering. No GPU call runs inside this method.
     ///
     /// Both Rust `AsyncGpuReadback::request_texture` and C#
-    /// `AsyncGpuReadback.Request(RenderTexture)` queue on `TextureReadbackQueue`,
+    /// `AsyncGpuReadback.Request(RuntimeRenderTexture)` queue on `TextureReadbackQueue`,
     /// so both read the picture of the frame in which they were requested.
     ///
     /// A render texture that nothing has drawn to yet gets its GPU target
@@ -69,12 +69,12 @@ impl AsyncGpuReadback {
     /// request.
     pub fn request_texture(
         ctx: &mut ScriptCtx<'_>,
-        source: &RenderTexture,
+        source: &RuntimeRenderTexture,
     ) -> Result<GpuReadbackRequest, ComputeBufferError> {
         let mut queue = ctx
             .resource_mut::<TextureReadbackQueue>()
             .ok_or(ComputeBufferError::MissingResource("TextureReadbackQueue"))?;
-        Ok(queue.enqueue(render_texture_handle(source)))
+        Ok(queue.enqueue(runtime_render_texture_handle(source)))
     }
 }
 

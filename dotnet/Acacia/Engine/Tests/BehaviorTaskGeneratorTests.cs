@@ -354,7 +354,7 @@ public class BehaviorTaskGeneratorTests
         );
 
         Assert.Equal("assetRef", fields["Clip"].GetProperty("kind").GetString());
-        Assert.Equal("BehaviorGraphAsset", fields["Clip"].GetProperty("assetType").GetString());
+        Assert.Equal("acacia.behavior.behaviorgraph", fields["Clip"].GetProperty("assetType").GetString());
         Assert.True(fields["Clip"].GetProperty("required").GetBoolean());
         Assert.False(fields["Clip"].TryGetProperty("default", out _));
         Assert.Equal("identifier", fields["Target"].GetProperty("kind").GetString());

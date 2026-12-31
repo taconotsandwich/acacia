@@ -98,7 +98,7 @@ fn world_ui_pixel_matrix(world: &World, entry: &crate::UICanvasDrawEntry) -> Opt
     let (width, height) = match view.target_texture {
         Some(bits) => {
             let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
-            // CurrentRenderView carries a RenderTexture handle's raw bits,
+            // CurrentRenderView carries a render texture handle's raw bits,
             // as it does when the render driver resolves the same target.
             let handle = acacia_rhi::Handle::<acacia_gpu::RenderTextureEntry>::from_bits(bits)
                 .unwrap_or(acacia_rhi::Handle::PLACEHOLDER);

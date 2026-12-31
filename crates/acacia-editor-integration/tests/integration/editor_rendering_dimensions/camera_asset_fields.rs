@@ -117,7 +117,7 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
         let id = acacia_core::AssetId::from_stable_name("camera-target").to_string();
         state.set_assets(vec![
             AssetEntry::new(&id, "Camera Target", "Data", "assets/target.acaciadata")
-                .with_data_type_name("RenderTextureAsset"),
+                .with_data_type_name("acacia.render.rendertexture"),
         ]);
         let node_id = uuid::Uuid::new_v4().to_string();
         let mut node = Node::new_with_dimension(&node_id, "Camera", dimension);
@@ -133,7 +133,7 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
         let mut session = EditorSession::from_state(state);
         let row = target_row(&session);
         assert_eq!(row.editor_kind, "asset", "{camera} Target Texture");
-        assert_eq!(row.asset_type, "RenderTextureAsset");
+        assert_eq!(row.asset_type, "acacia.render.rendertexture");
         assert_eq!(row.value, "None");
         assert_eq!(row.raw_value, "");
         assert!(

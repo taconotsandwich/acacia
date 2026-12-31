@@ -3120,169 +3120,169 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Create an empty runtime composite CustomSkin2D targeting the given Skeleton2D UUID.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_create")]
+    /// <summary>Create an empty composite RuntimeSkin2D targeting the given Skeleton2D UUID.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_create_native(IntPtr skeleton_id_ptr, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_skin2d_create_native(IntPtr skeleton_id_ptr, IntPtr out_handle);
 
-    internal static StatusCode acacia_custom_skin2d_create(IntPtr skeleton_id_ptr, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_skin2d_create(IntPtr skeleton_id_ptr, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_create_native(skeleton_id_ptr, out_handle);
+            return acacia_runtime_skin2d_create_native(skeleton_id_ptr, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_create_native(skeleton_id_ptr, out_handle);
+            return acacia_runtime_skin2d_create_native(skeleton_id_ptr, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_create", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Merge all attachments, required bones, and constraints from a loaded Skin2D into a CustomSkin2D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_add_skin")]
+    /// <summary>Merge all attachments, required bones, and constraints from a loaded Skin2D into a RuntimeSkin2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_add_skin")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_add_skin_native(ulong handle, IntPtr skin_id_ptr);
+    private static partial StatusCode acacia_runtime_skin2d_add_skin_native(ulong handle, IntPtr skin_id_ptr);
 
-    internal static StatusCode acacia_custom_skin2d_add_skin(ulong handle, IntPtr skin_id_ptr)
+    internal static StatusCode acacia_runtime_skin2d_add_skin(ulong handle, IntPtr skin_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_add_skin_native(handle, skin_id_ptr);
+            return acacia_runtime_skin2d_add_skin_native(handle, skin_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_add_skin_native(handle, skin_id_ptr);
+            return acacia_runtime_skin2d_add_skin_native(handle, skin_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_add_skin", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_add_skin", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Copy one (slot, entry_name) attachment from a loaded Skin2D into a CustomSkin2D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_copy_slot_entry")]
+    /// <summary>Copy one (slot, entry_name) attachment from a loaded Skin2D into a RuntimeSkin2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_copy_slot_entry")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_copy_slot_entry_native(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr source_skin_id_ptr);
+    private static partial StatusCode acacia_runtime_skin2d_copy_slot_entry_native(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr source_skin_id_ptr);
 
-    internal static StatusCode acacia_custom_skin2d_copy_slot_entry(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr source_skin_id_ptr)
+    internal static StatusCode acacia_runtime_skin2d_copy_slot_entry(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr source_skin_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_copy_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, source_skin_id_ptr);
+            return acacia_runtime_skin2d_copy_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, source_skin_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_copy_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, source_skin_id_ptr);
+            return acacia_runtime_skin2d_copy_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, source_skin_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_copy_slot_entry", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_copy_slot_entry", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Remove one (slot, entry_name) attachment from a CustomSkin2D, writing 1 if present.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_remove_slot_entry")]
+    /// <summary>Remove one (slot, entry_name) attachment from a RuntimeSkin2D, writing 1 if present.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_remove_slot_entry")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_remove_slot_entry_native(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr out_removed);
+    private static partial StatusCode acacia_runtime_skin2d_remove_slot_entry_native(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr out_removed);
 
-    internal static StatusCode acacia_custom_skin2d_remove_slot_entry(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr out_removed)
+    internal static StatusCode acacia_runtime_skin2d_remove_slot_entry(ulong handle, ushort slot, IntPtr entry_name_ptr, int entry_name_len, IntPtr out_removed)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_remove_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, out_removed);
+            return acacia_runtime_skin2d_remove_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, out_removed);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_remove_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, out_removed);
+            return acacia_runtime_skin2d_remove_slot_entry_native(handle, slot, entry_name_ptr, entry_name_len, out_removed);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_remove_slot_entry", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_remove_slot_entry", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Clear all attachments, bones, and constraints from a CustomSkin2D.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_clear")]
+    /// <summary>Clear all attachments, bones, and constraints from a RuntimeSkin2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_clear_native(ulong handle);
+    private static partial StatusCode acacia_runtime_skin2d_clear_native(ulong handle);
 
-    internal static StatusCode acacia_custom_skin2d_clear(ulong handle)
+    internal static StatusCode acacia_runtime_skin2d_clear(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_clear_native(handle);
+            return acacia_runtime_skin2d_clear_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_clear_native(handle);
+            return acacia_runtime_skin2d_clear_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_clear", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_clear", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Explicitly dispose a CustomSkin2D handle and release its CustomSkinTable2D entry immediately.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_release")]
+    /// <summary>Explicitly dispose a RuntimeSkin2D handle and release its RuntimeSkinTable2D entry immediately.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_release_native(ulong handle);
+    private static partial StatusCode acacia_runtime_skin2d_release_native(ulong handle);
 
-    internal static StatusCode acacia_custom_skin2d_release(ulong handle)
+    internal static StatusCode acacia_runtime_skin2d_release(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_release_native(handle);
+            return acacia_runtime_skin2d_release_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_release_native(handle);
+            return acacia_runtime_skin2d_release_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_release", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_release", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Finalize a managed CustomSkin2D handle from any thread, retaining its store entry while bound to an Animator2D or checkpoint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_custom_skin2d_finalize")]
+    /// <summary>Finalize a managed RuntimeSkin2D handle from any thread, retaining its store entry while bound to an Animator2D or checkpoint.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_skin2d_finalize")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_custom_skin2d_finalize_native(ulong handle);
+    private static partial StatusCode acacia_runtime_skin2d_finalize_native(ulong handle);
 
-    internal static StatusCode acacia_custom_skin2d_finalize(ulong handle)
+    internal static StatusCode acacia_runtime_skin2d_finalize(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_custom_skin2d_finalize_native(handle);
+            return acacia_runtime_skin2d_finalize_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_custom_skin2d_finalize_native(handle);
+            return acacia_runtime_skin2d_finalize_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_custom_skin2d_finalize", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_skin2d_finalize", __ffiStart);
         }
     }
 
@@ -3336,31 +3336,31 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Bind a runtime CustomSkin2D handle on an entity's Animator2D (0 clears it).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_custom_skin")]
+    /// <summary>Bind a RuntimeSkin2D handle on an entity's Animator2D (0 clears it).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_runtime_skin")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_custom_skin_native(Entity entity, ulong handle);
+    private static partial StatusCode acacia_animator2d_set_runtime_skin_native(Entity entity, ulong handle);
 
-    internal static StatusCode acacia_animator2d_set_custom_skin(Entity entity, ulong handle)
+    internal static StatusCode acacia_animator2d_set_runtime_skin(Entity entity, ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_set_custom_skin_native(entity, handle);
+            return acacia_animator2d_set_runtime_skin_native(entity, handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_set_custom_skin_native(entity, handle);
+            return acacia_animator2d_set_runtime_skin_native(entity, handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_custom_skin", __ffiStart);
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_runtime_skin", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Clear both the authored Skin2D asset and any CustomSkin2D on an entity's Animator2D.</summary>
+    /// <summary>Clear both the authored Skin2D asset and any RuntimeSkin2D on an entity's Animator2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_clear_skin")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_animator2d_clear_skin_native(Entity entity);
@@ -26910,7 +26910,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Request an async GPU-to-CPU readback from a RenderTexture. Writes the readback handle and tightly packed byte length.</summary>
+    /// <summary>Request an async GPU-to-CPU readback from a RuntimeRenderTexture. Writes the readback handle and tightly packed byte length.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_readback_request_texture_native(ulong render_texture_handle, IntPtr out_handle, IntPtr out_byte_length);
@@ -43237,7 +43237,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Import a persistent RenderTexture handle into the scoped RenderGraph.</summary>
+    /// <summary>Import a persistent RuntimeRenderTexture handle into the scoped RenderGraph.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_import_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_graph_import_texture_native(IntPtr name_ptr, int name_len, ulong texture_handle, IntPtr out_handle);
@@ -49963,97 +49963,97 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Create a new RenderTexture with the given dimensions and format.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_create")]
+    /// <summary>Create a new RuntimeRenderTexture with the given dimensions and format.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_render_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
 
-    internal static StatusCode acacia_render_texture_create(uint width, uint height, byte format, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_render_texture_create(uint width, uint height, byte format, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_create_native(width, height, format, out_handle);
+            return acacia_runtime_render_texture_create_native(width, height, format, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_create_native(width, height, format, out_handle);
+            return acacia_runtime_render_texture_create_native(width, height, format, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_create", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Destroy a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_destroy")]
+    /// <summary>Destroy a RuntimeRenderTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_destroy_native(ulong handle);
+    private static partial StatusCode acacia_runtime_render_texture_destroy_native(ulong handle);
 
-    internal static StatusCode acacia_render_texture_destroy(ulong handle)
+    internal static StatusCode acacia_runtime_render_texture_destroy(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_destroy_native(handle);
+            return acacia_runtime_render_texture_destroy_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_destroy_native(handle);
+            return acacia_runtime_render_texture_destroy_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_destroy", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_destroy", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the width of a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_width")]
+    /// <summary>Get the width of a RuntimeRenderTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_get_width_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_render_texture_get_width_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_render_texture_get_width(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_render_texture_get_width(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_get_width_native(handle, @out);
+            return acacia_runtime_render_texture_get_width_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_get_width_native(handle, @out);
+            return acacia_runtime_render_texture_get_width_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_get_width", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_get_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the height of a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_height")]
+    /// <summary>Get the height of a RuntimeRenderTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_render_texture_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_texture_get_height_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_render_texture_get_height_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_render_texture_get_height(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_render_texture_get_height(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_texture_get_height_native(handle, @out);
+            return acacia_runtime_render_texture_get_height_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_texture_get_height_native(handle, @out);
+            return acacia_runtime_render_texture_get_height_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_get_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_render_texture_get_height", __ffiStart);
         }
     }
 

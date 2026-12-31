@@ -47,7 +47,7 @@ fn a_loaded_manifest_lists_its_tasks_and_leaves() {
     let BehaviorTaskFieldKind::AssetRef { expected } = &graph.kind else {
         panic!("Graph is an asset field");
     };
-    assert_eq!(expected.key.as_str(), "BehaviorGraphAsset");
+    assert_eq!(expected.key.as_str(), "acacia.behavior.behaviorgraph");
     assert_eq!(catalog.leaves().len(), 3);
 }
 
@@ -322,7 +322,7 @@ fn native_task_types_are_listed_beside_the_project_tasks() {
     let BehaviorTaskFieldKind::AssetRef { expected } = &field("Graph").kind else {
         panic!("Graph is an asset field");
     };
-    assert_eq!(expected.key.as_str(), "BehaviorGraphAsset");
+    assert_eq!(expected.key.as_str(), "acacia.behavior.behaviorgraph");
     assert_eq!(field("Label").kind, BehaviorTaskFieldKind::String);
     assert_eq!(field("Label").choices, Some(labels()));
     assert_eq!(field("Slot").claim, Some(slot_claim()));

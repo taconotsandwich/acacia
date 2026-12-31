@@ -5,7 +5,7 @@ use acacia_render::engine::GraphicsBlitQueue;
 use acacia_render::{Graphics, GraphicsError};
 use acacia_script_host::test_harness::ScriptHarness;
 
-use crate::{GraphicsScriptExt, RenderTexture, RuntimeTexture};
+use crate::{GraphicsScriptExt, RuntimeRenderTexture, RuntimeTexture};
 
 fn harness() -> (ScriptHarness, acacia_ecs::Entity) {
     let mut harness = ScriptHarness::new();
@@ -21,8 +21,8 @@ fn graphics_blit_queues_runtime_and_render_sources_in_call_order() {
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         let runtime = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
-        let src_rt = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
-        let dst_rt = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let src_rt = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let dst_rt = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
 
         let runtime_ref = TextureRef::from(&runtime);
         let render_ref = TextureRef::from(&src_rt);
@@ -32,9 +32,15 @@ fn graphics_blit_queues_runtime_and_render_sources_in_call_order() {
         let queued = ctx.resource_mut::<GraphicsBlitQueue>().unwrap().drain();
         assert_eq!(queued.len(), 2);
         assert_eq!(queued[0].source, runtime_ref);
-        assert_eq!(queued[0].destination, crate::engine::render_texture_handle(&dst_rt));
+        assert_eq!(
+            queued[0].destination,
+            crate::engine::runtime_render_texture_handle(&dst_rt)
+        );
         assert_eq!(queued[1].source, render_ref);
-        assert_eq!(queued[1].destination, crate::engine::render_texture_handle(&dst_rt));
+        assert_eq!(
+            queued[1].destination,
+            crate::engine::runtime_render_texture_handle(&dst_rt)
+        );
     });
 }
 
@@ -43,8 +49,8 @@ fn graphics_blit_refuses_nil_same_target_stale_handles_unloaded_assets_and_missi
     let (mut harness, node) = harness();
     harness.ctx(node, |ctx| {
         let runtime = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
-        let src_rt = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
-        let dst_rt = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let src_rt = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let dst_rt = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
 
         assert_eq!(
             Graphics::blit(ctx, TextureRef::nil(), &dst_rt),
@@ -66,7 +72,7 @@ fn graphics_blit_refuses_nil_same_target_stale_handles_unloaded_assets_and_missi
         );
 
         let dead_render_ref = TextureRef::from(&src_rt);
-        let dead_render_handle = crate::engine::render_texture_handle(&src_rt);
+        let dead_render_handle = crate::engine::runtime_render_texture_handle(&src_rt);
         ctx.resource_mut::<RenderTextureRegistry>()
             .unwrap()
             .destroy(dead_render_handle);
@@ -92,7 +98,7 @@ fn graphics_blit_refuses_nil_same_target_stale_handles_unloaded_assets_and_missi
             Err(GraphicsError::BlitAssetNotLoaded)
         );
 
-        let dst_handle = crate::engine::render_texture_handle(&dst_rt);
+        let dst_handle = crate::engine::runtime_render_texture_handle(&dst_rt);
         ctx.resource_mut::<RenderTextureRegistry>().unwrap().destroy(dst_handle);
         let fresh_runtime = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
         assert_eq!(
@@ -109,7 +115,7 @@ fn graphics_blit_refuses_nil_same_target_stale_handles_unloaded_assets_and_missi
     let entity = no_queue.spawn();
     no_queue.ctx(entity, |ctx| {
         let runtime = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
-        let dst = RenderTexture::create_ldr(ctx, 4, 4).unwrap();
+        let dst = RuntimeRenderTexture::create_ldr(ctx, 4, 4).unwrap();
         assert_eq!(
             Graphics::blit(ctx, TextureRef::from(&runtime), &dst),
             Err(GraphicsError::MissingResource("GraphicsBlitQueue"))

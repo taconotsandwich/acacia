@@ -18,10 +18,11 @@ namespace Acacia.Engine.Behavior;
 /// <see cref="ToRuntimeBytes"/> / <see cref="FromRuntimeBytes"/>.
 /// </para>
 /// </remarks>
+[AssetCatalogType("acacia.behavior.behaviorgraph")]
 public sealed class BehaviorGraphAsset : AcaciaDataAsset
 {
     /// <summary>The <c>type</c> value used by runtime behavior graph <c>.acaciadata</c> envelopes.</summary>
-    public const string AcaciaDataTypeName = "BehaviorGraphAsset";
+    public const string AcaciaDataTypeName = "acacia.behavior.behaviorgraph";
 
     /// <summary>
     /// The <c>.acaciadata</c> field that stores the base64 encoded <see cref="ToRuntimeBytes"/> payload.
@@ -80,7 +81,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     /// <summary>Serializes the descriptor to a compact, versioned binary blob.</summary>
     /// <returns>The encoded bytes.</returns>
     /// <exception cref="InvalidOperationException">The asset has no descriptor.</exception>
-    public byte[] ToRuntimeBytes()
+    internal byte[] ToRuntimeBytes()
     {
         if (_descriptor is null)
         {
@@ -107,7 +108,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     /// <exception cref="InvalidDataException">
     /// The blob's magic or version is unrecognized, or it is malformed.
     /// </exception>
-    public static BehaviorGraphAsset FromRuntimeBytes(byte[] bytes)
+    internal static BehaviorGraphAsset FromRuntimeBytes(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         var (descriptor, targetBrain, sourceSection) = BehaviorGraphBinary.Read(bytes);

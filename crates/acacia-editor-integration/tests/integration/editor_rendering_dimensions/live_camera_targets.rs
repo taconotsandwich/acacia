@@ -8,7 +8,7 @@ use acacia_editor_runtime::{
 use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_node::{NodeComponentRegistry, NodeData, file::SerializedReferenceTable};
-use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::render_texture_asset::RenderTexture;
 use uuid::Uuid;
 
 fn live_node(node_id: Uuid, scripts: Table) -> NodeData {
@@ -52,7 +52,7 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
         .unwrap()
         .world()
         .resource::<AssetServer>()
-        .load_from_bytes::<RenderTextureAsset>(asset, &bytes);
+        .load_from_bytes::<RenderTexture>(asset, &bytes);
     assert!(loaded.get().is_some());
 
     for camera in ["Camera2D", "Camera3D"] {
