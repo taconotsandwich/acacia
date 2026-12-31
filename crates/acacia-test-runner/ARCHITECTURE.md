@@ -136,7 +136,8 @@ Package: none. Zone: tooling.
   `managed_editor_project`, `player_project`, `managed_player_project`, `managed_web_project`,
   `audio_project`, `video_project`) that build and run real fixture projects; `managed_project` also
   joins the real server of a plan, and it and `native_project` start a server and its clients from a
-  test, in two runs at once. `examples/video_packaged.rs` prepares packaged video images.
+  test, in two runs at once; `native_project` also in one project folder. `examples/video_packaged.rs`
+  prepares packaged video images.
 - Steps: `fast.test-framework-runner`, `fast.test-framework-runner-docs`; the project steps
   `editor.project-tests-*`, `coreclr.project-tests-*`, `player.project-tests-*`,
   `web.project-tests-*` and `video.packaged-contract`, most by exact test name.

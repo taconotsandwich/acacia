@@ -146,6 +146,34 @@ fn a_native_test_starts_a_server_and_its_clients_as_processes_of_their_own() {
     }
 }
 
+/// Two runs of the case at once in one project folder, as two `acacia test`
+/// runs of one checkout: each starts the games it built from a folder of its
+/// own, and its server binds a port of its own. Both folders go with the runs.
+#[cfg(feature = "acacia-networking")]
+#[test]
+#[ignore = "builds a native server, client and project worker and runs the games of two runs beside the test"]
+fn two_runs_with_servers_in_one_project_folder_each_start_the_games_they_built() {
+    let directory =
+        project_support::QualificationDirectory::new("ACACIA_NATIVE_DUEL_SHARED_TEST_PROJECT", "native-duel");
+    let project = directory.project.as_path();
+    write_duel_project(project);
+    let reports = std::thread::scope(|scope| {
+        let runs = [(); 2].map(|()| {
+            scope.spawn(|| {
+                let run = project_support::runner().run(&TestRunRequest::new(project), |_| {});
+                run.expect("run the case beside another run of it in the same folder")
+            })
+        });
+        runs.map(|run| run.join().expect("the run did not panic"))
+    });
+    for report in &reports {
+        assert_spawned_a_server_and_its_clients(&report.results);
+    }
+    let left: Vec<_> = fs::read_dir(project.join("builds/runs")).unwrap().collect();
+    assert!(left.is_empty(), "the folder of a run outlived it: {left:?}");
+    assert!(project.join("builds/runs.lock").is_file());
+}
+
 /// The only case passed, its server welcomed three clients, the second of them
 /// twice by name, and each game left what it printed in a folder of its own.
 #[cfg(feature = "acacia-networking")]
