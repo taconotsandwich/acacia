@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use acacia_editor::session::EditorSession;
 use acacia_fs::watch::{
     EventWatcher, WatchBatch,
-    notify::{self, EventKind, RecursiveMode},
+    notify::{self, RecursiveMode},
 };
 use acacia_project::ignore::ACACIA_IGNORE_FILE;
 
@@ -181,9 +181,6 @@ impl ProjectFilesWatcher {
                             if event.event.need_rescan() {
                                 dirty.mark_all();
                                 dirty.resync = true;
-                            }
-                            if matches!(event.event.kind, EventKind::Access(_)) {
-                                continue;
                             }
                             paths.extend(event.event.paths);
                         }

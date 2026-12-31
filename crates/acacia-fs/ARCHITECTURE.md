@@ -58,6 +58,8 @@ identity cache the file ids it consults to the same channel. `drain`
 folds them into `PendingEvents` and releases an event once nothing under
 its paths, or under a structural change above them, has been seen for the
 quiet period. Paths joined by a rename or a shared file id count as one.
+An access changes nothing, so the observer keeps it from the debouncer:
+the owner is not woken for the files its own last pass read.
 
 The debouncer raises the `Signal` with each batch it sends. The `Settler`
 thread then folds the channel in, sets the settled events aside for the
