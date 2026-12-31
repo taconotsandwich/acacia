@@ -16,6 +16,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-model-import = { path = "../acacia-model-import", default-features = false, optional = true }
+acacia-node = { path = "../acacia-node", default-features = false }
 image = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true

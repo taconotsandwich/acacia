@@ -49,6 +49,7 @@ fn published_node(project: &Path, bytes: &[u8]) -> (String, Sha256Digest) {
                 type_name: "acacia.node.nodeasset".to_owned(),
                 object_sha256: object.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

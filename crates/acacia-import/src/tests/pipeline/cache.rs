@@ -142,6 +142,7 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
                 },
                 output_path: output_path.to_string_lossy().into_owned(),
                 dependencies: output.dependencies.clone(),
+                references: output.references.clone(),
             });
         }
         Ok(Some(crate::action_cache::CachedImport {

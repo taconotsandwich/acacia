@@ -91,6 +91,7 @@ fn publish(project: &Path, assets: &[Imported]) -> Vec<AssetId> {
                     type_name: (*type_name).to_owned(),
                     object_sha256: object,
                     dependencies,
+                    references: Vec::new(),
                 }],
             })
             .unwrap();

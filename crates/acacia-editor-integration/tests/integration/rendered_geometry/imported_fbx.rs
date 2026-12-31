@@ -393,6 +393,7 @@ type_name = "acacia.node.nodeasset"
             type_name: output.type_name.clone(),
             object_sha256: prepared.object_sha256().clone(),
             dependencies: output.dependencies.clone(),
+            references: Vec::new(),
         })
         .collect();
     // Register every subasset the importer emitted, as the import pipeline

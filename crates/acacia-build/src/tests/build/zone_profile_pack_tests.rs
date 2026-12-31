@@ -34,6 +34,7 @@ fn publish_typed_asset(
             subasset: None,
             type_name,
             dependencies: &[],
+            references: &[],
         },
         Path::new(path)
             .file_name()

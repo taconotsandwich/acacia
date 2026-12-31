@@ -63,6 +63,7 @@ fn write_imported_node(
                     type_name: "acacia.asset.model".to_owned(),
                     object_sha256: object_sha256.clone(),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: node_id,
@@ -70,6 +71,7 @@ fn write_imported_node(
                     type_name: type_name.to_owned(),
                     object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         })

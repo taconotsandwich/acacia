@@ -312,6 +312,7 @@ peering = [0, -1, -1, -1, -1, -1, -1, -1]
                 type_name: "acacia.tilemap.tileset3d".to_owned(),
                 object_sha256: object,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

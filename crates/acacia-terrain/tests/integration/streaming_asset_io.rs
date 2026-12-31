@@ -399,6 +399,7 @@ fn publish_tile_to_store(
                 type_name: "acacia.terrain.tiledata".to_string(),
                 object_sha256: digest,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("upsert manifest");

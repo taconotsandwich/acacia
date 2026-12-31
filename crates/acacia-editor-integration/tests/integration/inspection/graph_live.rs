@@ -481,6 +481,7 @@ fn publish_skeleton(root: &Path, path: &str, bytes: Vec<u8>) -> AssetId {
                 type_name: Skeleton3D::TYPE_NAME.to_owned(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

@@ -21,6 +21,18 @@ pub struct ManifestOutput {
     pub object_sha256: Sha256Digest,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependencies: Vec<AssetId>,
+    /// Assets the output names without depending on them: no import order,
+    /// no content pin and no load. Two outputs may reference each other, and
+    /// an id may name no asset.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<AssetId>,
+}
+
+impl ManifestOutput {
+    /// Whether the output depends on or references `asset_id`.
+    fn names(&self, asset_id: AssetId) -> bool {
+        self.dependencies.contains(&asset_id) || self.references.contains(&asset_id)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,6 +308,7 @@ impl ImportManifest {
                 type_name: compiled.type_name.clone(),
                 object_sha256: object_sha256.clone(),
                 dependencies: dependencies.clone(),
+                references: raw.references.clone(),
             }),
             CompiledOutputState::Failed {
                 last_good: Some(last_good),
@@ -306,6 +319,7 @@ impl ImportManifest {
                 type_name: compiled.type_name.clone(),
                 object_sha256: last_good.object_sha256.clone(),
                 dependencies: last_good.dependencies.clone(),
+                references: raw.references.clone(),
             }),
             CompiledOutputState::BuildOnly { .. } | CompiledOutputState::Failed { last_good: None, .. } => None,
         }
@@ -358,7 +372,7 @@ impl ImportManifest {
         for record in self.records.values() {
             let mut matched_output = false;
             for output in &record.outputs {
-                if output.dependencies.contains(&asset_id) {
+                if output.names(asset_id) {
                     dependents.push(output.asset_id);
                     matched_output = true;
                 }
@@ -382,10 +396,7 @@ impl ImportManifest {
             .records
             .values()
             .filter(|record| {
-                record
-                    .outputs
-                    .iter()
-                    .any(|output| output.dependencies.contains(&asset_id))
+                record.outputs.iter().any(|output| output.names(asset_id))
                     || record
                         .action
                         .asset_dependencies()
@@ -551,6 +562,7 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
         }
         validate_canonical_value("manifest output type_name", &output.type_name)?;
         normalize_dependencies(&mut output.dependencies);
+        normalize_dependencies(&mut output.references);
     }
     record.outputs.sort_by(|left, right| {
         left.asset_id

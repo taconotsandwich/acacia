@@ -236,6 +236,7 @@ impl PendingImportExecution {
                     type_name: output.type_name,
                     object_sha256,
                     dependencies: output.dependencies,
+                    references: output.references,
                 }
             })
             .collect::<Vec<_>>();

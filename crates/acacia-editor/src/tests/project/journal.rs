@@ -230,6 +230,7 @@ fn rename_and_delete_of_referenced_asset_warn_in_console() {
                 type_name: "acacia.loader.text".to_owned(),
                 object_sha256: parent_object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         };
         write.manifest_mut(&target).upsert(record).unwrap();

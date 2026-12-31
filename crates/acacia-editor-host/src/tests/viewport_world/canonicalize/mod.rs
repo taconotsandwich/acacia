@@ -156,6 +156,7 @@ fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, by
                     type_name: "acacia.asset.model".to_string(),
                     object_sha256: object_sha256.clone(),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: id,
@@ -163,6 +164,7 @@ fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, by
                     type_name: "acacia.node.nodeasset".to_string(),
                     object_sha256: object_sha256.clone(),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         })

@@ -39,6 +39,7 @@ fn output(asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
         type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(asset_id.to_string().as_bytes()),
         dependencies,
+        references: Vec::new(),
     }
 }
 
@@ -63,6 +64,7 @@ fn current_schema_round_trips_complete_action_record() {
         type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(b"sprite/idle"),
         dependencies: vec![asset_id],
+        references: Vec::new(),
     });
 
     let mut manifest = ImportManifest::new(target);
@@ -245,6 +247,7 @@ fn manifest_requires_canonical_subasset_fragment_and_derived_asset_id_pairs() {
         type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(b"valid subasset"),
         dependencies: Vec::new(),
+        references: Vec::new(),
     });
     ImportManifest::new(target.clone()).upsert(valid).unwrap();
 
@@ -265,6 +268,7 @@ fn manifest_requires_canonical_subasset_fragment_and_derived_asset_id_pairs() {
         type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(b"noncanonical subasset"),
         dependencies: Vec::new(),
+        references: Vec::new(),
     });
     assert!(ImportManifest::new(target).upsert(noncanonical).is_err());
 }
@@ -300,6 +304,32 @@ fn reverse_dependency_queries_include_action_only_references() {
     assert!(manifest.dependencies_of(terrain).is_empty());
     assert_eq!(manifest.dependents_of(streamed_tile), vec![terrain]);
     assert_eq!(manifest.dependent_sources_of(streamed_tile), vec![source_key]);
+}
+
+/// A data asset names a texture in a field: a reference, not a dependency.
+/// The editor's reverse queries find the data asset, before and after the
+/// manifest is written and read back.
+#[test]
+fn reverse_dependency_queries_find_a_data_asset_by_the_texture_it_references() {
+    let target = ImportTarget::default();
+    let texture = AssetId::new();
+    let quest = AssetId::new();
+    let source_key = AssetKey::project("quest.acaciadata").unwrap();
+    let mut quest_record = record("quest.acaciadata", quest, target.clone(), Vec::new());
+    quest_record.outputs[0] = toml::from_str(&format!(
+        "asset_id = \"{quest}\"\ntype_name = \"QuestData\"\nobject_sha256 = \"{}\"\nreferences = [\"{texture}\"]\n",
+        hash_bytes(b"quest").as_str()
+    ))
+    .expect("a manifest output records the assets it references");
+    let mut manifest = ImportManifest::new(target);
+    manifest.upsert(quest_record).unwrap();
+    let reparsed = ImportManifest::from_toml(&manifest.to_toml().unwrap()).unwrap();
+
+    for manifest in [&manifest, &reparsed] {
+        assert!(manifest.dependencies_of(quest).is_empty());
+        assert_eq!(manifest.dependents_of(texture), vec![quest]);
+        assert_eq!(manifest.dependent_sources_of(texture), vec![source_key.clone()]);
+    }
 }
 
 #[test]
@@ -653,6 +683,7 @@ fn published_outputs_follow_the_publishing_rule() {
             type_name: "acacia.shader.shader".to_owned(),
             object_sha256: ready_compiled_sha,
             dependencies: vec![dep_id],
+            references: Vec::new(),
         })
     );
     assert_eq!(manifest.published_output(build_only_id), None);
@@ -665,6 +696,7 @@ fn published_outputs_follow_the_publishing_rule() {
             type_name: "acacia.render.material_instance".to_owned(),
             object_sha256: last_good_sha,
             dependencies: vec![ready_id],
+            references: Vec::new(),
         })
     );
     assert_eq!(manifest.published_output(AssetId::new()), None);
@@ -856,6 +888,7 @@ fn removing_or_replacing_a_source_prunes_orphaned_compiled_outputs() {
         type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(b"subasset"),
         dependencies: Vec::new(),
+        references: Vec::new(),
     });
 
     let mut manifest = ImportManifest::new(target.clone());
@@ -900,6 +933,7 @@ fn removing_or_replacing_a_source_prunes_orphaned_compiled_outputs() {
         type_name: "TestAsset".to_owned(),
         object_sha256: hash_bytes(b"subasset"),
         dependencies: Vec::new(),
+        references: Vec::new(),
     });
     manifest.upsert(moved_with_sub).unwrap();
     manifest

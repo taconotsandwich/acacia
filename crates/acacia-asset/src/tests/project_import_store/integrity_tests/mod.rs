@@ -138,6 +138,7 @@ fn commit_rejects_missing_object_reference() {
                 type_name: "TestAsset".to_owned(),
                 object_sha256: hash_bytes(b"missing"),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("manifest accepts object reference");

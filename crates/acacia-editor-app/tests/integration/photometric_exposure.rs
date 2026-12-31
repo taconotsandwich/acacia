@@ -105,6 +105,7 @@ fn write_manifest_output(project_root: &Path, source_path: &str, asset_id: Asset
                 type_name: type_name.to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

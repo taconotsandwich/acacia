@@ -57,6 +57,7 @@ fn publish_mesh_output(project: &Path, bytes: &[u8]) -> (AssetId, acacia_asset::
                 type_name: Mesh::TYPE_NAME.into(),
                 object_sha256: digest.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

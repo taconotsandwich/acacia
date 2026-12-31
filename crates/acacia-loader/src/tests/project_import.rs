@@ -44,6 +44,7 @@ fn publish(project: &Path, target: &ImportTarget, bytes: &[u8]) -> (AssetId, Pro
                 type_name: "GameData".into(),
                 object_sha256: digest,
                 dependencies: vec![],
+                references: Vec::new(),
             }],
         })
         .unwrap();
@@ -303,6 +304,7 @@ fn mounted_imports_serve_published_outputs_and_omit_build_only_and_uncompiled_fa
                     type_name: type_name.to_owned(),
                     object_sha256: digest.clone(),
                     dependencies: vec![],
+                    references: Vec::new(),
                 }],
             })
             .unwrap();

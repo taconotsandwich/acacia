@@ -79,6 +79,7 @@ fn add_output(
                 type_name: "TestAsset".to_owned(),
                 object_sha256: digest.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("manifest record");

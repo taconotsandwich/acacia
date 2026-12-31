@@ -47,6 +47,7 @@ mod role_content {
         importer: &'static str,
         payload: Vec<u8>,
         dependencies: Vec<AssetId>,
+        references: Vec<AssetId>,
     }
 
     impl FixtureAsset {
@@ -58,11 +59,20 @@ mod role_content {
                 importer,
                 payload: path.as_bytes().to_vec(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }
         }
 
         fn depending_on(mut self, dependency: AssetId) -> Self {
             self.dependencies.push(dependency);
+            self
+        }
+
+        /// Records `references` on the published output, as an import does
+        /// for the asset ids a data asset's fields hold.
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn referencing(mut self, references: &[AssetId]) -> Self {
+            self.references.extend_from_slice(references);
             self
         }
 
@@ -143,6 +153,7 @@ path = "Keyboard/Space"
                     subasset,
                     type_name: asset.type_name,
                     dependencies: &asset.dependencies,
+                    references: &asset.references,
                 },
                 &format!("{}.bin", asset.id),
                 &asset.payload,
@@ -415,6 +426,38 @@ path = "Keyboard/Space"
         );
     }
 
+    /// No build packs an editor-only asset. A server's node drops its edge to
+    /// one of a type the server does not load, as it drops any edge to that
+    /// type; the client loads the type, so its build still refuses the edge.
+    #[test]
+    fn a_server_node_drops_its_edge_to_an_editor_only_asset_of_a_type_outside_the_role() {
+        let mut map = input_map_asset();
+        map.path = "Editor/controls.acaciadata";
+        let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
+            .with_payload(importer_output(&authored_camera_node(2.5)))
+            .depending_on(map.id);
+        let (map_id, node_id) = (map.id, node.id);
+        let assets = vec![map, node];
+
+        let server_dir = tempfile::tempdir().unwrap();
+        let (server_ctx, server_result) = build_project(server_dir.path(), RuntimeRole::Server, ALL_PACKAGES, &assets);
+        server_result.expect("a server drops a node's edge to an editor-only input map");
+        let server_catalog = catalog_of(&server_ctx);
+        assert!(server_catalog.resolve_id(map_id).is_none());
+        assert!(server_catalog.resolve_id(node_id).unwrap().dependencies.is_empty());
+
+        let client_dir = tempfile::tempdir().unwrap();
+        let (_, client_result) = build_project(client_dir.path(), RuntimeRole::Client, ALL_PACKAGES, &assets);
+        match content_group_error(client_result) {
+            crate::error::ContentGroupBuildError::UnpackedDependency {
+                asset_id, dependency, ..
+            } => {
+                assert_eq!((asset_id, dependency), (node_id, map_id));
+            }
+            other => panic!("expected UnpackedDependency, got: {other:?}"),
+        }
+    }
+
     #[test]
     fn a_server_running_only_tilemap_strips_the_camera_and_keeps_the_transform() {
         let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
@@ -511,7 +554,8 @@ path = "Keyboard/Space"
     /// that reference each other. The quest names a mesh in a field, in a
     /// struct, in a list and as a dictionary value, beside an unset reference,
     /// an id the project does not have, the path of the spare mesh and the
-    /// input map; the journal names one more mesh.
+    /// input map; the journal names one more mesh. Each data asset's record
+    /// lists the ids its fields hold, as the `.acaciadata` import writes it.
     #[cfg(feature = "acacia-tilemap3d")]
     fn quest_and_journal() -> Vec<FixtureAsset> {
         let mesh = |path| FixtureAsset::new(path, MESH_TYPE, "gltf");
@@ -527,22 +571,29 @@ path = "Keyboard/Space"
         let map = input_map_asset();
         let quest = FixtureAsset::new("quest.acaciadata", "QuestData", "acaciadata");
         let journal = FixtureAsset::new("journal.acaciadata", "JournalData", "acaciadata");
+        let gone = AssetId::new();
         let quest_fields = format!(
             "title = \"Find the lamp\"\nicon = \"{}\"\nnone = \"{}\"\nunset = \"\"\ngone = \"{}\"\n\
              spare = \"assets/meshes/spare.glb\"\ncontrols = \"{}\"\njournal = \"{}\"\nstages = [\"{}\"]\n\
              \n[reward]\nitem = \"{}\"\n\n[portraits]\nhero = \"{}\"\n",
             lamp.id,
             AssetId::NIL,
-            AssetId::new(),
+            gone,
             map.id,
             journal.id,
             chest.id,
             door.id,
             bell.id,
         );
+        let quest_references = [lamp.id, gone, map.id, journal.id, chest.id, door.id, bell.id];
         let journal_fields = format!("quest = \"{}\"\nprop = \"{}\"\n", quest.id, key.id);
-        let quest = quest.with_payload(data_asset_payload("QuestData", &quest_fields));
-        let journal = journal.with_payload(data_asset_payload("JournalData", &journal_fields));
+        let journal_references = [quest.id, key.id];
+        let quest = quest
+            .with_payload(data_asset_payload("QuestData", &quest_fields))
+            .referencing(&quest_references);
+        let journal = journal
+            .with_payload(data_asset_payload("JournalData", &journal_fields))
+            .referencing(&journal_references);
         vec![lamp, chest, door, bell, key, spare, map, quest, journal]
     }
 

@@ -507,6 +507,7 @@ fn project_assets_report_import_lifecycle_state() {
                 type_name: "acacia.loader.text".to_string(),
                 object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         },
         &[("player.asset", b"node_asset-v1")],

@@ -278,4 +278,15 @@ impl ImportOutputIndex {
             .map(|output| output.dependencies)
             .unwrap_or_default()
     }
+
+    /// Assets that the published import output of `asset_id` names without
+    /// depending on them, as its import recorded them. An id the manifest
+    /// does not publish names nothing.
+    pub(super) fn references(&self, asset_id: AssetId) -> Vec<AssetId> {
+        self.store
+            .manifest(&self.target)
+            .and_then(|manifest| manifest.published_output(asset_id))
+            .map(|output| output.references)
+            .unwrap_or_default()
+    }
 }

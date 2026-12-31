@@ -60,6 +60,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 type_name: type_name.to_string(),
                 object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             })
             .collect(),
         },

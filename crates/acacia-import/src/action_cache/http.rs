@@ -491,6 +491,7 @@ fn materialize_result(
                 type_name: output.type_name.clone(),
                 output_path: output_path.to_string_lossy().into_owned(),
                 dependencies: output.dependencies.clone(),
+                references: output.references.clone(),
             });
         }
         Ok(ImportResult { outputs })

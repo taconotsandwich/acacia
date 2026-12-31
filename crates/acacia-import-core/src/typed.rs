@@ -28,7 +28,11 @@ pub fn write_typed_acaciadata(
 }
 
 /// Validates that `value` contains only finite numbers, encodes it as `AVAL`
-/// bytes and writes it for `asset_id` through [`write_output`].
+/// bytes and writes it for `asset_id` through [`write_output`]. The output
+/// references every asset id the value names, at any depth, other than
+/// `asset_id` and `dependencies`: what the `AssetRef` fields of a data asset
+/// hold. The value has no schema, so every string that reads as an asset id
+/// counts, whether or not an asset has it.
 pub fn write_typed_acaciadata_output(
     ctx: &ImportExecuteRequest,
     asset_id: acacia_core::AssetId,
@@ -40,7 +44,14 @@ pub fn write_typed_acaciadata_output(
     require_finite_numbers(&value, "", ctx.source_path())?;
     let bytes = acacia_binary::binary_value::encode(&value)
         .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
-    write_output(ctx, asset_id, subasset, type_name, &bytes, dependencies)
+    let mut references = Vec::new();
+    acacia_node::collect_value_asset_ids(&value, &mut references);
+    references.retain(|id| *id != asset_id && !dependencies.contains(id));
+    references.sort_by_key(acacia_core::AssetId::value);
+    references.dedup();
+    let mut output = write_output(ctx, asset_id, subasset, type_name, &bytes, dependencies)?;
+    output.references = references;
+    Ok(output)
 }
 
 /// TOML spells `nan` and `inf`, which no runtime reader accepts; reject them
@@ -94,6 +105,7 @@ pub fn write_output(
         type_name: type_name.into(),
         output_path,
         dependencies,
+        references: Vec::new(),
     })
 }
 

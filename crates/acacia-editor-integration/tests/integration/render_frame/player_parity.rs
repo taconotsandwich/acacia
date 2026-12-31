@@ -377,6 +377,7 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
                     type_name: asset.type_name.to_string(),
                     object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 }],
             })
             .expect("record import");

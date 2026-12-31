@@ -84,6 +84,7 @@ fn publish_skeleton(project: &Path, skeleton: &Skeleton3D) -> AssetId {
                 type_name: Skeleton3D::TYPE_NAME.into(),
                 object_sha256: digest,
                 dependencies: vec![],
+                references: Vec::new(),
             }],
         })
         .expect("upsert manifest");

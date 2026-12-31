@@ -65,6 +65,7 @@ fn publish_primary(project: &Path, source: &str, type_name: &str, bytes: &[u8]) 
                 type_name: type_name.to_owned(),
                 object_sha256: object,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

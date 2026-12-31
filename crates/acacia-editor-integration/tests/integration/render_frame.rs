@@ -369,6 +369,7 @@ importer_id = "ui-document"
                 type_name: "acacia.node.nodeasset".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("record UI import");

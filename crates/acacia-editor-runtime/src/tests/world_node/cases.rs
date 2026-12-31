@@ -66,6 +66,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
                     type_name: "acacia.asset.model".to_string(),
                     object_sha256: primary_object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: subasset_id,
@@ -73,6 +74,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
                     type_name: "acacia.node.nodeasset".to_string(),
                     object_sha256: subasset_object_sha256,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         })

@@ -23,6 +23,7 @@ fn large_atomic_descriptor_above_one_mib_is_accepted() {
             type_name: "TiledAtomicOutput".to_string(),
             object_sha256: hash_bytes(fragment.as_bytes()),
             dependencies: Vec::new(),
+            references: Vec::new(),
         });
     }
     let mut canonical_manifest = ImportManifest::new(record.action.target().clone());

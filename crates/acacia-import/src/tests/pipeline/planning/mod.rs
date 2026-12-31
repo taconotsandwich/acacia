@@ -77,6 +77,7 @@ fn current_prerequisite_sources_resolves_published_claim_owner_by_asset_id_only(
                 type_name: "acacia.loader.text".to_owned(),
                 object_sha256: hash_bytes(b"owner-out"),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .expect("record published owner claim");

@@ -62,6 +62,7 @@ fn published_document(project: &Path, path: &str, bytes: &[u8]) -> (AssetId, Sha
                 type_name: type_name.to_owned(),
                 object_sha256: object.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

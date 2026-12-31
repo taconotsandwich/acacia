@@ -509,6 +509,7 @@ fn write_output(
         type_name: type_name.to_string(),
         output_path,
         dependencies,
+        references: Vec::new(),
     })
 }
 

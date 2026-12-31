@@ -144,6 +144,7 @@ fn publish_skeleton_outputs(
                     type_name: Skeleton3D::TYPE_NAME.into(),
                     object_sha256: digest.clone(),
                     dependencies: vec![],
+                    references: Vec::new(),
                 }],
             })
             .unwrap();

@@ -47,6 +47,7 @@ fn fixture_record(object: &[u8]) -> ImportRecord {
             type_name: "CacheFixture".to_string(),
             object_sha256: hash_bytes(object),
             dependencies: Vec::new(),
+            references: Vec::new(),
         }],
     }
 }

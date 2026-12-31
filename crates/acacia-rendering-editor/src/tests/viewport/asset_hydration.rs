@@ -23,6 +23,7 @@ pub fn record_import_output(project_root: &Path, id: AssetId, bytes: &[u8], type
         type_name: type_name.to_string(),
         object_sha256,
         dependencies: Vec::new(),
+        references: Vec::new(),
     }];
     acacia_editor_test_support::import_registry::register_outputs(
         write.registry_mut(),

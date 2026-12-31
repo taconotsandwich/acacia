@@ -60,6 +60,7 @@ fn served_text(project: &Path) -> (AssetId, Sha256Digest) {
                 type_name: "acacia.asset.text".to_string(),
                 object_sha256: object.clone(),
                 dependencies: Vec::new(),
+                references: Vec::new(),
             }],
         })
         .unwrap();

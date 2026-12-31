@@ -60,12 +60,19 @@ Package: `acacia-core`. Zone: tooling.
    importer id registers at most one hook.
 6. `AtexTextureEncoder` premultiplies alpha except for channel-packed
    material masks (`preserve_channels`).
+7. `write_typed_acaciadata_output` records every asset id its value names
+   as a reference of the output (`acacia_node::collect_value_asset_ids`),
+   less the output's own id and its dependencies, sorted and unique. A
+   reference orders no import, pins no content and may name no asset, so
+   two data assets may name each other. The list is kept whole, never
+   filtered by the registry, so a record stays a function of its action
+   for the shared action cache; each reader resolves the ids it needs.
 
 ## Dependencies
 
 - `acacia-asset` and `acacia-binary` (authoring), `acacia-core`,
-  `acacia-loader`, `acacia-import-support` (default features off);
-  `acacia-model-import` and `image` with `model-textures`.
+  `acacia-loader`, `acacia-import-support` and `acacia-node` (default
+  features off); `acacia-model-import` and `image` with `model-textures`.
 - Dependents: `acacia-import`, `acacia-gltf`, `acacia-fbx`, `acacia-obj`
   and the package importer crates (`acacia-rendering-import`,
   `acacia-audio-import`, `acacia-ui-import` and the other `-import`
@@ -80,9 +87,10 @@ Package: `acacia-core`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/` covers typed baking, path confinement, the copy importer,
-  the enum rule, request hooks and the ATEX encoder's channel packing,
-  with `acacia-import-test-support` building requests.
+- `src/tests/` covers typed baking and its references, path
+  confinement, the copy importer, the enum rule, request hooks and the
+  ATEX encoder's channel packing, with `acacia-import-test-support`
+  building requests.
 - `src/tests/contracts.rs` covers extension replacement, source identity,
   typed importer lookup, unresolved fields and model adapter validation.
 - Steps: `breadth.acacia-import-core`.

@@ -286,6 +286,7 @@ mod tests {
                     type_name: "Node".to_string(),
                     object_sha256: digest.clone(),
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: id_b,
@@ -293,6 +294,7 @@ mod tests {
                     type_name: "Node".to_string(),
                     object_sha256: digest,
                     dependencies: Vec::new(),
+                    references: Vec::new(),
                 },
             ],
         };
