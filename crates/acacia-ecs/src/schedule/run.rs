@@ -42,14 +42,14 @@ impl Schedule {
 
     /// End a frame whose update phases ran and whose render phases will not:
     /// run the frame-end systems that a frame which renders runs at
-    /// `PostRender`. A driver that runs the two halves of a frame separately
-    /// calls this in place of the render half when it does not render.
+    /// `PostRender`, in `PostRender`'s order, set ordering included. A driver
+    /// that runs the two halves of a frame separately calls this in place of
+    /// the render half when it does not render.
     pub fn end_unrendered_frame(&self, world: &mut World) {
-        run_with_panic_cleanup(world, |world| {
-            for entry in &self.frame_end {
-                (entry.system)(world);
-            }
-        });
+        let Some(post_render) = self.phases.get(&Phase::PostRender) else {
+            return;
+        };
+        run_with_panic_cleanup(world, |world| post_render.run_frame_end(world));
     }
 
     fn run_frame_inner(&mut self, world: &mut World, execution: FrameExecution) {

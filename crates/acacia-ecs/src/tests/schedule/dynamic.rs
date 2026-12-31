@@ -151,6 +151,69 @@ fn frame_end_system_to_set_honors_post_render_order_and_runs_on_unrendered_frame
     assert_eq!(world.resource::<Log>().entries, ["signals", "after"]);
 }
 
+fn log_readback(world: &mut World) {
+    world.resource_mut::<Log>().entries.push("readback".to_owned());
+}
+
+fn log_release(world: &mut World) {
+    world.resource_mut::<Log>().entries.push("release".to_owned());
+}
+
+#[test]
+fn unrendered_frame_end_runs_frame_end_sets_in_configured_order() {
+    let mut schedule = Schedule::new();
+    schedule.add_frame_end_system_to_set("release", log_release);
+    schedule.add_frame_end_system_to_set("readback", log_readback);
+    schedule.configure_set_order(Phase::PostRender, "readback", "release");
+
+    let mut world = World::new();
+    world.insert_resource(Log { entries: Vec::new() });
+
+    // Before the schedule first runs.
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["readback", "release"]);
+
+    // After an update-only frame.
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_frame(&mut world, FrameExecution::UpdateOnly);
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["readback", "release"]);
+
+    // A frame that renders runs them in the same order.
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["readback", "release"]);
+}
+
+#[test]
+fn unrendered_frame_end_keeps_an_order_set_through_a_post_render_set() {
+    fn log_draw(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("draw".to_owned());
+    }
+
+    let mut schedule = Schedule::new();
+    schedule.add_frame_end_system_to_set("release", log_release);
+    schedule.add_exclusive_system_to_set(Phase::PostRender, "draw", log_draw);
+    schedule.add_frame_end_system_to_set("readback", log_readback);
+    schedule.configure_set_order(Phase::PostRender, "readback", "draw");
+    schedule.configure_set_order(Phase::PostRender, "draw", "release");
+
+    let mut world = World::new();
+    world.insert_resource(Log { entries: Vec::new() });
+
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["readback", "release"]);
+
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_frame(&mut world, FrameExecution::UpdateOnly);
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["readback", "release"]);
+
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["readback", "draw", "release"]);
+}
+
 #[test]
 fn upsert_frame_end_system_replaces_in_place_and_removes_with_post_render_node() {
     fn log_before(world: &mut World) {

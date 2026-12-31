@@ -1,4 +1,3 @@
-use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_gpu::FinalizeOutcome;
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
@@ -15,19 +14,6 @@ use acacia_shader::engine::shader_compute_package;
 use acacia_shader::{Shader, ShaderVariantCache};
 
 use acacia_scripting_core::assets::loaded_asset;
-
-fn take_compute_gpu_resources(world: &mut World, include_pipeline_cache: bool) -> RemovedGpuResources<'_> {
-    RemovedGpuResources::take(
-        world,
-        GpuResourcesMask::new()
-            .with_gpu(true)
-            .with_shader_modules(true)
-            .with_bind_groups(include_pipeline_cache)
-            .with_buffers(include_pipeline_cache)
-            .with_textures(include_pipeline_cache)
-            .with_pipelines(include_pipeline_cache),
-    )
-}
 
 /// Instantiate a mutable compute-shader binding state from a loaded baked shader asset.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -65,7 +51,8 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
                 return StatusCode::InternalError;
             }
 
-            let mut gpu_resources = take_compute_gpu_resources(world, false);
+            let mut gpu_resources =
+                RemovedGpuResources::take(world, GpuResourcesMask::new().with_gpu(true).with_shader_modules(true));
             let world = &mut *gpu_resources.world;
             let Some(gpu) = gpu_resources.gpu.as_ref() else {
                 set_last_error("GPU device missing");
@@ -94,39 +81,6 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
             }
         }
     })
-}
-
-fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(), String> {
-    if world.get_resource::<ComputeShaderRegistry>().is_none() {
-        return Err("compute shader registry missing".to_string());
-    }
-
-    let shader_handle: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-    let mut gpu_resources = take_compute_gpu_resources(world, true);
-    let world = &mut *gpu_resources.world;
-    let destroyed = {
-        let mut registry = world
-            .get_resource_mut::<ComputeShaderRegistry>()
-            .ok_or_else(|| "compute shader registry missing".to_string())?;
-        if let Some(shader_modules) = gpu_resources.shader_modules.as_mut() {
-            registry.destroy_with_gpu_resources(
-                shader_handle,
-                shader_modules,
-                gpu_resources.bind_groups.as_mut(),
-                gpu_resources.buffers.as_mut(),
-                gpu_resources.textures.as_mut(),
-                gpu_resources.pipelines.as_mut(),
-            )
-        } else {
-            registry.destroy(shader_handle)
-        }
-    };
-
-    if destroyed {
-        Ok(())
-    } else {
-        Err("invalid compute shader handle".to_string())
-    }
 }
 
 /// Find a kernel index by entry point name.
@@ -254,17 +208,25 @@ pub extern "C" fn acacia_compute_shader_dispatch_indirect(
     })
 }
 
-/// Destroy a compute shader. When called on a thread with no bound world (such
-/// as the CLR finalizer thread), queues the handle on its owning registry's
-/// `DroppedHandles` for destruction on the next `ComputeRelease`.
+/// Destroy a compute shader at the next `ComputeRelease`, keeping it alive for
+/// any dispatch queued earlier in the same frame. When called on a thread with
+/// no bound world (such as the CLR finalizer thread), queues the handle on its
+/// owning registry's `DroppedHandles`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match with_world_mut(|world| match destroy_compute_shader_in_world(world, handle) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => {
-                set_last_error(&err);
+        match with_world(|world| {
+            let Some(registry) = world.get_resource::<ComputeShaderRegistry>() else {
+                set_last_error("compute shader registry missing");
+                return StatusCode::InvalidArgument;
+            };
+            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            if registry.get(h).is_some() {
+                registry.dropped_handles().push(h);
+                StatusCode::Ok
+            } else {
+                set_last_error("invalid compute shader handle");
                 StatusCode::InvalidArgument
             }
         }) {

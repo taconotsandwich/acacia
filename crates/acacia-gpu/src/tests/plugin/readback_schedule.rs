@@ -244,6 +244,41 @@ fn post_render_schedule_orders_readbacks_before_release() {
 
 #[cfg(feature = "compute")]
 #[test]
+fn update_only_frames_read_back_before_release_whatever_the_registration_order() {
+    let fixture = Fixture::with_resources();
+    fixture.raw.state().map_bytes = vec![0x5A; 1024];
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    // A host may register a ComputeRelease drain before GpuComputePlugin
+    // registers BufferReadback.
+    app.schedule
+        .add_frame_end_system_to_set("ComputeRelease", drain_dropped_compute_objects_system);
+    app.add_plugin(GpuComputePlugin);
+
+    let buf = app
+        .world
+        .resource_mut::<ComputeBufferRegistry>()
+        .create(4, 1, ComputeBufferType::Raw)
+        .unwrap();
+    let buf_req = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buf);
+    app.world
+        .resource::<ComputeBufferRegistry>()
+        .dropped_handles()
+        .push(buf);
+
+    app.run_frame(FrameExecution::UpdateOnly);
+    app.end_unrendered_frame();
+
+    wait_for_script_request(&buf_req);
+    assert!(
+        buf_req.done(),
+        "an update-only frame must run BufferReadback before ComputeRelease drops the buffer"
+    );
+    assert!(app.world.resource::<ComputeBufferRegistry>().get(buf).is_none());
+}
+
+#[cfg(feature = "compute")]
+#[test]
 fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
     let fixture = Fixture::with_memory();
     let mut app = App::new();

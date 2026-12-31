@@ -57,7 +57,7 @@ Package: `acacia-core`. Zone: runtime.
   when `into_inner` hands out the plain reference.
 - `Res`, `ResMut`: a system's resources. `ResMut`, `resource_scope` and `World::resource_mut` mark a
   resource changed as `MutRef` does a row, on its first write. `is_changed`: since the last run.
-- `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems (plain, set-labeled via
+- `Schedule`: one `PhaseExecutor` per `Phase`. Frame-end systems are `PostRender` nodes (plain, set-labeled via
   `add_frame_end_system_to_set`, or keyed in-place via `upsert_frame_end_system`). Systems run on any worker or,
   through `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the whole world. A
   declared system skips while a `run_if` condition (`or`-joined) is false, then sees changes since its last run.
@@ -72,15 +72,15 @@ Package: `acacia-core`. Zone: runtime.
 `run_frame` initializes phases on first use. When the frame updates, it swaps
 event buffers, runs `EarlyUpdate`, ticks delayed destroys, then `FixedUpdate`
 zero or more times from the accumulated delta, `Update` and `LateUpdate`;
-when it renders, `PreRender`, `Render` and `PostRender`. An unrendered frame
-ends with `end_unrendered_frame`. Within a phase, conflicting accesses become
-edges in registration order and whole-world barriers split declared systems
-into segments. With `parallel`, outside `wasm32`, a non-serial phase runs
-each segment on `ReadyExecutor` (`src/schedule/executor/parallel.rs`): on the
-schedule thread when its nodes cannot overlap or last ran for less than
-`SYSTEM_HAND_OFF` each on average, else on the pool. Timings and samples
-drain in node order, commands flush before each barrier. Otherwise systems
-run in order on the calling thread.
+when it renders, `PreRender`, `Render` and `PostRender`. An unrendered frame ends with
+`end_unrendered_frame`, which runs only `PostRender`'s frame-end nodes, in its order.
+Within a phase, conflicting accesses become edges in registration order and whole-world
+barriers split declared systems into segments. With `parallel`, outside `wasm32`, a
+non-serial phase runs each segment on `ReadyExecutor` (`src/schedule/executor/parallel.rs`):
+on the schedule thread when its nodes cannot overlap or last ran for less than
+`SYSTEM_HAND_OFF` each on average, else on the pool. Timings and samples drain in node
+order, commands flush before each barrier. Otherwise systems run in order on the
+calling thread.
 
 ## Invariants and decisions
 

@@ -80,6 +80,26 @@ impl PhaseExecutor {
         self.upsert_node(key, node)
     }
 
+    /// Add an exclusive system to a named set that also runs when a frame
+    /// ends without running this phase.
+    pub(crate) fn add_frame_end_system_to_set(&mut self, set_label: &str, system: fn(&mut World)) {
+        let node = self.frame_end_node(None, set_label, system);
+        self.nodes.push(node);
+        self.graph = None;
+    }
+
+    /// Upsert a keyed exclusive system in a named set that also runs when a
+    /// frame ends without running this phase.
+    pub(crate) fn upsert_frame_end_system(
+        &mut self,
+        key: ScheduleNodeKey,
+        set_label: &str,
+        system: fn(&mut World),
+    ) -> bool {
+        let node = self.frame_end_node(Some(key), set_label, system);
+        self.upsert_node(key, node)
+    }
+
     pub fn remove_node(&mut self, key: ScheduleNodeKey) -> bool {
         let Some(index) = self.nodes.iter().position(|node| node.key == Some(key)) else {
             return false;
@@ -177,7 +197,25 @@ impl PhaseExecutor {
             access_mode,
             access: Access::new(),
             runner: Mutex::new(runner),
+            frame_end: false,
         }
+    }
+
+    fn frame_end_node(
+        &mut self,
+        key: Option<ScheduleNodeKey>,
+        set_label: &str,
+        system: fn(&mut World),
+    ) -> ExecutionNode {
+        let mut node = self.make_node(
+            key,
+            set_label,
+            ExecutionPlacement::ScheduleThread,
+            AccessMode::WorldExclusive,
+            world_runner(system),
+        );
+        node.frame_end = true;
+        node
     }
 
     fn upsert_node(&mut self, key: ScheduleNodeKey, mut node: ExecutionNode) -> bool {
