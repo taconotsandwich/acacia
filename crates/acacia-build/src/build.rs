@@ -408,19 +408,18 @@ fn build_project_outcome(
         return empty_err(err);
     }
 
-    let ctx = match BuildContext::new(project_dir, profile, target, role, options.host.as_deref()) {
+    let mut ctx = match BuildContext::new(project_dir, profile, target, role, options.host.as_deref()) {
         Ok(ctx) => ctx,
         Err(err) => return empty_err(err),
     };
+    if let Err(err) = accept_request(&mut ctx, &options) {
+        return empty_err(err);
+    }
     let _lock = match lock_build(ctx.paths.cache_dir(), None, options.cancellation.as_deref()) {
         Ok(lock) => lock,
         Err(err) => return empty_err(err),
     };
-    build_context_outcome(ctx, options)
-}
-
-fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<BuildPaths, BuildError> {
-    build_context_outcome(ctx, options).paths
+    build_context_outcome(ctx, &options)
 }
 
 /// What waiting for the build lock of a product is called in its errors.
@@ -449,49 +448,36 @@ fn lock_build(
     )?)
 }
 
-fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildExecution {
-    let fail = |err: BuildError| BuildExecution {
-        paths: Err(err),
-        stages: Vec::new(),
-        bundle_size: None,
-        warnings: Vec::new(),
-    };
+/// Apply `options` to `ctx` and refuse a request that cannot be built. It
+/// writes nothing, so a refused build leaves the project as it was.
+fn accept_request(ctx: &mut BuildContext, options: &BuildOptions) -> Result<(), BuildError> {
     ctx.import_worker = options.import_worker.clone();
     ctx.codesign_identity = options.overrides.codesign_identity.clone();
-    let managed_mode = match profile_options::apply(&mut ctx, &options) {
-        Ok(mode) => mode,
-        Err(err) => return fail(err),
-    };
+    let managed_mode = profile_options::apply(ctx, options)?;
     for (key, features) in &options.native_plugin_features {
         let Some(plugin) = ctx.manifest.native_plugins.get_mut(key) else {
-            return fail(crate::error::HostBuildError::UndeclaredNativePluginFeature { key: key.clone() }.into());
+            return Err(crate::error::HostBuildError::UndeclaredNativePluginFeature { key: key.clone() }.into());
         };
         let NativePluginSource::Crate { features: selected, .. } = &mut plugin.source else {
-            return fail(crate::error::HostBuildError::LibraryPluginHasNoFeatures { key: key.clone() }.into());
+            return Err(crate::error::HostBuildError::LibraryPluginHasNoFeatures { key: key.clone() }.into());
         };
         *selected = features.clone();
     }
-    if let Err(err) = validate_host_build_config(&ctx, managed_mode.is_some()) {
-        return fail(err);
-    }
-    if let Err(err) = window_config::validate_window_build_config(
+    validate_host_build_config(ctx, managed_mode.is_some())?;
+    window_config::validate_window_build_config(
         ctx.target,
         !ctx.host_kind().is_no_std() && ctx.runtime_includes("acacia-window"),
         &ctx.manifest.build.features,
-    ) {
-        return fail(err);
-    }
+    )?;
     if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() || ctx.host_kind().is_no_std() {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
-        if let Err(err) = validate_release_build_config(
-            &ctx,
-            &release_profile::runtime_build_config(&ctx),
+        validate_release_build_config(
+            ctx,
+            &release_profile::runtime_build_config(ctx),
             ctx.uses_audio_worklet(),
             ctx.host_kind(),
             host_profile_name,
-        ) {
-            return fail(err);
-        }
+        )?;
     }
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,
@@ -499,17 +485,11 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
     // `[scripting].runtime` value is deliberately NOT validated here — it keeps
     // its existing behavior of being ignored where inapplicable.
     if let Some(mode) = managed_mode {
-        if let Err(err) = validate_managed_mode_override(ctx.target, ctx.profile, mode) {
-            return fail(err.into());
-        }
+        validate_managed_mode_override(ctx.target, ctx.profile, mode)?;
         ctx.managed_mode_override = Some(mode);
     }
-    if let Err(err) = validate_platform_build_package(ctx.target, &ctx.engine_packages) {
-        return fail(err);
-    }
-    if let Err(err) = validate_engine_package_target_support(ctx.target, &ctx.runtime_packages) {
-        return fail(err);
-    }
+    validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
+    validate_engine_package_target_support(ctx.target, &ctx.runtime_packages)?;
 
     eprintln!(
         "building {} for {} ({})",
@@ -531,10 +511,13 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
     // before any expensive step: a package-off build with a `.csproj` is a hard
     // error (the managed code would be silently dropped), and an enabled host with
     // no sources gets a one-time strippable hint. The other two combos are inert.
-    if let Err(err) = validate_scripting_package_for_build(&ctx) {
-        return fail(err);
-    }
+    validate_scripting_package_for_build(ctx)?;
+    Ok(())
+}
 
+/// Build the request that [`accept_request`] prepared, while the caller holds
+/// the product's build lock.
+fn build_context_outcome(mut ctx: BuildContext, options: &BuildOptions) -> BuildExecution {
     let mut progress = BuildProgress::stderr(options.size_report.is_some(), ctx.process_cancellation.clone());
     let mut bundle_size = None;
     let mut warnings = Vec::new();

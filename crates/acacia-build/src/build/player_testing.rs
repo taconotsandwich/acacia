@@ -54,10 +54,11 @@ pub fn build_packaged_project_tests(
     }
     context.use_test_host(TestBuildHost::Player);
     context.process_deadline = Some(deadline);
+    super::accept_request(&mut context, &options)?;
     let _lock = super::lock_build(context.paths.cache_dir(), Some(deadline), Some(&**canceled))?;
     let product = context.product_name().to_owned();
     check()?;
-    let paths = super::build_context(context, options)?;
+    let paths = super::build_context_outcome(context, &options).paths?;
     check()?;
     let bundle = paths.bundle_dir();
     if target == TargetPlatform::Web {
