@@ -59,6 +59,42 @@ pub(crate) fn unsettable_enum_picker(field: &FieldDescriptor) -> Option<(Vec<Str
     Some((labels, option_values))
 }
 
+/// The picker value that sets an unset group of settings; the empty value
+/// clears it, as it clears an unset enum.
+pub(crate) const GROUP_SET: &str = "Set";
+
+/// Whether `field` is a group of settings its component may leave unset: a
+/// table that declares no default.
+pub(crate) fn is_unsettable_table(field: &FieldDescriptor) -> bool {
+    field.default_value.is_none() && matches!(field.ty, FieldType::Table { .. })
+}
+
+/// Whether an empty value takes `field` out of its component's table.
+pub(crate) fn is_unsettable(field: &FieldDescriptor) -> bool {
+    is_unsettable_enum(field) || is_unsettable_table(field)
+}
+
+/// The labels and option values of the row that says whether a group of
+/// settings is set.
+pub(crate) fn unsettable_table_picker() -> (Vec<String>, Vec<String>) {
+    (
+        vec!["Not set".to_string(), GROUP_SET.to_string()],
+        vec![String::new(), GROUP_SET.to_string()],
+    )
+}
+
+/// What the row of a field that may be unset shows in place of a value:
+/// `"Not set"` for an unset enum or group, and [`GROUP_SET`] for a group
+/// that is set, whose settings have rows of their own. `None` for every
+/// field that shows its value.
+pub(crate) fn unsettable_display(field: &FieldDescriptor, stored: Option<&acacia_binary::Value>) -> Option<String> {
+    match stored {
+        None if is_unsettable(field) => Some("Not set".to_string()),
+        Some(_) if is_unsettable_table(field) => Some(GROUP_SET.to_string()),
+        _ => None,
+    }
+}
+
 pub(crate) fn reference_type_option_values(ty: &FieldType) -> Vec<String> {
     match ty {
         FieldType::Reference { contract } => std::iter::once("0".to_string())

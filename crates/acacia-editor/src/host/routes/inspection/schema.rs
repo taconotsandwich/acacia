@@ -4,7 +4,9 @@ use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
 
 use crate::{
     host::values::object,
-    state::{EditorPanelSnapshot, FieldHints, Node, field_label, is_unsettable_enum, map_foldouts, ordered},
+    state::{
+        EditorPanelSnapshot, FieldHints, Node, field_label, is_unsettable, is_unsettable_enum, map_foldouts, ordered,
+    },
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
@@ -214,10 +216,11 @@ fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
 pub(super) fn property_schema_value(
     field: &FieldDescriptor,
     foldout: Option<&[String]>,
-    allow_unset_enum: bool,
+    allow_unset: bool,
 ) -> EditorHostValue {
     let hints = FieldHints::of(field);
-    let unsettable_enum = allow_unset_enum && is_unsettable_enum(field);
+    let unsettable = allow_unset && is_unsettable(field);
+    let unsettable_enum = allow_unset && is_unsettable_enum(field);
     let group = foldout
         .filter(|path| !path.is_empty())
         .map(|path| path.join("/").into())
@@ -244,7 +247,7 @@ pub(super) fn property_schema_value(
         ("isReadOnly", (!field_is_writable_via_inspector(&field.ty)).into()),
         (
             "isNullable",
-            (matches!(&field.ty, FieldType::Reference { .. }) || unsettable_enum).into(),
+            (matches!(&field.ty, FieldType::Reference { .. }) || unsettable).into(),
         ),
         ("group", group),
         ("tooltip", tooltip),

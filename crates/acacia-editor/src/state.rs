@@ -176,7 +176,8 @@ pub use field_kinds::{
     inspector_attribute_keys, resolve_layer_names,
 };
 pub(crate) use field_kinds::{
-    is_unsettable_enum, reference_picker_display, reference_type_option_values, unsettable_enum_picker,
+    is_unsettable, is_unsettable_enum, is_unsettable_table, reference_picker_display, reference_type_option_values,
+    unsettable_display, unsettable_enum_picker, unsettable_table_picker,
 };
 pub use field_path::ComponentArrayOp;
 #[cfg(test)]

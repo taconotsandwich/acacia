@@ -3,7 +3,7 @@ use acacia_node::NodeFile;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::field_hints::clamp_to_range;
-use super::field_kinds::is_unsettable_enum;
+use super::field_kinds::is_unsettable;
 use super::field_values::{invalid_component_input, parse_component_field_value};
 use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, read_override_delta, remove_override_field,
@@ -85,7 +85,7 @@ impl EditorState {
         let is_unsettable = self
             .find_component_descriptor(component)
             .and_then(|descriptor| descriptor.fields.iter().find(|candidate| candidate.name == field))
-            .is_some_and(is_unsettable_enum);
+            .is_some_and(is_unsettable);
         if value.trim().is_empty() && is_unsettable {
             let baseline = meta
                 .source_baseline_components

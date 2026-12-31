@@ -317,8 +317,8 @@ fn a_group_inside_a_table_folds_under_the_tables_foldout() {
         .into_iter()
         .map(|row| row.hints.foldout.join("/"))
         .collect::<Vec<_>>();
-    assert_eq!(foldouts, ["", "Bounds", "Bounds/Upper", "Bounds/Upper", ""]);
-    let open = ["HP", "[Bounds]", "LOW", "[Upper]", "HIGH", "CAP", "ARMOR"];
+    assert_eq!(foldouts, ["", "Bounds", "Bounds", "Bounds/Upper", "Bounds/Upper", ""]);
+    let open = ["HP", "[Bounds]", "LIMITS", "LOW", "[Upper]", "HIGH", "CAP", "ARMOR"];
     assert_eq!(shown(&state, "Health"), open);
     let header = |state: &EditorState, label: &str| {
         section_rows(state, "Health")
@@ -331,7 +331,10 @@ fn a_group_inside_a_table_folds_under_the_tables_foldout() {
     state.toggle_section_fold(&upper.field_key);
     assert!(header(&state, "Upper").collapsed);
     assert!(!header(&state, "Bounds").collapsed);
-    assert_eq!(shown(&state, "Health"), ["HP", "[Bounds]", "LOW", "[Upper]", "ARMOR"]);
+    assert_eq!(
+        shown(&state, "Health"),
+        ["HP", "[Bounds]", "LIMITS", "LOW", "[Upper]", "ARMOR"]
+    );
     state.toggle_section_fold(&bounds.field_key);
     assert_eq!(shown(&state, "Health"), ["HP", "[Bounds]", "ARMOR"]);
     state.toggle_section_fold(&upper.field_key);
@@ -401,6 +404,7 @@ fn a_number_row_carries_its_raw_value() {
             row("weights", "1", ""),
             row("weights[0]", "0.000", "0.0002"),
             row("title", "Hi", ""),
+            row("limits", "Set", ""),
             row("limits.low", "0.001", "0.0006"),
         ]
     );
