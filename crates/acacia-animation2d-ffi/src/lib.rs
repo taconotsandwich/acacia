@@ -1,7 +1,7 @@
 //! FFI exports for 2D animation components (`SpriteAnimator`, `Animator2D`,
 //! `SkeletonRenderer`, `SkeletonShadowCaster`, `SocketAttachment2D`,
 //! `TransformAnimationTarget2D`, `SkeletonCollider`, `RagdollMapping2D`),
-//! `Skeleton2D`/`AnimationClip2D` asset queries, and `CustomSkin2D`.
+//! `Skeleton2D`/`AnimationClip2D` asset queries, and `RuntimeSkin2D`.
 
 pub(crate) const SPRITE_ANIMATOR_OVERLAY: &str = "acacia.animation2d.sprite_animator";
 pub(crate) const MISSING_SPRITE_ANIMATOR: &str = "entity has no SpriteAnimator";
@@ -36,11 +36,11 @@ pub use assets2d::{
     acacia_skeleton2d_asset_get_transform_constraint_index, acacia_skeleton2d_asset_slot_count,
 };
 
-mod custom_skin2d;
-pub use custom_skin2d::{
-    acacia_custom_skin2d_add_skin, acacia_custom_skin2d_clear, acacia_custom_skin2d_copy_slot_entry,
-    acacia_custom_skin2d_create, acacia_custom_skin2d_finalize, acacia_custom_skin2d_release,
-    acacia_custom_skin2d_remove_slot_entry,
+mod runtime_skin2d;
+pub use runtime_skin2d::{
+    acacia_runtime_skin2d_add_skin, acacia_runtime_skin2d_clear, acacia_runtime_skin2d_copy_slot_entry,
+    acacia_runtime_skin2d_create, acacia_runtime_skin2d_finalize, acacia_runtime_skin2d_release,
+    acacia_runtime_skin2d_remove_slot_entry,
 };
 
 mod animator2d;
@@ -49,8 +49,8 @@ pub use animator2d::{
     acacia_animator2d_get_clock, acacia_animator2d_get_flip_x, acacia_animator2d_get_flip_y,
     acacia_animator2d_get_speed, acacia_animator2d_get_update_mode, acacia_animator2d_is_tag_active,
     acacia_animator2d_ragdoll_state, acacia_animator2d_ragdoll_transition, acacia_animator2d_set_auto_play,
-    acacia_animator2d_set_clip, acacia_animator2d_set_clock, acacia_animator2d_set_custom_skin,
-    acacia_animator2d_set_flip_x, acacia_animator2d_set_flip_y, acacia_animator2d_set_skeleton,
+    acacia_animator2d_set_clip, acacia_animator2d_set_clock, acacia_animator2d_set_flip_x,
+    acacia_animator2d_set_flip_y, acacia_animator2d_set_runtime_skin, acacia_animator2d_set_skeleton,
     acacia_animator2d_set_skin, acacia_animator2d_set_speed, acacia_animator2d_set_update_mode,
     acacia_skeleton2d_bone_count, acacia_skeleton2d_get_bone_index, acacia_skeleton2d_get_slot_index,
     acacia_skeleton2d_slot_count,
@@ -171,16 +171,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_skeleton2d_asset_get_physics_constraint_index,
         acacia_skeleton2d_asset_get_clip,
         acacia_skeleton2d_asset_get_skin,
-        acacia_custom_skin2d_create,
-        acacia_custom_skin2d_add_skin,
-        acacia_custom_skin2d_copy_slot_entry,
-        acacia_custom_skin2d_remove_slot_entry,
-        acacia_custom_skin2d_clear,
-        acacia_custom_skin2d_release,
-        acacia_custom_skin2d_finalize,
+        acacia_runtime_skin2d_create,
+        acacia_runtime_skin2d_add_skin,
+        acacia_runtime_skin2d_copy_slot_entry,
+        acacia_runtime_skin2d_remove_slot_entry,
+        acacia_runtime_skin2d_clear,
+        acacia_runtime_skin2d_release,
+        acacia_runtime_skin2d_finalize,
         acacia_animator2d_set_skeleton,
         acacia_animator2d_set_skin,
-        acacia_animator2d_set_custom_skin,
+        acacia_animator2d_set_runtime_skin,
         acacia_animator2d_clear_skin,
         acacia_animator2d_set_clip,
         acacia_animator2d_get_auto_play,

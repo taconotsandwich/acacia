@@ -523,7 +523,7 @@ fn skeletal_eval(c: &mut Criterion<Instructions>) {
                 pose.local_poses_mut()[1].trs.rotation += phase;
                 let ctx = SkeletonConstraintContext2D {
                     skin: None,
-                    custom_skin: None,
+                    runtime_skin: None,
                     delta_seconds: 1.0 / 60.0,
                     ffd_lookup: None,
                 };
@@ -612,7 +612,7 @@ fn skeletal_eval(c: &mut Criterion<Instructions>) {
             b.iter(|| {
                 let ctx = TrackMixerApplyContext2D {
                     skin: None,
-                    custom_skin: None,
+                    runtime_skin: None,
                     delta_seconds: 1.0 / 60.0,
                 };
                 let tags = mixer.step_without_constraints(
@@ -637,7 +637,7 @@ fn skeletal_eval(c: &mut Criterion<Instructions>) {
                 );
                 let c_ctx = SkeletonConstraintContext2D {
                     skin: None,
-                    custom_skin: None,
+                    runtime_skin: None,
                     delta_seconds: 1.0 / 60.0,
                     ffd_lookup: None,
                 };

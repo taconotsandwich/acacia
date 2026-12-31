@@ -5,7 +5,7 @@ pub use crate::clip::SpriteAnimationClip;
 pub use crate::graph::AnimationGraph2D;
 pub use crate::montage::Montage2D;
 pub use crate::skeleton::{
-    BonePose2D, CustomSkin2D, CustomSkin2DError, IKConstraintIndex, PathConstraintIndex, PhysicsConstraintIndex,
+    BonePose2D, IKConstraintIndex, PathConstraintIndex, PhysicsConstraintIndex, RuntimeSkin2D, RuntimeSkin2DError,
     Skeleton2D, Skin2D, SlotIndex, TransformConstraintIndex,
 };
 pub use crate::tracks::{AnimationClip2D, TrackMixBlend, TrackPlayOptions};

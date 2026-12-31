@@ -218,12 +218,12 @@ pub use crate::engine_skeletal::{
 };
 #[cfg(feature = "render")]
 pub use crate::engine_skeletal::{
-    animator_2d_bind_custom_skin, animator_2d_bone_count, animator_2d_bone_index, animator_2d_bone_local_pose,
-    animator_2d_bone_world_pose, animator_2d_clip, animator_2d_clock_id, animator_2d_custom_skin,
-    animator_2d_hit_test_bounding_box, animator_2d_is_tag_active_named, animator_2d_issue_playback,
-    animator_2d_loop_mode, animator_2d_new, animator_2d_play_track_owned_as, animator_2d_playbacks, animator_2d_pose,
-    animator_2d_pose_mut, animator_2d_sample_point_attachment, animator_2d_set_clip, animator_2d_set_custom_skin,
-    animator_2d_set_empty_track, animator_2d_set_loop_mode, animator_2d_set_skeleton, animator_2d_set_skin,
+    animator_2d_bind_runtime_skin, animator_2d_bone_count, animator_2d_bone_index, animator_2d_bone_local_pose,
+    animator_2d_bone_world_pose, animator_2d_clip, animator_2d_clock_id, animator_2d_hit_test_bounding_box,
+    animator_2d_is_tag_active_named, animator_2d_issue_playback, animator_2d_loop_mode, animator_2d_new,
+    animator_2d_play_track_owned_as, animator_2d_playbacks, animator_2d_pose, animator_2d_pose_mut,
+    animator_2d_runtime_skin, animator_2d_sample_point_attachment, animator_2d_set_clip, animator_2d_set_empty_track,
+    animator_2d_set_loop_mode, animator_2d_set_runtime_skin, animator_2d_set_skeleton, animator_2d_set_skin,
     animator_2d_skeleton, animator_2d_skin, animator_2d_slot_count, animator_2d_slot_index,
     animator_2d_then_empty_track_as, animator_2d_then_track_owned_as, apply_animator_2d_auto_play,
     apply_animator_2d_bone_local_override, apply_animator_2d_clock, apply_animator_2d_flip_x, apply_animator_2d_flip_y,

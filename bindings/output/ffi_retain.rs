@@ -144,8 +144,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_clock();
         #[cfg(feature = "acacia-animation2d")]
-        fn acacia_animator2d_set_custom_skin();
-        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_empty_track();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_flip_x();
@@ -173,6 +171,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator2d_set_path_constraint_position();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_physics_constraint_mix();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_runtime_skin();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_skeleton();
         #[cfg(feature = "acacia-animation2d")]
@@ -2056,20 +2056,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_curve_step_index();
         fn acacia_curve_validate_keys();
         fn acacia_curve_wrap_time();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_add_skin();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_clear();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_copy_slot_entry();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_create();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_finalize();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_release();
-        #[cfg(feature = "acacia-animation2d")]
-        fn acacia_custom_skin2d_remove_slot_entry();
         fn acacia_data_evict();
         fn acacia_data_load();
         fn acacia_data_load_ref();
@@ -3477,6 +3463,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_runtime_render_texture_get_height();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_runtime_render_texture_get_width();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_add_skin();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_clear();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_copy_slot_entry();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_create();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_finalize();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_release();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_runtime_skin2d_remove_slot_entry();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_runtime_texture_apply();
         #[cfg(feature = "acacia-rendering")]
@@ -5134,8 +5134,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_clock as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_animator2d_set_custom_skin as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_empty_track as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_flip_x as *const () as usize);
@@ -5163,6 +5161,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator2d_set_path_constraint_position as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_physics_constraint_mix as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_runtime_skin as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_skeleton as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
@@ -7046,20 +7046,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_curve_step_index as *const () as usize);
     black_box(acacia_curve_validate_keys as *const () as usize);
     black_box(acacia_curve_wrap_time as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_add_skin as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_clear as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_copy_slot_entry as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_create as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_finalize as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_release as *const () as usize);
-    #[cfg(feature = "acacia-animation2d")]
-    black_box(acacia_custom_skin2d_remove_slot_entry as *const () as usize);
     black_box(acacia_data_evict as *const () as usize);
     black_box(acacia_data_load as *const () as usize);
     black_box(acacia_data_load_ref as *const () as usize);
@@ -8467,6 +8453,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_runtime_render_texture_get_height as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_runtime_render_texture_get_width as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_add_skin as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_clear as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_copy_slot_entry as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_create as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_finalize as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_release as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_runtime_skin2d_remove_slot_entry as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_runtime_texture_apply as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

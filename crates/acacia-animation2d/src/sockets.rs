@@ -15,7 +15,7 @@ use acacia_ecs::{Active, Component, Parent, Transform2D, WorldTransform2D, decom
 use glam::{Affine2, Vec2};
 
 use crate::skeletal_animator::Animator2D;
-use crate::skeleton::{CustomSkinTable2D, ResolvedAttachment2D, Skeleton2D, SkeletonPose2D, Skin2D};
+use crate::skeleton::{ResolvedAttachment2D, RuntimeSkinTable2D, Skeleton2D, SkeletonPose2D, Skin2D};
 
 /// Schedule set name for 2D socket source collection.
 pub const SOCKET_ATTACHMENT_SOURCES_2D_SET: &str = "SocketAttachmentSources2D";
@@ -216,7 +216,7 @@ struct TransformSnapshot2D {
 struct SocketAnimatorSnapshot2D {
     skeleton: Arc<Skeleton2D>,
     skin: Option<Arc<Skin2D>>,
-    custom_skin: crate::skeleton::CustomSkinHandle2D,
+    runtime_skin: crate::skeleton::RuntimeSkinHandle2D,
     skeleton_id: AssetId,
     pose: SkeletonPose2D,
 }
@@ -266,7 +266,7 @@ pub fn collect_socket_attachment_2d_sources(
     sockets: Query<'_, Entity, Active, acacia_ecs::With<SocketAttachment2D>>,
     transforms: Query<'_, TransformQueryItem<'_>, Active>,
     animators: Query<'_, (Entity, &'static Animator2D), Active>,
-    custom_skins: Option<Res<'_, CustomSkinTable2D>>,
+    runtime_skins: Option<Res<'_, RuntimeSkinTable2D>>,
     mut cache: ResMut<'_, SocketAttachmentCache2D>,
 ) {
     if sockets.iter().next().is_none() {
@@ -321,21 +321,21 @@ pub fn collect_socket_attachment_2d_sources(
             SocketAnimatorSnapshot2D {
                 skeleton,
                 skin,
-                custom_skin: animator.custom_skin(),
+                runtime_skin: animator.runtime_skin(),
                 skeleton_id,
                 pose: animator.pose().clone(),
             },
         );
     }
 
-    let custom_skins_ref = custom_skins.as_deref();
+    let runtime_skins_ref = runtime_skins.as_deref();
     for i in 0..c.socket_entities.len() {
         let entity = c.socket_entities[i];
         if let Some(world_pose) = resolve_entity_world_2d(
             entity,
             &c.transforms,
             &c.animators,
-            custom_skins_ref,
+            runtime_skins_ref,
             &mut c.computed,
             &mut c.visiting,
         ) {
@@ -494,7 +494,7 @@ fn resolve_entity_world_2d(
     entity: Entity,
     snapshots: &HashMap<Entity, TransformSnapshot2D>,
     animators: &HashMap<Entity, SocketAnimatorSnapshot2D>,
-    custom_skins: Option<&CustomSkinTable2D>,
+    runtime_skins: Option<&RuntimeSkinTable2D>,
     computed: &mut HashMap<Entity, WorldTransform2D>,
     visiting: &mut HashSet<Entity>,
 ) -> Option<WorldTransform2D> {
@@ -513,7 +513,7 @@ fn resolve_entity_world_2d(
                 socket,
                 snapshots,
                 animators,
-                custom_skins,
+                runtime_skins,
                 computed,
                 visiting,
             );
@@ -521,7 +521,7 @@ fn resolve_entity_world_2d(
         if let Some(local) = snap.local {
             if let Some(parent) = snap.parent
                 && let Some(parent_world) =
-                    resolve_entity_world_2d(parent, snapshots, animators, custom_skins, computed, visiting)
+                    resolve_entity_world_2d(parent, snapshots, animators, runtime_skins, computed, visiting)
             {
                 return Some(parent_world.combined_with_local(&local));
             }
@@ -542,14 +542,14 @@ fn compute_socket_world_transform(
     socket: &SocketAttachment2D,
     snapshots: &HashMap<Entity, TransformSnapshot2D>,
     animators: &HashMap<Entity, SocketAnimatorSnapshot2D>,
-    custom_skins: Option<&CustomSkinTable2D>,
+    runtime_skins: Option<&RuntimeSkinTable2D>,
     computed: &mut HashMap<Entity, WorldTransform2D>,
     visiting: &mut HashSet<Entity>,
 ) -> Option<WorldTransform2D> {
     let animator_entity = resolve_socket_animator_entity(socket_entity, socket, snapshots, animators)?;
     let animator = animators.get(&animator_entity)?;
     let animator_world =
-        resolve_entity_world_2d(animator_entity, snapshots, animators, custom_skins, computed, visiting)
+        resolve_entity_world_2d(animator_entity, snapshots, animators, runtime_skins, computed, visiting)
             .unwrap_or_else(WorldTransform2D::identity);
 
     let offset = socket.local_offset();
@@ -558,14 +558,14 @@ fn compute_socket_world_transform(
     if !socket.slot_name.is_empty() {
         let slot_idx = animator.skeleton.slot_index(&socket.slot_name)?;
         let slot_bone = animator.skeleton.slots()[usize::from(slot_idx)].bone;
-        let custom_skin = custom_skins
-            .and_then(|table| table.get(animator.custom_skin))
+        let runtime_skin = runtime_skins
+            .and_then(|table| table.get(animator.runtime_skin))
             .filter(|cs| cs.skeleton_id() == AssetId::NIL || cs.skeleton_id() == animator.skeleton_id);
         let attachment = animator.pose.resolve_slot_attachment(
             &animator.skeleton,
             slot_idx,
             animator.skin.as_deref(),
-            custom_skin.as_deref(),
+            runtime_skin.as_deref(),
         )?;
         let ResolvedAttachment2D::Point(point) = attachment else {
             return None;

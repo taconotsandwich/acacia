@@ -1,5 +1,5 @@
 //! Declared-access Rust `ScriptCtx` and `CallAccess` tests for 2D skeletal
-//! animation script types (`Animator2D`, `CustomSkin2D`, `SkeletonRenderer`,
+//! animation script types (`Animator2D`, `RuntimeSkin2D`, `SkeletonRenderer`,
 //! `SkeletonShadowCaster`, `SocketAttachment2D`, `TransformAnimationTarget2D`,
 //! `SkeletonCollider`, `RagdollMapping2D`).
 
@@ -19,14 +19,14 @@ use glam::Vec2;
 
 use super::{make_skeleton, stored_test_skeleton};
 use crate::script::{
-    AnimationClip2D, Animator2D, Animator2DError, BonePose2D, CustomSkin2D, CustomSkin2DError, IKConstraintIndex,
-    PathConstraintIndex, PhysicsConstraintIndex, RagdollBoneEntry2D, RagdollMapping2D, RagdollMode2D, Skeleton2D,
-    SkeletonCollider, SkeletonRenderer, SkeletonRendererError, SkeletonShadowCaster, Skin2D, SlotIndex,
+    AnimationClip2D, Animator2D, Animator2DError, BonePose2D, IKConstraintIndex, PathConstraintIndex,
+    PhysicsConstraintIndex, RagdollBoneEntry2D, RagdollMapping2D, RagdollMode2D, RuntimeSkin2D, RuntimeSkin2DError,
+    Skeleton2D, SkeletonCollider, SkeletonRenderer, SkeletonRendererError, SkeletonShadowCaster, Skin2D, SlotIndex,
     SlotTintOverride2D, SocketAttachment2D, TrackMixBlend, TrackPlayOptions, TransformAnimationTarget2D,
     TransformConstraintIndex,
 };
 use crate::skeleton::{
-    Attachment2D, BoundingBoxAttachment2D, CustomSkinTable2D, PointAttachment2D, SKELETON2D_FORMAT_VERSION,
+    Attachment2D, BoundingBoxAttachment2D, PointAttachment2D, RuntimeSkinTable2D, SKELETON2D_FORMAT_VERSION,
     Skeleton2DLoader, SkeletonPose2D, Skin2DLoader, StoredSkin2D, StoredSkinEntry2D, VertexVertices2D,
     encode_skeleton_2d, encode_skin_2d,
 };
@@ -166,7 +166,7 @@ fn serve_skeletal_assets(harness: &mut ScriptHarness) -> (AssetId, AssetId, Asse
     assert!(h_b.get().is_some());
 
     harness.insert_resource(server);
-    harness.insert_resource(CustomSkinTable2D::new());
+    harness.insert_resource(RuntimeSkinTable2D::new());
     harness.insert_resource(AnimationCheckpoints::default());
     (skel_id, skin_id, clip_a_id, clip_b_id)
 }
@@ -206,16 +206,16 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
                 .expect("reset pose");
         }
 
-        let mut custom = CustomSkin2D::new(ctx, AssetRef::new(skel_id)).expect("custom skin");
+        let mut custom = RuntimeSkin2D::new(ctx, AssetRef::new(skel_id)).expect("runtime skin");
         assert_eq!(
-            CustomSkin2D::new(ctx, AssetRef::nil()).unwrap_err(),
-            CustomSkin2DError::EmptyAsset
+            RuntimeSkin2D::new(ctx, AssetRef::nil()).unwrap_err(),
+            RuntimeSkin2DError::EmptyAsset
         );
         custom.add_skin(ctx, AssetRef::new(skin_id)).expect("add skin");
         custom
             .copy_slot_entry(ctx, SlotIndex { value: 0 }, "muzzle", AssetRef::new(skin_id))
             .expect("copy slot entry");
-        Animator2D::of(ctx, node).expect("animator").set_custom_skin(&custom);
+        Animator2D::of(ctx, node).expect("animator").set_runtime_skin(&custom);
 
         let hit = Animator2D::hit_test_bounding_box(ctx, node, Vec2::new(100.0, 50.0));
 
@@ -230,7 +230,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
                 .remove_slot_entry(SlotIndex { value: 0 }, "muzzle")
                 .expect("remove slot entry")
         );
-        custom.clear().expect("clear custom skin");
+        custom.clear().expect("clear runtime skin");
 
         let owner = acacia_core::engine::playback_owner_from_raw(11);
         let first = Animator2D::play_track(
@@ -343,14 +343,14 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
     assert!((point_pose.position.x - 112.0).abs() < 1e-4);
     assert!((point_pose.position.y - 56.0).abs() < 1e-4);
 
-    // Dropping `CustomSkin2D` at the end of `harness.ctx` must release its entry in `CustomSkinTable2D`.
+    // Dropping `RuntimeSkin2D` at the end of `harness.ctx` must release its entry in `RuntimeSkinTable2D`.
     let remaining = harness.ctx(node, |ctx| {
         let anim = ctx.get_on::<Animator2D>(node).expect("animator");
-        ctx.resource::<CustomSkinTable2D>()
-            .and_then(|t| t.get(anim.custom_skin()))
+        ctx.resource::<RuntimeSkinTable2D>()
+            .and_then(|t| t.get(anim.runtime_skin()))
             .is_some()
     });
-    assert!(!remaining, "CustomSkin2D Drop must release its host table entry");
+    assert!(!remaining, "RuntimeSkin2D Drop must release its host table entry");
 }
 
 #[test]

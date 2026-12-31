@@ -25,7 +25,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `playback`, `queries`, `owned` | `SpriteAnimator` direct writes (`checked_write`), reads, and owned `PlaybackHandle` lifecycle |
-| `assets2d`, `custom_skin2d` | Loaded `AnimationClip2D`/`Skeleton2D` asset queries and runtime `CustomSkin2D` lifecycle over `CustomSkinTable2D` |
+| `assets2d`, `runtime_skin2d` | Loaded `AnimationClip2D`/`Skeleton2D` asset queries and runtime `RuntimeSkin2D` lifecycle over `RuntimeSkinTable2D` |
 | `animator2d`, `animator2d_tracks`, `animator2d_graph`, `animator2d_montage`, `animator2d_pose` | `Animator2D` properties, asset/skin/graph bindings, typed/owned parameters, state playback channels, montages, multi-track playback/chaining/tuning, slot/bone/constraint overrides, point/bounding-box queries, checkpoints, and 2D ragdoll transitions |
 | `skeleton_renderer` | `SkeletonRenderer` color, dark tint, fill, sort layer/order, visibility, premultiplied alpha, `TextureRef` override, per-slot tints, and separator slots |
 | `components2d` | `SkeletonShadowCaster`, `SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D` reads and checked writes |
@@ -49,12 +49,12 @@ Package: `acacia-animation2d`. Zone: runtime.
    unknown handle reads `Unknown`.
 4. `acacia_animator2d_ragdoll_transition` checks `engine::HAS_PHYSICS_2D` so
    builds without `acacia-physics2d` refuse with `MissingRequiredComponent`.
-5. `CustomSkin2D` FFI ids come from a process-unique `SyncHandleTable` of
-   `CustomSkinOwnerRef2D` (`Weak` world store + slot handle): operations on a
+5. `RuntimeSkin2D` FFI ids come from a process-unique `SyncHandleTable` of
+   `RuntimeSkinOwnerRef2D` (`Weak` world store + slot handle): operations on a
    dropped world answer `NotReady` (`WorldDropped`), cross-world handles fail
-   with `InvalidArgument`, `acacia_custom_skin2d_finalize` works from any GC
+   with `InvalidArgument`, `acacia_runtime_skin2d_finalize` works from any GC
    finalizer thread without a bound world and retains entries pinned by a
-   bound `Animator2D` or checkpoint, and `acacia_custom_skin2d_release`
+   bound `Animator2D` or checkpoint, and `acacia_runtime_skin2d_release`
    (`Dispose`) removes the entry immediately.
 
 ## Dependencies
@@ -70,7 +70,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 - `src/tests/mod.rs` (direct sprite playback), `src/tests/owned.rs` (owned
   sprite playback), `src/tests/catalog.rs` (all six 2D animation asset
   types are requestable), `src/tests/skeletal.rs` (skeletal exports, component
-  probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle), and
+  probes, cross-world and unbound-finalizer `RuntimeSkin2D` lifecycle), and
   `src/tests/graph.rs` (`AnimationGraph2D` parameters, state channels,
   `Montage2D`, and deferred script overlay semantics).
 - Steps: `breadth.acacia-animation2d-ffi`;

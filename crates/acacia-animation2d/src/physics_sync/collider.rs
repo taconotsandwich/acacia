@@ -17,7 +17,7 @@ use glam::Vec2;
 #[cfg(feature = "physics-2d")]
 use crate::skeletal_animator::Animator2D;
 #[cfg(feature = "physics-2d")]
-use crate::skeleton::{CustomSkinTable2D, ResolvedAttachment2D};
+use crate::skeleton::{ResolvedAttachment2D, RuntimeSkinTable2D};
 
 /// Schedule set name for syncing [`SkeletonCollider`] bounding-box polygons
 /// into [`acacia_physics2d::Collider2D`].
@@ -271,10 +271,10 @@ fn sample_bounding_box_vertices(world: &World, entity: Entity, sc: &SkeletonColl
         .skin()
         .get()
         .filter(|s| s.skeleton_id() == AssetId::NIL || s.skeleton_id() == skeleton_id);
-    let custom_skins = world.get_resource::<CustomSkinTable2D>();
-    let custom_skin = custom_skins
+    let runtime_skins = world.get_resource::<RuntimeSkinTable2D>();
+    let runtime_skin = runtime_skins
         .as_deref()
-        .and_then(|table| table.get(animator.custom_skin()))
+        .and_then(|table| table.get(animator.runtime_skin()))
         .filter(|cs| cs.skeleton_id() == AssetId::NIL || cs.skeleton_id() == skeleton_id);
 
     let attachment_name = if !sc.attachment_override.is_empty() {
@@ -290,7 +290,7 @@ fn sample_bounding_box_vertices(world: &World, entity: Entity, sc: &SkeletonColl
         }
     };
 
-    let attachment = custom_skin
+    let attachment = runtime_skin
         .as_deref()
         .and_then(|cs| cs.attachment(slot_idx, attachment_name))
         .or_else(|| skin.as_deref().and_then(|s| s.attachment(slot_idx, attachment_name)))

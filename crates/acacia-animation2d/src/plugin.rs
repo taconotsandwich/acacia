@@ -33,7 +33,7 @@ use crate::renderer::{
 use crate::skeletal_animator::{
     ANIM_EVALUATE_2D_SET, Animator2D, CHECKPOINT_DOMAIN_2D, animator_2d_evaluate_system, capture_2d,
 };
-use crate::skeleton::{CustomSkinTable2D, Skeleton2DLoader, Skin2DLoader};
+use crate::skeleton::{RuntimeSkinTable2D, Skeleton2DLoader, Skin2DLoader};
 use crate::sockets::{
     SOCKET_ATTACHMENT_SOURCES_2D_SET, SOCKET_ATTACHMENTS_2D_SET, SOCKET_CHILD_TRANSFORMS_2D_SET, SocketAttachment2D,
     SocketAttachmentCache2D, collect_socket_attachment_2d_sources, install_socket_detachment_hook_2d,
@@ -132,8 +132,8 @@ fn install_skeletal_animator(app: &mut App) {
         install_socket_detachment_hook_2d(&mut app.world);
     }
 
-    if app.world.get_resource::<CustomSkinTable2D>().is_none() {
-        app.add_resource(CustomSkinTable2D::new());
+    if app.world.get_resource::<RuntimeSkinTable2D>().is_none() {
+        app.add_resource(RuntimeSkinTable2D::new());
     }
     if app.world.get_resource::<SocketAttachmentCache2D>().is_none() {
         app.add_resource(SocketAttachmentCache2D::default());

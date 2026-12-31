@@ -12,7 +12,7 @@ use acacia_core::playback::{
 };
 
 use crate::skeleton::{
-    CustomSkinData2D, Skeleton2D, SkeletonConstraintContext2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
+    RuntimeSkinData2D, Skeleton2D, SkeletonConstraintContext2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
     evaluate_pose_with_constraints,
 };
 
@@ -47,7 +47,7 @@ struct TrackSlot2D {
 /// Caller-supplied inputs for one [`TrackMixer2D::step_and_apply`] evaluation.
 pub struct TrackMixerApplyContext2D<'a> {
     pub skin: Option<&'a Skin2D>,
-    pub custom_skin: Option<&'a CustomSkinData2D>,
+    pub runtime_skin: Option<&'a RuntimeSkinData2D>,
     /// Elapsed unscaled step seconds (`0.0` for static pose evaluation / scrubbing).
     pub delta_seconds: f32,
 }
@@ -56,7 +56,7 @@ impl Default for TrackMixerApplyContext2D<'_> {
     fn default() -> Self {
         Self {
             skin: None,
-            custom_skin: None,
+            runtime_skin: None,
             delta_seconds: 0.0,
         }
     }
@@ -601,7 +601,7 @@ impl TrackMixer2D {
         resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
     ) -> Vec<TrackTagNotification2D> {
         pose.reset_to_setup_pose(skeleton);
-        pose.refresh_skin_activity(skeleton, ctx.skin, ctx.custom_skin);
+        pose.refresh_skin_activity(skeleton, ctx.skin, ctx.runtime_skin);
         self.step_onto_without_constraints(skeleton, pose, deform_state, constraint_state, ctx, resolve_clip)
     }
 
@@ -619,7 +619,7 @@ impl TrackMixer2D {
         resolve_clip: impl Fn(AssetId) -> Option<&'a AnimationClip2D>,
     ) -> Vec<TrackTagNotification2D> {
         pose.reset_to_setup_pose(skeleton);
-        pose.refresh_skin_activity(skeleton, ctx.skin, ctx.custom_skin);
+        pose.refresh_skin_activity(skeleton, ctx.skin, ctx.runtime_skin);
         self.step_and_apply_onto(skeleton, pose, deform_state, constraint_state, ctx, resolve_clip)
     }
 
@@ -640,7 +640,7 @@ impl TrackMixer2D {
         let ffd_lookup = |slot: u16, attachment: &str| deform_state.offsets(slot, attachment);
         let constraint_ctx = SkeletonConstraintContext2D {
             skin: ctx.skin,
-            custom_skin: ctx.custom_skin,
+            runtime_skin: ctx.runtime_skin,
             delta_seconds: if ctx.delta_seconds.is_finite() && ctx.delta_seconds > 0.0 {
                 ctx.delta_seconds
             } else {

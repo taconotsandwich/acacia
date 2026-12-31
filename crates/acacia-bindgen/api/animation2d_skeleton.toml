@@ -123,29 +123,29 @@ params = [
 doc = "Look up a named Skin2D sub-asset UUID on a loaded Skeleton2D asset."
 
 # ---------------------------------------------------------------------------
-# CustomSkin2D runtime composite skins
+# RuntimeSkin2D composite skins
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_custom_skin2d_create"
+name = "acacia_runtime_skin2d_create"
 returns = "StatusCode"
 params = [
     { name = "skeleton_id_ptr", type = "*const u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Create an empty runtime composite CustomSkin2D targeting the given Skeleton2D UUID."
+doc = "Create an empty composite RuntimeSkin2D targeting the given Skeleton2D UUID."
 
 [[functions]]
-name = "acacia_custom_skin2d_add_skin"
+name = "acacia_runtime_skin2d_add_skin"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "skin_id_ptr", type = "*const u8" },
 ]
-doc = "Merge all attachments, required bones, and constraints from a loaded Skin2D into a CustomSkin2D."
+doc = "Merge all attachments, required bones, and constraints from a loaded Skin2D into a RuntimeSkin2D."
 
 [[functions]]
-name = "acacia_custom_skin2d_copy_slot_entry"
+name = "acacia_runtime_skin2d_copy_slot_entry"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -154,10 +154,10 @@ params = [
     { name = "entry_name_len", type = "i32" },
     { name = "source_skin_id_ptr", type = "*const u8" },
 ]
-doc = "Copy one (slot, entry_name) attachment from a loaded Skin2D into a CustomSkin2D."
+doc = "Copy one (slot, entry_name) attachment from a loaded Skin2D into a RuntimeSkin2D."
 
 [[functions]]
-name = "acacia_custom_skin2d_remove_slot_entry"
+name = "acacia_runtime_skin2d_remove_slot_entry"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -166,31 +166,31 @@ params = [
     { name = "entry_name_len", type = "i32" },
     { name = "out_removed", type = "*mut u8", web_single_value = true },
 ]
-doc = "Remove one (slot, entry_name) attachment from a CustomSkin2D, writing 1 if present."
+doc = "Remove one (slot, entry_name) attachment from a RuntimeSkin2D, writing 1 if present."
 
 [[functions]]
-name = "acacia_custom_skin2d_clear"
+name = "acacia_runtime_skin2d_clear"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
 ]
-doc = "Clear all attachments, bones, and constraints from a CustomSkin2D."
+doc = "Clear all attachments, bones, and constraints from a RuntimeSkin2D."
 
 [[functions]]
-name = "acacia_custom_skin2d_release"
+name = "acacia_runtime_skin2d_release"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
 ]
-doc = "Explicitly dispose a CustomSkin2D handle and release its CustomSkinTable2D entry immediately."
+doc = "Explicitly dispose a RuntimeSkin2D handle and release its RuntimeSkinTable2D entry immediately."
 
 [[functions]]
-name = "acacia_custom_skin2d_finalize"
+name = "acacia_runtime_skin2d_finalize"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
 ]
-doc = "Finalize a managed CustomSkin2D handle from any thread, retaining its store entry while bound to an Animator2D or checkpoint."
+doc = "Finalize a managed RuntimeSkin2D handle from any thread, retaining its store entry while bound to an Animator2D or checkpoint."
 
 # ---------------------------------------------------------------------------
 # Animator2D properties, asset bindings, and tracks
@@ -216,13 +216,13 @@ params = [
 doc = "Bind a Skin2D asset by UUID on an entity's Animator2D, or clear it when has_skin is 0."
 
 [[functions]]
-name = "acacia_animator2d_set_custom_skin"
+name = "acacia_animator2d_set_runtime_skin"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "handle", type = "u64" },
 ]
-doc = "Bind a runtime CustomSkin2D handle on an entity's Animator2D (0 clears it)."
+doc = "Bind a RuntimeSkin2D handle on an entity's Animator2D (0 clears it)."
 
 [[functions]]
 name = "acacia_animator2d_clear_skin"
@@ -230,7 +230,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Clear both the authored Skin2D asset and any CustomSkin2D on an entity's Animator2D."
+doc = "Clear both the authored Skin2D asset and any RuntimeSkin2D on an entity's Animator2D."
 
 [[functions]]
 name = "acacia_animator2d_set_clip"

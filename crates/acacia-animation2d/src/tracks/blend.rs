@@ -9,7 +9,7 @@ use acacia_core::acacia_math::delta_angle;
 use acacia_curve::step_index_by;
 
 use crate::skeleton::{
-    CustomSkinData2D, ResolvedAttachment2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
+    ResolvedAttachment2D, RuntimeSkinData2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
 };
 
 use super::blend_constraints::apply_constraint_timeline;
@@ -36,7 +36,7 @@ pub(crate) struct TimelineApplyParams<'a> {
     pub allow_attachment: bool,
     pub allow_draw_order: bool,
     pub active_skin: Option<&'a Skin2D>,
-    pub custom_skin: Option<&'a CustomSkinData2D>,
+    pub runtime_skin: Option<&'a RuntimeSkinData2D>,
 }
 
 impl TimelineApplyParams<'_> {
@@ -858,7 +858,7 @@ fn apply_sequence_timeline(
         return;
     }
 
-    let frame_count = match pose.resolve_slot_attachment(skeleton, seq.slot, params.active_skin, params.custom_skin) {
+    let frame_count = match pose.resolve_slot_attachment(skeleton, seq.slot, params.active_skin, params.runtime_skin) {
         Some(ResolvedAttachment2D::Region { sequence_frames, .. })
         | Some(ResolvedAttachment2D::Mesh { sequence_frames, .. }) => sequence_frames.len(),
         _ => 0,

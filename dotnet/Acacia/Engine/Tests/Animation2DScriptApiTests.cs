@@ -94,7 +94,7 @@ public sealed class Animation2DScriptApiTests
     }
 
     [Fact]
-    public void AllSevenSkeletalComponentsAndCustomSkinRoundTripThroughNative()
+    public void AllSevenSkeletalComponentsAndRuntimeSkinRoundTripThroughNative()
     {
         if (
             !NativeFfiFixture.IsAvailable(
@@ -106,12 +106,12 @@ public sealed class Animation2DScriptApiTests
                 "acacia_component_exists",
                 "acacia_component_get_enabled",
                 "acacia_component_set_enabled",
-                "acacia_custom_skin2d_create",
-                "acacia_custom_skin2d_clear",
-                "acacia_custom_skin2d_release",
-                "acacia_custom_skin2d_finalize",
+                "acacia_runtime_skin2d_create",
+                "acacia_runtime_skin2d_clear",
+                "acacia_runtime_skin2d_release",
+                "acacia_runtime_skin2d_finalize",
                 "acacia_animator2d_set_skeleton",
-                "acacia_animator2d_set_custom_skin",
+                "acacia_animator2d_set_runtime_skin",
                 "acacia_animator2d_clear_skin",
                 "acacia_animator2d_get_speed",
                 "acacia_animator2d_set_speed",
@@ -149,16 +149,16 @@ public sealed class Animation2DScriptApiTests
         )
             return;
 
-        CustomSkin2D staleSkin;
+        RuntimeSkin2D staleSkin;
         using (var firstWorld = new ScriptHarness())
         {
-            staleSkin = new CustomSkin2D(SkeletonRef);
+            staleSkin = new RuntimeSkin2D(SkeletonRef);
         }
 
         using var harness = new ScriptHarness();
 
         // Cross-world isolation: staleSkin from dropped firstWorld fails with WorldDropped and never aliases harness.
-        using var liveWorldSkin = new CustomSkin2D(SkeletonRef);
+        using var liveWorldSkin = new RuntimeSkin2D(SkeletonRef);
         Assert.Throws<InvalidOperationException>(() => staleSkin.Clear());
         liveWorldSkin.Clear();
         staleSkin.Dispose();
@@ -166,7 +166,7 @@ public sealed class Animation2DScriptApiTests
         Node node = World.CreateNode(NodeDimension.D2);
         Node body = World.CreateNode(NodeDimension.D2);
 
-        // Animator2D properties, enablement, CustomSkin2D, and multi-track playback chaining.
+        // Animator2D properties, enablement, RuntimeSkin2D, and multi-track playback chaining.
         Animator2D animator = harness.AddComponent<Animator2D>(node);
         Assert.Same(animator, node.Require<Animator2D>());
         Assert.True(animator.Enabled);
@@ -184,14 +184,14 @@ public sealed class Animation2DScriptApiTests
         Assert.True(animator.FlipY);
 
         animator.SetSkeleton(SkeletonRef);
-        BindUnretainedCustomSkin(animator);
+        BindUnretainedRuntimeSkin(animator);
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        using (var customSkin = new CustomSkin2D(SkeletonRef))
+        using (var runtimeSkin = new RuntimeSkin2D(SkeletonRef))
         {
-            customSkin.Clear();
-            animator.SetCustomSkin(customSkin);
+            runtimeSkin.Clear();
+            animator.SetRuntimeSkin(runtimeSkin);
         }
         animator.ClearSkin();
 
@@ -273,9 +273,9 @@ public sealed class Animation2DScriptApiTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void BindUnretainedCustomSkin(Animator2D animator)
+    private static void BindUnretainedRuntimeSkin(Animator2D animator)
     {
-        var transient = new CustomSkin2D(SkeletonRef);
-        animator.SetCustomSkin(transient);
+        var transient = new RuntimeSkin2D(SkeletonRef);
+        animator.SetRuntimeSkin(transient);
     }
 }

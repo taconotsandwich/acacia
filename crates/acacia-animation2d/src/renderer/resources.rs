@@ -23,7 +23,7 @@ use crate::renderer::component::SkeletonRenderer;
 use crate::renderer::pipeline::{SkeletonPipelineKey2D, compile_skeleton_shader, create_skeleton_pipeline};
 use crate::skeletal_animator::Animator2D;
 use crate::skeleton::{
-    CustomSkinHandle2D, CustomSkinTable2D, ResolvedAttachment2D, ResolvedSkinEntry2D, SlotBlendMode,
+    ResolvedAttachment2D, ResolvedSkinEntry2D, RuntimeSkinHandle2D, RuntimeSkinTable2D, SlotBlendMode,
 };
 
 /// Cached GPU layouts, fallback normal texture, and [`TargetPipelines`] for 2D
@@ -187,7 +187,7 @@ impl ResidentSkinTextures {
 /// Residency cache for skeleton/skin sprite atlases, normal maps, and
 /// `TextureRef` overrides on [`SkeletonRenderer`] entities.
 ///
-/// Each loaded `Skeleton2D` default skin, `Skin2D`, and `CustomSkinData2D`
+/// Each loaded `Skeleton2D` default skin, `Skin2D`, and `RuntimeSkinData2D`
 /// revision is scanned once for pending atlas/normal uploads and not walked
 /// again while its referenced textures remain resident, clearing on
 /// [`AssetEvent::Reloaded`], [`AssetEvent::Unloaded`], or
@@ -200,10 +200,10 @@ pub struct SkeletonTextureCache2D {
     frame_resolved: HashMap<TextureRef, GpuTextureId>,
     resident_skeletons: HashMap<AssetId, ResidentSkinTextures>,
     resident_skins: HashMap<AssetId, ResidentSkinTextures>,
-    resident_custom_skins: HashMap<(CustomSkinHandle2D, u64), ResidentSkinTextures>,
+    resident_runtime_skins: HashMap<(RuntimeSkinHandle2D, u64), ResidentSkinTextures>,
     frame_checked_skeletons: HashSet<AssetId>,
     frame_checked_skins: HashSet<AssetId>,
-    frame_checked_custom_skins: HashSet<(CustomSkinHandle2D, u64)>,
+    frame_checked_runtime_skins: HashSet<(RuntimeSkinHandle2D, u64)>,
     last_frame_attachment_scans: usize,
     total_attachment_scans: u64,
 }
@@ -486,34 +486,34 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
     {
         tex_cache.resident_skeletons.clear();
         tex_cache.resident_skins.clear();
-        tex_cache.resident_custom_skins.clear();
+        tex_cache.resident_runtime_skins.clear();
     }
     tex_cache.frame_resolved.clear();
     tex_cache.frame_checked_skeletons.clear();
     tex_cache.frame_checked_skins.clear();
-    tex_cache.frame_checked_custom_skins.clear();
+    tex_cache.frame_checked_runtime_skins.clear();
     tex_cache.last_frame_attachment_scans = 0;
 
     let mut pending_atlases: Vec<(AssetId, Arc<Texture>)> = Vec::new();
     let mut pending_normals: Vec<(AssetId, Arc<Texture>)> = Vec::new();
     let mut candidate_skeletons: Vec<(AssetId, ResidentSkinTextures)> = Vec::new();
     let mut candidate_skins: Vec<(AssetId, ResidentSkinTextures)> = Vec::new();
-    let mut candidate_custom_skins: Vec<((CustomSkinHandle2D, u64), ResidentSkinTextures)> = Vec::new();
+    let mut candidate_runtime_skins: Vec<((RuntimeSkinHandle2D, u64), ResidentSkinTextures)> = Vec::new();
     let mut active_overrides: Vec<TextureRef> = Vec::new();
     let mut active_asset_override_ids: HashSet<AssetId> = HashSet::new();
 
     {
         let server = world.get_resource::<AssetServer>();
-        let custom_skins = world.get_resource::<CustomSkinTable2D>();
+        let runtime_skins = world.get_resource::<RuntimeSkinTable2D>();
         let atlas_cache = world.get_resource::<SpriteAtlasTextures>();
         let normal_cache = world.get_resource::<SpriteNormalMapBindings>();
 
-        if let Some(table) = custom_skins.as_deref() {
+        if let Some(table) = runtime_skins.as_deref() {
             tex_cache
-                .resident_custom_skins
+                .resident_runtime_skins
                 .retain(|&(handle, rev), _| table.get(handle).is_some_and(|c| c.revision() == rev));
         } else {
-            tex_cache.resident_custom_skins.clear();
+            tex_cache.resident_runtime_skins.clear();
         }
 
         let mut scan_ctx = SkinUploadScanContext {
@@ -579,14 +579,14 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
                 }
             }
 
-            let custom_handle = animator.custom_skin();
+            let custom_handle = animator.runtime_skin();
             if custom_handle.is_valid()
-                && let Some(custom) = custom_skins.as_deref().and_then(|table| table.get(custom_handle))
+                && let Some(custom) = runtime_skins.as_deref().and_then(|table| table.get(custom_handle))
             {
                 let custom_key = (custom_handle, custom.revision());
-                if tex_cache.frame_checked_custom_skins.insert(custom_key) {
+                if tex_cache.frame_checked_runtime_skins.insert(custom_key) {
                     let already_resident = tex_cache
-                        .resident_custom_skins
+                        .resident_runtime_skins
                         .get(&custom_key)
                         .is_some_and(|res| res.is_still_resident(scan_ctx.atlas_cache, scan_ctx.normal_cache));
                     if !already_resident {
@@ -594,7 +594,7 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
                         tex_cache.last_frame_attachment_scans += entries.len();
                         tex_cache.total_attachment_scans += entries.len() as u64;
                         if let Some(res) = scan_ctx.scan_entries(entries) {
-                            candidate_custom_skins.push((custom_key, res));
+                            candidate_runtime_skins.push((custom_key, res));
                         }
                     }
                 }
@@ -648,9 +648,9 @@ pub(crate) fn upload_skeleton_textures(world: &mut World) {
                 tex_cache.resident_skins.insert(key, res);
             }
         }
-        for (key, res) in candidate_custom_skins {
+        for (key, res) in candidate_runtime_skins {
             if res.is_still_resident(atlas_cache.as_deref(), normal_cache.as_deref()) {
-                tex_cache.resident_custom_skins.insert(key, res);
+                tex_cache.resident_runtime_skins.insert(key, res);
             }
         }
     }

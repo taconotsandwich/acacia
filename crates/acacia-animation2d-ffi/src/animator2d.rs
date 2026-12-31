@@ -3,7 +3,7 @@
 
 use acacia_animation_core::{AnimationUpdateMode, RagdollPhase, RagdollTransitionError};
 use acacia_animation_ffi::checkpoints::issue_domain;
-use acacia_animation2d::skeleton::CustomSkinTable2D;
+use acacia_animation2d::skeleton::RuntimeSkinTable2D;
 use acacia_animation2d::{Animator2D, CHECKPOINT_DOMAIN_2D, RagdollMapping2D, engine};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
@@ -20,8 +20,8 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 use crate::commands::Animation2dCommand;
-use crate::custom_skin2d::{map_custom_skin_err, resolve_owner};
 use crate::ffi_helpers::{invalid_argument, parse_asset_id, parse_bool_byte, read_utf8_arg};
+use crate::runtime_skin2d::{map_runtime_skin_err, resolve_owner};
 
 pub(crate) const ANIMATOR2D_OVERLAY: &str = "acacia.animation2d.animator2d";
 pub(crate) const MISSING_ANIMATOR2D: &str = "entity has no Animator2D";
@@ -198,7 +198,7 @@ pub extern "C" fn acacia_animator2d_set_skin(entity: FfiEntity, has_skin: u8, as
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_set_custom_skin(entity: FfiEntity, handle: u64) -> StatusCode {
+pub extern "C" fn acacia_animator2d_set_runtime_skin(entity: FfiEntity, handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let e = Entity::from(entity);
         let owner = if handle == 0 {
@@ -217,15 +217,15 @@ pub extern "C" fn acacia_animator2d_set_custom_skin(entity: FfiEntity, handle: u
                 }
                 let binding = match owner {
                     Some(ref owner) => {
-                        let Some(table) = world.get_resource::<CustomSkinTable2D>() else {
-                            return map_custom_skin_err(acacia_animation2d::skeleton::CustomSkin2DError::NoSkinStore);
+                        let Some(table) = world.get_resource::<RuntimeSkinTable2D>() else {
+                            return map_runtime_skin_err(acacia_animation2d::skeleton::RuntimeSkin2DError::NoSkinStore);
                         };
                         if !owner.belongs_to_table(&table) {
-                            return invalid_argument("custom skin belongs to another world");
+                            return invalid_argument("runtime skin belongs to another world");
                         }
                         match owner.pin_binding() {
                             Ok(pair) => Some(pair),
-                            Err(err) => return map_custom_skin_err(err),
+                            Err(err) => return map_runtime_skin_err(err),
                         }
                     }
                     None => None,
@@ -239,13 +239,13 @@ pub extern "C" fn acacia_animator2d_set_custom_skin(entity: FfiEntity, handle: u
                         return StatusCode::ComponentNotFound;
                     }
                 };
-                engine::animator_2d_bind_custom_skin(&mut current, binding.clone());
+                engine::animator_2d_bind_runtime_skin(&mut current, binding.clone());
                 overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
                 push_world_command(move |world| {
                     if world.is_alive(e)
                         && let Some(mut animator) = world.get_component_mut::<Animator2D>(e)
                     {
-                        engine::animator_2d_bind_custom_skin(&mut animator, binding);
+                        engine::animator_2d_bind_runtime_skin(&mut animator, binding);
                     }
                 });
                 StatusCode::Ok
@@ -263,21 +263,21 @@ pub extern "C" fn acacia_animator2d_set_custom_skin(entity: FfiEntity, handle: u
             }
             let binding = match owner {
                 Some(ref owner) => {
-                    let Some(table) = world.get_resource::<CustomSkinTable2D>() else {
-                        return map_custom_skin_err(acacia_animation2d::skeleton::CustomSkin2DError::NoSkinStore);
+                    let Some(table) = world.get_resource::<RuntimeSkinTable2D>() else {
+                        return map_runtime_skin_err(acacia_animation2d::skeleton::RuntimeSkin2DError::NoSkinStore);
                     };
                     if !owner.belongs_to_table(&table) {
-                        return invalid_argument("custom skin belongs to another world");
+                        return invalid_argument("runtime skin belongs to another world");
                     }
                     match owner.pin_binding() {
                         Ok(pair) => Some(pair),
-                        Err(err) => return map_custom_skin_err(err),
+                        Err(err) => return map_runtime_skin_err(err),
                     }
                 }
                 None => None,
             };
             if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
-                engine::animator_2d_bind_custom_skin(&mut animator, binding);
+                engine::animator_2d_bind_runtime_skin(&mut animator, binding);
             }
             StatusCode::Ok
         })

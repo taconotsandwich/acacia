@@ -34,7 +34,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `clip`, `loader` | `SpriteAnimationClip`, `StoredSpriteAnimationClip` (built without `render`), `SpriteAnimationClipLoader` |
 | `animator` | `SpriteAnimator`, `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `SpriteAnimatorFinishedEvent`, `sprite_animator_tick_system` |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animation_2d_loaders`, effective-sprite contributor (`SPRITE_ANIMATOR_OVERRIDE_ID`), `.node` descriptor registrations |
-| `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkin2D`, `CustomSkinTable2D`, `BonePose2D`, typed slot/constraint indices, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D` (with `SyncMarker`s), timelines, `DeformState2D`, `TrackPlayOptions`, `TrackMixer2D`, `.acaciadata` codecs/loaders |
+| `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `RuntimeSkin2D`, `RuntimeSkinTable2D`, `BonePose2D`, typed slot/constraint indices, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D` (with `SyncMarker`s), timelines, `DeformState2D`, `TrackPlayOptions`, `TrackMixer2D`, `.acaciadata` codecs/loaders |
 | `graph`, `montage` | `AnimationGraph2D` (`AG2D` binary codec v0, Kahn sort, state ownership layout, 9 node kinds including 1D/2D blend spaces with sync groups, `PlaybackChannel`, `MontageSlot`, hot-reload `transfer_state_2d`, and `graph-authoring` `AnimationGraph2DSchema` / `AnimationGraph2DCompiler`); `Montage2D`, `Montage2DLoader`, `Montage2DSource`, `MontageInstance2D` |
 | `skeletal_animator` | `Animator2D`, `Animator2DError`, `ANIM_EVALUATE_2D_SET` (`Frame`/`Fixed`), graph + montage + track layering, parameter overrides, `PlaybackTable` lifecycle, persistent slot/bone/constraint overrides, `AnimationTagEvent` dispatch, `CHECKPOINT_DOMAIN_2D` capture/restore, and (`native-scripts`) `CallAccess`/`ScriptCtx` world calls |
 | `renderer`, `shaders` | `SkeletonRenderer`, `SkeletonRenderPlugin2D` (`SKELETON2D_DRAW_CONTRIBUTOR`), deformed-triangle picking/guide helpers, 4-mode `SlotBlendMode` + `LIT` MRT pipelines, `SkeletonShadowCaster`; `skeleton2d.wgsl` variant sets |
@@ -45,7 +45,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 - `SpriteAnimationClip` and `SpriteAnimator`: flipbook frame handles,
   `frame_offsets`, repeat/direction, playhead, speed, clock and `PlaybackTable`.
-- `Skeleton2D`, `Skin2D`, `CustomSkin2D`, `CustomSkinTable2D`, `BonePose2D`,
+- `Skeleton2D`, `Skin2D`, `RuntimeSkin2D`, `RuntimeSkinTable2D`, `BonePose2D`,
   `SkeletonPose2D`, `SkeletonClipper2D`, `AnimationClip2D`, `DeformState2D`,
   `TrackPlayOptions`, `TrackMixer2D`, `AnimationGraph2D`, `Montage2D`, and
   `Animator2D`: 2D skeletal rig, composite skins, constraints, FFD deformation,
@@ -65,7 +65,7 @@ Package: `acacia-animation2d`. Zone: runtime.
    all eight 2D animation components and their `.node` descriptors,
    `.acaciadata` loaders (`Skeleton2D`, `Skin2D`, `AnimationClip2D`,
    `AnimationGraph2D`, `Montage2D`, `BoneMask`, `SpriteAnimationClip`),
-   `CustomSkinTable2D`, `AnimationTagEvent`, `CHECKPOINT_DOMAIN_2D`,
+   `RuntimeSkinTable2D`, `AnimationTagEvent`, `CHECKPOINT_DOMAIN_2D`,
    `SpriteAnimatorTick`, `AnimEvaluate2D`, transform target and socket
    propagation sets (`PreRender` pinned after `PropagateTransforms` and before
    2D consumers), optional `physics-2d` sets, and the effective-sprite

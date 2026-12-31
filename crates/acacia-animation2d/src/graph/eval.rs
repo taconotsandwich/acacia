@@ -9,7 +9,7 @@ use acacia_core::playback::PlaybackHandle;
 use acacia_loader::{AssetServer, Handle};
 
 use crate::montage::SectionExit2D;
-use crate::skeleton::{CustomSkinData2D, Skeleton2D, Skin2D};
+use crate::skeleton::{RuntimeSkinData2D, Skeleton2D, Skin2D};
 use crate::tracks::AnimationClip2D;
 
 use super::channel::{PlayChannel2D, PlaybackOutcome2D};
@@ -130,7 +130,7 @@ pub struct EvalContext2D<'a> {
     pub delta_time: f32,
     pub skeleton: &'a Skeleton2D,
     pub skin: Option<&'a Skin2D>,
-    pub custom_skin: Option<&'a CustomSkinData2D>,
+    pub runtime_skin: Option<&'a RuntimeSkinData2D>,
     pub asset_server: Option<&'a AssetServer>,
     pub active_montages: Option<&'a HashMap<String, Vec<ActiveMontageSample2D>>>,
 }

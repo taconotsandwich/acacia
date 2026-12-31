@@ -1,11 +1,11 @@
-//! C ABI tests for `Animator2D`, `CustomSkin2D`, `Skeleton2D` and
+//! C ABI tests for `Animator2D`, `RuntimeSkin2D`, `Skeleton2D` and
 //! `AnimationClip2D` asset queries, `SkeletonRenderer`, `SkeletonShadowCaster`,
 //! `SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`,
 //! `RagdollMapping2D`, and managed component probes `90..=96`.
 
 use acacia_animation_core::AnimationCheckpoints;
 use acacia_animation2d::skeleton::{
-    Attachment2D, BoneData2D, BoneInheritMode, BonePose2D, CustomSkinTable2D, IKConstraintData2D, PointAttachment2D,
+    Attachment2D, BoneData2D, BoneInheritMode, BonePose2D, IKConstraintData2D, PointAttachment2D, RuntimeSkinTable2D,
     SKELETON2D_FORMAT_VERSION, Skeleton2D, Skeleton2DLoader, Skin2D, Skin2DLoader, SlotBlendMode, SlotData2D,
     StoredSkeleton2D, StoredSkin2D, StoredSkinEntry2D, encode_skeleton_2d, encode_skin_2d,
 };
@@ -178,7 +178,7 @@ fn setup_skeletal_world() -> (World, AssetId, AssetId, AssetId) {
     server.process_dependencies();
 
     world.insert_resource(server);
-    world.insert_resource(CustomSkinTable2D::new());
+    world.insert_resource(RuntimeSkinTable2D::new());
     world.insert_resource(AnimationCheckpoints::default());
     (world, skel_id, skin_id, clip_id)
 }
@@ -219,7 +219,7 @@ fn component_probe_covers_all_eight_2d_animation_component_kinds() {
 }
 
 #[test]
-fn asset_and_custom_skin_c_abi_exports_round_trip_and_validate() {
+fn asset_and_runtime_skin_c_abi_exports_round_trip_and_validate() {
     crate::register();
     let (mut world, skel_id, skin_id, clip_id) = setup_skeletal_world();
     let skel_bytes = *skel_id.value().as_bytes();
@@ -304,23 +304,23 @@ fn asset_and_custom_skin_c_abi_exports_round_trip_and_validate() {
         assert_eq!(has, 1);
         assert_eq!(sub_id, skin_bytes);
 
-        // CustomSkin2D lifecycle + double-release safety.
+        // RuntimeSkin2D lifecycle + double-release safety.
         let mut cs_handle = 0_u64;
         assert_eq!(
-            acacia_custom_skin2d_create(Some(&skel_bytes), Out::from(&mut cs_handle)),
+            acacia_runtime_skin2d_create(Some(&skel_bytes), Out::from(&mut cs_handle)),
             StatusCode::Ok
         );
         assert_ne!(cs_handle, 0);
         assert_eq!(
-            acacia_custom_skin2d_add_skin(cs_handle, Some(&skin_bytes)),
+            acacia_runtime_skin2d_add_skin(cs_handle, Some(&skin_bytes)),
             StatusCode::Ok
         );
-        assert_eq!(acacia_custom_skin2d_clear(cs_handle), StatusCode::Ok);
-        assert_eq!(acacia_custom_skin2d_release(cs_handle), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_clear(cs_handle), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_release(cs_handle), StatusCode::Ok);
         assert_eq!(
-            acacia_custom_skin2d_clear(cs_handle),
+            acacia_runtime_skin2d_clear(cs_handle),
             StatusCode::InvalidArgument,
-            "operating on a released CustomSkin2D handle must return InvalidArgument"
+            "operating on a released RuntimeSkin2D handle must return InvalidArgument"
         );
     })
     .unwrap();
@@ -591,7 +591,7 @@ fn deferred_checked_writes_and_companion_component_exports_round_trip() {
 }
 
 #[test]
-fn custom_skin2d_release_from_unbound_thread_frees_entry() {
+fn runtime_skin2d_release_from_unbound_thread_frees_entry() {
     let (mut world, skel_id, skin_id, _) = setup_skeletal_world();
     let skel_bytes = *skel_id.value().as_bytes();
     let skin_bytes = *skin_id.value().as_bytes();
@@ -599,30 +599,30 @@ fn custom_skin2d_release_from_unbound_thread_frees_entry() {
     let handle = enter_world(&mut world, |_| {
         let mut h = 0_u64;
         assert_eq!(
-            acacia_custom_skin2d_create(Some(&skel_bytes), Out::from(&mut h)),
+            acacia_runtime_skin2d_create(Some(&skel_bytes), Out::from(&mut h)),
             StatusCode::Ok
         );
         assert_ne!(h, 0);
-        assert_eq!(acacia_custom_skin2d_add_skin(h, Some(&skin_bytes)), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_add_skin(h, Some(&skin_bytes)), StatusCode::Ok);
         h
     })
     .unwrap();
 
-    assert_eq!(world.get_resource::<CustomSkinTable2D>().unwrap().len(), 1);
+    assert_eq!(world.get_resource::<RuntimeSkinTable2D>().unwrap().len(), 1);
 
-    let status = std::thread::spawn(move || acacia_custom_skin2d_release(handle))
+    let status = std::thread::spawn(move || acacia_runtime_skin2d_release(handle))
         .join()
         .expect("unbound release thread");
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
-        world.get_resource::<CustomSkinTable2D>().unwrap().len(),
+        world.get_resource::<RuntimeSkinTable2D>().unwrap().len(),
         0,
-        "releasing a CustomSkin2D from a thread without a bound world must free its store entry"
+        "releasing a RuntimeSkin2D from a thread without a bound world must free its store entry"
     );
 }
 
 #[test]
-fn custom_skin2d_handle_from_first_world_never_touches_second_world() {
+fn runtime_skin2d_handle_from_first_world_never_touches_second_world() {
     let (mut world1, skel1, skin1, _) = setup_skeletal_world();
     let (mut world2, skel2, skin2, _) = setup_skeletal_world();
     let skel1_bytes = *skel1.value().as_bytes();
@@ -633,10 +633,10 @@ fn custom_skin2d_handle_from_first_world_never_touches_second_world() {
     let h1 = enter_world(&mut world1, |_| {
         let mut h = 0_u64;
         assert_eq!(
-            acacia_custom_skin2d_create(Some(&skel1_bytes), Out::from(&mut h)),
+            acacia_runtime_skin2d_create(Some(&skel1_bytes), Out::from(&mut h)),
             StatusCode::Ok
         );
-        assert_eq!(acacia_custom_skin2d_add_skin(h, Some(&skin1_bytes)), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_add_skin(h, Some(&skin1_bytes)), StatusCode::Ok);
         h
     })
     .unwrap();
@@ -644,10 +644,10 @@ fn custom_skin2d_handle_from_first_world_never_touches_second_world() {
     let h2 = enter_world(&mut world2, |_| {
         let mut h = 0_u64;
         assert_eq!(
-            acacia_custom_skin2d_create(Some(&skel2_bytes), Out::from(&mut h)),
+            acacia_runtime_skin2d_create(Some(&skel2_bytes), Out::from(&mut h)),
             StatusCode::Ok
         );
-        assert_eq!(acacia_custom_skin2d_add_skin(h, Some(&skin2_bytes)), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_add_skin(h, Some(&skin2_bytes)), StatusCode::Ok);
         h
     })
     .unwrap();
@@ -655,12 +655,12 @@ fn custom_skin2d_handle_from_first_world_never_touches_second_world() {
     // While both worlds live, using world1's handle inside world2 must fail and leave h2 intact.
     enter_world(&mut world2, |_| {
         assert_eq!(
-            acacia_custom_skin2d_clear(h1),
+            acacia_runtime_skin2d_clear(h1),
             StatusCode::InvalidArgument,
-            "a CustomSkin2D handle from world1 must not clear a skin in world2"
+            "a RuntimeSkin2D handle from world1 must not clear a skin in world2"
         );
         assert_eq!(
-            acacia_custom_skin2d_add_skin(h1, Some(&skin2_bytes)),
+            acacia_runtime_skin2d_add_skin(h1, Some(&skin2_bytes)),
             StatusCode::InvalidArgument
         );
     })
@@ -670,26 +670,26 @@ fn custom_skin2d_handle_from_first_world_never_touches_second_world() {
     drop(world1);
     enter_world(&mut world2, |_| {
         assert_eq!(
-            acacia_custom_skin2d_clear(h1),
+            acacia_runtime_skin2d_clear(h1),
             StatusCode::NotReady,
-            "a CustomSkin2D handle whose owning world was dropped must answer NotReady (WorldDropped)"
+            "a RuntimeSkin2D handle whose owning world was dropped must answer NotReady (WorldDropped)"
         );
         let mut removed = 0_u8;
         assert_eq!(
             // SAFETY: `"tip"` points to 3 valid UTF-8 bytes.
-            unsafe { acacia_custom_skin2d_remove_slot_entry(h2, 0, b"tip".as_ptr(), 3, Out::from(&mut removed)) },
+            unsafe { acacia_runtime_skin2d_remove_slot_entry(h2, 0, b"tip".as_ptr(), 3, Out::from(&mut removed)) },
             StatusCode::Ok
         );
         assert_eq!(removed, 1, "world2 skin entry must remain untouched");
     })
     .unwrap();
 
-    assert_eq!(acacia_custom_skin2d_release(h1), StatusCode::Ok);
-    assert_eq!(acacia_custom_skin2d_release(h2), StatusCode::Ok);
+    assert_eq!(acacia_runtime_skin2d_release(h1), StatusCode::Ok);
+    assert_eq!(acacia_runtime_skin2d_release(h2), StatusCode::Ok);
 }
 
 #[test]
-fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
+fn runtime_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
     let (mut world, skel_id, skin_id, _) = setup_skeletal_world();
     let skel_bytes = *skel_id.value().as_bytes();
     let skin_bytes = *skin_id.value().as_bytes();
@@ -711,11 +711,11 @@ fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
     let handle = enter_world(&mut world, |_| {
         let mut h = 0_u64;
         assert_eq!(
-            acacia_custom_skin2d_create(Some(&skel_bytes), Out::from(&mut h)),
+            acacia_runtime_skin2d_create(Some(&skel_bytes), Out::from(&mut h)),
             StatusCode::Ok
         );
-        assert_eq!(acacia_custom_skin2d_add_skin(h, Some(&skin_bytes)), StatusCode::Ok);
-        assert_eq!(acacia_animator2d_set_custom_skin(ffi_e, h), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_add_skin(h, Some(&skin_bytes)), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_set_runtime_skin(ffi_e, h), StatusCode::Ok);
         assert_eq!(
             // SAFETY: `"tip"` points to 3 valid UTF-8 bytes.
             unsafe { acacia_animator2d_set_slot_attachment(ffi_e, 0, 1, b"tip".as_ptr(), 3) },
@@ -736,20 +736,20 @@ fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
             ),
             StatusCode::Ok
         );
-        assert_eq!(has, 1, "point attachment from bound CustomSkin2D must resolve");
+        assert_eq!(has, 1, "point attachment from bound RuntimeSkin2D must resolve");
         h
     })
     .unwrap();
 
     // Simulate the C# GC finalizer running on an unbound background thread while `entity` still uses the skin.
-    let status = std::thread::spawn(move || acacia_custom_skin2d_finalize(handle))
+    let status = std::thread::spawn(move || acacia_runtime_skin2d_finalize(handle))
         .join()
         .expect("finalizer thread");
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
-        world.get_resource::<CustomSkinTable2D>().unwrap().len(),
+        world.get_resource::<RuntimeSkinTable2D>().unwrap().len(),
         1,
-        "finalized CustomSkin2D must stay alive while bound to Animator2D"
+        "finalized RuntimeSkin2D must stay alive while bound to Animator2D"
     );
 
     enter_world(&mut world, |_| {
@@ -770,7 +770,7 @@ fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
         );
         assert_eq!(
             has, 1,
-            "bound CustomSkin2D whose C# object was finalized must still resolve"
+            "bound RuntimeSkin2D whose C# object was finalized must still resolve"
         );
 
         // Once the animator unbinds the skin, the finalized slot is freed immediately.
@@ -778,20 +778,20 @@ fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
     })
     .unwrap();
     assert_eq!(
-        world.get_resource::<CustomSkinTable2D>().unwrap().len(),
+        world.get_resource::<RuntimeSkinTable2D>().unwrap().len(),
         0,
-        "unbinding the last Animator2D from a finalized CustomSkin2D must free its store entry"
+        "unbinding the last Animator2D from a finalized RuntimeSkin2D must free its store entry"
     );
 
-    // By contrast, an explicit Dispose (`acacia_custom_skin2d_release`) removes a bound skin immediately.
+    // By contrast, an explicit Dispose (`acacia_runtime_skin2d_release`) removes a bound skin immediately.
     let explicit_handle = enter_world(&mut world, |_| {
         let mut h = 0_u64;
         assert_eq!(
-            acacia_custom_skin2d_create(Some(&skel_bytes), Out::from(&mut h)),
+            acacia_runtime_skin2d_create(Some(&skel_bytes), Out::from(&mut h)),
             StatusCode::Ok
         );
-        assert_eq!(acacia_custom_skin2d_add_skin(h, Some(&skin_bytes)), StatusCode::Ok);
-        assert_eq!(acacia_animator2d_set_custom_skin(ffi_e, h), StatusCode::Ok);
+        assert_eq!(acacia_runtime_skin2d_add_skin(h, Some(&skin_bytes)), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_set_runtime_skin(ffi_e, h), StatusCode::Ok);
         assert_eq!(
             // SAFETY: `"tip"` points to 3 valid UTF-8 bytes.
             unsafe { acacia_animator2d_set_slot_attachment(ffi_e, 0, 1, b"tip".as_ptr(), 3) },
@@ -801,9 +801,9 @@ fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
     })
     .unwrap();
 
-    assert_eq!(acacia_custom_skin2d_release(explicit_handle), StatusCode::Ok);
+    assert_eq!(acacia_runtime_skin2d_release(explicit_handle), StatusCode::Ok);
     assert_eq!(
-        world.get_resource::<CustomSkinTable2D>().unwrap().len(),
+        world.get_resource::<RuntimeSkinTable2D>().unwrap().len(),
         0,
         "explicit Dispose must release the store entry immediately even while bound"
     );
@@ -825,7 +825,7 @@ fn custom_skin2d_bound_to_animator_survives_finalizer_until_unbound() {
         );
         assert_eq!(
             has, 0,
-            "explicitly disposed CustomSkin2D must stop resolving on Animator2D"
+            "explicitly disposed RuntimeSkin2D must stop resolving on Animator2D"
         );
     })
     .unwrap();

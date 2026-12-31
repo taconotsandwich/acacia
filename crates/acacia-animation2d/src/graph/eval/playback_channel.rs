@@ -61,7 +61,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
         if states.is_empty() {
             self.arena
                 .slot_mut(*out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             set_slot_sampled_clips(&mut self.slot_sampled_clips, *out, Vec::new());
             return;
         }
@@ -423,7 +423,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
             (None, None) => {
                 self.arena
                     .slot_mut(out)
-                    .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                    .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
                 set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
                 if elapsed >= duration {
                     node.settle(self.state, target as u16);
@@ -458,7 +458,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
         } else {
             self.arena
                 .slot_mut(out)
-                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                .reset_to_rest(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
             set_slot_sampled_clips(&mut self.slot_sampled_clips, out, Vec::new());
         }
     }
@@ -526,7 +526,7 @@ impl Evaluation2D<'_, '_, '_, '_> {
         let to = self.state_pose(node, target);
         match (from, to) {
             (Some(a), Some(b)) => {
-                let mut pose = PoseSlot2D::from_rest_pose(self.ctx.skeleton, self.ctx.skin, self.ctx.custom_skin);
+                let mut pose = PoseSlot2D::from_rest_pose(self.ctx.skeleton, self.ctx.skin, self.ctx.runtime_skin);
                 blend_pose_slots(self.ctx.skeleton, &a, &b, alpha, None, &mut pose);
                 Some(pose)
             }

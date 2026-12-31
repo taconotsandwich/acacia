@@ -250,7 +250,7 @@ pub(super) fn apply_entry_tree<'a>(
                 allow_attachment: prev_allow_att,
                 allow_draw_order: prev_allow_draw,
                 active_skin: ctx.skin,
-                custom_skin: ctx.custom_skin,
+                runtime_skin: ctx.runtime_skin,
             };
             apply_clip_timelines(
                 skeleton,
@@ -284,7 +284,7 @@ pub(super) fn apply_entry_tree<'a>(
                 allow_draw_order: allow_draw_order
                     && (entry.mixing_from.is_empty() || mix > entry.mix_draw_order_threshold),
                 active_skin: ctx.skin,
-                custom_skin: ctx.custom_skin,
+                runtime_skin: ctx.runtime_skin,
             };
             apply_clip_timelines(skeleton, clip, pose, deform_state, constraint_state, touched, &params);
         }

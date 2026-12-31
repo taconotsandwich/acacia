@@ -20,7 +20,7 @@ use crate::graph::AnimationGraph2D;
 use crate::graph::eval::GraphInstance2D;
 use crate::montage::{MontageInstance2D, OutgoingMontage2D};
 use crate::skeleton::{
-    BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
+    BonePose2D, RuntimeSkinHandle2D, RuntimeSkinPin2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
 };
 use crate::tracks::{
     AnimationClip2D, DeformState2D, TrackEntry2D, TrackMixer2D, TrackMixerError2D, TrackPlayOptions2D,
@@ -122,10 +122,10 @@ pub struct Animator2D {
     pub(crate) deform_state: DeformState2D,
     #[node_component(skip, default = SkeletonConstraintState2D::empty())]
     pub(crate) constraint_state: SkeletonConstraintState2D,
-    #[node_component(skip, default = CustomSkinHandle2D::default())]
-    pub(crate) custom_skin: CustomSkinHandle2D,
+    #[node_component(skip, default = RuntimeSkinHandle2D::default())]
+    pub(crate) runtime_skin: RuntimeSkinHandle2D,
     #[node_component(skip, default = None)]
-    pub(crate) custom_skin_binding: Option<Arc<CustomSkinPin2D>>,
+    pub(crate) runtime_skin_binding: Option<Arc<RuntimeSkinPin2D>>,
     #[node_component(skip, default = PlaybackTable::new())]
     pub(crate) playbacks: PlaybackTable,
     #[node_component(skip, default = Vec::new())]
@@ -148,10 +148,10 @@ pub struct Animator2D {
     pub(crate) bound_skeleton_ptr: usize,
     #[node_component(skip, default = 0)]
     pub(crate) bound_skin_ptr: usize,
-    #[node_component(skip, default = CustomSkinHandle2D::INVALID)]
-    pub(crate) bound_custom_skin: CustomSkinHandle2D,
+    #[node_component(skip, default = RuntimeSkinHandle2D::INVALID)]
+    pub(crate) bound_runtime_skin: RuntimeSkinHandle2D,
     #[node_component(skip, default = 0)]
-    pub(crate) bound_custom_skin_rev: u64,
+    pub(crate) bound_runtime_skin_rev: u64,
     #[node_component(skip, default = 0)]
     pub(crate) restore_revision: u64,
     #[node_component(skip, default = BTreeMap::new())]
@@ -266,8 +266,8 @@ impl Animator2D {
             pose: SkeletonPose2D::empty(),
             deform_state: DeformState2D::new(),
             constraint_state: SkeletonConstraintState2D::empty(),
-            custom_skin: CustomSkinHandle2D::INVALID,
-            custom_skin_binding: None,
+            runtime_skin: RuntimeSkinHandle2D::INVALID,
+            runtime_skin_binding: None,
             playbacks: PlaybackTable::new(),
             pending_tags: Vec::new(),
             clip_handles: BTreeMap::new(),
@@ -279,8 +279,8 @@ impl Animator2D {
             resolved_clip_refs: 0,
             bound_skeleton_ptr: 0,
             bound_skin_ptr: 0,
-            bound_custom_skin: CustomSkinHandle2D::INVALID,
-            bound_custom_skin_rev: 0,
+            bound_runtime_skin: RuntimeSkinHandle2D::INVALID,
+            bound_runtime_skin_rev: 0,
             restore_revision: 0,
             slot_attachment_overrides: BTreeMap::new(),
             bone_local_overrides: BTreeMap::new(),
@@ -329,7 +329,7 @@ impl Animator2D {
         self.constraint_state = SkeletonConstraintState2D::empty();
         self.bound_skeleton_ptr = 0;
         self.bound_skin_ptr = 0;
-        self.bound_custom_skin_rev = 0;
+        self.bound_runtime_skin_rev = 0;
         self.resolved_clip_refs = 0;
         self.initial_clip_started = false;
         self.pose_dirty = true;
@@ -347,24 +347,24 @@ impl Animator2D {
         self.skin = skin;
     }
 
-    pub(crate) fn custom_skin(&self) -> CustomSkinHandle2D {
-        self.custom_skin
+    pub(crate) fn runtime_skin(&self) -> RuntimeSkinHandle2D {
+        self.runtime_skin
     }
 
-    pub(crate) fn set_custom_skin_handle(&mut self, custom_skin: CustomSkinHandle2D) {
-        self.set_custom_skin_binding(custom_skin, None);
+    pub(crate) fn set_runtime_skin_handle(&mut self, runtime_skin: RuntimeSkinHandle2D) {
+        self.set_runtime_skin_binding(runtime_skin, None);
     }
 
-    pub(crate) fn set_custom_skin_binding(
+    pub(crate) fn set_runtime_skin_binding(
         &mut self,
-        custom_skin: CustomSkinHandle2D,
-        binding: Option<Arc<CustomSkinPin2D>>,
+        runtime_skin: RuntimeSkinHandle2D,
+        binding: Option<Arc<RuntimeSkinPin2D>>,
     ) {
-        if self.custom_skin != custom_skin {
-            self.custom_skin = custom_skin;
+        if self.runtime_skin != runtime_skin {
+            self.runtime_skin = runtime_skin;
             self.pose_dirty = true;
         }
-        self.custom_skin_binding = binding;
+        self.runtime_skin_binding = binding;
     }
 
     pub(crate) fn clip(&self) -> &Handle<AnimationClip2D> {

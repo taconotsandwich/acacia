@@ -1,5 +1,5 @@
 //! Immutable `Skin2D` tables and generational [`acacia_core::SlotTable`]-backed
-//! runtime mix-and-match `CustomSkinData2D`.
+//! runtime mix-and-match `RuntimeSkinData2D`.
 
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
@@ -213,14 +213,14 @@ impl Skin2D {
     }
 }
 
-/// Generational handle into [`CustomSkinTable2D`]. Generation `0` is `INVALID`.
+/// Generational handle into [`RuntimeSkinTable2D`]. Generation `0` is `INVALID`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct CustomSkinHandle2D {
+pub struct RuntimeSkinHandle2D {
     index: u32,
     generation: u32,
 }
 
-impl CustomSkinHandle2D {
+impl RuntimeSkinHandle2D {
     pub const INVALID: Self = Self {
         index: 0,
         generation: 0,
@@ -243,19 +243,19 @@ impl CustomSkinHandle2D {
 }
 
 /// Refcounted binding token held by every [`crate::Animator2D`] and checkpoint
-/// snapshot bound to a runtime [`super::CustomSkin2D`].
+/// snapshot bound to a runtime [`super::RuntimeSkin2D`].
 ///
-/// While at least one [`Arc<CustomSkinPin2D>`] exists, a managed GC finalizer
+/// While at least one [`Arc<RuntimeSkinPin2D>`] exists, a managed GC finalizer
 /// (`release_finalized`) marks the slot ownerless without removing its data;
 /// dropping the last pin then frees the slot automatically. An explicit
 /// `Dispose()` / Rust `Drop` (`release`) removes the slot immediately.
 #[derive(Debug)]
-pub struct CustomSkinPin2D {
-    store: Weak<dyn CustomSkinStore2D>,
-    handle: CustomSkinHandle2D,
+pub struct RuntimeSkinPin2D {
+    store: Weak<dyn RuntimeSkinStore2D>,
+    handle: RuntimeSkinHandle2D,
 }
 
-impl Drop for CustomSkinPin2D {
+impl Drop for RuntimeSkinPin2D {
     fn drop(&mut self) {
         if let Some(store) = self.store.upgrade() {
             store.on_last_pin_dropped(self.handle);
@@ -264,29 +264,29 @@ impl Drop for CustomSkinPin2D {
 }
 
 /// Process-unique FFI owner entry holding a weak store handle and a
-/// [`CustomSkinHandle2D`] without pinning the world or triggering `Drop` on
+/// [`RuntimeSkinHandle2D`] without pinning the world or triggering `Drop` on
 /// clone.
 #[derive(Debug, Clone)]
-pub struct CustomSkinOwnerRef2D {
-    store: Weak<dyn CustomSkinStore2D>,
-    handle: CustomSkinHandle2D,
+pub struct RuntimeSkinOwnerRef2D {
+    store: Weak<dyn RuntimeSkinStore2D>,
+    handle: RuntimeSkinHandle2D,
 }
 
-impl CustomSkinOwnerRef2D {
+impl RuntimeSkinOwnerRef2D {
     pub fn is_world_alive(&self) -> bool {
         self.store.strong_count() > 0
     }
 
-    pub fn belongs_to_table(&self, table: &CustomSkinTable2D) -> bool {
+    pub fn belongs_to_table(&self, table: &RuntimeSkinTable2D) -> bool {
         Weak::ptr_eq(&self.store, &table.weak_store())
     }
 
-    pub fn handle(&self) -> CustomSkinHandle2D {
+    pub fn handle(&self) -> RuntimeSkinHandle2D {
         self.handle
     }
 
-    pub fn add_skin(&self, skin: &Skin2D) -> Result<(), super::CustomSkin2DError> {
-        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+    pub fn add_skin(&self, skin: &Skin2D) -> Result<(), super::RuntimeSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::RuntimeSkin2DError::WorldDropped)?;
         store.add_skin(self.handle, skin).map_err(Into::into)
     }
 
@@ -295,27 +295,27 @@ impl CustomSkinOwnerRef2D {
         slot: u16,
         entry_name: &str,
         source_skin: &Skin2D,
-    ) -> Result<(), super::CustomSkin2DError> {
-        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+    ) -> Result<(), super::RuntimeSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::RuntimeSkin2DError::WorldDropped)?;
         store
             .copy_slot_entry(self.handle, slot, entry_name, source_skin)
             .map_err(Into::into)
     }
 
-    pub fn remove_slot_entry(&self, slot: u16, entry_name: &str) -> Result<bool, super::CustomSkin2DError> {
-        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+    pub fn remove_slot_entry(&self, slot: u16, entry_name: &str) -> Result<bool, super::RuntimeSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::RuntimeSkin2DError::WorldDropped)?;
         store
             .remove_slot_entry(self.handle, slot, entry_name)
             .map_err(Into::into)
     }
 
-    pub fn clear(&self) -> Result<(), super::CustomSkin2DError> {
-        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+    pub fn clear(&self) -> Result<(), super::RuntimeSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::RuntimeSkin2DError::WorldDropped)?;
         store.clear(self.handle).map_err(Into::into)
     }
 
-    pub fn pin_binding(&self) -> Result<(CustomSkinHandle2D, Arc<CustomSkinPin2D>), super::CustomSkin2DError> {
-        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+    pub fn pin_binding(&self) -> Result<(RuntimeSkinHandle2D, Arc<RuntimeSkinPin2D>), super::RuntimeSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::RuntimeSkin2DError::WorldDropped)?;
         let pin = store.pin_binding(&self.store, self.handle)?;
         Ok((self.handle, pin))
     }
@@ -337,40 +337,40 @@ impl CustomSkinOwnerRef2D {
     }
 }
 
-/// Host-side vtable backing [`CustomSkinTable2D`] and owned [`super::CustomSkin2D`]
+/// Host-side vtable backing [`RuntimeSkinTable2D`] and owned [`super::RuntimeSkin2D`]
 /// handles so plugin dylibs never mutate or drop host-allocated `Handle<Sprite>`
 /// entries across image boundaries.
-pub(crate) trait CustomSkinStore2D: Send + Sync + fmt::Debug {
+pub(crate) trait RuntimeSkinStore2D: Send + Sync + fmt::Debug {
     fn len(&self) -> usize;
-    fn insert(&self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D>;
-    fn get(&self, handle: CustomSkinHandle2D) -> Option<Arc<CustomSkinData2D>>;
-    fn add_skin(&self, handle: CustomSkinHandle2D, skin: &Skin2D) -> Result<(), CustomSkinStoreError>;
+    fn insert(&self, skin: RuntimeSkinData2D) -> Option<RuntimeSkinHandle2D>;
+    fn get(&self, handle: RuntimeSkinHandle2D) -> Option<Arc<RuntimeSkinData2D>>;
+    fn add_skin(&self, handle: RuntimeSkinHandle2D, skin: &Skin2D) -> Result<(), RuntimeSkinStoreError>;
     fn copy_slot_entry(
         &self,
-        handle: CustomSkinHandle2D,
+        handle: RuntimeSkinHandle2D,
         slot: u16,
         entry_name: &str,
         source_skin: &Skin2D,
-    ) -> Result<(), CustomSkinStoreError>;
+    ) -> Result<(), RuntimeSkinStoreError>;
     fn remove_slot_entry(
         &self,
-        handle: CustomSkinHandle2D,
+        handle: RuntimeSkinHandle2D,
         slot: u16,
         entry_name: &str,
-    ) -> Result<bool, CustomSkinStoreError>;
-    fn clear(&self, handle: CustomSkinHandle2D) -> Result<(), CustomSkinStoreError>;
+    ) -> Result<bool, RuntimeSkinStoreError>;
+    fn clear(&self, handle: RuntimeSkinHandle2D) -> Result<(), RuntimeSkinStoreError>;
     fn pin_binding(
         &self,
-        self_weak: &Weak<dyn CustomSkinStore2D>,
-        handle: CustomSkinHandle2D,
-    ) -> Result<Arc<CustomSkinPin2D>, CustomSkinStoreError>;
-    fn release(&self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D>;
-    fn release_finalized(&self, handle: CustomSkinHandle2D);
-    fn on_last_pin_dropped(&self, handle: CustomSkinHandle2D);
+        self_weak: &Weak<dyn RuntimeSkinStore2D>,
+        handle: RuntimeSkinHandle2D,
+    ) -> Result<Arc<RuntimeSkinPin2D>, RuntimeSkinStoreError>;
+    fn release(&self, handle: RuntimeSkinHandle2D) -> Option<RuntimeSkinData2D>;
+    fn release_finalized(&self, handle: RuntimeSkinHandle2D);
+    fn on_last_pin_dropped(&self, handle: RuntimeSkinHandle2D);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CustomSkinStoreError {
+pub(crate) enum RuntimeSkinStoreError {
     SkinNotFound,
     SkeletonMismatch,
     SlotEntryNotFound,
@@ -378,33 +378,33 @@ pub(crate) enum CustomSkinStoreError {
 }
 
 #[derive(Debug)]
-struct CustomSkinSlot2D {
-    data: Arc<CustomSkinData2D>,
-    binding_pin: Weak<CustomSkinPin2D>,
+struct RuntimeSkinSlot2D {
+    data: Arc<RuntimeSkinData2D>,
+    binding_pin: Weak<RuntimeSkinPin2D>,
     owner_alive: bool,
 }
 
 #[derive(Debug, Default)]
-struct HostCustomSkinStore2D {
-    slots: Mutex<SlotTable<CustomSkinSlot2D>>,
+struct HostRuntimeSkinStore2D {
+    slots: Mutex<SlotTable<RuntimeSkinSlot2D>>,
 }
 
-impl CustomSkinStore2D for HostCustomSkinStore2D {
+impl RuntimeSkinStore2D for HostRuntimeSkinStore2D {
     fn len(&self) -> usize {
         self.slots.lock().unwrap_or_else(|p| p.into_inner()).len()
     }
 
-    fn insert(&self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D> {
+    fn insert(&self, skin: RuntimeSkinData2D) -> Option<RuntimeSkinHandle2D> {
         let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
-        let (index, generation) = slots.insert(CustomSkinSlot2D {
+        let (index, generation) = slots.insert(RuntimeSkinSlot2D {
             data: Arc::new(skin),
             binding_pin: Weak::new(),
             owner_alive: true,
         })?;
-        Some(CustomSkinHandle2D { index, generation })
+        Some(RuntimeSkinHandle2D { index, generation })
     }
 
-    fn get(&self, handle: CustomSkinHandle2D) -> Option<Arc<CustomSkinData2D>> {
+    fn get(&self, handle: RuntimeSkinHandle2D) -> Option<Arc<RuntimeSkinData2D>> {
         if !handle.is_valid() {
             return None;
         }
@@ -415,86 +415,86 @@ impl CustomSkinStore2D for HostCustomSkinStore2D {
             .map(|slot| Arc::clone(&slot.data))
     }
 
-    fn add_skin(&self, handle: CustomSkinHandle2D, skin: &Skin2D) -> Result<(), CustomSkinStoreError> {
+    fn add_skin(&self, handle: RuntimeSkinHandle2D, skin: &Skin2D) -> Result<(), RuntimeSkinStoreError> {
         if !handle.is_valid() {
-            return Err(CustomSkinStoreError::SkinNotFound);
+            return Err(RuntimeSkinStoreError::SkinNotFound);
         }
         let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
         let slot = slots
             .get_mut(handle.index, handle.generation)
-            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+            .map_err(|_| RuntimeSkinStoreError::SkinNotFound)?;
         Arc::make_mut(&mut slot.data).add_skin(skin).map_err(|err| match err {
-            SkeletonValidationError::SkinSkeletonMismatch => CustomSkinStoreError::SkeletonMismatch,
-            _ => CustomSkinStoreError::CapacityExceeded,
+            SkeletonValidationError::SkinSkeletonMismatch => RuntimeSkinStoreError::SkeletonMismatch,
+            _ => RuntimeSkinStoreError::CapacityExceeded,
         })
     }
 
     fn copy_slot_entry(
         &self,
-        handle: CustomSkinHandle2D,
+        handle: RuntimeSkinHandle2D,
         slot_idx: u16,
         entry_name: &str,
         source_skin: &Skin2D,
-    ) -> Result<(), CustomSkinStoreError> {
+    ) -> Result<(), RuntimeSkinStoreError> {
         if !handle.is_valid() {
-            return Err(CustomSkinStoreError::SkinNotFound);
+            return Err(RuntimeSkinStoreError::SkinNotFound);
         }
         let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
         let slot = slots
             .get_mut(handle.index, handle.generation)
-            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+            .map_err(|_| RuntimeSkinStoreError::SkinNotFound)?;
         match Arc::make_mut(&mut slot.data).copy_slot_entry(slot_idx, entry_name, source_skin) {
             Ok(true) => Ok(()),
-            Ok(false) => Err(CustomSkinStoreError::SlotEntryNotFound),
-            Err(SkeletonValidationError::SkinSkeletonMismatch) => Err(CustomSkinStoreError::SkeletonMismatch),
-            Err(_) => Err(CustomSkinStoreError::CapacityExceeded),
+            Ok(false) => Err(RuntimeSkinStoreError::SlotEntryNotFound),
+            Err(SkeletonValidationError::SkinSkeletonMismatch) => Err(RuntimeSkinStoreError::SkeletonMismatch),
+            Err(_) => Err(RuntimeSkinStoreError::CapacityExceeded),
         }
     }
 
     fn remove_slot_entry(
         &self,
-        handle: CustomSkinHandle2D,
+        handle: RuntimeSkinHandle2D,
         slot_idx: u16,
         entry_name: &str,
-    ) -> Result<bool, CustomSkinStoreError> {
+    ) -> Result<bool, RuntimeSkinStoreError> {
         if !handle.is_valid() {
-            return Err(CustomSkinStoreError::SkinNotFound);
+            return Err(RuntimeSkinStoreError::SkinNotFound);
         }
         let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
         let slot = slots
             .get_mut(handle.index, handle.generation)
-            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+            .map_err(|_| RuntimeSkinStoreError::SkinNotFound)?;
         Ok(Arc::make_mut(&mut slot.data).remove_slot_entry(slot_idx, entry_name))
     }
 
-    fn clear(&self, handle: CustomSkinHandle2D) -> Result<(), CustomSkinStoreError> {
+    fn clear(&self, handle: RuntimeSkinHandle2D) -> Result<(), RuntimeSkinStoreError> {
         if !handle.is_valid() {
-            return Err(CustomSkinStoreError::SkinNotFound);
+            return Err(RuntimeSkinStoreError::SkinNotFound);
         }
         let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
         let slot = slots
             .get_mut(handle.index, handle.generation)
-            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+            .map_err(|_| RuntimeSkinStoreError::SkinNotFound)?;
         Arc::make_mut(&mut slot.data).clear();
         Ok(())
     }
 
     fn pin_binding(
         &self,
-        self_weak: &Weak<dyn CustomSkinStore2D>,
-        handle: CustomSkinHandle2D,
-    ) -> Result<Arc<CustomSkinPin2D>, CustomSkinStoreError> {
+        self_weak: &Weak<dyn RuntimeSkinStore2D>,
+        handle: RuntimeSkinHandle2D,
+    ) -> Result<Arc<RuntimeSkinPin2D>, RuntimeSkinStoreError> {
         if !handle.is_valid() {
-            return Err(CustomSkinStoreError::SkinNotFound);
+            return Err(RuntimeSkinStoreError::SkinNotFound);
         }
         let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
         let slot = slots
             .get_mut(handle.index, handle.generation)
-            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+            .map_err(|_| RuntimeSkinStoreError::SkinNotFound)?;
         if let Some(pin) = slot.binding_pin.upgrade() {
             return Ok(pin);
         }
-        let pin = Arc::new(CustomSkinPin2D {
+        let pin = Arc::new(RuntimeSkinPin2D {
             store: Weak::clone(self_weak),
             handle,
         });
@@ -502,7 +502,7 @@ impl CustomSkinStore2D for HostCustomSkinStore2D {
         Ok(pin)
     }
 
-    fn release(&self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D> {
+    fn release(&self, handle: RuntimeSkinHandle2D) -> Option<RuntimeSkinData2D> {
         if !handle.is_valid() {
             return None;
         }
@@ -513,7 +513,7 @@ impl CustomSkinStore2D for HostCustomSkinStore2D {
         removed.map(|slot| Arc::unwrap_or_clone(slot.data))
     }
 
-    fn release_finalized(&self, handle: CustomSkinHandle2D) {
+    fn release_finalized(&self, handle: RuntimeSkinHandle2D) {
         if !handle.is_valid() {
             return;
         }
@@ -532,7 +532,7 @@ impl CustomSkinStore2D for HostCustomSkinStore2D {
         drop(removed);
     }
 
-    fn on_last_pin_dropped(&self, handle: CustomSkinHandle2D) {
+    fn on_last_pin_dropped(&self, handle: RuntimeSkinHandle2D) {
         if !handle.is_valid() {
             return;
         }
@@ -551,26 +551,26 @@ impl CustomSkinStore2D for HostCustomSkinStore2D {
     }
 }
 
-/// World/session storage of runtime [`CustomSkinData2D`] instances backed by
+/// World/session storage of runtime [`RuntimeSkinData2D`] instances backed by
 /// [`acacia_core::SlotTable`] behind a host-owned trait object so stale or
 /// double-released handles never alias and plugin dylibs drop safely.
 #[derive(Debug)]
-pub struct CustomSkinTable2D {
-    store: Arc<dyn CustomSkinStore2D>,
+pub struct RuntimeSkinTable2D {
+    store: Arc<dyn RuntimeSkinStore2D>,
 }
 
-impl Default for CustomSkinTable2D {
+impl Default for RuntimeSkinTable2D {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Resource for CustomSkinTable2D {}
+impl Resource for RuntimeSkinTable2D {}
 
-impl CustomSkinTable2D {
+impl RuntimeSkinTable2D {
     pub fn new() -> Self {
         Self {
-            store: Arc::new(HostCustomSkinStore2D::default()),
+            store: Arc::new(HostRuntimeSkinStore2D::default()),
         }
     }
 
@@ -582,37 +582,37 @@ impl CustomSkinTable2D {
         self.len() == 0
     }
 
-    pub(crate) fn weak_store(&self) -> Weak<dyn CustomSkinStore2D> {
+    pub(crate) fn weak_store(&self) -> Weak<dyn RuntimeSkinStore2D> {
         Arc::downgrade(&self.store)
     }
 
-    pub fn create_owner(&self, skeleton_id: AssetId) -> Option<CustomSkinOwnerRef2D> {
-        let handle = self.insert(CustomSkinData2D::new(skeleton_id))?;
-        Some(CustomSkinOwnerRef2D {
+    pub fn create_owner(&self, skeleton_id: AssetId) -> Option<RuntimeSkinOwnerRef2D> {
+        let handle = self.insert(RuntimeSkinData2D::new(skeleton_id))?;
+        Some(RuntimeSkinOwnerRef2D {
             store: self.weak_store(),
             handle,
         })
     }
 
-    pub fn insert(&self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D> {
+    pub fn insert(&self, skin: RuntimeSkinData2D) -> Option<RuntimeSkinHandle2D> {
         self.store.insert(skin)
     }
 
-    pub fn get(&self, handle: CustomSkinHandle2D) -> Option<Arc<CustomSkinData2D>> {
+    pub fn get(&self, handle: RuntimeSkinHandle2D) -> Option<Arc<RuntimeSkinData2D>> {
         self.store.get(handle)
     }
 
-    pub fn add_skin(&self, handle: CustomSkinHandle2D, skin: &Skin2D) -> Result<(), super::CustomSkin2DError> {
+    pub fn add_skin(&self, handle: RuntimeSkinHandle2D, skin: &Skin2D) -> Result<(), super::RuntimeSkin2DError> {
         self.store.add_skin(handle, skin).map_err(Into::into)
     }
 
     pub fn copy_slot_entry(
         &self,
-        handle: CustomSkinHandle2D,
+        handle: RuntimeSkinHandle2D,
         slot: u16,
         entry_name: &str,
         source_skin: &Skin2D,
-    ) -> Result<(), super::CustomSkin2DError> {
+    ) -> Result<(), super::RuntimeSkin2DError> {
         self.store
             .copy_slot_entry(handle, slot, entry_name, source_skin)
             .map_err(Into::into)
@@ -620,20 +620,20 @@ impl CustomSkinTable2D {
 
     pub fn remove_slot_entry(
         &self,
-        handle: CustomSkinHandle2D,
+        handle: RuntimeSkinHandle2D,
         slot: u16,
         entry_name: &str,
-    ) -> Result<bool, super::CustomSkin2DError> {
+    ) -> Result<bool, super::RuntimeSkin2DError> {
         self.store
             .remove_slot_entry(handle, slot, entry_name)
             .map_err(Into::into)
     }
 
-    pub fn clear_skin(&self, handle: CustomSkinHandle2D) -> Result<(), super::CustomSkin2DError> {
+    pub fn clear_skin(&self, handle: RuntimeSkinHandle2D) -> Result<(), super::RuntimeSkin2DError> {
         self.store.clear(handle).map_err(Into::into)
     }
 
-    pub fn remove(&self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D> {
+    pub fn remove(&self, handle: RuntimeSkinHandle2D) -> Option<RuntimeSkinData2D> {
         self.store.release(handle)
     }
 }
@@ -641,7 +641,7 @@ impl CustomSkinTable2D {
 /// Runtime composite skin combining entries and required bones/constraints from
 /// multiple [`Skin2D`] assets (e.g., armor + weapon + hair + expression).
 #[derive(Debug, Clone)]
-pub struct CustomSkinData2D {
+pub struct RuntimeSkinData2D {
     skeleton: AssetId,
     revision: u64,
     bones: Vec<u16>,
@@ -652,7 +652,7 @@ pub struct CustomSkinData2D {
     entries: Vec<ResolvedSkinEntry2D>,
 }
 
-impl CustomSkinData2D {
+impl RuntimeSkinData2D {
     pub fn new(skeleton: AssetId) -> Self {
         Self {
             skeleton,

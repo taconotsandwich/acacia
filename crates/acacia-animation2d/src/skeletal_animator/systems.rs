@@ -21,7 +21,7 @@ use crate::graph::eval::{
 use crate::graph::pose_ops::PoseArena2D;
 use crate::montage::{Montage2D, MontageAssetState2D};
 use crate::skeleton::{
-    CustomSkinData2D, CustomSkinTable2D, Skeleton2D, SkeletonConstraintContext2D, SkeletonConstraintState2D,
+    RuntimeSkinData2D, RuntimeSkinTable2D, Skeleton2D, SkeletonConstraintContext2D, SkeletonConstraintState2D,
     SkeletonPose2D, evaluate_pose_with_constraints,
 };
 use crate::tracks::{AnimationClip2D, TrackMixerApplyContext2D, TrackPlayOptions2D, TrackTagNotification2D};
@@ -41,7 +41,7 @@ pub fn animator_2d_evaluate_system<const FIXED: bool>(
     time: Option<Res<'_, Time>>,
     fixed: Option<Res<'_, FixedTimestep>>,
     server: Option<Res<'_, AssetServer>>,
-    custom_skins: Option<Res<'_, CustomSkinTable2D>>,
+    runtime_skins: Option<Res<'_, RuntimeSkinTable2D>>,
     mut tag_events: EventWriter<'_, AnimationTagEvent>,
     mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
 ) {
@@ -52,7 +52,7 @@ pub fn animator_2d_evaluate_system<const FIXED: bool>(
     };
     let fixed_step = FIXED.then(|| fixed.as_deref().map(|f| f.fixed_delta_secs)).flatten();
     let server_ref = server.as_deref();
-    let custom_skins_ref = custom_skins.as_deref();
+    let runtime_skins_ref = runtime_skins.as_deref();
 
     for (entity, mut animator) in animators.iter_mut() {
         if animator.update_mode != mode {
@@ -74,7 +74,7 @@ pub fn animator_2d_evaluate_system<const FIXED: bool>(
             &mut animator,
             dt,
             server_ref,
-            custom_skins_ref,
+            runtime_skins_ref,
             &mut tag_events,
             engine_events.as_deref_mut(),
         );
@@ -173,7 +173,7 @@ fn evaluate_entity(
     animator: &mut acacia_ecs::MutRef<'_, Animator2D>,
     dt: f32,
     server: Option<&AssetServer>,
-    custom_skins: Option<&CustomSkinTable2D>,
+    runtime_skins: Option<&RuntimeSkinTable2D>,
     tag_events: &mut EventWriter<'_, AnimationTagEvent>,
     engine_events: Option<&mut acacia_events::EngineEventQueue>,
 ) {
@@ -220,10 +220,10 @@ fn evaluate_entity(
         .filter(|s| s.skeleton_id() == AssetId::NIL || s.skeleton_id() == skeleton_id);
     let skin_ptr = skin_arc.as_ref().map_or(0, |s| Arc::as_ptr(s) as usize);
 
-    let custom_skin_arc = custom_skins
-        .and_then(|table| table.get(animator.custom_skin))
+    let runtime_skin_arc = runtime_skins
+        .and_then(|table| table.get(animator.runtime_skin))
         .filter(|cs| cs.skeleton_id() == AssetId::NIL || cs.skeleton_id() == skeleton_id);
-    let custom_skin_rev = custom_skin_arc.as_deref().map_or(0, CustomSkinData2D::revision);
+    let runtime_skin_rev = runtime_skin_arc.as_deref().map_or(0, RuntimeSkinData2D::revision);
 
     let upgraded_clip = resolve_upgraded_handle(&animator.clip, server);
     let upgraded_graph = resolve_upgraded_handle(&animator.graph_instance.graph, server);
@@ -239,8 +239,8 @@ fn evaluate_entity(
 
     let binding_changed = animator.bound_skeleton_ptr != skel_ptr
         || animator.bound_skin_ptr != skin_ptr
-        || animator.bound_custom_skin != animator.custom_skin
-        || animator.bound_custom_skin_rev != custom_skin_rev;
+        || animator.bound_runtime_skin != animator.runtime_skin
+        || animator.bound_runtime_skin_rev != runtime_skin_rev;
     let flip_changed = animator.pose.flip_x() != animator.flip_x || animator.pose.flip_y() != animator.flip_y;
     let handle_upgraded =
         upgraded_skeleton.is_some() || upgraded_skin.is_some() || upgraded_clip.is_some() || upgraded_graph.is_some();
@@ -318,8 +318,8 @@ fn evaluate_entity(
         anim.bound_skeleton_ptr = skel_ptr;
     }
     anim.bound_skin_ptr = skin_ptr;
-    anim.bound_custom_skin = anim.custom_skin;
-    anim.bound_custom_skin_rev = custom_skin_rev;
+    anim.bound_runtime_skin = anim.runtime_skin;
+    anim.bound_runtime_skin_rev = runtime_skin_rev;
     anim.pose.set_flip(anim.flip_x, anim.flip_y);
     let _ = anim.mixer.set_speed(anim.speed);
 
@@ -377,7 +377,7 @@ fn evaluate_entity(
 
     let ctx = TrackMixerApplyContext2D {
         skin: skin_arc.as_deref(),
-        custom_skin: custom_skin_arc.as_deref(),
+        runtime_skin: runtime_skin_arc.as_deref(),
         delta_seconds: dt,
     };
     let graph_evaluated = match graph_arc {
@@ -425,7 +425,7 @@ fn evaluate_entity(
         let ffd_lookup = |slot: u16, attachment: &str| deform_ref.offsets(slot, attachment);
         let constraint_ctx = SkeletonConstraintContext2D {
             skin: ctx.skin,
-            custom_skin: ctx.custom_skin,
+            runtime_skin: ctx.runtime_skin,
             delta_seconds: if dt.is_finite() && dt > 0.0 { dt } else { 0.0 },
             ffd_lookup: Some(&ffd_lookup),
         };
@@ -488,13 +488,13 @@ fn evaluate_loaded_graph_and_montages(
         usize::from(graph.max_concurrent_poses()).max(1),
         skeleton_arc,
         ctx.skin,
-        ctx.custom_skin,
+        ctx.runtime_skin,
     );
     let eval_ctx = EvalContext2D {
         delta_time: scaled_dt,
         skeleton: skeleton_arc,
         skin: ctx.skin,
-        custom_skin: ctx.custom_skin,
+        runtime_skin: ctx.runtime_skin,
         asset_server: server,
         active_montages: (!active_montage_samples.is_empty()).then_some(&active_montage_samples),
     };

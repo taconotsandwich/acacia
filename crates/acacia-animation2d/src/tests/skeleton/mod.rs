@@ -4,12 +4,12 @@ use uuid::Uuid;
 
 use crate::skeleton::{
     Attachment2D, BoneData2D, BoneInheritMode, BonePose2D, BoundingBoxAttachment2D, ClippingAttachment2D,
-    CustomSkinData2D, CustomSkinHandle2D, CustomSkinTable2D, IKConstraintData2D, MAX_CLIPPING_VERTICES_2D,
-    MAX_SEQUENCE_FRAMES_2D, MeshAttachment2D, PathAttachment2D, PathConstraintData2D, PathPositionMode, PathRotateMode,
-    PathSpacingMode, PhysicsConstraintData2D, PointAttachment2D, RegionAttachment2D, ResolvedAttachment2D,
-    SKELETON2D_FORMAT_VERSION, Skeleton2D, SkeletonValidationError, Skin2D, SlotBlendMode, SlotData2D,
-    StoredSkeleton2D, StoredSkin2D, StoredSkinEntry2D, TransformConstraintData2D, UpdateOp2D, VertexVertices2D,
-    decode_skeleton_2d, decode_skin_2d,
+    IKConstraintData2D, MAX_CLIPPING_VERTICES_2D, MAX_SEQUENCE_FRAMES_2D, MeshAttachment2D, PathAttachment2D,
+    PathConstraintData2D, PathPositionMode, PathRotateMode, PathSpacingMode, PhysicsConstraintData2D,
+    PointAttachment2D, RegionAttachment2D, ResolvedAttachment2D, RuntimeSkinData2D, RuntimeSkinHandle2D,
+    RuntimeSkinTable2D, SKELETON2D_FORMAT_VERSION, Skeleton2D, SkeletonValidationError, Skin2D, SlotBlendMode,
+    SlotData2D, StoredSkeleton2D, StoredSkin2D, StoredSkinEntry2D, TransformConstraintData2D, UpdateOp2D,
+    VertexVertices2D, decode_skeleton_2d, decode_skin_2d,
 };
 #[cfg(any(feature = "authoring", feature = "render"))]
 use crate::skeleton::{encode_skeleton_2d, encode_skin_2d};
@@ -375,7 +375,7 @@ fn update_plan_interleaves_constraints_in_order_and_re_sorts_descendants() {
 }
 
 #[test]
-fn custom_skin_table_uses_generational_slots_and_composes_entries() {
+fn runtime_skin_table_uses_generational_slots_and_composes_entries() {
     let skel_a = asset_id(1);
     let skel_b = asset_id(2);
 
@@ -424,10 +424,10 @@ fn custom_skin_table_uses_generational_slots_and_composes_entries() {
     let weapon = Skin2D::from_stored(&weapon_stored, None).unwrap();
     let foreign = Skin2D::from_stored(&foreign_stored, None).unwrap();
 
-    let table = CustomSkinTable2D::new();
-    assert!(table.get(CustomSkinHandle2D::INVALID).is_none());
+    let table = RuntimeSkinTable2D::new();
+    assert!(table.get(RuntimeSkinHandle2D::INVALID).is_none());
 
-    let handle = table.insert(CustomSkinData2D::new(skel_a)).expect("slot available");
+    let handle = table.insert(RuntimeSkinData2D::new(skel_a)).expect("slot available");
     assert!(handle.is_valid());
     {
         table.add_skin(handle, &armor).unwrap();
@@ -438,11 +438,11 @@ fn custom_skin_table_uses_generational_slots_and_composes_entries() {
         table.copy_slot_entry(handle, 2, "sword", &weapon).unwrap();
         assert_eq!(
             table.copy_slot_entry(handle, 2, "missing", &weapon),
-            Err(crate::skeleton::CustomSkin2DError::SlotEntryNotFound)
+            Err(crate::skeleton::RuntimeSkin2DError::SlotEntryNotFound)
         );
         assert_eq!(
             table.add_skin(handle, &foreign),
-            Err(crate::skeleton::CustomSkin2DError::SkeletonMismatch)
+            Err(crate::skeleton::RuntimeSkin2DError::SkeletonMismatch)
         );
         assert!(table.remove_slot_entry(handle, 1, "chest").unwrap());
         assert!(!table.remove_slot_entry(handle, 1, "chest").unwrap());

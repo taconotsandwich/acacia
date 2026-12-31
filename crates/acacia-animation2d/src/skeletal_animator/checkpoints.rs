@@ -19,7 +19,7 @@ use crate::graph::eval::{GraphInstance2D, GraphRuntimeState2D};
 use crate::montage::{MontageInstance2D, OutgoingMontage2D};
 use crate::physics_sync::RagdollMapping2D;
 use crate::skeleton::{
-    BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D,
+    BonePose2D, PhysicsConstraintState2D, RuntimeSkinHandle2D, RuntimeSkinPin2D, Skeleton2D, SkeletonConstraintState2D,
     SkeletonPose2D, Skin2D,
 };
 use crate::tracks::{AnimationClip2D, DeformState2D, MAX_TRACKS_2D, TrackMixerSnapshot2D, TrackTagNotification2D};
@@ -47,10 +47,10 @@ pub struct AnimatorSnapshot2D {
     pub clock: ClockId,
     pub flip_x: bool,
     pub flip_y: bool,
-    pub custom_skin: CustomSkinHandle2D,
-    pub custom_skin_binding: Option<Arc<CustomSkinPin2D>>,
-    pub bound_custom_skin: CustomSkinHandle2D,
-    pub bound_custom_skin_rev: u64,
+    pub runtime_skin: RuntimeSkinHandle2D,
+    pub runtime_skin_binding: Option<Arc<RuntimeSkinPin2D>>,
+    pub bound_runtime_skin: RuntimeSkinHandle2D,
+    pub bound_runtime_skin_rev: u64,
     pub initial_clip_started: bool,
     pub mixer: TrackMixerSnapshot2D,
     pub pose: SkeletonPose2D,
@@ -117,10 +117,10 @@ impl AnimatorSnapshot2D {
             clock: animator.clock,
             flip_x: animator.flip_x,
             flip_y: animator.flip_y,
-            custom_skin: animator.custom_skin,
-            custom_skin_binding: animator.custom_skin_binding.clone(),
-            bound_custom_skin: animator.bound_custom_skin,
-            bound_custom_skin_rev: animator.bound_custom_skin_rev,
+            runtime_skin: animator.runtime_skin,
+            runtime_skin_binding: animator.runtime_skin_binding.clone(),
+            bound_runtime_skin: animator.bound_runtime_skin,
+            bound_runtime_skin_rev: animator.bound_runtime_skin_rev,
             initial_clip_started: animator.initial_clip_started,
             mixer: animator.mixer.capture_snapshot(),
             pose: animator.pose.clone(),
@@ -270,10 +270,10 @@ impl CapturedCheckpoint for Captured2D {
         anim.clock = self.snapshot.clock;
         anim.flip_x = self.snapshot.flip_x;
         anim.flip_y = self.snapshot.flip_y;
-        anim.custom_skin = self.snapshot.custom_skin;
-        anim.custom_skin_binding = self.snapshot.custom_skin_binding.clone();
-        anim.bound_custom_skin = self.snapshot.bound_custom_skin;
-        anim.bound_custom_skin_rev = self.snapshot.bound_custom_skin_rev;
+        anim.runtime_skin = self.snapshot.runtime_skin;
+        anim.runtime_skin_binding = self.snapshot.runtime_skin_binding.clone();
+        anim.bound_runtime_skin = self.snapshot.bound_runtime_skin;
+        anim.bound_runtime_skin_rev = self.snapshot.bound_runtime_skin_rev;
         anim.initial_clip_started = self.snapshot.initial_clip_started;
         anim.pose = self.snapshot.pose.clone();
         anim.deform_state = self.snapshot.deform_state.clone();

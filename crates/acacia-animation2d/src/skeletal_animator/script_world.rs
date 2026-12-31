@@ -30,7 +30,7 @@ use crate::montage::Montage2D;
 use crate::physics_sync::{RagdollMapping2D, SkeletonCollider};
 use crate::renderer::{SkeletonRenderer, SkeletonShadowCaster};
 use crate::skeletal_animator::{Animator2D, Animator2DError, CHECKPOINT_DOMAIN_2D};
-use crate::skeleton::{BonePose2D, CustomSkinTable2D, Skeleton2D, Skin2D, SlotIndex};
+use crate::skeleton::{BonePose2D, RuntimeSkinTable2D, Skeleton2D, Skin2D, SlotIndex};
 use crate::sockets::SocketAttachment2D;
 use crate::tracks::{AnimationClip2D, TrackMixBlend, TrackPlayOptions};
 use crate::transform_target::TransformAnimationTarget2D;
@@ -41,7 +41,7 @@ impl CallAccess for Animator2D {
         layout_claim::<Transform2D>("Transform2D", CLAIM_AXIS_COMPONENT_READ),
         layout_claim::<WorldTransform2D>("WorldTransform2D", CLAIM_AXIS_COMPONENT_READ),
         layout_claim::<AnimationCheckpoints>("AnimationCheckpoints", CLAIM_AXIS_RESOURCE_READ),
-        layout_claim::<CustomSkinTable2D>("CustomSkinTable2D", CLAIM_AXIS_RESOURCE_READ),
+        layout_claim::<RuntimeSkinTable2D>("RuntimeSkinTable2D", CLAIM_AXIS_RESOURCE_READ),
         #[cfg(feature = "physics-2d")]
         layout_claim::<RagdollMapping2D>("RagdollMapping2D", CLAIM_AXIS_COMPONENT_READ),
     ];
@@ -363,9 +363,9 @@ impl Animator2D {
         let skel_asset = bound_skeleton(ctx, entity)?;
         let skin_asset = bound_skin(ctx, entity);
         let animator = ctx.get_on::<Self>(entity)?;
-        let custom_skin = ctx
-            .resource::<CustomSkinTable2D>()
-            .and_then(|table| table.get(animator.custom_skin()));
+        let runtime_skin = ctx
+            .resource::<RuntimeSkinTable2D>()
+            .and_then(|table| table.get(animator.runtime_skin()));
         let world = ctx.get_on::<WorldTransform2D>(entity);
         let local = ctx.get_on::<Transform2D>(entity);
         skel_asset
@@ -375,7 +375,7 @@ impl Animator2D {
                         animator.compute_point_attachment_world_pose(
                             skeleton,
                             Some(skin),
-                            custom_skin.as_deref(),
+                            runtime_skin.as_deref(),
                             slot,
                             world.as_deref(),
                             local.as_deref(),
@@ -386,7 +386,7 @@ impl Animator2D {
                 None => animator.compute_point_attachment_world_pose(
                     skeleton,
                     None,
-                    custom_skin.as_deref(),
+                    runtime_skin.as_deref(),
                     slot,
                     world.as_deref(),
                     local.as_deref(),
@@ -402,9 +402,9 @@ impl Animator2D {
         let skel_asset = bound_skeleton(ctx, entity)?;
         let skin_asset = bound_skin(ctx, entity);
         let animator = ctx.get_on::<Self>(entity)?;
-        let custom_skin = ctx
-            .resource::<CustomSkinTable2D>()
-            .and_then(|table| table.get(animator.custom_skin()));
+        let runtime_skin = ctx
+            .resource::<RuntimeSkinTable2D>()
+            .and_then(|table| table.get(animator.runtime_skin()));
         let world = ctx.get_on::<WorldTransform2D>(entity);
         let local = ctx.get_on::<Transform2D>(entity);
         skel_asset
@@ -414,7 +414,7 @@ impl Animator2D {
                         animator.hit_test_bounding_box_world(
                             skeleton,
                             Some(skin),
-                            custom_skin.as_deref(),
+                            runtime_skin.as_deref(),
                             world_point,
                             world.as_deref(),
                             local.as_deref(),
@@ -425,7 +425,7 @@ impl Animator2D {
                 None => animator.hit_test_bounding_box_world(
                     skeleton,
                     None,
-                    custom_skin.as_deref(),
+                    runtime_skin.as_deref(),
                     world_point,
                     world.as_deref(),
                     local.as_deref(),

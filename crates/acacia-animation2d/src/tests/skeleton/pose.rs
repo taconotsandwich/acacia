@@ -7,7 +7,7 @@ use glam::{Affine2, Vec2};
 
 use super::{asset_id, sample_stored_skeleton};
 use crate::skeleton::{
-    Attachment2D, BoneInheritMode, BonePose2D, CustomSkinData2D, PointAttachment2D, ResolvedAttachment2D, Skeleton2D,
+    Attachment2D, BoneInheritMode, BonePose2D, PointAttachment2D, ResolvedAttachment2D, RuntimeSkinData2D, Skeleton2D,
     SkeletonPose2D, Skin2D, StoredSkin2D, StoredSkinEntry2D, UpdateOp2D, compute_bone_world_affine,
     effective_slot_color,
 };
@@ -154,8 +154,8 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
     assert!(invoked_ops.contains(&UpdateOp2D::IK(0)));
     assert!(pose.bone_world_affine(5).unwrap().translation.x > 50.0);
 
-    // Custom skin overrides active skin, which overrides default skin.
-    let mut custom = CustomSkinData2D::new(asset_id(1));
+    // Runtime skin overrides active skin, which overrides default skin.
+    let mut custom = RuntimeSkinData2D::new(asset_id(1));
     let override_skin = Skin2D::from_stored(
         &StoredSkin2D {
             version: 0,
@@ -182,7 +182,7 @@ fn pose_instance_tracks_skin_required_activity_draw_order_and_attachment_fallbac
 
     match pose.resolve_slot_attachment(&skeleton, 2, Some(&cape_skin), Some(&custom)) {
         Some(ResolvedAttachment2D::Point(pt)) => assert_vec2_close(pt.position, Vec2::new(42.0, 0.0)),
-        other => panic!("expected custom skin point override, got {other:?}"),
+        other => panic!("expected runtime skin point override, got {other:?}"),
     }
     match pose.resolve_slot_attachment(&skeleton, 2, Some(&cape_skin), None) {
         Some(ResolvedAttachment2D::Point(pt)) => assert_vec2_close(pt.position, Vec2::new(7.0, 3.0)),

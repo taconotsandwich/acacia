@@ -893,7 +893,7 @@ impl SkeletalClipPreview2D {
             &mut self.constraints,
             &TrackMixerApplyContext2D {
                 skin: self.skin.as_deref(),
-                custom_skin: None,
+                runtime_skin: None,
                 delta_seconds: 0.0,
             },
             |id| (id == clip_id).then_some(clip_ref.as_ref()),
