@@ -15,8 +15,11 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// continuity at interruption, and the no-VCams failure mode.
 /// </summary>
 [Collection(ScriptPacketDataPlaneCollection.Name)]
-public class CameraBrainResolveTests
+public class CameraBrainResolveTests : IDisposable
 {
+    /// <summary>Forgets the epochs that <see cref="DetachedScripts"/> answered with, far above those of a native world.</summary>
+    public void Dispose() => ScriptOwnerCache.EvictAll();
+
     private static CameraState3D StateAt(Vector3 position) =>
         new CameraState3D
         {
