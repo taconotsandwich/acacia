@@ -1,0 +1,158 @@
+use super::*;
+use acacia_tilemap::tileset::{TileCollision2D, TileOccluder2D};
+
+fn import_occluder(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia_tilemap::Tileset2D {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    write_solid_png(&dir.join("terrain.png"), 64, 16, [80, 120, 160, 255]);
+    if let Some((name, contents)) = metadata {
+        fs::write(dir.join(name), contents).expect("write Tiled fixture");
+    }
+    let descriptor_path = dir.join("terrain.tilesetimport");
+    fs::write(&descriptor_path, descriptor).expect("write descriptor");
+    let asset_id = AssetId::new();
+    let ctx = acacia_import_test_support::requests::execute_request(
+        asset_id,
+        descriptor_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+    );
+    let result = TilesetImporter.execute(&ctx, &mut ()).expect("import occluder");
+    let output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "acacia.tilemap.tileset")
+        .expect("tileset output");
+    let bytes = fs::read(&output.output_path).expect("read emitted tileset");
+    let runtime = Tileset2DLoader
+        .load(&bytes, &mut LoadContext::new(asset_id))
+        .expect("load tileset");
+    fs::remove_dir_all(&dir).expect("remove fixture");
+    fs::remove_dir_all(&cache_dir).expect("remove cache");
+    runtime
+}
+
+#[test]
+fn tiled_json_occluder_objects_keep_collision_and_apply_offsets_and_rotation() {
+    let metadata = r#"{
+        "version":"1.10", "name":"Terrain", "tilewidth":16, "tileheight":16,
+        "tilecount":4, "columns":4, "image":"terrain.png",
+        "tiles":[
+            {"id":0,"objectgroup":{"objects":[
+                {"id":1,"class":"occluder","x":8,"y":1,"rotation":90,
+                 "polygon":[{"x":0,"y":0},{"x":4,"y":0},{"x":0,"y":4}]},
+                {"id":2,"x":0,"y":0,"width":16,"height":16},
+                {"id":3,"class":"occluder","x":1,"y":2,"width":3,"height":4}
+            ]}},
+            {"id":1,"objectgroup":{"objects":[
+                {"id":4,"class":"occluder","x":0,"y":0,"width":16,"height":16}
+            ]}},
+            {"id":2,"objectgroup":{"objects":[
+                {"id":5,"class":"occluder","x":0,"y":0,"point":true},
+                {"id":6,"class":"occluder","x":0,"y":0,"polygon":[{"x":0,"y":0},{"x":4,"y":0}]}
+            ]}}
+        ]
+    }"#;
+    let runtime = import_occluder(
+        "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n",
+        Some(("terrain.tsj", metadata)),
+    );
+    let tiles = acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime);
+    assert_eq!(tiles[0].collision, Some(TileCollision2D::Full));
+    assert_eq!(
+        tiles[0].occluder,
+        Some(TileOccluder2D::Polygons(vec![
+            vec![Vec2::new(8.0, 1.0), Vec2::new(8.0, 5.0), Vec2::new(4.0, 1.0)],
+            vec![
+                Vec2::new(1.0, 2.0),
+                Vec2::new(4.0, 2.0),
+                Vec2::new(4.0, 6.0),
+                Vec2::new(1.0, 6.0),
+            ],
+        ]))
+    );
+    assert!(tiles[1].collision.is_none());
+    assert_eq!(
+        tiles[1].occluder,
+        Some(TileOccluder2D::Polygons(vec![vec![
+            Vec2::ZERO,
+            Vec2::new(16.0, 0.0),
+            Vec2::splat(16.0),
+            Vec2::new(0.0, 16.0),
+        ]]))
+    );
+    assert!(tiles[2].collision.is_none());
+    assert!(tiles[2].occluder.is_none());
+    assert!(tiles[3].occluder.is_none());
+}
+
+#[test]
+fn tiled_xml_occluder_class_is_separate_from_collision() {
+    let metadata = r#"<tileset version="1.10" name="Terrain" tilewidth="16" tileheight="16" tilecount="4" columns="4">
+        <image source="terrain.png" width="64" height="16"/>
+        <tile id="0"><objectgroup>
+            <object id="1" class="occluder" x="2" y="3"><polygon points="0,0 8,0 0,8"/></object>
+            <object id="2" x="0" y="0" width="16" height="16"/>
+        </objectgroup></tile>
+    </tileset>"#;
+    let runtime = import_occluder(
+        "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsx\"\n",
+        Some(("terrain.tsx", metadata)),
+    );
+    let tiles = acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime);
+    assert_eq!(tiles[0].collision, Some(TileCollision2D::Full));
+    assert_eq!(
+        tiles[0].occluder,
+        Some(TileOccluder2D::Polygons(vec![vec![
+            Vec2::new(2.0, 3.0),
+            Vec2::new(10.0, 3.0),
+            Vec2::new(2.0, 11.0),
+        ]]))
+    );
+}
+
+#[test]
+fn occluder_overrides_survive_grid_and_explicit_import_and_runtime_loading() {
+    for mode in ["grid", "explicit"] {
+        let runtime = import_occluder(
+            &format!(
+                r#"
+[tileset]
+mode = "{mode}"
+cell_size = [16, 16]
+[[tile]]
+id = 0
+rect = [0, 0, 16, 16]
+collision = "full"
+occluder = "same_as_collision"
+[[tile]]
+id = 1
+rect = [16, 0, 16, 16]
+occluder = {{ polygons = [[[1.0, 2.0], [9.0, 2.0], [1.0, 10.0]]] }}
+[[tile]]
+id = 2
+rect = [32, 0, 16, 16]
+occluder = "none"
+[[tile]]
+id = 3
+rect = [48, 0, 16, 16]
+"#
+            ),
+            None,
+        );
+        let tiles = acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime);
+        assert_eq!(tiles[0].collision, Some(TileCollision2D::Full));
+        assert_eq!(tiles[0].occluder, Some(TileOccluder2D::SameAsCollision));
+        assert!(tiles[1].collision.is_none());
+        assert_eq!(
+            tiles[1].occluder,
+            Some(TileOccluder2D::Polygons(vec![vec![
+                Vec2::new(1.0, 2.0),
+                Vec2::new(9.0, 2.0),
+                Vec2::new(1.0, 10.0),
+            ]]))
+        );
+        assert!(tiles[2].occluder.is_none());
+        assert!(tiles[3].occluder.is_none());
+    }
+}

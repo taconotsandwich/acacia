@@ -16,8 +16,8 @@ use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
-    StoredTileCollision2D, StoredTileNavigation2D, StoredTileset2D, TileAnimationFrame, TileCollision2D, TileDef2D,
-    TileNavigation2D, TileNavigationShape2D, Tileset2D,
+    StoredTileCollision2D, StoredTileNavigation2D, StoredTileOccluder2D, StoredTileset2D, TileAnimationFrame,
+    TileCollision2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, TileOccluder2D, Tileset2D,
 };
 
 /// Loads baked binary `.acaciadata` records into [`Tileset2D`].
@@ -46,11 +46,16 @@ impl AssetLoader for Tileset2DLoader {
             .enumerate()
             .map(|(tile_id, t)| -> Result<TileDef2D, AssetError> {
                 validate_animation(tile_id, &t.animation, tile_count)?;
+                let occluder = t
+                    .occluder
+                    .map(|occluder| stored_to_runtime_occluder(tile_id, occluder))
+                    .transpose()?;
                 Ok(TileDef2D {
                     sprite_rect: t.sprite_rect,
                     anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
                     collision: t.collision.map(stored_to_runtime_collision),
                     navigation: t.navigation.map(stored_to_runtime_navigation),
+                    occluder,
                     properties: t.properties,
                     animation: t.animation,
                 })
@@ -123,6 +128,40 @@ fn stored_to_runtime_navigation(stored: StoredTileNavigation2D) -> TileNavigatio
                     .collect(),
             ),
         },
+    }
+}
+
+fn stored_to_runtime_occluder(tile_id: usize, stored: StoredTileOccluder2D) -> Result<TileOccluder2D, AssetError> {
+    match stored {
+        StoredTileOccluder2D::SameAsCollision {} => Ok(TileOccluder2D::SameAsCollision),
+        StoredTileOccluder2D::Polygons { polygons } => {
+            if polygons.is_empty() {
+                return Err(AssetError::Deserialize(format!(
+                    "tile {tile_id} occluder polygons must not be empty"
+                )));
+            }
+            let mut runtime = Vec::with_capacity(polygons.len());
+            for (poly_index, points) in polygons.into_iter().enumerate() {
+                if points.len() < 3 {
+                    return Err(AssetError::Deserialize(format!(
+                        "tile {tile_id} occluder polygon {poly_index} must have at least 3 vertices, got {}",
+                        points.len()
+                    )));
+                }
+                let mut converted = Vec::with_capacity(points.len());
+                for (vertex_index, [x, y]) in points.into_iter().enumerate() {
+                    if !x.is_finite() || !y.is_finite() {
+                        return Err(AssetError::Deserialize(format!(
+                            "tile {tile_id} occluder polygon {poly_index} vertex {vertex_index} \
+                             must be finite, got [{x}, {y}]"
+                        )));
+                    }
+                    converted.push(Vec2::new(x, y));
+                }
+                runtime.push(converted);
+            }
+            Ok(TileOccluder2D::Polygons(runtime))
+        }
     }
 }
 

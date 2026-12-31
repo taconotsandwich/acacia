@@ -9,7 +9,8 @@ use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_tilemap::tileset::{
-    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D, TileAnimationFrame,
+    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileOccluder2D, StoredTileset2D,
+    TileAnimationFrame,
 };
 use glam::Vec2;
 
@@ -273,10 +274,11 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
                 ),
                 anchor: None,
                 navigation: tile.and_then(|tile| stored_navigation(tile)),
+                occluder: tile.and_then(|tile| stored_occluder(tile)),
                 collision: tile.and_then(|tile| {
                     tile.collision
                         .iter()
-                        .find(|object| object.class != "navigation")
+                        .find(|object| !matches!(object.class.as_str(), "navigation" | "occluder"))
                         .and_then(|object| stored_collision(local_id, object, tileset.tile_width, tileset.tile_height))
                 }),
                 properties: tile
@@ -311,22 +313,31 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
 }
 
 fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation2D> {
-    let polygons: Vec<Vec<[f32; 2]>> = tile
-        .collision
+    let polygons = object_polygons_by_class(tile, "navigation");
+    (!polygons.is_empty()).then_some(StoredTileNavigation2D::Polygons { polygons, area: 0 })
+}
+
+fn stored_occluder(tile: &TileDef) -> Option<StoredTileOccluder2D> {
+    let polygons = object_polygons_by_class(tile, "occluder");
+    (!polygons.is_empty()).then_some(StoredTileOccluder2D::Polygons { polygons })
+}
+
+fn object_polygons_by_class(tile: &TileDef, class: &str) -> Vec<Vec<[f32; 2]>> {
+    tile.collision
         .iter()
-        .filter(|object| object.class == "navigation")
+        .filter(|object| object.class == class)
         .filter_map(|object| {
             let points = match &object.shape {
-                ObjectShape::Rectangle => vec![
+                ObjectShape::Rectangle if object.width > 0.0 && object.height > 0.0 => vec![
                     [0.0, 0.0],
                     [object.width, 0.0],
                     [object.width, object.height],
                     [0.0, object.height],
                 ],
-                ObjectShape::Polygon { points } => points.clone(),
+                ObjectShape::Polygon { points } if points.len() >= 3 => points.clone(),
                 _ => {
                     tracing::warn!(
-                        "Tile id={}: navigation shape {:?} is not supported; skipping",
+                        "Tile id={}: {class} shape {:?} is not supported; skipping",
                         tile.id,
                         object.shape
                     );
@@ -346,8 +357,7 @@ fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation2D> {
                     .collect(),
             )
         })
-        .collect();
-    (!polygons.is_empty()).then_some(StoredTileNavigation2D::Polygons { polygons, area: 0 })
+        .collect()
 }
 
 fn stored_collision(

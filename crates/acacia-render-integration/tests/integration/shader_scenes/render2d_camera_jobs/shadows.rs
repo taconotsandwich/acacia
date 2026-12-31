@@ -430,3 +430,135 @@ fn runtime_and_inspector_shadow_changes_show_on_next_frame() {
         pixel(&unshadowed, 52, 44)
     );
 }
+
+#[test]
+fn tilemap_same_as_collision_and_flipped_custom_occluders_cast_2d_shadows() {
+    use acacia_app::{SortLayer, SortOrder};
+    use acacia_core::{AssetId, RectInt};
+    use acacia_loader::Handle;
+    use acacia_tilemap::{
+        TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileOccluder2D, Tilemap2D, TilemapPlugin2D,
+    };
+    use glam::{IVec2, UVec2};
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+
+    let light_pos = Vec2::new(-10.0, 0.0);
+    let light = PointLight2D::default()
+        .with_radius(64.0)
+        .and_then(|l| l.with_intensity(20.0))
+        .unwrap();
+
+    // Scene 1: 1x8 wall of 4x4 SameAsCollision tiles across x in [-2, 2], y in [-16, 16].
+    let (mut app, output, _) = build_shadow_scene(&gpu, Vec::new(), &[(light_pos, light.clone())]);
+    app.add_plugin(TilemapPlugin2D);
+    let wall_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+    let mut wall_def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)));
+    wall_def.collision = Some(TileCollision2D::Full);
+    wall_def.occluder = Some(TileOccluder2D::SameAsCollision);
+    let wall_tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        wall_atlas,
+        UVec2::splat(4),
+        vec![wall_def],
+    ));
+    let wall_map = app.world.spawn();
+    let wall_tf = Transform2D::identity().with_local_position(Vec2::new(-2.0, -16.0));
+    app.world.add_component(wall_map, wall_tf);
+    app.world.add_component(wall_map, wall_tf.to_world());
+    app.world.add_component(
+        wall_map,
+        Tilemap2D::with_tiles(
+            wall_tileset,
+            Handle::<TileData2D>::new(AssetId::new()),
+            RectInt::new(IVec2::ZERO, IVec2::new(1, 8)),
+            SortLayer::new(0),
+            SortOrder::new(0),
+            vec![TileCell2D::new(0); 8],
+        )
+        .unwrap(),
+    );
+
+    let wall_frame = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&wall_frame, 20, 32)[0] > 60 && pixel(&wall_frame, 44, 32)[0] <= 1,
+        "SameAsCollision tile wall must shadow behind wall: left={:?}, right={:?}",
+        pixel(&wall_frame, 20, 32),
+        pixel(&wall_frame, 44, 32)
+    );
+
+    // Erase the two middle wall tiles so light shines through the gap while
+    // top and bottom wall segments keep casting shadows.
+    {
+        let mut map = app.world.get_component_mut::<Tilemap2D>(wall_map).unwrap();
+        map.set_tile(IVec2::new(0, 3), TileCell2D::EMPTY).unwrap();
+        map.set_tile(IVec2::new(0, 4), TileCell2D::EMPTY).unwrap();
+    }
+    let gap_frame = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&gap_frame, 44, 32)[0] > 60 && pixel(&gap_frame, 44, 14)[0] <= 1 && pixel(&gap_frame, 44, 50)[0] <= 1,
+        "erasing middle wall tiles must open a lit gap while top/bottom remain shadowed: \
+         mid={:?}, top={:?}, bottom={:?}",
+        pixel(&gap_frame, 44, 32),
+        pixel(&gap_frame, 44, 14),
+        pixel(&gap_frame, 44, 50)
+    );
+
+    // Scene 2: single 4x16 tile at (-2, -8) with a custom polygon covering only
+    // its bottom half [0, 0]..[4, 8], then flipped vertically on frame 2.
+    let (mut app, output, _) = build_shadow_scene(&gpu, Vec::new(), &[(light_pos, light)]);
+    app.add_plugin(TilemapPlugin2D);
+    let custom_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+    let mut half_def = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::new(4.0, 16.0)));
+    half_def.occluder = Some(TileOccluder2D::Polygons(vec![vec![
+        Vec2::new(0.0, 0.0),
+        Vec2::new(4.0, 0.0),
+        Vec2::new(4.0, 8.0),
+        Vec2::new(0.0, 8.0),
+    ]]));
+    let custom_tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        custom_atlas,
+        UVec2::new(4, 16),
+        vec![half_def],
+    ));
+    let custom_map = app.world.spawn();
+    let custom_tf = Transform2D::identity().with_local_position(Vec2::new(-2.0, -8.0));
+    app.world.add_component(custom_map, custom_tf);
+    app.world.add_component(custom_map, custom_tf.to_world());
+    app.world.add_component(
+        custom_map,
+        Tilemap2D::with_tiles(
+            custom_tileset,
+            Handle::<TileData2D>::new(AssetId::new()),
+            RectInt::new(IVec2::ZERO, IVec2::ONE),
+            SortLayer::new(0),
+            SortOrder::new(0),
+            vec![TileCell2D::new(0)],
+        )
+        .unwrap(),
+    );
+
+    let unflipped = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&unflipped, 44, 24)[0] > 60 && pixel(&unflipped, 44, 40)[0] <= 1,
+        "bottom-half custom occluder must leave upper probe lit and shadow lower probe: \
+         upper={:?}, lower={:?}",
+        pixel(&unflipped, 44, 24),
+        pixel(&unflipped, 44, 40)
+    );
+
+    app.world
+        .get_component_mut::<Tilemap2D>(custom_map)
+        .unwrap()
+        .set_tile(IVec2::ZERO, TileCell2D::transformed(0, false, true, false))
+        .unwrap();
+    let flipped = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&flipped, 44, 24)[0] <= 1 && pixel(&flipped, 44, 40)[0] > 60,
+        "vertically flipped custom occluder must shadow upper probe and light lower probe: \
+         upper={:?}, lower={:?}",
+        pixel(&flipped, 44, 24),
+        pixel(&flipped, 44, 40)
+    );
+}

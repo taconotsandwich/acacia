@@ -55,6 +55,22 @@ pub enum TileNavigationShape2D {
     Polygons(Vec<Vec<Vec2>>),
 }
 
+/// Per-tile 2D lighting occluder baked into a [`Tileset2D`].
+///
+/// `SameAsCollision` derives shadow geometry from [`TileDef2D::collision`] so
+/// solid walls are authored once (producing no occluder when `collision` is
+/// `None`). `Polygons` supplies one or more closed polygons in tile-local pixel
+/// coordinates (origin at the tile rect's min corner, +Y up), transformed by
+/// each cell's flip flags.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum TileOccluder2D {
+    /// Reuse this tile's collision shape.
+    SameAsCollision,
+    /// Custom closed polygons in tile-local pixel coordinates.
+    Polygons(Vec<Vec<Vec2>>),
+}
+
 /// Per-tile definition within a [`Tileset2D`].
 #[derive(Debug, Clone)]
 pub struct TileDef2D {
@@ -70,6 +86,8 @@ pub struct TileDef2D {
     /// Optional collision shape. Tiles with `None` have no collision.
     pub collision: Option<TileCollision2D>,
     pub navigation: Option<TileNavigation2D>,
+    /// Optional 2D shadow occluder. Tiles with `None` cast no 2D shadows.
+    pub occluder: Option<TileOccluder2D>,
     /// Free-form per-tile properties from the importer (e.g.
     /// `"walkable": true`, `"damage": 5`).
     pub properties: HashMap<String, acacia_binary::Value>,
@@ -89,6 +107,7 @@ impl TileDef2D {
             anchor: None,
             collision: None,
             navigation: None,
+            occluder: None,
             properties: HashMap::new(),
             animation: Vec::new(),
         }
@@ -168,6 +187,15 @@ pub enum StoredTileNavigation2D {
     },
 }
 
+/// On-disk representation of [`TileOccluder2D`].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StoredTileOccluder2D {
+    SameAsCollision {},
+    Polygons { polygons: Vec<Vec<[f32; 2]>> },
+}
+
 /// One frame of a tile animation: the tile of the same tileset whose image
 /// the frame draws, and for how long. Plain data, so [`TileDef2D::animation`]
 /// and [`StoredTileDef2D::animation`] share it.
@@ -193,6 +221,8 @@ pub struct StoredTileDef2D {
     pub collision: Option<StoredTileCollision2D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation: Option<StoredTileNavigation2D>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occluder: Option<StoredTileOccluder2D>,
     pub properties: HashMap<String, acacia_binary::Value>,
     /// See [`TileDef2D::animation`]. Omitted when empty, so static tiles keep
     /// their existing encoding.

@@ -70,9 +70,10 @@ Package: `acacia-tilemap`. Zone: tooling.
    fails.
 4. Node and subasset ids derive from the source asset id and fixed
    fragments, so an unchanged reimport keeps every id and hash.
-5. Tiled tile collision objects become tile collision, and objects of class
-   `navigation` become navigation polygons; an unsupported shape is
-   skipped with a warning. Object properties are not emitted.
+5. Tiled tile collision objects become tile collision, objects of class
+   `navigation` become navigation polygons, and objects of class `occluder`
+   become 2D shadow occluder polygons; an unsupported or degenerate shape
+   is skipped with a warning. Object properties are not emitted.
 6. Explicit slicing needs `cell_size`, since sprite rectangles may be
    larger than the cell.
 

@@ -7,10 +7,12 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-#[cfg(feature = "physics-2d")]
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
 use acacia_ecs::hierarchy::{Children, Parent};
-#[cfg(feature = "physics-2d")]
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
+#[cfg(feature = "lighting-2d")]
+use acacia_light2d::ShadowCaster;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-2d")]
@@ -20,12 +22,18 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 use crate::collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_2d_colliders_system};
 use crate::hydration::{TilemapHydrationState, hydrate_tilemap_2d_tiles_system};
 use crate::loader::Tileset2DLoader;
+#[cfg(feature = "lighting-2d")]
+use crate::occluder::{TilemapOccluderChild, TilemapOccluderState, generate_tilemap_2d_occluders_system};
 use crate::tile_data::TileData2DLoader;
 use crate::tilemap::Tilemap2D;
 use crate::tilemap_animation::{TilemapAnimator, tilemap_animator_tick_system};
 use crate::tilemap_animation_loader::TilemapAnimationClipLoader;
 use crate::tilemap_animation_serde::register_tilemap_animator_descriptor;
 use crate::tilemap_serde::register_tilemap_2d_descriptor;
+
+const HYDRATE_TILEMAP_2D_SET: &str = "HydrateTilemap2D";
+#[cfg(feature = "lighting-2d")]
+const GENERATE_TILEMAP_2D_OCCLUDERS_SET: &str = "GenerateTilemap2DOccluders";
 
 pub struct TilemapPlugin2D;
 
@@ -37,13 +45,14 @@ impl Plugin for TilemapPlugin2D {
         app.world
             .register_component::<TilemapHydrationState>("TilemapHydrationState");
 
-        // Physics collider generation is gated behind the `physics-2d` feature:
-        // it only compiles when both the 2D rendering and 2D physics engine
-        // packages are enabled. Register the collider bookkeeping components,
-        // the physics components, and the transform + hierarchy components the
-        // collision-generation system spawns onto child entities.
-        // `register_component` is idempotent, so this plays nicely when
-        // `PhysicsPlugin2D` is also installed (which is the normal case).
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
+        {
+            app.world.register_component::<Transform2D>("Transform2D");
+            app.world.register_component::<WorldTransform2D>("WorldTransform2D");
+            app.world.register_component::<Parent>("Parent");
+            app.world.register_component::<Children>("Children");
+        }
+
         #[cfg(feature = "physics-2d")]
         {
             app.world
@@ -52,26 +61,25 @@ impl Plugin for TilemapPlugin2D {
                 .register_component::<TilemapColliderChild>("TilemapColliderChild");
             app.world.register_component::<Rigidbody2D>("Rigidbody2D");
             app.world.register_component::<Collider2D>("Collider2D");
-            app.world.register_component::<Transform2D>("Transform2D");
-            app.world.register_component::<WorldTransform2D>("WorldTransform2D");
-            app.world.register_component::<Parent>("Parent");
-            app.world.register_component::<Children>("Children");
+        }
+
+        #[cfg(feature = "lighting-2d")]
+        {
+            app.world
+                .register_component::<TilemapOccluderState>("TilemapOccluderState");
+            app.world
+                .register_component::<TilemapOccluderChild>("TilemapOccluderChild");
+            app.world.register_component::<ShadowCaster>("ShadowCaster");
         }
 
         #[cfg(feature = "navigation-2d")]
         crate::navigation::register_components(&mut app.world);
 
-        // Node-file descriptor registration (silently no-op when the
-        // `NodeComponentRegistry` resource isn't present — mirrors the sprite
-        // pattern for headless tests that skip node-file round trips).
         if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_tilemap_2d_descriptor(&mut registry);
             register_tilemap_animator_descriptor(&mut registry);
         }
 
-        // Ensure AssetServer exists and register the tilemap loaders so the
-        // importer pipeline's baked `.acaciadata` tileset, tile-grid, and
-        // animation payloads can be loaded into runtime handles.
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
@@ -86,20 +94,31 @@ impl Plugin for TilemapPlugin2D {
         app.schedule
             .add_system_to_set(Phase::Update, "TilemapAnimatorTick", tilemap_animator_tick_system);
 
-        // Hydration runs in `PreRender` next to the 2D transform propagation
-        // and camera-projection sync; the prepared frame for the tilemap
-        // render feature reads `Tilemap2D.tiles` after this system has filled
-        // it in from the loaded `TileData2D` asset.
-        app.add_exclusive_system(Phase::PreRender, hydrate_tilemap_2d_tiles_system);
-        // Collision generation runs after hydration in the same phase: it
-        // reads the now-populated `Tilemap2D.tiles` and emits child
-        // `Collider2D` entities for tilemaps carrying a `Rigidbody2D`. The
-        // generated colliders become visible to the physics step on the
-        // following frame's `FixedUpdate` — acceptable for static level
-        // geometry. Only scheduled when the `physics-2d` feature brings in
-        // `acacia-physics2d`.
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            HYDRATE_TILEMAP_2D_SET,
+            hydrate_tilemap_2d_tiles_system,
+        );
         #[cfg(feature = "physics-2d")]
         app.add_exclusive_system(Phase::PreRender, generate_tilemap_2d_colliders_system);
+        #[cfg(feature = "lighting-2d")]
+        {
+            app.add_exclusive_system_to_set(
+                Phase::PreRender,
+                GENERATE_TILEMAP_2D_OCCLUDERS_SET,
+                generate_tilemap_2d_occluders_system,
+            );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                HYDRATE_TILEMAP_2D_SET,
+                GENERATE_TILEMAP_2D_OCCLUDERS_SET,
+            );
+            app.schedule.configure_set_order(
+                Phase::PreRender,
+                GENERATE_TILEMAP_2D_OCCLUDERS_SET,
+                "PropagateTransforms",
+            );
+        }
         #[cfg(feature = "navigation-2d")]
         app.add_exclusive_system(Phase::PreRender, crate::navigation::tilemap_navigation_sources_system);
     }

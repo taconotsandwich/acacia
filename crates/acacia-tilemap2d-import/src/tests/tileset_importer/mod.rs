@@ -6,6 +6,7 @@ use image::ImageEncoder;
 
 mod companion_normal;
 mod navigation;
+mod occluder;
 mod tiled_metadata;
 
 fn make_temp_dir() -> PathBuf {

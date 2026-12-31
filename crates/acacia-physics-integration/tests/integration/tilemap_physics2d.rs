@@ -64,6 +64,7 @@ fn def_full() -> TileDef2D {
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
+        occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
     }

@@ -22,6 +22,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
             anchor: None,
             collision: None,
             navigation: None,
+            occluder: None,
             properties: HashMap::new(),
             animation: Vec::new(),
         }],
@@ -49,6 +50,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
+                occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
@@ -59,6 +61,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                     points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
                 }),
                 navigation: None,
+                occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
@@ -89,6 +92,7 @@ fn loader_carries_per_tile_properties_into_runtime() {
             anchor: None,
             collision: None,
             navigation: None,
+            occluder: None,
             properties: {
                 let mut m = HashMap::new();
                 m.insert("walkable".into(), acacia_binary::Value::Boolean(true));
@@ -124,6 +128,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         anchor: None,
         collision: None,
         navigation,
+        occluder: None,
         properties: HashMap::new(),
         animation: Vec::new(),
     })
@@ -197,6 +202,7 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
                 anchor: None,
                 collision: None,
                 navigation: None,
+                occluder: None,
                 properties: HashMap::new(),
                 animation: vec![TileAnimationFrame {
                     tile_id: 0,
@@ -274,4 +280,130 @@ fn loader_resolves_companion_normal_atlas_and_skips_nil() {
         .expect("load tileset with nil normal atlas");
     assert_eq!(nil_ctx.dependencies, vec![atlas_id]);
     assert_eq!(crate::engine::tilemap2d::tileset_2d_normal_atlas_id(&nil_ts), None);
+}
+
+#[test]
+fn loader_translates_binary_occluder_data_without_requiring_the_lighting_feature() {
+    let definitions = [
+        Some(StoredTileOccluder2D::SameAsCollision {}),
+        Some(StoredTileOccluder2D::Polygons {
+            polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
+        }),
+        None,
+    ]
+    .into_iter()
+    .map(|occluder| StoredTileDef2D {
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
+        collision: None,
+        navigation: None,
+        occluder,
+        properties: HashMap::new(),
+        animation: Vec::new(),
+    })
+    .collect();
+    let bytes = serialise(&StoredTileset2D {
+        atlas: AssetId::new(),
+        normal_atlas: None,
+        tile_size: [16, 16],
+        tiles: definitions,
+    });
+    let tileset = Tileset2DLoader
+        .load(&bytes, &mut LoadContext::new(AssetId::new()))
+        .unwrap();
+    assert_eq!(tileset.tiles[0].occluder, Some(TileOccluder2D::SameAsCollision));
+    assert_eq!(
+        tileset.tiles[1].occluder,
+        Some(TileOccluder2D::Polygons(vec![vec![
+            Vec2::ZERO,
+            Vec2::new(16.0, 0.0),
+            Vec2::new(0.0, 16.0),
+        ]]))
+    );
+    assert!(tileset.tiles[2].occluder.is_none());
+}
+
+#[test]
+fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
+    let make_bytes = |polygons: Vec<Vec<[f32; 2]>>| {
+        serialise(&StoredTileset2D {
+            atlas: AssetId::new(),
+            normal_atlas: None,
+            tile_size: [16, 16],
+            tiles: vec![StoredTileDef2D {
+                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
+                collision: None,
+                navigation: None,
+                occluder: Some(StoredTileOccluder2D::Polygons { polygons }),
+                properties: HashMap::new(),
+                animation: Vec::new(),
+            }],
+        })
+    };
+
+    for (label, polygons) in [
+        ("empty polygon list", Vec::new()),
+        ("empty polygon", vec![Vec::new()]),
+        ("two-vertex polygon", vec![vec![[0.0, 0.0], [16.0, 0.0]]]),
+    ] {
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = Tileset2DLoader
+            .load(&make_bytes(polygons), &mut ctx)
+            .expect_err(&format!("{label} must fail loading"));
+        assert!(matches!(err, AssetError::Deserialize(_)), "{label}: {err:?}");
+    }
+
+    // `acacia_binary::Value::Float` stores `f64`, so a finite `f64` beyond
+    // `f32::MAX` encodes cleanly and overflows to `f32` infinity on decode.
+    for (label, coord) in [
+        ("overflow +inf x", [1e40_f64, 0.0]),
+        ("overflow -inf y", [0.0, -1e40_f64]),
+    ] {
+        let mut value = acacia_binary::to_value(&StoredTileset2D {
+            atlas: AssetId::new(),
+            normal_atlas: None,
+            tile_size: [16, 16],
+            tiles: vec![StoredTileDef2D {
+                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
+                collision: None,
+                navigation: None,
+                occluder: Some(StoredTileOccluder2D::Polygons {
+                    polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
+                }),
+                properties: HashMap::new(),
+                animation: Vec::new(),
+            }],
+        })
+        .expect("serialize");
+        let acacia_binary::Value::Table(root) = &mut value else {
+            panic!("expected root table");
+        };
+        let acacia_binary::Value::Array(tiles) = root.get_mut("tiles").expect("tiles") else {
+            panic!("expected tiles array");
+        };
+        let acacia_binary::Value::Table(tile) = &mut tiles[0] else {
+            panic!("expected tile table");
+        };
+        let acacia_binary::Value::Table(occluder) = tile.get_mut("occluder").expect("occluder") else {
+            panic!("expected occluder table");
+        };
+        let acacia_binary::Value::Array(polygons) = occluder.get_mut("polygons").expect("polygons") else {
+            panic!("expected polygons array");
+        };
+        let acacia_binary::Value::Array(poly) = &mut polygons[0] else {
+            panic!("expected polygon array");
+        };
+        poly[1] = acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(coord[0]),
+            acacia_binary::Value::Float(coord[1]),
+        ]);
+        let bytes = acacia_binary::binary_value::encode(&value).unwrap();
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = Tileset2DLoader
+            .load(&bytes, &mut ctx)
+            .expect_err(&format!("{label} must fail loading"));
+        assert!(matches!(err, AssetError::Deserialize(_)), "{label}: {err:?}");
+    }
 }

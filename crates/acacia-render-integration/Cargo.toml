@@ -316,6 +316,7 @@ acacia-lighting2d = [
     "acacia-light2d/authoring",
     "acacia-light2d/shader-authoring",
     "acacia-animation2d?/lighting-2d",
+    "acacia-tilemap?/lighting-2d",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",

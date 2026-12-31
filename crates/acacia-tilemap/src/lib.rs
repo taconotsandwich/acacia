@@ -56,6 +56,8 @@ pub mod hydration;
 pub mod loader;
 #[cfg(feature = "navigation-2d")]
 pub mod navigation;
+#[cfg(feature = "lighting-2d")]
+pub mod occluder;
 #[cfg(feature = "render")]
 pub mod pipeline;
 #[cfg(feature = "tilemap2d")]
@@ -69,7 +71,7 @@ pub mod render_resources;
 #[cfg(feature = "render")]
 pub mod sort;
 pub mod tile_data;
-#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d"))]
 mod tile_geometry;
 #[cfg(feature = "tilemap2d")]
 mod tile_merge;
@@ -103,6 +105,8 @@ pub use hydration::hydrate_tilemap_2d_tiles_system;
 pub use loader::Tileset2DLoader;
 #[cfg(feature = "navigation-2d")]
 pub use navigation::tilemap_navigation_sources_system;
+#[cfg(feature = "lighting-2d")]
+pub use occluder::{TilemapOccluderChild, TilemapOccluderState, generate_tilemap_2d_occluders_system};
 #[cfg(feature = "render")]
 pub use pipeline::{
     TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
@@ -120,7 +124,7 @@ pub use sort::{encode_tilemap_sort_key, encode_tilemap_sort_key_with_depth};
 pub use tile_data::{
     TileCell2D, TileData2D, TileData2DDecodeError, TileData2DLoader, TileDataLenMismatch, TilemapBoundsError2D,
 };
-#[cfg(feature = "physics-2d")]
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap::{Tilemap2D, TilemapProjection, TilemapTintError};
@@ -139,8 +143,8 @@ pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_2d_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
-    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D, TileAnimationFrame,
-    TileCollision2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tileset2D,
+    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileOccluder2D, StoredTileset2D,
+    TileAnimationFrame, TileCollision2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, TileOccluder2D, Tileset2D,
 };
 #[cfg(feature = "tilemap2d")]
 pub use visible_range::{TileRange, visible_tile_range};

@@ -24,6 +24,7 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
                 anchor: None,
                 collision,
                 navigation: None,
+                occluder: None,
                 properties: Default::default(),
                 animation: Vec::new(),
             }],

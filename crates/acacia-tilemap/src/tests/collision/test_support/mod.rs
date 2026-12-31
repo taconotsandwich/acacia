@@ -58,6 +58,7 @@ pub(super) fn def_full() -> TileDef2D {
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
+        occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
     }
@@ -69,6 +70,7 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
         anchor: None,
         collision: Some(TileCollision2D::Shape(points)),
         navigation: None,
+        occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
     }
