@@ -26,11 +26,47 @@ fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds()
     qualify_shipping_exclusion(project);
 }
 
+/// Each case of the duel runs beside games of its own: a server of its plan,
+/// or a server and clients the test starts. Two runs go at once, each in a
+/// folder of its own, as two checkouts of one game do: their servers bind
+/// ports of their own.
 #[test]
-#[ignore = "builds a managed server and desktop Player and runs each case beside a server of its own"]
+#[ignore = "builds a managed server and desktop Player twice and runs each case beside games of its own"]
 fn a_managed_client_joins_the_real_server_of_its_plan() {
-    let temporary = project_support::QualificationDirectory::new("ACACIA_DUEL_TEST_PROJECT", "duel-test-project");
-    let project = &temporary.project;
+    let directories = ["ACACIA_DUEL_TEST_PROJECT", "ACACIA_DUEL_TEST_PROJECT_BESIDE"]
+        .map(|environment| project_support::QualificationDirectory::new(environment, "duel-test-project"));
+    let reports = std::thread::scope(|scope| {
+        let runs = directories.each_ref().map(|directory| {
+            scope.spawn(|| {
+                let project = directory.project.as_path();
+                write_duel_project(project);
+                eprintln!("Managed plan qualification: {}", project.display());
+                let run = project_support::runner().run(&TestRunRequest::new(project), |_| {});
+                run.expect("run the client cases beside their servers")
+            })
+        });
+        runs.map(|run| run.join().expect("the run did not panic"))
+    });
+    for report in &reports {
+        let names: Vec<_> = report.results.iter().map(|result| &*result.descriptor.name).collect();
+        assert_eq!(names.len(), 3, "{names:?}");
+        let mut spawned = 0;
+        for result in &report.results {
+            assert!(result.passed(), "{result:#?}");
+            let lines = result.logs.iter().map(|line| line.message.clone());
+            let welcomed: Vec<String> = lines.filter(|line| line.starts_with("[server] welcomed")).collect();
+            if result.descriptor.name.contains(SPAWNING_CASE) {
+                assert_spawned_a_server_and_its_clients(result, &welcomed);
+                spawned += 1;
+            } else {
+                assert_eq!(welcomed, ["[server] welcomed client 1"], "{result:#?}");
+            }
+        }
+        assert_eq!(spawned, 1, "the case that starts its own games ran: {names:?}");
+    }
+}
+
+fn write_duel_project(project: &Path) {
     managed_project::write_files(
         project,
         &[
@@ -56,27 +92,31 @@ fn a_managed_client_joins_the_real_server_of_its_plan() {
                 include_str!("managed_project/duel/DuelServer.cs"),
             ),
             (
+                "assets/scripts/csharp/DuelClient.cs",
+                include_str!("managed_project/duel/DuelClient.cs"),
+            ),
+            (
                 "assets/scripts/csharp/Tests/DuelCases.cs",
                 include_str!("managed_project/duel/DuelCases.cs"),
             ),
         ],
     );
     managed_project::configure_dotnet_project(project);
-    eprintln!("Managed plan qualification: {}", project.display());
-    let report = project_support::runner()
-        .run(&TestRunRequest::new(project), |_| {})
-        .expect("run the client cases beside their servers");
-    let names: Vec<_> = report.results.iter().map(|result| &*result.descriptor.name).collect();
-    assert_eq!(names.len(), 2, "{names:?}");
-    for result in &report.results {
-        assert!(result.passed(), "{result:#?}");
-        let of_server: Vec<_> = result
-            .logs
-            .iter()
-            .filter(|line| line.message.starts_with("[server] welcomed"))
-            .map(|line| line.message.as_str())
-            .collect();
-        assert_eq!(of_server, ["[server] welcomed client 1"], "{result:#?}");
+}
+
+/// The case of the duel that starts a server and its clients itself.
+const SPAWNING_CASE: &str = "AServerWelcomesTheClientsTheTestStarts";
+
+/// The server welcomed three clients, the second of them twice by name, and
+/// each game left what it printed in a folder of its own.
+fn assert_spawned_a_server_and_its_clients(result: &acacia_test::TestResult, welcomed: &[String]) {
+    let expected = [1, 2, 3].map(|client| format!("[server] welcomed client {client}"));
+    assert_eq!(welcomed, expected, "{result:#?}");
+    for folder in ["server/1", "first/1", "second/1", "second/2"] {
+        let end = Path::new("instances").join(folder).join("output.log");
+        let kept = result.artifacts.iter().find(|path| Path::new(path).ends_with(&end));
+        let kept = kept.unwrap_or_else(|| panic!("no {}: {:#?}", end.display(), result.artifacts));
+        assert!(Path::new(kept).is_file(), "{kept}");
     }
 }
 

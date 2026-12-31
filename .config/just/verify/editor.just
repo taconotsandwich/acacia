@@ -107,13 +107,13 @@ editor-project-tests-native-plugins:
 editor-project-tests-authoring: import-fixture-worker
     cargo test --locked -p acacia-editor-runtime --features editor-project-tests,import-worker-fixtures --lib testing::editor::tests
 
-# native project test isolation and gameplay conformance
+# native project test isolation, gameplay conformance and the games a test starts beside its own
 [private, group("test-framework")]
 [metadata("id=editor.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest", "packages=acacia-input")]
 [env("CARGO_INCREMENTAL", "0")]
 [metadata("fixtures=import-worker")]
 editor-project-tests-native: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-input --test integration -- native_project:: --ignored
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting-rs,acacia-input,acacia-networking --test integration -- native_project:: --ignored
 
 # native audio project output, clock, recording and cleanup probes
 [private, group("test-framework")]

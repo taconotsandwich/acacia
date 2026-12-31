@@ -1,0 +1,162 @@
+use std::{sync::Arc, time::Duration};
+
+use acacia::app::LaunchValues;
+use acacia::networking::{
+    ChannelKind, ConnectionId, JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey,
+    JoinTicketValidationOptions, NetInbox, NetMessage, NetSession, NetworkClientOptions,
+    NetworkCredentials, NetworkServerOptions, Sender,
+};
+use acacia::script::{script, ScriptCtx, Start, Update};
+
+#[cfg(feature = "acacia-tests")]
+mod cases;
+
+/// The audience that the server and its clients agree on.
+const AUDIENCE: &str = "duel";
+
+/// The key that the server and its clients agree on.
+fn key() -> JoinTicketSigningKey {
+    JoinTicketSigningKey::from_bytes(1, &[7; 32]).expect("ticket key")
+}
+
+#[derive(Clone, NetMessage)]
+#[net_message(namespace = "NativeDuel")]
+pub struct DuelJoin {
+    pub number: u32,
+}
+
+#[derive(Clone, NetMessage)]
+#[net_message(namespace = "NativeDuel")]
+pub struct DuelWelcome {
+    pub number: u32,
+    pub clients: u32,
+}
+
+/// Tells each client how many the server has welcomed.
+#[derive(Clone)]
+struct Server {
+    joins: Arc<NetInbox<DuelJoin>>,
+    welcomes: Sender<DuelWelcome>,
+    clients: u32,
+}
+
+/// Joins the server with a number, and publishes the welcome it gets.
+#[derive(Clone)]
+struct Client {
+    welcomes: Arc<NetInbox<DuelWelcome>>,
+    joins: Sender<DuelJoin>,
+    connection: ConnectionId,
+    number: u32,
+    joined: bool,
+}
+
+/// A server in a game started with `net.listen`, a client in one started with
+/// `duel.join`, and nothing in any other, such as the game of a test.
+#[script]
+#[derive(Clone, Default)]
+struct Duel {
+    server: Option<Server>,
+    client: Option<Client>,
+}
+
+impl Start for Duel {
+    fn start(&mut self, cx: &mut ScriptCtx) {
+        let values = cx.resource::<LaunchValues>().expect("launch values");
+        if values.get("net.listen").is_some() {
+            let authenticator = JoinTicketAuthenticator::new(
+                key(),
+                JoinTicketValidationOptions::new(AUDIENCE.as_bytes().to_vec()),
+            )
+            .expect("ticket authenticator");
+            let options =
+                NetworkServerOptions::from_launch(&values, authenticator).expect("server options");
+            let session = cx.resource::<NetSession>().expect("networking package");
+            let joins = session
+                .open_recv(ChannelKind::ReliableOrdered)
+                .expect("join inbox");
+            let welcomes = session
+                .open_sender(ChannelKind::ReliableOrdered)
+                .expect("welcome sender");
+            session
+                .start_server_with_options(options, Duration::from_secs(5))
+                .expect("server start");
+            self.server = Some(Server {
+                joins: Arc::new(joins),
+                welcomes,
+                clients: 0,
+            });
+        } else if let Some(number) = values.get("duel.join") {
+            let number: u32 = number.parse().expect("the number to join with");
+            let mut subject = [0; 16];
+            subject[..4].copy_from_slice(&number.to_le_bytes());
+            let ticket = JoinTicketIssuer::new(key(), AUDIENCE)
+                .expect("ticket issuer")
+                .issue(subject, Duration::from_secs(60), &number.to_le_bytes())
+                .expect("join ticket");
+            let credentials = NetworkCredentials::join_ticket(ticket.as_bytes().to_vec())
+                .expect("join ticket credentials");
+            let options =
+                NetworkClientOptions::from_launch(&values, credentials).expect("server address");
+            let session = cx.resource::<NetSession>().expect("networking package");
+            let welcomes = session
+                .open_recv(ChannelKind::ReliableOrdered)
+                .expect("welcome inbox");
+            let joins = session
+                .open_sender(ChannelKind::ReliableOrdered)
+                .expect("join sender");
+            let connection = session
+                .start_client_with_options(options)
+                .expect("client start");
+            self.client = Some(Client {
+                welcomes: Arc::new(welcomes),
+                joins,
+                connection,
+                number,
+                joined: false,
+            });
+        }
+    }
+}
+
+impl Update for Duel {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        if let Some(server) = &mut self.server {
+            for (from, _, join) in server.joins.drain() {
+                server.clients += 1;
+                println!("welcomed client {}", server.clients);
+                let welcome = DuelWelcome {
+                    number: join.number,
+                    clients: server.clients,
+                };
+                server.welcomes.send(from, welcome).expect("send the welcome");
+            }
+        }
+        let Some(client) = &mut self.client else {
+            return;
+        };
+        if !client.joined {
+            let session = cx.resource::<NetSession>().expect("networking package");
+            if session.authoritative_client_id().is_some()
+                && session.connections().contains(&client.connection)
+            {
+                let join = DuelJoin {
+                    number: client.number,
+                };
+                client
+                    .joins
+                    .send(client.connection, join)
+                    .expect("send the join");
+                client.joined = true;
+            }
+        }
+        for (_, _, welcome) in client.welcomes.drain() {
+            let mut values = cx.resource_mut::<LaunchValues>().expect("launch values");
+            values
+                .publish(
+                    "duel.welcome",
+                    format!("{}:{}", welcome.number, welcome.clients),
+                )
+                .expect("publish the welcome");
+        }
+    }
+}

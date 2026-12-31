@@ -117,6 +117,121 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
     assert_eq!(saved["results"].as_array().unwrap().len(), 6);
 }
 
+/// A server and two clients of a native game, each started by the test as a
+/// process of its own, exchange a message. Two runs go at once, each in a
+/// folder of its own, as two checkouts of one game do: their servers bind
+/// ports of their own.
+#[cfg(feature = "acacia-networking")]
+#[test]
+#[ignore = "builds a native server, client and project worker twice and runs the games beside the test"]
+fn a_native_test_starts_a_server_and_its_clients_as_processes_of_their_own() {
+    let directories = [
+        "ACACIA_NATIVE_DUEL_TEST_PROJECT",
+        "ACACIA_NATIVE_DUEL_TEST_PROJECT_BESIDE",
+    ]
+    .map(|environment| project_support::QualificationDirectory::new(environment, "native-duel"));
+    let reports = std::thread::scope(|scope| {
+        let runs = directories.each_ref().map(|directory| {
+            scope.spawn(|| {
+                let project = directory.project.as_path();
+                write_duel_project(project);
+                let run = project_support::runner().run(&TestRunRequest::new(project), |_| {});
+                run.expect("run the case beside another run of it")
+            })
+        });
+        runs.map(|run| run.join().expect("the run did not panic"))
+    });
+    for report in &reports {
+        assert_spawned_a_server_and_its_clients(&report.results);
+    }
+}
+
+/// The only case passed, its server welcomed three clients, the second of them
+/// twice by name, and each game left what it printed in a folder of its own.
+#[cfg(feature = "acacia-networking")]
+fn assert_spawned_a_server_and_its_clients(results: &[TestResult]) {
+    let [result] = results else {
+        panic!("the project has one case: {results:#?}");
+    };
+    assert!(result.passed(), "{result:#?}");
+    let lines = result.logs.iter().map(|line| line.message.as_str());
+    let welcomed: Vec<&str> = lines.filter(|line| line.starts_with("[server] welcomed")).collect();
+    let expected = [1, 2, 3].map(|client| format!("[server] welcomed client {client}"));
+    assert_eq!(welcomed, expected, "{result:#?}");
+    for folder in ["server/1", "first/1", "second/1", "second/2"] {
+        let end = Path::new("instances").join(folder).join("output.log");
+        let kept = result.artifacts.iter().find(|path| Path::new(path).ends_with(&end));
+        let kept = kept.unwrap_or_else(|| panic!("no {}: {:#?}", end.display(), result.artifacts));
+        assert!(Path::new(kept).is_file(), "{kept}");
+    }
+    let server = result.artifacts.iter().find(|path| path.contains("server"));
+    let printed = fs::read_to_string(server.expect("the folder of the server")).unwrap();
+    assert!(printed.contains("welcomed client 3"), "{printed}");
+}
+
+#[cfg(feature = "acacia-networking")]
+fn write_duel_project(project: &Path) {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    fs::create_dir_all(project.join("scripts/src")).unwrap();
+    fs::create_dir_all(project.join("assets/worlds")).unwrap();
+    fs::write(
+        project.join("native-duel.acaprj"),
+        r#"[project]
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = ["acacia-script-rs", "acacia-networking"]
+[build]
+startup_world = "assets/worlds/duel.acacia"
+[native_plugins]
+game = { path = "scripts" }
+"#,
+    )
+    .unwrap();
+    let path = |name: &str| serde_json::to_string(&root.join("crates").join(name)).unwrap();
+    let manifest = format!(
+        "[package]\nname = \"native-duel\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\
+         [features]\nacacia-tests = [\"acacia/test-harness\", \"dep:acacia-test\"]\n\
+         [dependencies]\n\
+         acacia = {{ path = {}, default-features = false, \
+         features = [\"std\", \"script\", \"acacia-networking\"] }}\n\
+         acacia-test = {{ path = {}, optional = true, features = [\"native\"] }}\n",
+        path("acacia"),
+        path("acacia-test"),
+    );
+    acacia_project::cargo_workspace::write_default(project, &["scripts"]).unwrap();
+    fs::write(project.join("scripts/Cargo.toml"), manifest).unwrap();
+    fs::write(
+        project.join("scripts/src/lib.rs"),
+        include_str!("native_project/duel.rs.in"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("scripts/src/cases.rs"),
+        include_str!("native_project/duel_cases.rs.in"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("assets/worlds/duel.acacia"),
+        format!(
+            r#"[node_file]
+id = "20000000-0000-0000-0000-000000000001"
+name = "Duel"
+format_version = {NODE_FORMAT}
+[[node]]
+id = "20000000-0000-0000-0000-000000000002"
+name = "duel"
+dimension = "general"
+[node.scripts."native_duel::Duel"]
+"#
+        ),
+    )
+    .unwrap();
+}
+
 fn result<'a>(results: &'a [TestResult], name: &str) -> &'a TestResult {
     results
         .iter()
