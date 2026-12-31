@@ -11,6 +11,7 @@ pub mod events;
 pub mod force_buffer;
 pub mod inspection;
 pub mod joint;
+pub mod joint_serde;
 pub mod layer_mask;
 pub mod material;
 pub mod math;

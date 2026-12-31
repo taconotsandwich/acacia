@@ -63,11 +63,14 @@ fn builtin_manifest_contains_core_authoring_components() {
     for expected in [
         "Camera3D",
         "MeshRenderer",
+        "LineRenderer",
+        "TrailRenderer",
         "DirectionalLight3D",
         "PointLight3D",
         "SpotLight3D",
         "Collider3D",
         "Rigidbody3D",
+        "Joint3D",
         "AudioListener3D",
         "RenderLayers",
         "UICanvas",
@@ -165,6 +168,7 @@ fn builtin_manifest_contains_2d_components() {
         ("Rigidbody2D", ComponentCategory::Physics),
         ("Collider2D", ComponentCategory::Physics),
         ("CharacterController2D", ComponentCategory::Physics),
+        ("Joint2D", ComponentCategory::Physics),
         // 2D lighting (rendering).
         ("PointLight2D", ComponentCategory::Rendering),
         ("SpotLight2D", ComponentCategory::Rendering),

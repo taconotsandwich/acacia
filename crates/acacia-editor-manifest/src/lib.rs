@@ -88,6 +88,7 @@ fn engine_app() -> App {
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         app.add_plugin(RenderPlugin3D);
+        app.add_plugin(acacia_line::LinePlugin);
         acacia_material::ZoneOverrides::register(&mut app.world);
     }
     #[cfg(feature = "editor-package-acacia-physics3d")]
@@ -143,7 +144,7 @@ fn engine_app() -> App {
     // 2D sprite animation (SpriteAnimator).
     #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(AnimationPlugin2D);
-    // 2D physics (Rigidbody2D / Collider2D / CharacterController2D).
+    // 2D physics (Rigidbody2D / Collider2D / CharacterController2D / Joint2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(PhysicsPlugin2D);
     // Tilemap (Tilemap).
@@ -250,6 +251,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "SkinnedMeshRenderer"
         | "BillboardRenderer"
         | "Decal"
+        | "LineRenderer"
+        | "TrailRenderer"
         | "DirectionalLight3D"
         | "PointLight3D"
         | "SpotLight3D"
@@ -261,7 +264,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "LodIndex"
         | "LodCrossfade" => "acacia-rendering3d",
 
-        "Rigidbody2D" | "Collider2D" | "CharacterController2D" => "acacia-physics2d",
+        "Rigidbody2D" | "Collider2D" | "CharacterController2D" | "Joint2D" => "acacia-physics2d",
 
         "Rigidbody3D" | "Collider3D" | "CharacterController3D" | "Joint3D" => "acacia-physics3d",
 

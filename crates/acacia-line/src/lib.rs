@@ -11,6 +11,7 @@ pub mod draw;
 pub mod engine;
 pub mod gpu;
 pub mod line_renderer;
+pub mod node_descriptors;
 pub mod plugin;
 pub mod render_feature;
 pub mod ribbon;

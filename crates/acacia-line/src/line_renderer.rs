@@ -2,39 +2,59 @@ use std::borrow::Cow;
 
 use acacia_core::{Color, Entity};
 use acacia_ecs::{Active, Component, WorldTransform3D};
+use acacia_node::NodeComponent;
 use glam::{Affine3A, Vec3};
 
 use crate::engine::LineRendererState;
+use crate::node_descriptors::LinePointList;
 use crate::ribbon::RibbonShape;
 use crate::types::{LineAlignment, TextureMode};
 
 /// Line renderer component. Renders a camera-facing ribbon from a list of
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, NodeComponent, Component)]
+#[node_component(
+    key = "acacia.render3d.LineRenderer",
+    icon = acacia_node::EditorIcons::PENCIL_SQUARE,
+    category = Rendering,
+    dimension = Requires3D
+)]
 #[component(name = "LineRenderer", enableable)]
 pub struct LineRenderer {
     /// Ordered list of polyline points.
+    #[node_component(rename = "Points", group = LinePointList)]
     pub(crate) points: Vec<Vec3>,
     /// Width at the start of the line.
+    #[node_component(rename = "StartWidth", default = 1.0)]
     pub(crate) start_width: f32,
     /// Width at the end of the line.
+    #[node_component(rename = "EndWidth", default = 1.0)]
     pub(crate) end_width: f32,
     /// Color at the start of the line, in sRGB.
+    #[node_component(rename = "StartColor")]
     pub(crate) start_color: Color,
     /// Color at the end of the line, in sRGB.
+    #[node_component(rename = "EndColor")]
     pub(crate) end_color: Color,
     /// Number of smoothing subdivisions at corners (0 = sharp).
+    #[node_component(rename = "CornerVertices")]
     pub(crate) corner_vertices: u32,
     /// Number of rounded end cap subdivisions (0 = flat).
+    #[node_component(rename = "EndCapVertices")]
     pub(crate) end_cap_vertices: u32,
     /// If true, points are in world space; if false, in local space.
+    #[node_component(rename = "UseWorldSpace", default = true)]
     pub(crate) use_world_space: bool,
     /// How the ribbon is oriented relative to the camera.
+    #[node_component(rename = "Alignment")]
     pub(crate) alignment: LineAlignment,
     /// How UV.x coordinates are computed along the ribbon.
+    #[node_component(rename = "TextureMode")]
     pub(crate) texture_mode: TextureMode,
     /// Whether the line loops (last point connects to first).
+    #[node_component(rename = "LoopLine")]
     pub(crate) loop_line: bool,
+    #[node_component(skip)]
     pub(crate) state: LineRendererState,
 }
 

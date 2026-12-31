@@ -1,3 +1,5 @@
+mod joint;
+
 use super::*;
 use acacia_core::CombineMode;
 use acacia_ecs::World;

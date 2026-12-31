@@ -30,6 +30,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `draw` | `LineSource`, `LineDrawCommand`, `LineDrawLists`, `line_renderer_collect_draws` |
 | `gpu` | `LineGpuResources` (pipeline, per-ribbon buffers, the view of each output), `LineRenderTarget`, `prepare_line_gpu_resources` |
 | `render_feature`, `plugin` | `AcaciaLineRenderFeature`; `LinePlugin` |
+| `node_descriptors` | `register_line_renderer_descriptor` and `register_trail_renderer_descriptor`: how the two components are written in a node file and edited in the inspector |
 | `shader_registry` | `VARIANT_SETS`, with `shader-authoring` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine state (`LineRendererState`, `TrailRendererState`), wire conversions and `check_*`/`apply_*` writes |
 
@@ -84,25 +85,30 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
    nine floats a point after 32 bytes of params, whose flags hold
    TransformZ alignment in bit 0, the texture mode in bits 1 and 2 and a
    closed loop in bit 3. Corner fans and caps stop at 64 sections.
+6. A stored component passes the checks a script write passes; `LinePlugin`
+   registers the descriptors where the app has a node component registry.
 
 ## Dependencies
 
 - `acacia-render` (`RenderOutputPreparers`), `acacia-render3d`
   (cameras), `acacia-material` (`SortKey`), `acacia-gpu`, `acacia-rhi`,
-  `acacia-shader`, `acacia-ecs`, `acacia-app`, `acacia-core`; `glam`,
+  `acacia-shader`, `acacia-ecs`, `acacia-app`, `acacia-core`,
+  `acacia-node`, `acacia-api-desc`, `acacia-binary` (descriptors); `glam`,
   `bytemuck`, `thiserror`.
 - Dependents: `acacia-runtime` (with `acacia-rendering3d`),
-  `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`, the rendering3d,
+  `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`, `acacia-import`,
+  `acacia-build`, `acacia-editor-manifest` (descriptors), the rendering3d,
   environment3d and vfx `-shader-aot` crates, and `acacia`.
 
 ## Features
 
+- `authoring`: the editor's schema of the descriptors.
 - `shader-authoring`: `shader_registry`. `server` gates nothing.
 
 ## Testing
 
 - `src/tests/` covers the ribbon's points, params and GPU layout, the
-  components, draws, the feature's placement and each output's view.
+  components, their node descriptors, draws, the feature's placement and each output's view.
   `tests/integration/`: `shader_registry`.
 - The shader's expansion is read back on the GPU against a CPU reference
   generator in `acacia-rendering3d-shader-aot`

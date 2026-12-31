@@ -4,15 +4,22 @@ use acacia_core::Entity;
 use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
 use serde::{Deserialize, Serialize};
 
+use crate::joint_serde;
 use crate::math::PhysicsVector;
 
 /// Motor parameters attached to motorized joint axes or degrees of freedom.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct JointMotor {
+    #[serde(deserialize_with = "joint_serde::finite")]
     pub target_velocity: f32,
+    #[serde(deserialize_with = "joint_serde::finite")]
     pub target_position: f32,
+    #[serde(deserialize_with = "joint_serde::non_negative")]
     pub stiffness: f32,
+    #[serde(deserialize_with = "joint_serde::non_negative")]
     pub damping: f32,
+    #[serde(deserialize_with = "joint_serde::non_negative")]
     pub max_force: f32,
 }
 
@@ -30,18 +37,37 @@ impl Default for JointMotor {
 
 /// ECS joint component connecting `body_a` and `body_b` with the
 /// dimension-specific joint kind `J`.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// Serde carries the joint's settings. Both bodies serialize as blank node
+/// ids and deserialize as no body: the dimension crate's node descriptor
+/// resolves them against the world.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    default,
+    bound(
+        serialize = "V: Serialize, J: Serialize",
+        deserialize = "V: Deserialize<'de>, J: Deserialize<'de> + Default"
+    )
+)]
 pub struct Joint<V: PhysicsVector, J> {
+    #[serde(serialize_with = "joint_serde::serialize_body", skip_deserializing)]
     body_a: Entity,
+    #[serde(serialize_with = "joint_serde::serialize_body", skip_deserializing)]
     body_b: Entity,
+    #[serde(flatten, deserialize_with = "joint_serde::kind")]
     kind: J,
+    #[serde(deserialize_with = "joint_serde::anchor")]
     anchor_a: V,
+    #[serde(deserialize_with = "joint_serde::anchor")]
     anchor_b: V,
+    #[serde(deserialize_with = "joint_serde::optional_non_negative")]
     break_force: Option<f32>,
+    #[serde(deserialize_with = "joint_serde::optional_non_negative")]
     break_torque: Option<f32>,
     enable_collision: bool,
     /// `true` once force or torque exceeded a break limit; the constraint is
     /// removed while the entity remains alive for event readers.
+    #[serde(skip)]
     pub(crate) broken: bool,
 }
 

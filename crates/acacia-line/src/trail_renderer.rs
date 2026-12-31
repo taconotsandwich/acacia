@@ -4,6 +4,7 @@ use acacia_ecs::{
     Active, Commands, Component, Deactivated, IncludeInactive, WorldTransform3D,
     system::param::{Query, Res},
 };
+use acacia_node::NodeComponent;
 use glam::Vec3;
 use std::num::NonZeroUsize;
 
@@ -182,33 +183,52 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 
 /// Trail renderer component. Automatically records trail points as the entity
 /// moves and renders a fading ribbon behind it.
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, NodeComponent, Component)]
+#[node_component(
+    key = "acacia.render3d.TrailRenderer",
+    icon = acacia_node::EditorIcons::SPARKLES,
+    category = Rendering,
+    dimension = Requires3D
+)]
 #[component(name = "TrailRenderer", enableable)]
 pub struct TrailRenderer {
     /// Duration in seconds that each trail point persists.
+    #[node_component(rename = "Time", default = 5.0)]
     pub(crate) time: f32,
     /// Minimum world-space distance before a new point is recorded.
+    #[node_component(rename = "MinVertexDistance", default = 0.1)]
     pub(crate) min_vertex_distance: f32,
     /// Width at the newest end of the trail.
+    #[node_component(rename = "StartWidth", default = 1.0)]
     pub(crate) start_width: f32,
     /// Width at the oldest (fading) end of the trail.
+    #[node_component(rename = "EndWidth", default = 1.0)]
     pub(crate) end_width: f32,
     /// Color at the newest end, in sRGB.
+    #[node_component(rename = "StartColor")]
     pub(crate) start_color: Color,
     /// Color at the oldest end, in sRGB.
+    #[node_component(rename = "EndColor")]
     pub(crate) end_color: Color,
     /// Number of smoothing subdivisions at corners.
+    #[node_component(rename = "CornerVertices")]
     pub(crate) corner_vertices: u32,
     /// Number of rounded end-cap subdivisions.
+    #[node_component(rename = "EndCapVertices")]
     pub(crate) end_cap_vertices: u32,
     /// How the trail ribbon is oriented.
+    #[node_component(rename = "Alignment")]
     pub(crate) alignment: LineAlignment,
     /// How UV.x is generated along the trail.
+    #[node_component(rename = "TextureMode")]
     pub(crate) texture_mode: TextureMode,
     /// If true, destroy the entity when the trail fully fades and emission stops.
+    #[node_component(rename = "Autodestruct")]
     pub(crate) autodestruct: bool,
     /// Whether new points are being recorded.
+    #[node_component(rename = "Emitting", default = true)]
     pub(crate) emitting: bool,
+    #[node_component(skip)]
     pub(crate) state: TrailRendererState,
 }
 

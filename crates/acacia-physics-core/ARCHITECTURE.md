@@ -25,12 +25,13 @@ Package: `acacia-physics`. Zone: runtime.
 | `math` | `PhysicsVector`, sealed over `Vec2` and `Vec3`; it names each generic component per dimension (`COLLIDER_NAME`, `CHARACTER_CONTROLLER_NAME`, `JOINT_NAME`) and the resource its character motions queue in (`MotionBuffer`) |
 | `collider`, `material`, `events`, `layer_mask` | `Collider<V, S>`: a dimension's shape `S` and the shared properties (trigger, friction, restitution, combine modes, filter, offset, density, contact skin); `PhysicsMaterial` and its combine rules; `ContactPoint`; `PhysicsLayerMask` |
 | `joint` | `Joint<V, J>` over a dimension's joint kind, `JointMotor`, `evaluate_joint_break` |
+| `joint_serde` | How a stored joint is written and checked, for the joint kinds of both dimensions: defaults, blank body ids, anchors, axes and limits |
 | `engine` | `break_joint`, the one way to mark a joint broken, for the physics step |
 | `character` | `CharacterController<V>`, `CharacterShape`, `CollisionFlags`, `CharacterMotionBuffer` and its resource types `CharacterMotionBuffer2D` and `CharacterMotionBuffer3D`, the `CharacterWorldQuery` trait and `resolve_character_motion`; with `native-scripts`, the script call `CharacterController::move_by` and `CharacterControllerError` |
 | `force_buffer` | `ForceBuffer<V, T>` of `ForceEntry` commands, which each dimension wraps in a resource type of its own |
 | `config` | `RigidbodyError` (what a rigidbody setter or script call refuses), `validate_base_config` and the field checks, `fixed_update_delta`, `load_config_from_table`, `prepare_config_apply` |
 | `sync`, `parent_transform_cache`, `writeback`, `backend` | `resolve_owning_body_by`; `PhysicsParentTransformCache`; `f32_slice_bits_equal`; `PhysicsLiveEntities` for a backend's dead-entity pass |
-| `node_descriptors` | Builders for the node-file descriptors of the physics components (`physics_component_descriptor`, `collider_fields`, `common_rigidbody_fields`, ...) |
+| `node_descriptors` | Builders for the node-file descriptors of the physics components (`physics_component_descriptor`, `collider_fields`, `common_rigidbody_fields`, `joint_fields`, ...) |
 | `inspection` | `PhysicsInspectionState`, `PhysicsPhaseGuard`, `PhysicsInspectionProvider` and the `PhysicsInspection` payload |
 | `src/script.rs` | Explicit opt-in script API re-export (`PhysicsLayerMask`) |
 
