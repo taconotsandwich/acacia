@@ -309,6 +309,8 @@ impl SessionState {
             .map_or_else(AudioInputPosition::default, |capture| capture.reader().position())
     }
 
+    /// What the capture and its monitor voice lost since the start; all zero
+    /// while the input is idle.
     pub fn diagnostics(&self) -> AudioInputDiagnostics {
         self.capture
             .as_ref()
