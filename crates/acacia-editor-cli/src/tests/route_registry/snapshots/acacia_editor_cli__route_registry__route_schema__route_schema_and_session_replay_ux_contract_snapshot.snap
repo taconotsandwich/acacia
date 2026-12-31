@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 286,
-  "registeredRouteCount": 286,
+  "describedRouteCount": 288,
+  "registeredRouteCount": 288,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -746,6 +746,87 @@ expression: value
       "kind": "command",
       "refresh": [],
       "requirements": [],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Terrain3D.ApplyBrush",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "operation",
+          "required": true,
+          "type": "string: setHeight | addHeight | smooth | flatten | paint | setHole"
+        },
+        {
+          "name": "position",
+          "required": true,
+          "type": "vec3"
+        },
+        {
+          "name": "radius",
+          "required": true,
+          "type": "f32"
+        },
+        {
+          "name": "height",
+          "required": false,
+          "type": "f32"
+        },
+        {
+          "name": "delta",
+          "required": false,
+          "type": "f32"
+        },
+        {
+          "name": "targetHeight",
+          "required": false,
+          "type": "f32"
+        },
+        {
+          "name": "strength",
+          "required": false,
+          "type": "f32"
+        },
+        {
+          "name": "falloff",
+          "required": false,
+          "type": "f32"
+        },
+        {
+          "name": "layerIndex",
+          "required": false,
+          "type": "i32"
+        },
+        {
+          "name": "isHole",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "label",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "world",
+        "assets",
+        "inspector",
+        "console",
+        "viewport",
+        "history"
+      ],
+      "requirements": [
+        "open-project",
+        "active-world",
+        "acacia-terrain3d"
+      ],
       "result": "command result",
       "scope": "session"
     },
@@ -3980,6 +4061,21 @@ expression: value
         }
       ],
       "result": "object: { status: \"ok\" }",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Animation.SkeletonBones",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object: { status: \"ok\", skeleton, bones: [{ index, name, parent }] } | { status: \"none\", reason, bones } | { status: \"refused\", reason, detail, bones }",
       "scope": "session"
     },
     {

@@ -2305,6 +2305,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "acacia-terrain2d-editor",
+ "acacia-terrain3d-editor",
  "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
@@ -6119,6 +6120,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-editor",
@@ -6135,6 +6137,7 @@ dependencies = [
  "glam 0.34.2",
  "linkme",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]

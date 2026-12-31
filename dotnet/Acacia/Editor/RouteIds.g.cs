@@ -43,6 +43,9 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT = "Acacia.Editor.Session.Terrain2DShapeTool.SetSelectedPoint";
     internal const string EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED = "Acacia.Editor.Session.Terrain2DShapeTool.SelectionChanged";
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    internal const string EDITOR_SESSION_TERRAIN3D_APPLY_BRUSH = "Acacia.Editor.Session.Terrain3D.ApplyBrush";
+#endif
     internal const string EDITOR_WINDOW_TOOLS_SET_ACTIVE = "Acacia.Editor.Window.Tools.SetActive";
     internal const string EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Window.Viewport.SnapSettings";
     internal const string EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Window.Viewport.ActiveTool";

@@ -7,9 +7,14 @@ publish = false
 
 [features]
 default = []
-# Asset creation and host providers linked by both the windowed editor and the
-# headless editor CLI.
+# The terrain3d package route spec (Terrain3D.ApplyBrush), for the registry.
+routes = []
+# Asset creation, brush route handlers, and host providers linked by both the
+# windowed editor and the headless editor CLI.
 host = [
+    "routes",
+    "dep:acacia-asset",
+    "dep:acacia-binary",
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-terrain",
@@ -25,6 +30,8 @@ shell = [
 ]
 
 [dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
+acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
@@ -36,6 +43,7 @@ linkme = { workspace = true, optional = true }
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
@@ -48,6 +56,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d", "authoring"] }
 acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false }
 tempfile.workspace = true
+uuid.workspace = true
 
 [[test]]
 name = "integration"
