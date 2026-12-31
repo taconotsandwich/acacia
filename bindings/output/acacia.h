@@ -277,6 +277,8 @@ typedef struct acacia_ffi_water_surface acacia_ffi_water_surface;
 typedef struct acacia_ffi_water_sample acacia_ffi_water_sample;
 typedef struct acacia_ffi_buoyancy acacia_ffi_buoyancy;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
+typedef struct acacia_window_safe_area acacia_window_safe_area;
+typedef struct acacia_window_display_cutout acacia_window_display_cutout;
 typedef struct acacia_monitor_info acacia_monitor_info;
 typedef struct acacia_zone2_d acacia_zone2_d;
 typedef struct acacia_zone3_d acacia_zone3_d;
@@ -3334,6 +3336,20 @@ struct acacia_window_descriptor {
     uint8_t theme;
 };
 
+struct acacia_window_safe_area {
+    float top;
+    float right;
+    float bottom;
+    float left;
+};
+
+struct acacia_window_display_cutout {
+    float x;
+    float y;
+    float width;
+    float height;
+};
+
 struct acacia_monitor_info {
     double scale_factor;
     int32_t position_x;
@@ -5988,6 +6004,11 @@ acacia_status_code acacia_window_file_dialog_async_dispose(uint64_t handle);
 uint8_t acacia_window_get_keep_screen_awake_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_keep_screen_awake_by_id(uint64_t window_id, uint8_t keep_awake);
 acacia_status_code acacia_window_set_icon_by_id(uint64_t window_id, const acacia_texture_ref* icon);
+acacia_status_code acacia_window_get_safe_area_by_id(uint64_t window_id, acacia_window_safe_area* out_safe_area);
+acacia_status_code acacia_window_get_display_cutouts_by_id(uint64_t window_id, acacia_window_display_cutout* out_rects, uint32_t capacity, uint32_t* out_count);
+acacia_status_code acacia_window_get_orientation_by_id(uint64_t window_id, uint8_t* out_orientation);
+acacia_status_code acacia_window_get_allowed_orientations_by_id(uint64_t window_id, uint8_t* out_mask);
+acacia_status_code acacia_window_set_allowed_orientations_by_id(uint64_t window_id, uint8_t mask);
 acacia_status_code acacia_window_monitors_get_generation(uint64_t* out_generation);
 int32_t acacia_window_monitors_count(void);
 acacia_status_code acacia_window_monitors_get(int32_t index, acacia_monitor_info* out_info);

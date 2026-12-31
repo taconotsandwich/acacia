@@ -201,6 +201,12 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         ) {
             self.read_window_display(id);
         }
+        if matches!(
+            event,
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::RedrawRequested
+        ) {
+            self.refresh_window_screen(id);
+        }
 
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {

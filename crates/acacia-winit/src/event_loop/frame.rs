@@ -349,6 +349,9 @@ impl AcaciaApp {
                 WindowCommand::SetKeepScreenAwake { id, keep_awake } => {
                     self.apply_keep_screen_awake_command(id, keep_awake);
                 }
+                WindowCommand::SetAllowedOrientations { id, allowed } => {
+                    self.apply_allowed_orientations_command(id, allowed);
+                }
                 WindowCommand::SetIcon { id, icon } => {
                     if let Some(window) = self.windows.get(&id).cloned()
                         && self.apply_window_icon_support(id, window_icon_unsupported(&window))

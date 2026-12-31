@@ -26,8 +26,9 @@ Package: `acacia-window`. Zone: runtime.
 | `clipboard` | `acacia_window_read_clipboard_text_async_by_id` and `acacia_window_write_clipboard_text_async_by_id`, plus `_is_complete`, `_take` and `_dispose` |
 | `file_dialog` | `acacia_window_open_file_dialog_async_by_id` and `acacia_window_save_file_dialog_async_by_id` (length-prefixed UTF-8 options and results), plus `_is_complete`, `_take` and world-independent `_dispose` |
 | `monitors` | `acacia_window_monitors_*` and `acacia_window_{get,set}_{monitor,video_mode}_by_id` |
-| `test_fixtures` | With `test-fixtures`: stand-in backend helpers for clipboard, file dialogs, keep-screen-awake and icon-resolver tests |
-| `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`, `FfiMonitorInfo`), written by `acacia-bindgen` from `window.toml` and `window_monitors.toml` in `crates/acacia-bindgen/api/` |
+| `screen` | `acacia_window_get_{safe_area,display_cutouts,orientation,allowed_orientations}_by_id` and `acacia_window_set_allowed_orientations_by_id`: a status with the value in an output; the cutout read writes the count and copies only when every cutout fits |
+| `test_fixtures` | With `test-fixtures`: stand-in backend helpers for clipboard, file dialogs, keep-screen-awake, reported-screen, allowed-orientation and icon-resolver tests |
+| `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`, `FfiWindowSafeArea`, `FfiWindowDisplayCutout`, `FfiMonitorInfo`), written by `acacia-bindgen` from `window.toml` and `window_monitors.toml` in `crates/acacia-bindgen/api/` |
 
 ## Key types
 

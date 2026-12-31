@@ -180,6 +180,11 @@ pub(in super::super) fn detach_window(window: &Window) -> Result<(), &'static st
 }
 
 fn native_window(window: &Window) -> Result<Retained<UIWindow>, &'static str> {
+    native_view(window)?.window().ok_or("view has no window")
+}
+
+/// The UIView winit draws `window` in.
+pub(in super::super) fn native_view(window: &Window) -> Result<&UIView, &'static str> {
     MainThreadMarker::new().ok_or("UIKit window access requires the main thread")?;
     let handle = window.window_handle().map_err(|_| "window has no native handle")?;
     let RawWindowHandle::UiKit(handle) = handle.as_raw() else {
@@ -187,6 +192,5 @@ fn native_window(window: &Window) -> Result<Retained<UIWindow>, &'static str> {
     };
     // SAFETY: winit's public handle points to its live UIView. The Window borrow
     // keeps it alive, and all UIKit access here is confined to the main thread.
-    let view = unsafe { handle.ui_view.cast::<UIView>().as_ref() };
-    view.window().ok_or("view has no window")
+    Ok(unsafe { handle.ui_view.cast::<UIView>().as_ref() })
 }

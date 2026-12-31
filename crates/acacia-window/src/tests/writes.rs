@@ -4,8 +4,8 @@ use acacia_ecs::World;
 
 use super::*;
 use crate::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowEvent,
-    WindowEventKind, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, PointerCapabilities, ScreenOrientations, WindowCommand, WindowCommands, WindowDescriptor,
+    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowState, WindowTheme, Windows,
 };
 
 fn every_pointer_capability() -> PointerCapabilities {
@@ -521,5 +521,82 @@ fn set_keep_screen_awake_queues_request_without_eagerly_changing_applied_state()
             },
         ),
         Err(WindowError::UnknownWindow(WindowId(99)))
+    );
+}
+
+#[test]
+fn set_allowed_orientations_queues_the_set_and_leaves_the_applied_one() {
+    let mut world = world();
+    let landscape = ScreenOrientations::LANDSCAPE_LEFT | ScreenOrientations::LANDSCAPE_RIGHT;
+    assert_eq!(
+        write_window(
+            &mut world,
+            WindowCommand::SetAllowedOrientations {
+                id: PRIMARY_WINDOW_ID,
+                allowed: landscape,
+            },
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        world.resource::<WindowState>().allowed_orientations,
+        ScreenOrientations::ALL,
+        "allowed_orientations reflects only what the platform applied"
+    );
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        vec![WindowCommand::SetAllowedOrientations {
+            id: PRIMARY_WINDOW_ID,
+            allowed: landscape,
+        }]
+    );
+
+    let mut commands = WindowCommands::default();
+    commands.set_allowed_orientations_for(WindowId(4), ScreenOrientations::PORTRAIT);
+    assert_eq!(
+        commands.queue,
+        vec![WindowCommand::SetAllowedOrientations {
+            id: WindowId(4),
+            allowed: ScreenOrientations::PORTRAIT,
+        }]
+    );
+    assert_eq!(commands.queue[0].id(), WindowId(4));
+}
+
+#[test]
+fn an_empty_set_of_allowed_orientations_is_refused_before_the_window_is_looked_up() {
+    let mut world = world();
+    for id in [PRIMARY_WINDOW_ID, WindowId(99)] {
+        let command = WindowCommand::SetAllowedOrientations {
+            id,
+            allowed: ScreenOrientations::NONE,
+        };
+        assert_eq!(
+            check_window_command_values(&command),
+            Err(WindowError::EmptyOrientations)
+        );
+        assert_eq!(write_window(&mut world, command), Err(WindowError::EmptyOrientations));
+    }
+    assert!(world.resource::<WindowCommands>().queue.is_empty());
+    assert_eq!(
+        check_window_command_values(&WindowCommand::SetAllowedOrientations {
+            id: PRIMARY_WINDOW_ID,
+            allowed: ScreenOrientations::PORTRAIT_UPSIDE_DOWN,
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        write_window(
+            &mut world,
+            WindowCommand::SetAllowedOrientations {
+                id: WindowId(99),
+                allowed: ScreenOrientations::ALL,
+            },
+        ),
+        Err(WindowError::UnknownWindow(WindowId(99)))
+    );
+    assert_eq!(
+        WindowError::EmptyOrientations.to_string(),
+        "the allowed orientations must hold at least one orientation"
     );
 }

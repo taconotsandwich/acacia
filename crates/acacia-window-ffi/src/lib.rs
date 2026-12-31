@@ -97,7 +97,8 @@ pub fn window_error_status(error: &WindowError) -> StatusCode {
         | WindowError::UnsupportedVideoMode(_)
         | WindowError::InvalidFileDialogFilter(_)
         | WindowError::InvalidFileDialogPath
-        | WindowError::UnsupportedWindowIcon(_) => StatusCode::InvalidArgument,
+        | WindowError::UnsupportedWindowIcon(_)
+        | WindowError::EmptyOrientations => StatusCode::InvalidArgument,
         WindowError::UnsupportedPointer(_)
         | WindowError::UnknownMonitorPosition(_)
         | WindowError::UnsupportedExclusiveFullscreen
@@ -220,12 +221,21 @@ pub use monitors::{
     acacia_window_monitors_get_video_mode, acacia_window_set_monitor_by_id, acacia_window_set_video_mode_by_id,
 };
 
+#[path = "window/screen.rs"]
+mod screen;
+pub use screen::{
+    acacia_window_get_allowed_orientations_by_id, acacia_window_get_display_cutouts_by_id,
+    acacia_window_get_orientation_by_id, acacia_window_get_safe_area_by_id,
+    acacia_window_set_allowed_orientations_by_id,
+};
+
 #[cfg(feature = "test-fixtures")]
 mod test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use test_fixtures::{
     acacia_test_window_backend_answer_file_dialog, acacia_test_window_backend_disable_icon_resolver,
     acacia_test_window_backend_enable_file_dialogs, acacia_test_window_backend_install,
+    acacia_test_window_backend_report_screen, acacia_test_window_backend_serve_allowed_orientations,
     acacia_test_window_backend_serve_clipboard, acacia_test_window_backend_serve_keep_screen_awake,
 };
 
@@ -249,7 +259,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_file_dialog_async_dispose,
         acacia_window_file_dialog_async_is_complete,
         acacia_window_file_dialog_async_take,
+        acacia_window_get_allowed_orientations_by_id,
         acacia_window_get_cursor_lock_mode_by_id,
+        acacia_window_get_display_cutouts_by_id,
         acacia_window_get_dropped_file_by_id,
         acacia_window_get_dropped_file_count_by_id,
         acacia_window_get_height_by_id,
@@ -258,9 +270,11 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_get_min_size_by_id,
         acacia_window_get_mode_by_id,
         acacia_window_get_monitor_by_id,
+        acacia_window_get_orientation_by_id,
         acacia_window_get_position_by_id,
         acacia_window_get_present_mode_by_id,
         acacia_window_get_presentation_wait_seconds_by_id,
+        acacia_window_get_safe_area_by_id,
         acacia_window_get_scale_factor_by_id,
         acacia_window_get_theme_by_id,
         acacia_window_get_title_by_id,
@@ -284,6 +298,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_request_attention_by_id,
         acacia_window_request_close_by_id,
         acacia_window_save_file_dialog_async_by_id,
+        acacia_window_set_allowed_orientations_by_id,
         acacia_window_set_cursor_lock_mode_by_id,
         acacia_window_set_cursor_visible_by_id,
         acacia_window_set_icon_by_id,
@@ -308,6 +323,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_test_window_backend_enable_file_dialogs,
         #[cfg(feature = "test-fixtures")]
         acacia_test_window_backend_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_window_backend_report_screen,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_window_backend_serve_allowed_orientations,
         #[cfg(feature = "test-fixtures")]
         acacia_test_window_backend_serve_clipboard,
         #[cfg(feature = "test-fixtures")]

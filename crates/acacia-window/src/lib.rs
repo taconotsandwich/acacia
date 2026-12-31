@@ -22,6 +22,7 @@ mod monitor_writes;
 mod monitors;
 mod native;
 mod open_files;
+mod orientation;
 mod player;
 mod preparation;
 mod system_preferences;
@@ -68,6 +69,7 @@ pub use menu::{
 };
 pub use monitors::{MonitorInfo, Monitors, MonitorsChangedEvent, VideoMode};
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
+pub use orientation::{ScreenOrientation, ScreenOrientations};
 pub use preparation::WindowPreparation;
 pub use system_preferences::SystemPreferences;
 pub use text::{WindowComposition, WindowTextEvent};
@@ -233,6 +235,10 @@ pub enum WindowEventKind {
     Clipboard(WindowClipboardResult),
     /// The user dropped the file or folder at this path on the window.
     FileDropped(String),
+    /// The window's safe area, display cutouts, screen orientation or allowed
+    /// orientations changed, as a rotation changes them. Reported once per
+    /// change, after [`WindowState`] holds the new values.
+    ScreenChanged,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -437,6 +443,19 @@ pub struct WindowState {
     /// it stays `false` on platforms that do not support keeping the screen
     /// awake.
     pub keep_screen_awake: bool,
+    /// The parts of this window the display cannot show, a camera hole or a
+    /// notch among them, as rectangles in physical pixels from the window's
+    /// top-left corner. Reported by the backend; empty where the platform
+    /// names none.
+    pub display_cutouts: Vec<Rect>,
+    /// How the platform says the screen is turned, or `None` where it does
+    /// not say. [`WindowState::orientation`] answers either way.
+    pub reported_orientation: Option<ScreenOrientation>,
+    /// The orientations the platform lets this window's screen turn to.
+    /// Updated by the backend to reflect what is applied, so it stays
+    /// [`ScreenOrientations::ALL`] on platforms that cannot hold a screen to
+    /// an orientation.
+    pub allowed_orientations: ScreenOrientations,
 }
 
 impl Resource for WindowState {}
@@ -481,11 +500,22 @@ impl Default for WindowState {
             safe_area: WindowSafeArea::NONE,
             theme: WindowTheme::System,
             keep_screen_awake: false,
+            display_cutouts: Vec::new(),
+            reported_orientation: None,
+            allowed_orientations: ScreenOrientations::ALL,
         }
     }
 }
 
 impl WindowState {
+    /// How the window's screen is turned: what the platform reports, or
+    /// where it reports nothing, as on desktop and web, what the window's
+    /// own shape says.
+    pub fn orientation(&self) -> ScreenOrientation {
+        self.reported_orientation
+            .unwrap_or_else(|| orientation::orientation_of_size(self.width, self.height))
+    }
+
     pub fn from_descriptor(descriptor: &WindowDescriptor) -> Self {
         Self::from_descriptor_for(PRIMARY_WINDOW_ID, descriptor)
     }

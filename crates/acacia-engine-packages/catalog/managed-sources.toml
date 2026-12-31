@@ -2444,13 +2444,17 @@ files = [
   "Window/Monitors.cs",
   "Window/MonitorsChangedEvent.cs",
   "Window/PresentMode.cs",
+  "Window/ScreenOrientation.cs",
+  "Window/ScreenOrientations.cs",
   "Window/VideoMode.cs",
   "Window/Window.cs",
   "Window/Window.Clipboard.cs",
   "Window/Window.FileDialog.cs",
   "Window/Window.Monitor.cs",
+  "Window/Window.Screen.cs",
   "Window/WindowDescriptor.cs",
   "Window/WindowId.cs",
+  "Window/WindowSafeArea.cs",
   "Window/WindowSize.cs",
   "Window/WindowTheme.cs",
 ]
@@ -4168,6 +4172,7 @@ files = [
   "WindowDesktopNativeTests.cs",
   "WindowMonitorTests.cs",
   "WindowNativeTests.cs",
+  "WindowScreenNativeTests.cs",
   "WindowSizingTests.cs",
 ]
 

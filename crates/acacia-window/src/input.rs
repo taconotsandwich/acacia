@@ -357,7 +357,10 @@ impl WindowInputFrame {
             }
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
             WindowEventKind::FileDropped(path) => self.dropped_files.push(path.clone()),
-            WindowEventKind::Resized { .. } | WindowEventKind::Minimized(_) | WindowEventKind::CloseRequested => {}
+            WindowEventKind::Resized { .. }
+            | WindowEventKind::Minimized(_)
+            | WindowEventKind::CloseRequested
+            | WindowEventKind::ScreenChanged => {}
         }
     }
 
@@ -443,8 +446,8 @@ impl WindowInputFrame {
 }
 
 /// Whether an event reports a pointer, keyboard, text, clipboard, dropped
-/// file or focus fact. Resize, minimize, and close belong to `Windows`, not to an input
-/// frame.
+/// file or focus fact. Resize, minimize, close and a screen change belong to
+/// `Windows`, not to an input frame.
 fn carries_input_fact(kind: &WindowEventKind) -> bool {
     match kind {
         WindowEventKind::Focused(_)
@@ -459,7 +462,10 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_)
         | WindowEventKind::FileDropped(_) => true,
-        WindowEventKind::Resized { .. } | WindowEventKind::Minimized(_) | WindowEventKind::CloseRequested => false,
+        WindowEventKind::Resized { .. }
+        | WindowEventKind::Minimized(_)
+        | WindowEventKind::CloseRequested
+        | WindowEventKind::ScreenChanged => false,
     }
 }
 

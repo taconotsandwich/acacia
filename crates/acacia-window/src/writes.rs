@@ -5,8 +5,8 @@ use acacia_ecs::World;
 
 use crate::monitor_writes::{check_monitor_command, record_monitor_command};
 use crate::{
-    Monitors, PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, VideoMode, WindowCommand, WindowCommands,
-    WindowDescriptor, WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
+    Monitors, PRIMARY_WINDOW_ID, PointerCapabilities, PointerOperation, ScreenOrientations, VideoMode, WindowCommand,
+    WindowCommands, WindowDescriptor, WindowId, WindowInputFrame, WindowInputFrames, WindowState, Windows,
 };
 
 /// Why a window refused what a script asked of it.
@@ -74,6 +74,9 @@ pub enum WindowError {
     /// The window icon texture cannot be converted into a window icon.
     #[error("{0}")]
     UnsupportedWindowIcon(String),
+    /// A set of allowed orientations that holds none.
+    #[error("the allowed orientations must hold at least one orientation")]
+    EmptyOrientations,
 }
 
 /// A write to a window that [`check_window_command`] accepted.
@@ -145,8 +148,9 @@ pub fn window_ids(windows: Option<&Windows>) -> Vec<WindowId> {
 }
 
 /// Check the values `command` writes, which need no window to judge: a
-/// title must hold more than whitespace, and a size, a minimum size or a
-/// video mode's size must not be empty.
+/// title must hold more than whitespace, a size, a minimum size or a
+/// video mode's size must not be empty, and a set of allowed orientations
+/// must hold one.
 pub fn check_window_command_values(command: &WindowCommand) -> Result<(), WindowError> {
     match command {
         WindowCommand::SetTitle { title, .. } => check_title(title),
@@ -160,6 +164,9 @@ pub fn check_window_command_values(command: &WindowCommand) -> Result<(), Window
             ..
         } => check_size(*width, *height),
         WindowCommand::SetVideoMode { mode, .. } => check_size(mode.width, mode.height),
+        WindowCommand::SetAllowedOrientations { allowed, .. } if *allowed == ScreenOrientations::NONE => {
+            Err(WindowError::EmptyOrientations)
+        }
         _ => Ok(()),
     }
 }
@@ -194,8 +201,9 @@ pub fn check_window_command(
 }
 
 /// Record what `command` changes in `state`, the window's state as the game
-/// reads it, so the rest of the frame reads the change. A cursor change is not
-/// recorded: it holds once the platform applies it.
+/// reads it, so the rest of the frame reads the change. A cursor change, a
+/// keep-screen-awake request and a set of allowed orientations are not
+/// recorded: each holds once the platform applies it.
 pub fn apply_window_command_state(state: &mut WindowState, command: &CheckedWindowCommand) {
     match &command.0 {
         WindowCommand::SetTitle { title, .. } => state.title.clone_from(title),

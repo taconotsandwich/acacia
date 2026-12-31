@@ -10619,10 +10619,18 @@ acacia-water	Acacia.Engine	struct	WaterSurface			script
 acacia-water	Acacia.Engine	variant	WaterKind	Lake	unit	script
 acacia-water	Acacia.Engine	variant	WaterKind	Ocean	unit	script
 acacia-window	Acacia.Engine	const	CursorIcon	ALL		script
+acacia-window	Acacia.Engine	const	ScreenOrientations	ALL		script
+acacia-window	Acacia.Engine	const	ScreenOrientations	LANDSCAPE_LEFT		script
+acacia-window	Acacia.Engine	const	ScreenOrientations	LANDSCAPE_RIGHT		script
+acacia-window	Acacia.Engine	const	ScreenOrientations	NONE		script
+acacia-window	Acacia.Engine	const	ScreenOrientations	PORTRAIT		script
+acacia-window	Acacia.Engine	const	ScreenOrientations	PORTRAIT_UPSIDE_DOWN		script
 acacia-window	Acacia.Engine	const	WindowId	PRIMARY		script
+acacia-window	Acacia.Engine	const	WindowSafeArea	NONE		script
 acacia-window	Acacia.Engine	data_enum	WindowError			script
 acacia-window	Acacia.Engine	enum	CursorIcon			script
 acacia-window	Acacia.Engine	enum	CursorMode			script
+acacia-window	Acacia.Engine	enum	ScreenOrientation			script
 acacia-window	Acacia.Engine	enum	WindowTheme			script
 acacia-window	Acacia.Engine	field	FileDialogFilter	extensions		script
 acacia-window	Acacia.Engine	field	FileDialogFilter	name		script
@@ -10657,19 +10665,28 @@ acacia-window	Acacia.Engine	field	WindowDescriptor	theme		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	title		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	transparent		script
 acacia-window	Acacia.Engine	field	WindowDescriptor	width		script
+acacia-window	Acacia.Engine	field	WindowSafeArea	bottom		script
+acacia-window	Acacia.Engine	field	WindowSafeArea	left		script
+acacia-window	Acacia.Engine	field	WindowSafeArea	right		script
+acacia-window	Acacia.Engine	field	WindowSafeArea	top		script
 acacia-window	Acacia.Engine	method	Monitors	find	self|fallible	script
 acacia-window	Acacia.Engine	method	Monitors	generation	self	script
 acacia-window	Acacia.Engine	method	Monitors	list	self	script
 acacia-window	Acacia.Engine	method	Monitors	primary	self|fallible	script
+acacia-window	Acacia.Engine	method	ScreenOrientations	bits	self	script
+acacia-window	Acacia.Engine	method	ScreenOrientations	contains	self	script
+acacia-window	Acacia.Engine	method	ScreenOrientations	from_bits	assoc|fallible	script
 acacia-window	Acacia.Engine	method	WindowId	is_primary	self	script
 acacia-window	Acacia.Engine	struct	FileDialogFilter		pub_fields=name,extensions	script
 acacia-window	Acacia.Engine	struct	FileDialogOptions		pub_fields=title,directory,default_name,filters,allow_multiple	script
 acacia-window	Acacia.Engine	struct	MonitorInfo		pub_fields=name,position,width,height,scale_factor,refresh_rate_millihertz,is_primary,video_modes	script
 acacia-window	Acacia.Engine	struct	Monitors			script
 acacia-window	Acacia.Engine	struct	MonitorsChangedEvent		pub_fields=generation	script
+acacia-window	Acacia.Engine	struct	ScreenOrientations			script
 acacia-window	Acacia.Engine	struct	VideoMode		pub_fields=width,height,refresh_rate_millihertz	script
 acacia-window	Acacia.Engine	struct	WindowDescriptor		pub_fields=title,width,height,resizable,transparent,decorations,click_through,fit_primary_monitor,always_on_top,fullscreen,present_mode,cursor_visible,cursor_grab,theme	script
 acacia-window	Acacia.Engine	struct	WindowId			script
+acacia-window	Acacia.Engine	struct	WindowSafeArea		pub_fields=top,right,bottom,left	script
 acacia-window	Acacia.Engine	variant	CursorIcon	ColResize	unit	script
 acacia-window	Acacia.Engine	variant	CursorIcon	Crosshair	unit	script
 acacia-window	Acacia.Engine	variant	CursorIcon	Default	unit	script
@@ -10690,8 +10707,13 @@ acacia-window	Acacia.Engine	variant	CursorIcon	Text	unit	script
 acacia-window	Acacia.Engine	variant	CursorIcon	Wait	unit	script
 acacia-window	Acacia.Engine	variant	CursorMode	Auto	unit	script
 acacia-window	Acacia.Engine	variant	CursorMode	ForceSoftware	unit	script
+acacia-window	Acacia.Engine	variant	ScreenOrientation	LandscapeLeft	unit	script
+acacia-window	Acacia.Engine	variant	ScreenOrientation	LandscapeRight	unit	script
+acacia-window	Acacia.Engine	variant	ScreenOrientation	Portrait	unit	script
+acacia-window	Acacia.Engine	variant	ScreenOrientation	PortraitUpsideDown	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	ClipboardFocusLost	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	ClipboardUnavailable	unit	script
+acacia-window	Acacia.Engine	variant	WindowError	EmptyOrientations	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptySize	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptyTitle	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	FileDialogBusy	unit	script
@@ -10714,11 +10736,13 @@ acacia-window-script	Acacia.Engine	data_enum	CursorError			script
 acacia-window-script	Acacia.Engine	method	Cursor	set_cursor	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Cursor	set_icon	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	all	ctx	script
+acacia-window-script	Acacia.Engine	method	Window	allowed_orientations	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	aspect_ratio	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	close_requested	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	create	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	cursor_lock_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	cursor_visible	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	display_cutouts	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	dropped_files	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	focused	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	height	self|fallible	script
@@ -10733,6 +10757,7 @@ acacia-window-script	Acacia.Engine	method	Window	minimized	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	monitor	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	open_file_dialog_async	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	orientation	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	position	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	present_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	presentation_wait_seconds	self|fallible	script
@@ -10741,8 +10766,10 @@ acacia-window-script	Acacia.Engine	method	Window	request_attention	self|fallible
 acacia-window-script	Acacia.Engine	method	Window	request_close	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	resizable	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	resized_this_frame	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	safe_area	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	save_file_dialog_async	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	scale_factor	self|fallible	script
+acacia-window-script	Acacia.Engine	method	Window	set_allowed_orientations	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_cursor_lock_mode	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_cursor_visible	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	set_height	self|fallible	script

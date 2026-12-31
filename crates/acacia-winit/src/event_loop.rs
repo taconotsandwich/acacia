@@ -25,6 +25,7 @@ mod open_files;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
+mod screen;
 mod screen_awake;
 mod surface_work;
 mod system_preferences;
@@ -296,6 +297,8 @@ struct AcaciaApp {
     monitors: monitors::ListedMonitors,
     /// Per-window keep-screen-awake requests and the platform wake assertion.
     screen_awake: screen_awake::ScreenAwakeTracker,
+    /// The orientations windows asked for and the platform's screen reports.
+    screen: screen::ScreenTracker,
     /// Whether an unsupported runtime window icon call already logged a warning.
     warned_window_icon_unsupported: bool,
 }

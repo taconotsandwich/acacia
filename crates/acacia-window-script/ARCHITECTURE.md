@@ -41,7 +41,7 @@ Package: `acacia-window`. Zone: runtime.
 | `window` | `Window`: lookup, creation, getters and setters |
 | `src/window/clipboard.rs` | `Window`'s clipboard reads and writes |
 | `src/window/file_dialog.rs` | `Window::open_file_dialog_async` and `save_file_dialog_async` |
-| `window::monitor` | `Window::monitor`, `set_monitor`, `video_mode` and `set_video_mode` |
+| `window::monitor`, `window::screen` | `Window::monitor`, `set_monitor`, `video_mode` and `set_video_mode`; `safe_area`, `display_cutouts`, `orientation`, `allowed_orientations` and `set_allowed_orientations`, which like `keep_screen_awake` reads what the platform applied |
 | `cursor` | `Cursor`: the pointer's shape and (under `input`) custom picture |
 | `src/script.rs` | Explicit opt-in script API re-exports (`Window`, `Cursor`, and under `input` `CursorError`) |
 
@@ -115,8 +115,8 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-window` for the window resources, `Monitors`, `VideoMode`,
-  `WindowCommand`, `WindowDescriptor`, `WindowError`, `CursorIcon`,
+- `acacia-window` for the window resources, `Monitors`, `VideoMode`, the screen
+  types, `WindowCommand`, `WindowDescriptor`, `WindowError`, `CursorIcon`,
   `CursorMode` and `engine` helpers; `acacia-app` (`WindowMode`,
   `PresentMode`); `acacia-core` (`CursorLockMode`, `TextureRef`, `Task`);
   `acacia-script-host` (`std`, `ScriptCtx`); `acacia-input` under `input`
@@ -131,8 +131,8 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/window.rs` and `src/tests/window_monitor.rs` run each call in
-  a `ScriptHarness` with the window resources inserted, and without them;
+- `src/tests/window.rs`, `window_monitor.rs` and `window_screen.rs` run each call
+  in a `ScriptHarness` with the window resources inserted, and without them;
   `src/tests/window/clipboard.rs` does so for the clipboard calls, and
   answers their requests as a backend does.
 - `src/tests/cursor.rs` sets shapes in a world without an `Input`, and

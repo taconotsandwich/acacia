@@ -55,7 +55,7 @@ pub(crate) fn run(app: App) -> Result<(), WinitError> {
         Ok(event_loop) => event_loop,
         Err(event_loop) => return finish_event_loop_run(&mut app, Err(event_loop)),
     };
-    run_with_event_loop(app, event_loop)
+    run_with_event_loop(app, event_loop, |_| {})
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -71,6 +71,7 @@ pub fn run_web(app: App, canvas: web_sys::HtmlCanvasElement, primary_surface: Su
 #[cfg(target_os = "android")]
 pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> {
     let mut app = AppOwner::new(app);
+    let activity = android_app.clone();
     let event_loop = match EventLoop::<AcaciaEvent>::with_user_event()
         .with_android_app(android_app)
         .build()
@@ -78,7 +79,7 @@ pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> 
         Ok(event_loop) => event_loop,
         Err(event_loop) => return finish_event_loop_run(&mut app, Err(event_loop)),
     };
-    run_with_event_loop(app, event_loop)
+    run_with_event_loop(app, event_loop, move |host| host.connect_android(&activity))
 }
 
 pub(super) fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
@@ -102,8 +103,14 @@ pub(super) fn prepare_app(app: &mut App) -> (SharedInputQueue, bool) {
     (input_queue, input_enabled)
 }
 
+/// `connect` gives the new host what only its caller holds, before the loop
+/// runs: Android's activity.
 #[cfg(not(target_arch = "wasm32"))]
-fn run_with_event_loop(mut app: AppOwner, event_loop: EventLoop<AcaciaEvent>) -> Result<(), WinitError> {
+fn run_with_event_loop(
+    mut app: AppOwner,
+    event_loop: EventLoop<AcaciaEvent>,
+    connect: impl FnOnce(&mut AcaciaApp),
+) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
     #[cfg(target_os = "macos")]
     if input_enabled {
@@ -122,6 +129,7 @@ fn run_with_event_loop(mut app: AppOwner, event_loop: EventLoop<AcaciaEvent>) ->
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
 
     let mut acacia_app = AcaciaApp::new(app, input_queue, input_enabled, event_proxy);
+    connect(&mut acacia_app);
     #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
     if input_enabled {
         acacia_app.key_labels = key_labels::linux::LinuxKeyLabels::watch(&event_loop, &acacia_app.input_queue);

@@ -46,6 +46,38 @@ const _: () = {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiWindowSafeArea {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiWindowSafeArea>() == 16);
+    assert!(core::mem::offset_of!(FfiWindowSafeArea, top) == 0);
+    assert!(core::mem::offset_of!(FfiWindowSafeArea, right) == 4);
+    assert!(core::mem::offset_of!(FfiWindowSafeArea, bottom) == 8);
+    assert!(core::mem::offset_of!(FfiWindowSafeArea, left) == 12);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiWindowDisplayCutout {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiWindowDisplayCutout>() == 16);
+    assert!(core::mem::offset_of!(FfiWindowDisplayCutout, x) == 0);
+    assert!(core::mem::offset_of!(FfiWindowDisplayCutout, y) == 4);
+    assert!(core::mem::offset_of!(FfiWindowDisplayCutout, width) == 8);
+    assert!(core::mem::offset_of!(FfiWindowDisplayCutout, height) == 12);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMonitorInfo {
     pub scale_factor: f64,
     pub position_x: i32,

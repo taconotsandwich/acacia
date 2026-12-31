@@ -923,6 +923,7 @@
     <Compile Include="WindowDesktopNativeTests.cs" />
     <Compile Include="WindowMonitorTests.cs" />
     <Compile Include="WindowNativeTests.cs" />
+    <Compile Include="WindowScreenNativeTests.cs" />
     <Compile Include="WindowSizingTests.cs" />
   </ItemGroup>
 </Project>

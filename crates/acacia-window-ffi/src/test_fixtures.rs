@@ -6,18 +6,20 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use acacia_core::Rect;
 use acacia_ecs::{Resource, World};
-use acacia_ffi_abi::slice;
+use acacia_ffi_abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::report;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
-    WindowEventKind, WindowFileDialogError, WindowFileDialogId, WindowFileDialogs, WindowIcons, WindowId,
-    WindowInputFrames, WindowState, Windows,
+    PRIMARY_WINDOW_ID, ScreenOrientation, ScreenOrientations, WindowClipboardOutcome, WindowClipboardResult,
+    WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowFileDialogError, WindowFileDialogId,
+    WindowFileDialogs, WindowIcons, WindowId, WindowInputFrames, WindowSafeArea, WindowState, Windows,
 };
 
 use super::ensure_window_resources;
+use crate::ffi_types::{FfiWindowDisplayCutout, FfiWindowSafeArea};
 
 /// The stand-in platform refuses every exchange.
 const REFUSE: u8 = 0;
@@ -293,6 +295,128 @@ pub extern "C" fn acacia_test_window_backend_serve_keep_screen_awake(supported: 
                 {
                     state.keep_screen_awake = applied;
                 }
+            }
+            count
+        }) {
+            Some(count) => count,
+            None => {
+                set_last_error("no world pointer set");
+                -1
+            }
+        }
+    })
+}
+
+/// Write to window `id` as a backend does: to its entry in `Windows`, and for
+/// the primary window to `WindowState` too.
+fn update_window_state(world: &mut World, id: WindowId, update: impl Fn(&mut WindowState)) {
+    if let Some(mut windows) = world.get_resource_mut::<Windows>()
+        && let Some(state) = windows.get_mut(id)
+    {
+        update(state);
+    }
+    if id == PRIMARY_WINDOW_ID
+        && let Some(mut state) = world.get_resource_mut::<WindowState>()
+    {
+        update(&mut state);
+    }
+}
+
+/// Report a screen for window `window_id` as a phone's backend does: the
+/// safe area, `cutout_count` display cutouts, and how the screen is turned,
+/// 0 to 3 as `acacia_window_get_orientation_by_id` writes it or 255 for a
+/// platform that does not say. Returns 1, or 0 with the last error set for a
+/// bad argument or with no world bound.
+///
+/// # Safety
+///
+/// `safe_area` must be null or point to a readable safe area, and `cutouts`
+/// must point to `cutout_count` readable cutouts unless `cutout_count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_window_backend_report_screen(
+    window_id: u64,
+    safe_area: *const FfiWindowSafeArea,
+    cutouts: *const FfiWindowDisplayCutout,
+    cutout_count: i32,
+    orientation: u8,
+) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: Caller passes null or a readable safe area.
+        let Some(safe_area) = (unsafe { safe_area.as_ref() }) else {
+            report("safe_area", ArgError::Null { len: None });
+            return 0;
+        };
+        // SAFETY: Caller passes `cutout_count` readable cutouts or count 0.
+        let cutouts = match unsafe { slice(cutouts, cutout_count) } {
+            Ok(cutouts) => cutouts,
+            Err(err) => {
+                report("cutouts", err);
+                return 0;
+            }
+        };
+        let reported_orientation = match orientation {
+            0 => Some(ScreenOrientation::Portrait),
+            1 => Some(ScreenOrientation::PortraitUpsideDown),
+            2 => Some(ScreenOrientation::LandscapeLeft),
+            3 => Some(ScreenOrientation::LandscapeRight),
+            255 => None,
+            _ => {
+                set_last_error("orientation must be 0 to 3 or 255");
+                return 0;
+            }
+        };
+        let display_cutouts: Vec<Rect> = cutouts
+            .iter()
+            .map(|cutout| Rect::new(cutout.x, cutout.y, cutout.width, cutout.height))
+            .collect();
+        let reported = write_world(|world| {
+            ensure_window_resources(world);
+            update_window_state(world, WindowId(window_id), |state| {
+                state.safe_area = WindowSafeArea {
+                    top: safe_area.top,
+                    right: safe_area.right,
+                    bottom: safe_area.bottom,
+                    left: safe_area.left,
+                };
+                state.display_cutouts.clone_from(&display_cutouts);
+                state.reported_orientation = reported_orientation;
+            });
+        });
+        if reported.is_none() {
+            set_last_error("no world pointer set");
+        }
+        u8::from(reported.is_some())
+    })
+}
+
+/// Drain `SetAllowedOrientations` commands from `WindowCommands` and record
+/// the platform-applied set on `Windows` and `WindowState`: the set asked for
+/// when `supported` is not 0, every orientation otherwise. Returns how many
+/// commands it took, or -1 with the last error set when no world is bound.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_window_backend_serve_allowed_orientations(supported: u8) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        match write_world(|world| {
+            let mut handled = Vec::new();
+            if let Some(mut commands) = world.get_resource_mut::<WindowCommands>() {
+                commands.queue.retain(|command| match command {
+                    WindowCommand::SetAllowedOrientations { id, allowed } => {
+                        handled.push((*id, *allowed));
+                        false
+                    }
+                    _ => true,
+                });
+            }
+            let count = handled.len() as i32;
+            for (id, allowed) in handled {
+                let applied = if supported != 0 {
+                    allowed
+                } else {
+                    ScreenOrientations::ALL
+                };
+                update_window_state(world, id, |state| state.allowed_orientations = applied);
             }
             count
         }) {

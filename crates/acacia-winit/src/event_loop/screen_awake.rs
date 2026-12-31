@@ -4,7 +4,9 @@
 //! held while at least one open window has requested it, and released when the
 //! last such window clears its request, closes, or the application exits. On
 //! platforms without support (or when the OS refuses), the first failed request
-//! logs one warning and the window's applied state stays `false`.
+//! logs one warning and the window's applied state stays `false`. Windows and
+//! macOS hold a power assertion, iOS turns the idle timer off, and Android
+//! sets `FLAG_KEEP_SCREEN_ON` on the activity's window.
 
 use std::collections::BTreeSet;
 
@@ -239,7 +241,74 @@ mod platform {
     }
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(target_os = "ios")]
+mod platform {
+    use objc2::MainThreadMarker;
+    use objc2_ui_kit::UIApplication;
+
+    use super::ScreenAwakeBackend;
+
+    pub(in crate::event_loop) struct PlatformScreenAwake;
+
+    impl PlatformScreenAwake {
+        pub(super) fn new() -> Self {
+            Self
+        }
+
+        fn set_idle_timer_disabled(disabled: bool) -> Result<(), String> {
+            let mtm = MainThreadMarker::new().ok_or("the idle timer is set on the main thread")?;
+            UIApplication::sharedApplication(mtm).setIdleTimerDisabled(disabled);
+            Ok(())
+        }
+    }
+
+    impl ScreenAwakeBackend for PlatformScreenAwake {
+        fn acquire(&mut self) -> Result<(), String> {
+            Self::set_idle_timer_disabled(true)
+        }
+
+        fn release(&mut self) {
+            let _ = Self::set_idle_timer_disabled(false);
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+mod android {
+    use winit::platform::android::activity::{AndroidApp, WindowManagerFlags};
+
+    use super::ScreenAwakeBackend;
+
+    /// Keeps the screen on through the activity's window. Android applies
+    /// the flag on the activity's own thread and drops it with the window.
+    pub(in crate::event_loop) struct ActivityScreenAwake {
+        app: AndroidApp,
+    }
+
+    impl ActivityScreenAwake {
+        pub(in crate::event_loop) fn new(app: AndroidApp) -> Self {
+            Self { app }
+        }
+    }
+
+    impl ScreenAwakeBackend for ActivityScreenAwake {
+        fn acquire(&mut self) -> Result<(), String> {
+            self.app
+                .set_window_flags(WindowManagerFlags::KEEP_SCREEN_ON, WindowManagerFlags::empty());
+            Ok(())
+        }
+
+        fn release(&mut self) {
+            self.app
+                .set_window_flags(WindowManagerFlags::empty(), WindowManagerFlags::KEEP_SCREEN_ON);
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+pub(super) use android::ActivityScreenAwake;
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "ios")))]
 mod platform {
     use super::ScreenAwakeBackend;
 
