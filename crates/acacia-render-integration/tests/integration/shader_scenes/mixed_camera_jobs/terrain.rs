@@ -457,6 +457,14 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
         acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::from_rotation_x(FRAC_PI_2), Vec3::ONE),
     );
 
+    // Streaming keeps a tile only while the terrain lists its asset.
+    let tile = loaded(flat_r16_tile(
+        UVec2::ZERO,
+        resolution,
+        raw_height,
+        height_range,
+        tile_size,
+    ));
     let data = new_terrain_data(TerrainDataFields {
         grid_size: UVec2::ONE,
         tile_world_size: tile_size,
@@ -472,7 +480,7 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tiles: std::collections::BTreeMap::new(),
+        tiles: std::collections::BTreeMap::from([([0, 0], tile.id())]),
     });
     let streaming = StreamingConfig {
         load_distance,
@@ -492,13 +500,12 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
             .with_streaming_config(streaming),
     );
     let tile_entity = app.world.spawn();
-    let tile = flat_r16_tile(UVec2::ZERO, resolution, raw_height, height_range, tile_size);
     app.world.add_component(
         tile_entity,
         TerrainTile {
             coord: UVec2::ZERO,
             state: TileState::Active,
-            tile_data: Some(loaded(tile)),
+            tile_data: Some(tile),
             dirty_region: None,
             pending_collider_rebuild: false,
             target_mip: 0,

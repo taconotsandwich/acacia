@@ -2,6 +2,8 @@
 //! `chrome-for-testing` probe, so a host without that browser reports the step
 //! unavailable instead of failing it after its build.
 
+use std::collections::BTreeSet;
+
 use super::*;
 
 /// The test modules that launch the pinned browser, as the filters steps name
@@ -10,6 +12,7 @@ const BROWSER_TEST_MODULES: &[&str] = &[
     "audio_web_output::",
     "audio_web_input::",
     "managed_web_project::",
+    "shader_browser::",
     "server_images::server_images",
     "web_export::",
 ];
@@ -77,6 +80,12 @@ fn a_browser_step_without_the_probe_is_named() {
     server.probes = vec!["oci-engine".to_owned(), "chrome-for-testing".to_owned()];
     let mut web_export = catalog_step("web.cli-export", Some("libtest"), &["cargo", "test", "web_export::"]);
     web_export.probes = vec!["chrome-for-testing".to_owned(), "gpu-adapter-any".to_owned()];
+    let mut shaders = catalog_step(
+        "web.shader-corpus",
+        Some("libtest"),
+        &["cargo", "test", "shader_browser::"],
+    );
+    shaders.probes = vec!["chrome-for-testing".to_owned(), "gpu-adapter-any".to_owned()];
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(
@@ -86,12 +95,39 @@ fn a_browser_step_without_the_probe_is_named() {
             managed,
             server.clone(),
             web_export.clone(),
+            shaders.clone(),
             plain.clone()
         ]),
         ["web.project-tests-managed"]
     );
     assert_eq!(
-        unprobed(&[audio, input, server, web_export, plain]),
+        unprobed(&[audio, input, server, web_export, shaders, plain]),
         ["no step runs managed_web_project::"]
+    );
+}
+
+/// The corpus step names its packages, so one that gains shaders has to be
+/// named there before the browser sees them.
+#[test]
+fn the_shader_corpus_step_builds_every_package_with_shaders() {
+    let steps = live_catalog_steps();
+    let step = steps.iter().find(|step| step.id == "web.shader-corpus").unwrap();
+    let words = step.command_words();
+    let features = words.iter().position(|word| *word == "--features").unwrap() + 1;
+    let built: BTreeSet<&str> = words[features].split(',').collect();
+    let with_shaders: BTreeSet<&str> = acacia_engine_packages::catalog()
+        .iter()
+        .filter(|package| {
+            package
+                .crates
+                .iter()
+                .any(|name| *name != "acacia-shader-aot" && name.ends_with("-shader-aot"))
+        })
+        .map(|package| package.id)
+        .collect();
+    assert_eq!(built, with_shaders);
+    assert_eq!(
+        step.packages.iter().map(String::as_str).collect::<BTreeSet<_>>(),
+        with_shaders
     );
 }

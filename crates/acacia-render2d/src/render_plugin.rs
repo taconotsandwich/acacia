@@ -169,10 +169,18 @@ fn build_sprites_feature(has_3d: bool, target: &'static str) -> Box<AcaciaSprite
     })
 }
 
+/// Whether 3D cameras render through `pipeline`: it draws meshes, or the
+/// sprites a 3D camera sees without any mesh.
+fn is_3d_chain(pipeline: &AcaciaRenderer) -> bool {
+    ["acacia::opaque", "acacia::gbuffer", crate::WORLD_SPRITES_FEATURE_ID]
+        .into_iter()
+        .any(|id| pipeline.has_feature(id))
+}
+
 fn insert_sprites_features(pipeline: &mut AcaciaRenderer, light2d_active: bool) {
     // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
-    let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
+    let has_3d = is_3d_chain(pipeline);
     if has_3d && !pipeline.has_feature(crate::WORLD_SPRITES_FEATURE_ID) {
         pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
     }
@@ -201,7 +209,7 @@ fn reconcile_sprites_features(pipeline: &mut AcaciaRenderer) {
     else {
         return;
     };
-    let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
+    let has_3d = is_3d_chain(pipeline);
     if has_3d && !pipeline.has_feature(crate::WORLD_SPRITES_FEATURE_ID) {
         pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
     }

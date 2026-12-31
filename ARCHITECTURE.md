@@ -392,8 +392,9 @@ A sample or derivative that needs implicit derivatives (`textureSample`,
 between pixels or instances. The values are undefined there and Chrome
 refuses the module, while naga accepts it. Code in such a branch takes its
 derivatives before it, or samples a level it names.
-`managed_web_project` in `acacia-test-runner` fails on any module the
-browser refuses as a 3D player starts.
+`web.shader-corpus` compiles every engine variant a web game can use in
+Chrome, and `managed_web_project` in `acacia-test-runner` fails on any module
+the browser refuses as a 3D player starts.
 
 ## Tests and checks
 

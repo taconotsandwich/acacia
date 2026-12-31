@@ -16,6 +16,8 @@ mod lighting;
 #[cfg(feature = "acacia-rendering")]
 mod package_shaders;
 #[cfg(feature = "acacia-rendering")]
+mod shader_browser;
+#[cfg(feature = "acacia-rendering")]
 mod shader_library;
 #[cfg(any(
     feature = "acacia-animation2d",

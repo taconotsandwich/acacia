@@ -12,8 +12,8 @@ benchmarks.
   features with `default = []`.
 - Verify cross-package render pipeline authored-merge ordering, 2D/3D post
   chains, downlevel particle storage buffer limits, multi-camera shader
-  scenes, package shader corpus coverage, Metal shader library generation, and
-  shader variant selection.
+  scenes, package shader corpus coverage, Metal shader library generation,
+  shader variant selection, and the shader corpus in Chrome.
 - Measure GPU/CPU pass costs (`render_pass_costs`, `post_effects`,
   `lighting_costs`, `light2d_pass_costs`, `gpu_particle_costs`,
   `terrain_passes`, `water_passes`) and CPU draw/light prep (`frame_cpu`,
@@ -35,7 +35,8 @@ benchmarks.
   material color parity `mixed_camera_jobs/material_colors.rs` under
   `acacia-tweening`, light cookies/IES (`mixed_camera_jobs/rendering_path/light_cookies.rs`),
   baked PBR and unlit graph scenes under `test-shader-graphs`, and render-pass
-  scene checks), `shader_selection`, and external `acacia-shader-test-support`
+  scene checks), `shader_selection`, `shader_browser` (every variant a web game
+  can use, compiled in the pinned Chrome), and external `acacia-shader-test-support`
   fixtures (`capture_outputs`, `compute_kernel`, `hdr_readback`, `lighting`,
   `uniform_sky`).
 - `benches/frame_device.rs`: shared GPU device, frame readback, pass timing,
@@ -97,8 +98,9 @@ benchmarks.
   `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
   the benchmarks and examples, `acacia-node` for `lighting_costs` probe bakes,
-  and `acacia-asset`, `acacia-engine-identity`, `acacia-loader` for packing the
-  `benches/support/` game.
+  `acacia-asset`, `acacia-engine-identity`, `acacia-loader` for packing the
+  `benches/support/` game, and `acacia-browser-test-support` and
+  `acacia-web-bundle-server` for `shader_browser`.
 - The `acacia-tweening` feature alone turns on `acacia-tween` and the script
   crates: `acacia-rendering3d-ffi`, `acacia-script-host` and
   `acacia-scripting-core`.
@@ -118,6 +120,8 @@ benchmarks.
 - `gpu.render-integration` (`.config/just/verify/gpu-render.just`,
   `host=dev-only-host`, `probe=gpu-adapter-any`, `resource=gpu`, `packages=every`)
   runs `particle_dimensions::` and `shader_scenes::` with `--test-threads=1`.
+- `web.shader-corpus` (`.config/just/verify/web.just`, `host=web`) runs
+  `shader_browser::` with the feature of every package that has shaders.
 - `formal.reachability.benchmark-workloads` (`.config/just/verify/formal.just`)
   type-checks the benchmarks and examples under `--all-features`.
 - Individual feature slices run via

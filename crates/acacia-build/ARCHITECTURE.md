@@ -79,29 +79,25 @@ native build step outputs), and optionally measure the bundle. The import servic
 1. A build tool refuses a project that enables a package it was not compiled
    with: `build.rs` records its packages with `emit_compiled_packages`, and
    `BuildContext` checks them with `first_uncompiled_package` before any work.
-2. Every std runtime compiles through one generated `acacia-runtime-host` crate
-   (`embedded_host`) on `acacia-runtime` without default features. Embedded
-   plugins join that graph so the engine links once: the host spells the engine
-   path as they do, since Cargo tells packages apart by it, and a plugin on
-   another checkout fails `validate_generated_host_graph`. Host graphs are
-   judged without proc-macros against `GeneratedHostPolicy`: only a dev build
-   that reloads plugin libraries admits `hot-reload`. The host starts from the
-   engine source's `Cargo.lock`, written as a fresh file Cargo may update.
+2. Every std runtime compiles through one generated `acacia-runtime-host` crate (`embedded_host`) on `acacia-runtime`
+   without default features. Embedded plugins join that graph so the engine links once: the host spells the engine
+   path as they do, since Cargo tells packages apart by it, and a plugin on another checkout fails
+   `validate_generated_host_graph`. Host graphs are judged without proc-macros against `GeneratedHostPolicy`: only a
+   dev build that reloads plugin libraries admits `hot-reload`. The host starts from the engine source's `Cargo.lock`,
+   written as a fresh file Cargo may update.
 3. Dev and release share the `BuildFeaturesSection` mapping, checking or deriving `node_references` from
    `PackedNodeCapabilities`; the package set and `catalog.bin` select features and decoders. A std host of either
    role gets `dimension-2d` or `dimension-3d` when a packed node or an enabled package needs it
    (`dimension_cargo_features`), so a server simulates the worlds of a renderer it leaves out. Dev adds tooling
    and can reload plugins; release applies the log ceiling.
-4. Packed nodes store descriptor-id component keys. World packing rewrites
-   authored names through `acacia_import::authoring_components`; imported nodes
-   arrive in that form from the node importer and are not rewritten again.
-   `node_validation` gates both on enabled packages and decodes every component
-   through the runtime's registry and codecs.
+4. Packed nodes store descriptor-id component keys. World packing rewrites authored names through
+   `acacia_import::authoring_components`; imported nodes arrive in that form from the node importer and are not
+   rewritten again. `node_validation` gates both on enabled packages and decodes every component through the runtime's
+   registry and codecs.
 5. The runtime build receipt is written only if the engine identity is
    unchanged since the build started (`require_unchanged`).
-6. Release builds remap home, cargo, engine and project paths
-   (`release_paths`). `wasm-bindgen` runs at the version in the engine
-   source's `Cargo.lock`. The size report never fails a build.
+6. Release builds remap home, cargo, engine and project paths (`release_paths`). `wasm-bindgen` runs at the version in
+   the engine source's `Cargo.lock`. The size report never fails a build.
 7. A managed engine build passes the `EngineBuildSettings` root in the engine output root as
    `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); no output root fails it (`BuildError::Paths`).
    Metadata extraction with a checkout's weaver holds the whole engine's, where that weaver lies.
@@ -132,6 +128,7 @@ native build step outputs), and optionally measure the bundle. The import servic
   crates the package needs: `acacia-rendering` adds the shader library and
   `package_shaders`, the particle features the emitter check, `acacia-input` the
   input asset check.
+
 ## Testing
 
 - `src/tests/` mirrors the modules; `src/tests/build` builds fixture projects
@@ -143,6 +140,7 @@ native build step outputs), and optionally measure the bundle. The import servic
   without its four packages); `fast.build-tests` after `import.build-libtest-worker`;
   `release.build-target-profile-contracts` (`platform::tests::`);
   `release.desktop-bundle-contracts` (`bundle::tests::test_bundle_`).
+
 ## Entry points
 
 - `cmd_build`, `cmd_build_with_options`, `build_project`, `prepare_sdk`,
