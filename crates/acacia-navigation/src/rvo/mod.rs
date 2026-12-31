@@ -53,6 +53,18 @@ pub(crate) struct RvoAgent {
     /// near-zero while preferred velocity is non-zero). Resets to 0 once
     /// the agent actually moves. See [`STUCK_THRESHOLD`].
     pub(crate) stuck_ticks: u32,
+    /// What the velocity was last solved from. A step whose inputs are the
+    /// same keeps the velocity without building a half-plane.
+    pub(crate) solved: Option<SolvedVelocity>,
+}
+
+/// The inputs of one velocity solve as bit patterns, and the velocity it
+/// gave. The static obstacles are not among the inputs:
+/// [`RvoSimulation::step`] forgets every solve when they change.
+#[derive(Clone, Debug)]
+pub(crate) struct SolvedVelocity {
+    inputs: Vec<u32>,
+    velocity: Vec2,
 }
 
 /// Static obstacle line segment on the XZ plane. Carving populates this
@@ -62,6 +74,12 @@ pub(crate) struct RvoAgent {
 pub(crate) struct ObstacleSegment {
     pub(crate) start: Vec2,
     pub(crate) end: Vec2,
+}
+
+impl ObstacleSegment {
+    fn bits(self) -> [u32; 4] {
+        [self.start.x, self.start.y, self.end.x, self.end.y].map(f32::to_bits)
+    }
 }
 
 /// Public parameters for adding an agent to the RVO simulation.
@@ -103,6 +121,8 @@ pub struct RvoSimulation {
     pub(crate) agents: Vec<RvoAgent>,
     pub(crate) agent_index: HashMap<Entity, usize>,
     pub(crate) obstacles: Vec<ObstacleSegment>,
+    /// The obstacles the agents' kept solves were made against.
+    pub(crate) solved_obstacles: Vec<ObstacleSegment>,
     /// Time horizon for agent-vs-agent avoidance computation (seconds).
     pub time_horizon: f32,
     /// Time horizon for agent-vs-obstacle avoidance (seconds). Typically
@@ -118,6 +138,7 @@ impl RvoSimulation {
             agents: Vec::new(),
             agent_index: HashMap::new(),
             obstacles: Vec::new(),
+            solved_obstacles: Vec::new(),
             time_horizon: 1.5,
             obstacle_time_horizon: 0.5,
         }
@@ -138,6 +159,7 @@ impl RvoSimulation {
             neighbor_distance: params.neighbor_distance,
             priority: params.priority,
             stuck_ticks: 0,
+            solved: None,
         });
         self.agent_index.insert(entity, index);
         index
@@ -212,9 +234,26 @@ impl RvoSimulation {
     /// deadlocks. This is a mitigation, not a proof of global progress --
     /// see [`STUCK_THRESHOLD`].
     ///
+    /// An agent whose position, velocities, limits and neighbours are bit
+    /// for bit what its last solve read, against the same obstacles, keeps
+    /// that solve's velocity.
+    ///
     /// `step` does not advance positions; the caller integrates positions
     /// using the computed velocities after this call returns.
     pub fn step(&mut self, _dt: f32) {
+        let same_obstacles = self.obstacles.len() == self.solved_obstacles.len()
+            && self
+                .obstacles
+                .iter()
+                .zip(&self.solved_obstacles)
+                .all(|(now, solved)| now.bits() == solved.bits());
+        if !same_obstacles {
+            self.solved_obstacles.clone_from(&self.obstacles);
+            for agent in &mut self.agents {
+                agent.solved = None;
+            }
+        }
+
         // Snapshot the current velocities so neighbor-pair construction sees
         // a coherent set of "current" velocities (rather than partial updates
         // from already-processed agents in this tick).
@@ -232,14 +271,17 @@ impl RvoSimulation {
         let positions: Vec<(Vec2, usize)> = snapshot.iter().enumerate().map(|(idx, entry)| (entry.0, idx)).collect();
         let tree = KdTree2D::build(&positions);
 
-        let mut new_velocities: Vec<Vec2> = Vec::with_capacity(self.agents.len());
+        let mut new_velocities: Vec<(Vec2, Option<Vec<u32>>)> = Vec::with_capacity(self.agents.len());
         for i in 0..self.agents.len() {
             let agent = &self.agents[i];
             let v = self.compute_new_velocity(i, agent, &snapshot, &tree);
             new_velocities.push(v);
         }
-        for (i, v) in new_velocities.into_iter().enumerate() {
+        for (i, (v, inputs)) in new_velocities.into_iter().enumerate() {
             self.agents[i].velocity = v;
+            if let Some(inputs) = inputs {
+                self.agents[i].solved = Some(SolvedVelocity { inputs, velocity: v });
+            }
             // Update the stuck counter after committing the new velocity.
             // "Stuck" = barely moving (|v| < 10% max_speed) while the
             // agent wants to move (|preferred_v| >= 10% max_speed).
@@ -292,14 +334,16 @@ impl RvoSimulation {
 
     /// Inner helper: compute the new velocity for agent `i` against the
     /// given snapshot of all other agents (current positions, velocities,
-    /// radii, priorities) and the prebuilt position kd-tree.
+    /// radii, priorities) and the prebuilt position kd-tree. The inputs come
+    /// back with a velocity that was solved, and nothing with one that was
+    /// kept.
     fn compute_new_velocity(
         &self,
         i: usize,
         agent: &RvoAgent,
         snapshot: &[(Vec2, Vec2, f32, u8)],
         tree: &KdTree2D,
-    ) -> Vec2 {
+    ) -> (Vec2, Option<Vec<u32>>) {
         let max_neighbors = agent.max_neighbors as usize;
 
         // Kd-tree neighbor lookup. Asking for `usize::MAX` is equivalent to
@@ -324,6 +368,52 @@ impl RvoSimulation {
             hits.sort_by_key(|a| a.0);
             hits.into_iter().map(|(idx, d)| (d * d, idx)).collect()
         };
+
+        // Deadlock-escape mitigation. When the agent has been stuck for
+        // longer than `STUCK_THRESHOLD` ticks, rotate the preferred velocity
+        // by a deterministic angle that sweeps 0, 45, 90, ... 315 degrees
+        // over successive ticks. The stored preferred velocity is unchanged;
+        // this only biases the LP input so the solver explores alternative
+        // feasible directions and the rotational symmetry breaks. Once the
+        // agent moves (stuck_ticks resets), the perturbation disengages and
+        // the LP receives the original preferred velocity again.
+        //
+        // This is a heuristic mitigation, not a proof of global progress.
+        // Pathological configurations may still fail to converge -- ORCA
+        // global deadlock-freedom is outside the
+        // verification boundary.
+        let lp_preferred = if agent.stuck_ticks > STUCK_THRESHOLD {
+            let step_index = agent.stuck_ticks - STUCK_THRESHOLD - 1;
+            let angle = (step_index % 8) as f32 * (std::f32::consts::PI / 4.0);
+            rotate_vec2(agent.preferred_velocity, angle)
+        } else {
+            agent.preferred_velocity
+        };
+
+        let mut inputs: Vec<u32> = Vec::with_capacity(10 + 6 * neighbors.len());
+        inputs.extend(
+            [
+                agent.position.x,
+                agent.position.y,
+                agent.velocity.x,
+                agent.velocity.y,
+                lp_preferred.x,
+                lp_preferred.y,
+                agent.radius,
+                agent.max_speed,
+                self.time_horizon,
+                self.obstacle_time_horizon,
+            ]
+            .map(f32::to_bits),
+        );
+        for &(_, j) in &neighbors {
+            let (other_pos, other_vel, other_radius, other_priority) = snapshot[j];
+            let share = priority_share(agent.priority, other_priority);
+            inputs.extend([other_pos.x, other_pos.y, other_vel.x, other_vel.y, other_radius, share].map(f32::to_bits));
+        }
+        if let Some(solved) = agent.solved.as_ref().filter(|solved| solved.inputs == inputs) {
+            return (solved.velocity, None);
+        }
 
         // Build half-planes. Obstacle planes come first because the obstacle
         // time horizon is typically shorter and the resulting constraints are
@@ -362,32 +452,12 @@ impl RvoSimulation {
             planes.push(plane);
         }
 
-        // Deadlock-escape mitigation. When the agent has been stuck for
-        // longer than `STUCK_THRESHOLD` ticks, rotate the preferred velocity
-        // by a deterministic angle that sweeps 0, 45, 90, ... 315 degrees
-        // over successive ticks. The stored preferred velocity is unchanged;
-        // this only biases the LP input so the solver explores alternative
-        // feasible directions and the rotational symmetry breaks. Once the
-        // agent moves (stuck_ticks resets), the perturbation disengages and
-        // the LP receives the original preferred velocity again.
-        //
-        // This is a heuristic mitigation, not a proof of global progress.
-        // Pathological configurations may still fail to converge -- ORCA
-        // global deadlock-freedom is outside the
-        // verification boundary.
-        let lp_preferred = if agent.stuck_ticks > STUCK_THRESHOLD {
-            let step_index = agent.stuck_ticks - STUCK_THRESHOLD - 1;
-            let angle = (step_index % 8) as f32 * (std::f32::consts::PI / 4.0);
-            rotate_vec2(agent.preferred_velocity, angle)
-        } else {
-            agent.preferred_velocity
-        };
-
         // Solve the LP. On infeasibility fall back to the 3D safest velocity.
-        match solve_lp_2d(&planes, lp_preferred, agent.max_speed) {
+        let velocity = match solve_lp_2d(&planes, lp_preferred, agent.max_speed) {
             Ok(v) => v,
             Err(infeasible_start) => solve_lp_3d_fallback(&planes, infeasible_start, agent.max_speed),
-        }
+        };
+        (velocity, Some(inputs))
     }
 }
 
