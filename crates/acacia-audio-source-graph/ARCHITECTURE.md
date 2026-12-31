@@ -52,6 +52,8 @@ Package: `acacia-audio`. Zone: runtime.
 - `GraphRenderer`: one play's processors and buffers, built off the
   render thread. Every edge carries one sample, so feedback and
   value-rate modulation keep the same timing at any callback size.
+  A node writes its output edge in place and touches only the channels
+  of its pin; the channels above them stay zero.
 - `GraphControl`: a bounded queue of named input writes; a full queue
   returns `AudioError::CommandQueueFull` and leaves the audio unchanged.
 - `MixerHost`: the `ControlHost` with no device state, which the plain

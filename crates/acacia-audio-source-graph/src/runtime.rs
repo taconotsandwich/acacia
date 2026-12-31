@@ -57,21 +57,16 @@ impl Sample {
             GraphSignal::Trigger => Self::Trigger(false),
         }
     }
-    fn float(self) -> f32 {
-        if let Self::Float(value) = self { value } else { 0.0 }
+    fn float(&self) -> f32 {
+        if let Self::Float(value) = self { *value } else { 0.0 }
     }
 
-    fn boolean(self) -> bool {
+    fn boolean(&self) -> bool {
         matches!(self, Self::Boolean(true) | Self::Trigger(true))
     }
-    fn from_audio(samples: &[f32]) -> Self {
-        let mut frame = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
-        frame[..samples.len()].copy_from_slice(samples);
-        Self::Audio(frame)
-    }
-    fn audio(self) -> [f32; acacia_audio_core::MAX_AUDIO_CHANNELS] {
+    fn audio(&self) -> [f32; acacia_audio_core::MAX_AUDIO_CHANNELS] {
         if let Self::Audio(value) = self {
-            value
+            *value
         } else {
             [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]
         }
@@ -140,7 +135,9 @@ enum NodeState {
 
 /// All buffers and processors are constructed off the render thread. Every
 /// edge carries one sample so feedback and value-rate modulation use the same
-/// timing regardless of the host's callback size.
+/// timing regardless of the host's callback size. A node writes its output in
+/// place and touches only the channels of its pin: an audio edge is as wide as
+/// the widest layout, and moving whole frames costs more than the nodes do.
 #[derive(Debug)]
 pub struct GraphRenderer {
     #[cfg(feature = "test-support")]
