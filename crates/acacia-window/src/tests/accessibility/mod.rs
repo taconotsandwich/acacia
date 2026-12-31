@@ -275,6 +275,24 @@ fn a_window_that_is_gone_takes_its_meaning_with_it() {
 }
 
 #[test]
+fn a_window_is_held_from_its_first_statement_until_it_is_forgotten() {
+    let mut exchange = WindowAccessibility::default();
+    assert!(!exchange.holds(PRIMARY_WINDOW_ID), "nothing was stated yet");
+
+    exchange.publish(PRIMARY_WINDOW_ID, tree(Vec::new()));
+    assert!(
+        exchange.holds(PRIMARY_WINDOW_ID),
+        "a window that means nothing was stated too"
+    );
+    assert!(!exchange.holds(WindowId(7)), "each window is held on its own");
+    exchange.take_update(PRIMARY_WINDOW_ID);
+    assert!(exchange.holds(PRIMARY_WINDOW_ID), "reading an update drops nothing");
+
+    exchange.forget(PRIMARY_WINDOW_ID);
+    assert!(!exchange.holds(PRIMARY_WINDOW_ID));
+}
+
+#[test]
 fn a_client_that_has_just_started_listening_is_told_the_whole_tree() {
     let mut exchange = WindowAccessibility::default();
     let mut stated = tree(vec![

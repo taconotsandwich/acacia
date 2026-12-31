@@ -23,8 +23,11 @@ use acacia_window::{
     WindowId,
 };
 
+use acacia_ui_layout::DirtyFlags;
+
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
+use crate::presentation::{UIPlacementMark, presentation_placement_mark};
 use crate::semantics::{UISemanticActions, UISemanticNode, UISemanticRole, UISemanticValue};
 
 use super::controls;
@@ -46,14 +49,68 @@ pub(super) struct PublishedTextRun {
     pub(super) continued_on_next_line: bool,
 }
 
+/// What every window was last stated from that no mark on an element says:
+/// the windows there are, and each canvas as it stood.
+#[derive(Debug, PartialEq)]
+struct StatedFrom {
+    /// Each window, its size and its scale.
+    windows: Vec<(WindowId, (f32, f32), f32)>,
+    canvases: Vec<CanvasStatedFrom>,
+}
+
+#[derive(Debug, PartialEq)]
+struct CanvasStatedFrom {
+    canvas: Entity,
+    /// The window it is stated on.
+    window: WindowId,
+    /// A canvas a modal one covers is left out of its window's tree.
+    covered: bool,
+    /// Moves when an element of the canvas was marked before its semantic
+    /// tree was derived, a box of it came out different, the canvas sits
+    /// elsewhere on its window or it mounts another document.
+    mark: UIPlacementMark,
+}
+
+impl StatedFrom {
+    fn read(world: &World, store: &UIDocumentStore, frame_context: &UIFrameContext, covered: &HashSet<Entity>) -> Self {
+        let mut windows: Vec<_> = frame_context
+            .window_sizes
+            .iter()
+            .map(|(&window, &size)| (window, size, frame_context.window_scale(window)))
+            .collect();
+        windows.sort_by_key(|&(window, ..)| window);
+        Self {
+            windows,
+            canvases: store
+                .iter()
+                .map(|(&canvas, state)| CanvasStatedFrom {
+                    canvas,
+                    window: state.target_window,
+                    covered: covered.contains(&canvas),
+                    mark: presentation_placement_mark(world, state),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread stated what every window means.
+    pub(crate) static STATED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Bidirectional table mapping each published element [`Entity`] and its
-/// derived text runs to opaque [`WindowAccessibilityNodeId`]s.
+/// derived text runs to opaque [`WindowAccessibilityNodeId`]s, and what the
+/// windows were last stated from.
 ///
 /// Ids are issued once on first publish, kept stable while that entity's
 /// generation lives, and retired when that generation retires so a stale
 /// platform id can never reach a newer occupant of the same slot.
 #[derive(Debug)]
 pub(crate) struct AccessibilityNodeIds {
+    /// `None` until the windows were stated from canvases at rest.
+    stated_from: Option<StatedFrom>,
     next_id: u64,
     to_platform: HashMap<Entity, WindowAccessibilityNodeId>,
     to_element: HashMap<WindowAccessibilityNodeId, (Entity, Entity)>,
@@ -64,6 +121,7 @@ pub(crate) struct AccessibilityNodeIds {
 impl AccessibilityNodeIds {
     pub(crate) fn new() -> Self {
         Self {
+            stated_from: None,
             next_id: 1,
             to_platform: HashMap::new(),
             to_element: HashMap::new(),
@@ -178,6 +236,7 @@ impl AccessibilityNodeIds {
     }
 
     pub(crate) fn retire_canvas(&mut self, entity: Entity) {
+        self.stated_from = None;
         let mut retired = Vec::new();
         self.to_element.retain(|_, (owner, element)| {
             let keep = *owner != entity;
@@ -219,8 +278,15 @@ pub fn resolve_accessibility_text_position(
 /// State what every window means now.
 ///
 /// It runs after the semantic pass, so the trees it reads are the ones the
-/// frame settled on, and it states every window every frame: the exchange keeps
-/// what it last said and hands the backend only the difference.
+/// frame settled on. The exchange keeps what it last said and hands the
+/// backend only the difference, so a frame that would state the same again
+/// states nothing: what a statement reads is the semantic tree, the boxes and
+/// the tree of each canvas and where the canvas is on its window. Every
+/// change to one marks an element, and the mark moves the canvas's revision
+/// when its semantic tree is derived, so nothing is stated while no element
+/// carries a mark, every canvas and window is what the last statement was
+/// made from and the exchange still holds a statement of every window: one
+/// put in its place, or one that forgot a window, holds none.
 pub fn ui_accessibility_publish_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
     let resources = world.resources();
@@ -235,7 +301,21 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
         .map(|(&entity, _)| entity)
         .filter(|&entity| crate::systems::focus::settle::covered(world, &store, entity))
         .collect();
+    let stated_from = StatedFrom::read(world, &store, &frame_context, &covered);
+    let at_rest = store
+        .iter()
+        .all(|(_, state)| !state.any_dirty(world, DirtyFlags::all()));
     let (canvases, ids) = store.accessibility_parts_mut();
+    let held = stated_from
+        .windows
+        .iter()
+        .all(|&(window, ..)| accessibility.holds(window));
+    if at_rest && held && ids.stated_from.as_ref() == Some(&stated_from) {
+        return;
+    }
+    #[cfg(test)]
+    STATED.with(|stated| stated.set(stated.get() + 1));
+    ids.stated_from = at_rest.then_some(stated_from);
     ids.retire_stale(world, canvases);
 
     let mut windows: BTreeMap<WindowId, WindowAccessibilityTree> = frame_context
