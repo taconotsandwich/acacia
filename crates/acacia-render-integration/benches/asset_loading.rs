@@ -16,7 +16,9 @@ use acacia_benchmark_support::{Instructions, criterion_case, criterion_parameter
 use acacia_core::{Asset as AssetType, AssetId, AssetState};
 use acacia_ecs::FixedTimestep;
 use acacia_image::Texture;
-use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Bytes, Handle, LocalProvider, UntypedHandle};
+use acacia_loader::{
+    AssetLoaderPlugin, AssetServer, BinaryCatalog, Bytes, BytesLoader, Handle, LocalProvider, UntypedHandle,
+};
 use acacia_material::PbrMaterial;
 use acacia_mesh::Mesh;
 use acacia_node::{
@@ -57,6 +59,27 @@ fn small_assets(count: usize) -> Vec<Asset> {
             bytes: index.to_le_bytes().to_vec(),
         })
         .collect()
+}
+
+/// Small assets in `levels`, the first alone at the top: each depends on `fan`
+/// assets of its own in the level below.
+fn dependent_assets(levels: u32, fan: usize) -> Vec<Asset> {
+    let mut assets = small_assets((0..levels).map(|level| fan.pow(level)).sum());
+    let count = assets.len();
+    for (index, asset) in assets.iter_mut().enumerate() {
+        let below = index * fan + 1..=index * fan + fan;
+        asset.dependencies = below.filter(|&below| below < count).map(asset_id).collect();
+    }
+    assets
+}
+
+/// The loader alone over the packed `game`.
+fn loader(game: &PackedGame) -> AssetServer {
+    let mut server = AssetServer::new();
+    server.register_loader(BytesLoader);
+    server.add_catalog(open_catalog(game));
+    server.add_provider(LocalProvider::new(game.file("")));
+    server
 }
 
 /// Pack `assets` for a player with `packages` into a directory of their own.
@@ -295,6 +318,31 @@ fn suite(c: &mut Criterion<Instructions>) {
         let materials = materials.map(|(index, pair)| material(asset_id(index), pair)).collect();
         load_assets::<PbrMaterial>(b, assets, materials);
     });
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("loading.dependencies.chain-of-8", (8, 1)),
+            ("loading.dependencies.tree-of-85", (4, 4)),
+        ],
+        |b, &(levels, fan)| {
+            let assets = dependent_assets(levels, fan);
+            let (_data, game) = pack(&[], &assets);
+            count(
+                b,
+                || loader(&game),
+                |server| {
+                    let top = UntypedHandle::from_typed(&server.load::<Bytes>(asset_id(0)));
+                    finish(server, &top);
+                    top
+                },
+                |server, _| {
+                    let handles = assets.iter().filter_map(|asset| server.get_untyped_handle(asset.id));
+                    let handles: Vec<_> = handles.collect();
+                    assert!(handles.len() == assets.len() && all_loaded(&handles));
+                },
+            );
+        }
+    );
     criterion_parameterized_cases!(
         group,
         [
