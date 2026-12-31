@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_test::TestFailure;
+use acacia_test::{TestFailure, TestInstanceRole, TestInstanceSpec};
 
 use crate::plan::{GameEvent, PlayPlans, RunningGames, StartGames};
 
@@ -50,6 +50,8 @@ pub(crate) enum Step {
     Print(&'static str, String),
     /// Every launch value of the test is there.
     Publish,
+    /// This instance publishes this launch value.
+    Value(&'static str, &'static str, &'static str),
     /// The test cannot go on, because of this instance if it is one.
     End(Option<&'static str>, &'static str),
     /// Wait until this file is beside the journal.
@@ -64,6 +66,9 @@ pub(crate) enum Step {
 
 pub(crate) struct FakeGames {
     journal: Journal,
+    /// What the journal calls them.
+    label: String,
+    games: Vec<(String, TestInstanceRole)>,
     state: Mutex<State>,
 }
 
@@ -74,10 +79,19 @@ struct State {
 }
 
 impl FakeGames {
+    /// The other games of a plan: a server and a bot.
     pub(crate) fn new(journal: &Journal, steps: &[Step]) -> Self {
-        journal.write("games started");
+        let games = [("server", TestInstanceRole::Server), ("bot", TestInstanceRole::Client)];
+        let games = games.map(|(name, role)| (name.to_owned(), role)).to_vec();
+        Self::labeled(journal, "games", games, steps)
+    }
+
+    fn labeled(journal: &Journal, label: &str, games: Vec<(String, TestInstanceRole)>, steps: &[Step]) -> Self {
+        journal.write(&format!("{label} started"));
         Self {
             journal: journal.clone(),
+            label: label.to_owned(),
+            games,
             state: Mutex::new(State {
                 steps: steps.iter().cloned().collect(),
                 settling: false,
@@ -102,7 +116,7 @@ impl State {
                 Some(Step::AwaitStop) => self.stopped,
                 Some(Step::Hang) => return None,
                 None => false,
-                Some(Step::Print(..) | Step::Publish | Step::End(..)) => true,
+                Some(Step::Print(..) | Step::Publish | Step::Value(..) | Step::End(..)) => true,
             };
             if !goes_on {
                 return mem::take(&mut self.settling).then_some(GameEvent::Settled);
@@ -127,6 +141,13 @@ impl State {
                             .into(),
                     });
                 }
+                Some(Step::Value(instance, key, value)) => {
+                    return Some(GameEvent::Published {
+                        instance: instance.to_owned(),
+                        key: key.to_owned(),
+                        value: value.to_owned(),
+                    });
+                }
                 Some(Step::End(instance, message)) => {
                     return Some(GameEvent::Ended {
                         instance: instance.map(str::to_owned),
@@ -140,6 +161,10 @@ impl State {
 }
 
 impl RunningGames for FakeGames {
+    fn games(&self) -> Vec<(String, TestInstanceRole)> {
+        self.games.clone()
+    }
+
     fn next_event(&self, wait: Duration) -> Option<GameEvent> {
         let end = Instant::now() + wait;
         loop {
@@ -158,7 +183,7 @@ impl RunningGames for FakeGames {
     fn stop(&mut self) {
         let state = self.state.get_mut().unwrap();
         if !mem::replace(&mut state.stopped, true) {
-            self.journal.write("games stopped");
+            self.journal.write(&format!("{} stopped", self.label));
         }
     }
 }
@@ -177,6 +202,11 @@ pub(crate) struct FakePlans {
     /// Whether the instance of the test is a server, or why the plan cannot run.
     pub(crate) is_server: Result<bool, TestFailure>,
     pub(crate) built: Result<(), TestFailure>,
+    /// What each start of an instance that a test asks for does, by its name.
+    /// An instance without steps cannot be built.
+    pub(crate) instances: Vec<(&'static str, Vec<Step>)>,
+    /// How long the build of an instance takes.
+    pub(crate) instance_build: Duration,
 }
 
 impl FakePlans {
@@ -187,6 +217,8 @@ impl FakePlans {
             steps: steps.to_vec(),
             is_server: Ok(false),
             built: Ok(()),
+            instances: Vec::new(),
+            instance_build: Duration::ZERO,
         }
     }
 }
@@ -200,5 +232,21 @@ impl PlayPlans for FakePlans {
         self.journal.write(&format!("{plan} built without {instance}"));
         self.built.clone()?;
         Ok(FakeGames::starting(&self.journal, &self.steps))
+    }
+
+    fn build_instance(&mut self, spec: &TestInstanceSpec, _: &AtomicBool) -> Result<StartGames, TestFailure> {
+        let name = spec.name.clone();
+        let keys: Vec<&str> = spec.launch_values.keys().map(String::as_str).collect();
+        self.journal.write(&format!("{name} built with [{}]", keys.join(", ")));
+        let Some((_, steps)) = self.instances.iter().find(|(instance, _)| *instance == name) else {
+            let message = format!("the project has no game for '{name}'");
+            return Err(TestFailure::new(acacia_test::FailureKind::Setup, message));
+        };
+        thread::sleep(self.instance_build);
+        let (journal, steps, role) = (self.journal.clone(), steps.clone(), spec.role);
+        Ok(Box::new(move || {
+            let games = vec![(name.clone(), role)];
+            Ok(Box::new(FakeGames::labeled(&journal, &name, games, &steps)))
+        }))
     }
 }

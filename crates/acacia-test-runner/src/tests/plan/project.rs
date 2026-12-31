@@ -56,6 +56,7 @@ fn the_companions_of_a_plan_tell_the_launch_values_and_that_they_settled() {
     let (_directory, mut plans) = project();
     let start = plans.build("solo", "solo", &AtomicBool::new(false)).unwrap();
     let mut games = start().unwrap();
+    assert!(games.games().is_empty(), "the test runs the only game of the plan");
     let GameEvent::Ready { environment } = next(games.as_ref()) else {
         panic!("a test that refers to nothing is ready at once");
     };
@@ -98,6 +99,86 @@ fn a_line_keeps_its_instance_and_its_text() {
     assert_eq!((instance.as_str(), text.as_str()), ("server", "ready"));
 }
 
+#[test]
+fn a_published_value_keeps_its_instance_its_key_and_its_value() {
+    let event = CompanionEvent::Published {
+        instance: "server".into(),
+        key: "net.bound.quic".into(),
+        value: "quic://127.0.0.1:7".into(),
+    };
+    let GameEvent::Published { instance, key, value } = game_event(event) else {
+        panic!("a published value stays one");
+    };
+    assert_eq!(
+        (instance.as_str(), key.as_str(), value.as_str()),
+        ("server", "net.bound.quic", "quic://127.0.0.1:7")
+    );
+}
+
+#[test]
+fn an_instance_of_a_test_is_one_essential_native_game_of_a_plan() {
+    let mut spec = TestInstanceSpec::client("client-2");
+    spec.fixture = Some("assets/worlds/arena.acacia".into());
+    spec.launch_values
+        .insert("net.connect".into(), "quic://127.0.0.1:7".into());
+    let client = instance_spec(&spec).unwrap();
+    assert_eq!(
+        client,
+        InstanceSpec {
+            name: "client-2".into(),
+            count: 1,
+            role: RuntimeRole::Client,
+            target: InstanceTarget::Native,
+            world: Some("assets/worlds/arena.acacia".into()),
+            view: Some(InstanceView::Headless),
+            essential: true,
+            launch: spec.launch_values.clone(),
+        }
+    );
+    spec.presentation = TestPresentation::Windowed;
+    assert_eq!(instance_spec(&spec).unwrap().view, Some(InstanceView::Window));
+    spec.presentation = TestPresentation::Offscreen;
+    let refused = instance_spec(&spec).unwrap_err();
+    assert_eq!(refused.kind, FailureKind::Capability);
+    assert_eq!(
+        refused.message,
+        "the instance 'client-2' cannot be presented Offscreen: a game beside a test is Headless or Windowed"
+    );
+
+    let mut server = TestInstanceSpec::server("server");
+    for presentation in [TestPresentation::Windowed, TestPresentation::Offscreen] {
+        server.presentation = presentation;
+        let server = instance_spec(&server).unwrap();
+        assert_eq!((server.role, server.view), (RuntimeRole::Server, None));
+        assert!(server.essential && server.world.is_none() && server.launch.is_empty());
+    }
+    assert_eq!(test_role(RuntimeRole::Server), TestInstanceRole::Server);
+    assert_eq!(test_role(RuntimeRole::Client), TestInstanceRole::Client);
+}
+
+#[test]
+fn an_instance_that_no_plan_could_hold_is_refused_before_a_build() {
+    let (_directory, mut plans) = project();
+    let running = AtomicBool::new(false);
+    let mut spec = TestInstanceSpec::client("Not A Name");
+    let refused = plans.build_instance(&spec, &running).err().unwrap();
+    assert_eq!(refused.kind, FailureKind::Setup);
+    assert!(
+        refused
+            .message
+            .starts_with("the instance 'Not A Name' cannot be started: "),
+        "{}",
+        refused.message
+    );
+    spec.name = "client".into();
+    spec.launch_values
+        .insert("net.connect".into(), "{server:net.bound.quic}".into());
+    let refused = plans.build_instance(&spec, &running).err().unwrap();
+    assert_eq!(refused.kind, FailureKind::Setup);
+    assert!(refused.message.contains("server"), "{}", refused.message);
+    assert!(plans.builds.is_none(), "nothing was built for either");
+}
+
 /// A build that ends only once it is told to.
 fn endless(stopped: &Arc<AtomicBool>) -> Result<(), TestFailure> {
     let limit = Instant::now() + RUN_LIMIT;
@@ -119,7 +200,7 @@ fn a_build_ends_with_the_run_and_with_its_time_and_says_which() {
     assert_eq!(late.kind, FailureKind::Timeout);
     assert_eq!(
         late.message,
-        "building the other games of the plan was stopped: run interrupted"
+        "building the games beside the test was stopped: run interrupted"
     );
 }
 

@@ -1,5 +1,6 @@
 mod case;
 mod games;
+mod instances;
 mod phase;
 pub use case::run_image_case;
 mod execution;

@@ -11,10 +11,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_asset::RuntimeRole;
 use acacia_build::{BuildProfile, EnvOverrides, TargetPlatform};
-use acacia_project::manifest::ProjectManifest;
-use acacia_run::{CompanionEvent, CompanionPlan, Companions, GameBuilds, RunError};
-use acacia_test::{FailureKind, TestFailure};
+use acacia_project::{
+    manifest::ProjectManifest,
+    play_plan::{InstanceSpec, InstanceTarget, InstanceView, PlayPlan},
+};
+use acacia_run::{CompanionEvent, CompanionLaunch, CompanionPlan, Companions, GameBuilds, RunError};
+use acacia_test::{FailureKind, TestFailure, TestInstanceRole, TestInstanceSpec, TestPresentation};
 
 use super::{GameEvent, PlayPlans, RunningGames, StartGames};
 use crate::{
@@ -46,6 +50,74 @@ impl ProjectPlans {
         let manifest = ProjectManifest::load(&self.project).map_err(setup)?;
         CompanionPlan::resolve(&manifest, plan, instance).map_err(run_failure)
     }
+
+    /// Build with `build` what the run does not hold yet, within the limit of
+    /// a build and until the run is cancelled.
+    fn launch(
+        &mut self,
+        canceled: &AtomicBool,
+        build: impl FnOnce(&mut GameBuilds, &Arc<AtomicBool>) -> Result<CompanionLaunch, TestFailure>,
+    ) -> Result<StartGames, TestFailure> {
+        let target = TargetPlatform::detect_native_host()
+            .ok_or_else(|| setup("no game beside a test can be built for this host"))?;
+        let deadline = TestBuildRequest {
+            timeout: self.build_timeout,
+            ..Default::default()
+        }
+        .deadline()?;
+        let builds = self
+            .builds
+            .get_or_insert_with(|| GameBuilds::new(&self.project, BuildProfile::Dev, target, self.overrides.clone()));
+        let launch = build_until(deadline, canceled, |stopped| build(builds, stopped))?;
+        Ok(Box::new(move || {
+            let games = launch
+                .instances()
+                .map(|instance| (instance.name().to_owned(), test_role(instance.role())))
+                .collect();
+            let companions = launch.start().map_err(run_failure)?;
+            Ok(Box::new(ProjectGames { companions, games }) as Box<dyn RunningGames>)
+        }))
+    }
+}
+
+fn test_role(role: RuntimeRole) -> TestInstanceRole {
+    if role.is_server() {
+        TestInstanceRole::Server
+    } else {
+        TestInstanceRole::Client
+    }
+}
+
+/// The instance of a plan that starts the game `spec` asks for.
+fn instance_spec(spec: &TestInstanceSpec) -> Result<InstanceSpec, TestFailure> {
+    let view = match (spec.role, spec.presentation) {
+        (TestInstanceRole::Server, _) => None,
+        (TestInstanceRole::Client, TestPresentation::Headless) => Some(InstanceView::Headless),
+        (TestInstanceRole::Client, TestPresentation::Windowed) => Some(InstanceView::Window),
+        (TestInstanceRole::Client, presentation) => {
+            return Err(TestFailure::new(
+                FailureKind::Capability,
+                format!(
+                    "the instance '{}' cannot be presented {presentation:?}: a game beside a test is Headless or \
+                     Windowed",
+                    spec.name
+                ),
+            ));
+        }
+    };
+    Ok(InstanceSpec {
+        name: spec.name.clone(),
+        count: 1,
+        role: match spec.role {
+            TestInstanceRole::Server => RuntimeRole::Server,
+            TestInstanceRole::Client => RuntimeRole::Client,
+        },
+        target: InstanceTarget::Native,
+        world: spec.fixture.clone(),
+        view,
+        essential: true,
+        launch: spec.launch_values.clone(),
+    })
 }
 
 impl PlayPlans for ProjectPlans {
@@ -55,23 +127,24 @@ impl PlayPlans for ProjectPlans {
 
     fn build(&mut self, plan: &str, instance: &str, canceled: &AtomicBool) -> Result<StartGames, TestFailure> {
         let companions = self.resolve(plan, instance)?;
-        let target = TargetPlatform::detect_native_host()
-            .ok_or_else(|| setup("no game of a plan can be built for this host"))?;
-        let deadline = TestBuildRequest {
-            timeout: self.build_timeout,
-            ..Default::default()
-        }
-        .deadline()?;
-        let builds = self
-            .builds
-            .get_or_insert_with(|| GameBuilds::new(&self.project, BuildProfile::Dev, target, self.overrides.clone()));
-        let launch = build_until(deadline, canceled, |stopped| {
+        self.launch(canceled, |builds, stopped| {
             companions.build(builds, stopped).map_err(run_failure)
-        })?;
-        Ok(Box::new(move || {
-            let companions = launch.start().map_err(run_failure)?;
-            Ok(Box::new(companions) as Box<dyn RunningGames>)
-        }))
+        })
+    }
+
+    fn build_instance(&mut self, spec: &TestInstanceSpec, canceled: &AtomicBool) -> Result<StartGames, TestFailure> {
+        let plan = PlayPlan {
+            instances: vec![instance_spec(spec)?],
+        };
+        let resolved = plan
+            .resolve()
+            .map_err(|error| setup(format!("the instance '{}' cannot be started: {error}", spec.name)))?;
+        let [instance] = resolved.instances() else {
+            return Err(setup(format!("the instance '{}' is not one game", spec.name)));
+        };
+        self.launch(canceled, |builds, stopped| {
+            builds.build_instance(instance, stopped).map_err(run_failure)
+        })
     }
 }
 
@@ -109,7 +182,7 @@ fn build_until<T>(
         };
         TestFailure::new(
             kind,
-            format!("building the other games of the plan was stopped: {}", failure.message),
+            format!("building the games beside the test was stopped: {}", failure.message),
         )
     })
 }
@@ -124,6 +197,7 @@ fn run_failure(error: RunError) -> TestFailure {
 fn game_event(event: CompanionEvent) -> GameEvent {
     match event {
         CompanionEvent::Line { instance, text } => GameEvent::Line { instance, text },
+        CompanionEvent::Published { instance, key, value } => GameEvent::Published { instance, key, value },
         CompanionEvent::Ready { environment } => GameEvent::Ready { environment },
         CompanionEvent::Ended(error) => GameEvent::Ended {
             instance: error.instance_exit().map(|exit| exit.instance.clone()),
@@ -133,17 +207,27 @@ fn game_event(event: CompanionEvent) -> GameEvent {
     }
 }
 
-impl RunningGames for Companions {
+/// A set of games that `acacia-run` supervises.
+struct ProjectGames {
+    companions: Companions,
+    games: Vec<(String, TestInstanceRole)>,
+}
+
+impl RunningGames for ProjectGames {
+    fn games(&self) -> Vec<(String, TestInstanceRole)> {
+        self.games.clone()
+    }
+
     fn next_event(&self, wait: Duration) -> Option<GameEvent> {
-        Companions::next_event(self, wait).map(game_event)
+        self.companions.next_event(wait).map(game_event)
     }
 
     fn settle(&self) {
-        Companions::settle(self);
+        self.companions.settle();
     }
 
     fn stop(&mut self) {
-        Companions::stop(self);
+        self.companions.stop();
     }
 }
 

@@ -189,6 +189,7 @@ impl TestRunner {
                         CaseSetup {
                             image,
                             games: games.as_ref(),
+                            plans: plans.as_mut(),
                         },
                         &project,
                         descriptor,

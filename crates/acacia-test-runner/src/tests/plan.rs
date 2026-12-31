@@ -16,10 +16,10 @@ use crate::{
 };
 
 /// Stands for the number of the request that a script answers.
-const REQUEST: u64 = 424_242;
+pub(super) const REQUEST: u64 = 424_242;
 
 /// Stands for the identity of the case that a script runs.
-const CASE: &str = "the-case";
+pub(super) const CASE: &str = "the-case";
 
 /// How a script worker judges after each frame whether its test passed.
 const PASSES: &str = "[ $id -ge 2 ]";
@@ -40,7 +40,7 @@ fn print(instance: &'static str, text: &str) -> Step {
 }
 
 /// The test `id` in the place of the client of the plan `duel`.
-fn planned(id: &str) -> TestDescriptor {
+pub(super) fn planned(id: &str) -> TestDescriptor {
     let mut test = descriptor();
     test.id = id.into();
     test.options.plan = "duel".into();
@@ -49,13 +49,13 @@ fn planned(id: &str) -> TestDescriptor {
 }
 
 /// The answer to the request that a script handles.
-fn answer(response: String) -> String {
+pub(super) fn answer(response: String) -> String {
     response
         .replace(&format!("\"id\":{REQUEST}"), "\"id\":'$id'")
         .replace(&format!("\"id\":\"{CASE}\""), "\"id\":\"'$case'\"")
 }
 
-fn finished(status: TestStatus, failures: Vec<TestFailure>) -> String {
+pub(super) fn finished(status: TestStatus, failures: Vec<TestFailure>) -> String {
     let mut descriptor = descriptor();
     descriptor.id = CASE.into();
     answer(frame(
@@ -107,7 +107,11 @@ fn worker(passes: &str) -> String {
 
 /// A project with `tests`, whose workers run the script `worker` beside the
 /// games of `plans`.
-fn project(tests: &[TestDescriptor], plans: FakePlans, worker: &str) -> (tempfile::TempDir, crate::TestRunner) {
+pub(super) fn project(
+    tests: &[TestDescriptor],
+    plans: FakePlans,
+    worker: &str,
+) -> (tempfile::TempDir, crate::TestRunner) {
     let discovered = frame(
         1,
         WorkerResponse::Session(Ok(TestSessionResponse::Discovered { tests: tests.to_vec() })),
