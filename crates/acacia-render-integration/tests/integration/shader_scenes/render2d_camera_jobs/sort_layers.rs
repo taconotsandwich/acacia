@@ -279,73 +279,62 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
         step_and_read(&mut app, &gpu, output)
     };
 
-    let cases: [(&str, Box<dyn Fn(&mut App, Vec<SortLayer>)>); 4] = [
-        (
-            "AmbientLight",
-            Box::new(|app, targets| {
-                let e = app.world.spawn();
-                app.world
-                    .add_component(e, AmbientLight::default().with_target_sort_layers(targets));
-            }),
-        ),
-        (
-            "DirectionalLight2D",
-            Box::new(|app, targets| {
-                let e = app.world.spawn();
-                let tf = Transform2D::identity();
-                app.world.add_component(e, tf);
-                app.world.add_component(e, tf.to_world());
-                app.world.add_component(
-                    e,
-                    DirectionalLight2D::default()
-                        .with_direction(Vec2::X)
-                        .unwrap()
-                        .with_target_sort_layers(targets),
-                );
-            }),
-        ),
-        (
-            "PointLight2D",
-            Box::new(|app, targets| {
-                let e = app.world.spawn();
-                let tf = Transform2D::identity();
-                app.world.add_component(e, tf);
-                app.world.add_component(e, tf.to_world());
-                app.world.add_component(
-                    e,
-                    PointLight2D::default()
-                        .with_radius(128.0)
-                        .and_then(|l| l.with_intensity(10.0))
-                        .unwrap()
-                        .with_target_sort_layers(targets),
-                );
-            }),
-        ),
-        (
-            "SpotLight2D",
-            Box::new(|app, targets| {
-                let e = app.world.spawn();
-                let tf = Transform2D::identity()
-                    .with_local_position(Vec2::new(0.0, -28.0))
-                    .with_local_rotation(FRAC_PI_2);
-                app.world.add_component(e, tf);
-                app.world.add_component(e, tf.to_world());
-                app.world.add_component(
-                    e,
-                    SpotLight2D::default()
-                        .with_radius(128.0)
-                        .and_then(|l| l.with_intensity(15.0))
-                        .and_then(|l| l.with_outer_angle(1.3))
-                        .and_then(|l| l.with_inner_angle(0.9))
-                        .unwrap()
-                        .with_target_sort_layers(targets),
-                );
-            }),
-        ),
+    type LightSpawner = (&'static str, fn(&mut App, Vec<SortLayer>));
+    let cases: [LightSpawner; 4] = [
+        ("AmbientLight", |app, targets| {
+            let e = app.world.spawn();
+            app.world
+                .add_component(e, AmbientLight::default().with_target_sort_layers(targets));
+        }),
+        ("DirectionalLight2D", |app, targets| {
+            let e = app.world.spawn();
+            let tf = Transform2D::identity();
+            app.world.add_component(e, tf);
+            app.world.add_component(e, tf.to_world());
+            app.world.add_component(
+                e,
+                DirectionalLight2D::default()
+                    .with_direction(Vec2::X)
+                    .unwrap()
+                    .with_target_sort_layers(targets),
+            );
+        }),
+        ("PointLight2D", |app, targets| {
+            let e = app.world.spawn();
+            let tf = Transform2D::identity();
+            app.world.add_component(e, tf);
+            app.world.add_component(e, tf.to_world());
+            app.world.add_component(
+                e,
+                PointLight2D::default()
+                    .with_radius(128.0)
+                    .and_then(|l| l.with_intensity(10.0))
+                    .unwrap()
+                    .with_target_sort_layers(targets),
+            );
+        }),
+        ("SpotLight2D", |app, targets| {
+            let e = app.world.spawn();
+            let tf = Transform2D::identity()
+                .with_local_position(Vec2::new(0.0, -28.0))
+                .with_local_rotation(FRAC_PI_2);
+            app.world.add_component(e, tf);
+            app.world.add_component(e, tf.to_world());
+            app.world.add_component(
+                e,
+                SpotLight2D::default()
+                    .with_radius(128.0)
+                    .and_then(|l| l.with_intensity(15.0))
+                    .and_then(|l| l.with_outer_angle(1.3))
+                    .and_then(|l| l.with_inner_angle(0.9))
+                    .unwrap()
+                    .with_target_sort_layers(targets),
+            );
+        }),
     ];
 
-    for (name, add_light) in &cases {
-        let only_1 = render_case(add_light.as_ref(), vec![SortLayer::new(1)]);
+    for (name, add_light) in cases {
+        let only_1 = render_case(&add_light, vec![SortLayer::new(1)]);
         assert!(
             pixel(&only_1, 16, 32)[0] > 40,
             "{name} targeting layer 1 must light left sprite: got {:?}",
@@ -357,7 +346,7 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
             "{name} targeting layer 1 must leave layer 200 sprite dark"
         );
 
-        let only_200 = render_case(add_light.as_ref(), vec![SortLayer::new(200)]);
+        let only_200 = render_case(&add_light, vec![SortLayer::new(200)]);
         assert_eq!(
             pixel(&only_200, 16, 32),
             [0, 0, 0, 255],
@@ -369,7 +358,7 @@ fn all_four_2d_light_types_respect_target_sort_layers_and_empty_lights_all() {
             pixel(&only_200, 48, 32)
         );
 
-        let all = render_case(add_light.as_ref(), Vec::new());
+        let all = render_case(&add_light, Vec::new());
         assert!(
             pixel(&all, 16, 32)[0] > 40 && pixel(&all, 48, 32)[0] > 40,
             "{name} with empty target_sort_layers must light both layers: left={:?}, right={:?}",
