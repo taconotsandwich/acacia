@@ -60,22 +60,17 @@ fn closing_a_lease_ends_its_browser_and_tells_why_its_session_failed() {
     assert_eq!(lease.close(), Ok(()));
 }
 
-#[cfg(unix)]
+/// A browser whose close fails cannot be built from here: the kill of a close
+/// leaves no process of its group running. So the two ends are given as they
+/// would have ended.
 #[test]
-fn closing_a_lease_tells_the_failure_of_its_browser_and_of_its_session() {
-    use std::os::unix::process::CommandExt;
-
-    let root = tempfile::tempdir().unwrap();
-    let (mut lease, browser) = failed_lease(root.path());
-    // It is in the browser's group, and nothing reaps it before the close ends.
-    let mut helper = std::process::Command::new("sleep")
-        .arg("600")
-        .process_group(i32::try_from(browser).unwrap())
-        .spawn()
-        .unwrap();
+fn a_lease_tells_the_failure_of_its_browser_and_of_its_session() {
+    let failed = |what: &str| Err(what.to_owned());
+    assert_eq!(both_ends(Ok(()), Ok(())), Ok(()));
+    assert_eq!(both_ends(failed("browser"), Ok(())), failed("browser"));
+    assert_eq!(both_ends(Ok(()), failed("session")), failed("session"));
     assert_eq!(
-        lease.close(),
-        Err("browser process containment remained populated; browser test control channel closed".to_owned())
+        both_ends(failed("browser"), failed("session")),
+        failed("browser; session")
     );
-    helper.wait().unwrap();
 }

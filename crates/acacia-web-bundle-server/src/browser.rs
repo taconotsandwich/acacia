@@ -109,7 +109,8 @@ impl HeadlessBrowser {
         }
         // The kill reaches every process in the containment at once, but only
         // the browser is reaped here: its helpers pass to the init process,
-        // which reaps them in its own time, so one can outlast the browser.
+        // which reaps them in its own time. One that has ended and waits for
+        // that counts as gone; only one that still runs is waited for.
         failures.extend(wait_until(
             deadline,
             "browser process containment remained populated",

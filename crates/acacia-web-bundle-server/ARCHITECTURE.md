@@ -88,8 +88,10 @@ the text of `#acacia-error` there too, in which a game that fails shows why.
 7. A body needs a `Content-Length`; `Transfer-Encoding` is 400.
 8. Every headless browser is a process of its own in a `ProcessContainment`,
    with a profile that is empty at its start and removed with it. `close`
-   returns once none of its processes is left, or tells what stayed after
-   2 s. A browser that ended by itself takes its helpers with it.
+   returns once none of its processes runs, or tells what stayed after
+   2 s; a helper that has ended and waits to be reaped is not waited for,
+   as `ProcessContainment::is_empty` answers. A browser that ended by
+   itself takes its helpers with it.
 9. No error of a headless browser names the page it was to open: the query
    can hold secrets.
 10. A name keeps the lines of pages apart. It proves nothing: whatever
@@ -121,7 +123,9 @@ the text of `#acacia-error` there too, in which a game that fails shows why.
   concurrency), `console` (the script, names, levels and the bound), `browser`
   (arguments, profiles and ends, with a script that stands in for Chrome).
 - `src/tests/browser.rs` covers the command line and the wait for the
-  processes. `acacia-test-runner`'s tests run `console.js` in node, which
+  processes: a helper the kill ended that nobody has reaped, and one that
+  still runs, which is a helper of a browser that ended by itself since a
+  kill leaves none running. `acacia-test-runner`'s tests run `console.js` in node, which
   this crate's step does not have.
 - Steps: `breadth.acacia-web-bundle-server`.
 
