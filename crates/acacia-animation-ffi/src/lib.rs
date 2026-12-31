@@ -2,6 +2,7 @@
 
 pub mod checkpoints;
 pub mod conversions;
+pub mod parameter_access;
 mod parameter_names;
 mod registration;
 
