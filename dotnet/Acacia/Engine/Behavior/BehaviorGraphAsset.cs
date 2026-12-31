@@ -80,7 +80,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     /// <summary>Serializes the descriptor to a compact, versioned binary blob.</summary>
     /// <returns>The encoded bytes.</returns>
     /// <exception cref="InvalidOperationException">The asset has no descriptor.</exception>
-    public byte[] ToRuntimeBytes()
+    internal byte[] ToRuntimeBytes()
     {
         if (_descriptor is null)
         {
@@ -107,7 +107,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     /// <exception cref="InvalidDataException">
     /// The blob's magic or version is unrecognized, or it is malformed.
     /// </exception>
-    public static BehaviorGraphAsset FromRuntimeBytes(byte[] bytes)
+    internal static BehaviorGraphAsset FromRuntimeBytes(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         var (descriptor, targetBrain, sourceSection) = BehaviorGraphBinary.Read(bytes);
