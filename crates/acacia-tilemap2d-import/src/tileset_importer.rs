@@ -41,7 +41,9 @@ use acacia_asset::{
 use acacia_core::{AssetId, Rect};
 use glam::Vec2;
 
-use crate::scene_tiles::{SceneTile, declare_scene_tiles, descriptor_scene_tiles, store_scene_tiles, tiled_scene_tiles};
+use crate::scene_tiles::{
+    SceneTile, declare_scene_tiles, descriptor_scene_tiles, store_scene_tiles, tiled_scene_tiles,
+};
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
 use crate::tileset_settings::{GridParams, SlicingMode, TilesetTextureSettings, merge_with_defaults};
 use crate::tileset_slicing::{slice_grid, to_stored_tileset_with_normal};

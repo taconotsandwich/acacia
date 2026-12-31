@@ -57,7 +57,11 @@ fn instance_at_refuses_null_outputs_and_an_entity_without_a_tilemap() {
             acacia_tilemap3d_instance_at(bare, 0, 0, 0, instance.out(), found.out()),
             StatusCode::ComponentNotFound
         );
-        assert_eq!((instance.get(), found.get()), (FfiEntity(7), 7), "a refusal writes nothing");
+        assert_eq!(
+            (instance.get(), found.get()),
+            (FfiEntity(7), 7),
+            "a refusal writes nothing"
+        );
     })
     .expect("no world is bound");
 }

@@ -237,10 +237,7 @@ fn tiled_tile_properties_name_the_scene_by_reference_or_by_file() {
     let project = Project::new(
         "tiles/terrain.tilesetimport",
         TILED_DESCRIPTOR,
-        &[
-            ("tiles/terrain.tsj", tileset),
-            ("scenes/door.acacia", node_file(1)),
-        ],
+        &[("tiles/terrain.tsj", tileset), ("scenes/door.acacia", node_file(1))],
         &[(DOOR_KEY, door), (CHEST_KEY, chest)],
     );
     fs::copy(project.root.join("terrain.png"), project.root.join("tiles/terrain.png")).expect("tile image");
@@ -304,7 +301,9 @@ fn a_tiled_scene_file_must_exist_below_the_asset_root() {
     );
     let error = project.import(&TilesetImporter).unwrap_err();
     assert!(
-        error.starts_with("import error: tile 1: acacia.scene names the file 'scenes/gone.acacia', which cannot be read: "),
+        error.starts_with(
+            "import error: tile 1: acacia.scene names the file 'scenes/gone.acacia', which cannot be read: "
+        ),
         "{error}"
     );
 
@@ -330,9 +329,9 @@ fn a_tiled_scene_file_must_exist_below_the_asset_root() {
 fn a_tiled_map_stores_the_scene_of_an_embedded_and_an_external_tileset() {
     let door = AssetId::new();
     let chest = AssetId::new();
-    let external = tiled_tileset(&format!(
-        r#"{{"id":1,"properties":[{{"name":"acacia.scene","type":"file","value":"../scenes/chest.acacia"}}]}}"#
-    ));
+    let external = tiled_tileset(
+        r#"{"id":1,"properties":[{"name":"acacia.scene","type":"file","value":"../scenes/chest.acacia"}]}"#,
+    );
     let map = format!(
         r#"{{"version":"1.10","tiledversion":"1.10.0","orientation":"orthogonal","renderorder":"right-down",
             "width":2,"height":1,"tilewidth":16,"tileheight":16,"infinite":false,
@@ -349,10 +348,7 @@ fn a_tiled_map_stores_the_scene_of_an_embedded_and_an_external_tileset() {
     let project = Project::new(
         "level.tmj",
         &map,
-        &[
-            ("tiles/props.tsj", external),
-            ("scenes/chest.acacia", node_file(1)),
-        ],
+        &[("tiles/props.tsj", external), ("scenes/chest.acacia", node_file(1))],
         &[(DOOR_KEY, door), (CHEST_KEY, chest)],
     );
     fs::copy(project.root.join("terrain.png"), project.root.join("tiles/terrain.png")).expect("tile image");

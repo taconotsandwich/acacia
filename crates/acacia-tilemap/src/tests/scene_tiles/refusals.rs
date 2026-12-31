@@ -74,11 +74,18 @@ fn a_scene_with_two_roots_is_refused_with_one_error_for_all_its_cells() {
     });
 
     assert_eq!(errors.len(), 1, "{errors:?}");
-    assert!(errors[0].contains("tile 1 cannot spawn it as a scene tile"), "{errors:?}");
+    assert!(
+        errors[0].contains("tile 1 cannot spawn it as a scene tile"),
+        "{errors:?}"
+    );
     for x in [0, 1, 3] {
         assert_eq!(instance_at(&app.world, tilemap, IVec2::new(x, 0)), None);
     }
-    assert_eq!(instance_roots(&app.world, tilemap).len(), 1, "the good tile still spawns");
+    assert_eq!(
+        instance_roots(&app.world, tilemap).len(),
+        1,
+        "the good tile still spawns"
+    );
     assert_eq!(app.world.collect_descendants(tilemap).len(), 2);
     let state = app.world.get_component::<TilemapSceneTileState2D>(tilemap).unwrap();
     assert_eq!(state.refused.iter().copied().collect::<Vec<_>>(), vec![1]);

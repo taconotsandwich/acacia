@@ -211,10 +211,9 @@ fn stored_tileset_normal_atlas_is_optional_and_round_trips() {
 
 #[test]
 fn stored_tile_draws_and_has_no_scene_unless_it_says_so() {
-    let plain: StoredTileDef2D = toml::from_str(
-        "sprite_rect = { x = 0.0, y = 0.0, width = 16.0, height = 16.0 }\nproperties = {}\n",
-    )
-    .expect("plain tile");
+    let plain: StoredTileDef2D =
+        toml::from_str("sprite_rect = { x = 0.0, y = 0.0, width = 16.0, height = 16.0 }\nproperties = {}\n")
+            .expect("plain tile");
     assert!(plain.draw);
     assert_eq!(plain.scene, None);
     let text = toml::to_string(&plain).expect("serialize");

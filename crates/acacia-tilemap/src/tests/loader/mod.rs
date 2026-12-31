@@ -550,7 +550,9 @@ fn loader_carries_scene_and_draw_and_waits_for_the_scene() {
     };
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let tileset = Tileset2DLoader.load(&serialise(&stored), &mut ctx).expect("load tileset");
+    let tileset = Tileset2DLoader
+        .load(&serialise(&stored), &mut ctx)
+        .expect("load tileset");
 
     assert_eq!(tileset.tiles[0].scene.map(|scene| scene.id()), Some(scene));
     assert!(!tileset.tiles[0].draw);

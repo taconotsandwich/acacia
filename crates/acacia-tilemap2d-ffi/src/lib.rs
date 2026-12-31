@@ -39,8 +39,8 @@ mod cells;
 pub use cells::{
     acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_cell_has_navigation, acacia_tilemap2d_compress_bounds,
     acacia_tilemap2d_get_cell_bounds, acacia_tilemap2d_get_tile, acacia_tilemap2d_instance_at,
-    acacia_tilemap2d_resize_bounds,
-    acacia_tilemap2d_set_tile, acacia_tilemap2d_tile_has_collision, acacia_tilemap2d_tile_has_navigation,
+    acacia_tilemap2d_resize_bounds, acacia_tilemap2d_set_tile, acacia_tilemap2d_tile_has_collision,
+    acacia_tilemap2d_tile_has_navigation,
 };
 
 mod layout;

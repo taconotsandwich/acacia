@@ -117,16 +117,10 @@ impl Plugin for TilemapPlugin2D {
             SYNC_TILEMAP2D_SCENE_TILES_SET,
             sync_tilemap_2d_scene_tiles_system,
         );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            HYDRATE_TILEMAP_2D_SET,
-            SYNC_TILEMAP2D_SCENE_TILES_SET,
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            SYNC_TILEMAP2D_SCENE_TILES_SET,
-            "PropagateTransforms",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, HYDRATE_TILEMAP_2D_SET, SYNC_TILEMAP2D_SCENE_TILES_SET);
+        app.schedule
+            .configure_set_order(Phase::PreRender, SYNC_TILEMAP2D_SCENE_TILES_SET, "PropagateTransforms");
         #[cfg(feature = "physics-2d")]
         app.add_exclusive_system(Phase::PreRender, generate_tilemap_2d_colliders_system);
         #[cfg(feature = "lighting-2d")]

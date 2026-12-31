@@ -8,9 +8,7 @@ use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::world::World;
-use acacia_loader::{
-    AssetError, AssetProvider, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle,
-};
+use acacia_loader::{AssetError, AssetProvider, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodeFile, NodeInstanceSource, NodePlugin};
 use glam::{IVec3, Quat, Vec3};
 
@@ -50,7 +48,10 @@ fn scene_file(roots: usize) -> NodeFile {
 fn stage_scene(app: &mut App, file: &NodeFile) -> AssetId {
     let id = AssetId::new();
     let bytes = acacia_node::binary::write::write_binary(file).expect("packed scene");
-    let handle = app.world.resource::<AssetServer>().load_from_bytes::<NodeAsset>(id, &bytes);
+    let handle = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<NodeAsset>(id, &bytes);
     assert!(handle.get().is_some(), "staged scene must be loaded");
     id
 }
@@ -135,7 +136,11 @@ fn a_scene_tile_spawns_one_instance_placed_as_its_parts_and_a_second_sync_adds_n
     let tilemap = spawn_tilemap(
         &mut app.world,
         tileset,
-        &[(plain, cell_of(1)), (straight, cell_of(0)), (rotated, TileCell3D::new(0, turned))],
+        &[
+            (plain, cell_of(1)),
+            (straight, cell_of(0)),
+            (rotated, TileCell3D::new(0, turned)),
+        ],
     );
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap.set_cell_size(Vec3::new(2.0, 1.0, 3.0)).unwrap();
@@ -179,7 +184,11 @@ fn a_scene_tile_spawns_one_instance_placed_as_its_parts_and_a_second_sync_adds_n
         "{:?} is not {expected_turn:?}",
         placed.local_rotation()
     );
-    assert_eq!(app.world.collect_descendants(tilemap).len(), 4, "two roots, each with its child");
+    assert_eq!(
+        app.world.collect_descendants(tilemap).len(),
+        4,
+        "two roots, each with its child"
+    );
 
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
@@ -193,7 +202,12 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     let scene = stage_scene(&mut app, &scene_file(1));
     let other_scene = stage_scene(&mut app, &scene_file(1));
     let tileset = loaded_tileset(vec![tile(0, Some(scene)), tile(1, None), tile(2, Some(other_scene))]);
-    let cells = [IVec3::new(0, 0, 0), IVec3::new(1, 0, 0), IVec3::new(2, 0, 0), IVec3::new(3, 0, 0)];
+    let cells = [
+        IVec3::new(0, 0, 0),
+        IVec3::new(1, 0, 0),
+        IVec3::new(2, 0, 0),
+        IVec3::new(3, 0, 0),
+    ];
     let tilemap = spawn_tilemap(&mut app.world, tileset, &cells.map(|cell| (cell, cell_of(0))));
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     let first = cells.map(|cell| instance_at(&app.world, tilemap, cell).expect("instance"));
@@ -208,7 +222,11 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
-    assert_eq!(instance_at(&app.world, tilemap, cells[0]), Some(first[0]), "same tile keeps it");
+    assert_eq!(
+        instance_at(&app.world, tilemap, cells[0]),
+        Some(first[0]),
+        "same tile keeps it"
+    );
     assert!(app.world.is_alive(first[0]));
     assert_eq!(instance_at(&app.world, tilemap, cells[1]), None);
     assert_eq!(instance_at(&app.world, tilemap, cells[2]), None);
@@ -220,13 +238,18 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     expected.sort_unstable();
     assert_eq!(instance_roots(&app.world, tilemap), expected);
 
-    edit(&mut app.world, tilemap, |tilemap| tilemap.set_tile(cells[0], cell_of(2)).unwrap());
+    edit(&mut app.world, tilemap, |tilemap| {
+        tilemap.set_tile(cells[0], cell_of(2)).unwrap()
+    });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
     assert!(!app.world.is_alive(first[0]), "another scene replaces the instance");
     let replaced = instance_at(&app.world, tilemap, cells[0]).expect("the other scene's instance");
     assert_eq!(
-        app.world.get_component::<NodeInstanceSource>(replaced).unwrap().asset_id,
+        app.world
+            .get_component::<NodeInstanceSource>(replaced)
+            .unwrap()
+            .asset_id,
         Some(other_scene)
     );
 }
@@ -241,7 +264,9 @@ fn every_way_to_change_cells_reaches_the_instances() {
     assert!(instance_roots(&app.world, tilemap).is_empty());
 
     let area = BoundsInt::new(IVec3::ZERO, IVec3::new(2, 1, 2));
-    edit(&mut app.world, tilemap, |tilemap| tilemap.box_fill(area, cell_of(0)).unwrap());
+    edit(&mut app.world, tilemap, |tilemap| {
+        tilemap.box_fill(area, cell_of(0)).unwrap()
+    });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     assert_eq!(instance_roots(&app.world, tilemap).len(), 4, "box_fill");
 
@@ -310,14 +335,20 @@ fn an_idle_frame_of_a_large_map_spawns_nothing_and_writes_nothing_and_an_edit_to
     assert_eq!(instance_roots(&app.world, tilemap), roots);
 
     let edited = IVec3::new(5, 0, 5);
-    edit(&mut app.world, tilemap, |tilemap| tilemap.set_tile(edited, cell_of(0)).unwrap());
+    edit(&mut app.world, tilemap, |tilemap| {
+        tilemap.set_tile(edited, cell_of(0)).unwrap()
+    });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
     let added = instance_at(&app.world, tilemap, edited).expect("the edited cell's instance");
     let mut expected = roots.clone();
     expected.push(added);
     expected.sort_unstable();
-    assert_eq!(instance_roots(&app.world, tilemap), expected, "every other cell keeps its instance");
+    assert_eq!(
+        instance_roots(&app.world, tilemap),
+        expected,
+        "every other cell keeps its instance"
+    );
     assert_eq!(app.world.alive_count(), entities + 2);
 }
 
@@ -336,13 +367,21 @@ fn a_destroyed_instance_reads_as_none_and_is_not_spawned_again_until_its_tile_ch
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
     assert_eq!(instance_at(&app.world, tilemap, cell), None);
-    assert_eq!(instance_roots(&app.world, tilemap), vec![neighbour], "no instance comes back");
+    assert_eq!(
+        instance_roots(&app.world, tilemap),
+        vec![neighbour],
+        "no instance comes back"
+    );
 
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap.set_tile(IVec3::new(4, 0, 0), cell_of(0)).unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
-    assert_eq!(instance_at(&app.world, tilemap, cell), None, "an edit elsewhere brings nothing back");
+    assert_eq!(
+        instance_at(&app.world, tilemap, cell),
+        None,
+        "an edit elsewhere brings nothing back"
+    );
 
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap
@@ -350,7 +389,10 @@ fn a_destroyed_instance_reads_as_none_and_is_not_spawned_again_until_its_tile_ch
             .unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
-    assert!(instance_at(&app.world, tilemap, cell).is_some(), "a changed tile spawns again");
+    assert!(
+        instance_at(&app.world, tilemap, cell).is_some(),
+        "a changed tile spawns again"
+    );
 }
 
 #[test]
@@ -364,7 +406,10 @@ fn a_cloned_tilemap_spawns_its_own_instances_and_leaves_the_source_s_alone() {
 
     let copy = app.world.clone_entity_recursive(tilemap, None).expect("clone");
     assert_eq!(instance_at(&app.world, copy, IVec3::ZERO), None);
-    assert!(app.world.collect_descendants(copy).is_empty(), "the copy takes no instance along");
+    assert!(
+        app.world.collect_descendants(copy).is_empty(),
+        "the copy takes no instance along"
+    );
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
 
     let copied = instance_at(&app.world, copy, IVec3::ZERO).expect("the copy's own instance");
@@ -431,9 +476,13 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
     let tilemap = spawn_tilemap(&mut app.world, tileset, &[(cell, cell_of(0))]);
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
     let mut current = instance_at(&app.world, tilemap, cell).unwrap();
-    assert_eq!(local(&app.world, current).local_position(), Vec3::splat(1.5).with_y(0.5));
+    assert_eq!(
+        local(&app.world, current).local_position(),
+        Vec3::splat(1.5).with_y(0.5)
+    );
 
-    let changes: [(&str, fn(&mut Tilemap3D)); 6] = [
+    type LayoutChange = (&'static str, fn(&mut Tilemap3D));
+    let changes: [LayoutChange; 6] = [
         ("cell size", |tilemap| tilemap.set_cell_size(Vec3::splat(2.0)).unwrap()),
         ("tile anchor", |tilemap| tilemap.set_tile_anchor(Vec3::ZERO).unwrap()),
         ("cell layout", |tilemap| {
@@ -466,7 +515,10 @@ fn each_setting_that_moves_cells_spawns_every_instance_again_at_its_new_place() 
     let other = loaded_tileset(vec![tile(0, None)]);
     edit(&mut app.world, tilemap, |tilemap| tilemap.set_tileset(other));
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
-    assert!(!app.world.is_alive(current), "another tileset removes the instances of the old one");
+    assert!(
+        !app.world.is_alive(current),
+        "another tileset removes the instances of the old one"
+    );
     assert_eq!(instance_at(&app.world, tilemap, cell), None);
 }
 
@@ -491,15 +543,28 @@ fn a_scene_with_two_roots_is_refused_for_its_tile_and_the_other_tiles_still_spaw
 
     assert_eq!(instance_at(&app.world, tilemap, IVec3::new(0, 0, 0)), None);
     assert_eq!(instance_at(&app.world, tilemap, IVec3::new(1, 0, 0)), None);
-    assert_eq!(instance_roots(&app.world, tilemap).len(), 1, "the good tile still spawns");
+    assert_eq!(
+        instance_roots(&app.world, tilemap).len(),
+        1,
+        "the good tile still spawns"
+    );
     assert_eq!(app.world.collect_descendants(tilemap).len(), 2);
-    assert!(app.world.get_component::<Tilemap3D>(tilemap).unwrap().scene_tiles().is_settled());
+    assert!(
+        app.world
+            .get_component::<Tilemap3D>(tilemap)
+            .unwrap()
+            .scene_tiles()
+            .is_settled()
+    );
 
     edit(&mut app.world, tilemap, |tilemap| {
         tilemap.set_tile(IVec3::new(2, 0, 0), cell_of(1)).unwrap()
     });
     sync_tilemap_3d_scene_tiles_system(&mut app.world);
-    assert!(instance_roots(&app.world, tilemap).is_empty(), "a refused tile is not tried again");
+    assert!(
+        instance_roots(&app.world, tilemap).is_empty(),
+        "a refused tile is not tried again"
+    );
 }
 
 #[test]
@@ -539,7 +604,13 @@ fn a_scene_that_cannot_load_settles_without_an_instance() {
 
     assert_eq!(instance_at(&app.world, tilemap, IVec3::ZERO), None);
     assert!(app.world.collect_descendants(tilemap).is_empty());
-    assert!(app.world.get_component::<Tilemap3D>(tilemap).unwrap().scene_tiles().is_settled());
+    assert!(
+        app.world
+            .get_component::<Tilemap3D>(tilemap)
+            .unwrap()
+            .scene_tiles()
+            .is_settled()
+    );
 }
 
 #[test]

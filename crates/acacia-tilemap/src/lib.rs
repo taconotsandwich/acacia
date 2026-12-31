@@ -70,13 +70,13 @@ pub mod render_contributor;
 pub mod render_plugin;
 #[cfg(feature = "render")]
 pub mod render_resources;
+#[cfg(feature = "tilemap2d")]
+pub mod scene_tiles;
 #[cfg(feature = "render")]
 pub mod sort;
 pub mod tile_data;
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d"))]
 mod tile_geometry;
-#[cfg(feature = "tilemap2d")]
-pub mod scene_tiles;
 #[cfg(feature = "tilemap2d")]
 mod tile_merge;
 #[cfg(feature = "tilemap2d")]
@@ -123,10 +123,10 @@ pub use render_contributor::{TILEMAP_DRAW_CONTRIBUTOR, TILEMAP_DRAW_CONTRIBUTOR_
 pub use render_plugin::TilemapRenderPlugin2D;
 #[cfg(feature = "render")]
 pub use render_resources::{TilemapRenderResources, prepare_tilemap_render_resources_system};
-#[cfg(feature = "render")]
-pub use sort::{encode_tilemap_sort_key, encode_tilemap_sort_key_with_depth};
 #[cfg(feature = "tilemap2d")]
 pub use scene_tiles::{TilemapSceneTileChild2D, TilemapSceneTileState2D, sync_tilemap_2d_scene_tiles_system};
+#[cfg(feature = "render")]
+pub use sort::{encode_tilemap_sort_key, encode_tilemap_sort_key_with_depth};
 pub use tile_data::{
     TileCell2D, TileData2D, TileData2DDecodeError, TileData2DLoader, TileDataLenMismatch, TilemapBoundsError2D,
 };

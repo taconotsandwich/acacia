@@ -18,11 +18,7 @@ fn instance_at_reports_no_instance_for_a_cell_that_spawned_none() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap_in(
-            tileset,
-            rect(0, 0, 2, 1),
-            vec![TileCell2D::new(0), TileCell2D::EMPTY],
-        );
+        let entity = spawn_tilemap_in(tileset, rect(0, 0, 2, 1), vec![TileCell2D::new(0), TileCell2D::EMPTY]);
 
         for (x, y) in [(0, 0), (1, 0), (40, -3)] {
             let mut instance = Slot::new(FfiEntity(u64::MAX));
@@ -63,7 +59,11 @@ fn instance_at_refuses_null_outputs_and_an_entity_without_a_tilemap() {
             acacia_tilemap2d_instance_at(bare, 0, 0, instance.out(), found.out()),
             StatusCode::ComponentNotFound
         );
-        assert_eq!((instance.get(), found.get()), (FfiEntity(7), 7), "a refusal writes nothing");
+        assert_eq!(
+            (instance.get(), found.get()),
+            (FfiEntity(7), 7),
+            "a refusal writes nothing"
+        );
     })
     .expect("no world is bound");
 }

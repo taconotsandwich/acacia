@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 
+use crate::scene_tiles::{SceneTile, tiled_scene_tiles};
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
-use crate::scene_tiles::{SceneTile, tiled_scene_tiles};
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
 use crate::tileset_importer::find_companion_normal_image;
 use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
@@ -110,7 +110,15 @@ pub(super) fn emit(
                 })?;
                 let tileset_dir = metadata_path.parent().unwrap_or(Path::new("."));
                 let image_path = tileset_dir.join(&tileset.image.source);
-                emit_one(ctx, *first_gid, &tileset, tileset_dir, &image_path, &mut outputs, &mut infos)?;
+                emit_one(
+                    ctx,
+                    *first_gid,
+                    &tileset,
+                    tileset_dir,
+                    &image_path,
+                    &mut outputs,
+                    &mut infos,
+                )?;
             }
         }
     }

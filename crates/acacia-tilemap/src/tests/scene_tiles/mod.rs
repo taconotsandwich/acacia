@@ -7,9 +7,7 @@ use acacia_ecs::ChangeReader;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_ecs::world::World;
-use acacia_loader::{
-    AssetError, AssetProvider, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle,
-};
+use acacia_loader::{AssetError, AssetProvider, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodeFile, NodeInstanceSource, NodePlugin};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use glam::{IVec2, UVec2, Vec2};
@@ -54,7 +52,10 @@ fn scene_file(roots: usize) -> NodeFile {
 fn stage_scene(app: &mut App, file: &NodeFile) -> AssetId {
     let id = AssetId::new();
     let bytes = acacia_node::binary::write::write_binary(file).expect("packed scene");
-    let handle = app.world.resource::<AssetServer>().load_from_bytes::<NodeAsset>(id, &bytes);
+    let handle = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<NodeAsset>(id, &bytes);
     assert!(handle.get().is_some(), "staged scene must be loaded");
     id
 }
@@ -74,11 +75,7 @@ fn loaded_tileset(defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        crate::engine::tilemap2d::new_tileset_2d(
-            Handle::<TextureAtlas>::new(AssetId::new()),
-            UVec2::splat(16),
-            defs,
-        ),
+        crate::engine::tilemap2d::new_tileset_2d(Handle::<TextureAtlas>::new(AssetId::new()), UVec2::splat(16), defs),
     );
     handle
 }
@@ -165,11 +162,11 @@ fn a_scene_tile_spawns_one_instance_at_its_cell_centre_and_a_second_sync_adds_no
         app.world.get_component::<NodeInstanceSource>(root).unwrap().asset_id,
         Some(scene)
     );
-    let centre = app.world.get_component::<Tilemap2D>(tilemap).unwrap().tile_to_local(
-        cell,
-        &tileset.get().unwrap(),
-        PPU,
-    );
+    let centre =
+        app.world
+            .get_component::<Tilemap2D>(tilemap)
+            .unwrap()
+            .tile_to_local(cell, &tileset.get().unwrap(), PPU);
     assert_eq!(centre, Vec2::new(2.5, 0.5));
     let placed = local(&app.world, root);
     assert_eq!(placed.local_position(), centre);
@@ -203,7 +200,10 @@ fn an_instance_is_turned_and_mirrored_as_its_cell_s_flips_turn_the_tile_s_shapes
             let [tx, ty] = cell.transform_point([point.x + 0.5, point.y + 0.5]);
             let expected = Vec2::new(tx - 0.5, ty - 0.5);
             let got = placed.affine().transform_vector2(point);
-            assert!(got.abs_diff_eq(expected, 1e-5), "cell {x}: {point} gave {got}, expected {expected}");
+            assert!(
+                got.abs_diff_eq(expected, 1e-5),
+                "cell {x}: {point} gave {got}, expected {expected}"
+            );
         }
     }
 }
@@ -224,7 +224,11 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     set_tile(&mut app.world, tilemap, cells[2], TileCell2D::EMPTY);
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
-    assert_eq!(instance_at(&app.world, tilemap, cells[0]), Some(first[0]), "same tile keeps it");
+    assert_eq!(
+        instance_at(&app.world, tilemap, cells[0]),
+        Some(first[0]),
+        "same tile keeps it"
+    );
     assert!(app.world.is_alive(first[0]));
     assert_eq!(instance_at(&app.world, tilemap, cells[1]), None);
     assert_eq!(instance_at(&app.world, tilemap, cells[2]), None);
@@ -233,13 +237,21 @@ fn a_changed_or_erased_tile_loses_its_instance_in_the_same_sync_and_the_same_til
     assert_eq!(instance_roots(&app.world, tilemap), vec![first[0]]);
 
     set_tile(&mut app.world, tilemap, cells[0], TileCell2D::new(2));
-    set_tile(&mut app.world, tilemap, cells[1], TileCell2D::transformed(0, true, false, false));
+    set_tile(
+        &mut app.world,
+        tilemap,
+        cells[1],
+        TileCell2D::transformed(0, true, false, false),
+    );
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
     assert!(!app.world.is_alive(first[0]), "another scene replaces the instance");
     let replaced = instance_at(&app.world, tilemap, cells[0]).expect("the other scene's instance");
     assert_eq!(
-        app.world.get_component::<NodeInstanceSource>(replaced).unwrap().asset_id,
+        app.world
+            .get_component::<NodeInstanceSource>(replaced)
+            .unwrap()
+            .asset_id,
         Some(other_scene)
     );
     let flipped = instance_at(&app.world, tilemap, cells[1]).expect("instance of the flipped tile");
@@ -324,7 +336,11 @@ fn an_idle_frame_of_a_large_map_spawns_nothing_and_writes_nothing_and_an_edit_to
     let mut expected = roots.clone();
     expected.push(added);
     expected.sort_unstable();
-    assert_eq!(instance_roots(&app.world, tilemap), expected, "every other cell keeps its instance");
+    assert_eq!(
+        instance_roots(&app.world, tilemap),
+        expected,
+        "every other cell keeps its instance"
+    );
     assert_eq!(app.world.alive_count(), entities + 2);
 }
 
@@ -343,15 +359,36 @@ fn a_destroyed_instance_reads_as_none_and_is_not_spawned_again_until_its_tile_ch
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
     assert_eq!(instance_at(&app.world, tilemap, cell), None);
-    assert_eq!(instance_roots(&app.world, tilemap), vec![neighbour], "no instance comes back");
+    assert_eq!(
+        instance_roots(&app.world, tilemap),
+        vec![neighbour],
+        "no instance comes back"
+    );
 
-    set_tile(&mut app.world, tilemap, IVec2::new(1, 0), TileCell2D::new(0).with_tint(1));
+    set_tile(
+        &mut app.world,
+        tilemap,
+        IVec2::new(1, 0),
+        TileCell2D::new(0).with_tint(1),
+    );
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
-    assert_eq!(instance_at(&app.world, tilemap, cell), None, "an edit elsewhere brings nothing back");
+    assert_eq!(
+        instance_at(&app.world, tilemap, cell),
+        None,
+        "an edit elsewhere brings nothing back"
+    );
 
-    set_tile(&mut app.world, tilemap, cell, TileCell2D::transformed(0, false, true, false));
+    set_tile(
+        &mut app.world,
+        tilemap,
+        cell,
+        TileCell2D::transformed(0, false, true, false),
+    );
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
-    assert!(instance_at(&app.world, tilemap, cell).is_some(), "a changed tile spawns again");
+    assert!(
+        instance_at(&app.world, tilemap, cell).is_some(),
+        "a changed tile spawns again"
+    );
 }
 
 #[test]
@@ -365,7 +402,10 @@ fn a_cloned_tilemap_spawns_its_own_instances_and_leaves_the_source_s_alone() {
 
     let copy = app.world.clone_entity_recursive(tilemap, None).expect("clone");
     assert_eq!(instance_at(&app.world, copy, IVec2::ZERO), None);
-    assert!(app.world.collect_descendants(copy).is_empty(), "the copy takes no instance along");
+    assert!(
+        app.world.collect_descendants(copy).is_empty(),
+        "the copy takes no instance along"
+    );
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
 
     let copied = instance_at(&app.world, copy, IVec2::ZERO).expect("the copy's own instance");
@@ -389,8 +429,7 @@ fn a_saved_and_loaded_map_holds_no_instance_twice() {
 
     let file = {
         let registry = app.world.resource::<NodeComponentRegistry>();
-        acacia_node::save_node(&app.world, &registry, AssetId::new().value(), "Map", &entities)
-            .expect("saved map")
+        acacia_node::save_node(&app.world, &registry, AssetId::new().value(), "Map", &entities).expect("saved map")
     };
     assert_eq!(
         file.nodes.iter().map(|node| node.id).collect::<Vec<_>>(),

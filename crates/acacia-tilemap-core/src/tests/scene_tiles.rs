@@ -181,9 +181,7 @@ fn retain_drops_the_cells_turned_down_and_retires_their_instances() {
 }
 
 fn node(id: u128, parent: Option<u128>) -> NodeData {
-    let parent = parent.map_or(String::new(), |parent| {
-        format!("parent = \"{}\"\n", uuid_text(parent))
-    });
+    let parent = parent.map_or(String::new(), |parent| format!("parent = \"{}\"\n", uuid_text(parent)));
     toml::from_str(&format!(
         "id = \"{}\"\nname = \"Node\"\ndimension = \"general\"\n{parent}",
         uuid_text(id)
@@ -223,14 +221,23 @@ fn a_scene_tile_spawns_under_the_tilemap_as_one_marked_instance() {
 
     let root = spawn_scene_tile(&mut world, tilemap, scene(), &file, None).expect("spawned");
 
-    assert_eq!(world.get_component::<Parent>(root).map(|parent| parent.0), Some(tilemap));
-    let source = world.get_component::<NodeInstanceSource>(root).expect("instance source");
+    assert_eq!(
+        world.get_component::<Parent>(root).map(|parent| parent.0),
+        Some(tilemap)
+    );
+    let source = world
+        .get_component::<NodeInstanceSource>(root)
+        .expect("instance source");
     assert_eq!(source.asset_id, Some(scene()));
     assert_eq!(source.instance_root, root);
     drop(source);
     let descendants = world.collect_descendants(tilemap);
     assert_eq!(descendants.len(), 2);
-    assert!(descendants.iter().all(|entity| acacia_node::is_node_entity(&world, *entity)));
+    assert!(
+        descendants
+            .iter()
+            .all(|entity| acacia_node::is_node_entity(&world, *entity))
+    );
     assert!(world.get_resource::<NodeComponentRegistry>().is_some());
 }
 

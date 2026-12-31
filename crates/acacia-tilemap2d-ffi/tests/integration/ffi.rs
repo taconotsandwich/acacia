@@ -37,12 +37,12 @@ use glam::{IVec2, UVec2, Vec2};
 use acacia_scripting_ffi::test_support::Slot;
 
 mod auto_tile;
-mod scene_tiles;
 mod bounds;
 mod codec;
 mod layout;
 mod navigation;
 mod properties;
+mod scene_tiles;
 mod tint;
 
 fn setup_world() -> World {

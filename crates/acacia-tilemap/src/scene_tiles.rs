@@ -100,7 +100,10 @@ pub fn sync_tilemap_2d_scene_tiles_system(world: &mut World) {
 /// so the cell reads as empty and spawns nothing until its tile changes.
 pub(crate) fn register_scene_tile_observer(world: &mut World) {
     world.register_despawn_observer(|world, entity| {
-        let Some(child) = world.get_component::<TilemapSceneTileChild2D>(entity).map(|child| *child) else {
+        let Some(child) = world
+            .get_component::<TilemapSceneTileChild2D>(entity)
+            .map(|child| *child)
+        else {
             return;
         };
         let holds_it = world

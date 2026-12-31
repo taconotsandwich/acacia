@@ -361,5 +361,9 @@ fn a_tile_that_does_not_draw_and_a_tile_without_parts_add_no_batch() {
 
     build_tilemap_3d_batches_system(&mut world);
 
-    assert_eq!(drawn(&world), vec![(mesh, 2)], "only the two drawing cells are instanced");
+    assert_eq!(
+        drawn(&world),
+        vec![(mesh, 2)],
+        "only the two drawing cells are instanced"
+    );
 }
