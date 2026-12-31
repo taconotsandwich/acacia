@@ -14,6 +14,7 @@ static FREED_BYTES: AtomicU64 = AtomicU64::new(0);
 /// The system's allocator with a count of every request it granted to the
 /// process, on any thread. A request the system refuses is not counted.
 /// [`Heap::now`] reads the counts.
+#[derive(Default)]
 pub struct ProcessCountingAllocator;
 
 impl ProcessCountingAllocator {
