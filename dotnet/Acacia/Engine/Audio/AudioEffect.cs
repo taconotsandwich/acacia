@@ -41,7 +41,7 @@ public readonly partial record struct AudioEffect
         {
             int position = NativeMethods.acacia_audio_effect_get_position(RequireHandle());
             if (position < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio effect position read failed"));
+                throw AudioException.Failure("Audio effect position read failed");
             return position;
         }
     }
@@ -68,7 +68,7 @@ public readonly partial record struct AudioEffect
         {
             int kind = NativeMethods.acacia_audio_effect_get_kind(RequireHandle());
             if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectKind)kind))
-                throw new InvalidOperationException(NativeErrors.Describe("Audio effect kind read failed"));
+                throw AudioException.Failure("Audio effect kind read failed");
             return (AudioEffectKind)kind;
         }
     }
@@ -88,7 +88,7 @@ public readonly partial record struct AudioEffect
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         float value = NativeMethods.acacia_audio_effect_get_param(RequireHandle(), (uint)index);
         if (!float.IsFinite(value))
-            throw new InvalidOperationException(NativeErrors.Describe("Audio effect parameter read failed"));
+            throw AudioException.Failure("Audio effect parameter read failed");
         return value;
     }
 
@@ -102,7 +102,7 @@ public readonly partial record struct AudioEffect
             {
                 0 => null,
                 1 => new AudioBusId(bus),
-                _ => throw new InvalidOperationException(NativeErrors.Describe("Audio effect sidechain read failed")),
+                _ => throw AudioException.Failure("Audio effect sidechain read failed"),
             };
         }
     }
@@ -123,7 +123,7 @@ public readonly partial record struct AudioEffect
         {
             byte value = NativeMethods.acacia_audio_effect_get_bypass(RequireHandle());
             if (value > 1)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio effect bypass read failed"));
+                throw AudioException.Failure("Audio effect bypass read failed");
             return value != 0;
         }
         set =>
@@ -139,7 +139,7 @@ public readonly partial record struct AudioEffect
         {
             int state = NativeMethods.acacia_audio_effect_get_load_state(RequireHandle());
             if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio effect load state read failed"));
+                throw AudioException.Failure("Audio effect load state read failed");
             return (AudioEffectLoadState)state;
         }
     }
@@ -192,7 +192,7 @@ public readonly partial record struct AudioEffect
         {
             int count = NativeMethods.acacia_audio_effect_get_param_count(RequireHandle());
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio parameter count read failed"));
+                throw AudioException.Failure("Audio parameter count read failed");
             return count;
         }
     }
@@ -287,7 +287,7 @@ public readonly partial record struct AudioEffect
                 destination.Length
             );
             if (length < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio data parameter read failed"));
+                throw AudioException.Failure("Audio data parameter read failed");
             return length;
         }
     }

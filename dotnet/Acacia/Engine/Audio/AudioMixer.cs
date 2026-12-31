@@ -77,7 +77,7 @@ public static unsafe partial class AudioMixer
     {
         int count = NativeMethods.acacia_audio_mixer_get_bus_count();
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio bus enumeration failed"));
+            throw AudioException.Failure("Audio bus enumeration failed");
         var buses = new AudioBus[count];
         for (uint index = 0; index < count; index++)
         {
@@ -95,7 +95,7 @@ public static unsafe partial class AudioMixer
     {
         int count = NativeMethods.acacia_audio_vca_count();
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio VCA enumeration failed"));
+            throw AudioException.Failure("Audio VCA enumeration failed");
         var vcas = new AudioVca[count];
         for (uint id = 0; id < count; id++)
             vcas[id] = new AudioVca(id);
@@ -159,7 +159,7 @@ public static unsafe partial class AudioMixer
         FfiAudioOnsetSnapshot value;
         int status = NativeMethods.acacia_audio_mixer_get_onset(bus.Value, (IntPtr)(&value));
         if (status < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio onset read failed"));
+            throw AudioException.Failure("Audio onset read failed");
         return status == 0
             ? null
             : new AudioOnsetSnapshot(
@@ -181,7 +181,7 @@ public static unsafe partial class AudioMixer
         FfiAudioOnsetEvent value;
         int status = NativeMethods.acacia_audio_mixer_poll_onset(bus.Value, (IntPtr)(&value));
         if (status < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio onset event read failed"));
+            throw AudioException.Failure("Audio onset event read failed");
         return status == 0 ? null : new AudioOnsetEvent(value.DspSample, value.Strength, value.SampleRate);
     }
 
@@ -228,7 +228,7 @@ public static unsafe partial class AudioMixer
         FfiAudioEnvelopeSnapshot value;
         int status = NativeMethods.acacia_audio_mixer_get_envelope(bus.Value, (IntPtr)(&value));
         if (status < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio envelope read failed"));
+            throw AudioException.Failure("Audio envelope read failed");
         return status == 0
             ? null
             : new AudioEnvelopeSnapshot(value.Level, value.SampleRate, value.DspSample, value.Sequence);
@@ -391,7 +391,7 @@ public static unsafe partial class AudioMixer
         FfiAudioLoudnessSnapshot value;
         int status = NativeMethods.acacia_audio_mixer_get_loudness(bus.Value, (IntPtr)(&value));
         if (status < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio loudness read failed"));
+            throw AudioException.Failure("Audio loudness read failed");
         if (status == 0)
             return null;
         return AudioAnalysisRead.Loudness(value);
@@ -459,7 +459,7 @@ public static unsafe partial class AudioMixer
         FfiAudioCaptureStatus value;
         int status = NativeMethods.acacia_audio_mixer_stop_capture(bus.Value, (IntPtr)(&value));
         if (status < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio capture stop failed"));
+            throw AudioException.Failure("Audio capture stop failed");
         if (status == 0)
             return null;
         // The mixer no longer holds the capture, so its error comes back through the last error.
@@ -483,7 +483,7 @@ public static unsafe partial class AudioMixer
         FfiAudioCaptureStatus value;
         int status = NativeMethods.acacia_audio_mixer_get_capture_status(bus.Value, (IntPtr)(&value));
         if (status < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio capture status read failed"));
+            throw AudioException.Failure("Audio capture status read failed");
         if (status == 0)
             return null;
         string? error =

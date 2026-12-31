@@ -122,7 +122,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             // its final position until game-side reconciliation removes it.
             double position = NativeMethods.acacia_audio_voice_get_position(Id.NativeValue);
             if (!double.IsFinite(position))
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice position is unavailable"));
+                throw AudioException.Failure("Audio voice position is unavailable");
             return position;
         }
     }
@@ -151,7 +151,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ThrowIfInvalid();
         StatusCode status = NativeMethods.acacia_audio_voice_stop(Id.NativeValue, fadeMs, (byte)fade.Shape);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio voice stop failed", status));
+            throw AudioException.Failure("Audio voice stop failed", status);
     }
 
     /// <summary>Pause this voice.</summary>
@@ -160,7 +160,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ThrowIfInvalid();
         StatusCode status = NativeMethods.acacia_audio_voice_pause(Id.NativeValue);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio voice pause failed", status));
+            throw AudioException.Failure("Audio voice pause failed", status);
     }
 
     /// <summary>Resume this voice after a pause.</summary>
@@ -169,7 +169,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ThrowIfInvalid();
         StatusCode status = NativeMethods.acacia_audio_voice_resume(Id.NativeValue);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio voice resume failed", status));
+            throw AudioException.Failure("Audio voice resume failed", status);
     }
 
     public int EffectCount
@@ -179,7 +179,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             ThrowIfInvalid();
             int count = NativeMethods.acacia_audio_voice_get_effect_count(Id.NativeValue);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice effect count read failed"));
+                throw AudioException.Failure("Audio voice effect count read failed");
             return count;
         }
     }
@@ -238,7 +238,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             ThrowIfInvalid();
             int state = NativeMethods.acacia_audio_voice_get_preset_load_state(Id.NativeValue);
             if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice preset state read failed"));
+                throw AudioException.Failure("Audio voice preset state read failed");
             return (AudioEffectLoadState)state;
         }
     }
@@ -270,7 +270,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             preFader ? (byte)1 : (byte)0
         );
         if (!float.IsFinite(level))
-            throw new InvalidOperationException(NativeErrors.Describe("Audio voice send read failed"));
+            throw AudioException.Failure("Audio voice send read failed");
         return level;
     }
 
@@ -324,7 +324,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             (byte)fade.Shape
         );
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
+            throw AudioException.Failure("Audio voice volume change failed", status);
     }
 
     /// <summary>
@@ -346,9 +346,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             ThrowIfInvalid();
             StatusCode status = NativeMethods.acacia_audio_voice_set_playback_rate(Id.NativeValue, value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Audio voice playback rate change failed", status)
-                );
+                throw AudioException.Failure("Audio voice playback rate change failed", status);
         }
     }
 
@@ -368,7 +366,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             ThrowIfInvalid();
             StatusCode status = NativeMethods.acacia_audio_voice_set_pan(Id.NativeValue, value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice pan change failed", status));
+                throw AudioException.Failure("Audio voice pan change failed", status);
         }
     }
 
@@ -398,7 +396,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             {
                 1 => new AudioLoopRegion(start, end),
                 0 => null,
-                _ => throw new InvalidOperationException(NativeErrors.Describe("Audio voice loop region read failed")),
+                _ => throw AudioException.Failure("Audio voice loop region read failed"),
             };
         }
         set

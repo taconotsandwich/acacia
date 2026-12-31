@@ -125,7 +125,7 @@ public sealed unsafe class AudioInputSession : IDisposable
             FfiAudioInputFormat value;
             int status = NativeMethods.acacia_audio_input_get_format(RequireSession(), (IntPtr)(&value));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio input format read failed"));
+                throw AudioException.Failure("Audio input format read failed");
             if (status == 0)
                 return null;
             return new AudioInputFormat(
@@ -149,7 +149,7 @@ public sealed unsafe class AudioInputSession : IDisposable
         {
             int frames = NativeMethods.acacia_audio_input_available_frames(RequireSession());
             if (frames < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio input frame count read failed"));
+                throw AudioException.Failure("Audio input frame count read failed");
             return frames;
         }
     }
@@ -299,7 +299,7 @@ public sealed unsafe class AudioInputSession : IDisposable
             uint voice;
             int status = NativeMethods.acacia_audio_input_get_monitor_voice(RequireSession(), (IntPtr)(&voice));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio input monitor voice read failed"));
+                throw AudioException.Failure("Audio input monitor voice read failed");
             return status == 0 ? null : new AudioVoice(voice);
         }
     }
@@ -311,7 +311,7 @@ public sealed unsafe class AudioInputSession : IDisposable
             FfiAudioInputProcessingStatus value;
             int status = NativeMethods.acacia_audio_input_get_processing_status(RequireSession(), (IntPtr)(&value));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Input processing status query failed"));
+                throw AudioException.Failure("Input processing status query failed");
             return status == 0
                 ? null
                 : new AudioInputProcessingStatus(
@@ -329,7 +329,7 @@ public sealed unsafe class AudioInputSession : IDisposable
             FfiAudioInputDriftStatus value;
             int status = NativeMethods.acacia_audio_input_get_monitor_drift(RequireSession(), (IntPtr)(&value));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio input drift read failed"));
+                throw AudioException.Failure("Audio input drift read failed");
             return status == 0
                 ? null
                 : new AudioInputDriftStatus(

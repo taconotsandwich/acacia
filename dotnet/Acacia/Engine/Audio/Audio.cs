@@ -15,7 +15,7 @@ public static partial class Audio
         {
             int frames = NativeMethods.acacia_audio_get_modulation_latency_frames();
             if (frames < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Modulation latency read failed"));
+                throw AudioException.Failure("Modulation latency read failed");
             return frames;
         }
     }
@@ -49,7 +49,7 @@ public static partial class Audio
                 (IntPtr)(&voiceId)
             );
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio play failed", status));
+                throw AudioException.Failure("Audio play failed", status);
 
             return new AudioVoice(voiceId);
         }
@@ -233,7 +233,7 @@ public static partial class Audio
         {
             StatusCode status = NativeMethods.acacia_audio_set_paused(value ? (byte)1 : (byte)0);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio pause change failed", status));
+                throw AudioException.Failure("Audio pause change failed", status);
         }
     }
 
@@ -251,7 +251,7 @@ public static partial class Audio
             AudioGuards.RequireMasterVolume(value, nameof(value));
             StatusCode status = NativeMethods.acacia_audio_set_master_volume(value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio master volume change failed", status));
+                throw AudioException.Failure("Audio master volume change failed", status);
         }
     }
 
@@ -269,9 +269,7 @@ public static partial class Audio
             AudioGuards.RequirePositive(value, nameof(value));
             StatusCode status = NativeMethods.acacia_audio_set_speed_of_sound(value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Audio speed-of-sound change failed", status)
-                );
+                throw AudioException.Failure("Audio speed-of-sound change failed", status);
         }
     }
 
@@ -352,14 +350,14 @@ public static partial class Audio
     {
         StatusCode status = NativeMethods.acacia_audio_source3d_add(entity);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D add failed", status));
+            throw AudioException.Failure("Audio source 3D add failed", status);
     }
 
     private static void EnsureAudioSource2D(Entity entity)
     {
         StatusCode status = NativeMethods.acacia_audio_source2d_add(entity);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D add failed", status));
+            throw AudioException.Failure("Audio source 2D add failed", status);
     }
 
     private static void EnsureUsableAsset(AudioClipAsset sound)

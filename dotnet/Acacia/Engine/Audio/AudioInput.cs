@@ -17,7 +17,7 @@ public static unsafe partial class AudioInput
         {
             byte code = NativeMethods.acacia_audio_input_get_permission();
             if (code > (byte)AudioInputPermission.Denied)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio input permission read failed"));
+                throw AudioException.Failure("Audio input permission read failed");
             return (AudioInputPermission)code;
         }
     }

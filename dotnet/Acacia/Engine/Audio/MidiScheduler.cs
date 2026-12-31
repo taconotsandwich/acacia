@@ -85,7 +85,7 @@ public sealed unsafe class MidiScheduler : IDisposable
         {
             int count = NativeMethods.acacia_audio_midi_scheduler_clear(Handle);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("MIDI queue clear failed"));
+                throw AudioException.Failure("MIDI queue clear failed");
             return count;
         }
     }
@@ -102,7 +102,7 @@ public sealed unsafe class MidiScheduler : IDisposable
                 (IntPtr)(&value)
             );
         if (length < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("MIDI dispatch failed"));
+            throw AudioException.Failure("MIDI dispatch failed");
         info = value;
         return length;
     }

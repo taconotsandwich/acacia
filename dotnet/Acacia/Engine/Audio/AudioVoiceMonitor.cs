@@ -38,7 +38,7 @@ public sealed class AudioVoiceMonitor : IDisposable
         FfiAudioVoiceMarker value;
         int result = NativeMethods.acacia_audio_voice_monitor_poll_marker(_handle, (IntPtr)(&value));
         if (result is not (0 or 1))
-            throw new InvalidOperationException(NativeErrors.Describe("Audio voice marker read failed"));
+            throw AudioException.Failure("Audio voice marker read failed");
         marker = result == 1 ? new AudioVoiceMarker(value.Index, value.DspSample) : default;
         return result == 1;
     }

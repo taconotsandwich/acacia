@@ -14,7 +14,7 @@ public static unsafe partial class AudioDevices
     {
         int count = NativeMethods.acacia_audio_devices_count();
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio device enumeration failed"));
+            throw AudioException.Failure("Audio device enumeration failed");
         var devices = new AudioDeviceInfo[count];
         for (uint index = 0; index < count; index++)
             devices[index] = Read(index);

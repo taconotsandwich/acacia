@@ -73,7 +73,7 @@ internal static unsafe class AudioAnalysisRead
         {
             int result = read(source, (IntPtr)(&header), (IntPtr)counts, histogram.Counts.Length);
             if (result < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio loudness histogram read failed"));
+                throw AudioException.Failure("Audio loudness histogram read failed");
             if (result == 0)
                 return false;
             if (result != histogram.Counts.Length)
@@ -102,7 +102,7 @@ internal static unsafe class AudioAnalysisRead
                 Math.Min(magnitudes.Length, phases.Length)
             );
             if (bins < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio spectrum read failed"));
+                throw AudioException.Failure("Audio spectrum read failed");
             return bins;
         }
     }
@@ -125,7 +125,7 @@ internal static unsafe class AudioAnalysisRead
                 Math.Min(snapshot.Magnitudes.Length, snapshot.Phases.Length)
             );
             if (bands < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio constant-Q read failed"));
+                throw AudioException.Failure("Audio constant-Q read failed");
             return bands;
         }
     }

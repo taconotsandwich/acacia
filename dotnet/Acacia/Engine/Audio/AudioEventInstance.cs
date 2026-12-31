@@ -210,7 +210,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             var state = (EventState)NativeMethods.acacia_audio_event_get_state(Id);
             if (!EnumGuards.IsDefined(state))
-                throw new InvalidOperationException(NativeErrors.Describe("Audio event state read failed"));
+                throw AudioException.Failure("Audio event state read failed");
             return state;
         }
     }
@@ -393,7 +393,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             double position = NativeMethods.acacia_audio_event_get_timeline_position(Id);
             if (!double.IsFinite(position))
-                throw new InvalidOperationException(NativeErrors.Describe("Audio event timeline read failed"));
+                throw AudioException.Failure("Audio event timeline read failed");
             return position;
         }
         set
@@ -419,7 +419,7 @@ public sealed partial class AudioEventInstance : IDisposable
             FfiAudioTransitionStatus status;
             int result = NativeMethods.acacia_audio_event_get_transition_status(Id, (IntPtr)(&status));
             if (result < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio event transition status read failed"));
+                throw AudioException.Failure("Audio event transition status read failed");
             return result == 0
                 ? null
                 : new AudioTransitionStatus(
@@ -492,7 +492,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         int result = NativeMethods.acacia_audio_event_cancel_transition(Id);
         if (result < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio event transition cancellation failed"));
+            throw AudioException.Failure("Audio event transition cancellation failed");
         return result != 0;
     }
 
@@ -617,7 +617,7 @@ public sealed partial class AudioEventInstance : IDisposable
     internal static float RequireFinite(float value)
     {
         if (!float.IsFinite(value))
-            throw new InvalidOperationException(NativeErrors.Describe("Audio parameter read failed"));
+            throw AudioException.Failure("Audio parameter read failed");
         return value;
     }
 
@@ -630,7 +630,7 @@ public sealed partial class AudioEventInstance : IDisposable
             ThrowIfReleased();
             int count = NativeMethods.acacia_audio_event_get_effect_count(Id);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Event effect count read failed"));
+                throw AudioException.Failure("Event effect count read failed");
             return count;
         }
     }
@@ -641,7 +641,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         int kind = NativeMethods.acacia_audio_event_get_effect_kind(Id, (uint)slot);
         if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectKind)kind))
-            throw new InvalidOperationException(NativeErrors.Describe("Event effect type read failed"));
+            throw AudioException.Failure("Event effect type read failed");
         return (AudioEffectKind)kind;
     }
 
@@ -651,7 +651,7 @@ public sealed partial class AudioEventInstance : IDisposable
         ThrowIfReleased();
         int count = NativeMethods.acacia_audio_event_get_effect_param_count(Id, (uint)slot);
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Event effect parameter count read failed"));
+            throw AudioException.Failure("Event effect parameter count read failed");
         return count;
     }
 
@@ -783,7 +783,7 @@ public sealed partial class AudioEventInstance : IDisposable
             0
         );
         if (length < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Event data parameter read failed"));
+            throw AudioException.Failure("Event data parameter read failed");
         byte[] data = new byte[length];
         fixed (byte* bytes = data)
         {

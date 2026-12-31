@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
 internal static class AudioPlugins
@@ -25,7 +27,7 @@ internal static class AudioPlugins
     {
         int count = NativeMethods.acacia_audio_plugin_get_count();
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio plugin enumeration failed"));
+            throw AudioException.Failure("Audio plugin enumeration failed");
         var plugins = new AudioPlugin[count];
         for (int index = 0; index < count; index++)
         {

@@ -102,11 +102,11 @@ internal sealed class AudioInspection
         {
             int length = NativeMethods.acacia_audio_inspection_read(handle, IntPtr.Zero, 0);
             if (length <= 0 || length > MaxBytes)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio inspection length is invalid"));
+                throw AudioException.Failure("Audio inspection length is invalid");
             byte[] bytes = new byte[length];
             fixed (byte* data = bytes)
                 if (NativeMethods.acacia_audio_inspection_read(handle, (IntPtr)data, (uint)length) != length)
-                    throw new InvalidOperationException(NativeErrors.Describe("Audio inspection read failed"));
+                    throw AudioException.Failure("Audio inspection read failed");
             return bytes;
         }
         finally

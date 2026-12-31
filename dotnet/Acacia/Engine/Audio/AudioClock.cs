@@ -44,7 +44,7 @@ public static class AudioClock
         {
             ushort ticks = NativeMethods.acacia_audio_clock_get_ticks_per_quarter_note();
             if (ticks == 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Tick resolution read failed"));
+                throw AudioException.Failure("Tick resolution read failed");
             return ticks;
         }
         set
@@ -81,7 +81,7 @@ public static class AudioClock
         {
             ushort value = NativeMethods.acacia_audio_clock_get_signature();
             if (value == 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio time signature read failed"));
+                throw AudioException.Failure("Audio time signature read failed");
             return ((byte)(value & 255), (byte)(value >> 8));
         }
         set
@@ -104,7 +104,7 @@ public static class AudioClock
         {
             uint bar = NativeMethods.acacia_audio_clock_get_bar();
             if (bar == 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio bar read failed"));
+                throw AudioException.Failure("Audio bar read failed");
             return bar;
         }
     }
@@ -140,7 +140,7 @@ public static class AudioClock
         {
             int count = NativeMethods.acacia_audio_clock_get_subdivisions(IntPtr.Zero, 0);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio subdivision read failed"));
+                throw AudioException.Failure("Audio subdivision read failed");
             FfiAudioQuantization[] raw = new FfiAudioQuantization[count];
             fixed (FfiAudioQuantization* buffer = raw)
             {
@@ -215,7 +215,7 @@ public static class AudioClock
     private static double ReadFinite(double value, string message)
     {
         if (!double.IsFinite(value))
-            throw new InvalidOperationException(NativeErrors.Describe(message));
+            throw AudioException.Failure(message);
         return value;
     }
 }

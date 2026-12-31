@@ -60,16 +60,14 @@ internal readonly record struct AudioProcessor
     {
         int count = NativeMethods.acacia_audio_processor_get_param_data_default(Id, (uint)index, IntPtr.Zero, 0);
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio processor data default read failed"));
+            throw AudioException.Failure("Audio processor data default read failed");
         byte[] bytes = new byte[count];
         fixed (byte* buffer = bytes)
             if (
                 NativeMethods.acacia_audio_processor_get_param_data_default(Id, (uint)index, (IntPtr)buffer, count)
                 != count
             )
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Audio processor data default changed during read")
-                );
+                throw AudioException.Failure("Audio processor data default changed during read");
         return bytes;
     }
 
