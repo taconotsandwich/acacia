@@ -1,9 +1,11 @@
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
+use acacia_ecs::query::filter::With;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Transform3D, WorldTransform3D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::{Affine3A, Quat, Vec3};
+use hashbrown::HashSet;
 
 use crate::components::Rigidbody3D;
 use crate::resources::{PhysicsParentTransformCache3D, PhysicsWorld3D};
@@ -91,13 +93,23 @@ pub fn physics_writeback_3d(
     }
 }
 
+/// Keeps the world transform of every parent of a rigidbody for the
+/// writeback, which asks for no other. A world without a parented body keeps
+/// none and reads no transform.
 pub fn cache_parent_transforms(
+    body_parents: Query<&'static Parent, Active, With<Rigidbody3D>>,
     globals: Query<(Entity, &'static WorldTransform3D), Active>,
     mut cache: ResMut<PhysicsParentTransformCache3D>,
 ) {
     cache.clear();
+    let parents: HashSet<Entity> = body_parents.iter().map(|parent| parent.0).collect();
+    if parents.is_empty() {
+        return;
+    }
     for (entity, transform) in globals.iter() {
-        cache.insert(entity, *transform);
+        if parents.contains(&entity) {
+            cache.insert(entity, *transform);
+        }
     }
 }
 
