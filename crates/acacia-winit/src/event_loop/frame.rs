@@ -134,7 +134,12 @@ impl AcaciaApp {
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
             timing_started,
         };
-        if crate::window_input::run_frame_steps(&mut steps, execution.updates()) {
+        let ran = crate::window_input::run_frame_steps(&mut steps, execution.updates());
+        #[cfg(target_arch = "wasm32")]
+        if let Some(sensors) = &self.web_motion_sensors {
+            sensors.sync_pending_enabled();
+        }
+        if ran {
             #[cfg(not(target_os = "ios"))]
             if requested_exit_code(&self.app).is_some() {
                 event_loop.exit();

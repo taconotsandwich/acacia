@@ -109,7 +109,11 @@ enum AcaciaEvent {
     /// Motion sensor opt-in state forwarded from `WinitInputProvider` to the
     /// browser main thread.
     #[cfg(target_arch = "wasm32")]
-    WebMotionSensorsEnabled(bool),
+    WebMotionSensorsChanged,
+    /// Drops retired browser motion-sensor JS closures after their callbacks
+    /// return to the event loop.
+    #[cfg(target_arch = "wasm32")]
+    WebMotionCleanup,
     /// The desktop's settings portal stated its double-click interval, in
     /// seconds; None when it states none.
     #[cfg(target_os = "linux")]

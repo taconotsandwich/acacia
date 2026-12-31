@@ -2,7 +2,9 @@
 //! winit's `UIView`.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 
+use acacia_input_core::provider::PEN_DEVICE_ID;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_foundation::{NSObjectProtocol, NSSet};
@@ -11,10 +13,14 @@ use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
 use super::super::input::SharedInputQueue;
-use super::super::pen_and_sensors::{pen_device_description, pen_sample_from_ios_pencil};
+use super::super::pen_and_sensors::pen::{pen_device_description, pen_sample_from_ios_pencil};
 
 thread_local! {
-    static PEN_QUEUE: RefCell<Option<SharedInputQueue>> = const { RefCell::new(None) };
+    static PEN_QUEUES: RefCell<HashMap<usize, SharedInputQueue>> = RefCell::new(HashMap::new());
+}
+
+fn view_key(view: &UIView) -> usize {
+    (view as *const UIView) as usize
 }
 
 define_class!(
@@ -68,12 +74,13 @@ impl AcaciaPencilRecognizer {
             let altitude = touch.altitudeAngle() as f32;
             let azimuth = touch.azimuthAngleInView(Some(&view)) as f32;
             let sample = pen_sample_from_ios_pencil(position, force, max_force, altitude, azimuth, in_contact, false);
-            PEN_QUEUE.with_borrow(|slot| {
-                if let Some(input_queue) = slot
+            let key = view_key(&view);
+            PEN_QUEUES.with_borrow(|queues| {
+                if let Some(input_queue) = queues.get(&key)
                     && let Ok(mut queue) = input_queue.lock()
                 {
-                    queue.ensure_device(pen_device_description());
-                    sample.emit(|event| queue.push_control(event));
+                    queue.ensure_device(PEN_DEVICE_ID, pen_device_description);
+                    queue.push_pen_sample(sample);
                 }
             });
         }
@@ -97,7 +104,10 @@ impl IosPenHook {
         // SAFETY: winit's `RawWindowHandle::UiKit` points to a live `UIView`
         // on the main thread for the lifetime of `window`.
         let view = unsafe { uikit.ui_view.cast::<UIView>().as_ref() }.retain();
-        PEN_QUEUE.with_borrow_mut(|slot| *slot = Some(input_queue));
+        let key = view_key(&view);
+        PEN_QUEUES.with_borrow_mut(|queues| {
+            queues.insert(key, input_queue);
+        });
         // SAFETY: `[[AcaciaPencilRecognizer alloc] init]` creates a retained
         // gesture recognizer on the main thread.
         let recognizer: Retained<AcaciaPencilRecognizer> = unsafe {
@@ -115,6 +125,9 @@ impl IosPenHook {
 impl Drop for IosPenHook {
     fn drop(&mut self) {
         self.view.removeGestureRecognizer(&self.recognizer);
-        PEN_QUEUE.with_borrow_mut(|slot| *slot = None);
+        let key = view_key(&self.view);
+        PEN_QUEUES.with_borrow_mut(|queues| {
+            queues.remove(&key);
+        });
     }
 }

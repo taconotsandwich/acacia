@@ -3,18 +3,20 @@
 //! Sensors stay disabled until the game opts in; disabling stops
 //! `CMMotionManager` updates and disconnects the sensor devices.
 
-use acacia_input_core::provider::{InputDeviceDescription, QueuedInputEvent};
+use acacia_input_core::provider::{
+    ACCELEROMETER_DEVICE_ID, ATTITUDE_SENSOR_DEVICE_ID, GYROSCOPE_DEVICE_ID, InputDeviceDescription, QueuedInputEvent,
+};
 use acacia_input_core::types::{InputValue, MotionSensorPermission};
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::msg_send;
 use objc2::rc::autoreleasepool;
 use objc2::runtime::{AnyClass, AnyObject};
 
-use super::super::pen_and_sensors::{
-    ACCELEROMETER_DEVICE_ID, ATTITUDE_SENSOR_DEVICE_ID, GYROSCOPE_DEVICE_ID, MotionSensorBackend,
-    accelerometer_device_description, attitude_sensor_device_description, gyroscope_device_description,
-    ios_acceleration_mps2, normalize_quaternion, sanitize_vec3,
+use super::super::pen_and_sensors::sensors::{
+    accelerometer_device_description, attitude_sensor_device_description, ensure_device_in,
+    gyroscope_device_description, ios_acceleration_mps2, normalize_quaternion, sanitize_vec3,
 };
+use super::super::pen_and_sensors::{MotionSensorBackend, is_motion_sensor_device};
 
 #[link(name = "CoreMotion", kind = "framework")]
 unsafe extern "C" {}
@@ -75,6 +77,8 @@ pub(in super::super) struct IosMotionSensors {
     manager: *mut AnyObject,
     available: bool,
     enabled: bool,
+    paused: bool,
+    running: bool,
 }
 
 // SAFETY: `CMMotionManager` supports pull reads of `deviceMotion` and all
@@ -88,6 +92,8 @@ impl IosMotionSensors {
                 manager: std::ptr::null_mut(),
                 available: false,
                 enabled: false,
+                paused: false,
+                running: false,
             };
         };
         // SAFETY: `[[CMMotionManager alloc] init]` creates a retained instance
@@ -110,6 +116,8 @@ impl IosMotionSensors {
             manager,
             available,
             enabled: false,
+            paused: false,
+            running: false,
         }
     }
 
@@ -117,20 +125,35 @@ impl IosMotionSensors {
         self.available && !self.manager.is_null()
     }
 
-    fn stop(&mut self) {
-        if self.enabled && !self.manager.is_null() {
+    fn sync_updates(&mut self) {
+        let should_run = self.enabled && !self.paused && self.available && !self.manager.is_null();
+        if should_run && !self.running {
+            // SAFETY: `self.manager` is a live retained `CMMotionManager`.
+            unsafe {
+                let interval: f64 = 1.0 / 60.0;
+                let _: () = msg_send![self.manager, setDeviceMotionUpdateInterval: interval];
+                let _: () = msg_send![self.manager, startDeviceMotionUpdates];
+            }
+            self.running = true;
+        } else if !should_run && self.running {
+            self.stop_updates();
+        }
+    }
+
+    fn stop_updates(&mut self) {
+        if self.running && !self.manager.is_null() {
             // SAFETY: `self.manager` is a live retained `CMMotionManager`.
             unsafe {
                 let _: () = msg_send![self.manager, stopDeviceMotionUpdates];
             }
         }
-        self.enabled = false;
+        self.running = false;
     }
 }
 
 impl Drop for IosMotionSensors {
     fn drop(&mut self) {
-        self.stop();
+        self.stop_updates();
         if !self.manager.is_null() {
             // SAFETY: balances the `+1` retain from `alloc`/`init`.
             unsafe {
@@ -143,20 +166,13 @@ impl Drop for IosMotionSensors {
 
 impl MotionSensorBackend for IosMotionSensors {
     fn set_enabled(&mut self, enabled: bool) {
-        if !enabled {
-            self.stop();
-            return;
-        }
-        if !self.available || self.manager.is_null() || self.enabled {
-            return;
-        }
-        // SAFETY: `self.manager` is a live retained `CMMotionManager`.
-        unsafe {
-            let interval: f64 = 1.0 / 60.0;
-            let _: () = msg_send![self.manager, setDeviceMotionUpdateInterval: interval];
-            let _: () = msg_send![self.manager, startDeviceMotionUpdates];
-        }
-        self.enabled = true;
+        self.enabled = enabled;
+        self.sync_updates();
+    }
+
+    fn set_paused(&mut self, paused: bool) {
+        self.paused = paused;
+        self.sync_updates();
     }
 
     fn permission(&self) -> MotionSensorPermission {
@@ -169,22 +185,14 @@ impl MotionSensorBackend for IosMotionSensors {
 
     fn poll(&mut self, events: &mut Vec<QueuedInputEvent>, devices: &mut Vec<InputDeviceDescription>) {
         if !self.enabled || self.manager.is_null() {
-            devices.retain(|device| {
-                !matches!(
-                    device.id,
-                    GYROSCOPE_DEVICE_ID | ACCELEROMETER_DEVICE_ID | ATTITUDE_SENSOR_DEVICE_ID
-                )
-            });
+            devices.retain(|device| !is_motion_sensor_device(device.id));
             return;
         }
-        for desc in [
-            gyroscope_device_description(),
-            accelerometer_device_description(),
-            attitude_sensor_device_description(),
-        ] {
-            if !devices.iter().any(|existing| existing.id == desc.id) {
-                devices.push(desc);
-            }
+        ensure_device_in(devices, GYROSCOPE_DEVICE_ID, gyroscope_device_description);
+        ensure_device_in(devices, ACCELEROMETER_DEVICE_ID, accelerometer_device_description);
+        ensure_device_in(devices, ATTITUDE_SENSOR_DEVICE_ID, attitude_sensor_device_description);
+        if !self.running {
+            return;
         }
         autoreleasepool(|_| {
             // SAFETY: `self.manager` is a live `CMMotionManager`; `deviceMotion`

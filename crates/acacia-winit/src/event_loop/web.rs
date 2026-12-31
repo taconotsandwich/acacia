@@ -6,6 +6,7 @@ use std::{
 };
 
 use acacia_app::{PlayerSettings, WebCanvasResizePolicy};
+use acacia_input_core::provider::PEN_DEVICE_ID;
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::InputValue;
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -19,7 +20,7 @@ use super::input::{
     SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
     pointer_button_name, queue_input, touch_window_events, web_window_pointer_events, web_window_pointer_position,
 };
-use super::pen_and_sensors::{PenSample, WebPenPhase, pen_device_description, pen_sample_from_web_pointer};
+use super::pen_and_sensors::pen::{PenSample, WebPenPhase, pen_device_description, pen_sample_from_web_pointer};
 use super::platform_devices::web_sensors::WebMotionSensors;
 
 /// The animation-frame closure, shared with itself so each frame can request
@@ -259,6 +260,15 @@ enum PointerDispatch {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+enum ActivePointerDispatch {
+    Position,
+    Press,
+    Release,
+    Cancel,
+}
+
+#[cfg(target_arch = "wasm32")]
 #[allow(clippy::type_complexity)]
 fn install_pointer_listener(
     canvas: &web_sys::HtmlCanvasElement,
@@ -283,7 +293,7 @@ fn install_pointer_listener(
             return;
         };
 
-        if matches!(dispatch, PointerDispatch::Press)
+        if matches!(dispatch, PointerDispatch::Press | PointerDispatch::Release)
             && let Some(sensors) = &motion_sensors
         {
             sensors.on_user_gesture();
@@ -314,28 +324,33 @@ fn install_pointer_listener(
                 Some(sample.position)
             });
             let mut queue = input_queue.lock().expect("input queue lock poisoned");
-            queue.ensure_device(pen_device_description());
-            sample.emit(|event| queue.push_control(event));
+            queue.ensure_device(PEN_DEVICE_ID, pen_device_description);
+            queue.push_pen_sample(sample);
             drop(queue);
             if matches!(dispatch, PointerDispatch::Leave) {
                 window.request_redraw();
                 return;
             }
-        } else if matches!(dispatch, PointerDispatch::Leave) {
-            return;
         }
+        let dispatch = match dispatch {
+            PointerDispatch::Position => ActivePointerDispatch::Position,
+            PointerDispatch::Press => ActivePointerDispatch::Press,
+            PointerDispatch::Release => ActivePointerDispatch::Release,
+            PointerDispatch::Cancel => ActivePointerDispatch::Cancel,
+            PointerDispatch::Leave => return,
+        };
 
         event.prevent_default();
-        if matches!(dispatch, PointerDispatch::Press) {
+        if matches!(dispatch, ActivePointerDispatch::Press) {
             let _ = canvas_for_event.focus();
             let _ = canvas_for_event.set_pointer_capture(pointer.pointer_id());
         }
         let is_touch = matches!(pointer_type.as_str(), "touch" | "pen");
         let kind = match dispatch {
-            PointerDispatch::Press => TouchKind::Began,
-            PointerDispatch::Position => TouchKind::Moved,
-            PointerDispatch::Release => TouchKind::Ended,
-            PointerDispatch::Cancel | PointerDispatch::Leave => TouchKind::Canceled,
+            ActivePointerDispatch::Press => TouchKind::Began,
+            ActivePointerDispatch::Position => TouchKind::Moved,
+            ActivePointerDispatch::Release => TouchKind::Ended,
+            ActivePointerDispatch::Cancel => TouchKind::Canceled,
         };
 
         // The primary pointer (of any kind) drives the mouse cursor, mirroring
@@ -344,20 +359,20 @@ fn install_pointer_listener(
         if pointer.is_primary() {
             queue_input(&input_queue, "Mouse/Position", InputValue::Vector2(position));
             match dispatch {
-                PointerDispatch::Position | PointerDispatch::Leave => {}
-                PointerDispatch::Press => {
+                ActivePointerDispatch::Position => {}
+                ActivePointerDispatch::Press => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().insert(button);
                         queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(true));
                     }
                 }
-                PointerDispatch::Release => {
+                ActivePointerDispatch::Release => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().remove(button);
                         queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
                     }
                 }
-                PointerDispatch::Cancel => {
+                ActivePointerDispatch::Cancel => {
                     let buttons = std::mem::take(&mut *pressed_buttons.borrow_mut());
                     for button in buttons {
                         queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
@@ -404,7 +419,7 @@ fn install_pointer_listener(
             let _ = event_proxy.send_event(AcaciaEvent::WebPointer(event));
         }
 
-        if matches!(dispatch, PointerDispatch::Release | PointerDispatch::Cancel) {
+        if matches!(dispatch, ActivePointerDispatch::Release | ActivePointerDispatch::Cancel) {
             let _ = canvas_for_event.release_pointer_capture(pointer.pointer_id());
         }
 
@@ -494,7 +509,7 @@ fn install_blur_listener(
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
         if let Some(position) = pen_active.replace(None) {
             let mut queue = input_queue.lock().expect("input queue lock poisoned");
-            PenSample::released(position).emit(|event| queue.push_control(event));
+            queue.push_pen_sample(PenSample::released(position));
         }
         for key in std::mem::take(&mut *pressed_keys.borrow_mut()) {
             queue_input(&input_queue, format!("Keyboard/{key}"), InputValue::Bool(false));

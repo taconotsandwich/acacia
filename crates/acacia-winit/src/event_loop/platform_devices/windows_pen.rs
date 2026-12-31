@@ -1,5 +1,6 @@
 //! Windows stylus/pen bridge over `WM_POINTER*` and `GetPointerPenInfo`.
 
+use acacia_input_core::provider::PEN_DEVICE_ID;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
 use windows_sys::Win32::UI::Input::Pointer::{GetPointerPenInfo, GetPointerType, POINTER_PEN_INFO};
@@ -12,7 +13,7 @@ use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
 use super::super::input::SharedInputQueue;
-use super::super::pen_and_sensors::{pen_device_description, pen_sample_from_windows_pen};
+use super::super::pen_and_sensors::pen::{pen_device_description, pen_sample_from_windows_pen};
 
 const SUBCLASS_ID: usize = 0xAC4C_1A01;
 
@@ -115,8 +116,8 @@ unsafe extern "system" fn pen_subclass_proc(
                 // SAFETY: `ref_data` stays live while this subclass is installed.
                 let context = unsafe { &*(ref_data as *const SubclassContext) };
                 if let Ok(mut queue) = context.input_queue.lock() {
-                    queue.ensure_device(pen_device_description());
-                    sample.emit(|event| queue.push_control(event));
+                    queue.ensure_device(PEN_DEVICE_ID, pen_device_description);
+                    queue.push_pen_sample(sample);
                 }
             }
         }

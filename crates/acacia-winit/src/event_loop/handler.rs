@@ -127,6 +127,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
         self.pointer_conventions.refresh(event_loop);
         self.refresh_system_preferences(event_loop);
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if self.input_enabled {
+            self.input_queue
+                .lock()
+                .expect("input queue lock poisoned")
+                .set_motion_sensors_paused(false);
+        }
         report_application_lifecycle(&mut self.app.world, |lifecycle| lifecycle.set_suspended(false));
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
@@ -140,6 +147,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if self.input_enabled {
+            self.input_queue
+                .lock()
+                .expect("input queue lock poisoned")
+                .set_motion_sensors_paused(true);
+        }
         #[cfg(not(target_os = "ios"))]
         {
             let _ = event_loop;
@@ -600,9 +614,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.request_web_redraw();
             }
             #[cfg(target_arch = "wasm32")]
-            AcaciaEvent::WebMotionSensorsEnabled(enabled) => {
+            AcaciaEvent::WebMotionSensorsChanged => {
                 if let Some(sensors) = &self.web_motion_sensors {
-                    sensors.set_enabled(enabled);
+                    sensors.sync_pending_enabled();
+                }
+            }
+            #[cfg(target_arch = "wasm32")]
+            AcaciaEvent::WebMotionCleanup => {
+                if let Some(sensors) = &self.web_motion_sensors {
+                    sensors.clear_retired_closures();
                 }
             }
             #[cfg(feature = "accessibility")]

@@ -1,11 +1,14 @@
 //! Browser motion sensor bridge (`DeviceMotionEvent` and
-//! `DeviceOrientationEvent`) with opt-in permission handling.
+//! `DeviceOrientationEvent`) with opt-in permission handling and no-sensor
+//! detection.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use acacia_input_core::provider::{InputDeviceDescription, QueuedInputEvent};
+use acacia_input_core::provider::{
+    ACCELEROMETER_DEVICE_ID, ATTITUDE_SENSOR_DEVICE_ID, GYROSCOPE_DEVICE_ID, InputDeviceDescription, QueuedInputEvent,
+};
 use acacia_input_core::types::{InputValue, MotionSensorPermission};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -14,11 +17,16 @@ use winit::event_loop::EventLoopProxy;
 
 use super::super::AcaciaEvent;
 use super::super::input::SharedInputQueue;
-use super::super::pen_and_sensors::{
-    ACCELEROMETER_DEVICE_ID, ATTITUDE_SENSOR_DEVICE_ID, GYROSCOPE_DEVICE_ID, MotionSensorBackend, WebSensorAction,
-    WebSensorStateMachine, accelerometer_device_description, attitude_sensor_device_description,
-    gyroscope_device_description, sanitize_vec3, web_attitude_quaternion, web_gyroscope_rad_per_sec,
+use super::super::pen_and_sensors::MotionSensorBackend;
+use super::super::pen_and_sensors::sensors::{
+    accelerometer_device_description, attitude_sensor_device_description, decode_web_accelerometer_sample,
+    decode_web_attitude_sample, decode_web_gyroscope_sample, gyroscope_device_description,
 };
+use super::super::pen_and_sensors::web_state::{WebPromptRetry, WebSensorAction, WebSensorStateMachine};
+
+/// Duration a non-prompt browser has to deliver at least one non-null sensor
+/// reading before being treated as having no motion sensors (`Denied`).
+const SENSOR_PROBE_TIMEOUT_MS: i32 = 500;
 
 #[wasm_bindgen]
 extern "C" {
@@ -48,8 +56,8 @@ extern "C" {
 /// single-threaded DOM listeners on the browser main thread.
 pub(in super::super) struct WebSensorBridgeState {
     enabled: bool,
+    pending_enabled: Option<bool>,
     permission: MotionSensorPermission,
-    needs_prompt: bool,
 }
 
 pub(in super::super) struct WebMotionSensorBackend {
@@ -58,14 +66,11 @@ pub(in super::super) struct WebMotionSensorBackend {
 }
 
 impl WebMotionSensorBackend {
-    pub(in super::super) fn new(
-        event_proxy: EventLoopProxy<AcaciaEvent>,
-        needs_prompt: bool,
-    ) -> (Self, Arc<Mutex<WebSensorBridgeState>>) {
+    pub(in super::super) fn new(event_proxy: EventLoopProxy<AcaciaEvent>) -> (Self, Arc<Mutex<WebSensorBridgeState>>) {
         let shared = Arc::new(Mutex::new(WebSensorBridgeState {
             enabled: false,
+            pending_enabled: None,
             permission: MotionSensorPermission::Undetermined,
-            needs_prompt,
         }));
         (
             Self {
@@ -81,21 +86,16 @@ impl MotionSensorBackend for WebMotionSensorBackend {
     fn set_enabled(&mut self, enabled: bool) {
         if let Ok(mut state) = self.shared.lock() {
             state.enabled = enabled;
+            state.pending_enabled = Some(enabled);
             if enabled {
                 if state.permission == MotionSensorPermission::Undetermined {
-                    state.permission = if state.needs_prompt {
-                        MotionSensorPermission::Pending
-                    } else {
-                        MotionSensorPermission::Granted
-                    };
+                    state.permission = MotionSensorPermission::Pending;
                 }
             } else if state.permission == MotionSensorPermission::Pending {
                 state.permission = MotionSensorPermission::Undetermined;
             }
         }
-        let _ = self
-            .event_proxy
-            .send_event(AcaciaEvent::WebMotionSensorsEnabled(enabled));
+        let _ = self.event_proxy.send_event(AcaciaEvent::WebMotionSensorsChanged);
     }
 
     fn permission(&self) -> MotionSensorPermission {
@@ -108,12 +108,30 @@ impl MotionSensorBackend for WebMotionSensorBackend {
     fn poll(&mut self, _events: &mut Vec<QueuedInputEvent>, _devices: &mut Vec<InputDeviceDescription>) {}
 }
 
+struct PendingPromptClosures {
+    _on_ok: Closure<dyn FnMut(JsValue)>,
+    _on_err: Closure<dyn FnMut(JsValue)>,
+}
+
+struct ProbeTimer {
+    id: i32,
+    closure: Closure<dyn FnMut()>,
+}
+
 struct WebMotionInner {
     machine: WebSensorStateMachine,
     input_queue: SharedInputQueue,
     bridge_state: Arc<Mutex<WebSensorBridgeState>>,
+    event_proxy: EventLoopProxy<AcaciaEvent>,
     motion_listener: Option<Closure<dyn FnMut(web_sys::Event)>>,
     orientation_listener: Option<Closure<dyn FnMut(web_sys::Event)>>,
+    pending_prompt: Option<PendingPromptClosures>,
+    probe_timer: Option<ProbeTimer>,
+    retired_prompt: Option<PendingPromptClosures>,
+    retired_probe: Option<Closure<dyn FnMut()>>,
+    retired_motion: Option<Closure<dyn FnMut(web_sys::Event)>>,
+    retired_orientation: Option<Closure<dyn FnMut(web_sys::Event)>>,
+    unavailable_warned: bool,
 }
 
 /// Browser main-thread owner of `devicemotion` and `deviceorientation`
@@ -127,6 +145,7 @@ impl WebMotionSensors {
     pub(in super::super) fn new(
         input_queue: SharedInputQueue,
         bridge_state: Arc<Mutex<WebSensorBridgeState>>,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
         needs_prompt: bool,
     ) -> Self {
         Self {
@@ -134,9 +153,32 @@ impl WebMotionSensors {
                 machine: WebSensorStateMachine::new(needs_prompt),
                 input_queue,
                 bridge_state,
+                event_proxy,
                 motion_listener: None,
                 orientation_listener: None,
+                pending_prompt: None,
+                probe_timer: None,
+                retired_prompt: None,
+                retired_probe: None,
+                retired_motion: None,
+                retired_orientation: None,
+                unavailable_warned: false,
             })),
+        }
+    }
+
+    pub(in super::super) fn sync_pending_enabled(&self) {
+        let pending = {
+            let inner = self.inner.borrow();
+            inner
+                .bridge_state
+                .lock()
+                .expect("web motion sensor state lock poisoned")
+                .pending_enabled
+                .take()
+        };
+        if let Some(enabled) = pending {
+            self.set_enabled(enabled);
         }
     }
 
@@ -144,7 +186,7 @@ impl WebMotionSensors {
         let action = {
             let mut inner = self.inner.borrow_mut();
             let action = if enabled {
-                inner.machine.request_enable(false)
+                inner.machine.request_enable()
             } else {
                 inner.machine.request_disable()
             };
@@ -154,8 +196,9 @@ impl WebMotionSensors {
         self.apply_action(action);
     }
 
-    /// Called inside a browser user-gesture handler (`pointerdown`/`keydown`)
-    /// so an iOS Safari prompt deferred outside a gesture runs cleanly.
+    /// Called inside a browser user-gesture handler (`pointerdown`,
+    /// `pointerup`, or `keydown`) so an iOS Safari prompt deferred outside a
+    /// gesture runs cleanly.
     pub(in super::super) fn on_user_gesture(&self) {
         let action = {
             let mut inner = self.inner.borrow_mut();
@@ -166,10 +209,26 @@ impl WebMotionSensors {
         self.apply_action(action);
     }
 
+    /// Drops retired JS closures after the callbacks that queued them have
+    /// returned to the event loop.
+    pub(in super::super) fn clear_retired_closures(&self) {
+        let mut inner = self.inner.borrow_mut();
+        inner.retired_prompt = None;
+        inner.retired_probe = None;
+        inner.retired_motion = None;
+        inner.retired_orientation = None;
+    }
+
     pub(in super::super) fn detach_all(&self) {
         let mut inner = self.inner.borrow_mut();
         let _ = inner.machine.request_disable();
-        detach_listeners(&mut inner);
+        clear_probe_timer(&mut inner);
+        detach_listeners(&mut inner, false);
+        inner.pending_prompt = None;
+        inner.retired_prompt = None;
+        inner.retired_probe = None;
+        inner.retired_motion = None;
+        inner.retired_orientation = None;
         sync_permission(&inner);
     }
 
@@ -177,13 +236,12 @@ impl WebMotionSensors {
         match action {
             WebSensorAction::None => {}
             WebSensorAction::AttachListeners => {
-                let mut inner = self.inner.borrow_mut();
-                attach_listeners(&mut inner);
-                sync_permission(&inner);
+                self.attach_listeners();
             }
             WebSensorAction::DetachListeners => {
                 let mut inner = self.inner.borrow_mut();
-                detach_listeners(&mut inner);
+                clear_probe_timer(&mut inner);
+                detach_listeners(&mut inner, false);
                 sync_permission(&inner);
             }
             WebSensorAction::PromptPermission => self.start_permission_prompt(),
@@ -211,13 +269,16 @@ impl WebMotionSensors {
             Ok(value) => value,
             Err(_) => {
                 let mut inner = self.inner.borrow_mut();
-                inner.machine.on_prompt_requires_gesture();
+                if inner.machine.on_prompt_requires_gesture() == WebPromptRetry::ExhaustedDenied {
+                    warn_unavailable_once(&mut inner);
+                }
                 sync_permission(&inner);
                 return;
             }
         };
+
         let weak_ok = Rc::downgrade(&self.inner);
-        let on_ok = Closure::once_into_js(move |value: JsValue| {
+        let on_ok = Closure::<dyn FnMut(JsValue)>::new(move |value: JsValue| {
             let Some(inner_rc) = weak_ok.upgrade() else {
                 return;
             };
@@ -225,6 +286,7 @@ impl WebMotionSensors {
             let granted = value.as_string().is_some_and(|state| state == "granted");
             let action = {
                 let mut inner = sensors.inner.borrow_mut();
+                retire_pending_prompt(&mut inner);
                 let action = inner.machine.on_prompt_result(granted);
                 sync_permission(&inner);
                 action
@@ -232,16 +294,161 @@ impl WebMotionSensors {
             sensors.apply_action(action);
         });
         let weak_err = Rc::downgrade(&self.inner);
-        let on_err = Closure::once_into_js(move |_error: JsValue| {
+        let on_err = Closure::<dyn FnMut(JsValue)>::new(move |_error: JsValue| {
             let Some(inner_rc) = weak_err.upgrade() else {
                 return;
             };
             let mut inner = inner_rc.borrow_mut();
-            inner.machine.on_prompt_requires_gesture();
+            retire_pending_prompt(&mut inner);
+            if inner.machine.on_prompt_requires_gesture() == WebPromptRetry::ExhaustedDenied {
+                warn_unavailable_once(&mut inner);
+            }
             sync_permission(&inner);
         });
+
         let js_promise: &JsPromise = promise.unchecked_ref();
-        let _ = js_promise.then2(&on_ok, &on_err);
+        let _ = js_promise.then2(on_ok.as_ref().unchecked_ref(), on_err.as_ref().unchecked_ref());
+        let mut inner = self.inner.borrow_mut();
+        inner.pending_prompt = Some(PendingPromptClosures {
+            _on_ok: on_ok,
+            _on_err: on_err,
+        });
+    }
+
+    fn attach_listeners(&self) {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let mut inner = self.inner.borrow_mut();
+        if inner.motion_listener.is_none() {
+            let queue = inner.input_queue.clone();
+            let bridge_state = inner.bridge_state.clone();
+            let weak = Rc::downgrade(&self.inner);
+            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+                if !bridge_state.lock().is_ok_and(|state| state.enabled) {
+                    return;
+                }
+                let Some(motion) = event.dyn_ref::<web_sys::DeviceMotionEvent>() else {
+                    return;
+                };
+                let gyro = motion
+                    .rotation_rate()
+                    .and_then(|rate| decode_web_gyroscope_sample(rate.alpha(), rate.beta(), rate.gamma()));
+                let accel = motion
+                    .acceleration_including_gravity()
+                    .and_then(|acc| decode_web_accelerometer_sample(acc.x(), acc.y(), acc.z()));
+                if gyro.is_some() || accel.is_some() {
+                    if let Ok(mut q) = queue.lock() {
+                        if let Some(gyro) = gyro {
+                            q.ensure_device(GYROSCOPE_DEVICE_ID, gyroscope_device_description);
+                            q.push_control(QueuedInputEvent {
+                                device_id: GYROSCOPE_DEVICE_ID,
+                                control_path: "Gyroscope/AngularVelocity".into(),
+                                value: InputValue::Vector3(gyro),
+                            });
+                        }
+                        if let Some(accel) = accel {
+                            q.ensure_device(ACCELEROMETER_DEVICE_ID, accelerometer_device_description);
+                            q.push_control(QueuedInputEvent {
+                                device_id: ACCELEROMETER_DEVICE_ID,
+                                control_path: "Accelerometer/Acceleration".into(),
+                                value: InputValue::Vector3(accel),
+                            });
+                        }
+                    }
+                    if let Some(inner_rc) = weak.upgrade() {
+                        let mut inner = inner_rc.borrow_mut();
+                        inner.machine.on_sensor_reading();
+                        clear_probe_timer(&mut inner);
+                        sync_permission(&inner);
+                    }
+                } else if let Some(inner_rc) = weak.upgrade() {
+                    let mut inner = inner_rc.borrow_mut();
+                    if inner.machine.on_null_motion_event() == WebSensorAction::DetachListeners {
+                        clear_probe_timer(&mut inner);
+                        detach_listeners(&mut inner, true);
+                        warn_unavailable_once(&mut inner);
+                    }
+                    sync_permission(&inner);
+                }
+            });
+            if window
+                .add_event_listener_with_callback("devicemotion", listener.as_ref().unchecked_ref())
+                .is_ok()
+            {
+                inner.motion_listener = Some(listener);
+            }
+        }
+        if inner.orientation_listener.is_none() {
+            let queue = inner.input_queue.clone();
+            let bridge_state = inner.bridge_state.clone();
+            let weak = Rc::downgrade(&self.inner);
+            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+                if !bridge_state.lock().is_ok_and(|state| state.enabled) {
+                    return;
+                }
+                let Some(orientation) = event.dyn_ref::<web_sys::DeviceOrientationEvent>() else {
+                    return;
+                };
+                if let Some(attitude) =
+                    decode_web_attitude_sample(orientation.alpha(), orientation.beta(), orientation.gamma())
+                {
+                    if let Ok(mut q) = queue.lock() {
+                        q.ensure_device(ATTITUDE_SENSOR_DEVICE_ID, attitude_sensor_device_description);
+                        q.push_control(QueuedInputEvent {
+                            device_id: ATTITUDE_SENSOR_DEVICE_ID,
+                            control_path: "AttitudeSensor/Attitude".into(),
+                            value: InputValue::Quaternion(attitude),
+                        });
+                    }
+                    if let Some(inner_rc) = weak.upgrade() {
+                        let mut inner = inner_rc.borrow_mut();
+                        inner.machine.on_sensor_reading();
+                        clear_probe_timer(&mut inner);
+                        sync_permission(&inner);
+                    }
+                } else if let Some(inner_rc) = weak.upgrade() {
+                    let mut inner = inner_rc.borrow_mut();
+                    if inner.machine.on_null_orientation_event() == WebSensorAction::DetachListeners {
+                        clear_probe_timer(&mut inner);
+                        detach_listeners(&mut inner, true);
+                        warn_unavailable_once(&mut inner);
+                    }
+                    sync_permission(&inner);
+                }
+            });
+            if window
+                .add_event_listener_with_callback("deviceorientation", listener.as_ref().unchecked_ref())
+                .is_ok()
+            {
+                inner.orientation_listener = Some(listener);
+            }
+        }
+        if inner.machine.is_probing_sensors() && inner.probe_timer.is_none() {
+            let weak = Rc::downgrade(&self.inner);
+            let closure = Closure::<dyn FnMut()>::new(move || {
+                let Some(inner_rc) = weak.upgrade() else {
+                    return;
+                };
+                let mut inner = inner_rc.borrow_mut();
+                if let Some(timer) = inner.probe_timer.take() {
+                    inner.retired_probe = Some(timer.closure);
+                    let _ = inner.event_proxy.send_event(AcaciaEvent::WebMotionCleanup);
+                }
+                if inner.machine.on_no_sensors_detected() == WebSensorAction::DetachListeners {
+                    detach_listeners(&mut inner, false);
+                    warn_unavailable_once(&mut inner);
+                }
+                sync_permission(&inner);
+            });
+            if let Ok(id) = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+                closure.as_ref().unchecked_ref(),
+                SENSOR_PROBE_TIMEOUT_MS,
+            ) {
+                inner.probe_timer = Some(ProbeTimer { id, closure });
+            }
+        }
+        sync_permission(&inner);
     }
 }
 
@@ -281,96 +488,49 @@ fn sync_permission(inner: &WebMotionInner) {
         .permission = inner.machine.permission();
 }
 
-fn attach_listeners(inner: &mut WebMotionInner) {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    if inner.motion_listener.is_none() {
-        let queue = inner.input_queue.clone();
-        let bridge_state = inner.bridge_state.clone();
-        let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
-            if !bridge_state.lock().is_ok_and(|state| state.enabled) {
-                return;
-            }
-            let Some(motion) = event.dyn_ref::<web_sys::DeviceMotionEvent>() else {
-                return;
-            };
-            let mut q = queue.lock().expect("input queue lock poisoned");
-            if let Some(rate) = motion.rotation_rate() {
-                let alpha = rate.alpha().unwrap_or(0.0);
-                let beta = rate.beta().unwrap_or(0.0);
-                let gamma = rate.gamma().unwrap_or(0.0);
-                q.ensure_device(gyroscope_device_description());
-                q.push_control(QueuedInputEvent {
-                    device_id: GYROSCOPE_DEVICE_ID,
-                    control_path: "Gyroscope/AngularVelocity".into(),
-                    value: InputValue::Vector3(web_gyroscope_rad_per_sec(alpha, beta, gamma)),
-                });
-            }
-            if let Some(accel) = motion.acceleration_including_gravity() {
-                let x = accel.x().unwrap_or(0.0) as f32;
-                let y = accel.y().unwrap_or(0.0) as f32;
-                let z = accel.z().unwrap_or(0.0) as f32;
-                q.ensure_device(accelerometer_device_description());
-                q.push_control(QueuedInputEvent {
-                    device_id: ACCELEROMETER_DEVICE_ID,
-                    control_path: "Accelerometer/Acceleration".into(),
-                    value: InputValue::Vector3(sanitize_vec3([x, y, z])),
-                });
-            }
-        });
-        if window
-            .add_event_listener_with_callback("devicemotion", listener.as_ref().unchecked_ref())
-            .is_ok()
-        {
-            inner.motion_listener = Some(listener);
-        }
-    }
-    if inner.orientation_listener.is_none() {
-        let queue = inner.input_queue.clone();
-        let bridge_state = inner.bridge_state.clone();
-        let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
-            if !bridge_state.lock().is_ok_and(|state| state.enabled) {
-                return;
-            }
-            let Some(orientation) = event.dyn_ref::<web_sys::DeviceOrientationEvent>() else {
-                return;
-            };
-            let (Some(alpha), Some(beta), Some(gamma)) = (orientation.alpha(), orientation.beta(), orientation.gamma())
-            else {
-                return;
-            };
-            let mut q = queue.lock().expect("input queue lock poisoned");
-            q.ensure_device(attitude_sensor_device_description());
-            q.push_control(QueuedInputEvent {
-                device_id: ATTITUDE_SENSOR_DEVICE_ID,
-                control_path: "AttitudeSensor/Attitude".into(),
-                value: InputValue::Quaternion(web_attitude_quaternion(alpha, beta, gamma)),
-            });
-        });
-        if window
-            .add_event_listener_with_callback("deviceorientation", listener.as_ref().unchecked_ref())
-            .is_ok()
-        {
-            inner.orientation_listener = Some(listener);
-        }
+fn warn_unavailable_once(inner: &mut WebMotionInner) {
+    if !inner.unavailable_warned {
+        inner.unavailable_warned = true;
+        tracing::warn!("Motion sensors are unavailable on this browser");
     }
 }
 
-fn detach_listeners(inner: &mut WebMotionInner) {
-    if let Some(window) = web_sys::window() {
-        if let Some(listener) = inner.motion_listener.take() {
+fn retire_pending_prompt(inner: &mut WebMotionInner) {
+    if let Some(prompt) = inner.pending_prompt.take() {
+        inner.retired_prompt = Some(prompt);
+        let _ = inner.event_proxy.send_event(AcaciaEvent::WebMotionCleanup);
+    }
+}
+
+fn clear_probe_timer(inner: &mut WebMotionInner) {
+    if let Some(timer) = inner.probe_timer.take()
+        && let Some(window) = web_sys::window()
+    {
+        window.clear_timeout_with_handle(timer.id);
+    }
+}
+
+fn detach_listeners(inner: &mut WebMotionInner, defer_closure_drop: bool) {
+    let window = web_sys::window();
+    if let Some(listener) = inner.motion_listener.take() {
+        if let Some(window) = &window {
             let _ = window.remove_event_listener_with_callback("devicemotion", listener.as_ref().unchecked_ref());
         }
-        if let Some(listener) = inner.orientation_listener.take() {
+        if defer_closure_drop {
+            inner.retired_motion = Some(listener);
+            let _ = inner.event_proxy.send_event(AcaciaEvent::WebMotionCleanup);
+        }
+    }
+    if let Some(listener) = inner.orientation_listener.take() {
+        if let Some(window) = &window {
             let _ = window.remove_event_listener_with_callback("deviceorientation", listener.as_ref().unchecked_ref());
         }
-    } else {
-        inner.motion_listener = None;
-        inner.orientation_listener = None;
+        if defer_closure_drop {
+            inner.retired_orientation = Some(listener);
+            let _ = inner.event_proxy.send_event(AcaciaEvent::WebMotionCleanup);
+        }
     }
-    let mut q = inner.input_queue.lock().expect("input queue lock poisoned");
-    q.remove_device(GYROSCOPE_DEVICE_ID);
-    q.remove_device(ACCELEROMETER_DEVICE_ID);
-    q.remove_device(ATTITUDE_SENSOR_DEVICE_ID);
+    if let Ok(mut q) = inner.input_queue.lock() {
+        q.drop_motion_sensor_devices_and_events();
+    }
 }

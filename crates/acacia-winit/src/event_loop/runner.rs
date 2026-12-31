@@ -166,8 +166,7 @@ fn run_with_event_loop_and_canvas(
     let event_proxy = event_loop.create_proxy();
     let web_motion_sensors = if input_enabled && super::platform_devices::web_sensors::browser_has_motion_sensors() {
         let needs_prompt = super::platform_devices::web_sensors::browser_needs_permission_prompt();
-        let (backend, shared) =
-            super::platform_devices::web_sensors::WebMotionSensorBackend::new(event_proxy.clone(), needs_prompt);
+        let (backend, shared) = super::platform_devices::web_sensors::WebMotionSensorBackend::new(event_proxy.clone());
         input_queue
             .lock()
             .expect("input queue lock poisoned")
@@ -175,6 +174,7 @@ fn run_with_event_loop_and_canvas(
         Some(super::platform_devices::web_sensors::WebMotionSensors::new(
             input_queue.clone(),
             shared,
+            event_proxy.clone(),
             needs_prompt,
         ))
     } else {
