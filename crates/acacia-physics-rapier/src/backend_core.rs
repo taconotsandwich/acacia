@@ -453,8 +453,19 @@ macro_rules! define_rapier_core_impl {
                     .unwrap_or_default()
             }
 
+            /// Whether `collider` cannot have moved in the last step: it has no
+            /// body, or its body is fixed or asleep.
+            fn collider_is_at_rest(&self, collider: &Collider) -> bool {
+                collider
+                    .parent()
+                    .and_then(|body| self.rigid_body_set.get(body))
+                    .is_none_or(|body| body.is_fixed() || body.is_sleeping())
+            }
+
             /// Walk NarrowPhase contact/intersection pairs and diff against
             /// `active_collisions`/`active_triggers` to synthesize Enter/Stay/Exit.
+            /// A continuing pair whose colliders are both at rest stays in its
+            /// active set and sends no Stay.
             /// A collision's relative velocity is the second entity's body
             /// velocity minus the first's, both as the step began.
             pub fn collect_events<C, T>(
@@ -496,6 +507,9 @@ macro_rules! define_rapier_core_impl {
                     let key = pair_key(entity_a, entity_b);
                     self.event_collision_pairs_scratch.insert(key);
                     let kind = if self.active_collisions.contains(&key) {
+                        if self.collider_is_at_rest(collider_a) && self.collider_is_at_rest(collider_b) {
+                            continue;
+                        }
                         PhysicsEventPhase::Stay
                     } else {
                         PhysicsEventPhase::Enter
@@ -578,6 +592,14 @@ macro_rules! define_rapier_core_impl {
                     let key = pair_key(entity_a, entity_b);
                     self.event_trigger_pairs_scratch.insert(key);
                     let kind = if self.active_triggers.contains(&key) {
+                        let at_rest = |handle| {
+                            self.collider_set
+                                .get(handle)
+                                .is_none_or(|collider| self.collider_is_at_rest(collider))
+                        };
+                        if at_rest(h1) && at_rest(h2) {
+                            continue;
+                        }
                         PhysicsEventPhase::Stay
                     } else {
                         PhysicsEventPhase::Enter

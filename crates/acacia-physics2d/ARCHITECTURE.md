@@ -87,7 +87,7 @@ force routing, step, writeback and publish once at the given dt.
    `acacia_physics_core::engine::break_joint` before the event is sent.
    `ColliderShape2D` and `JointKind2D` are `#[non_exhaustive]`.
 5. `CollisionEvent2D` orders `entity_a` and `entity_b` by id, sends Stay
-   for each continuing pair, and carries a scalar tangent impulse and
+   while a body of the pair is awake, and carries a scalar tangent impulse and
    `relative_velocity`, `entity_b`'s body velocity minus `entity_a`'s as
    the step began. The engine event carries the velocity in `f32_2..3`;
    C# gives each receiver the other node's velocity relative to its own.

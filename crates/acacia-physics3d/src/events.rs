@@ -5,6 +5,8 @@ use smallvec::SmallVec;
 
 pub type ContactPoint3D = acacia_physics_core::ContactPoint<Vec3>;
 
+/// One event per touching pair and step, less the `Stay` of a pair whose
+/// bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CollisionEvent3D {
     pub entity_a: Entity,
@@ -53,6 +55,8 @@ impl CollisionEvent3D {
 
 impl Event for CollisionEvent3D {}
 
+/// One event per overlapping trigger pair and step, less the `Stay` of a
+/// pair whose bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TriggerEvent3D {
     pub entity_a: Entity,
