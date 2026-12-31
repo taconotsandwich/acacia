@@ -20,16 +20,26 @@ impl ScriptDispatchIndex {
         }
         self.activity_changes.commit(read);
         let store = world.get_resource::<ManagedScriptStore>();
+        // Scripts of one type sit together in dispatch order, so the component
+        // of a script type is looked up once per run of that type.
+        let mut resolved = None;
         let component_changes = self
             .entries
             .iter()
             .filter_map(|dispatch| {
                 let entry = &dispatch.script;
-                let enabled = acacia_scripting_core::managed_component::is_enabled(
-                    world,
-                    entry.key.entity,
-                    entry.key.script_type_id,
-                );
+                let component = match resolved {
+                    Some((script_type, component)) if script_type == entry.key.script_type_id => component,
+                    _ => {
+                        let component =
+                            acacia_scripting_core::managed_component::component_id(world, entry.key.script_type_id);
+                        resolved = Some((entry.key.script_type_id, component));
+                        component
+                    }
+                };
+                let enabled = component.is_some_and(|component| {
+                    acacia_scripting_core::managed_component::is_component_enabled(world, entry.key.entity, component)
+                });
                 let active = enabled && world.is_active_in_hierarchy(entry.key.entity);
                 let lifecycle_active = store
                     .as_ref()
