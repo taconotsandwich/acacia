@@ -15,7 +15,7 @@ pub fn physics_sync_2d(
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Sync);
-    let (bodies, changed_colliders, children, parents, rigidbodies) = queries;
+    let (bodies, changed_colliders, children, parents, unplaced_bodies) = queries;
     let scratch = &mut *scratch;
     // Build routing snapshot first so we can mutate worlds without holding the
     // query borrow across iteration. Per plan "Borrow constraint" note.
@@ -61,10 +61,11 @@ pub fn physics_sync_2d(
     // per hop rather than a linear scan over the queries.
     scratch.parent_map.clear();
     scratch.parent_map.extend(parents.iter().map(|(e, p)| (e, p.0)));
-    scratch.body_world_map.clear();
+    // The map holds the routed bodies; the walk also stops at a body the
+    // routing left out, so a collider under one stays without a body.
     scratch
         .body_world_map
-        .extend(rigidbodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
+        .extend(unplaced_bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
     for (entity, collider, immediate_parent, lt, gt) in &scratch.child_colliders {
         let owning_body = immediate_parent

@@ -135,3 +135,65 @@ fn force_routing_skips_a_disabled_rigidbody() {
         "a disabled rigidbody must get no force route, as in the scheduled step",
     );
 }
+
+/// The entities the scheduled sync hands the backend of world 0 as bodies,
+/// in a world of the given pieces.
+fn scheduled_sync_bodies(build: impl FnOnce(&mut World)) -> Vec<Entity> {
+    use acacia_ecs::system::function_system::{IntoSystem, System};
+
+    use crate::test_support::TestBackend;
+
+    let mut world = World::new();
+    world.register_component::<Rigidbody2D>("Rigidbody2D");
+    world.register_component::<Collider2D>("Collider2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<acacia_ecs::hierarchy::Children>("Children");
+    world.insert_resource(PhysicsWorlds2D::from_backend_factory(
+        std::sync::Arc::new(|_| Box::new(TestBackend::default())),
+        Vec2::ZERO,
+    ));
+    world.insert_resource(PhysicsSyncScratch2D::default());
+    build(&mut world);
+
+    let mut system = physics_sync_2d.into_system();
+    system.initialize(&mut world);
+    system.run(&mut world);
+
+    world
+        .resource::<PhysicsWorlds2D>()
+        .get(WorldId2D(0))
+        .expect("world 0 exists from the start")
+        .backend_as_any()
+        .downcast_ref::<TestBackend>()
+        .expect("the factory makes test backends")
+        .synced
+        .clone()
+}
+
+#[test]
+fn scheduled_sync_gives_a_collider_under_a_body_no_body_of_its_own() {
+    let mut pieces = Vec::new();
+    let synced = scheduled_sync_bodies(|world| {
+        let placed_body = world.spawn();
+        world.add_component(placed_body, Rigidbody2D::default());
+        world.add_component(placed_body, WorldTransform2D::identity());
+        let unplaced_body = world.spawn();
+        world.add_component(unplaced_body, Rigidbody2D::default());
+        let lone_collider = world.spawn();
+        world.add_component(lone_collider, Collider2D::default());
+        for body in [placed_body, unplaced_body] {
+            let collider = world.spawn();
+            world.add_component(collider, Collider2D::default());
+            world.set_parent(collider, body);
+        }
+        pieces.extend([placed_body, lone_collider]);
+    });
+
+    assert_eq!(
+        synced, pieces,
+        "the placed body and the collider under no body are synced as bodies; a collider under a body, placed or \
+         not, is not"
+    );
+}
