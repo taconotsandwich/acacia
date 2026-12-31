@@ -128,7 +128,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
   `acacia-material/profiler-gpu`.
 - `tweening`: the tween preview bindings.
 - `project-tests`: `editor_capture`, with `world-view`.
-- `benchmarks`: `benches/play_tick.rs` and `examples/startup_latency.rs`.
+- `benchmarks`: `benches/{play_tick,world_view_move}.rs` and `examples/startup_latency.rs`.
 
 ## Testing
 
