@@ -86,9 +86,16 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
     memory.set_limit(None, 2 * bytes).unwrap();
     let mut second = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 2 * bytes);
+    let channels = first.channels();
+    let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+    let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
     let operations = measure_memory_operations(|| {
         for sample in 0..128 {
-            assert_eq!(first.sample(sample, 1.0), second.sample(sample, 1.0));
+            assert_eq!(
+                first.sample(sample, 1.0, &mut expected[..channels]),
+                second.sample(sample, 1.0, &mut actual[..channels])
+            );
+            assert_eq!(expected, actual);
         }
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

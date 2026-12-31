@@ -80,7 +80,7 @@ fn oscillator(waveform: AudioWaveform) -> AudioSourceGraphDefinition {
 
 fn round_trip(source: &AudioSourceGraph, original: &mut GraphRenderer) {
     for sample in 0..271 {
-        original.sample(sample, 0.791);
+        original.sample(sample, 0.791, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     let size = original.snapshot_size().unwrap();
     let mut bytes = vec![0; size];
@@ -103,14 +103,12 @@ fn round_trip(source: &AudioSourceGraph, original: &mut GraphRenderer) {
             restored.begin_tail();
         }
         let speed = if sample < 919 { 1.319 } else { 0.713 };
-        let expected = original.sample(sample, speed);
-        let actual = restored.sample(sample, speed);
-        assert_eq!(
-            actual.0.map(f32::to_bits),
-            expected.0.map(f32::to_bits),
-            "sample {sample}"
-        );
-        assert_eq!((actual.1, actual.2), (expected.1, expected.2));
+        let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let expected_end = original.sample(sample, speed, &mut expected);
+        let actual_end = restored.sample(sample, speed, &mut actual);
+        assert_eq!(actual.map(f32::to_bits), expected.map(f32::to_bits), "sample {sample}");
+        assert_eq!(actual_end, expected_end);
     }
     let mut trailing = bytes.clone();
     trailing.push(0);
@@ -288,7 +286,7 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
         )
         .unwrap();
         for sample in 0..193 {
-            draining.sample(sample, 1.0);
+            draining.sample(sample, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
         draining.begin_tail();
         round_trip(&source, &mut draining);
@@ -303,7 +301,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     let mut control = renderer.control.take().unwrap();
     control.send("frequency", Some(GraphValue::Float(973.713)), 0).unwrap();
     for sample in 0..211 {
-        renderer.sample(sample, 0.791);
+        renderer.sample(sample, 0.791, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
@@ -332,7 +330,7 @@ fn command_capture_graph_history_preserves_pending_controls_without_releasing_cr
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    renderer.sample(0, 1.0);
+    renderer.sample(0, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     renderer
         .control
         .as_mut()
@@ -407,7 +405,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
         .unwrap();
     renderer.control.take();
     for sample in 0..213 {
-        renderer.sample(sample, 0.713);
+        renderer.sample(sample, 0.713, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio

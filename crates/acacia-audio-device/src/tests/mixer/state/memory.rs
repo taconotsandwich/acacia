@@ -228,7 +228,8 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let operations = measure_memory_operations(|| {
         for sample in 0..64 {
-            let (output, _, _) = renderer.sample(sample, 1.0);
+            let mut output = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (_, _) = renderer.sample(sample, 1.0, &mut output);
             assert!(output[0].is_finite());
         }
     });

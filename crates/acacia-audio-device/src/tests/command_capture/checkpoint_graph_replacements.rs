@@ -151,7 +151,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 .replace(GraphReplacement::new(new, 5, AudioFade::linear(7.0 / 48000.0)).unwrap())
                 .unwrap();
             for at in 0..before {
-                graph.sample(at, 0.731);
+                graph.sample(at, 0.731, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
             }
             let command = AudioCommand::PlaySourceGraph {
                 voice_id: AudioVoiceId(71),

@@ -216,7 +216,9 @@ fn failed_program_preparation_releases_headroom_and_keeps_existing_programs() {
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     let other = AudioMemory::default();
     let mut renderer = graph.instantiate(&other, |_, _, _, _| unreachable!()).unwrap();
-    assert!(renderer.sample(1, 1.0).0.iter().all(|sample| sample.is_finite()));
+    let mut output = vec![f32::NAN; renderer.channels()];
+    renderer.sample(1, 1.0, &mut output);
+    assert!(output.iter().all(|sample| sample.is_finite()));
     drop(renderer);
     drop(graph);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

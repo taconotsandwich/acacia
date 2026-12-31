@@ -257,17 +257,18 @@ fn node_state(
         },
         Kind::Clip {
             clip,
+            channels,
             looping,
             autoplay,
-            ..
-        } => NodeState::Clip(
-            prepare_clip(id, &clips[clip], *looping, *autoplay).map_err(|error| match error {
+        } => NodeState::Clip {
+            clip: prepare_clip(id, &clips[clip], *looping, *autoplay).map_err(|error| match error {
                 acacia_audio_core::AudioError::NoVoiceSlot
                 | acacia_audio_core::AudioError::CommandQueueFull
                 | acacia_audio_core::AudioError::MemoryBudget { .. } => error,
                 _ => fail(error.to_string()),
             })?,
-        ),
+            channels: usize::from(*channels),
+        },
         Kind::Granular {
             clip,
             options,

@@ -37,7 +37,7 @@ impl GraphAssets {
                 ) {
                     return None;
                 }
-                let NodeState::Clip(clip) = &node.state else {
+                let NodeState::Clip { clip, .. } = &node.state else {
                     return None;
                 };
                 let GraphClipSource::Buffer(samples) = clip.source() else {
@@ -138,7 +138,7 @@ impl GraphRenderer {
             .iter()
             .zip(&self.nodes)
             .filter_map(move |(definition, node)| {
-                if let NodeState::Clip(clip) = &node.state {
+                if let NodeState::Clip { clip, .. } = &node.state {
                     Some((definition.id, clip.as_ref()))
                 } else {
                     None
@@ -155,7 +155,7 @@ impl GraphRenderer {
             .iter()
             .zip(&mut self.nodes)
             .filter_map(move |(definition, node)| {
-                if let NodeState::Clip(clip) = &mut node.state {
+                if let NodeState::Clip { clip, .. } = &mut node.state {
                     Some((definition.id, clip.as_mut()))
                 } else {
                     None

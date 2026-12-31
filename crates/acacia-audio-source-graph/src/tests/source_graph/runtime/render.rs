@@ -84,7 +84,13 @@ fn granular() -> AudioSourceGraphDefinition {
 }
 
 fn render(renderer: &mut GraphRenderer, frames: std::ops::Range<u64>, channel: usize) -> Vec<f32> {
-    frames.map(|frame| renderer.sample(frame, 1.0).0[channel]).collect()
+    let mut output = vec![0.0; renderer.channels()];
+    frames
+        .map(|frame| {
+            renderer.sample(frame, 1.0, &mut output);
+            output[channel]
+        })
+        .collect()
 }
 
 fn scaled(gain: f32) -> Vec<f32> {
@@ -215,14 +221,21 @@ fn echoed() -> AudioSourceGraphDefinition {
 #[test]
 fn a_stereo_mix_sums_each_channel_of_this_sample_and_leaves_the_rest_silent() {
     let mut source = instantiate(&granular(), RATE);
-    let dry: Vec<_> = (0..512).map(|frame| source.sample(frame, 1.0).0).collect();
+    let dry: Vec<_> = (0..512)
+        .map(|frame| {
+            let mut output = [0.0; 2];
+            source.sample(frame, 1.0, &mut output);
+            output
+        })
+        .collect();
     assert!(dry.iter().any(|frame| frame[0] != 0.0 || frame[1] != 0.0));
     let mut renderer = instantiate(&echoed(), RATE);
     for (index, now) in dry.iter().enumerate() {
         let late = index
             .checked_sub(3)
             .map_or([0.0; 2], |index| [dry[index][0], dry[index][1]]);
-        let (frame, ended, underruns) = renderer.sample(index as u64, 1.0);
+        let mut frame = [f32::NAN; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let (ended, underruns) = renderer.sample(index as u64, 1.0, &mut frame);
         for channel in 0..2 {
             let expected = 0.0 + now[channel] * 0.5 + late[channel] * 0.5;
             assert_eq!(

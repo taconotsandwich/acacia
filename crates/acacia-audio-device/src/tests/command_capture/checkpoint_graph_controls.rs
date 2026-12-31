@@ -51,7 +51,7 @@ fn command_capture_graph_history_skips_recorded_controls_already_applied_before_
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     control.send("gain", Some(GraphValue::Float(0.3)), 1).unwrap();
     for at in 0..17 {
-        renderer.sample(at, 1.0);
+        renderer.sample(at, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     control.send("gain", Some(GraphValue::Float(0.7)), 23).unwrap();
     run.audio
@@ -214,7 +214,7 @@ fn command_capture_replays_graph_commands_with_preexisting_pending_controls() {
         control.send("gain", Some(GraphValue::Float(0.8)), 23).unwrap();
         if processed {
             for at in 0..11 {
-                renderer.sample(at, 1.0);
+                renderer.sample(at, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
             }
         }
         let capture = run.audio.capture_commands(Default::default()).unwrap();

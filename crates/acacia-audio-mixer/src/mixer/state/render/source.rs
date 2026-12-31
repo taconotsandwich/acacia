@@ -102,15 +102,17 @@ pub(super) fn render_source(
             effective_src_rate = f64::from(shape.sample_rate);
             let mut finished = false;
             let mut underruns = 0u64;
+            let mut sample = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let sample = &mut sample[..graph.channels()];
             for frame in 0..source_frames {
                 let playback_rate = rates.map_or(playback_rate, |rates| {
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
-                let (sample, ended, missing) =
-                    graph.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate);
+                let (ended, missing) =
+                    graph.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate, sample);
                 underruns = underruns.saturating_add(missing);
                 mix_generated_frame(
-                    &sample[..graph.channels()],
+                    sample,
                     shape.channels,
                     voice
                         .ambisonic

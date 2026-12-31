@@ -122,7 +122,7 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     let mut output = [0.0; 8];
     let operations = measure_memory_operations(|| {
         for (frame, sample) in output.iter_mut().enumerate() {
-            *sample = renderer.sample(frame as u64, 1.0).0[0];
+            renderer.sample(frame as u64, 1.0, std::slice::from_mut(sample));
         }
     });
     assert_eq!(output, [0.75; 8]);

@@ -23,11 +23,15 @@ fn striking_and_rendering_allocate_nothing() {
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
-            renderer.sample(frame, if frame < 2_400 { 1.0 } else { 1.5 });
+            renderer.sample(
+                frame,
+                if frame < 2_400 { 1.0 } else { 1.5 },
+                &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS],
+            );
         }
         renderer.begin_tail();
         for frame in 4_800..9_600 {
-            renderer.sample(frame, 1.0);
+            renderer.sample(frame, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -118,7 +122,7 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     let mut original =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default()).unwrap();
     for frame in 0..3_711 {
-        original.sample(frame, 0.791);
+        original.sample(frame, 0.791, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     let size = original.snapshot_size().unwrap();
     let mut bytes = vec![0; size];
@@ -138,14 +142,12 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
             restored.begin_tail();
         }
         let rate = if frame < 7_000 { 1.319 } else { 0.713 };
-        let expected = original.sample(frame, rate);
-        let actual = restored.sample(frame, rate);
-        assert_eq!(
-            actual.0.map(f32::to_bits),
-            expected.0.map(f32::to_bits),
-            "frame {frame}"
-        );
-        assert_eq!((actual.1, actual.2), (expected.1, expected.2));
+        let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let expected_end = original.sample(frame, rate, &mut expected);
+        let actual_end = restored.sample(frame, rate, &mut actual);
+        assert_eq!(actual.map(f32::to_bits), expected.map(f32::to_bits), "frame {frame}");
+        assert_eq!(actual_end, expected_end);
     }
     let mut trailing = bytes.clone();
     trailing.push(0);

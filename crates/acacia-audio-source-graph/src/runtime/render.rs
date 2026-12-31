@@ -18,13 +18,13 @@ impl GraphRenderer {
     pub fn options(&self) -> crate::SourceGraphOptions {
         self.program.options
     }
-    pub fn sample(
-        &mut self,
-        dsp_sample: u64,
-        playback_rate: f32,
-    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+    /// Writes the next frame into `output`, one sample per channel of the
+    /// graph, and returns whether the graph ended and the frames its clips
+    /// lacked. Channels past the graph's own are silent.
+    pub fn sample(&mut self, dsp_sample: u64, playback_rate: f32, output: &mut [f32]) -> (bool, u64) {
         if self.tail_remaining == Some(0) {
-            return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0);
+            output.fill(0.0);
+            return (true, 0);
         }
         self.pending.apply(dsp_sample, &mut self.input_values);
         let draining = self.tail_remaining.is_some();
@@ -67,11 +67,8 @@ impl GraphRenderer {
         } else if self.completion.is_some_and(|slot| self.values[slot].boolean()) {
             self.begin_tail();
         }
-        (
-            self.values[self.output].audio(),
-            self.tail_remaining == Some(0),
-            underruns,
-        )
+        self.values[self.output].audio_into(output);
+        (self.tail_remaining == Some(0), underruns)
     }
 
     pub fn begin_tail(&mut self) {
@@ -80,7 +77,7 @@ impl GraphRenderer {
         }
         for node in &mut self.nodes {
             match &mut node.state {
-                NodeState::Clip(clip) => clip.stop(),
+                NodeState::Clip { clip, .. } => clip.stop(),
                 NodeState::Granular { source, .. } => source.key_off(),
                 _ => {}
             }
@@ -178,18 +175,17 @@ fn execute(
             completion = Completion::Float(value);
             frame(&mut values[output])[0] = if draining { 0.0 } else { value };
         }
-        NodeState::Clip(clip) => {
+        NodeState::Clip { clip, channels } => {
             if !draining && trigger(inputs, values, 0) {
                 clip.restart();
             }
             if trigger(inputs, values, 1) {
                 clip.stop();
             }
-            let (value, ended, missing) =
-                clip.sample(dsp_sample, float(inputs, values, 2, 1.0).max(0.0) * playback_rate);
+            let rate = float(inputs, values, 2, 1.0).max(0.0) * playback_rate;
+            let (ended, missing) = clip.sample(dsp_sample, rate, &mut frame(&mut values[output])[..*channels]);
             underruns = missing;
             completion = Completion::Trigger(ended);
-            *frame(&mut values[output]) = value;
         }
         NodeState::Granular { source, playing } => {
             if !draining && trigger(inputs, values, 0) {

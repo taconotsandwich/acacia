@@ -237,12 +237,12 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         if tick == 31 {
             control.send("gain", Some(GraphValue::Float(0.25)), 19).unwrap();
         }
-        let mut sample = 0.0;
+        let mut sample = [0.0];
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            sample = graph.sample(tick, 1.0).0[0]
+            graph.sample(tick, 1.0, &mut sample);
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-        expected.push(sample);
+        expected.push(sample[0]);
     }
     control.send("gain", Some(GraphValue::Float(0.0)), 64).unwrap();
     control.send("gain", Some(GraphValue::Float(1.0)), 65).unwrap();
@@ -280,7 +280,13 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     replay_memory.set_limit(None, u64::MAX).unwrap();
     let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();
     let prepared = Arc::clone(&replayed.program);
-    let actual: Vec<_> = (0..64).map(|tick| replayed.sample(tick, 1.0).0[0]).collect();
+    let mut sample = [0.0];
+    let actual: Vec<_> = (0..64)
+        .map(|tick| {
+            replayed.sample(tick, 1.0, &mut sample);
+            sample[0]
+        })
+        .collect();
     assert_eq!(actual, expected);
     assert_eq!(&actual[..17], &[0.5; 17]);
     assert_eq!(&actual[17..31], &[0.25; 14]);
@@ -308,7 +314,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     drop(control);
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for tick in 64..70 {
-            graph.sample(tick, 1.0);
+            graph.sample(tick, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));

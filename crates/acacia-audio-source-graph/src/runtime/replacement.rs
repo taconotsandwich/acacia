@@ -169,21 +169,20 @@ impl GraphVoice {
             replacement.renderer.begin_tail();
         }
     }
-    pub fn sample(
-        &mut self,
-        sample: u64,
-        playback_rate: f32,
-    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+    /// Writes the next frame into `output`, one sample per channel of the
+    /// voice, and returns whether the voice ended and the frames its clips
+    /// lacked. Channels past the voice's own are silent.
+    pub fn sample(&mut self, sample: u64, playback_rate: f32, output: &mut [f32]) -> (bool, u64) {
         let Some(replacement) = &mut self.replacement else {
-            return self.current.sample(sample, playback_rate);
+            return self.current.sample(sample, playback_rate, output);
         };
         if replacement.complete {
-            return self.current.sample(sample, playback_rate);
+            return self.current.sample(sample, playback_rate, output);
         }
         if !replacement.started {
             if sample < replacement.at {
-                let (audio, _, missing) = self.current.sample(sample, playback_rate);
-                return (audio, false, missing);
+                let (_, missing) = self.current.sample(sample, playback_rate, output);
+                return (false, missing);
             }
             std::mem::swap(&mut self.current, &mut replacement.renderer);
             replacement.started = true;
@@ -196,12 +195,15 @@ impl GraphVoice {
         if !replacement.fade.active {
             replacement.renderer.begin_tail();
         }
-        let (old, old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate);
-        let (new, new_ended, new_missing) = self.current.sample(sample, playback_rate);
+        let mut old = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let old = &mut old[..output.len().min(acacia_audio_core::MAX_AUDIO_CHANNELS)];
+        let (old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate, old);
+        let (new_ended, new_missing) = self.current.sample(sample, playback_rate, output);
         replacement.complete = !replacement.fade.active && old_ended;
-        let audio = std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);
+        for (value, old) in output.iter_mut().zip(old.iter()) {
+            *value = *old * (1.0 - weight) + *value * weight;
+        }
         (
-            audio,
             replacement.complete && new_ended,
             old_missing.saturating_add(new_missing),
         )

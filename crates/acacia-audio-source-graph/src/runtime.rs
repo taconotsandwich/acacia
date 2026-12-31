@@ -64,12 +64,16 @@ impl Sample {
     fn boolean(&self) -> bool {
         matches!(self, Self::Boolean(true) | Self::Trigger(true))
     }
-    fn audio(&self) -> [f32; acacia_audio_core::MAX_AUDIO_CHANNELS] {
-        if let Self::Audio(value) = self {
-            *value
-        } else {
-            [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]
-        }
+    /// Copies the first channels of an audio frame into `output`; a scalar,
+    /// and every channel past the frame, is silence.
+    fn audio_into(&self, output: &mut [f32]) {
+        let Self::Audio(frame) = self else {
+            output.fill(0.0);
+            return;
+        };
+        let channels = output.len().min(frame.len());
+        output[..channels].copy_from_slice(&frame[..channels]);
+        output[channels..].fill(0.0);
     }
 }
 
@@ -97,7 +101,10 @@ enum NodeState {
         source: acacia_audio_voice::voice::oscillator::Oscillator,
         options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
     },
-    Clip(Box<dyn clip::GraphClip>),
+    Clip {
+        clip: Box<dyn clip::GraphClip>,
+        channels: usize,
+    },
     Granular {
         source: Box<acacia_audio_voice::voice::granular::Granulator>,
         playing: bool,

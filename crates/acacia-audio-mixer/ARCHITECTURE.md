@@ -74,7 +74,8 @@ command position, then per chunk dispatches commands and scheduled
 voices, picks physical voices, renders sources (clips, streams, graphs,
 MIDI, oscillators, granular) through spatialization into buses, runs
 effect chains, sends, HDR, sidechains and compensation down the graph,
-and writes the output. Retired objects go to the reclaim queue and are
+and writes the output. A graph voice and a graph's `MixerGraphClip`
+write each frame into a slice the caller passes. Retired objects go to the reclaim queue and are
 dropped off the audio thread.
 
 ## Invariants and decisions
