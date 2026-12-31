@@ -31,7 +31,8 @@ Package: none. Zone: dev.
 - `Browser`: one browser and one attached page at 800 by 600. `navigate`
   returns after the document's load event; `wait_for` polls an expression
   until it is truthy; `click` sends real mouse input, which gives the page
-  a user activation.
+  a user activation; `send_cdp` runs a raw DevTools protocol command on the
+  page session (for example virtual sensor overrides and input events).
 - `Launch`: extra flags, an init script run before each document's own,
   whether to accept invalid certificates, and the folder for failure
   evidence.

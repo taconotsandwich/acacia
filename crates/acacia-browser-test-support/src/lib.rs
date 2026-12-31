@@ -174,6 +174,13 @@ impl Browser {
         }
     }
 
+    /// Sends a raw Chrome DevTools Protocol command on the attached page
+    /// session (such as `Emulation.setSensorOverrideEnabled` or
+    /// `Input.dispatchMouseEvent`) and returns its JSON result.
+    pub fn send_cdp(&mut self, method: &str, params: Value) -> Value {
+        self.run(method, params)
+    }
+
     pub fn screenshot(&mut self, path: &Path) {
         let png = self.capture(REQUEST_TIMEOUT).expect("browser screenshot");
         fs::write(path, png).unwrap_or_else(|error| panic!("writing {}: {error}", path.display()));
