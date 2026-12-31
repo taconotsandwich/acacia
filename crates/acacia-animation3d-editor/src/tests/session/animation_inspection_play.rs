@@ -468,7 +468,6 @@ fn a_reading_of_a_game_gathers_2d_skeletal_animators_and_navigates_2d_graph_node
         EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
         GraphSourceDocument, GraphValue, OpaqueTable, PortId, PropertyMap, descriptor,
     };
-    use acacia_value::Value;
 
     let InspectedPlay {
         mut project,
@@ -641,7 +640,7 @@ fn a_reading_of_a_game_gathers_2d_skeletal_animators_and_navigates_2d_graph_node
         parameters: vec![ParameterInspection2D {
             name: "move_x".into(),
             kind: AnimationParameterKind::Float,
-            value: Value::from_f32(1.0),
+            value: 1.0_f32.into(),
         }],
     };
 
