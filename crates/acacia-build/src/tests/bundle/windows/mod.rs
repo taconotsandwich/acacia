@@ -72,6 +72,32 @@ fn windows_bundle_stages_cpp_runtime_dependency_closure() {
 }
 
 #[test]
+fn runtime_dlls_are_found_where_cross_and_native_toolchains_keep_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let gcc = root.join("bin/gcc.exe");
+    let archive = root.join("target/lib/libmingw32.a");
+    for dll in [
+        "target/lib/in_lib.dll",
+        "target/bin/in_target_bin.dll",
+        "bin/beside_gcc.dll",
+    ] {
+        std::fs::create_dir_all(root.join(dll).parent().unwrap()).unwrap();
+        std::fs::write(root.join(dll), dll).unwrap();
+    }
+
+    for (name, place) in [
+        ("in_lib.dll", "target/lib/in_lib.dll"),
+        ("in_target_bin.dll", "target/bin/in_target_bin.dll"),
+        ("beside_gcc.dll", "bin/beside_gcc.dll"),
+    ] {
+        let found = installed_runtime_dll(&gcc, &archive, name).unwrap();
+        assert_eq!(std::fs::read_to_string(found).unwrap(), place);
+    }
+    assert_eq!(installed_runtime_dll(&gcc, &archive, "absent.dll"), None);
+}
+
+#[test]
 fn windows_imports_include_pe32_pe64_and_delay_loads() {
     let temp = tempfile::tempdir().unwrap();
     let binary = temp.path().join("game.dll");

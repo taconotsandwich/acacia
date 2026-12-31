@@ -137,18 +137,13 @@ fn runtime_dll_path(
     if direct.is_absolute() && direct.is_file() {
         return Ok(direct);
     }
-    // MinGW distributions place pthread's DLL in bin while its import library
-    // and the GCC runtime DLLs live in lib. Ask the same compiler that links the
-    // game for its target library root instead of using a host installation path.
+    // Ask the same compiler that links the game for its target library root
+    // instead of using a host installation path.
     let archive =
         PathBuf::from(tool_output(gcc, &["-print-file-name=libmingw32.a".as_ref()], deadline, canceled)?.trim())
             .canonicalize()?;
-    if let Some(lib) = archive.parent() {
-        for path in [lib.join(name), lib.join("../bin").join(name)] {
-            if path.is_file() {
-                return Ok(path);
-            }
-        }
+    if let Some(path) = installed_runtime_dll(gcc, &archive, name) {
+        return Ok(path);
     }
     Err(io::Error::new(
         io::ErrorKind::NotFound,
@@ -158,6 +153,16 @@ fn runtime_dll_path(
         ),
     )
     .into())
+}
+
+/// Cross toolchains place pthread's DLL in the `bin` beside the target's `lib`,
+/// while its import library and the GCC runtime DLLs live in `lib`. A toolchain
+/// for Windows itself places every runtime DLL beside its compiler.
+fn installed_runtime_dll(gcc: &Path, target_archive: &Path, name: &str) -> Option<PathBuf> {
+    let lib = target_archive.parent()?;
+    [lib.join(name), lib.join("../bin").join(name), gcc.with_file_name(name)]
+        .into_iter()
+        .find(|path| path.is_file())
 }
 
 #[cfg(test)]
