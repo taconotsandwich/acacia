@@ -134,6 +134,12 @@ impl AssetServer {
             Ok(())
         }
 
+        fn can_start_dep<T: Asset>(server: &AssetServer, id: AssetId) -> bool {
+            server
+                .load_source::<T>(id)
+                .is_ok_and(|source| server.ensure_catalog_type_matches::<T>(source.entry).is_ok())
+        }
+
         #[cfg(feature = "authoring")]
         fn retry_dep<T: Asset>(server: &AssetServer, id: AssetId) {
             server.retry_inner::<T>(id, false);
@@ -143,6 +149,7 @@ impl AssetServer {
             type_name.to_string(),
             DependencyStarter {
                 rust_type_id: type_id,
+                can_start: can_start_dep::<L::Asset>,
                 start: start_dep::<L::Asset>,
                 #[cfg(feature = "authoring")]
                 retry: retry_dep::<L::Asset>,

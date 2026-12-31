@@ -64,9 +64,20 @@ impl AssetLoadRecord {
 #[derive(Clone, Copy)]
 struct DependencyStarter {
     rust_type_id: TypeId,
+    /// Whether `start` would find what a load of the asset reads and decodes
+    /// with, so that it fails only later, when the asset is read or decoded.
+    can_start: fn(&AssetServer, AssetId) -> bool,
     start: fn(&AssetServer, AssetId) -> Result<(), AssetError>,
     #[cfg(feature = "authoring")]
     retry: fn(&AssetServer, AssetId),
+}
+
+/// What a provider-backed load of one asset reads and decodes with.
+struct LoadSource<'a> {
+    entry: &'a crate::catalog::CatalogEntry,
+    group: &'a crate::catalog::GroupDescriptor,
+    loader: &'a Arc<dyn ErasedLoader>,
+    provider: Arc<dyn AssetProvider>,
 }
 
 /// What a world does with a stand-in loader for one catalog type.

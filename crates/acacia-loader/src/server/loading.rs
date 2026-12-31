@@ -9,7 +9,7 @@ use crate::loader::LoadContext;
 use crate::provider::AssetProvider;
 
 use super::{
-    AssetEvent, AssetServer, DependencyStarter, PendingCompletion, PendingLoad, catalog_entry_extension,
+    AssetEvent, AssetServer, DependencyStarter, LoadSource, PendingCompletion, PendingLoad, catalog_entry_extension,
     normalize_asset_ids, pending_dependency_cycle_ids,
 };
 
@@ -19,52 +19,20 @@ impl AssetServer {
         handle.set_loading();
         self.discovered_dependencies.remove(&id);
 
-        let entry = match self.catalogs.resolve_id(id) {
-            Some(e) => e.clone(),
-            None => {
-                let err = Arc::new(AssetError::NotFound(format!("no catalog entry for {id}")));
+        let source = match self.load_source::<T>(id) {
+            Ok(source) => source,
+            Err(err) => {
+                let err = Arc::new(err);
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;
             }
         };
-
-        let group_desc = match self.catalogs.group_descriptor(entry.content_group) {
-            Some(g) => g.clone(),
-            None => {
-                let err = Arc::new(AssetError::NotFound(format!(
-                    "no group descriptor for {:?}",
-                    entry.content_group
-                )));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
-
-        let loader = match self.loader_registration_for_asset::<T>(Some(&entry)) {
-            Some(registration) => Arc::clone(&registration.loader),
-            None => {
-                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
-
-        let provider = self.find_provider(&group_desc, &entry);
-        let provider = match provider {
-            Some(p) => p,
-            None => {
-                let err = Arc::new(AssetError::NotFound(format!(
-                    "no provider holds asset {id} in group {}",
-                    group_desc.file
-                )));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
+        let entry = source.entry.clone();
+        let group_desc = source.group.clone();
+        let loader = Arc::clone(source.loader);
+        let provider = source.provider;
+        self.start_catalog_dependencies(&entry.dependencies);
 
         let handle_clone = handle.clone();
         let tx = self.event_tx.clone();
@@ -390,10 +358,63 @@ impl AssetServer {
         }
     }
 
+    /// What a provider-backed load of `id` as a `T` reads and decodes with.
+    pub(super) fn load_source<T: Asset>(&self, id: AssetId) -> Result<LoadSource<'_>, AssetError> {
+        let entry = self
+            .catalogs
+            .resolve_id(id)
+            .ok_or_else(|| AssetError::NotFound(format!("no catalog entry for {id}")))?;
+        let group = self
+            .catalogs
+            .group_descriptor(entry.content_group)
+            .ok_or_else(|| AssetError::NotFound(format!("no group descriptor for {:?}", entry.content_group)))?;
+        let registration = self
+            .loader_registration_for_asset::<T>(Some(entry))
+            .ok_or_else(|| AssetError::NoLoader(core::any::type_name::<T>().to_string()))?;
+        let provider = self
+            .find_provider(group, entry)
+            .ok_or_else(|| AssetError::NotFound(format!("no provider holds asset {id} in group {}", group.file)))?;
+        Ok(LoadSource {
+            entry,
+            group,
+            loader: &registration.loader,
+            provider,
+        })
+    }
+
+    /// Start the dependencies the catalog names for an asset, so that they are
+    /// read while the asset is. They go in the order the asset's decode takes
+    /// them in, up to the first that cannot start: the decode stops there too
+    /// and fails the asset with what that dependency reports.
+    fn start_catalog_dependencies(&self, dependencies: &[AssetId]) {
+        let mut dependencies = dependencies.to_vec();
+        normalize_asset_ids(&mut dependencies);
+        for id in dependencies {
+            match self.dependency_to_start(id) {
+                Ok(Some(starter)) if (starter.can_start)(self, id) => {
+                    if (starter.start)(self, id).is_err() {
+                        return;
+                    }
+                }
+                Ok(Some(_)) | Err(_) => return,
+                Ok(None) => {}
+            }
+        }
+    }
+
     /// Start loading a dependency by its `AssetId`, using the dependency's
     /// catalog type metadata to find the appropriate registered loader.
     /// If the asset is already tracked with the same type, this is a no-op.
     pub(super) fn load_dependency(&self, id: AssetId) -> Result<(), AssetError> {
+        match self.dependency_to_start(id)? {
+            Some(starter) => (starter.start)(self, id),
+            None => Ok(()),
+        }
+    }
+
+    /// The starter of a dependency no handle tracks yet, or `None` for one
+    /// that is tracked with the type its catalog entry names.
+    fn dependency_to_start(&self, id: AssetId) -> Result<Option<DependencyStarter>, AssetError> {
         let entry = self
             .catalogs
             .resolve_id(id)
@@ -401,25 +422,24 @@ impl AssetServer {
 
         let starter = self.dependency_starter_for(entry)?;
 
-        if let Some(existing) = self.handles.get(&id) {
-            if existing.asset_type_id() == starter.rust_type_id {
-                if existing.state() == acacia_core::AssetState::Missing {
-                    return Err(AssetError::NotFound(format!("dependency {id} is missing")));
-                }
-                return Ok(());
+        let Some(existing) = self.handles.get(&id) else {
+            return Ok(Some(starter));
+        };
+        if existing.asset_type_id() == starter.rust_type_id {
+            if existing.state() == acacia_core::AssetState::Missing {
+                return Err(AssetError::NotFound(format!("dependency {id} is missing")));
             }
-            return Err(AssetError::TypeMismatch {
-                id,
-                requested: entry.type_name.clone(),
-                actual: self
-                    .load_records
-                    .get(&id)
-                    .map(|record| record.display_type_name())
-                    .unwrap_or_else(|| existing.asset_type_name().to_string()),
-            });
+            return Ok(None);
         }
-
-        (starter.start)(self, id)
+        Err(AssetError::TypeMismatch {
+            id,
+            requested: entry.type_name.clone(),
+            actual: self
+                .load_records
+                .get(&id)
+                .map(|record| record.display_type_name())
+                .unwrap_or_else(|| existing.asset_type_name().to_string()),
+        })
     }
 
     pub(super) fn dependency_starter_for(
