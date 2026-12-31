@@ -28,11 +28,16 @@
 fn alpha_coverage(surface: PbrSurface, in: VertexOutput) -> u32 {
     let alpha = surface.base_color.a;
     let cutoff = material_alpha_cutoff(in);
+#ifdef ALPHA_TO_COVERAGE
+    // Taken before the cutoff, which varies with the instance, can return:
+    // derivatives need uniform control flow.
+    let alpha_width = fwidth(alpha);
+#endif
     if (cutoff <= 0.0) {
         return 0xffffffffu;
     }
 #ifdef ALPHA_TO_COVERAGE
-    let a = saturate((alpha - cutoff) / max(fwidth(alpha), 1e-4) + 0.5);
+    let a = saturate((alpha - cutoff) / max(alpha_width, 1e-4) + 0.5);
     var mask = 0u;
     for (var i = 0u; i < 16u; i++) {
         if (a > ldexp(f32(reverseBits(i)), -32)) {

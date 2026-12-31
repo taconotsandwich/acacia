@@ -84,6 +84,10 @@ struct PbrMaterialUniforms {
 @group(3) @binding(13) var mr_sampler: sampler;
 @group(3) @binding(14) var emissive_sampler: sampler;
 
+// The material's values with the instance's overrides. The result varies with
+// the instance, so nothing that branches around an implicit-derivative sample
+// may read it: the texture and lobe flags and the shading model, which no
+// override changes, are read from `material`.
 fn resolve_pbr_material(override_slot: u32) -> PbrMaterialUniforms {
     if (override_slot == 0u) {
         return material;
@@ -129,7 +133,7 @@ fn resolve_pbr_material(override_slot: u32) -> PbrMaterialUniforms {
         bitcast<f32>(v10.y),
         bitcast<f32>(v10.z),
         0.0,
-        v11.x,
+        material.shading_model,
         bitcast<f32>(v11.y),
         bitcast<f32>(v11.z),
         bitcast<f32>(v11.w),
@@ -236,7 +240,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // one when it is missing. Where the mask is set, the view refracts
     // through the cornea onto the iris, which holds the color and its own
     // normal there.
-    let eye = mat.shading_model == SHADING_MODEL_EYE;
+    let eye = material.shading_model == SHADING_MODEL_EYE;
     var iris_mask = 0.0;
     var color_uv = uv;
     if (eye) {
@@ -326,7 +330,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // cornea reflects as it refracts.
     var specular_f0 = vec3<f32>(f0_from_ior(select(mat.ior, mat.cornea_ior, eye)));
     var specular_f90 = 1.0;
-    if ((mat.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
+    if ((material.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
         var f0_tint = mat.specular_color;
         var strength = mat.specular_factor;
         if (has_texture(PBR_TEXTURE_SPECULAR)) {
@@ -343,7 +347,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // thickness in G.
     var transmission = 0.0;
     var thickness = 0.0;
-    if ((mat.texture_flags.y & MATERIAL_TRANSMISSION) != 0u) {
+    if ((material.texture_flags.y & MATERIAL_TRANSMISSION) != 0u) {
         transmission = mat.transmission_factor;
         if (has_texture(PBR_TEXTURE_TRANSMISSION)) {
             transmission = transmission * textureSample(transmission_texture, mr_sampler, uv).r;
@@ -355,7 +359,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     }
 
     var subsurface_mask = 0.0;
-    if mat.texture_flags.z != 0u {
+    if material.texture_flags.z != 0u {
         subsurface_mask = mat.subsurface_mask;
         thickness = mat.subsurface_thickness;
         if has_texture(PBR_TEXTURE_TRANSMISSION) {
@@ -376,7 +380,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // degenerate frame falls back to isotropic (anisotropy 0). A Hair
     // surface's strands run in the same direction, the hair flow, with or
     // without the lobe.
-    let hair = mat.shading_model == SHADING_MODEL_HAIR;
+    let hair = material.shading_model == SHADING_MODEL_HAIR;
     var anisotropy = 0.0;
     var aniso_t = vec3<f32>(0.0);
     if (hair || material_has_anisotropy()) {
@@ -429,12 +433,12 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         max(thickness, 0.0),
         anisotropy,
         aniso_t,
-        mat.shading_model,
+        material.shading_model,
         saturate(mat.hair_specular),
         mat.hair_shift,
         saturate(mat.hair_scatter),
         saturate(iris_mask),
-        mat.texture_flags.z,
+        material.texture_flags.z,
         saturate(subsurface_mask),
         in.gi_index,
         in.lightmap_uv,

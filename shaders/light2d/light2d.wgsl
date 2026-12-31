@@ -101,7 +101,9 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     // attachment 1 as (0, 0, 0, 0) fall back to flat (0, 0, 1)), and `.a`
     // holds the exact integer SortLayer index (0..=255) read via textureLoad
     // so adjacent layers never bilinearly interpolate.
-    let normal_sample = textureSample(sprite_normal_texture, sprite_color_sampler, in.uv);
+    // The target holds one mip level, and the return above leaves the control
+    // flow varying, which implicit derivatives do not allow.
+    let normal_sample = textureSampleLevel(sprite_normal_texture, sprite_color_sampler, in.uv, 0.0);
     let normal_len_sq = dot(normal_sample.xyz, normal_sample.xyz);
     let view_normal = select(
         vec3<f32>(0.0, 0.0, 1.0),

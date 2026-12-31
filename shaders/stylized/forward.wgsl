@@ -199,11 +199,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     color = color + mat.rim_color.rgb * mat.rim_strength * fresnel * mat.rim_color.a * rim_mask;
 
+    // Sampled outside the outline branch: an override changes the width per
+    // instance, and implicit derivatives need uniform control flow.
+    var outline_mask = 1.0;
+    if (has_texture(TEX_OUTLINE_MASK)) {
+        outline_mask = textureSample(outline_mask_texture, outline_mask_sampler, uv).r;
+    }
     if (mat.outline_width > 0.0) {
-        var outline_mask = 1.0;
-        if (has_texture(TEX_OUTLINE_MASK)) {
-            outline_mask = textureSample(outline_mask_texture, outline_mask_sampler, uv).r;
-        }
         let edge = smoothstep(1.0 - mat.outline_width, 1.0, fresnel);
         color = mix(color, mat.outline_color.rgb, edge * mat.outline_color.a * outline_mask);
     }
