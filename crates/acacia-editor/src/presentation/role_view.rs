@@ -8,11 +8,11 @@ use std::sync::{Arc, LazyLock};
 
 use acacia_asset::RuntimeRole;
 use acacia_engine_packages::{ResolvedEnginePackages, engine_packages_for_role};
+use acacia_fs::file_stamp::{FileStamp, read_if_changed};
 use acacia_import::{AuthoringComponents, OutsideComponent, OutsideRole, authoring_components};
 use acacia_node::{NodeFile, canonicalize_node_components};
 use uuid::Uuid;
 
-use crate::file_stamp::{FileStamp, read_if_changed};
 use crate::project_capabilities::resolved_engine_packages_for_project;
 use crate::state::EditorState;
 

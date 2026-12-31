@@ -13,6 +13,7 @@ use std::{
 
 use ignore::{DirEntry, WalkBuilder, WalkState};
 
+pub mod file_stamp;
 pub mod ignore_rules;
 pub use ignore_rules::{IgnoreError, IgnoreRules};
 

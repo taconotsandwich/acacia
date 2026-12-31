@@ -223,7 +223,7 @@ pub struct EditorSession {
     /// What the launcher's recents file stamped as when the session last read it, and
     /// the recents it held, so a snapshot reads no file and the recents are
     /// read again only once the file changed.
-    recents_stamp: Option<crate::file_stamp::FileStamp>,
+    recents_stamp: Option<acacia_fs::file_stamp::FileStamp>,
     recent_projects: Vec<RecentProjectEntry>,
     launcher: LauncherHandle,
     /// The editor lock of the open project, which follows the session as it

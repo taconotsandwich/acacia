@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use crate::file_stamp::{FileStamp, read_if_changed};
 use crate::state::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
+use acacia_fs::file_stamp::{FileStamp, read_if_changed};
 use acacia_import::ProjectImportService;
 
 use super::play::{ProjectPlanNames, project_plan_names};
