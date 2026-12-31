@@ -132,6 +132,44 @@ public class AnimationGraphApiTests
     }
 
     [Fact]
+    public void ParameterHandles_ShareOneInternedNamePerName()
+    {
+        var speed = new AnimationFloat(new AnimationParameterId(1), "speed");
+        var again = new AnimationFloat(new AnimationParameterId(1), "speed");
+        var armed = new AnimationBool(new AnimationParameterId(2), "armed");
+
+        Assert.NotNull(speed.Interned);
+        Assert.Same(speed.Interned, again.Interned);
+        Assert.Same(speed.Interned, new AnimationBool(new AnimationParameterId(3), "speed").Interned);
+        Assert.Same(speed.Interned, new AnimationInt(new AnimationParameterId(4), "speed").Interned);
+        Assert.Same(speed.Interned, new AnimationTrigger(new AnimationParameterId(5), "speed").Interned);
+        Assert.Same(speed.Interned, new AnimationVector3(new AnimationParameterId(6), "speed").Interned);
+        Assert.Same(speed.Interned, AnimationParameterName.Of("speed"));
+        Assert.NotSame(speed.Interned, armed.Interned);
+        Assert.NotSame(speed.Interned, AnimationParameterName.Of("Speed"));
+        Assert.Equal(speed, again);
+        Assert.Null(default(AnimationFloat).Interned);
+    }
+
+    [Fact]
+    public void AnimationParameterName_AsksForItsNumberOnce()
+    {
+        const string Text = "asks-for-its-number-once";
+        var name = AnimationParameterName.Of(Text);
+        var asked = new List<string>();
+        uint Intern(string text)
+        {
+            asked.Add(text);
+            return 41;
+        }
+
+        Assert.Equal(41u, name.Raw(Intern));
+        Assert.Equal(41u, name.Raw(Intern));
+        Assert.Equal(41u, AnimationParameterName.Of(Text).Raw(_ => 7));
+        Assert.Equal(new[] { Text }, asked);
+    }
+
+    [Fact]
     public void Animator3D_RejectsInvalidInputsBeforeNativeCalls()
     {
         var animator = new Animator3D(TestEntity);

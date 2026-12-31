@@ -13,9 +13,9 @@ use glam::Vec3;
 
 use crate::bone::BoneMask;
 use crate::graph::{
-    AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationParameterKind, AnimationParameters,
-    AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, AnimationTrigger, OverriddenParameter,
-    ParameterLayout, PlayStateOptions, StateTarget,
+    AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationParameterKind, AnimationParameterName,
+    AnimationParameters, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, AnimationTrigger,
+    OverriddenParameter, ParameterLayout, PlayStateOptions, StateTarget,
 };
 use crate::montage::SlotReplacement;
 use crate::tags::{ActiveTagTracker, AnimationTag, AnimationTagEvent, TagEventType, TagPayload};
@@ -136,6 +136,26 @@ pub fn animation_int_named(name: &str) -> AnimationInt {
 
 pub fn animation_trigger_named(name: &str) -> AnimationTrigger {
     AnimationTrigger::named(name)
+}
+
+/// The interned name a float parameter handle carries.
+pub fn animation_float_name(parameter: &AnimationFloat) -> AnimationParameterName {
+    parameter.interned()
+}
+
+/// The interned name a bool parameter handle carries.
+pub fn animation_bool_name(parameter: &AnimationBool) -> AnimationParameterName {
+    parameter.interned()
+}
+
+/// The interned name an int parameter handle carries.
+pub fn animation_int_name(parameter: &AnimationInt) -> AnimationParameterName {
+    parameter.interned()
+}
+
+/// The interned name a trigger parameter handle carries.
+pub fn animation_trigger_name(parameter: &AnimationTrigger) -> AnimationParameterName {
+    parameter.interned()
 }
 
 pub fn parameter_layout_float_names(layout: &ParameterLayout) -> &HashMap<String, u16> {

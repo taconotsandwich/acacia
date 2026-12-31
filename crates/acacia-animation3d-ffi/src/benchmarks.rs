@@ -1,8 +1,8 @@
-use acacia_animation_core::ParameterLayout;
 use acacia_animation_core::engine::{
     parameter_layout_bool_names_mut, parameter_layout_float_names_mut, parameter_layout_int_names_mut,
     parameter_layout_trigger_names_mut, parameter_layout_vec3_names_mut,
 };
+use acacia_animation_core::{AnimationParameterName, ParameterLayout};
 use acacia_animation3d::engine;
 use acacia_core::AssetId;
 #[cfg(test)]
@@ -239,6 +239,7 @@ fn character_layout() -> ParameterLayout {
 pub struct AnimationParameterWorkload {
     scene: Scene,
     crowd: Vec<acacia_scripting_core::FfiEntity>,
+    parameter: AnimationParameterName,
 }
 
 impl AnimationParameterWorkload {
@@ -258,16 +259,17 @@ impl AnimationParameterWorkload {
         if deferred {
             enter_deferred();
         }
-        Self { scene, crowd }
+        Self {
+            scene,
+            crowd,
+            parameter: AnimationParameterName::new(PARAMETER),
+        }
     }
 
     /// Each character's script sets the parameter once.
     pub fn set(&mut self) {
         for (index, &entity) in self.crowd.iter().enumerate() {
-            // SAFETY: the name is readable for its length.
-            let status = unsafe {
-                acacia_animator3d_set_float(entity, PARAMETER.as_ptr(), PARAMETER.len() as i32, index as f32)
-            };
+            let status = acacia_animator3d_set_float(entity, self.parameter.raw(), index as f32);
             assert_eq!(status, acacia_scripting_core::StatusCode::Ok);
         }
     }
@@ -276,15 +278,7 @@ impl AnimationParameterWorkload {
     pub fn get(&mut self) {
         for &entity in &self.crowd {
             let mut value = f32::NAN;
-            // SAFETY: the name is readable for its length.
-            let status = unsafe {
-                acacia_animator3d_get_float(
-                    entity,
-                    PARAMETER.as_ptr(),
-                    PARAMETER.len() as i32,
-                    Out::from(&mut value),
-                )
-            };
+            let status = acacia_animator3d_get_float(entity, self.parameter.raw(), Out::from(&mut value));
             assert_eq!(status, acacia_scripting_core::StatusCode::Ok);
             std::hint::black_box(value);
         }
@@ -303,7 +297,7 @@ impl AnimationParameterWorkload {
         let entity = acacia_core::Entity::from(self.crowd[index]);
         self.scene.host(|world| {
             let animator = world.get_component::<acacia_animation3d::Animator3D>(entity)?;
-            engine::animator_get_float(&animator, PARAMETER)
+            engine::animator_get_float(&animator, AnimationParameterName::new(PARAMETER))
         })
     }
 }

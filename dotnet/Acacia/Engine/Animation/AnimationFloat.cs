@@ -11,10 +11,13 @@ public readonly record struct AnimationFloat
     {
         Id = id;
         Name = name;
+        Interned = AnimationParameterName.Of(name);
     }
 
     /// <summary>The parameter's name in the graph.</summary>
     public string Name { get; }
 
     internal AnimationParameterId Id { get; }
+
+    internal AnimationParameterName? Interned { get; }
 }

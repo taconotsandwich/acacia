@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_animation_core::AnimationParameterKind;
+use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
@@ -176,14 +176,15 @@ impl PoseValue {
 
 /// A checked write of a parameter's value.
 enum PoseWrite {
-    Bool((String, bool)),
-    Int((String, i32)),
-    Float((String, f32)),
-    Vector3((String, Vec3)),
+    Bool((AnimationParameterName, bool)),
+    Int((AnimationParameterName, i32)),
+    Float((AnimationParameterName, f32)),
+    Vector3((AnimationParameterName, Vec3)),
 }
 
 impl PoseWrite {
     fn check(animator: &Animator3D, name: &str, value: PoseValue) -> Result<Self, &'static str> {
+        let name = AnimationParameterName::new(name);
         match value {
             PoseValue::Bool(value) => engine::check_set_bool(animator, name, value).map(Self::Bool),
             PoseValue::Int(value) => engine::check_set_int(animator, name, value).map(Self::Int),
@@ -293,7 +294,7 @@ impl NativeTask for FireTrigger {
         };
         let parameter = &*self.0.parameter;
         let Some(checked) = read_entity(context, FIRE_TRIGGER, entity, NO_ANIMATOR, |animator: &Animator3D| {
-            engine::check_set_trigger(animator, parameter)
+            engine::check_set_trigger(animator, AnimationParameterName::new(parameter))
         }) else {
             return LayerStatus::Failure;
         };

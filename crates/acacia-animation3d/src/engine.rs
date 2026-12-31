@@ -12,14 +12,10 @@ pub mod ragdoll;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_animation_core::engine::{
-    parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index,
-    parameter_layout_trigger_index, parameter_layout_vec3_index,
-};
 use acacia_animation_core::{
-    AnimationLodMode, AnimationParameters, AnimationSeekEvents, AnimationTag, AnimationUpdateMode, FollowOnOptions,
-    LoopMode, MontageSectionError, ParameterLayout, PlayStateOptions, RootMotionMode, SlotReplacement, StateTarget,
-    SyncMarker,
+    AnimationLodMode, AnimationParameterName, AnimationParameters, AnimationSeekEvents, AnimationTag,
+    AnimationUpdateMode, FollowOnOptions, LoopMode, MontageSectionError, ParameterLayout, PlayStateOptions,
+    RootMotionMode, SlotReplacement, StateTarget, SyncMarker,
 };
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop, PlaybackTable};
 use acacia_core::{AssetId, ClockId, SkinInfluences};
@@ -226,10 +222,6 @@ pub fn animator_parameters_mut(animator: &mut Animator3D) -> &mut AnimationParam
 
 pub fn animator_parameter_layout(animator: &Animator3D) -> &ParameterLayout {
     &animator.parameter_layout
-}
-
-pub fn animator_parameter_layout_mut(animator: &mut Animator3D) -> &mut ParameterLayout {
-    &mut animator.parameter_layout
 }
 
 pub fn animator_clock_id(animator: &Animator3D) -> ClockId {
@@ -445,82 +437,111 @@ pub fn apply_lod_level(animator: &mut Animator3D, level: u8) {
     animator.lod_level = level;
 }
 
-pub fn check_set_float(animator: &Animator3D, name: &str, value: f32) -> Result<(String, f32), &'static str> {
+pub fn check_set_float(
+    animator: &Animator3D,
+    name: AnimationParameterName,
+    value: f32,
+) -> Result<(AnimationParameterName, f32), &'static str> {
     if !value.is_finite() {
         return Err("float parameter must be finite");
     }
-    if parameter_layout_float_index(&animator.parameter_layout, name).is_none() {
+    if animator.parameter_layout.float_index(name).is_none() {
         return Err("unknown float parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
-pub fn apply_set_float(animator: &mut Animator3D, (name, value): (String, f32)) {
-    animator.parameters.set_float(&animator.parameter_layout, &name, value);
+pub fn apply_set_float(animator: &mut Animator3D, (name, value): (AnimationParameterName, f32)) {
+    if let Some(index) = animator.parameter_layout.float_index(name) {
+        animator.parameters.set_float_at(index, value);
+    }
 }
 
-pub fn check_set_bool(animator: &Animator3D, name: &str, value: bool) -> Result<(String, bool), &'static str> {
-    if parameter_layout_bool_index(&animator.parameter_layout, name).is_none() {
+pub fn check_set_bool(
+    animator: &Animator3D,
+    name: AnimationParameterName,
+    value: bool,
+) -> Result<(AnimationParameterName, bool), &'static str> {
+    if animator.parameter_layout.bool_index(name).is_none() {
         return Err("unknown bool parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
-pub fn apply_set_bool(animator: &mut Animator3D, (name, value): (String, bool)) {
-    animator.parameters.set_bool(&animator.parameter_layout, &name, value);
+pub fn apply_set_bool(animator: &mut Animator3D, (name, value): (AnimationParameterName, bool)) {
+    if let Some(index) = animator.parameter_layout.bool_index(name) {
+        animator.parameters.set_bool_at(index, value);
+    }
 }
 
-pub fn check_set_int(animator: &Animator3D, name: &str, value: i32) -> Result<(String, i32), &'static str> {
-    if parameter_layout_int_index(&animator.parameter_layout, name).is_none() {
+pub fn check_set_int(
+    animator: &Animator3D,
+    name: AnimationParameterName,
+    value: i32,
+) -> Result<(AnimationParameterName, i32), &'static str> {
+    if animator.parameter_layout.int_index(name).is_none() {
         return Err("unknown int parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
-pub fn apply_set_int(animator: &mut Animator3D, (name, value): (String, i32)) {
-    animator.parameters.set_int(&animator.parameter_layout, &name, value);
+pub fn apply_set_int(animator: &mut Animator3D, (name, value): (AnimationParameterName, i32)) {
+    if let Some(index) = animator.parameter_layout.int_index(name) {
+        animator.parameters.set_int_at(index, value);
+    }
 }
 
-pub fn check_set_trigger(animator: &Animator3D, name: &str) -> Result<String, &'static str> {
-    if parameter_layout_trigger_index(&animator.parameter_layout, name).is_none() {
+pub fn check_set_trigger(
+    animator: &Animator3D,
+    name: AnimationParameterName,
+) -> Result<AnimationParameterName, &'static str> {
+    if animator.parameter_layout.trigger_index(name).is_none() {
         return Err("unknown trigger parameter");
     }
-    Ok(name.to_owned())
+    Ok(name)
 }
 
-pub fn apply_set_trigger(animator: &mut Animator3D, name: String) {
-    animator.parameters.set_trigger(&animator.parameter_layout, &name);
+pub fn apply_set_trigger(animator: &mut Animator3D, name: AnimationParameterName) {
+    if let Some(index) = animator.parameter_layout.trigger_index(name) {
+        animator.parameters.set_trigger_at(index);
+    }
 }
 
-pub fn check_set_vec3(animator: &Animator3D, name: &str, value: Vec3) -> Result<(String, Vec3), &'static str> {
+pub fn check_set_vec3(
+    animator: &Animator3D,
+    name: AnimationParameterName,
+    value: Vec3,
+) -> Result<(AnimationParameterName, Vec3), &'static str> {
     if !value.is_finite() {
         return Err("vec3 parameter must be finite");
     }
-    if parameter_layout_vec3_index(&animator.parameter_layout, name).is_none() {
+    if animator.parameter_layout.vec3_index(name).is_none() {
         return Err("unknown vec3 parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
-pub fn apply_set_vec3(animator: &mut Animator3D, (name, value): (String, Vec3)) {
-    animator.parameters.set_vec3(&animator.parameter_layout, &name, value);
+pub fn apply_set_vec3(animator: &mut Animator3D, (name, value): (AnimationParameterName, Vec3)) {
+    if let Some(index) = animator.parameter_layout.vec3_index(name) {
+        animator.parameters.set_vec3_at(index, value);
+    }
 }
 
-/// A parameter's value by name and kind, or `None` when the graph declares no
-/// parameter of that name and kind.
-pub fn animator_get_float(animator: &Animator3D, name: &str) -> Option<f32> {
+/// A parameter's value by interned name and kind, or `None` when the graph
+/// declares no parameter of that name and kind.
+pub fn animator_get_float(animator: &Animator3D, name: AnimationParameterName) -> Option<f32> {
     animator.float_named(name)
 }
 
-pub fn animator_get_bool(animator: &Animator3D, name: &str) -> Option<bool> {
+pub fn animator_get_bool(animator: &Animator3D, name: AnimationParameterName) -> Option<bool> {
     animator.bool_named(name)
 }
 
-pub fn animator_get_int(animator: &Animator3D, name: &str) -> Option<i32> {
+pub fn animator_get_int(animator: &Animator3D, name: AnimationParameterName) -> Option<i32> {
     animator.int_named(name)
 }
 
-pub fn animator_get_vec3(animator: &Animator3D, name: &str) -> Option<Vec3> {
+pub fn animator_get_vec3(animator: &Animator3D, name: AnimationParameterName) -> Option<Vec3> {
     animator.vector3_named(name)
 }
 

@@ -120,47 +120,53 @@ fields = [
 # ---------------------------------------------------------------------------
 
 [[functions]]
+name = "acacia_animation_intern_parameter_name"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Intern an animation parameter name, writing the number the parameter setters and getters take. The number holds for the life of the process."
+
+[[functions]]
 name = "acacia_animator3d_set_float"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "f32" },
 ]
-doc = "Set a float animation parameter by name."
+doc = "Set a float animation parameter by interned name."
 
 [[functions]]
 name = "acacia_animator3d_set_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "u8" },
 ]
-doc = "Set a bool animation parameter by name (0 = false, non-zero = true)."
+doc = "Set a bool animation parameter by interned name (0 = false, non-zero = true)."
 
 [[functions]]
 name = "acacia_animator3d_set_int"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "i32" },
 ]
-doc = "Set an int animation parameter by name."
+doc = "Set an int animation parameter by interned name."
 
 [[functions]]
 name = "acacia_animator3d_set_trigger"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
 ]
-doc = "Fire a trigger animation parameter by name."
+doc = "Fire a trigger animation parameter by interned name."
 
 [[functions]]
 name = "acacia_animator3d_parameter_kind"
@@ -178,55 +184,50 @@ name = "acacia_animator3d_get_float"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut f32" },
 ]
-doc = "Read a float animation parameter by name."
+doc = "Read a float animation parameter by interned name."
 
 [[functions]]
 name = "acacia_animator3d_get_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut u8" },
 ]
-doc = "Read a bool animation parameter by name (writes 0 or 1)."
+doc = "Read a bool animation parameter by interned name (writes 0 or 1)."
 
 [[functions]]
 name = "acacia_animator3d_get_int"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut i32" },
 ]
-doc = "Read an int animation parameter by name."
+doc = "Read an int animation parameter by interned name."
 
 [[functions]]
 name = "acacia_animator3d_set_vec3"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "*const Vec3" },
 ]
-doc = "Set a Vec3 animation parameter by name."
+doc = "Set a Vec3 animation parameter by interned name."
 
 [[functions]]
 name = "acacia_animator3d_get_vec3"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read a Vec3 animation parameter by name."
+doc = "Read a Vec3 animation parameter by interned name."
 
 # ---------------------------------------------------------------------------
 # Animator3D properties

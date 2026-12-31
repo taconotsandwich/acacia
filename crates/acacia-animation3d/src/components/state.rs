@@ -139,7 +139,7 @@ impl Animator3D {
         self.graph_instance.state.clone_from(&state.state);
         self.graph_instance.runtime = state.runtime.clone();
         self.parameters = state.parameters.clone();
-        self.parameter_layout = graph.parameter_layout.clone();
+        self.parameter_layout = AnimatorParameterLayout::new(graph.parameter_layout.clone());
         self.montage_instances = state.montages.clone();
         self.outgoing_montages = state.outgoing_montages.clone();
         self.playbacks = state.playbacks.clone();

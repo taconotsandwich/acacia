@@ -30,131 +30,120 @@ public sealed partial class Animator3D : Component3D
     {
         RequireParameter(parameter.Name, nameof(parameter));
         AnimationGuards.RequireFinite(value, nameof(value));
-        SetFloatByName(parameter.Name, value);
+        SetFloat(parameter.Interned!, value);
     }
 
     public void Set(AnimationBool parameter, bool value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        SetBoolByName(parameter.Name, value);
+        SetBool(parameter.Interned!, value);
     }
 
     public void Set(AnimationInt parameter, int value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        SetIntByName(parameter.Name, value);
+        SetInt(parameter.Interned!, value);
     }
 
     public void Set(AnimationVector3 parameter, Vector3 value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
         AnimationGuards.RequireFinite(value, nameof(value));
-        SetVector3ByName(parameter.Name, value);
+        SetVector3(parameter.Interned!, value);
     }
 
     public void Trigger(AnimationTrigger parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        SetTriggerByName(parameter.Name);
+        SetTrigger(parameter.Interned!);
     }
 
     public float Get(AnimationFloat parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetFloatByName(parameter.Name);
+        return GetFloat(parameter.Interned!);
     }
 
     public bool Get(AnimationBool parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetBoolByName(parameter.Name);
+        return GetBool(parameter.Interned!);
     }
 
     public int Get(AnimationInt parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetIntByName(parameter.Name);
+        return GetInt(parameter.Interned!);
     }
 
     public Vector3 Get(AnimationVector3 parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetVector3ByName(parameter.Name);
+        return GetVector3(parameter.Interned!);
     }
 
     /// <summary>
-    /// Set a float parameter by name. Used internally by the Set(AnimationFloat, float) overload
-    /// and by the timeline override binder (which only has parameter names available from the
-    /// authored asset).
+    /// Set a float parameter by name, for the timeline override binder, which has only the parameter
+    /// names of the authored asset.
     /// </summary>
-    internal void SetFloatByName(string name, float value)
+    internal void SetFloatByName(string name, float value) => SetFloat(AnimationParameterName.Of(name), value);
+
+    /// <summary>Read a float parameter by name, for the timeline override binder's snapshot and restore.</summary>
+    internal float GetFloatByName(string name) => GetFloat(AnimationParameterName.Of(name));
+
+    private static readonly Func<string, uint> InternName = InternParameterName;
+
+    private static uint InternParameterName(string name)
     {
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
+            uint raw;
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_float(Entity, (nint)ptr, bytes.Length, value),
-                    "Animation float parameter write failed"
+                    NativeMethods.acacia_animation_intern_parameter_name((nint)ptr, bytes.Length, (nint)(&raw)),
+                    "Animation parameter name interning failed"
                 );
             }
+            return raw;
         }
     }
 
-    internal void SetBoolByName(string name, bool value)
+    private void SetFloat(AnimationParameterName parameter, float value)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_bool(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        value ? (byte)1 : (byte)0
-                    ),
-                    "Animation bool parameter write failed"
-                );
-            }
-        }
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_set_float(Entity, parameter.Raw(InternName), value),
+            "Animation float parameter write failed"
+        );
     }
 
-    internal void SetIntByName(string name, int value)
+    private void SetBool(AnimationParameterName parameter, bool value)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_int(Entity, (nint)ptr, bytes.Length, value),
-                    "Animation int parameter write failed"
-                );
-            }
-        }
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_set_bool(Entity, parameter.Raw(InternName), value ? (byte)1 : (byte)0),
+            "Animation bool parameter write failed"
+        );
     }
 
-    internal void SetTriggerByName(string name)
+    private void SetInt(AnimationParameterName parameter, int value)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_trigger(Entity, (nint)ptr, bytes.Length),
-                    "Animation trigger parameter write failed"
-                );
-            }
-        }
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_set_int(Entity, parameter.Raw(InternName), value),
+            "Animation int parameter write failed"
+        );
     }
 
-    internal void SetVector3ByName(string name, Vector3 value)
+    private void SetTrigger(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        ThrowIfFailed(
+            NativeMethods.acacia_animator3d_set_trigger(Entity, parameter.Raw(InternName)),
+            "Animation trigger parameter write failed"
+        );
+    }
+
+    private void SetVector3(AnimationParameterName parameter, Vector3 value)
+    {
         unsafe
         {
             var v = new Vec3
@@ -163,87 +152,64 @@ public sealed partial class Animator3D : Component3D
                 Y = value.Y,
                 Z = value.Z,
             };
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_vec3(Entity, (nint)ptr, bytes.Length, (nint)(&v)),
-                    "Animation vector parameter write failed"
-                );
-            }
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_set_vec3(Entity, parameter.Raw(InternName), (nint)(&v)),
+                "Animation vector parameter write failed"
+            );
         }
     }
 
-    /// <summary>
-    /// Read a float parameter by name. Used internally by the Get(AnimationFloat) overload and
-    /// by the timeline override binder for snapshot/restore.
-    /// </summary>
-    internal float GetFloatByName(string name)
+    private float GetFloat(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             float result;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_float(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation float parameter read failed"
-                );
-            }
-            AnimationGuards.RequireFinite(result, nameof(GetFloatByName));
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_get_float(Entity, parameter.Raw(InternName), (nint)(&result)),
+                "Animation float parameter read failed"
+            );
+            AnimationGuards.RequireFinite(result, nameof(GetFloat));
             return result;
         }
     }
 
-    private bool GetBoolByName(string name)
+    private bool GetBool(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             byte result;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_bool(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation bool parameter read failed"
-                );
-            }
-            return ReadBoolByte(result, nameof(GetBoolByName));
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_get_bool(Entity, parameter.Raw(InternName), (nint)(&result)),
+                "Animation bool parameter read failed"
+            );
+            return ReadBoolByte(result, nameof(GetBool));
         }
     }
 
-    private int GetIntByName(string name)
+    private int GetInt(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             int result;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_int(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation int parameter read failed"
-                );
-            }
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_get_int(Entity, parameter.Raw(InternName), (nint)(&result)),
+                "Animation int parameter read failed"
+            );
             return result;
         }
     }
 
-    private Vector3 GetVector3ByName(string name)
+    private Vector3 GetVector3(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         unsafe
         {
             Vec3 result;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_get_vec3(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation vector parameter read failed"
-                );
-            }
+            ThrowIfFailed(
+                NativeMethods.acacia_animator3d_get_vec3(Entity, parameter.Raw(InternName), (nint)(&result)),
+                "Animation vector parameter read failed"
+            );
             var value = new Vector3(result.X, result.Y, result.Z);
-            AnimationGuards.RequireFinite(value, nameof(GetVector3ByName));
+            AnimationGuards.RequireFinite(value, nameof(GetVector3));
             return value;
         }
     }

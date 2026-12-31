@@ -42,8 +42,8 @@ Package: `acacia-animation3d`. Zone: runtime.
   so a graph holds at most 255 nodes, plus the `ParameterLayout`, the per-entity state size and per-node debug metadata.
   Scripts name its parameters through it (`float`, `bool`, `int`, `trigger`, `vector3`) as typed handles and never
   build a graph.
-- `Animator3D`: the per-entity controller: a `GraphInstance`, parameters set and read through those handles, active
-  and outgoing montages, the `PlaybackTable` of play results, tags, update mode, LOD mode and level.
+- `Animator3D`: the per-entity controller: a `GraphInstance`, parameters set and read through those handles (found by
+  interned name), active and outgoing montages, the `PlaybackTable` of play results, tags, update mode, LOD and level.
 - `AnimationSnapshot`: an entity's rollback snapshot around an `AnimatorState`. `AnimationCheckpoints` stores the
   checkpoints scripts of both languages capture, behind a host-built trait object; an `AnimationCheckpoint` owns one.
 - `AnimationEvaluationCache`: per-entity scratch kept between passes: pose

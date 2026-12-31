@@ -1,5 +1,6 @@
 //! The pose parameter tasks on an `Animator3D`.
 
+use acacia_animation_core::AnimationParameterName;
 use acacia_animation3d::Animator3D;
 use acacia_animation3d::engine;
 use acacia_animation3d::graph::node::AnimationGraph3D;
@@ -19,7 +20,8 @@ fn get<R>(scene: &Scene, rig: &PoseRig, read: impl FnOnce(&Animator3D) -> Option
 
 fn set_speed(scene: &mut Scene, rig: &PoseRig, value: f32) {
     scene.write(rig.entity, |animator: &mut Animator3D| {
-        let write = engine::check_set_float(animator, "speed", value).expect("speed is a float");
+        let write =
+            engine::check_set_float(animator, AnimationParameterName::new("speed"), value).expect("speed is a float");
         engine::apply_set_float(animator, write);
     });
 }
@@ -52,18 +54,28 @@ fn a_set_writes_its_value_and_succeeds() {
     }
 
     assert_eq!(
-        get(&scene, &rig, |animator| engine::animator_get_float(animator, "speed")),
+        get(&scene, &rig, |animator| engine::animator_get_float(
+            animator,
+            AnimationParameterName::new("speed")
+        )),
         2.5
     );
     assert!(get(&scene, &rig, |animator| engine::animator_get_bool(
-        animator, "armed"
+        animator,
+        AnimationParameterName::new("armed")
     )));
     assert_eq!(
-        get(&scene, &rig, |animator| engine::animator_get_int(animator, "combo")),
+        get(&scene, &rig, |animator| engine::animator_get_int(
+            animator,
+            AnimationParameterName::new("combo")
+        )),
         3
     );
     assert_eq!(
-        get(&scene, &rig, |animator| engine::animator_get_vec3(animator, "aim")),
+        get(&scene, &rig, |animator| engine::animator_get_vec3(
+            animator,
+            AnimationParameterName::new("aim")
+        )),
         Vec3::new(1.0, 2.0, 3.0)
     );
     assert!(scene.failures().is_empty());
@@ -80,7 +92,10 @@ fn a_task_arriving_before_the_graph_waits_for_it() {
     assert_eq!(brain.frame(&mut scene), LayerStatus::Success);
 
     assert_eq!(
-        get(&scene, &rig, |animator| engine::animator_get_float(animator, "speed")),
+        get(&scene, &rig, |animator| engine::animator_get_float(
+            animator,
+            AnimationParameterName::new("speed")
+        )),
         4.0
     );
 }
@@ -216,7 +231,10 @@ fn a_non_finite_value_is_an_explicit_failure_and_writes_nothing() {
 
     assert_eq!(scene.float(rig.entity, "speed"), Some(1.0));
     assert_eq!(
-        get(&scene, &rig, |animator| engine::animator_get_vec3(animator, "aim")),
+        get(&scene, &rig, |animator| engine::animator_get_vec3(
+            animator,
+            AnimationParameterName::new("aim")
+        )),
         Vec3::ZERO
     );
 }
@@ -250,7 +268,10 @@ fn a_set_on_a_bound_target_writes_that_animator() {
     assert_eq!(brain.frame(&mut scene), LayerStatus::Success);
 
     assert_eq!(
-        get(&scene, &rig, |animator| engine::animator_get_int(animator, "combo")),
+        get(&scene, &rig, |animator| engine::animator_get_int(
+            animator,
+            AnimationParameterName::new("combo")
+        )),
         7
     );
 }
