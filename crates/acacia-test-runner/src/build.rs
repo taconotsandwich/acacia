@@ -223,10 +223,16 @@ impl HostImageStages for RealHostImageStages<'_> {
     }
 }
 
+/// Build the image of `request` for the project at `project`. A Player image is
+/// bundled into `folder`, the folder of the run that starts it, which keeps it
+/// from every other build of the project and goes when the run ends; without
+/// one, into the `bundle` folder of its product, where the next Player build
+/// of the same product replaces it.
 pub fn project_image(
     project: &Path,
     request: TestBuildRequest,
     overrides: &acacia_build::EnvOverrides,
+    folder: Option<&acacia_run::RunFolder>,
     canceled: &Arc<AtomicBool>,
 ) -> Result<TestImage, TestFailure> {
     let _span = tracing::info_span!(
@@ -248,7 +254,7 @@ pub fn project_image(
         ));
     }
     if request.host == TestHost::Player {
-        use acacia_build::{BuildOptions, TargetPlatform};
+        use acacia_build::TargetPlatform;
         let target = match request.target {
             TestTarget::Native => {
                 TargetPlatform::detect_native_host().ok_or_else(|| setup("no native Player target is available"))?
@@ -257,22 +263,9 @@ pub fn project_image(
             TestTarget::Android => TargetPlatform::Android,
             TestTarget::IosSimulator => TargetPlatform::IosSimulator,
         };
-        let (profile, managed_mode) = player_runtime(target, request.runtime)?;
-        let build = acacia_build::build::build_packaged_project_tests(
-            project,
-            acacia_build::build::TestPlayerBuildOptions {
-                target,
-                profile,
-                options: BuildOptions {
-                    managed_mode,
-                    overrides: overrides.clone(),
-                    ..Default::default()
-                },
-            },
-            canceled,
-            deadline,
-        )
-        .map_err(build_failure)?;
+        let options = player_build_options(target, request.runtime, overrides, folder)?;
+        let build = acacia_build::build::build_packaged_project_tests(project, options, canceled, deadline)
+            .map_err(build_failure)?;
         return Ok(TestImage {
             target: request.target,
             artifact: build.product_path,
@@ -303,6 +296,31 @@ pub fn project_image(
         canceled,
     };
     run_host_image_stages(plan, tests, &mut progress, &mut stages)
+}
+
+/// What the Player build for `target` with `runtime` is built with: `overrides`,
+/// and its bundle in `folder` when there is one.
+fn player_build_options(
+    target: acacia_build::TargetPlatform,
+    runtime: TestRuntime,
+    overrides: &acacia_build::EnvOverrides,
+    folder: Option<&acacia_run::RunFolder>,
+) -> Result<acacia_build::build::TestPlayerBuildOptions, TestFailure> {
+    let (profile, managed_mode) = player_runtime(target, runtime)?;
+    let bundle_dir = match folder {
+        Some(folder) => Some(folder.bundle_dir(RuntimeRole::Client, target).map_err(setup)?),
+        None => None,
+    };
+    Ok(acacia_build::build::TestPlayerBuildOptions {
+        target,
+        profile,
+        options: acacia_build::BuildOptions {
+            managed_mode,
+            overrides: overrides.clone(),
+            bundle_dir,
+            ..Default::default()
+        },
+    })
 }
 
 fn player_runtime(

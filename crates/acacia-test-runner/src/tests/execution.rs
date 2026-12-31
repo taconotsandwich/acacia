@@ -196,7 +196,9 @@ fn an_editor_case_start_names_the_installed_import_worker_and_other_cases_name_n
     }
 }
 
-fn recording_worker(path: &std::path::Path, discovered: &[TestDescriptor], marker: &str) {
+/// A worker at `path` that discovers `discovered` and passes each of them with
+/// the observation `worker_kind` of `marker`.
+pub(super) fn recording_worker(path: &std::path::Path, discovered: &[TestDescriptor], marker: &str) {
     let stopped = |id| frame(id, WorkerResponse::Stopped(Ok(())));
     let discovered_frame = frame(
         1,

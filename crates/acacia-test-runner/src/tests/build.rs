@@ -9,8 +9,14 @@ fn canceled_build_requests_stop_before_project_resolution_for_every_host() {
             host,
             ..Default::default()
         };
-        let failure =
-            project_image(&project, request, &Default::default(), &Arc::new(AtomicBool::new(true))).unwrap_err();
+        let failure = project_image(
+            &project,
+            request,
+            &Default::default(),
+            None,
+            &Arc::new(AtomicBool::new(true)),
+        )
+        .unwrap_err();
         assert_eq!(failure.kind, FailureKind::Canceled, "{host:?}: {failure}");
         assert!(!project.exists());
     }
@@ -34,6 +40,7 @@ fn incompatible_host_target_requests_fail_before_resolving_a_project() {
             &directory.path().join("absent-project"),
             request,
             &Default::default(),
+            None,
             &Arc::new(AtomicBool::new(false)),
         )
         .unwrap_err();
@@ -94,10 +101,12 @@ fn unsupported_player_runtimes_fail_before_resolving_a_project() {
             runtime,
             ..Default::default()
         };
+        let folder = acacia_run::RunFolder::new(&project);
         let failure = project_image(
             &project,
             request,
             &Default::default(),
+            Some(&folder),
             &Arc::new(AtomicBool::new(false)),
         )
         .unwrap_err();
@@ -107,6 +116,37 @@ fn unsupported_player_runtimes_fail_before_resolving_a_project() {
             "{target:?}/{runtime:?}: {failure}"
         );
         assert!(!project.exists());
+    }
+}
+
+#[test]
+fn a_player_build_of_a_run_bundles_into_its_folder_and_one_without_into_its_product() {
+    use acacia_build::TargetPlatform;
+    let project = tempfile::tempdir().unwrap();
+    let folder = acacia_run::RunFolder::new(project.path());
+    for target in [
+        TargetPlatform::detect_host(),
+        TargetPlatform::Web,
+        TargetPlatform::Android,
+        TargetPlatform::IosSimulator,
+    ] {
+        let overrides = acacia_build::EnvOverrides {
+            frame_timing: true,
+            ..Default::default()
+        };
+        let of_run = player_build_options(target, TestRuntime::Default, &overrides, Some(&folder)).unwrap();
+        let bundle_dir = of_run.options.bundle_dir.clone().unwrap();
+        assert_eq!(bundle_dir, folder.bundle_dir(RuntimeRole::Client, target).unwrap());
+        assert_eq!(
+            bundle_dir.parent().unwrap().parent().unwrap(),
+            project.path().join("builds/runs"),
+            "{target:?}"
+        );
+        assert_eq!(of_run.target, target);
+        assert_eq!(of_run.options.overrides, overrides);
+        let alone = player_build_options(target, TestRuntime::Default, &overrides, None).unwrap();
+        assert_eq!(alone.options.bundle_dir, None, "{target:?}");
+        assert_eq!(alone.options.overrides, overrides);
     }
 }
 
@@ -134,6 +174,7 @@ fn native_discovery_image_prepares_editor_imports_before_plugin_resolution_or_pu
         &project,
         TestBuildRequest::default(),
         &Default::default(),
+        None,
         &Arc::new(AtomicBool::new(false)),
     )
     .unwrap_err();
