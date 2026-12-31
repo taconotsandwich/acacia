@@ -57,6 +57,12 @@ struct Character {
 }
 
 pub(in crate::systems) fn workload(bones: u16) -> (Skeleton3D, AnimationGraph3D, AssetServer) {
+    keyed_workload(bones, 2)
+}
+
+/// The workload with `keys` evenly spaced keys on each curve of its two-second clips.
+fn keyed_workload(bones: u16, keys: u16) -> (Skeleton3D, AnimationGraph3D, AssetServer) {
+    let times = || (0..keys).map(|key| f32::from(key) * 2.0 / f32::from(keys - 1));
     let id = AssetId::new();
     let mut skeleton = Skeleton3D::new(
         (0..bones).map(|bone| format!("bone_{bone}")).collect(),
@@ -80,15 +86,15 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton3D, AnimationGraph3D,
             clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
                 bone_index: bone,
                 translations: Curve::new(
-                    [0.0, 2.0]
+                    times()
                         .map(|time| CurveKey::new(time, Vec3::Y * (bone as f32 * 0.001 + time * direction)))
-                        .to_vec(),
+                        .collect(),
                     CurveInterpolation::Linear,
                 ),
                 rotations: Curve::new(
-                    [0.0, 2.0]
+                    times()
                         .map(|time| CurveKey::new(time, Quat::from_rotation_y(time * direction * 0.1)))
-                        .to_vec(),
+                        .collect(),
                     CurveInterpolation::Linear,
                 ),
                 scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
@@ -209,7 +215,21 @@ pub struct LodCrowdWorkload {
 
 impl LodCrowdWorkload {
     pub fn new(count: usize, shared: bool, lod: u8) -> Self {
-        let (skeleton, graph, server) = workload(256);
+        Self::playing(workload(256), count, shared, lod)
+    }
+
+    /// The crowd playing clips whose curves hold `keys` keys, as a clip keyed on each of its
+    /// frames does.
+    pub fn keyed(count: usize, shared: bool, lod: u8, keys: u16) -> Self {
+        Self::playing(keyed_workload(256, keys), count, shared, lod)
+    }
+
+    fn playing(
+        (skeleton, graph, server): (Skeleton3D, AnimationGraph3D, AssetServer),
+        count: usize,
+        shared: bool,
+        lod: u8,
+    ) -> Self {
         let characters = characters(&skeleton, &graph, count, lod);
         Self {
             skeleton: Arc::new(skeleton),
