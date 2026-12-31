@@ -97,6 +97,53 @@ fn record_rename_asset_follows_a_file_already_renamed() {
     assert!(new.is_file() && !old.exists());
 }
 
+/// The names under which the notes folder lists the notes file, in any
+/// case.
+fn listed_notes(project_dir: &Path) -> Vec<String> {
+    std::fs::read_dir(project_dir.join("assets/notes"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|listed| listed.eq_ignore_ascii_case("todo.txt"))
+        .collect()
+}
+
+/// Recording a rename that changed only the case of the name follows the
+/// file, which a file system that folds case finds under both names: undo
+/// names it as before, and redo as renamed.
+#[test]
+fn record_rename_asset_follows_a_file_renamed_only_in_case() {
+    let (_temp, project_dir, mut host, id) = project_with_notes();
+    std::fs::rename(project_dir.join(NOTES), project_dir.join("assets/notes/Todo.txt")).unwrap();
+
+    succeeds(&mut host, operation(RECORD, rename(&id, "todo.txt", "Todo.txt")));
+    assert_eq!(asset_id(&host, "assets/notes/Todo.txt"), Some(id.clone()));
+    assert_eq!(asset_id(&host, NOTES), None);
+    assert_eq!(listed_notes(&project_dir), ["Todo.txt"]);
+
+    undo(&mut host);
+    assert_eq!(asset_id(&host, NOTES), Some(id.clone()));
+    assert_eq!(listed_notes(&project_dir), ["todo.txt"]);
+    redo(&mut host);
+    assert_eq!(asset_id(&host, "assets/notes/Todo.txt"), Some(id));
+    assert_eq!(listed_notes(&project_dir), ["Todo.txt"]);
+}
+
+/// A rename in case only that the disk does not hold is refused as any
+/// other: the folder lists the file under its previous name alone.
+#[test]
+fn record_refuses_a_case_only_rename_the_disk_does_not_hold() {
+    let (_temp, project_dir, mut host, id) = project_with_notes();
+
+    refused(
+        &mut host,
+        rename(&id, "todo.txt", "Todo.txt"),
+        VALIDATION,
+        "no file is at 'assets/notes/Todo.txt'",
+    );
+    assert_eq!(asset_id(&host, NOTES), Some(id));
+    assert_eq!(listed_notes(&project_dir), ["todo.txt"]);
+}
+
 /// Recording a move the caller already made on disk brings the registry to
 /// it as one step, with the folders spelled as the folder routes take them.
 #[test]

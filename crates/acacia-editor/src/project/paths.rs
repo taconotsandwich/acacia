@@ -57,7 +57,7 @@ fn apply_asset_file_move(file_move: &AssetFileMove) -> Result<(), EditorProjectE
             format!("asset file {} was not found", file_move.from.display()),
         )));
     }
-    if file_move.to.exists() {
+    if other_file_stands_at(&file_move.from, &file_move.to)? {
         return Err(EditorProjectError::AssetPathExists(file_move.to.display().to_string()));
     }
     if let Some(parent) = file_move.to.parent() {
@@ -65,6 +65,38 @@ fn apply_asset_file_move(file_move: &AssetFileMove) -> Result<(), EditorProjectE
     }
     std::fs::rename(&file_move.from, &file_move.to)?;
     Ok(())
+}
+
+/// Whether a move of `from` finds `to` taken: something stands there that
+/// is not `from` under another name. A file system that folds case opens a
+/// file under its name in any case, so a `to` that exists is free only when
+/// its folder, which is also the folder of `from`, does not list it under
+/// that exact name and it opens the file `from` opens. Only the file name
+/// may differ in case, never a folder's.
+pub(super) fn other_file_stands_at(from: &Path, to: &Path) -> std::io::Result<bool> {
+    let named = match std::fs::symlink_metadata(to) {
+        Ok(named) => named,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let (Some(folder), Some(name)) = (to.parent(), to.file_name()) else {
+        return Ok(true);
+    };
+    if !named.is_file() || from.parent() != Some(folder) {
+        return Ok(true);
+    }
+    for entry in std::fs::read_dir(folder)? {
+        if entry?.file_name() == name {
+            return Ok(true);
+        }
+    }
+    let file = match std::fs::File::open(from) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+        Err(error) => return Err(error),
+    };
+    let opened = file.metadata()?;
+    Ok(!acacia_asset::same_file_identity(&file, &opened, to, &named))
 }
 
 pub fn write_project_file_atomically(path: &Path, contents: &[u8]) -> Result<(), EditorProjectError> {

@@ -75,7 +75,7 @@ Package: `acacia-editor`. Zone: tooling.
    left, so external edits are never overwritten. In an open operation scope, `OperationHistory`
    coalesces pure rewrites between create/move/delete barriers (folding nested scopes into the
    outermost, keeping first before and latest after bytes, eliding unchanged files and empty scopes)
-   so undo, redo and `abort_operation_scope` write each touched file once per run.
+   so undo, redo and `abort_operation_scope` write each touched file once per run. A file move may change case only.
 6. Package seams and package routes are editor registry entries; core code names no package, and
    lookups keep package order.
 7. Previews have owners, and the session tears them down when a document closes, an asset is replaced,

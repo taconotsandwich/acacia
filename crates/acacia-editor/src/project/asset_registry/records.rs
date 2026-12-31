@@ -14,8 +14,9 @@ use super::csharp_rename::is_csharp_source_move;
 use super::{
     AssetFileMove, AssetFilesystemOperation, EditorProjectError, asset_entries_after_edit, begin_journaled_asset_write,
     commit_project_asset_write, committed_generation, editor_asset_trash_file, normalize_asset_labels,
-    normalize_asset_path, open_project_dir_from_state, parse_asset_id, renamed_asset_target, retarget_project_source,
-    source_path_from_registry_path, validate_asset_registry_for_project, write_project_file_atomically,
+    normalize_asset_path, open_project_dir_from_state, other_file_stands_at, parse_asset_id, renamed_asset_target,
+    retarget_project_source, source_path_from_registry_path, validate_asset_registry_for_project,
+    write_project_file_atomically,
 };
 
 /// Why an asset edit handed to Record is not one the project holds.
@@ -102,11 +103,11 @@ pub(crate) fn record_moved_asset_journaled(
         ));
     }
     let (_, target_file) = writable_project_relative_file(&project_dir, &target)?;
-    if !target_file.is_file() {
+    let (_, source_file) = writable_project_relative_file(&project_dir, &expected)?;
+    if !target_file.is_file() || !other_file_stands_at(&source_file, &target_file)? {
         return Err(UnappliedAssetEdit::FileMissing(target).into());
     }
-    let (_, source_file) = writable_project_relative_file(&project_dir, &expected)?;
-    if source_file.exists() {
+    if other_file_stands_at(&target_file, &source_file)? {
         return Err(UnappliedAssetEdit::FileStillThere(expected).into());
     }
     retarget_project_source(registry, id, &target)?;

@@ -12,8 +12,8 @@ use super::asset_lifecycle::{canonical_source_asset_type, register_project_sourc
 use super::journal::take_back_files;
 use super::paths::{
     apply_asset_file_moves, editor_asset_trash_file, normalize_asset_file_name, normalize_asset_labels,
-    normalize_asset_path, open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
-    write_project_file_atomically,
+    normalize_asset_path, open_project_dir_from_state, other_file_stands_at, parse_asset_id,
+    source_path_from_registry_path, write_project_file_atomically,
 };
 use super::scripts::normalize_script_class_name;
 use super::{
@@ -328,7 +328,7 @@ fn move_project_asset_journaled_with_write(
     validate_asset_registry_for_project(service, registry)?;
     let (_, source_file) = existing_project_relative_file(project_dir, &source_file_path)?;
     let (_, target_file) = writable_project_relative_file(project_dir, target_path)?;
-    if target_file.exists() {
+    if other_file_stands_at(&source_file, &target_file)? {
         return Err(EditorProjectError::AssetPathExists(target_path.to_owned()));
     }
     let script_rename = prepare_script_class_rename(id, &source_file_path, target_path, &source_file, &target_file)?;
