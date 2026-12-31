@@ -50,7 +50,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    `PhysicsDebugDraw3D` fills the debug buffer.
 3. Each step copies the configured timestep, solver iterations and CCD
    switch into Rapier's integration parameters, steps, then clears the
-   forces and torques applied to every body.
+   forces and torques of the bodies that hold one. The other bodies are
+   not borrowed mutably: Rapier goes over every mutably borrowed body
+   again in its next step.
 
 ## Invariants and decisions
 
