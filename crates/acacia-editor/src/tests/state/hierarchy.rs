@@ -580,3 +580,85 @@ fn move_node_before_root_allows_multiple_world_roots() {
     );
     assert!(snapshot.can_undo);
 }
+
+fn graph_state(nodes: Vec<Node>) -> EditorState {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_nodes(nodes);
+    state
+}
+
+#[test]
+fn graph_validation_names_the_first_node_whose_ancestors_reach_no_root() {
+    let ids: Vec<String> = (0..4).map(|_| Uuid::new_v4().to_string()).collect();
+    let [root, leaf, a, b] = [&ids[0], &ids[1], &ids[2], &ids[3]];
+    // `leaf` hangs under the cycle of `a` and `b` and comes before both.
+    let state = graph_state(vec![
+        Node::new(root.clone(), "Root"),
+        Node::new(leaf.clone(), "Leaf").with_parent_id(Some(a.clone())),
+        Node::new(a.clone(), "A").with_parent_id(Some(b.clone())),
+        Node::new(b.clone(), "B").with_parent_id(Some(a.clone())),
+    ]);
+
+    assert!(matches!(
+        state.to_node_file(),
+        Err(EditorStateError::CyclicHierarchy(id)) if id == *leaf
+    ));
+}
+
+#[test]
+fn graph_validation_names_a_node_that_is_its_own_parent() {
+    let root = Uuid::new_v4().to_string();
+    let own = Uuid::new_v4().to_string();
+    let state = graph_state(vec![
+        Node::new(root, "Root"),
+        Node::new(own.clone(), "Own").with_parent_id(Some(own.clone())),
+    ]);
+
+    assert!(matches!(
+        state.to_node_file(),
+        Err(EditorStateError::CyclicHierarchy(id)) if id == own
+    ));
+}
+
+#[test]
+fn graph_validation_accepts_a_chain_as_deep_as_the_world() {
+    let ids: Vec<String> = (0..6).map(|_| Uuid::new_v4().to_string()).collect();
+    // Listed leaf first, so every parent comes after its child.
+    let nodes = (0..ids.len())
+        .rev()
+        .map(|place| {
+            let parent = place.checked_sub(1).map(|parent| ids[parent].clone());
+            Node::new(ids[place].clone(), format!("Link{place}")).with_parent_id(parent)
+        })
+        .collect();
+
+    assert_eq!(graph_state(nodes).to_node_file().unwrap().nodes.len(), ids.len());
+}
+
+#[test]
+fn graph_validation_names_a_repeated_id_before_a_missing_parent() {
+    let root = Uuid::new_v4().to_string();
+    let twice = Uuid::new_v4().to_string();
+    let missing = Uuid::new_v4().to_string();
+    let state = graph_state(vec![
+        Node::new(root.clone(), "Root"),
+        Node::new(twice.clone(), "First").with_parent_id(Some(missing.clone())),
+        Node::new(twice.clone(), "Second").with_parent_id(Some(root.clone())),
+    ]);
+
+    assert!(matches!(
+        state.to_node_file(),
+        Err(EditorStateError::DuplicateNodeId(id)) if id == twice
+    ));
+
+    let orphan = Uuid::new_v4().to_string();
+    let state = graph_state(vec![
+        Node::new(root, "Root"),
+        Node::new(orphan.clone(), "Orphan").with_parent_id(Some(missing.clone())),
+    ]);
+    assert!(matches!(
+        state.to_node_file(),
+        Err(EditorStateError::MissingParent { node_id, parent_id }) if node_id == orphan && parent_id == missing
+    ));
+}

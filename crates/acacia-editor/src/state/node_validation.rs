@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use acacia_node::TransformData2D;
 
@@ -37,9 +37,11 @@ fn is_script_identifier(value: &str) -> bool {
 }
 
 pub(super) fn validate_node_graph(nodes: &[Node]) -> Result<(), EditorStateError> {
-    let mut ids = HashSet::new();
-    for node in nodes {
-        if !ids.insert(node.id.as_str()) {
+    // Where each id stands in `nodes`, so an id is hashed once as a node and
+    // once as a parent, and the walks below follow places, not ids.
+    let mut place_by_id = HashMap::with_capacity(nodes.len());
+    for (place, node) in nodes.iter().enumerate() {
+        if place_by_id.insert(node.id.as_str(), place).is_some() {
             return Err(EditorStateError::DuplicateNodeId(node.id.clone()));
         }
     }
@@ -49,31 +51,37 @@ pub(super) fn validate_node_graph(nodes: &[Node]) -> Result<(), EditorStateError
         return Err(EditorStateError::InvalidRootCount(root_count));
     }
 
+    let mut parents = Vec::with_capacity(nodes.len());
     for node in nodes {
         validate_node_name(&node.id, &node.name)?;
         validate_node_transform(node)?;
-        if let Some(parent_id) = &node.parent_id
-            && !ids.contains(parent_id.as_str())
-        {
-            return Err(EditorStateError::MissingParent {
-                node_id: node.id.clone(),
-                parent_id: parent_id.clone(),
-            });
-        }
+        let parent = match &node.parent_id {
+            Some(parent_id) => {
+                Some(
+                    *place_by_id
+                        .get(parent_id.as_str())
+                        .ok_or_else(|| EditorStateError::MissingParent {
+                            node_id: node.id.clone(),
+                            parent_id: parent_id.clone(),
+                        })?,
+                )
+            }
+            None => None,
+        };
+        parents.push(parent);
     }
 
-    let parent_by_id = nodes
-        .iter()
-        .map(|node| (node.id.as_str(), node.parent_id.as_deref()))
-        .collect::<HashMap<_, _>>();
-    for node in nodes {
-        let mut visited = HashSet::new();
-        let mut cursor = Some(node.id.as_str());
-        while let Some(node_id) = cursor {
-            if !visited.insert(node_id) {
+    // A node under a root has fewer ancestors than there are nodes. One with
+    // as many is in a cycle, or under one.
+    for (place, node) in nodes.iter().enumerate() {
+        let mut ancestors = 0;
+        let mut cursor = parents[place];
+        while let Some(parent) = cursor {
+            ancestors += 1;
+            if ancestors == nodes.len() {
                 return Err(EditorStateError::CyclicHierarchy(node.id.clone()));
             }
-            cursor = parent_by_id.get(node_id).and_then(|parent| *parent);
+            cursor = parents[parent];
         }
     }
 
