@@ -62,6 +62,9 @@ pub struct AudioEvents {
     /// is told apart although both count their events from one.
     #[cfg(feature = "native-scripts")]
     pub(super) script_scope: u32,
+    /// The callbacks scripts registered for the notices of these events.
+    #[cfg(feature = "native-scripts")]
+    pub(super) script_callbacks: super::script_callbacks::ScriptCallbacks,
     capacity: usize,
 }
 
@@ -96,6 +99,8 @@ impl AudioEvents {
             updating: 0,
             #[cfg(feature = "native-scripts")]
             script_scope: super::script_instance::next_scope(),
+            #[cfg(feature = "native-scripts")]
+            script_callbacks: Default::default(),
             capacity,
         })
     }

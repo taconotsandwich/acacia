@@ -648,12 +648,9 @@ mod wiring {
         #[cfg(feature = "acacia-audio")]
         {
             events.register::<acacia_audio::AudioConcurrencyDecision>();
-            events.register::<acacia_audio::engine::AudioMarkerCrossed>();
             events.register::<acacia_audio::AudioBeatEvent>();
             events.register::<acacia_audio::AudioBarEvent>();
             events.register::<acacia_audio::AudioSubdivisionEvent>();
-            events.register::<acacia_audio::AudioProgrammerRequest>();
-            events.register::<acacia_audio::AudioEventStopped>();
             events.register::<acacia_audio::AudioDeviceListChange>();
             events.register::<acacia_audio::AudioInputDeviceLost>();
             events.register::<acacia_audio::AudioInputPermissionChanged>();

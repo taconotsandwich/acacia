@@ -224,6 +224,8 @@ pub use acacia_audio_event::AudioProcessorInspection;
 pub use acacia_audio_event::AudioProcessorsInspection;
 pub use acacia_audio_event::AudioSpawnOptions;
 pub use acacia_audio_event::AudioStateGroupInspection;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioSubscription;
 pub use acacia_audio_event::BusAnalysisInspection;
 pub use acacia_audio_event::DEFAULT_AUDIO_OWNER_BUDGET;
 pub use acacia_audio_event::DeliveryInspection;

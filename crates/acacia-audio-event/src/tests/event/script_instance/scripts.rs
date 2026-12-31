@@ -86,23 +86,31 @@ impl Update for DeclaredAudioEventScript {
             assert_eq!(Audio::get_global_parameter(ctx, "Intensity").unwrap(), 0.9);
             self.instance.set_volume(ctx, 0.4).unwrap();
             assert_eq!(self.instance.volume(ctx).unwrap(), 0.4);
+            self.instance.on_marker(ctx, Self::heard_marker).unwrap();
+            self.instance.on_stopped(ctx, Self::heard_stop).unwrap();
             return;
         }
-        let instance = self.instance;
-        let markers = &mut self.markers;
-        instance
-            .on_marker(ctx, |_, marker| markers.push(marker.name.clone()))
-            .unwrap();
-        if !self.markers.is_empty() && self.stops == 0 && instance.state(ctx).unwrap() == EventState::Playing {
-            instance.stop(ctx, AudioFade::NONE).unwrap();
+        if !self.markers.is_empty() && self.stops == 0 && self.instance.state(ctx).unwrap() == EventState::Playing {
+            self.instance.stop(ctx, AudioFade::NONE).unwrap();
         }
-        let stops = &mut self.stops;
-        instance.on_stopped(ctx, |_, _| *stops += 1).unwrap();
+    }
+}
+
+impl DeclaredAudioEventScript {
+    fn heard_marker(&mut self, ctx: &mut ScriptCtx<'_>, marker: &AudioMarker) {
+        // The callback has the context, so it reaches the engine.
+        assert!(!self.instance.is_released(ctx));
+        self.markers.push(marker.name.clone());
+    }
+
+    fn heard_stop(&mut self, _ctx: &mut ScriptCtx<'_>, stopped: &AudioEventStopped) {
+        assert_eq!(stopped.event, self.instance);
+        self.stops += 1;
     }
 }
 
 #[test]
-fn a_declared_access_script_drives_an_event_and_hears_its_notices() {
+fn a_declared_access_script_drives_an_event_and_its_callbacks_hear_its_notices() {
     let mut rig = ScriptEventRig::new();
     rig.register_clip("clips/declared", 48_000);
     let mut def = single_event("declared", "clips/declared");
@@ -132,9 +140,9 @@ fn a_declared_access_script_drives_an_event_and_hears_its_notices() {
         },
     );
     for _ in 0..8 {
-        rig.harness.update();
-        rig.tick_audio(256);
+        rig.frame(256);
     }
+    rig.deliver();
     rig.harness
         .script::<DeclaredAudioEventScript, _>(rig.node, |script, ctx| {
             assert_eq!(
