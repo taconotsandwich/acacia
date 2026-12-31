@@ -294,6 +294,7 @@ fn project_test_measurements(target: &BenchmarkTarget, data: &[u8], batch: &mut 
     };
 
     let mut emitted = 0usize;
+    let mut seen = EmittedCases::default();
     for result in results {
         let test_id = result["descriptor"]["id"].as_str().unwrap_or("<unknown>");
         check_project_test_result_status(test_id, result)?;
@@ -301,8 +302,8 @@ fn project_test_measurements(target: &BenchmarkTarget, data: &[u8], batch: &mut 
             continue;
         };
         let test_prefix = normalize_project_test_id(test_id);
-        for item in measurements {
-            emitted += emit_project_test_measurement(&test_prefix, item, &metrics, batch)?;
+        for (index, item) in measurements.iter().enumerate() {
+            emitted += emit_project_test_measurement(test_id, &test_prefix, index, item, &metrics, &mut seen, batch)?;
         }
     }
     if emitted == 0 {
@@ -362,10 +363,19 @@ fn normalize_project_test_id(test_id: &str) -> String {
     normalized.trim_end_matches('.').to_owned()
 }
 
+#[derive(Default)]
+struct EmittedCases {
+    prefixes: BTreeMap<String, String>,
+    metrics: BTreeMap<(String, Metric), String>,
+}
+
 fn emit_project_test_measurement(
+    test_id: &str,
     test_prefix: &str,
+    measurement_index: usize,
     item: &Value,
     metrics: &ProjectTestMetrics,
+    seen: &mut EmittedCases,
     batch: &mut Batch,
 ) -> Result<usize, String> {
     let name = item["name"]
@@ -377,6 +387,20 @@ fn emit_project_test_measurement(
     } else {
         format!("{test_prefix}.{name}")
     };
+    let source = format!("test '{test_id}' measurement '{name}' (#{})", measurement_index + 1);
+    if let Some(previous) = seen.prefixes.insert(case_prefix.clone(), source.clone()) {
+        return Err(format!(
+            "duplicate benchmark case id '{case_prefix}' emitted by both {previous} and {source}"
+        ));
+    }
+    let mut push_unique = |id: String, metric: Metric, value: f64| -> Result<(), String> {
+        if let Some(previous) = seen.metrics.insert((id.clone(), metric.clone()), source.clone()) {
+            return Err(format!(
+                "duplicate benchmark case id '{id}' ({metric}) emitted by both {previous} and {source}"
+            ));
+        }
+        row(batch, id, metric, value)
+    };
     let mut emitted = 0usize;
     if let Some(metric) = &metrics.time {
         let factor = if metric.unit() == Some("ms") { 1.0 } else { 1_000_000.0 };
@@ -386,25 +410,18 @@ fn emit_project_test_measurement(
         let p95_ms = item["p95_frame_ms"]
             .as_f64()
             .ok_or_else(|| format!("measurement '{name}' missing p95_frame_ms"))?;
-        row(
-            batch,
+        push_unique(
             format!("{case_prefix}.frame_ms_median"),
             metric.clone(),
             median_ms * factor,
         )?;
-        row(
-            batch,
-            format!("{case_prefix}.frame_ms_p95"),
-            metric.clone(),
-            p95_ms * factor,
-        )?;
+        push_unique(format!("{case_prefix}.frame_ms_p95"), metric.clone(), p95_ms * factor)?;
         emitted += 2;
     }
     if let Some(metric) = &metrics.count
         && let Some(allocs) = item["allocations_per_frame"].as_u64()
     {
-        row(
-            batch,
+        push_unique(
             format!("{case_prefix}.allocations_per_frame"),
             metric.clone(),
             allocs as f64,
@@ -418,7 +435,7 @@ fn emit_project_test_measurement(
             "managed_allocated_bytes_per_frame",
         ] {
             if let Some(value) = item[field].as_u64() {
-                row(batch, format!("{case_prefix}.{field}"), metric.clone(), value as f64)?;
+                push_unique(format!("{case_prefix}.{field}"), metric.clone(), value as f64)?;
                 emitted += 1;
             }
         }

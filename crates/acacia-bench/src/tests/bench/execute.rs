@@ -618,3 +618,81 @@ metric="count"
         Some(&vec![4096.0])
     );
 }
+
+#[test]
+fn project_test_measurements_reject_duplicate_case_ids_and_name_both_sources() {
+    let target = crate::test_support::registry(
+        r#"
+sets=["perf"]
+[[targets]]
+id="scene-perf"
+sets=["perf"]
+runner="project-test"
+project="samples/sample-3d-minimal"
+cases=["perf.window.frame"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("scene-perf")
+    .unwrap();
+
+    let cross_language_collision = serde_json::to_vec(&serde_json::json!({
+        "results": [
+            {
+                "descriptor": { "id": "Perf.Window" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 2.0,
+                    "p95_frame_ms": 3.0
+                }]
+            },
+            {
+                "descriptor": { "id": "perf::window" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 4.0,
+                    "p95_frame_ms": 5.0
+                }]
+            }
+        ]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &cross_language_collision, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("perf.window.frame"), "{error}");
+    assert!(error.contains("Perf.Window"), "{error}");
+    assert!(error.contains("perf::window"), "{error}");
+
+    let same_test_duplicate = serde_json::to_vec(&serde_json::json!({
+        "results": [{
+            "descriptor": { "id": "perf::window" },
+            "status": "passed",
+            "failures": [],
+            "measurements": [
+                {
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 2.0,
+                    "p95_frame_ms": 3.0
+                },
+                {
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 4.0,
+                    "p95_frame_ms": 5.0
+                }
+            ]
+        }]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &same_test_duplicate, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("perf.window.frame"), "{error}");
+    assert!(error.contains("#1") && error.contains("#2"), "{error}");
+}

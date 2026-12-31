@@ -256,36 +256,112 @@ fn budget_violation_records_measurement_and_names_measured_limit_and_frames() {
 
 #[test]
 fn allocation_budget_fails_exactly_on_live_heap_allocations() {
-    assert!(ProcessCountingAllocator::is_installed());
-    let before = Heap::now();
-    let probe_block = vec![0xCDu8; 4096];
-    std::hint::black_box(&probe_block);
-    let during = Heap::now();
-    assert!(during.allocations > before.allocations);
-    assert!(during.allocated_bytes >= before.allocated_bytes + 4096);
-    drop(probe_block);
-    let after = Heap::now();
-    assert!(after.held() < during.held() || after.held_bytes() < during.held_bytes());
+    const MARKER: &str = "ACACIA_LIVE_ALLOC_BUDGET_CHILD_OK";
+    if std::env::var_os("ACACIA_TEST_LIVE_ALLOC_BUDGET_CHILD").is_some() {
+        assert!(ProcessCountingAllocator::is_installed());
+        let before = Heap::now();
+        let probe_block = vec![0xCDu8; 4096];
+        std::hint::black_box(&probe_block);
+        let during = Heap::now();
+        assert!(during.allocations > before.allocations);
+        assert!(during.allocated_bytes >= before.allocated_bytes + 4096);
+        drop(probe_block);
+        let after = Heap::now();
+        assert!(after.held() < during.held() || after.held_bytes() < during.held_bytes());
 
+        let directory = tempfile::tempdir().unwrap();
+        let evidence = Evidence::new(directory.path().join("run"), directory.path(), "alloc", false).unwrap();
+        let mut fake_ms = VecDeque::from([1.0, 1.0, 1.0]);
+        let probes = MeasurementProbes::new(
+            move |_| fake_ms.pop_front().expect("fake frame duration"),
+            Heap::now,
+            || Some(8_388_608),
+        );
+        let mut commands = BTreeMap::new();
+        commands.insert(
+            0,
+            vec![TestCommand::BeginMeasure {
+                name: "alloc.budget".into(),
+                options: MeasureOptions {
+                    warmup_frames: 0,
+                    sample_frames: 3,
+                },
+                budget: Some(MeasureBudget {
+                    max_allocated_bytes_per_frame: Some(512),
+                    ..Default::default()
+                }),
+                source: None,
+            }],
+        );
+        let mut host = ScriptedHost {
+            frame: 0,
+            warmup_alloc_bytes: 0,
+            sample_alloc_bytes: 2048,
+            warmup_frames: 0,
+            total_frames: 3,
+            commands_by_frame: commands,
+            retained: Vec::with_capacity(4),
+            synthetic_allocs: None,
+        };
+        let mut session = TestSession::new(descriptor(), evidence, BTreeMap::new()).with_measurement_probes(probes);
+        pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+        while pollster::block_on(session.advance(&mut host)).status == TestStatus::Running {}
+        let result = pollster::block_on(session.finish(&mut host, false));
+        assert_eq!(result.status, TestStatus::Failed);
+        let failure = &result.failures[0];
+        assert_eq!(failure.kind, FailureKind::Assertion);
+        assert!(
+            failure.message.contains("max_allocated_bytes_per_frame"),
+            "{}",
+            failure.message
+        );
+        assert!(failure.message.contains("512"), "{}", failure.message);
+        assert!(failure.message.contains("3 frames"), "{}", failure.message);
+        println!("{MARKER}");
+        std::process::exit(0);
+    }
+
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .env("ACACIA_TEST_LIVE_ALLOC_BUDGET_CHILD", "1")
+        .args([
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+            "allocator_tests::allocation_budget_fails_exactly_on_live_heap_allocations",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains(MARKER),
+        "child failed or ran 0 tests ({}):\n{stdout}\n{stderr}",
+        output.status
+    );
+}
+
+#[test]
+fn unmeasured_allocations_fail_allocation_budget_through_test_session() {
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(directory.path().join("run"), directory.path(), "alloc", false).unwrap();
-    let mut fake_ms = VecDeque::from([1.0, 1.0, 1.0]);
+    let evidence = Evidence::new(directory.path().join("run"), directory.path(), "unmeasured", false).unwrap();
+    let mut fake_ms = VecDeque::from([2.0, 2.0]);
     let probes = MeasurementProbes::new(
         move |_| fake_ms.pop_front().expect("fake frame duration"),
-        Heap::now,
+        Heap::default,
         || Some(8_388_608),
-    );
+    )
+    .with_allocations_measured(false);
     let mut commands = BTreeMap::new();
     commands.insert(
         0,
         vec![TestCommand::BeginMeasure {
-            name: "alloc.budget".into(),
+            name: "alloc.unmeasured".into(),
             options: MeasureOptions {
                 warmup_frames: 0,
-                sample_frames: 3,
+                sample_frames: 2,
             },
             budget: Some(MeasureBudget {
-                max_allocated_bytes_per_frame: Some(512),
+                max_allocations_per_frame: Some(0),
                 ..Default::default()
             }),
             source: None,
@@ -294,11 +370,11 @@ fn allocation_budget_fails_exactly_on_live_heap_allocations() {
     let mut host = ScriptedHost {
         frame: 0,
         warmup_alloc_bytes: 0,
-        sample_alloc_bytes: 2048,
+        sample_alloc_bytes: 0,
         warmup_frames: 0,
-        total_frames: 3,
+        total_frames: 2,
         commands_by_frame: commands,
-        retained: Vec::with_capacity(4),
+        retained: Vec::new(),
         synthetic_allocs: None,
     };
     let mut session = TestSession::new(descriptor(), evidence, BTreeMap::new()).with_measurement_probes(probes);
@@ -306,15 +382,92 @@ fn allocation_budget_fails_exactly_on_live_heap_allocations() {
     while pollster::block_on(session.advance(&mut host)).status == TestStatus::Running {}
     let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(result.status, TestStatus::Failed);
+    assert_eq!(result.measurements.len(), 1);
+    assert_eq!(result.measurements[0].allocations_per_frame, None);
+    assert_eq!(result.measurements[0].allocated_bytes_per_frame, None);
     let failure = &result.failures[0];
     assert_eq!(failure.kind, FailureKind::Assertion);
     assert!(
-        failure.message.contains("max_allocated_bytes_per_frame"),
+        failure.message.contains("not measured") && failure.message.contains("max_allocations_per_frame"),
         "{}",
         failure.message
     );
-    assert!(failure.message.contains("512"), "{}", failure.message);
-    assert!(failure.message.contains("3 frames"), "{}", failure.message);
+}
+
+#[test]
+fn omitted_allocator_reason_names_plugin_crate_and_file_in_budget_failure() {
+    const MARKER: &str = "ACACIA_OMISSION_REASON_CHILD_OK";
+    if std::env::var_os("ACACIA_TEST_OMISSION_REASON_CHILD").is_some() {
+        ProcessCountingAllocator::record_omission_reason(
+            "plugin crate 'custom_alloc' matched #[global_allocator] in src/alloc.rs \
+             (the build scans plugin sources without evaluating #[cfg] attributes)",
+        );
+        let directory = tempfile::tempdir().unwrap();
+        let evidence = Evidence::new(directory.path().join("run"), directory.path(), "omitted", false).unwrap();
+        let mut fake_ms = VecDeque::from([1.0, 1.0]);
+        let probes = MeasurementProbes::new(
+            move |_| fake_ms.pop_front().expect("fake frame duration"),
+            Heap::default,
+            || Some(8_388_608),
+        )
+        .with_allocations_measured(false);
+        let mut commands = BTreeMap::new();
+        commands.insert(
+            0,
+            vec![TestCommand::BeginMeasure {
+                name: "alloc.omitted".into(),
+                options: MeasureOptions {
+                    warmup_frames: 0,
+                    sample_frames: 2,
+                },
+                budget: Some(MeasureBudget {
+                    max_allocated_bytes_per_frame: Some(0),
+                    ..Default::default()
+                }),
+                source: None,
+            }],
+        );
+        let mut host = ScriptedHost {
+            frame: 0,
+            warmup_alloc_bytes: 0,
+            sample_alloc_bytes: 0,
+            warmup_frames: 0,
+            total_frames: 2,
+            commands_by_frame: commands,
+            retained: Vec::new(),
+            synthetic_allocs: None,
+        };
+        let mut session = TestSession::new(descriptor(), evidence, BTreeMap::new()).with_measurement_probes(probes);
+        pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+        while pollster::block_on(session.advance(&mut host)).status == TestStatus::Running {}
+        let result = pollster::block_on(session.finish(&mut host, false));
+        assert_eq!(result.status, TestStatus::Failed);
+        let message = &result.failures[0].message;
+        assert!(
+            message.contains("not measured") && message.contains("custom_alloc") && message.contains("src/alloc.rs"),
+            "{message}"
+        );
+        println!("{MARKER}");
+        std::process::exit(0);
+    }
+
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .env("ACACIA_TEST_OMISSION_REASON_CHILD", "1")
+        .args([
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+            "allocator_tests::omitted_allocator_reason_names_plugin_crate_and_file_in_budget_failure",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains(MARKER),
+        "child failed or ran 0 tests ({}):\n{stdout}\n{stderr}",
+        output.status
+    );
 }
 
 /// Proxy check verifying that the Cargo dependency graphs and entry sources of
@@ -471,7 +624,8 @@ mod real_worker_end_to_end {
     }
 
     #[test]
-    fn real_native_worker_measures_frames_excludes_warmup_and_writes_results_json() {
+    fn real_native_worker_measures_frames_excludes_warmup_and_roundtrips_test_result() {
+        const MARKER: &str = "ACACIA_REAL_MEASURE_WORKER_OK";
         if std::env::var_os("ACACIA_TEST_REAL_MEASURE_WORKER").is_some() {
             let directory = tempfile::tempdir().unwrap();
             let mut descriptor = native::discover()
@@ -534,7 +688,7 @@ mod real_worker_end_to_end {
             );
             assert!(measurement.peak_rss_growth_bytes.is_some(), "{measurement:?}");
 
-            let results_path = directory.path().join("results.json");
+            let results_path = directory.path().join("result_roundtrip.json");
             let json = serde_json::to_vec_pretty(&result).unwrap();
             std::fs::write(&results_path, &json).unwrap();
             let decoded: TestResult = serde_json::from_slice(&std::fs::read(&results_path).unwrap()).unwrap();
@@ -553,6 +707,7 @@ mod real_worker_end_to_end {
                 measurement.managed_allocated_bytes_per_frame
             );
             assert!((roundtripped.median_frame_ms - measurement.median_frame_ms).abs() < 1e-12);
+            println!("{MARKER}");
             std::process::exit(0);
         }
 
@@ -560,18 +715,21 @@ mod real_worker_end_to_end {
             .env("ACACIA_TEST_REAL_MEASURE_WORKER", "1")
             .args([
                 "--exact",
+                "--test-threads=1",
+                "--nocapture",
                 concat!(
                     "allocator_tests::real_worker_end_to_end::",
-                    "real_native_worker_measures_frames_excludes_warmup_and_writes_results_json"
+                    "real_native_worker_measures_frames_excludes_warmup_and_roundtrips_test_result"
                 ),
             ])
             .output()
             .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            output.status.success(),
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+            output.status.success() && stdout.contains(MARKER),
+            "child failed or ran 0 tests ({}):\n{stdout}\n{stderr}",
+            output.status
         );
     }
 }

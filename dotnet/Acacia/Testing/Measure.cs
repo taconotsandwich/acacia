@@ -132,13 +132,10 @@ public static class Measure
         {
             using var process = Process.GetCurrentProcess();
             long peak = process.PeakWorkingSet64;
-            if (peak <= 0)
-                peak = process.WorkingSet64;
             if (peak > 0)
                 return (ulong)peak;
         }
         catch (PlatformNotSupportedException) { }
-        long workingSet = Environment.WorkingSet;
-        return workingSet > 0 ? (ulong)workingSet : null;
+        return null;
     }
 }

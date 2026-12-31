@@ -143,7 +143,10 @@ fn generated_images_use_only_the_selected_play_switches() {
                     assert!(child.as_array().unwrap().is_empty());
                     continue;
                 }
-                assert_eq!(dependencies.len(), 2);
+                assert_eq!(dependencies.len(), if tests.is_enabled() { 3 } else { 2 });
+                if tests.is_enabled() {
+                    assert!(dependencies.contains_key("acacia-test"));
+                }
                 let backend = tests.child_backend_feature();
                 let mut expected_child = vec![toml::Value::from(backend), "dimension-2d".into(), "dimension-3d".into()];
                 for feature in super::CHILD_SWITCH_FEATURES {
@@ -399,7 +402,7 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
     )
     .unwrap();
     assert!(
-        !play_main.contains("TestCountingAllocator") && !play_main.contains("global_allocator"),
+        !play_main.contains("ProcessCountingAllocator") && !play_main.contains("global_allocator"),
         "normal editor Play image must not install the counting allocator"
     );
     for tests in [ProjectTestImage::App, ProjectTestImage::Editor] {
@@ -414,8 +417,8 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
         )
         .unwrap();
         assert!(
-            !inspect_main.contains("TestCountingAllocator") && !inspect_main.contains("global_allocator"),
-            "{tests:?} inspection image must not install TestCountingAllocator"
+            !inspect_main.contains("ProcessCountingAllocator") && !inspect_main.contains("global_allocator"),
+            "{tests:?} inspection image must not install ProcessCountingAllocator"
         );
         let (_, test_main) = render(
             workspace.path(),
@@ -428,8 +431,9 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
         )
         .unwrap();
         assert!(
-            test_main.contains("#[global_allocator]") && test_main.contains("acacia_play_child::TestCountingAllocator"),
-            "{tests:?} test worker image must install TestCountingAllocator"
+            test_main.contains("#[global_allocator]")
+                && test_main.contains("acacia_test::engine::ProcessCountingAllocator"),
+            "{tests:?} test worker image must install ProcessCountingAllocator directly"
         );
     }
 
@@ -438,7 +442,7 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
     std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
     std::fs::write(
         plugin_dir.join("src/lib.rs"),
-        "#[global_allocator]\nstatic PROJECT_ALLOC: std::alloc::System = std::alloc::System;\n",
+        "#[cfg(test)]\n#[global_allocator]\nstatic PROJECT_ALLOC: std::alloc::System = std::alloc::System;\n",
     )
     .unwrap();
     let custom_alloc_plugin = crate::native_plugins::ResolvedNativePlugin {
@@ -446,7 +450,7 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
             key: "custom_alloc".into(),
             package_name: "custom_alloc".into(),
             library_name: "custom_alloc".into(),
-            crate_dir: plugin_dir,
+            crate_dir: plugin_dir.clone(),
             cargo_manifest: toml::from_str("[package]\nname = \"custom_alloc\"\n").unwrap(),
             features: Default::default(),
         },
@@ -456,6 +460,10 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
         links_script_api: true,
         engine_root: root.clone(),
     };
+    assert_eq!(
+        super::find_global_allocator_file(&plugin_dir),
+        Some(std::path::PathBuf::from("src/lib.rs"))
+    );
     let (_, skipped_main) = render(
         workspace.path(),
         &root,
@@ -467,17 +475,54 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
     )
     .unwrap();
     assert!(
-        !skipped_main.contains("TestCountingAllocator") && !skipped_main.contains("global_allocator"),
-        "Play test image must skip TEST_ALLOCATOR when a project plugin defines #[global_allocator]"
+        !skipped_main.contains("static TEST_ALLOCATOR")
+            && !skipped_main.lines().any(|line| line.trim() == "#[global_allocator]"),
+        "Play test image must skip #[global_allocator] when a project plugin defines one: {skipped_main}"
+    );
+    assert!(
+        skipped_main.contains("record_omission_reason")
+            && skipped_main.contains("custom_alloc")
+            && skipped_main.contains("src/lib.rs"),
+        "Play test image must record the plugin crate and file in record_omission_reason: {skipped_main}"
     );
 
+    // Comments, normal strings, raw strings, byte/C raw strings, char literals
+    // including '"', and lifetimes must not trigger false positives.
+    for clean_source in [
+        "// #[global_allocator]\n/* #[global_allocator] */\nconst S: &str = \"#[global_allocator]\";\n",
+        "const Q: char = '\"';\nconst S: &str = \"#[global_allocator]\";\n",
+        "const BQ: u8 = b'\"';\nconst S: &str = \"#[global_allocator]\";\n",
+        "const R0: &str = r\"#[global_allocator]\";\n",
+        "const R1: &str = r#\"hello \" #[global_allocator] world\"#;\n",
+        "const R2: &str = r##\"foo \"# #[global_allocator] bar\"##;\n",
+        "const BR: &[u8] = br#\"#[global_allocator]\"#;\n",
+        "const CR: &core::ffi::CStr = cr#\"#[global_allocator]\"#;\n",
+        "fn lifetime<'a>(s: &'a str) -> &'a str { let _ = \"#[global_allocator]\"; s }\n",
+    ] {
+        assert!(
+            !super::source_defines_global_allocator(clean_source),
+            "false positive on: {clean_source}"
+        );
+    }
+
+    for positive_source in [
+        "const Q: char = '\"';\n#[global_allocator]\nstatic A: System = System;\n",
+        "const R: &str = r#\"ok\"#;\n#[cfg(test)]\n#[global_allocator]\nstatic A: System = System;\n",
+        "#[cfg_attr(not(test), global_allocator)]\nstatic A: System = System;\n",
+    ] {
+        assert!(
+            super::source_defines_global_allocator(positive_source),
+            "missed allocator in: {positive_source}"
+        );
+    }
+
+    let note = super::duplicate_global_allocator_note("error[E0152]: duplicate lang item `global_allocator`")
+        .expect("E0152 note");
+    assert!(note.contains("ProcessCountingAllocator"), "{note}");
+    assert!(note.contains("removing #[global_allocator]"), "{note}");
     assert!(
-        !super::source_defines_global_allocator(
-            "// #[global_allocator]\n/* #[global_allocator] */\nconst S: &str = \"#[global_allocator]\";\n"
-        ),
-        "comments and string literals must not trigger global_allocator detection"
+        !note.contains("#[cfg(not(feature = \"acacia-tests\"))]"),
+        "advice must not suggest cfg-gating a plugin's own #[global_allocator]: {note}"
     );
-    assert!(super::source_defines_global_allocator(
-        "#[cfg_attr(not(test), global_allocator)]\nstatic A: System = System;\n"
-    ));
+    assert_eq!(super::duplicate_global_allocator_note("error: unrelated"), None);
 }

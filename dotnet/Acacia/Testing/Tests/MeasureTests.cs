@@ -175,6 +175,20 @@ public sealed class MeasureTests
             new MeasureBudget { MaxAllocatedBytesPerFrame = 0 }.Check(measurement)
         );
         Assert.Contains("not measured", bytesFailure.Message);
+
+        Measurement withoutPeakRss = Measure.RunWithProbes(
+            "inline.no-peak-rss",
+            2,
+            () => { },
+            () => () => 1.0,
+            () => 0L,
+            () => null
+        );
+        Assert.Null(withoutPeakRss.PeakRssGrowthBytes);
+        TestFailure rssFailure = Assert.Throws<TestFailure>(() =>
+            new MeasureBudget { MaxPeakRssGrowthBytes = 0 }.Check(withoutPeakRss)
+        );
+        Assert.Contains("not measured", rssFailure.Message);
     }
 
     [Fact]

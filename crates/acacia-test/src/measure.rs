@@ -46,6 +46,10 @@ pub struct MeasureBudget {
     pub max_p95_frame_ms: Option<f64>,
     pub max_allocations_per_frame: Option<u64>,
     pub max_allocated_bytes_per_frame: Option<u64>,
+    /// Maximum allowed growth of the process peak RSS high-water mark across
+    /// the measurement window, in bytes. Because this tracks the process
+    /// high-water mark, a window whose memory stays below an earlier peak
+    /// reports `0`.
     pub max_peak_rss_growth_bytes: Option<u64>,
     pub max_managed_allocated_bytes_per_frame: Option<u64>,
 }
@@ -100,13 +104,14 @@ impl MeasureBudget {
         if let Some(limit) = self.max_allocations_per_frame {
             match measurement.allocations_per_frame {
                 None => {
+                    let reason = unmeasured_native_allocations_reason();
                     return Err(unmeasured_budget_failure(
                         name,
                         "max_allocations_per_frame",
                         limit,
                         "allocations/frame",
                         frames,
-                        "native allocations were not measured (no ProcessCountingAllocator installed)",
+                        &reason,
                     ));
                 }
                 Some(measured) if measured > limit => {
@@ -125,13 +130,14 @@ impl MeasureBudget {
         if let Some(limit) = self.max_allocated_bytes_per_frame {
             match measurement.allocated_bytes_per_frame {
                 None => {
+                    let reason = unmeasured_native_allocations_reason();
                     return Err(unmeasured_budget_failure(
                         name,
                         "max_allocated_bytes_per_frame",
                         limit,
                         "bytes/frame",
                         frames,
-                        "native allocations were not measured (no ProcessCountingAllocator installed)",
+                        &reason,
                     ));
                 }
                 Some(measured) if measured > limit => {
@@ -201,6 +207,15 @@ impl MeasureBudget {
     }
 }
 
+fn unmeasured_native_allocations_reason() -> String {
+    match crate::allocator::ProcessCountingAllocator::omission_reason() {
+        Some(reason) => {
+            format!("native allocations were not measured (ProcessCountingAllocator was omitted: {reason})")
+        }
+        None => "native allocations were not measured (no ProcessCountingAllocator installed)".to_owned(),
+    }
+}
+
 #[track_caller]
 fn unmeasured_budget_failure(
     name: &str,
@@ -251,6 +266,9 @@ pub struct Measurement {
     pub allocations_per_frame: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allocated_bytes_per_frame: Option<u64>,
+    /// Growth of the process peak RSS high-water mark across the measurement
+    /// window, in bytes. A window whose memory stays below an earlier peak
+    /// reports `0`; `None` when peak RSS cannot be read on this platform.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peak_rss_growth_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -273,14 +273,8 @@ fn compile_checked_host(
 /// the same function can't link into one executable. The linker names the symbol
 /// but not this cause.
 fn duplicate_export_note(stderr: &str, plugins: &[EmbeddedNativePlugin]) -> String {
-    if stderr.contains("global_allocator")
-        && (stderr.contains("E0152") || stderr.contains("duplicate lang item") || stderr.contains("found duplicate"))
-    {
-        return "\n\nThe project or one of its dependencies defines a #[global_allocator] that \
-                conflicts with the test worker's ProcessCountingAllocator. Gate the project's \
-                #[global_allocator] with #[cfg(not(feature = \"acacia-tests\"))] to measure \
-                native allocations during project tests."
-            .to_owned();
+    if let Some(note) = acacia_project::native_plugins::duplicate_global_allocator_note(stderr) {
+        return format!("\n\n{note}");
     }
     let duplicate = ["multiple definition of", "duplicate symbol"]
         .iter()
@@ -423,10 +417,11 @@ fn render_host_main_rs(
         .map(|index| format!("extern crate project_plugin_{index};\n"))
         .collect::<String>();
     let main_body = if features.iter().any(|feature| feature == "project-tests") {
-        let install_counting_allocator = !plugins
-            .iter()
-            .any(|plugin| acacia_project::native_plugins::crate_defines_global_allocator(&plugin.crate_dir));
-        entry::test_main(target, install_counting_allocator)
+        let omission_reason = plugins.iter().find_map(|plugin| {
+            acacia_project::native_plugins::find_global_allocator_file(&plugin.crate_dir)
+                .map(|file| acacia_project::native_plugins::allocator_omission_reason(&plugin.package_name, &file))
+        });
+        entry::test_main(target, omission_reason.as_deref())
     } else if entry::is_library(target) {
         entry::LIBRARY_ENTRY.to_owned()
     } else if role.is_server() {

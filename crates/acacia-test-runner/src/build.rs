@@ -208,14 +208,8 @@ impl HostImageStages for RealHostImageStages<'_> {
         )
         .map_err(process_failure)?;
         if !output.status.success() {
-            return Err(TestFailure::new(
-                FailureKind::Setup,
-                format!(
-                    "project test build failed ({}):\n{}",
-                    output.status,
-                    String::from_utf8_lossy(&output.stderr)
-                ),
-            ));
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format_play_test_build_failure(output.status, &stderr));
         }
         Ok(build)
     }
@@ -409,6 +403,15 @@ fn play_image_failure(error: acacia_project::native_plugins::play_image::PlayIma
         PlayImageBuildError::Process(error) => process_failure(error),
         other => setup(other),
     }
+}
+
+fn format_play_test_build_failure(status: impl std::fmt::Display, stderr: &str) -> TestFailure {
+    let mut message = format!("project test image build exited with {status}: {}", stderr.trim());
+    if let Some(note) = acacia_project::native_plugins::duplicate_global_allocator_note(stderr) {
+        message.push_str("\n\n");
+        message.push_str(note);
+    }
+    TestFailure::new(FailureKind::Setup, message)
 }
 
 fn native_build_failure(error: acacia_project::native_build::NativeBuildError) -> TestFailure {

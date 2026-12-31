@@ -9,7 +9,15 @@ public sealed record MeasureBudget
     public double? MaxP95FrameMs { get; init; }
     public ulong? MaxAllocationsPerFrame { get; init; }
     public ulong? MaxAllocatedBytesPerFrame { get; init; }
+
+    /// <summary>
+    /// Maximum allowed growth of the process peak RSS high-water mark across
+    /// the measurement window, in bytes. Because this measures the process
+    /// high-water mark, a window whose memory stays below an earlier peak
+    /// reports 0.
+    /// </summary>
     public ulong? MaxPeakRssGrowthBytes { get; init; }
+
     public ulong? MaxManagedAllocatedBytesPerFrame { get; init; }
 
     public void Check(Measurement measurement, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)

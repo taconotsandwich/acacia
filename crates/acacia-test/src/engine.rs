@@ -8,21 +8,12 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    ImageTolerance, ImageToleranceError, InputRecording, InputRecordingError, MeasureBudget, MeasureBudgetError,
-    MeasureOptions, MeasureOptionsError, RecordedInput, SnapshotTolerance, SnapshotToleranceError, TestCommand,
-    TestFailure, TestOptions, TestOptionsError,
+    ImageTolerance, ImageToleranceError, InputRecording, InputRecordingError, RecordedInput, SnapshotTolerance,
+    SnapshotToleranceError, TestCommand, TestFailure, TestOptions, TestOptionsError,
 };
 
 pub use crate::allocator::{Heap, ProcessCountingAllocator};
 pub use crate::measure::MeasurementWindow;
-
-pub fn validate_measure_options(options: &MeasureOptions) -> Result<(), MeasureOptionsError> {
-    options.validate()
-}
-
-pub fn validate_measure_budget(budget: &MeasureBudget) -> Result<(), MeasureBudgetError> {
-    budget.validate()
-}
 
 pub fn read_peak_rss_bytes() -> Option<u64> {
     crate::measure::read_peak_rss_bytes()

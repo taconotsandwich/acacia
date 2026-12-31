@@ -686,7 +686,27 @@ fn counting_allocator_is_installed_only_in_test_player_hosts() {
         TargetPlatform::Linux,
     );
     assert!(
-        !skipped_entry.contains("ProcessCountingAllocator") && !skipped_entry.contains("global_allocator"),
-        "test worker host must skip ProcessCountingAllocator when a project plugin defines #[global_allocator]"
+        !skipped_entry.contains("static TEST_ALLOCATOR")
+            && !skipped_entry.lines().any(|line| line.trim() == "#[global_allocator]"),
+        "test worker host must skip #[global_allocator] when a project plugin defines one: {skipped_entry}"
+    );
+    assert!(
+        skipped_entry.contains("record_omission_reason")
+            && skipped_entry.contains("ticker-package")
+            && skipped_entry.contains("src/lib.rs"),
+        "test worker host must record the plugin crate and file in record_omission_reason: {skipped_entry}"
+    );
+
+    let note = duplicate_export_note(
+        "error[E0152]: found duplicate lang item `global_allocator`",
+        &[plugin()],
+    );
+    assert!(
+        note.contains("ProcessCountingAllocator") && note.contains("removing #[global_allocator]"),
+        "{note}"
+    );
+    assert!(
+        !note.contains("#[cfg(not(feature = \"acacia-tests\"))]"),
+        "E0152 advice must not suggest cfg-gating a plugin's own #[global_allocator]: {note}"
     );
 }

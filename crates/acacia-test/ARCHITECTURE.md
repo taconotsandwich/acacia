@@ -33,7 +33,7 @@ Package: none. Zone: runtime.
 | `engine` | Host-side validation (`validate_test_options`, `validate_input_recording*`, `validate_*_tolerance`), `TestFailure` and `RecordedInput` wire accessors, `editor_route`, `observe_value`, `match_snapshot_value`, and `TestValueSeal` |
 | `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
 | `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UITestAction`; UI targets, windows, keys |
-| `allocator`, `result`, `observation`, `measure`, `recording` | `ProcessCountingAllocator` and `Heap`; `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `Measurement`, `MeasureOptions`, `MeasureBudget`, `MeasurementWindow` (window peak RSS growth and unmeasured-metric budget failure); `InputRecording`, `InputRecordingError` |
+| `allocator`, `result`, `observation`, `measure`, `recording` | `ProcessCountingAllocator` (including optional omission reason recorded by generated test entries) and `Heap`; `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `Measurement`, `MeasureOptions`, `MeasureBudget`, `MeasurementWindow` (window peak RSS growth and unmeasured-metric budget failure); `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
 | `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `measure`, `metadata` and `ui` |
 | `src/script.rs` | The game-facing API, `acacia::testing`: options, hosts, context, expectations, probes, the attributes and `ScriptHarness` |
@@ -96,7 +96,7 @@ active case is thread-local: one native test per engine thread.
 - Dependents: `acacia` (`test-harness`), `acacia-test-runner`, `acacia-test-host`,
   `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,
   `acacia-input-editor`, `acacia-rendering3d-editor`, and generated
-  test players through `acacia-build`'s embedded host.
+  test players and Play test images through `acacia-build` and `acacia-project`.
 
 ## Features
 

@@ -10,6 +10,13 @@ public sealed record Measurement
     public double MaxFrameMs { get; init; }
     public ulong? AllocationsPerFrame { get; init; }
     public ulong? AllocatedBytesPerFrame { get; init; }
+
+    /// <summary>
+    /// Growth of the process peak RSS high-water mark across the measurement
+    /// window, in bytes. A window whose memory stays below an earlier peak
+    /// reports 0; null when peak RSS is unavailable on the current platform.
+    /// </summary>
     public ulong? PeakRssGrowthBytes { get; init; }
+
     public ulong? ManagedAllocatedBytesPerFrame { get; init; }
 }

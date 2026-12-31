@@ -1,4 +1,5 @@
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 // An allocation is counted before its pointer is handed out, and a free after
@@ -10,6 +11,7 @@ static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 static ALLOCATED_BYTES: AtomicU64 = AtomicU64::new(0);
 static FREED: AtomicU64 = AtomicU64::new(0);
 static FREED_BYTES: AtomicU64 = AtomicU64::new(0);
+static OMISSION_REASON: OnceLock<String> = OnceLock::new();
 
 /// The system's allocator with a count of every request it granted to the
 /// process, on any thread. A request the system refuses is not counted.
@@ -31,6 +33,18 @@ impl ProcessCountingAllocator {
         let probe = std::hint::black_box(Vec::<u8>::with_capacity(1));
         drop(probe);
         ALLOCATIONS.load(Ordering::Relaxed) > 0
+    }
+
+    /// Record why the test worker image omitted `#[global_allocator]` (such as
+    /// a plugin crate whose source matched `#[global_allocator]`), so
+    /// allocation-budget failures report the exact crate and file.
+    pub fn record_omission_reason(reason: impl Into<String>) {
+        let _ = OMISSION_REASON.set(reason.into());
+    }
+
+    /// The omission reason recorded by the generated test worker entry, if any.
+    pub fn omission_reason() -> Option<&'static str> {
+        OMISSION_REASON.get().map(String::as_str)
     }
 }
 
