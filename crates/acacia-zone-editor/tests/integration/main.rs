@@ -4,6 +4,7 @@ mod gizmos_and_handles;
 mod linkage;
 mod name_scope_and_layers;
 mod profile_authoring;
+mod profile_creation;
 mod query_debugger;
 #[cfg(feature = "runtime")]
 mod runtime_integration;

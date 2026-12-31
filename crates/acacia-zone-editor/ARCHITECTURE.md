@@ -133,7 +133,7 @@ the falloff a query applies.
 
 - `tests/integration/main.rs` (needs `host`): gizmos and handles,
   linkage (package, plugin name and registry claims), name scopes and
-  layers, profile authoring and the query debugger;
+  layers, profile authoring and creation, the query debugger;
   `runtime_integration` and `shell_integration` with their features.
 - `breadth.acacia-zone-editor` runs the tests with `host`, `shell` and
   `runtime` and the `import.fixture-worker` fixture.
