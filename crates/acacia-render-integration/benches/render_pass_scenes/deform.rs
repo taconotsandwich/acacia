@@ -168,7 +168,7 @@ pub(crate) fn cloth_scene(gpu: &GpuDevice, side: u32, count: usize) -> App {
 fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut Cloth, &MeshFilter), Active>) {
     clock.0 += 1;
     for (mut cloth, filter) in cloths.iter_mut() {
-        let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(&filter).get() else {
+        let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(filter).get() else {
             continue;
         };
         for (index, (particle, rest)) in cloth_particles_mut(&mut cloth)
