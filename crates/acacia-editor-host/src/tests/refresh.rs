@@ -82,6 +82,52 @@ fn render() -> RenderCoordinator {
 }
 
 #[test]
+fn a_world_refresh_that_reflects_the_world_builds_one_snapshot() {
+    crate::initialize_editor_registry();
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    state.create_node();
+    let mut session = EditorSession::from_state(state);
+    let render = render();
+    let builds = EditorSession::snapshot_builds();
+
+    let refresh = render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
+
+    assert_eq!(EditorSession::snapshot_builds(), builds + 1);
+    assert_eq!(refresh.hints, [EditorRefreshHint::World]);
+    assert!(refresh.snapshot == session.snapshot(), "the snapshot shows the session");
+    render.shutdown();
+}
+
+#[test]
+fn a_world_refresh_that_fails_to_reflect_shows_the_failure_it_reported() {
+    crate::initialize_editor_registry();
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let mut orphan = acacia_editor::state::Node::new(uuid::Uuid::from_u128(2).to_string(), "Orphan");
+    orphan.parent_id = Some(uuid::Uuid::from_u128(3).to_string());
+    state.set_nodes(vec![
+        acacia_editor::state::Node::new(uuid::Uuid::from_u128(1).to_string(), "Root"),
+        orphan,
+    ]);
+    let mut session = EditorSession::from_state(state);
+    let render = render();
+
+    let refresh = render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
+
+    assert_eq!(refresh.hints, [EditorRefreshHint::World, EditorRefreshHint::Console]);
+    assert!(
+        refresh
+            .snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("reflect serialize failed"))
+    );
+    assert!(refresh.snapshot == session.snapshot(), "the snapshot shows the session");
+    render.shutdown();
+}
+
+#[test]
 fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     crate::initialize_editor_registry();
     let mut state = EditorState::default();

@@ -153,8 +153,8 @@ impl EditorState {
             &self.script_behaviors,
             &self.failed_loads,
         ) {
-            Ok(expansion) => (expansion.nodes, expansion.meta),
-            Err(_) => (authored.to_vec(), HashMap::new()),
+            Ok(Some(expansion)) => (expansion.nodes, expansion.meta),
+            Ok(None) | Err(_) => (authored.to_vec(), HashMap::new()),
         };
         held.after = after;
         held.expansion = expansion;

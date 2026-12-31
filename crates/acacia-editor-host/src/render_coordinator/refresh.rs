@@ -13,11 +13,10 @@ impl RenderCoordinator {
     /// UI and live API commands both enter here after releasing their session borrow.
     pub fn refresh_editor(&self, session: &mut EditorSession, hints: &[EditorRefreshHint]) -> EditorRefresh {
         let snapshot = session.snapshot();
-        let reflected = hints.contains(&EditorRefreshHint::World);
-        let hints = self.refresh_from(session, &snapshot, hints);
+        let (hints, reported) = self.refresh_views(session, &snapshot, hints);
         EditorRefresh {
-            // Only reflecting the world writes to the session.
-            snapshot: if reflected { session.snapshot() } else { snapshot },
+            // Only a failure the refresh reports writes to the session.
+            snapshot: if reported { session.snapshot() } else { snapshot },
             hints,
         }
     }
@@ -30,6 +29,18 @@ impl RenderCoordinator {
         snapshot: &EditorPanelSnapshot,
         hints: &[EditorRefreshHint],
     ) -> Vec<EditorRefreshHint> {
+        self.refresh_views(session, snapshot, hints).0
+    }
+
+    /// Bring the views in step with `snapshot`. Answers the hints, with what
+    /// the refresh added, and whether it reported a failure to the session's
+    /// console, which `snapshot` then does not show.
+    fn refresh_views(
+        &self,
+        session: &mut EditorSession,
+        snapshot: &EditorPanelSnapshot,
+        hints: &[EditorRefreshHint],
+    ) -> (Vec<EditorRefreshHint>, bool) {
         if hints.iter().any(|hint| {
             matches!(
                 hint,
@@ -56,14 +67,16 @@ impl RenderCoordinator {
             }
         }
         let mut hints = hints.to_vec();
+        let mut reported = false;
         if world_changed && let Err(error) = self.reflect_authoring(session) {
             eprintln!("acacia-editor: {error}");
             session.push_console_entry(ConsoleEntry::error(error.to_string(), "editor"));
             if !hints.contains(&EditorRefreshHint::Console) {
                 hints.push(EditorRefreshHint::Console);
             }
+            reported = true;
         }
-        hints
+        (hints, reported)
     }
 }
 

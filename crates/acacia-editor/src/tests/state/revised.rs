@@ -44,6 +44,18 @@ fn a_clone_shares_the_value_until_one_of_them_is_edited() {
 }
 
 #[test]
+fn a_reissued_value_is_shared_under_a_revision_of_its_own() {
+    let list = Revised::new(vec![1]);
+
+    let reissued = list.reissued();
+
+    assert!(std::ptr::eq(&*reissued, &*list), "reissuing copies nothing");
+    assert_ne!(reissued.revision(), list.revision());
+    assert_ne!(reissued.revision(), list.reissued().revision());
+    assert!(reissued == list);
+}
+
+#[test]
 fn an_edit_of_a_value_nothing_else_holds_copies_nothing() {
     let mut list = Revised::new(vec![1]);
     let before: *const Vec<i32> = &*list;

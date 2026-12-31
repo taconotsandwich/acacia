@@ -331,7 +331,9 @@ pub(super) struct Expansion {
 }
 
 /// Expand any node_asset-instance nodes in `authored` into a flat node view and the
-/// per-expanded-node override provenance. Plain nodes pass through unchanged.
+/// per-expanded-node override provenance. Plain nodes pass through unchanged,
+/// and `None` says `authored` holds no instance: its flat view is `authored`
+/// itself, which the caller shows without a copy from here.
 /// Canonical component entries on expanded members and baselines are decoded to
 /// the editor's name-keyed form against `manifest` (see
 /// [`decode_canonical_components`]); the resolver cache keeps the raw source
@@ -343,13 +345,9 @@ pub(super) fn build_expansion(
     manifest: Option<&DescriptorManifest>,
     script_behaviors: &[ScriptBehaviorEntry],
     failed_loads: &FailedLoadQueue,
-) -> Result<Expansion, NodeError> {
+) -> Result<Option<Expansion>, NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
-        return Ok(Expansion {
-            nodes: authored.to_vec(),
-            meta: HashMap::new(),
-            failures: Vec::new(),
-        });
+        return Ok(None);
     }
     let field_map = load_editor_field_map(project_path)?;
     let source_resolver = open_editor_source_resolver(project_path)?;
@@ -515,11 +513,11 @@ pub(super) fn build_expansion(
         expanded.append(&mut member_nodes);
     }
 
-    Ok(Expansion {
+    Ok(Some(Expansion {
         nodes: expanded,
         meta: expansion,
         failures,
-    })
+    }))
 }
 
 #[cfg(test)]
