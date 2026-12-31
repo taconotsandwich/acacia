@@ -63,7 +63,7 @@ public sealed class ScreenCaptureRequest : IDisposable
         try
         {
             texture.SetPixels(pixels);
-            texture.Apply(updateMipmaps: false);
+            texture.Apply();
         }
         catch
         {

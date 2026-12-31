@@ -641,7 +641,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             let set_red =
                 unsafe { acacia_runtime_texture_set_pixels(rt_red, red_bytes.as_ptr(), red_bytes.len() as i32) };
             assert_eq!(set_red, StatusCode::Ok);
-            assert_eq!(acacia_runtime_texture_apply(rt_red, 0), StatusCode::Ok);
+            assert_eq!(acacia_runtime_texture_apply(rt_red), StatusCode::Ok);
             let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(rt_red)));
             assert_eq!(acacia_graphics_blit(Some(&runtime_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| assert_solid(&read_rt(w, dst), [255, 0, 0, 255], 2, "runtime srgb red"));
@@ -658,7 +658,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             let set_blue =
                 unsafe { acacia_runtime_texture_set_pixels(rt_blue, blue_bytes.as_ptr(), blue_bytes.len() as i32) };
             assert_eq!(set_blue, StatusCode::Ok);
-            assert_eq!(acacia_runtime_texture_apply(rt_blue, 0), StatusCode::Ok);
+            assert_eq!(acacia_runtime_texture_apply(rt_blue), StatusCode::Ok);
             let blue_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(rt_blue)));
             assert_eq!(acacia_graphics_blit(Some(&blue_ref), src_render), StatusCode::Ok);
             let render_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(src_render)));
@@ -769,7 +769,7 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
             let set_grey =
                 unsafe { acacia_runtime_texture_set_pixels(rt_grey, grey_bytes.as_ptr(), grey_bytes.len() as i32) };
             assert_eq!(set_grey, StatusCode::Ok);
-            assert_eq!(acacia_runtime_texture_apply(rt_grey, 0), StatusCode::Ok);
+            assert_eq!(acacia_runtime_texture_apply(rt_grey), StatusCode::Ok);
             let grey_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(rt_grey)));
             assert_eq!(acacia_graphics_blit(Some(&grey_ref), dst), StatusCode::Ok);
             scope.with_mut(|w| {

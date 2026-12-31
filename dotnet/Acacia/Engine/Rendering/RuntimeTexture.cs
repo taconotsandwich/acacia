@@ -229,13 +229,10 @@ public sealed class RuntimeTexture : IDisposable
     /// <summary>
     /// Upload the CPU buffer to the GPU texture.
     /// </summary>
-    public void Apply(bool updateMipmaps = true)
+    public void Apply()
     {
         ThrowIfDisposed();
-        ThrowIfFailed(
-            NativeMethods.acacia_runtime_texture_apply(_handle, (byte)(updateMipmaps ? 1 : 0)),
-            "failed to apply RuntimeTexture"
-        );
+        ThrowIfFailed(NativeMethods.acacia_runtime_texture_apply(_handle), "failed to apply RuntimeTexture");
     }
 
     /// <summary>Set the texture filtering mode.</summary>

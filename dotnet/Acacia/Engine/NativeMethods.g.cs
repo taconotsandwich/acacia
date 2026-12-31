@@ -49798,18 +49798,18 @@ internal static partial class NativeMethods
     /// <summary>Upload the CPU buffer to the GPU texture. Currently marks dirty flag.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_apply")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_runtime_texture_apply_native(ulong handle, byte update_mipmaps);
+    private static partial StatusCode acacia_runtime_texture_apply_native(ulong handle);
 
-    internal static StatusCode acacia_runtime_texture_apply(ulong handle, byte update_mipmaps)
+    internal static StatusCode acacia_runtime_texture_apply(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_runtime_texture_apply_native(handle, update_mipmaps);
+            return acacia_runtime_texture_apply_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_runtime_texture_apply_native(handle, update_mipmaps);
+            return acacia_runtime_texture_apply_native(handle);
         }
         finally
         {
