@@ -102,6 +102,10 @@ pub trait WorldView {
         changed: &[AssetId],
         removed: &[AssetId],
     ) -> Result<ImportedAssetRefresh, WorldViewError>;
+    /// Show the loaded world with `nodes`, some of those it was loaded from,
+    /// at the transforms given here, as a reload of the world with them would.
+    /// False when only a reload can; the caller then reloads the world.
+    fn move_nodes(&mut self, nodes: &[NodeData]) -> bool;
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError>;
     /// The loads of imported outputs the view failed to decode since the
     /// last call, for the editor to import them again from source.

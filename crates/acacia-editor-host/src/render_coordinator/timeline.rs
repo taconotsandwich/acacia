@@ -47,9 +47,16 @@ impl RenderCoordinator {
             }
             return Ok(());
         }
+        if session
+            .authored_world()
+            .is_some_and(|authored| self.move_shown_nodes(&authored))
+        {
+            return Ok(());
+        }
         let world =
             crate::viewport_preview::authoring_world(session).map_err(RenderCoordinatorError::ReflectSerialize)?;
         self.reload_authoring_world(&world)?;
+        self.note_shown_world(session);
         if !session.has_world() {
             self.state_mut().active_viewport_preview =
                 Some(crate::viewport_preview_key::ViewportPreviewKey::Empty { context: "world" });

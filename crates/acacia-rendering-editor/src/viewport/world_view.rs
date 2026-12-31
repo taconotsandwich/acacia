@@ -229,6 +229,10 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::take_render_pipeline_diagnostics(self)
     }
 
+    fn move_nodes(&mut self, nodes: &[NodeData]) -> bool {
+        drive_world_view!(self, { ViewportRenderer::move_nodes(self, nodes) })
+    }
+
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError> {
         drive_world_view!(self, {
             ViewportRenderer::reload_runtime_world(self, world).map_err(WorldViewError::renderer)

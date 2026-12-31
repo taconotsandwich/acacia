@@ -112,6 +112,10 @@ pub struct TestWorldView {
     pub(crate) fail_import_store_mount: bool,
     /// How many times `reload_world` or `reload_runtime_world` ran on this view.
     pub(crate) reload_count: Rc<Cell<usize>>,
+    /// The nodes of each `move_nodes` this view showed.
+    pub(crate) moves: Rc<std::cell::RefCell<Vec<Vec<uuid::Uuid>>>>,
+    /// When set, `move_nodes` leaves the move to a reload.
+    pub(crate) refuses_moves: Rc<Cell<bool>>,
     /// When set, `pipelines_need_frame` reports pending render work.
     pub(crate) pipelines_need_frame: Rc<Cell<bool>>,
     /// Return value for `frame_node_bounds`.
@@ -171,6 +175,8 @@ impl TestWorldView {
             project_root: None,
             fail_import_store_mount: false,
             reload_count: Rc::default(),
+            moves: Rc::default(),
+            refuses_moves: Rc::default(),
             pipelines_need_frame: Rc::default(),
             frame_bounds_result: false,
             framed_bounds: Rc::default(),
@@ -442,6 +448,21 @@ impl WorldView for TestWorldView {
         _removed: &[AssetId],
     ) -> Result<ImportedAssetRefresh, crate::world_view::WorldViewError> {
         Ok(ImportedAssetRefresh::default())
+    }
+
+    fn move_nodes(&mut self, nodes: &[NodeData]) -> bool {
+        let Some(authored) = self.authored.as_mut().filter(|_| !self.refuses_moves.get()) else {
+            return false;
+        };
+        for node in nodes {
+            let Some(shown) = authored.nodes.iter_mut().find(|shown| shown.id == node.id) else {
+                return false;
+            };
+            shown.transform_3d.clone_from(&node.transform_3d);
+            shown.transform_2d.clone_from(&node.transform_2d);
+        }
+        self.moves.borrow_mut().push(nodes.iter().map(|node| node.id).collect());
+        true
     }
 
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), crate::world_view::WorldViewError> {

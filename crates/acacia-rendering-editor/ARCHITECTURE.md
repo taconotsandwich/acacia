@@ -55,8 +55,8 @@ Package: `acacia-rendering`. Zone: tooling.
 1. Geometry comes only from node data and the project's import store;
    a missing mesh stays missing and is reported, never drawn as a
    stand-in that could pass for authored content. `reload_world` prepares
-   and validates the replacement before despawning entities or clearing
-   the pick map, so a failed reload keeps the loaded scene.
+   and validates the replacement before despawning, so a failed reload keeps the scene. `move_nodes`
+   (`viewport/moves.rs`) draws what that reload would, once every extension's `start_over` agrees.
 2. At most one readback is in flight. A capture, `track_asset_convergence`
    and `pipelines_need_frame` wait for observed assets, in-flight
    `AssetServer` loads and import refreshes; capture reads back under one
