@@ -587,6 +587,47 @@ public sealed class TwinPairingRuleTests
     }
 
     [Fact]
+    public async Task ExtensionTraitMethodsPairWithMembersOfTheTypeTheyExtend()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "Modulation", "", ""),
+                Row("trait", "ModulationScriptExt", "", "extends=Modulation"),
+                Row("method", "ModulationScriptExt", "restart", "trait|fallible"),
+                Row("method", "ModulationScriptExt", "release", "trait|fallible")
+            ),
+            """
+            namespace Acacia.Engine;
+            public class Modulation
+            {
+                public void Restart() { }
+                public void Pause() { }
+            }
+            """
+        );
+
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Modulation.Pause"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ModulationScriptExt::release"));
+    }
+
+    [Fact]
+    public async Task ExtensionTraitOfATypeOutsideTheListStillNeedsATwin()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("trait", "ModulationScriptExt", "", "extends=Modulation"),
+                Row("method", "ModulationScriptExt", "restart", "trait")
+            ),
+            "namespace Acacia.Engine;"
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI008", only.Id);
+        Assert.Contains("ModulationScriptExt", only.GetMessage());
+    }
+
+    [Fact]
     public async Task UnmatchedGlamTypesDoNotEmitMissingCSharpTwin()
     {
         ImmutableArray<Diagnostic> diags = await RunAsync(

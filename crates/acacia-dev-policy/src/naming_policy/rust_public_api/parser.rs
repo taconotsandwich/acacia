@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::type_alias;
 use super::{
-    RustApiEntry, entry, find_single_colon, find_top_level_paren, free_item_module_home, is_excluded_type,
-    is_script_decl_path, is_script_module_path, is_trait_impl_header, last_ident, last_type_ident,
+    RustApiEntry, entry, extension_trait_impl, find_single_colon, find_top_level_paren, free_item_module_home,
+    is_excluded_type, is_script_decl_path, is_script_module_path, is_trait_impl_header, last_ident, last_type_ident,
     returns_option_or_result, split_fn_signature, split_owner_and_member, strip_fn_prefix, strip_generics,
     takes_script_context, takes_self,
 };
@@ -25,6 +25,8 @@ pub(super) struct PublicApiParser<'a> {
     script_free_consts: BTreeSet<String>,
     script_statics: BTreeSet<String>,
     script_macros: BTreeSet<String>,
+    /// The types each extension trait is implemented for.
+    extended_types: BTreeMap<String, BTreeSet<String>>,
     in_trait_impl: bool,
     in_trait_def: bool,
     current_enum: Option<String>,
@@ -52,6 +54,7 @@ impl<'a> PublicApiParser<'a> {
             script_free_consts: BTreeSet::new(),
             script_statics: BTreeSet::new(),
             script_macros: BTreeSet::new(),
+            extended_types: BTreeMap::new(),
             in_trait_impl: false,
             in_trait_def: false,
             current_enum: None,
@@ -63,6 +66,9 @@ impl<'a> PublicApiParser<'a> {
             self.current_enum = None;
             self.in_trait_def = false;
             self.in_trait_impl = is_trait_impl_header(line);
+            if let Some((trait_name, extended)) = extension_trait_impl(line) {
+                self.extended_types.entry(trait_name).or_default().insert(extended);
+            }
         } else if line.starts_with("pub mod ") {
             self.reset_items();
         } else if let Some(rest) = line.strip_prefix("pub struct ") {
@@ -101,6 +107,7 @@ impl<'a> PublicApiParser<'a> {
     pub(super) fn finish(mut self) -> Vec<RustApiEntry> {
         self.emit_free_items();
         self.emit_enums();
+        self.tag_extension_traits();
         self.tag_script_api();
         let mut deduped: BTreeSet<RustApiEntry> = self.raw_entries.into_iter().collect();
         // Drop `enum` if same type was also seen as `data_enum` via another path.
@@ -403,6 +410,19 @@ impl<'a> PublicApiParser<'a> {
                         detail,
                     ));
                 }
+            }
+        }
+    }
+
+    /// Records on each extension trait's row the types it extends, so its
+    /// methods can pair with the C# members of those types.
+    fn tag_extension_traits(&mut self) {
+        for item in &mut self.raw_entries {
+            if item.kind == "trait"
+                && let Some(extended) = self.extended_types.get(&item.type_name)
+            {
+                let extended: Vec<&str> = extended.iter().map(String::as_str).collect();
+                item.detail = format!("extends={}", extended.join(","));
             }
         }
     }

@@ -132,7 +132,8 @@ namespace Acacia.Analyzers
                 Name = name;
                 IsPlaceholder = isPlaceholder;
                 AliasTargetKind = ParseAliasTargetKind(detail);
-                OrderedPublicFields = ParseOrderedPublicFields(detail);
+                OrderedPublicFields = ParseList(detail, "pub_fields=");
+                ExtendedTypes = ParseList(detail, "extends=");
             }
 
             public string CrateName { get; set; }
@@ -142,6 +143,11 @@ namespace Acacia.Analyzers
             public string? AliasTargetKind { get; set; }
             public string EffectiveKind => AliasTargetKind ?? Kind;
             public List<string> OrderedPublicFields { get; set; }
+
+            /// <summary>
+            /// The types a Rust extension trait gives its methods to; empty for every other type.
+            /// </summary>
+            public List<string> ExtendedTypes { get; set; }
             public List<RustMember> Members { get; } = new List<RustMember>();
             public List<RustMember> Variants { get; } = new List<RustMember>();
             public Dictionary<string, List<RustMember>> VariantFields { get; } =
@@ -172,7 +178,7 @@ namespace Acacia.Analyzers
                 return null;
             }
 
-            internal static List<string> ParseOrderedPublicFields(string detail)
+            internal static List<string> ParseList(string detail, string prefix)
             {
                 var result = new List<string>();
                 if (string.IsNullOrEmpty(detail))
@@ -182,9 +188,9 @@ namespace Acacia.Analyzers
 
                 foreach (string tok in detail.Split('|'))
                 {
-                    if (tok.StartsWith("pub_fields=", StringComparison.Ordinal))
+                    if (tok.StartsWith(prefix, StringComparison.Ordinal))
                     {
-                        string raw = tok.Substring("pub_fields=".Length);
+                        string raw = tok.Substring(prefix.Length);
                         foreach (string f in raw.Split(','))
                         {
                             if (f.Length > 0)
@@ -280,7 +286,12 @@ namespace Acacia.Analyzers
 
                             if (info.OrderedPublicFields.Count == 0 && !string.IsNullOrEmpty(detail))
                             {
-                                info.OrderedPublicFields = RustTypeInfo.ParseOrderedPublicFields(detail);
+                                info.OrderedPublicFields = RustTypeInfo.ParseList(detail, "pub_fields=");
+                            }
+
+                            if (info.ExtendedTypes.Count == 0 && !string.IsNullOrEmpty(detail))
+                            {
+                                info.ExtendedTypes = RustTypeInfo.ParseList(detail, "extends=");
                             }
                         }
                     }
@@ -341,7 +352,34 @@ namespace Acacia.Analyzers
                 }
             }
 
+            JoinExtensionTraits(catalog);
             return catalog;
+        }
+
+        /// <summary>
+        /// Gives the methods of each Rust extension trait to the types it extends. A C# type has
+        /// them as members of its own, so the trait itself needs no twin.
+        /// </summary>
+        private static void JoinExtensionTraits(RustApiCatalog catalog)
+        {
+            foreach (RustTypeInfo extension in catalog.TypesByName.Values.ToList())
+            {
+                List<RustTypeInfo> extended = extension
+                    .ExtendedTypes.Where(catalog.TypesByName.ContainsKey)
+                    .Select(name => catalog.TypesByName[name])
+                    .ToList();
+                if (extended.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (RustTypeInfo type in extended)
+                {
+                    type.Members.AddRange(extension.Members);
+                }
+
+                catalog.TypesByName.Remove(extension.Name);
+            }
         }
 
         private static RustTypeInfo GetOrAddType(

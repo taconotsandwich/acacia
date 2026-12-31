@@ -728,3 +728,28 @@ pub fn acacia_physics_core::character::CharacterController::move_by(&mut self, V
     }));
     assert!(!script_entries.iter().any(|e| e.type_name == "Item"));
 }
+
+#[test]
+fn extension_trait_rows_name_the_types_they_extend() {
+    let sample = r#"
+pub trait acacia_demo::event::ClipScriptExt: acacia_demo::engine::Sealed
+pub fn acacia_demo::event::ClipScriptExt::restart(&self)
+impl acacia_demo::ClipScriptExt for acacia_other::clip::Clip
+pub fn acacia_other::clip::Clip::restart(&self)
+impl acacia_demo::ClipScriptExt for acacia_other::ctx::Context<'_>
+pub trait acacia_demo::Shape
+impl acacia_demo::Shape for acacia_demo::Circle
+"#;
+    let entries = parse_public_api_output_with_structs("acacia-demo", "Acacia.Engine", sample, &BTreeMap::new());
+    let detail = |name: &str| {
+        let row = entries.iter().find(|e| e.kind == "trait" && e.type_name == name);
+        row.map(|e| e.detail.as_str())
+    };
+    assert_eq!(detail("ClipScriptExt"), Some("extends=Clip,Context"));
+    assert_eq!(detail("Shape"), Some(""));
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.type_name == "ClipScriptExt" && e.member_name == "restart" && e.detail == "trait")
+    );
+}

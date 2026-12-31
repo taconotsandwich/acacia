@@ -59,6 +59,11 @@ fn workspace_catalog_features_cover_script_crates_without_host_backends() {
     let audio_features = features_for_crate(&derived, "acacia-audio-device");
     assert!(audio_features.contains("script-bridge"), "got: {audio_features}");
     assert!(audio_features.contains("convolution"), "got: {audio_features}");
+    let facade_audio = features_for_crate(&derived, "acacia-audio");
+    assert!(
+        facade_audio.split(',').any(|feature| feature == "wav"),
+        "got: {facade_audio}"
+    );
     for banned in ["asio", "jack", "pipewire", "pulseaudio", "web-worklet"] {
         assert!(
             !audio_features.contains(banned),
