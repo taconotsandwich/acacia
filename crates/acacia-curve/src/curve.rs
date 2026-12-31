@@ -369,6 +369,13 @@ impl<T: Clone> CurveKeySource<T> for CurveStorage<T> {
         }
     }
 
+    fn ease(&self, index: usize) -> Result<Option<Ease>, Infallible> {
+        Ok(match self {
+            Self::Lossless(keys) => keys[index].ease,
+            Self::Compressed(_) => None,
+        })
+    }
+
     fn key(&self, index: usize) -> Result<CurveKey<T>, Infallible> {
         Ok(match self {
             Self::Lossless(keys) => keys[index].clone(),
