@@ -3,7 +3,7 @@
 Builds and stages the executables and artifacts that verifier steps and
 tests read: fixture binaries, the import worker beside its test hosts,
 and the pinned `wasm-bindgen`. It also holds the benchmark workload
-examples.
+examples and one counted bench.
 
 Package: none. Zone: dev.
 
@@ -13,8 +13,8 @@ Package: none. Zone: dev.
   and the workspace path its consumers read.
 - Publishes executables atomically and only when their bytes changed, so
   a step that reads a fixture never sees a half-written file.
-- Provides the `cargo-example` workloads that `benchmarks.toml` names
-  for this package.
+- Provides the `cargo-example` workloads and the `cargo-instructions`
+  bench that `benchmarks.toml` names for this package.
 
 ## Layout
 
@@ -27,6 +27,7 @@ Package: none. Zone: dev.
 | `bench_games` | Shared benchmark worlds (`2d.empty`, `2d.sprites-1000`, `3d.empty`, `3d.meshes-1000`) and release web/mobile exporters (feature `benchmarks`) |
 | `bench_project` | `BenchProjectError`; clean copies of sample projects for the benchmark examples |
 | `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages`, `web-frame`, `mobile-frame` (feature `benchmarks`) |
+| `benches/` | `import_unchanged`: instruction counts of the import and the stale search over an unchanged project of 200 sources (feature `benchmarks`) |
 
 ## Key types
 
@@ -84,7 +85,7 @@ Package: none. Zone: dev.
   examples use, among them `acacia-build`, `acacia-import`, `acacia-paths`,
   `acacia-shader`, `acacia-project` and `acacia-benchmark-support`. In tests,
   `acacia-process-supervisor` (`write_executable` for the fake tools they
-  run). For `web-frame`, `acacia-browser-test-support` and
+  run) and `criterion` for the bench. For `web-frame`, `acacia-browser-test-support` and
   `acacia-web-bundle-server`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
   `acacia-dev-check` (`worker_sibling`), `acacia-dev-formal` (fixture build
@@ -120,4 +121,5 @@ Package: none. Zone: dev.
 - The `acacia-dev-fixtures` binary: `fixture <name>`,
   `build-import-fixture`, `coreclr-import-fixture`, `wasm-bindgen`.
 - The library modules above, for the dev crates that consume them.
-- The seven examples, run by `just bench` through `benchmarks.toml`.
+- The seven examples and the bench, run by `just bench` through
+  `benchmarks.toml`.

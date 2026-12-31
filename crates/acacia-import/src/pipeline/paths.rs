@@ -55,16 +55,24 @@ impl ImportPipeline {
         }
     }
 
+    /// The id of every registry entry by its key, as each analysis request
+    /// carries it. It reads the whole registry, so a pass over many sources
+    /// builds it once and hands it to `analyze_request` for each.
     pub(super) fn asset_ids_by_key(&self) -> BTreeMap<AssetKey, AssetId> {
+        #[cfg(test)]
+        ASSET_ID_MAP_BUILDS.with(|builds| builds.set(builds.get() + 1));
         asset_ids_by_key(&self.registry)
     }
 
+    /// The request to analyze one source, with `asset_ids_by_key` as the
+    /// registry stands.
     pub(super) fn analyze_request(
         &self,
         asset_id: AssetId,
         registry_path: &str,
         source_path: &Path,
         settings: ImporterSettings,
+        asset_ids_by_key: &BTreeMap<AssetKey, AssetId>,
     ) -> Result<ImportAnalyzeRequest, AssetRegistryError> {
         let source_key =
             AssetKey::project(registry_path).map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
@@ -75,9 +83,15 @@ impl ImportPipeline {
             self.asset_dir.to_string_lossy(),
             settings,
             self.target.clone(),
-            self.asset_ids_by_key(),
+            asset_ids_by_key.clone(),
         )?)
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The maps `ImportPipeline::asset_ids_by_key` has built on this thread.
+    pub(super) static ASSET_ID_MAP_BUILDS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 fn asset_ids_by_key(registry: &acacia_asset::AssetRegistry) -> BTreeMap<AssetKey, AssetId> {

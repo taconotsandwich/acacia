@@ -6,6 +6,7 @@ include!("helpers.rs");
 include!("fixtures.rs");
 include!("dependency_fixtures.rs");
 include!("importing.rs");
+include!("asset_id_map.rs");
 include!("registry_reconciliation.rs");
 include!("evaluation.rs");
 include!("actions.rs");
