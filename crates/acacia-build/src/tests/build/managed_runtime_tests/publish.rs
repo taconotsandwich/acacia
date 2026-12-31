@@ -77,6 +77,24 @@ fn browser_targets_wire_the_rust_bridge_object_js_library_exports_and_managed_me
 }
 
 #[test]
+fn browser_targets_name_the_browser_as_the_only_supported_platform() {
+    // The platform analyzer reports a call to an API marked unsupported in a
+    // browser, such as a game test that names Acacia.Testing's ScriptHarness,
+    // only in a project whose SupportedPlatform items name the browser.
+    let targets = read_acacia_sdk_targets();
+    let group = targets
+        .split("<ItemGroup ")
+        .find(|group| group.contains("<SupportedPlatform Include=\"browser\" />"))
+        .unwrap_or_else(|| panic!("no supported platform item group:\n{targets}"));
+    assert!(group.starts_with("Condition=\"'$(AcaciaBrowser)' == 'true'\">"), "{group}");
+    let (removed, _) = group.split_once("<SupportedPlatform Include=\"browser\" />").unwrap();
+    assert!(
+        removed.contains("<SupportedPlatform Remove=\"@(SupportedPlatform)\" />"),
+        "a browser build still names the platforms of a desktop build:\n{group}"
+    );
+}
+
+#[test]
 fn coreclr_publish_size_knobs_are_gated_overridable_and_default_to_readytorun() {
     let targets = read_acacia_sdk_targets();
     let block = targets
