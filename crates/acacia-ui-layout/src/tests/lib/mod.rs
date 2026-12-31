@@ -35,6 +35,7 @@ include!("inline.rs");
 include!("anchored.rs");
 include!("horizontal_features.rs");
 include!("intrinsic_limits.rs");
+include!("node_store.rs");
 
 #[test]
 fn basic_flex_column_layout() {
