@@ -1,7 +1,7 @@
 use super::*;
 use crate::test_support::route_runner::{failed, fixture_runner};
 use acacia_asset::RuntimeRole;
-use acacia_editor::project::BuildOutcome;
+use acacia_editor::project::{BuildOutcome, ScriptBuildProgress};
 
 #[test]
 fn finishing_only_releases_the_matching_build() {
@@ -534,13 +534,13 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
             params: &project::BuildScriptsParams,
             cancel: &BuildCancelHandle,
             native_changed: bool,
-            on_stage: &mut dyn FnMut(&str),
+            on_progress: &mut dyn FnMut(ScriptBuildProgress<'_>),
         ) -> Result<BuildOutcome, project::EditorProjectError> {
             assert_eq!(params.project_dir, self.project_dir);
             assert!(!cancel.is_cancelled());
             assert!(native_changed);
-            on_stage("Building the engine.");
-            on_stage("Compiling scripts.");
+            on_progress(ScriptBuildProgress::Stage("Building the engine."));
+            on_progress(ScriptBuildProgress::Stage("Compiling scripts."));
             Ok(self.outcome.clone())
         }
     }
@@ -618,4 +618,78 @@ fn script_worker_shows_each_stage_as_its_jobs_progress_and_preserves_the_complet
         std::mem::size_of::<BuildOutcome>(),
         std::mem::size_of::<BuildScriptsCompletion>(),
     );
+}
+
+/// A warning the build met is a console warning of its own, also when the
+/// build then fails, and a build the service no longer owns shows none.
+#[test]
+fn a_script_builds_warning_is_its_own_console_line_when_the_build_fails() {
+    crate::initialize_editor_registry();
+    const WARNING: &str = "NuGet.Config is the project's own NuGet configuration.";
+    struct Builder;
+    impl ScriptBuilder for Builder {
+        fn run(
+            &self,
+            _: &project::BuildScriptsParams,
+            _: &BuildCancelHandle,
+            _: bool,
+            on_progress: &mut dyn FnMut(ScriptBuildProgress<'_>),
+        ) -> Result<BuildOutcome, project::EditorProjectError> {
+            on_progress(ScriptBuildProgress::Warning(WARNING));
+            Err(project::EditorProjectError::DotnetBuildFailed("CS1002".into()))
+        }
+    }
+    let warnings = |session: &EditorSession| {
+        let console = session.snapshot().console_entries;
+        console
+            .iter()
+            .filter(|entry| entry.level == acacia_editor::state::ConsoleLevel::Warn)
+            .map(|entry| (entry.message.clone(), entry.source.clone()))
+            .collect::<Vec<_>>()
+    };
+    let build = |session: &mut EditorSession, work: &mut BuildService, owned: bool| {
+        let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+        session.start_job(job_id);
+        work.active = owned.then(|| ActiveBuild {
+            job_id,
+            kind: BuildKind::Scripts,
+            roles: BuildRoles::CLIENT,
+            cancel: BuildCancelHandle::new(),
+            worker: None,
+            route: None,
+        });
+        let params = BuildScriptsParams {
+            project_dir: std::path::PathBuf::from("/tmp/warned"),
+            role: RuntimeRole::Client,
+        };
+        let worker = spawn_build_scripts_thread(
+            work.script_tx.clone(),
+            job_id,
+            vec![params],
+            BuildCancelHandle::new(),
+            std::sync::Arc::new(Builder),
+            false,
+        );
+        worker.join().unwrap();
+        let mut update = BuildCompletions::default();
+        work.drain_scripts(session, &mut update);
+        (job_id, update)
+    };
+    let mut session = EditorSession::new();
+    let mut work = BuildService::new();
+
+    let (job_id, update) = build(&mut session, &mut work, true);
+    assert_eq!(warnings(&session), [(WARNING.to_owned(), "scripting".to_owned())]);
+    assert_eq!(job_status(&session, job_id), Some(EditorJobStatus::Failed));
+    assert!(update.refresh_hints.contains(&EditorRefreshHint::Console));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error && entry.message.contains("CS1002"))
+    );
+
+    build(&mut session, &mut work, false);
+    assert_eq!(warnings(&session).len(), 1, "a build the service does not own warned");
 }

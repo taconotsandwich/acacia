@@ -53,7 +53,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `EditorServices`: the shared session and its workers, for one frontend.
 - `NewProjectDraft`: form state and preview; a relative parent uses the cwd.
 - `BuildService`: the one lease of script builds and worker routes, workers, cancels and joins, and what is built
-  after the job Play waits for; each stage or line is a job's progress. A script build makes the client's half first.
+  after the job Play waits for; each stage or line is a job's progress, and a script build's warning a console
+  warning of its own, shown however the build ends. A script build makes the client's half first.
 - Error enums per area: `WorldViewError`, `RenderCoordinatorError`,
   `ViewportPreviewError`, `ViewportSourceStampError`, `ViewportStartupError`,
   `ViewportViewModeError`, `FrameEncodeError`, `LightingBakeError`,

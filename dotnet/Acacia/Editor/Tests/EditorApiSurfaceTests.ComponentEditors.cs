@@ -383,7 +383,10 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(0.1f, target.Get<float>(new PropertyPath("near")));
         Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), target.Get<Color>(new PropertyPath("tint")));
-        Assert.Equal(new Acacia.Editor.World.NodeRef("node-7"), target.Get<Acacia.Editor.World.NodeRef>(new("target")));
+        Assert.Equal(
+            new Acacia.Editor.World.NodeRef("node-7"),
+            target.Get<Acacia.Editor.World.NodeRef>(new PropertyPath("target"))
+        );
         Assert.Equal(4, target.Get<int>(new PropertyPath("scores[1]")));
         Assert.Equal(3, target.Get<int>(new PropertyPath("settings.Count")));
         Assert.Equal(

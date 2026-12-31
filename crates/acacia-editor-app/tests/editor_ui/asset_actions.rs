@@ -260,9 +260,9 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
     thread.stop().unwrap();
 }
 
-/// A created asset is no undo step of its own; selecting it is. Undoing
-/// that selection clears the tile's fill and leaves the selection to Redo.
-/// Slint kept the fill (a stale highlight) after the undo.
+/// Creating an asset and selecting it are one undo step, named for the
+/// creation. Undoing it clears the selection with the tile's fill and leaves
+/// the step to Redo. Slint kept the fill (a stale highlight) after the undo.
 #[test]
 fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
@@ -281,7 +281,8 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
         .unwrap()
         .clone();
     let key = format!("asset:{}", created.id);
-    assert_eq!(snapshot.undo_label, format!("Select asset {}", created.name));
+    let stem = std::path::Path::new(&created.path).file_stem().unwrap();
+    assert_eq!(snapshot.undo_label, format!("Create {}", stem.display()));
     assert_eq!(menu_items::row_text(&app, entity, "assets", &key, "class"), "selected");
     handle.command(|session| session.undo()).unwrap();
     run_until_idle(&mut app);

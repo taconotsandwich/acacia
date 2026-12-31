@@ -6,6 +6,7 @@ use super::{BuildRoles, RouteRunner, ScriptBuilder};
 use acacia_asset::RuntimeRole;
 use acacia_editor::project::{
     BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError, RouteWorker, RouteWorkerError,
+    ScriptBuildProgress,
 };
 use acacia_editor::session::EditorJobId;
 use acacia_editor_protocol::jobs::JobId;
@@ -25,10 +26,11 @@ pub(super) struct BuildScriptsCompletion {
     pub(super) failure: Option<Box<EditorProjectError>>,
 }
 
-/// What a script build thread sends: each stage as it starts, then how the
-/// build ended.
+/// What a script build thread sends: each stage as it starts and each warning
+/// as the build meets it, then how the build ended.
 pub(super) enum BuildScriptsMessage {
     Stage { job_id: EditorJobId, stage: String },
+    Warning { job_id: EditorJobId, warning: String },
     Done(Box<BuildScriptsCompletion>),
 }
 
@@ -66,15 +68,24 @@ pub(super) fn spawn_build_scripts_thread(
         let mut built = BuiltScripts::default();
         let mut failure = None;
         for params in &builds {
-            let mut on_stage = |stage: &str| {
-                let stage = match params.role {
-                    _ if builds.len() == 1 => stage.to_owned(),
-                    RuntimeRole::Client => format!("Client: {stage}"),
-                    RuntimeRole::Server => format!("Server: {stage}"),
+            let mut on_progress = |progress: ScriptBuildProgress<'_>| {
+                let message = match progress {
+                    ScriptBuildProgress::Stage(stage) => BuildScriptsMessage::Stage {
+                        job_id,
+                        stage: match params.role {
+                            _ if builds.len() == 1 => stage.to_owned(),
+                            RuntimeRole::Client => format!("Client: {stage}"),
+                            RuntimeRole::Server => format!("Server: {stage}"),
+                        },
+                    },
+                    ScriptBuildProgress::Warning(warning) => BuildScriptsMessage::Warning {
+                        job_id,
+                        warning: warning.to_owned(),
+                    },
                 };
-                let _ = tx.send(BuildScriptsMessage::Stage { job_id, stage });
+                let _ = tx.send(message);
             };
-            match build_role(builder.as_ref(), params, &cancel, native_changed, &mut on_stage) {
+            match build_role(builder.as_ref(), params, &cancel, native_changed, &mut on_progress) {
                 Ok(outcome) => match params.role {
                     RuntimeRole::Client => built.client = Some(outcome),
                     RuntimeRole::Server => built.server = Some(outcome),
@@ -99,10 +110,10 @@ fn build_role(
     params: &BuildScriptsParams,
     cancel: &BuildCancelHandle,
     native_changed: bool,
-    on_stage: &mut dyn FnMut(&str),
+    on_progress: &mut dyn FnMut(ScriptBuildProgress<'_>),
 ) -> Result<BuildOutcome, EditorProjectError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        builder.run(params, cancel, native_changed, on_stage)
+        builder.run(params, cancel, native_changed, on_progress)
     }))
     .unwrap_or_else(|_| {
         let error = EditorProjectError::DotnetBuildFailed("the script build thread panicked".to_string());

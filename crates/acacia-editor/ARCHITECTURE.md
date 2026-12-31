@@ -95,14 +95,14 @@ Package: `acacia-editor`. Zone: tooling.
    engine built for the project's package set (a server's scripts: for the part a server runs), or the one
    `ACACIA_ENGINE_DIR` names, into the roots `acacia-scripting-build` names for their settings (holding each root's
    lock; a canceled build stops waiting for it), and reports the engine build and the script compile as build
-   stages. It keeps the project's generated `NuGet.Config` (`DotnetSdk::with_project_acacia_sdk_source`) and reports
-   a user's own on its console line. Those roots sit in the output root of `acacia_paths::engine_source_root`, the
-   one engine source every build, tool lookup and managed importer fallback reads, so an install's snapshot is never
-   written; a source without one fails the build (`EditorProjectError::Paths`). Each role has the assembly list
-   (read by `read_metadata_assembly_list`) and metadata folder `acacia-paths` names.
-   The editor, its managed importer loader (`pin_managed_importers`; without a usable list a project
-   opens without them) and App-host project test builds read the client's; a server's build changes
-   no editor state and compiles no script with `ACACIA_EDITOR` or `Acacia.Editor`.
+   stages. It keeps the project's generated `NuGet.Config` (`DotnetSdk::with_project_acacia_sdk_source`); a user's
+   own is a `ScriptBuildProgress::Warning`, a console warning of its own however the build ends. Those roots sit in
+   the output root of `acacia_paths::engine_source_root`, the one engine source every build, tool lookup and
+   managed importer fallback reads, so an install's snapshot is never written; a source without one fails the build
+   (`EditorProjectError::Paths`). Each role has the assembly list (read by `read_metadata_assembly_list`) and
+   metadata folder `acacia-paths` names. The editor, its managed importer loader (`pin_managed_importers`; without
+   a usable list a project opens without them) and App-host project test builds read the client's; a server's build
+   changes no editor state and compiles no script with `ACACIA_EDITOR` or `Acacia.Editor`.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`) intersects shared components and
     scripts by descriptor identity, collapses differing field values to `"-"`, and commits
     multi-target field edits, node actions (including Add Component) and `SetValue` on `nodes` as one

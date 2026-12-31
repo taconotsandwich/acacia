@@ -35,10 +35,10 @@ impl ScriptBuilder for RoleBuilder {
         params: &BuildScriptsParams,
         cancel: &BuildCancelHandle,
         native_changed: bool,
-        on_stage: &mut dyn FnMut(&str),
+        on_progress: &mut dyn FnMut(acacia_editor::project::ScriptBuildProgress<'_>),
     ) -> Result<BuildOutcome, EditorProjectError> {
         self.requests.lock().unwrap().push((params.role, native_changed));
-        on_stage("Compiling scripts.");
+        on_progress(acacia_editor::project::ScriptBuildProgress::Stage("Compiling scripts."));
         if params.role == RuntimeRole::Client {
             return self
                 .client_failure
@@ -205,6 +205,7 @@ fn worker_messages(roles: BuildRoles) -> (Vec<String>, BuildScriptsCompletion, V
                 assert_eq!(id, job_id);
                 stages.push(stage);
             }
+            BuildScriptsMessage::Warning { warning, .. } => panic!("the fixture warned: {warning}"),
             BuildScriptsMessage::Done(completion) => assert!(done.replace(*completion).is_none()),
         }
     }

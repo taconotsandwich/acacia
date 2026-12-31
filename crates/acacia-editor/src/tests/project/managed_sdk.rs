@@ -23,7 +23,7 @@ enabled = []
             role: RuntimeRole::Client,
         },
         &BuildCancelHandle::new(),
-        |stage| panic!("a refused build reported {stage}"),
+        |progress| panic!("a refused build reported {progress:?}"),
     );
 
     assert!(matches!(
