@@ -5,7 +5,10 @@ use std::sync::Mutex;
 use crate::hash::HashMap;
 
 use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
-use crate::provider::{ControlInfo, InputDeviceDescription, InputProvider, RawInputEvent};
+use crate::provider::{
+    ATTITUDE_SENSOR_DEVICE_ID, ControlInfo, FIRST_DYNAMIC_DEVICE_ID, InputDeviceDescription, InputProvider,
+    RawInputEvent,
+};
 use crate::raw::TextInputEvent;
 use crate::types::{GamepadModel, InputControlBindingKind, InputValue};
 
@@ -165,11 +168,12 @@ struct Pads<K> {
 
 impl<K: Copy + Eq + Hash> Pads<K> {
     fn new() -> Self {
+        const { assert!(FIRST_DYNAMIC_DEVICE_ID > ATTITUDE_SENSOR_DEVICE_ID.0) };
         Self {
             devices: Vec::new(),
             ids: HashMap::default(),
             models: HashMap::default(),
-            next_device_id: 100,
+            next_device_id: FIRST_DYNAMIC_DEVICE_ID,
         }
     }
 

@@ -81,7 +81,8 @@ impl<'a> AccelerometerDevice<'a> {
     }
 
     /// The device's acceleration along each axis, gravity included, in
-    /// metres per second squared.
+    /// metres per second squared, using the reaction-to-gravity convention
+    /// (`+9.81` along the upward axis at rest, matching Android).
     pub fn acceleration(&self) -> Vec3 {
         vector3(self.input, &self.device, "Accelerometer/Acceleration")
     }

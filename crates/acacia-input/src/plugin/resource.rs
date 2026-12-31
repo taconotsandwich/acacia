@@ -21,6 +21,7 @@ impl InputState {
             &mut self.scratch.text_events,
             &mut self.interner,
         );
+        self.maybe_warn_motion_sensors_unavailable();
         #[cfg(feature = "action-maps")]
         self.providers.poll_actions(&mut self.scratch.provider_actions);
         self.rejected_events.clear();

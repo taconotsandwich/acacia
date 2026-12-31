@@ -381,9 +381,13 @@ public static partial class Input
         {
             byte permission = 0;
             StatusCode status = NativeMethods.acacia_input_motion_sensor_permission((IntPtr)(&permission));
-            if (status != StatusCode.Ok || permission > (byte)MotionSensorPermission.Denied)
+            if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Input motion sensor permission read failed", status)
+                );
+            if (permission > (byte)MotionSensorPermission.Denied)
+                throw new InvalidOperationException(
+                    $"Input motion sensor permission read returned unknown value {permission}."
                 );
             return (MotionSensorPermission)permission;
         }

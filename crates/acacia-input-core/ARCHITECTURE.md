@@ -21,7 +21,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `control_path` | `ControlId`, `ActionId`, `MapId`, `InputDeviceId`, `InputUser` and the `ControlPathInterner` |
-| `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
+| `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, reserved built-in device id constants (`KEYBOARD_DEVICE_ID`..`ATTITUDE_SENSOR_DEVICE_ID`, `FIRST_DYNAMIC_DEVICE_ID`), device and event types, `NullProvider` and `MockProvider` |
 | `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state (a contact slot's phase is `None` while it holds no contact, `0` in its `Finger<n>/Phase` control); the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs`; `TextInputPurpose`, the kind of text a field or session asks for |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind`, `MotionSensorPermission` |

@@ -678,7 +678,16 @@ impl InputState {
     pub fn set_motion_sensors_enabled(&mut self, enabled: bool) {
         self.motion_sensors_enabled = enabled;
         self.providers.set_motion_sensors_enabled(enabled);
-        if enabled && self.providers.motion_sensor_permission().is_none() && !self.motion_sensors_unsupported_warned {
+        if self.frame > 0 {
+            self.maybe_warn_motion_sensors_unavailable();
+        }
+    }
+
+    pub(crate) fn maybe_warn_motion_sensors_unavailable(&mut self) {
+        if self.motion_sensors_enabled
+            && self.providers.motion_sensor_permission().is_none()
+            && !self.motion_sensors_unsupported_warned
+        {
             self.motion_sensors_unsupported_warned = true;
             tracing::warn!("Motion sensors are unavailable on this platform");
         }

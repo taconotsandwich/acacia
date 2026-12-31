@@ -188,49 +188,102 @@ fn motion_sensors_start_disabled_and_stop_listeners_when_disabled() {
     assert_eq!(shared.lock().unwrap().enabled_calls, vec![true, false]);
 }
 
-#[test]
-fn platform_without_motion_sensors_reports_denied_and_warns_once() {
-    use std::sync::{Arc, Mutex};
-    use tracing::Subscriber;
+#[derive(Clone, Default)]
+struct WarnCounter(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
 
-    #[derive(Clone, Default)]
-    struct WarnCounter(Arc<Mutex<Vec<String>>>);
-
-    impl Subscriber for WarnCounter {
-        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
-            *metadata.level() <= tracing::Level::WARN
-        }
-        fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-            tracing::span::Id::from_u64(1)
-        }
-        fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
-        fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
-        fn event(&self, event: &tracing::Event<'_>) {
-            struct Msg(String);
-            impl tracing::field::Visit for Msg {
-                fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-                    if field.name() == "message" {
-                        self.0 = format!("{value:?}");
-                    }
+impl tracing::Subscriber for WarnCounter {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() <= tracing::Level::WARN
+    }
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Msg(String);
+        impl tracing::field::Visit for Msg {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "message" {
+                    self.0 = format!("{value:?}");
                 }
             }
-            let mut msg = Msg(String::new());
-            event.record(&mut msg);
-            self.0.lock().unwrap().push(msg.0);
         }
-        fn enter(&self, _span: &tracing::span::Id) {}
-        fn exit(&self, _span: &tracing::span::Id) {}
+        let mut msg = Msg(String::new());
+        event.record(&mut msg);
+        self.0.lock().unwrap().push(msg.0);
     }
+    fn enter(&self, _span: &tracing::span::Id) {}
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
 
+#[test]
+fn platform_without_motion_sensors_reports_denied_and_warns_once() {
     let counter = WarnCounter::default();
     let mut input = Input::new();
     acacia_tracing_test_support::with_subscriber(counter.clone(), || {
         assert!(!input.motion_sensors_enabled());
         assert_eq!(input.motion_sensor_permission(), crate::MotionSensorPermission::Denied);
+        // Enabling before the first poll holds the request without warning yet.
         input.set_motion_sensors_enabled(true);
         assert!(input.motion_sensors_enabled());
+        assert!(counter.0.lock().unwrap().is_empty());
+
+        // First poll observes no motion-sensor provider and logs once.
+        InputState::of_mut(&mut input).poll_tick(0.016).unwrap();
         assert_eq!(input.motion_sensor_permission(), crate::MotionSensorPermission::Denied);
+        assert_eq!(counter.0.lock().unwrap().len(), 1);
+
+        // Subsequent enables and polls do not repeat the warning.
         input.set_motion_sensors_enabled(true);
+        InputState::of_mut(&mut input).poll_tick(0.016).unwrap();
     });
     assert_eq!(counter.0.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn startup_enable_forwards_to_later_providers_without_false_warning() {
+    let counter = WarnCounter::default();
+    acacia_tracing_test_support::with_subscriber(counter.clone(), || {
+        // add_provider path (e.g. PendingInputProviders drained on first input_poll).
+        let mut state = InputState::new();
+        state.add_provider(Box::new(MockProvider::with_keyboard_and_mouse()));
+        state.set_motion_sensors_enabled(true);
+        assert!(counter.0.lock().unwrap().is_empty());
+
+        let (provider, shared) = RecordingSensorProvider::new(crate::MotionSensorPermission::Granted);
+        state.add_provider(Box::new(provider));
+        assert_eq!(shared.lock().unwrap().enabled_calls, vec![true]);
+        assert_eq!(shared.lock().unwrap().active_listeners, 3);
+        state.poll_tick(0.016).unwrap();
+        assert!(counter.0.lock().unwrap().is_empty());
+
+        // set_provider path also forwards the already-enabled state.
+        let (replacement, replacement_shared) = RecordingSensorProvider::new(crate::MotionSensorPermission::Granted);
+        state.set_provider(Box::new(replacement));
+        assert_eq!(replacement_shared.lock().unwrap().enabled_calls, vec![true]);
+        assert_eq!(replacement_shared.lock().unwrap().active_listeners, 3);
+        state.poll_tick(0.016).unwrap();
+        assert!(counter.0.lock().unwrap().is_empty());
+
+        // PendingInputProviders drained on the first input_poll also receives
+        // startup enablement without logging a false unavailability warning.
+        let mut app = acacia_app::App::new();
+        app.add_resource(acacia_app::Time::new());
+        let mut startup_input = Input::new();
+        startup_input.set_motion_sensors_enabled(true);
+        app.add_resource(startup_input);
+        let (pending_provider, pending_shared) = RecordingSensorProvider::new(crate::MotionSensorPermission::Granted);
+        app.add_resource(crate::provider::PendingInputProviders(vec![Box::new(pending_provider)]));
+        app.add_event::<crate::InputDeviceChange>();
+        app.add_event::<crate::ControlSchemeChanged>();
+        app.add_event::<crate::InputUnpairedDeviceUse>();
+        app.add_event::<crate::InputRebindFinished>();
+        app.add_event::<crate::ActionEvent>();
+        app.add_system(acacia_ecs::Phase::EarlyUpdate, crate::plugin::input_poll);
+        app.update();
+        assert_eq!(pending_shared.lock().unwrap().enabled_calls, vec![true]);
+        assert_eq!(pending_shared.lock().unwrap().active_listeners, 3);
+        assert!(counter.0.lock().unwrap().is_empty());
+    });
 }

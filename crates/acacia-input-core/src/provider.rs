@@ -8,6 +8,17 @@ use acacia_core::{AssetId, Color};
 use acacia_ecs::Resource;
 use std::borrow::Cow;
 
+/// Reserved device identities for built-in platform providers (`0..=5`).
+/// Dynamically allocated devices (such as gamepads) start at
+/// [`FIRST_DYNAMIC_DEVICE_ID`] so they never collide with built-in devices.
+pub const KEYBOARD_DEVICE_ID: InputDeviceId = InputDeviceId(0);
+pub const MOUSE_DEVICE_ID: InputDeviceId = InputDeviceId(1);
+pub const PEN_DEVICE_ID: InputDeviceId = InputDeviceId(2);
+pub const GYROSCOPE_DEVICE_ID: InputDeviceId = InputDeviceId(3);
+pub const ACCELEROMETER_DEVICE_ID: InputDeviceId = InputDeviceId(4);
+pub const ATTITUDE_SENSOR_DEVICE_ID: InputDeviceId = InputDeviceId(5);
+pub const FIRST_DYNAMIC_DEVICE_ID: u32 = 100;
+
 /// One control's new value. The control is interned in the interner the
 /// provider was polled with, so an event carries no string.
 #[derive(Clone)]
@@ -259,6 +270,10 @@ impl InputProviderRegistry {
     pub fn clear(&mut self) {
         self.providers.clear();
         self.devices.clear();
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.providers.is_empty()
     }
 
     fn owner(&self, device_id: InputDeviceId) -> Option<&dyn InputProvider> {
