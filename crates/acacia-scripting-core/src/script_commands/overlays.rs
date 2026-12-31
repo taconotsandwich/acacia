@@ -2,16 +2,16 @@ pub(super) mod lifecycle_and_transforms;
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 
 use acacia_core::Entity;
+use acacia_ecs::id_map::IdMap;
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 
 type GenericOverlayKey = (Entity, &'static str);
-type TypedOverlay = HashMap<GenericOverlayKey, Box<dyn Any>>;
+type TypedOverlay = IdMap<GenericOverlayKey, Box<dyn Any>>;
 
 /// Per-entity pending transform writes for the currently-dispatching script.
 ///
@@ -43,24 +43,30 @@ pub struct PendingTransform2D {
 
 thread_local! {
     static OVERLAY_SCOPE_ACTIVE: Cell<bool> = const { Cell::new(false) };
-    static BYTE_OVERLAY: RefCell<HashMap<GenericOverlayKey, Vec<u8>>> =
-        RefCell::new(HashMap::new());
-    static TYPED_OVERLAY: RefCell<TypedOverlay> = RefCell::new(HashMap::new());
-    static NAME_OVERLAY: RefCell<HashMap<Entity, String>> = RefCell::new(HashMap::new());
-    static COMPONENT_ENABLED_OVERLAY: RefCell<HashMap<(Entity, acacia_core::ComponentTypeId), bool>> = RefCell::new(HashMap::new());
-    static ACTIVE_OVERLAY: RefCell<HashMap<Entity, bool>> = RefCell::new(HashMap::new());
-    static PARENT_OVERLAY: RefCell<HashMap<Entity, Option<Entity>>> = RefCell::new(HashMap::new());
+    static BYTE_OVERLAY: RefCell<IdMap<GenericOverlayKey, Vec<u8>>> =
+        RefCell::new(IdMap::default());
+    static TYPED_OVERLAY: RefCell<TypedOverlay> = RefCell::new(IdMap::default());
+    static NAME_OVERLAY: RefCell<IdMap<Entity, String>> = RefCell::new(IdMap::default());
+    static COMPONENT_ENABLED_OVERLAY: RefCell<IdMap<(Entity, acacia_core::ComponentTypeId), bool>> =
+        RefCell::new(IdMap::default());
+    static ACTIVE_OVERLAY: RefCell<IdMap<Entity, bool>> = RefCell::new(IdMap::default());
+    static PARENT_OVERLAY: RefCell<IdMap<Entity, Option<Entity>>> = RefCell::new(IdMap::default());
 }
 
 #[cfg(feature = "dimension-2d")]
 thread_local! {
-    static OVERLAY_2D: RefCell<HashMap<Entity, PendingTransform2D>> =
-        RefCell::new(HashMap::new());
+    static OVERLAY_2D: RefCell<IdMap<Entity, PendingTransform2D>> =
+        RefCell::new(IdMap::default());
 }
 
 #[cfg(feature = "dimension-3d")]
 thread_local! {
-    static OVERLAY: RefCell<HashMap<Entity, PendingTransform3D>> = RefCell::new(HashMap::new());
+    static OVERLAY: RefCell<IdMap<Entity, PendingTransform3D>> = RefCell::new(IdMap::default());
+}
+
+#[cfg(test)]
+pub(super) fn typed_overlay_capacity() -> usize {
+    TYPED_OVERLAY.with(|overlay| overlay.borrow().capacity())
 }
 
 mod generic_and_render;

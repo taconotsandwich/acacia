@@ -545,7 +545,6 @@ crates/acacia-script-rs-derive/src/editor_windows.rs	-	1
 crates/acacia-scripting-build/src/tests/dotnet_sdk/mod.rs	-	3
 crates/acacia-scripting-build/tests/integration/nativeaot_engine.rs	-	3
 crates/acacia-scripting-core/src/managed_dispatch/control.rs	-	1
-crates/acacia-scripting-core/src/script_commands/overlays.rs	-	1
 crates/acacia-scripting-core/src/tests/script_packet/transaction/mod.rs	-	2
 crates/acacia-scripting-core/src/tests/script_packet/wire/test_support/mod.rs	-	7
 crates/acacia-scripting-ffi/src/ffi/script/fields/loader/registration.rs	-	1
