@@ -75,23 +75,28 @@ impl History {
         })
     }
 
-    pub(super) fn read(&self) -> Sample {
+    /// Writes the oldest stored value into `target`. An audio target gets the
+    /// history's channels and keeps the rest of its frame.
+    pub(super) fn read_into(&self, target: &mut Sample) {
         let words = &self.samples[self.cursor..self.cursor + self.channels];
         match self.signal {
             GraphSignal::Audio { .. } => {
-                let mut frame = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
-                for (sample, word) in frame.iter_mut().zip(words) {
-                    *sample = f32::from_bits(*word);
+                if !matches!(target, Sample::Audio(_)) {
+                    *target = Sample::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
                 }
-                Sample::Audio(frame)
+                if let Sample::Audio(frame) = target {
+                    for (sample, word) in frame.iter_mut().zip(words) {
+                        *sample = f32::from_bits(*word);
+                    }
+                }
             }
-            GraphSignal::Float => Sample::Float(f32::from_bits(words[0])),
-            GraphSignal::Integer => Sample::Integer(words[0] as i32),
-            GraphSignal::Boolean => Sample::Boolean(words[0] != 0),
-            GraphSignal::Trigger => Sample::Trigger(words[0] != 0),
+            GraphSignal::Float => *target = Sample::Float(f32::from_bits(words[0])),
+            GraphSignal::Integer => *target = Sample::Integer(words[0] as i32),
+            GraphSignal::Boolean => *target = Sample::Boolean(words[0] != 0),
+            GraphSignal::Trigger => *target = Sample::Trigger(words[0] != 0),
         }
     }
-    pub(super) fn push(&mut self, value: Sample) {
+    pub(super) fn push(&mut self, value: &Sample) {
         let words = &mut self.samples[self.cursor..self.cursor + self.channels];
         match value {
             Sample::Audio(frame) => {
@@ -100,8 +105,8 @@ impl History {
                 }
             }
             Sample::Float(value) => words[0] = value.to_bits(),
-            Sample::Integer(value) => words[0] = value as u32,
-            Sample::Boolean(value) | Sample::Trigger(value) => words[0] = u32::from(value),
+            Sample::Integer(value) => words[0] = *value as u32,
+            Sample::Boolean(value) | Sample::Trigger(value) => words[0] = u32::from(*value),
         }
         self.cursor = (self.cursor + self.channels) % self.samples.len();
     }

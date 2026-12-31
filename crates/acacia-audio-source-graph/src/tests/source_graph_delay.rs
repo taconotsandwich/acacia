@@ -33,12 +33,13 @@ fn packed_delays_preserve_every_channel_and_scalar_bit_pattern() {
                 } else {
                     value(step - 3)
                 };
-                let actual = history.read();
+                let mut actual = Sample::zero(signal);
+                history.read_into(&mut actual);
                 assert_eq!(actual, expected);
                 if let (Sample::Float(actual), Sample::Float(expected)) = (actual, expected) {
                     assert_eq!(actual.to_bits(), expected.to_bits());
                 }
-                history.push(value(step));
+                history.push(&value(step));
             }
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -79,10 +80,14 @@ fn graph_delay_admits_packed_history_before_allocation_and_releases_it() {
     ));
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for _ in 0..7 {
-            assert_eq!(history.read(), Sample::zero(signal));
-            history.push(value);
+            let mut oldest = value;
+            history.read_into(&mut oldest);
+            assert_eq!(oldest, Sample::zero(signal));
+            history.push(&value);
         }
-        assert_eq!(history.read(), value);
+        let mut oldest = Sample::zero(signal);
+        history.read_into(&mut oldest);
+        assert_eq!(oldest, value);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     drop(history);

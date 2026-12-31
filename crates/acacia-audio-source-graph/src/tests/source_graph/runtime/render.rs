@@ -188,3 +188,50 @@ fn a_replacement_must_match_the_voice_rate_and_channels() {
     assert!(voice.replace(replacement(oscillator(), 44_100)).is_err());
     assert!(voice.replace(replacement(oscillator(), RATE)).is_ok());
 }
+
+/// The granular node through a half gain, mixed with the same signal three
+/// frames late.
+fn echoed() -> AudioSourceGraphDefinition {
+    let mut graph = granular();
+    graph.outputs.clear();
+    graph
+        .node(2, SourceGraphNodeKind::Gain { channels: 2, gain: 0.5 })
+        .node(
+            3,
+            SourceGraphNodeKind::Delay {
+                signal: GraphSignal::Audio { channels: 2 },
+                frames: 3,
+            },
+        )
+        .node(4, SourceGraphNodeKind::Mix { channels: 2, inputs: 2 })
+        .connect(GraphPin::new(1, "audio"), GraphPin::new(2, "audio"))
+        .connect(GraphPin::new(2, "audio"), GraphPin::new(3, "in"))
+        .connect(GraphPin::new(2, "audio"), GraphPin::new(4, "in_0"))
+        .connect(GraphPin::new(3, "out"), GraphPin::new(4, "in_1"))
+        .output("audio", GraphPin::new(4, "audio"));
+    graph
+}
+
+#[test]
+fn a_stereo_mix_sums_each_channel_of_this_sample_and_leaves_the_rest_silent() {
+    let mut source = instantiate(&granular(), RATE);
+    let dry: Vec<_> = (0..512).map(|frame| source.sample(frame, 1.0).0).collect();
+    assert!(dry.iter().any(|frame| frame[0] != 0.0 || frame[1] != 0.0));
+    let mut renderer = instantiate(&echoed(), RATE);
+    for (index, now) in dry.iter().enumerate() {
+        let late = index
+            .checked_sub(3)
+            .map_or([0.0; 2], |index| [dry[index][0], dry[index][1]]);
+        let (frame, ended, underruns) = renderer.sample(index as u64, 1.0);
+        for channel in 0..2 {
+            let expected = 0.0 + now[channel] * 0.5 + late[channel] * 0.5;
+            assert_eq!(
+                frame[channel].to_bits(),
+                expected.to_bits(),
+                "frame {index} channel {channel}"
+            );
+        }
+        assert!(frame[2..].iter().all(|sample| sample.to_bits() == 0), "frame {index}");
+        assert_eq!((ended, underruns), (false, 0));
+    }
+}
