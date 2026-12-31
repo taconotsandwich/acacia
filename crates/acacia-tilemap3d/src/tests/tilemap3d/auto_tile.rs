@@ -24,6 +24,8 @@ fn tile3d(id: u32, auto_tile: Option<AutoTile>) -> TileDef3D {
         shadow_casting_mode: ShadowCastingMode::On,
         properties: HashMap::new(),
         auto_tile,
+        scene: None,
+        draw: true,
     }
 }
 

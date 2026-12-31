@@ -50231,6 +50231,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the live scene-tile root entity spawned at cell (x, y). Sets out_found = 0 when the cell has no live spawned instance. Reads committed spawned instances during deferred dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_instance_at")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_instance_at_native(Entity entity, int x, int y, IntPtr out_instance, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap2d_instance_at(Entity entity, int x, int y, IntPtr out_instance, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_instance_at_native(entity, x, y, out_instance, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_instance_at_native(entity, x, y, out_instance, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_instance_at", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Write the tile id at a cell (-1 clears) with its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids, other flip bits, flips or a tint on a clear or a cell too far out to grow to fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -51139,6 +51163,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the live scene-tile root entity spawned at cell (x, y, z). Sets out_found = 0 when the cell has no live spawned instance. Reads committed spawned instances during deferred dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_instance_at")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_instance_at_native(Entity entity, int x, int y, int z, IntPtr out_instance, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap3d_instance_at(Entity entity, int x, int y, int z, IntPtr out_instance, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_instance_at_native(entity, x, y, z, out_instance, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_instance_at_native(entity, x, y, z, out_instance, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_instance_at", __ffiStart);
         }
     }
 

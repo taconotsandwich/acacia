@@ -237,6 +237,8 @@ pub fn to_stored_tileset_with_normal(
                 properties: t.properties.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             }
         })
         .collect();

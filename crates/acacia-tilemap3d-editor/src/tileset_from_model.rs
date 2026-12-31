@@ -115,6 +115,8 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             }],
             properties: Default::default(),
             auto_tile: None,
+            scene: None,
+            draw: true,
         });
     }
     if tiles.is_empty() {

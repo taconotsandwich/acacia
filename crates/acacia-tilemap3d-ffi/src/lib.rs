@@ -33,8 +33,8 @@ mod cells;
 pub use cells::{
     acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
     acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_tile, acacia_tilemap3d_get_used_cell_count,
-    acacia_tilemap3d_get_used_cells, acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
-    acacia_tilemap3d_set_tile,
+    acacia_tilemap3d_get_used_cells, acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_instance_at,
+    acacia_tilemap3d_resize_bounds, acacia_tilemap3d_set_tile,
 };
 
 mod codec;
@@ -102,6 +102,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap3d_get_used_cell_count,
         acacia_tilemap3d_get_used_cells,
         acacia_tilemap3d_get_used_cells_by_tile,
+        acacia_tilemap3d_instance_at,
         acacia_tilemap3d_local_to_tile,
         acacia_tilemap3d_neighbors,
         acacia_tilemap3d_raycast,

@@ -467,6 +467,8 @@ pub fn build_tile_uv_table(tileset: &Tileset2D, atlas: &TextureAtlas) -> Vec<[f3
 ///
 /// A tile whose `TileDef2D::anchor` is `None` anchors at the sprite rect's
 /// centre, which for a cell-sized rect reproduces uniform cell rendering.
+/// A tile with `TileDef2D::draw` off gets the zero entry: its quad has no
+/// area, so its cells draw nothing.
 pub fn build_tile_geom_table(tileset: &Tileset2D, tile_world_size: Vec2) -> Vec<[f32; 4]> {
     if tileset.tiles.is_empty() {
         return vec![[0.0; 4]];
@@ -479,6 +481,9 @@ pub fn build_tile_geom_table(tileset: &Tileset2D, tile_world_size: Vec2) -> Vec<
         .tiles
         .iter()
         .map(|t| {
+            if !t.draw {
+                return [0.0; 4];
+            }
             let size_px = t.sprite_rect.max() - t.sprite_rect.min();
             let world_size = size_px * scale;
             let anchor_off = t.anchor.unwrap_or(size_px * 0.5) * scale;

@@ -152,3 +152,76 @@ fn tileset3d_source_rejects_a_part_without_a_mesh() {
     assert_eq!(error.import_field(), Some("tiles[0].parts[0].mesh"), "{error}");
     assert!(error.to_string().contains("nonempty asset reference"), "{error}");
 }
+
+/// The analysis of a tileset source with `body` after its type header, in a
+/// project that knows the assets of `known`.
+fn analyze_tileset3d(
+    body: &str,
+    known: &[(&str, AssetId)],
+) -> (
+    tempfile::TempDir,
+    ImportAnalyzeRequest,
+    Result<acacia_asset::ImportAnalysis, AssetRegistryError>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let asset_root = dir.path().canonicalize().unwrap();
+    let source = asset_root.join("blocks.acaciadata");
+    fs::write(&source, format!("type = \"{TILESET_3D_TYPE_NAME}\"\n{body}")).unwrap();
+    let tileset_id = AssetId::new();
+    let tileset_key = acacia_asset::AssetKey::project("assets/blocks.acaciadata").unwrap();
+    let mut keys = BTreeMap::from([(tileset_key.clone(), tileset_id)]);
+    for (reference, id) in known {
+        keys.insert(acacia_asset::AssetKey::parse(*reference).unwrap(), *id);
+    }
+    let analyze = ImportAnalyzeRequest::new(
+        tileset_id,
+        tileset_key,
+        source.to_string_lossy().into_owned(),
+        asset_root.to_string_lossy().into_owned(),
+        acacia_asset::ImporterSettings::empty(),
+        acacia_asset::ImportTarget::default(),
+        keys,
+    )
+    .unwrap();
+    let analysis = AcaciaDataImporter::test_default().analyze(&analyze);
+    (dir, analyze, analysis)
+}
+
+#[test]
+fn tileset3d_scene_tile_without_parts_bakes_its_scene_as_a_dependency() {
+    let scene_id = AssetId::new();
+    let scene_reference = "project://assets/scenes/door.acacia";
+    let body = format!("[[tiles]]\nid = 4\nscene = \"{scene_reference}\"\ndraw = false\n");
+    let (dir, analyze, analysis) = analyze_tileset3d(&body, &[(scene_reference, scene_id)]);
+    let analysis = analysis.unwrap();
+    assert_eq!(analysis.asset_dependencies(), [scene_id]);
+
+    let importer = AcaciaDataImporter::test_default();
+    let execute =
+        acacia_import_test_support::test_execute_request(&importer, &analyze, &analysis, &dir.path().join("cache"));
+    let result = importer.execute(&execute, &mut ()).unwrap();
+
+    assert_eq!(result.outputs[0].dependencies, [scene_id]);
+    let bytes = fs::read(&result.outputs[0].output_path).unwrap();
+    let value = acacia_binary::binary_value::decode(&bytes).unwrap();
+    let tile = &value["tiles"][0];
+    assert_eq!(
+        tile.get("scene").and_then(acacia_binary::Value::as_str),
+        Some(scene_id.to_string().as_str())
+    );
+    assert_eq!(tile.get("draw").and_then(acacia_binary::Value::as_bool), Some(false));
+}
+
+#[test]
+fn tileset3d_scene_must_name_an_asset_the_project_has() {
+    let body = "[[tiles]]\nid = 4\nscene = \"project://assets/scenes/gone.acacia\"\n";
+    let (_dir, _, analysis) = analyze_tileset3d(body, &[]);
+    let error = analysis.unwrap_err();
+    assert_eq!(error.import_field(), Some("tiles[0].scene"), "{error}");
+    assert!(error.to_string().contains("names no asset in the project"), "{error}");
+
+    let by_id = AssetId::new();
+    let body = format!("[[tiles]]\nid = 4\nscene = \"{by_id}\"\n");
+    let (_dir, _, analysis) = analyze_tileset3d(&body, &[("project://assets/scenes/door.acacia", by_id)]);
+    assert_eq!(analysis.unwrap().asset_dependencies(), [by_id]);
+}

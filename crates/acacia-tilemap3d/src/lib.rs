@@ -12,6 +12,8 @@
 //!   descriptor and the hydration that copies the cells in
 //! - [`TilemapRenderPlugin3D`] (feature `render-3d`): every chunk drawn
 //!   as static instance batches, one per tile part
+//! - scene tiles: one node instance per cell whose tile names a node asset,
+//!   kept by [`sync_tilemap_3d_scene_tiles_system`]
 //! - chunk colliders (feature `physics-3d`): one trimesh child per chunk
 //!   of a tilemap whose entity carries a `Rigidbody3D`
 //! - navigation sources (feature `navigation-3d`): maintains a
@@ -37,6 +39,7 @@ mod raycast;
 mod render;
 #[cfg(feature = "render-3d")]
 mod render_plugin;
+mod scene_tiles;
 mod serde;
 mod tile_data;
 mod tilemap;
@@ -55,12 +58,13 @@ pub use hydration::{Tilemap3DHydrationState, hydrate_tilemap_3d_cells_system};
 #[cfg(feature = "navigation-3d")]
 pub use navigation::{GENERATE_TILEMAP3D_NAVIGATION_SET, tilemap_3d_navigation_sources_system};
 pub use orientation::{CellAxis, CellOrientation};
-pub use plugin::{HYDRATE_TILEMAP3D_SET, TilemapPlugin3D};
+pub use plugin::{HYDRATE_TILEMAP3D_SET, SYNC_TILEMAP3D_SCENE_TILES_SET, TilemapPlugin3D};
 pub use raycast::CellHit;
 #[cfg(feature = "render-3d")]
 pub use render::{Tilemap3DRenderCache, build_tilemap_3d_batches_system};
 #[cfg(feature = "render-3d")]
 pub use render_plugin::{BUILD_TILEMAP3D_BATCHES_SET, TilemapRenderPlugin3D};
+pub use scene_tiles::{TilemapSceneTileChild3D, TilemapSceneTileState3D, sync_tilemap_3d_scene_tiles_system};
 pub use tile_data::{TileData3DDecodeError, TileData3DLoader};
 pub use tilemap::{Tilemap3D, Tilemap3DSettingError, TilemapCellLayout};
 pub use tileset::{

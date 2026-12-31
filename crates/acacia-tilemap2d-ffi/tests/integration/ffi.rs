@@ -42,6 +42,7 @@ mod codec;
 mod layout;
 mod navigation;
 mod properties;
+mod scene_tiles;
 mod tint;
 
 fn setup_world() -> World {
@@ -131,6 +132,8 @@ fn solid_def() -> TileDef2D {
         properties: Default::default(),
         animation: Vec::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     }
 }
 

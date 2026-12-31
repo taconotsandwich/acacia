@@ -11,5 +11,6 @@ mod orientation;
 mod raycast;
 #[cfg(feature = "render-3d")]
 mod render;
+mod scene_tiles;
 mod tile_data;
 mod tileset;

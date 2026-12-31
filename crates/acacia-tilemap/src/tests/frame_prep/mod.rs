@@ -346,6 +346,22 @@ fn build_tile_geom_table_scales_oversized_anchored_tiles() {
 }
 
 #[test]
+fn build_tile_geom_table_gives_a_tile_that_does_not_draw_no_area() {
+    use crate::tileset::TileDef2D;
+
+    let rect = Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0));
+    let mut hidden = TileDef2D::from_rect(rect);
+    hidden.draw = false;
+    let tileset = crate::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::new(16, 16),
+        vec![hidden, TileDef2D::from_rect(rect)],
+    );
+    let table = build_tile_geom_table(&tileset, Vec2::new(1.0, 1.0));
+    assert_eq!(table, vec![[0.0; 4], [0.5, 0.5, 1.0, 1.0]]);
+}
+
+#[test]
 fn build_tile_geom_table_pads_empty_tileset() {
     let tileset = make_tileset(UVec2::new(16, 16));
     assert!(tileset.tiles.is_empty());

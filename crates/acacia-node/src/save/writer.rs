@@ -50,7 +50,23 @@ pub(crate) enum RootCountPolicy {
     OneOrMore,
 }
 
-/// Serialize a set of World entities into a `NodeFile`.
+/// Whether `entity` is in a subtree a system makes from its parent's data:
+/// it or an ancestor is left out of copies. The system makes the subtree
+/// again after a load, so a save holds none of it.
+fn is_generated(world: &World, entity: Entity) -> bool {
+    let mut current = Some(entity);
+    while let Some(entity) = current {
+        if world.is_left_out_of_copies(entity) {
+            return true;
+        }
+        current = world.get_component::<Parent>(entity).map(|parent| parent.0);
+    }
+    false
+}
+
+/// Serialize a set of World entities into a `NodeFile`. Entities without an
+/// id, and generated subtrees (see [`World::is_left_out_of_copies`]), are
+/// left out.
 pub fn save_node(
     world: &World,
     registry: &NodeComponentRegistry,
@@ -86,6 +102,7 @@ pub(crate) fn save_node_with_root_policy(
 
     let authored_entities = entities
         .iter()
+        .filter(|&&entity| !is_generated(world, entity))
         .filter_map(|&entity| world.get_entity_id(entity).map(|entity_id| (entity, entity_id)))
         .collect::<Vec<_>>();
     let entity_set: HashSet<Entity> = authored_entities.iter().map(|(entity, _)| *entity).collect();

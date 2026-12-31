@@ -378,6 +378,13 @@ pub struct TileOverride {
     /// Free-form per-tile properties, forwarded verbatim to `StoredTileDef2D`.
     #[serde(default)]
     pub properties: BTreeMap<String, acacia_binary::Value>,
+    /// The node asset the tilemap spawns on each cell that holds the tile:
+    /// an asset id or an asset key. Absent = no scene.
+    #[serde(default)]
+    pub scene: Option<String>,
+    /// Whether the tile draws its sprite. Absent = it draws.
+    #[serde(default)]
+    pub draw: Option<bool>,
 }
 
 /// Per-platform override layer. Mirrors `PlatformOverride` in `sprite_settings`.

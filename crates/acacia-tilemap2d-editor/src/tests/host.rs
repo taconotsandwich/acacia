@@ -161,6 +161,8 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
                 properties: Default::default(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
             StoredTileDef2D {
                 sprite_rect: stone_rect,
@@ -171,6 +173,8 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
                 properties: Default::default(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
         ],
         auto_tile_sets: Vec::new(),
@@ -232,6 +236,8 @@ fn undecodable_atlas_reports_failed_load_and_returns_asset_error() {
             properties: Default::default(),
             animation: Vec::new(),
             auto_tile: None,
+            scene: None,
+            draw: true,
         }],
         auto_tile_sets: Vec::new(),
     };
@@ -275,6 +281,7 @@ fn auto_tile_2d_tileset_metadata_solve_erase_and_growth_limit() {
         anchor: None,
         collision: None,
         navigation: None,
+        occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
         auto_tile: Some(StoredAutoTile {
@@ -285,6 +292,8 @@ fn auto_tile_2d_tileset_metadata_solve_erase_and_growth_limit() {
             below: None,
             weight: 1.0,
         }),
+        scene: None,
+        draw: true,
     };
     let tileset = StoredTileset2D {
         atlas: AssetId::NIL,

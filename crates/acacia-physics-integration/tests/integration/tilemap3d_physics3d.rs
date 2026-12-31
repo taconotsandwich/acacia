@@ -63,6 +63,8 @@ fn floor_tileset() -> Handle<Tileset3D> {
             shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             properties: HashMap::new(),
             auto_tile: None,
+            scene: None,
+            draw: true,
         }])
         .unwrap(),
     );

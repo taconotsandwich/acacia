@@ -86,8 +86,10 @@ impl Importer for TiledMapImporter {
         let map = crate::tiled_map::from_str(&text).map_err(|error| {
             AssetRegistryError::Import(format!("failed to analyze Tiled map '{}': {error}", source.display()))
         })?;
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(tilesets::source_inputs(source, &map))?)
+        let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?
+            .with_source_inputs(tilesets::source_inputs(source, &map))?;
+        let scene_tiles = tilesets::scene_tiles(source, &map, Path::new(request.asset_root()))?;
+        crate::scene_tiles::declare_scene_tiles(request, analysis, &scene_tiles)
     }
 
     fn execute(

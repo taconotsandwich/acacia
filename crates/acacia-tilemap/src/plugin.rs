@@ -24,6 +24,9 @@ use crate::hydration::{TilemapHydrationState, hydrate_tilemap_2d_tiles_system};
 use crate::loader::Tileset2DLoader;
 #[cfg(feature = "lighting-2d")]
 use crate::occluder::{TilemapOccluderChild, TilemapOccluderState, generate_tilemap_2d_occluders_system};
+use crate::scene_tiles::{
+    TilemapSceneTileChild2D, TilemapSceneTileState2D, register_scene_tile_observer, sync_tilemap_2d_scene_tiles_system,
+};
 use crate::tile_data::TileData2DLoader;
 use crate::tilemap::Tilemap2D;
 use crate::tilemap_animation::{TilemapAnimator, tilemap_animator_tick_system};
@@ -34,6 +37,10 @@ use crate::tilemap_serde::register_tilemap_2d_descriptor;
 const HYDRATE_TILEMAP_2D_SET: &str = "HydrateTilemap2D";
 #[cfg(feature = "lighting-2d")]
 const GENERATE_TILEMAP_2D_OCCLUDERS_SET: &str = "GenerateTilemap2DOccluders";
+/// The `PreRender` set of [`sync_tilemap_2d_scene_tiles_system`]: after
+/// tile-data hydration and before `PropagateTransforms`, so an instance has
+/// its world transform in the frame it spawns.
+pub const SYNC_TILEMAP2D_SCENE_TILES_SET: &str = "SyncTilemap2DSceneTiles";
 
 pub struct TilemapPlugin2D;
 
@@ -44,6 +51,12 @@ impl Plugin for TilemapPlugin2D {
         app.world.register_component::<TilemapAnimator>("TilemapAnimator");
         app.world
             .register_component::<TilemapHydrationState>("TilemapHydrationState");
+
+        app.world
+            .register_component::<TilemapSceneTileState2D>("TilemapSceneTileState2D");
+        app.world
+            .register_component::<TilemapSceneTileChild2D>("TilemapSceneTileChild2D");
+        register_scene_tile_observer(&mut app.world);
 
         #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         {
@@ -99,6 +112,15 @@ impl Plugin for TilemapPlugin2D {
             HYDRATE_TILEMAP_2D_SET,
             hydrate_tilemap_2d_tiles_system,
         );
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            SYNC_TILEMAP2D_SCENE_TILES_SET,
+            sync_tilemap_2d_scene_tiles_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, HYDRATE_TILEMAP_2D_SET, SYNC_TILEMAP2D_SCENE_TILES_SET);
+        app.schedule
+            .configure_set_order(Phase::PreRender, SYNC_TILEMAP2D_SCENE_TILES_SET, "PropagateTransforms");
         #[cfg(feature = "physics-2d")]
         app.add_exclusive_system(Phase::PreRender, generate_tilemap_2d_colliders_system);
         #[cfg(feature = "lighting-2d")]

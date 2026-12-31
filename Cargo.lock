@@ -6420,6 +6420,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-node",
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -6551,11 +6552,13 @@ dependencies = [
 name = "acacia-tilemap3d-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-loader",
+ "acacia-node",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-tilemap-core",

@@ -6,7 +6,7 @@
 //! `AssetId` field through `LoadContext::add_dependency`, then wrap the
 //! resolved id in a typed [`Handle`].
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetRef};
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -63,6 +63,11 @@ impl AssetLoader for Tileset2DLoader {
                     .occluder
                     .map(|occluder| stored_to_runtime_occluder(tile_id, occluder))
                     .transpose()?;
+                let scene = t.scene.filter(|&id| id != AssetId::NIL);
+                if let Some(id) = scene {
+                    ctx.add_dependency(id);
+                }
+                let scene = scene.map(AssetRef::new);
                 Ok(TileDef2D {
                     sprite_rect: t.sprite_rect,
                     anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
@@ -72,6 +77,8 @@ impl AssetLoader for Tileset2DLoader {
                     properties: t.properties,
                     animation: t.animation,
                     auto_tile,
+                    scene,
+                    draw: t.draw,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;

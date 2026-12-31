@@ -14,7 +14,7 @@
 //! `Handle<Sprite>` alongside the data fields.
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Color, RectInt};
+use acacia_core::{Color, Entity, RectInt};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
@@ -22,7 +22,7 @@ use glam::{IVec2, Vec2};
 use crate::auto_tile::{check_grown_bounds_2d, map_bounds_error_2d, solve_auto_tiles_2d};
 use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
 use crate::tileset::Tileset2D;
-use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
+use acacia_tilemap_core::engine::{GridKind, GridLayout, SceneTileInstances, Stagger};
 use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex};
 
 #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
@@ -114,6 +114,9 @@ pub struct Tilemap2D {
     /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
     revision: u64,
+    /// The node instances spawned for scene tiles, by cell, see
+    /// [`Self::instance_at`]. A clone starts without any.
+    scene_tiles: SceneTileInstances<IVec2>,
     #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
     collision_dirty: DirtyMarks<TilemapCollisionChunk>,
     /// Local rows whose cells changed, so the renderer rewrites only those
@@ -151,6 +154,7 @@ impl Tilemap2D {
             hex_side_length: 0,
             auto_tile_seed: 0,
             revision: 1,
+            scene_tiles: SceneTileInstances::default(),
             #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
             collision_dirty: DirtyMarks::all(1),
             #[cfg(feature = "render")]
@@ -184,6 +188,7 @@ impl Tilemap2D {
             hex_side_length: 0,
             auto_tile_seed: 0,
             revision: 1,
+            scene_tiles: SceneTileInstances::default(),
             #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
             collision_dirty: DirtyMarks::all(1),
             #[cfg(feature = "render")]
@@ -255,6 +260,29 @@ impl Tilemap2D {
 
     pub(crate) fn content_revision(&self) -> u64 {
         self.revision
+    }
+
+    /// The root of the node instance spawned for the scene tile at `cell`:
+    /// a tile whose [`TileDef2D::scene`](crate::TileDef2D::scene) names a
+    /// node asset. `None` when the cell is empty or its tile has no scene,
+    /// when the scene has not spawned yet, and when the instance was
+    /// destroyed.
+    ///
+    /// Instances are spawned and removed in `PreRender`: after
+    /// [`Self::set_tile`] the cell answers with its new instance from the
+    /// next `PreRender` on, or later while the node asset still loads. A
+    /// cell keeps its instance while its tile and flips stay the same, and
+    /// a destroyed instance is not spawned again until the tile changes.
+    pub fn instance_at(&self, cell: IVec2) -> Option<Entity> {
+        self.scene_tiles.instance_at(cell)
+    }
+
+    pub(crate) fn scene_tiles(&self) -> &SceneTileInstances<IVec2> {
+        &self.scene_tiles
+    }
+
+    pub(crate) fn scene_tiles_mut(&mut self) -> &mut SceneTileInstances<IVec2> {
+        &mut self.scene_tiles
     }
 
     pub fn set_projection(&mut self, projection: TilemapProjection) {
@@ -551,6 +579,7 @@ impl Tilemap2D {
             return Ok(());
         }
         self.bump_revision();
+        self.scene_tiles.touch(cell);
         #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
         let local = (cell - before.min()).as_uvec2();
         #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
@@ -618,6 +647,7 @@ impl Tilemap2D {
     /// Bookkeeping after the bounds or every cell may have changed.
     fn bounds_changed(&mut self) {
         self.bump_revision();
+        self.scene_tiles.touch_all();
         #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty.mark_all(self.revision);
         #[cfg(feature = "render")]

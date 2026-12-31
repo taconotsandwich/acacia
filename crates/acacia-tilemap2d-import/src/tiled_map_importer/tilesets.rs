@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 
+use crate::scene_tiles::{SceneTile, tiled_scene_tiles};
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
@@ -48,6 +49,36 @@ pub(super) fn source_inputs(map_path: &Path, map: &TiledMap) -> Vec<PathBuf> {
     inputs
 }
 
+/// The scene tiles every tileset of `map` names. A tileset file that does
+/// not read names none here; the import reports it.
+pub(super) fn scene_tiles(
+    map_path: &Path,
+    map: &TiledMap,
+    asset_root: &Path,
+) -> Result<Vec<SceneTile>, AssetRegistryError> {
+    let map_dir = map_path.parent().unwrap_or(Path::new("."));
+    let mut tiles = Vec::new();
+    for reference in &map.tilesets {
+        match reference {
+            TilesetRef::Embedded { tileset, .. } => {
+                tiles.extend(tiled_scene_tiles(tileset, map_dir, asset_root)?);
+            }
+            TilesetRef::External { source, .. } => {
+                let metadata_path = map_dir.join(source);
+                let Ok(metadata) = fs::read_to_string(&metadata_path) else {
+                    continue;
+                };
+                let Ok(tileset) = crate::tiled_tileset::from_str(&metadata) else {
+                    continue;
+                };
+                let tileset_dir = metadata_path.parent().unwrap_or(Path::new("."));
+                tiles.extend(tiled_scene_tiles(&tileset, tileset_dir, asset_root)?);
+            }
+        }
+    }
+    Ok(tiles)
+}
+
 pub(super) fn emit(
     ctx: &ImportExecuteRequest,
     map_path: &Path,
@@ -61,7 +92,7 @@ pub(super) fn emit(
         match reference {
             TilesetRef::Embedded { first_gid, tileset } => {
                 let image_path = map_dir.join(&tileset.image.source);
-                emit_one(ctx, *first_gid, tileset, &image_path, &mut outputs, &mut infos)?;
+                emit_one(ctx, *first_gid, tileset, map_dir, &image_path, &mut outputs, &mut infos)?;
             }
             TilesetRef::External { first_gid, source } => {
                 let metadata_path = map_dir.join(source);
@@ -77,11 +108,17 @@ pub(super) fn emit(
                         metadata_path.display()
                     ))
                 })?;
-                let image_path = metadata_path
-                    .parent()
-                    .unwrap_or(Path::new("."))
-                    .join(&tileset.image.source);
-                emit_one(ctx, *first_gid, &tileset, &image_path, &mut outputs, &mut infos)?;
+                let tileset_dir = metadata_path.parent().unwrap_or(Path::new("."));
+                let image_path = tileset_dir.join(&tileset.image.source);
+                emit_one(
+                    ctx,
+                    *first_gid,
+                    &tileset,
+                    tileset_dir,
+                    &image_path,
+                    &mut outputs,
+                    &mut infos,
+                )?;
             }
         }
     }
@@ -93,16 +130,19 @@ fn emit_one(
     ctx: &ImportExecuteRequest,
     first_gid: u32,
     tileset: &TiledTileset,
+    tileset_dir: &Path,
     image_path: &Path,
     outputs: &mut Vec<ImportOutput>,
     infos: &mut Vec<TilesetInfo>,
 ) -> Result<(), AssetRegistryError> {
     let texture = texture_settings(ctx);
+    let scene_tiles = tiled_scene_tiles(tileset, tileset_dir, Path::new(ctx.asset_root()))?;
     let emitted = emit_tiled_tileset_assets(
         ctx,
         tileset,
         image_path,
         None,
+        &scene_tiles,
         &TiledTilesetAssetScope::map(first_gid),
         texture,
     )?;

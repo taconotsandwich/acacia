@@ -68,6 +68,8 @@ fn def_full() -> TileDef2D {
         properties: Default::default(),
         animation: Vec::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     }
 }
 

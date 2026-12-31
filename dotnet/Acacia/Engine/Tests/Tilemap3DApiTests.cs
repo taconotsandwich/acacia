@@ -181,4 +181,27 @@ public class Tilemap3DApiTests
         );
         Assert.Equal("set", batchEraseErr.ParamName);
     }
+
+    [Fact]
+    public void InstanceAtAnswersWithTheNodeSpawnedForACell()
+    {
+        Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.InstanceAt)));
+        Assert.Equal(typeof(Node), typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.InstanceAt))!.ReturnType);
+    }
+
+    [Fact]
+    public void InstanceAtReportsAMissingNativeComponent()
+    {
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var tilemap = new TilemapComponent(NativeMethods.acacia_entity_create());
+            Assert.Throws<InvalidOperationException>(() => tilemap.InstanceAt(Vector3Int.Zero));
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
 }

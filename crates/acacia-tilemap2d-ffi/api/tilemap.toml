@@ -122,6 +122,18 @@ params = [
 doc = "Read the cell value: the tile id (-1 = empty, as every cell outside the bounds is), its flip bits (1 horizontal, 2 vertical, 4 diagonal) and its tint palette index (both 0 for an empty cell). During deferred dispatch the calling script's own pending writes are visible."
 
 [[functions]]
+name = "acacia_tilemap2d_instance_at"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "out_instance", type = "*mut Entity" },
+    { name = "out_found", type = "*mut u8", web_single_value = true },
+]
+doc = "Read the live scene-tile root entity spawned at cell (x, y). Sets out_found = 0 when the cell has no live spawned instance. Reads committed spawned instances during deferred dispatch."
+
+[[functions]]
 name = "acacia_tilemap2d_set_tile"
 returns = "StatusCode"
 params = [

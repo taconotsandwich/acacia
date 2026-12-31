@@ -333,3 +333,32 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
         assert_eq!(toml::to_string(&resaved).unwrap(), text);
     }
 }
+
+#[derive(Debug, acacia_ecs::Component)]
+#[component(clone = skip_entity)]
+struct Generated;
+
+/// A subtree a system generates is made again after a load, so a save that
+/// is handed its entities writes none of them, ids or not.
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn save_leaves_out_generated_subtrees() {
+    let mut world = setup_world();
+    world.register_component::<Generated>("Generated");
+    let registry = NodeComponentRegistry::new();
+
+    let root = spawn_3d(&mut world, Transform3D::identity());
+    let root_id = world.assign_id(root);
+    let generated = spawn_3d(&mut world, Transform3D::identity());
+    world.assign_id(generated);
+    world.add_component(generated, Generated);
+    world.set_parent(generated, root);
+    let inner = spawn_3d(&mut world, Transform3D::identity());
+    world.assign_id(inner);
+    world.set_parent(inner, generated);
+
+    let tree = save_node(&world, &registry, Uuid::new_v4(), "Tree", &[root, generated, inner]).unwrap();
+
+    let saved: Vec<Uuid> = tree.nodes.iter().map(|node| node.id).collect();
+    assert_eq!(saved, vec![root_id]);
+}

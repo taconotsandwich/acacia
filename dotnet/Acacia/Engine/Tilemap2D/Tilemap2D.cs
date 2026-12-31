@@ -216,6 +216,27 @@ public sealed partial class Tilemap2D : Component2D
         return TileCell2D.FromNative(tile, flips, tint);
     }
 
+    /// <summary>The root of the node instance spawned for the scene tile at
+    /// the cell: a tile whose tileset entry names a node asset. Null when the
+    /// cell is empty or its tile has no scene, when the scene has not spawned
+    /// yet, and when the instance was destroyed.</summary>
+    /// <remarks>Instances are spawned and removed in <c>PreRender</c>: after
+    /// <see cref="SetTile(Vector2Int, TileCell2D)"/> the cell answers with its
+    /// new instance from the next <c>PreRender</c> on, or later while the node
+    /// asset still loads. A cell keeps its instance while its tile and flips
+    /// stay the same, and a destroyed instance is not spawned again until the
+    /// tile changes. A scene that is not a node asset is refused when the
+    /// tilemap spawns it, with one error, and its cells answer null.</remarks>
+    public unsafe Node? InstanceAt(Vector2Int cell)
+    {
+        Entity instance;
+        byte found;
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap2d_instance_at(Entity, cell.X, cell.Y, (IntPtr)(&instance), (IntPtr)(&found))
+        );
+        return found != 0 ? Node.TryFromEntity(instance) : null;
+    }
+
     /// <summary>Write the tile, flips and tint included, at the cell;
     /// <see cref="TileCell2D.Empty"/> clears it.</summary>
     /// <remarks>

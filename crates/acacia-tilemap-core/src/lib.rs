@@ -7,6 +7,7 @@ mod auto_tile;
 mod auto_tile_solver;
 mod grid;
 mod hydration;
+mod scene_tiles;
 
 pub use auto_tile::{
     AutoTile, AutoTileError, AutoTileMode, AutoTileSet, AutoTileTerrain, AutoTileTransforms, AutoTileValidationError,
@@ -29,6 +30,9 @@ pub mod engine {
     };
     pub use crate::grid::{CellEdges, GridKind, GridLayout, MAX_NEIGHBORS, Stagger};
     pub use crate::hydration::{HydratableTilemap, hydrate_tilemaps};
+    pub use crate::scene_tiles::{
+        SceneTileEdits, SceneTileError, SceneTileInstances, SceneTileKey, report_scene_tile_refusal, spawn_scene_tile,
+    };
 }
 
 /// Opt-in script surface for `Acacia.Engine.Tilemap`.

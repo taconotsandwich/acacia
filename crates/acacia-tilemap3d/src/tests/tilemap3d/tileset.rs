@@ -101,7 +101,11 @@ fn tileset3d_loader_rejects_tiles_it_cannot_draw_or_collide() {
             format!("{}{}", tile(1, "", &part(MESH)), tile(1, "", &part(MESH))),
             "tile id 1 is used by more than one tile",
         ),
-        (tile(2, "", ""), "tile 2 has no parts"),
+        (tile(2, "", ""), "tile 2 has no parts and no scene"),
+        (
+            tile(2, &format!("scene = \"{}\"", AssetId::NIL), ""),
+            "tile 2 has no parts and no scene",
+        ),
         (
             tile(3, "", &part(&AssetId::NIL.to_string())),
             "tile 3 part 0 has no mesh",
@@ -245,4 +249,48 @@ fn tileset3d_auto_tiles_roundtrip_toml_and_validate() {
         matches!(err, Tileset3DError::InvalidAutoTileSet { set: 0, .. }),
         "expected InvalidAutoTileSet, got {err:?}"
     );
+}
+
+#[test]
+fn tileset3d_loads_a_scene_tile_without_parts_and_waits_for_its_scene() {
+    const SCENE: &str = "6f3a1f0e-2c4b-4d6e-8f10-555555555555";
+    let source = format!(
+        "[[tiles]]\nid = 0\nscene = \"{SCENE}\"\ndraw = false\n\
+         [[tiles]]\nid = 1\nscene = \"{SCENE}\"\n{}\
+         [[tiles]]\nid = 2\n{}",
+        part(MESH),
+        part(MESH),
+    );
+    let (result, dependencies) = load(&source);
+    let tileset = result.unwrap();
+
+    assert_eq!(dependencies, [vec![id(SCENE)], part_dependencies(MESH)].concat());
+    let bare = tileset.tile_by_id(0).unwrap();
+    assert!(bare.parts.is_empty());
+    assert_eq!(bare.scene.map(|scene| scene.id()), Some(id(SCENE)));
+    assert!(!bare.draw);
+    let both = tileset.tile_by_id(1).unwrap();
+    assert_eq!(both.scene.map(|scene| scene.id()), Some(id(SCENE)));
+    assert!(both.draw, "a tile draws unless it says otherwise");
+    assert_eq!(both.parts.len(), 1);
+    let plain = tileset.tile_by_id(2).unwrap();
+    assert_eq!(plain.scene, None);
+    assert!(plain.draw);
+}
+
+#[test]
+fn stored_tile3d_writes_scene_and_draw_only_when_they_are_set() {
+    let plain: crate::StoredTileset3D = toml::from_str(&format!("[[tiles]]\nid = 0\n{}", part(MESH))).unwrap();
+    let text = toml::to_string(&plain).unwrap();
+    assert!(!text.contains("scene"), "{text}");
+    assert!(!text.contains("draw"), "{text}");
+
+    let mut scene_tile = plain.clone();
+    scene_tile.tiles[0].scene = Some(id(MESH_B));
+    scene_tile.tiles[0].draw = false;
+    let text = toml::to_string(&scene_tile).unwrap();
+    assert!(text.contains(&format!("scene = \"{MESH_B}\"")), "{text}");
+    assert!(text.contains("draw = false"), "{text}");
+    let back: crate::StoredTileset3D = toml::from_str(&text).unwrap();
+    assert_eq!(back, scene_tile);
 }

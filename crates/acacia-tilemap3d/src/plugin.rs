@@ -24,6 +24,9 @@ use super::navigation::{
     GENERATE_TILEMAP3D_NAVIGATION_SET, register_components as register_navigation_components,
     tilemap_3d_navigation_sources_system,
 };
+use super::scene_tiles::{
+    TilemapSceneTileChild3D, TilemapSceneTileState3D, register_scene_tile_observer, sync_tilemap_3d_scene_tiles_system,
+};
 use super::serde::register_tilemap_3d_descriptor;
 use super::tile_data::TileData3DLoader;
 use super::tilemap::Tilemap3D;
@@ -31,6 +34,10 @@ use super::tileset_loader::Tileset3DLoader;
 
 /// The `PreRender` set that copies loaded tile data into each tilemap.
 pub const HYDRATE_TILEMAP3D_SET: &str = "HydrateTilemap3D";
+
+/// The `PreRender` set that spawns and removes the node instances of scene
+/// tiles, after hydration and before transforms propagate.
+pub const SYNC_TILEMAP3D_SCENE_TILES_SET: &str = "SyncTilemap3DSceneTiles";
 
 pub struct TilemapPlugin3D;
 
@@ -54,6 +61,21 @@ impl Plugin for TilemapPlugin3D {
         server.register_loader(acacia_mesh::MeshLoader);
 
         app.add_exclusive_system_to_set(Phase::PreRender, HYDRATE_TILEMAP3D_SET, hydrate_tilemap_3d_cells_system);
+
+        app.world
+            .register_component::<TilemapSceneTileChild3D>("TilemapSceneTileChild3D");
+        app.world
+            .register_component::<TilemapSceneTileState3D>("TilemapSceneTileState3D");
+        register_scene_tile_observer(&mut app.world);
+        app.add_exclusive_system_to_set(
+            Phase::PreRender,
+            SYNC_TILEMAP3D_SCENE_TILES_SET,
+            sync_tilemap_3d_scene_tiles_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, HYDRATE_TILEMAP3D_SET, SYNC_TILEMAP3D_SCENE_TILES_SET);
+        app.schedule
+            .configure_set_order(Phase::PreRender, SYNC_TILEMAP3D_SCENE_TILES_SET, "PropagateTransforms");
 
         // The colliders reach the physics step in the next frame's
         // `FixedUpdate`, as with Tilemap2D. `register_component` is

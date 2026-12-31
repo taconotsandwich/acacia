@@ -40,7 +40,7 @@ Package: `acacia-core`. Zone: runtime.
 | `plugin` | `NodePlugin`; runtime markers and dimensions, lifecycle, world I/O, readiness, preparation, tags, `role` (`NodeRole`, the roles a node and its children are in; `nodes_outside_role`, `remove_nodes` and `empty_node_references`, which builds, Play and the editor filter by), console |
 | `operation` | `NodeLoadOperation`, `NodeLoadOpState` |
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy` and `UnloadedComponent`, what a game that runs from authored files leaves out or refuses because of its role; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
-| `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing; the three-way merge, which writes the files' own text and marks every disagreement; descriptor-id form; skeleton reads |
+| `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, which leaves out entities without an id and every subtree under an entity `World::is_left_out_of_copies` names, since the system that made it makes it again; the three-way merge, which writes the files' own text and marks every disagreement; descriptor-id form; skeleton reads |
 | `reference_persistence` (`managed-scripting`) | Script reference tables |
 | `engine`, `src/script.rs` | Cross-crate `NodeDimension` wire/serialized conversions; opt-in script API re-exports |
 

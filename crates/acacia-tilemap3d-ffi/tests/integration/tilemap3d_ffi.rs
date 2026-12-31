@@ -42,6 +42,7 @@ mod auto_tile;
 mod codec;
 mod layout;
 mod queries;
+mod scene_tiles;
 mod settings;
 
 fn setup_world() -> World {
@@ -69,6 +70,8 @@ fn tile_def(id: u32, collision: TileCollision3D) -> TileDef3D {
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         properties: Default::default(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     }
 }
 
