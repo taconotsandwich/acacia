@@ -252,3 +252,41 @@ fn ui_canvases_travel_and_update_the_mirror_when_requested() {
     assert!(mirror.apply(updated));
     assert_eq!(mirror.ui_canvases().as_slice(), &[second]);
 }
+
+#[test]
+fn the_fields_read_are_those_of_the_nodes_inspected_now_and_last_time() {
+    let mut tracker = PlayWorldTracker::default();
+    let world = || vec![node(1, "a", 1), node(2, "b", 1)];
+    assert_eq!(tracker.fields_read(inspecting(0, 1)), None, "the whole world is due");
+
+    let revision = tracker.diff(inspecting(0, 1), world(), None).revision;
+
+    assert_eq!(
+        tracker.fields_read(inspecting(revision, 2)),
+        Some(vec![Uuid::from_u128(1), Uuid::from_u128(2)])
+    );
+    assert_eq!(tracker.fields_read(query(revision)), Some(vec![Uuid::from_u128(1)]));
+    assert_eq!(tracker.fields_read(query(revision + 1)), None, "a revision was missed");
+}
+
+#[test]
+fn a_diff_from_candidates_sends_only_those_that_differ() {
+    let (mut tracker, mut mirror) = synced(vec![node(1, "a", 1), node(2, "b", 1), node(3, "c", 1)]);
+
+    let gone = [3, 9].map(Uuid::from_u128).to_vec();
+    let diff = tracker.diff_changed(query(1), vec![node(1, "a", 5), node(2, "moved", 1)], gone, None);
+
+    assert!(!diff.reset);
+    assert_eq!(names(&diff.nodes), ["moved"], "a field of an outline does not travel");
+    assert_eq!(
+        diff.removed,
+        [Uuid::from_u128(3)],
+        "a node that was never sent does not leave"
+    );
+    assert!(mirror.apply(diff));
+    assert_eq!(names(mirror.nodes()), ["a", "moved"]);
+
+    let settled = tracker.diff_changed(query(2), vec![node(1, "a", 6)], Vec::new(), None);
+    assert!(settled.is_empty());
+    assert_eq!(settled.revision, 2);
+}

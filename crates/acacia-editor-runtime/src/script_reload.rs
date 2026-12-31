@@ -1,6 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadResult};
+use acacia_node::NodeWatch;
 use acacia_script_fields::PendingScriptFields;
 use acacia_scripting_core::ManagedScriptStore;
 
@@ -46,6 +47,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
         )));
     }
     session.entities = entities;
+    session.node_watch = NodeWatch::default();
 
     let message = if report.patch_requested_without_deltas {
         format!(
