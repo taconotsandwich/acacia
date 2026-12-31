@@ -13,8 +13,8 @@ use acacia_audio_mixer::{
     state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
-    voice::modulation::ModulationCombination, voice::modulation::Modulator, voice::modulation::ModulatorOwner,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::LfoWaveform,
+    voice::modulation::MAX_MODULATORS, voice::modulation::ModulationCombination, voice::modulation::Modulator,
     voice::modulation::ModulatorSource,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -236,9 +236,9 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
         Modulator::volume(constant(0.6)).with_combination(ModulationCombination::Replace),
     );
     close(h.samples::<1>()[0], 0.15);
-    h.mixer.set_modulator(AudioBusId(1), replace.slot, None).unwrap();
-    h.mixer.set_modulator(AudioBusId(1), add.slot, None).unwrap();
-    h.mixer.set_modulator(AudioBusId(1), multiply.slot, None).unwrap();
+    h.mixer.set_modulator(AudioBusId(1), replace.slot(), None).unwrap();
+    h.mixer.set_modulator(AudioBusId(1), add.slot(), None).unwrap();
+    h.mixer.set_modulator(AudioBusId(1), multiply.slot(), None).unwrap();
     close(h.samples::<1>()[0], 0.1);
     h.mixer.cancel_automation(curve).unwrap();
     h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
@@ -277,7 +277,7 @@ fn bus_modulation_envelopes_release_from_current_level_and_restart_in_place() {
         release: 0.004,
     });
     let handle = h.install(0, definition);
-    assert_eq!(handle.owner, ModulatorOwner::Bus(AudioBusId(1)));
+    assert_eq!((handle.owner(), handle.owner_id()), (AudioModulatorOwner::Bus, 1));
     close_samples(h.samples::<2>(), [0.0, 0.25]);
     h.mixer.release_modulator(handle).unwrap();
     close_samples(h.samples::<2>(), [0.5, 0.375]);
@@ -321,7 +321,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     h.mixer.set_effect_bypass(gain, false).unwrap();
     close(h.samples::<1>()[0], 10.0_f32.powf(-5.0 / 20.0));
     h.mixer.set_effect_param(gain, 0, -3.0).unwrap();
-    h.mixer.set_modulator(AudioBusId(1), handle.slot, None).unwrap();
+    h.mixer.set_modulator(AudioBusId(1), handle.slot(), None).unwrap();
     close(h.samples::<1>()[0], 10.0_f32.powf(-6.0 / 20.0));
     h.mixer.cancel_automation(curve).unwrap();
     close(h.samples::<1>()[0], 10.0_f32.powf(-3.0 / 20.0));
@@ -421,7 +421,7 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
     assert!(h.mixer.restart_modulator(handle).is_err());
     assert!(h.mixer.release_modulator(handle).is_err());
     h.samples::<1>();
-    h.mixer.set_modulator(AudioBusId(1), replacement.slot, None).unwrap();
+    h.mixer.set_modulator(AudioBusId(1), replacement.slot(), None).unwrap();
     h.samples::<1>();
     assert!(h.mixer.modulator(replacement).is_err());
 }

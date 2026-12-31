@@ -6,8 +6,8 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
-    voice::modulation::ModulatorOwner,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::Modulator,
+    voice::modulation::ModulatorAction,
 };
 
 impl AudioEvents {
@@ -18,19 +18,17 @@ impl AudioEvents {
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(|| acacia_audio_event_model::parameter_value::invalid("unknown or released event"))?;
-        Ok(instance.modulators[slot].map(|value| value.handle(ModulatorOwner::Event(event), slot)))
+        Ok(instance.modulators[slot].map(|value| value.handle(AudioModulatorOwner::Event, event.0, slot)))
     }
 
     pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Event(event) = handle.owner else {
-            return Err(invalid_handle());
-        };
-        validate_slot(handle.slot)?;
+        let event = handle.event().ok_or_else(invalid_handle)?;
+        validate_slot(handle.slot())?;
         let instance = self
             .instance(event)
             .filter(|instance| !instance.is_released())
             .ok_or_else(invalid_handle)?;
-        handle.resolve(instance.modulators[handle.slot])
+        handle.resolve(instance.modulators[handle.slot()])
     }
 
     /// Restart this slot on current voices, preserving source transport and the
@@ -48,10 +46,8 @@ impl AudioEvents {
 
     fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Event(event) = handle.owner else {
-            return Err(invalid_handle());
-        };
-        self.voice_instance_mut(event)?.modulators[handle.slot]
+        let event = handle.event().ok_or_else(invalid_handle)?;
+        self.voice_instance_mut(event)?.modulators[handle.slot()]
             .as_mut()
             .expect("validated modulator")
             .request(action);

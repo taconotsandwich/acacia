@@ -64,7 +64,7 @@ fn custom_modulation_uses_dynamic_bounds_clock_curves_and_preserves_base_values(
         h.bypass(false);
         assert!((h.sample() - 0.075).abs() < 1e-6);
         assert_eq!(h.mixer.modulator(handle).unwrap(), definition(0));
-        h.mixer.set_modulator(AudioBusId(0), handle.slot, None).unwrap();
+        h.mixer.set_modulator(AudioBusId(0), handle.slot(), None).unwrap();
         assert!((h.sample() - 0.075).abs() < 1e-6);
     }
 }

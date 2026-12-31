@@ -4,8 +4,8 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
-    voice::modulation::ModulatorOwner,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::Modulator,
+    voice::modulation::ModulatorAction,
 };
 
 impl<H: ControlHost> AudioMixer<H> {
@@ -17,16 +17,14 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn modulator_handle(&self, bus: AudioBusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
-        Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
+        Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.0, slot)))
     }
 
     pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Bus(bus) = handle.owner else {
-            return Err(invalid_handle());
-        };
-        validate_slot(handle.slot)?;
+        let bus = handle.bus().ok_or_else(invalid_handle)?;
+        validate_slot(handle.slot())?;
         let index = self.bus_index(bus)?;
-        handle.resolve(self.buses[index].modulators[handle.slot])
+        handle.resolve(self.buses[index].modulators[handle.slot()])
     }
 
     /// Install or clear a sample-rate bus modulator. Supports gain, insert
@@ -60,7 +58,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.sender
             .send(AudioCommand::SetBusModulator { bus, slot, modulator })?;
         self.buses[index].modulators[slot] = modulator.map(ModulatorSlot::new);
-        Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
+        Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.0, slot)))
     }
 
     /// Reset phase, seed and sidechain history, preserving the installation.
@@ -75,12 +73,10 @@ impl<H: ControlHost> AudioMixer<H> {
 
     fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Bus(bus) = handle.owner else {
-            return Err(invalid_handle());
-        };
+        let bus = handle.bus().ok_or_else(invalid_handle)?;
         self.sender.send(AudioCommand::ControlBusModulator {
             bus,
-            slot: handle.slot,
+            slot: handle.slot(),
             action,
         })
     }

@@ -4,7 +4,7 @@ use crate::events::modulator_control::acacia_audio_bus_set_modulator;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_voice::{voice::modulation::ModulatorAction, voice::modulation::ModulatorOwner};
+use acacia_audio_voice::{voice::modulation::AudioModulatorOwner, voice::modulation::ModulatorAction};
 
 /// Install `input` in `slot` of `bus`, returning the status and the handle
 /// written.
@@ -50,9 +50,8 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
                 .modulator_handle(AudioBusId(0), 3)
                 .unwrap()
                 .unwrap()
-                .owner
         });
-        assert_eq!(owner, ModulatorOwner::Bus(AudioBusId(0)));
+        assert_eq!((owner.owner(), owner.owner_id()), (AudioModulatorOwner::Bus, 0));
         assert_eq!(acacia_audio_modulator_release(Some(&first)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),

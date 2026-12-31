@@ -11,7 +11,7 @@ use crate::device::modulation;
 use crate::value;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
-use acacia_audio_voice::voice::modulation::ModulatorOwner;
+use acacia_audio_voice::voice::modulation::AudioModulatorOwner;
 
 fn missing_resource(status: StatusCode) -> StatusCode {
     set_last_error("AudioState resource or world not found");
@@ -104,10 +104,10 @@ pub extern "C" fn acacia_audio_modulator_get(
             Ok(handle) => handle,
             Err(error) => return error,
         };
-        let result = match handle.owner {
-            ModulatorOwner::Voice(_) => read(|audio| audio.modulator(handle)),
-            ModulatorOwner::Event(_) => super::event::read(|events| events.modulator(handle)),
-            ModulatorOwner::Bus(_) => crate::device::mixer::read(|mixer| mixer.modulator(handle)),
+        let result = match handle.owner() {
+            AudioModulatorOwner::Voice => read(|audio| audio.modulator(handle)),
+            AudioModulatorOwner::Event => super::event::read(|events| events.modulator(handle)),
+            AudioModulatorOwner::Bus => crate::device::mixer::read(|mixer| mixer.modulator(handle)),
         };
         value::write(out, result.map(|value| modulation::encode(Some(value))))
     })
@@ -119,22 +119,22 @@ fn control(handle: In<'_, FfiAudioModulatorHandle>, release: bool) -> StatusCode
         Ok(handle) => handle,
         Err(error) => return error,
     };
-    match handle.owner {
-        ModulatorOwner::Bus(_) => crate::device::mixer::change(|mixer| {
+    match handle.owner() {
+        AudioModulatorOwner::Bus => crate::device::mixer::change(|mixer| {
             if release {
                 mixer.release_modulator(handle)
             } else {
                 mixer.restart_modulator(handle)
             }
         }),
-        ModulatorOwner::Voice(_) => change(|audio| {
+        AudioModulatorOwner::Voice => change(|audio| {
             if release {
                 audio.release_modulator(handle)
             } else {
                 audio.restart_modulator(handle)
             }
         }),
-        ModulatorOwner::Event(_) => super::event::change(|events| {
+        AudioModulatorOwner::Event => super::event::change(|events| {
             if release {
                 events.release_modulator(handle)
             } else {

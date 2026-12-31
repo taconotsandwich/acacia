@@ -1,5 +1,5 @@
 use super::{MAX_MODULATORS, Modulator};
-use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioVoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -26,11 +26,13 @@ struct ControlRequest {
     released: bool,
 }
 
+/// What an installed modulator belongs to; [`AudioModulation::owner_id`] is
+/// that voice's, event's or bus's id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ModulatorOwner {
-    Voice(AudioVoiceId),
-    Event(AudioEventId),
-    Bus(acacia_audio_core::AudioBusId),
+pub enum AudioModulatorOwner {
+    Voice,
+    Event,
+    Bus,
 }
 
 /// An installed modulator. Replacement, removal, target effect retirement, preset application or owner
@@ -38,9 +40,27 @@ pub enum ModulatorOwner {
 /// Event handles survive stop/start while the instance retains its slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AudioModulation {
-    pub id: u64,
-    pub owner: ModulatorOwner,
-    pub slot: usize,
+    id: u64,
+    owner: AudioModulatorOwner,
+    owner_id: u32,
+    slot: usize,
+}
+
+impl AudioModulation {
+    /// The kind of thing the modulator is installed on.
+    pub fn owner(&self) -> AudioModulatorOwner {
+        self.owner
+    }
+
+    /// The id of the voice, event or bus the modulator is installed on.
+    pub fn owner_id(&self) -> u32 {
+        self.owner_id
+    }
+
+    /// The modulator slot of its owner.
+    pub fn slot(&self) -> usize {
+        self.slot
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -92,10 +112,11 @@ impl ModulatorSlot {
         })
     }
 
-    pub fn handle(self, owner: ModulatorOwner, slot: usize) -> AudioModulation {
+    pub fn handle(self, owner: AudioModulatorOwner, owner_id: u32, slot: usize) -> AudioModulation {
         AudioModulation {
             id: self.id,
             owner,
+            owner_id,
             slot,
         }
     }
@@ -120,10 +141,46 @@ pub fn validate_slot(slot: usize) -> Result<(), AudioError> {
 }
 
 pub trait ModulatorHandleInternal: Sized {
+    /// The handle an interop caller describes by its parts.
+    fn from_parts(id: u64, owner: AudioModulatorOwner, owner_id: u32, slot: usize) -> Self;
+    /// The identity of the installation, which a replacement in the same slot
+    /// does not share.
+    fn id(self) -> u64;
+    /// The voice the modulator is installed on, when a voice owns it.
+    fn voice(self) -> Option<AudioVoiceId>;
+    /// The event the modulator is installed on, when an event owns it.
+    fn event(self) -> Option<AudioEventId>;
+    /// The bus the modulator is installed on, when a bus owns it.
+    fn bus(self) -> Option<AudioBusId>;
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<Modulator, AudioError>;
 }
 
 impl ModulatorHandleInternal for AudioModulation {
+    fn from_parts(id: u64, owner: AudioModulatorOwner, owner_id: u32, slot: usize) -> Self {
+        Self {
+            id,
+            owner,
+            owner_id,
+            slot,
+        }
+    }
+
+    fn id(self) -> u64 {
+        self.id
+    }
+
+    fn voice(self) -> Option<AudioVoiceId> {
+        (self.owner == AudioModulatorOwner::Voice).then_some(AudioVoiceId(self.owner_id))
+    }
+
+    fn event(self) -> Option<AudioEventId> {
+        (self.owner == AudioModulatorOwner::Event).then_some(AudioEventId(self.owner_id))
+    }
+
+    fn bus(self) -> Option<AudioBusId> {
+        (self.owner == AudioModulatorOwner::Bus).then_some(AudioBusId(self.owner_id))
+    }
+
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<Modulator, AudioError> {
         value
             .filter(|value| value.id == self.id)

@@ -5,8 +5,8 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
-    voice::modulation::ModulatorOwner,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::Modulator,
+    voice::modulation::ModulatorAction,
 };
 
 impl AudioState {
@@ -26,16 +26,15 @@ impl AudioState {
     /// Find the accepted installation in a slot, or None when it is empty.
     pub fn modulator_handle(&self, voice: AudioVoiceId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
-        Ok(self.modulator_voice(voice)?.modulators[slot].map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))
+        Ok(self.modulator_voice(voice)?.modulators[slot]
+            .map(|value| value.handle(AudioModulatorOwner::Voice, voice.0, slot)))
     }
 
     /// Read the accepted definition, rejecting replaced or retired handles.
     pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
-        let ModulatorOwner::Voice(voice) = handle.owner else {
-            return Err(invalid_handle());
-        };
-        validate_slot(handle.slot)?;
-        handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot])
+        let voice = handle.voice().ok_or_else(invalid_handle)?;
+        validate_slot(handle.slot())?;
+        handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot()])
     }
 
     /// Reset phase, random seed and sidechain history; retrigger AHDSR even after
@@ -58,12 +57,10 @@ impl AudioState {
         action: ModulatorAction,
     ) -> Result<(), AudioError> {
         action.validate(self.modulator(handle)?)?;
-        let ModulatorOwner::Voice(voice_id) = handle.owner else {
-            return Err(invalid_handle());
-        };
+        let voice_id = handle.voice().ok_or_else(invalid_handle)?;
         self.send_control(AudioCommand::ControlVoiceModulator {
             voice_id,
-            slot: handle.slot,
+            slot: handle.slot(),
             action,
         })
     }
