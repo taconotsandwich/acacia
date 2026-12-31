@@ -260,10 +260,10 @@ fn light2d_no_panic_without_render_pipeline() {
     // No AcaciaRenderer — should be a silent no-op for render feature registration.
 }
 
-/// `GpuLight2D` must be exactly 112 bytes so the WGSL storage buffer layout matches.
+/// `GpuLight2D` must be exactly 144 bytes so the WGSL storage buffer layout matches.
 #[test]
-fn gpu_light2d_size_is_112_bytes() {
-    assert_eq!(std::mem::size_of::<GpuLight2D>(), 112);
+fn gpu_light2d_size_is_144_bytes() {
+    assert_eq!(std::mem::size_of::<GpuLight2D>(), 144);
 }
 
 /// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.
@@ -324,6 +324,10 @@ fn light2d_plugin_skips_gpu_init_in_headless_mode() {
     assert!(
         app.world.get_resource::<ShadowMap2D>().is_none(),
         "ShadowMap2D must not be inserted without a GpuDevice"
+    );
+    assert!(
+        app.world.get_resource::<acacia_light2d::LightCookies2D>().is_some(),
+        "LightCookies2D holds no GPU object until a pass binds it, so it is always inserted"
     );
 }
 

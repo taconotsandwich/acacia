@@ -65,6 +65,7 @@ pub(super) fn build_draw_resources(
     color_view: &acacia_gpu::api::TextureView,
     normal_view: &acacia_gpu::api::TextureView,
     shadow_view: &acacia_gpu::api::TextureView,
+    (cookie_view, cookie_sampler): (&acacia_gpu::api::TextureView, &acacia_gpu::api::Sampler),
     view_buffer: &acacia_gpu::api::Buffer,
     background: Option<acacia_rhi::Color>,
     format: acacia_rhi::TextureFormat,
@@ -91,6 +92,14 @@ pub(super) fn build_draw_resources(
             acacia_gpu::api::BindGroupEntry {
                 binding: 3,
                 resource: acacia_gpu::api::BindingResource::TextureView(shadow_view),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 4,
+                resource: acacia_gpu::api::BindingResource::TextureView(cookie_view),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 5,
+                resource: acacia_gpu::api::BindingResource::Sampler(cookie_sampler),
             },
         ],
     })?;
@@ -123,6 +132,7 @@ fn create_static_resources(
         min_filter: acacia_core::FilterMode::Nearest,
         ..Default::default()
     })?;
+    let [cookie_texture, cookie_sampler] = crate::cookies::LightCookies2D::layout_entries(4, 5);
     let sprite_layout = gpu.create_bind_group_layout(
         &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             texture_layout_entry(0, true),
@@ -134,6 +144,8 @@ fn create_static_resources(
             },
             texture_layout_entry(2, true),
             texture_layout_entry(3, false),
+            cookie_texture,
+            cookie_sampler,
         ])
         .with_label("light2d_sprite_bgl"),
     )?;

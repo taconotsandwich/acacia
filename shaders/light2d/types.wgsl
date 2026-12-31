@@ -11,6 +11,11 @@ struct GpuLight2D {
     shadow_cone:     vec4<f32>,
     target_layers_lo: vec4<u32>,
     target_layers_hi: vec4<u32>,
+    // xy: the light's +X over the side of its radius square. Zero with
+    // `cookie_uv_rect` while the light draws no cookie.
+    cookie_axis:     vec4<f32>,
+    // [u_min, v_min, u_size, v_size] of the cookie in the 2D cookie atlas.
+    cookie_uv_rect:  vec4<f32>,
 };
 
 struct LightBuffer2D {

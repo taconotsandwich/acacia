@@ -1,6 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource};
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_light2d::LightCookies2D;
 use acacia_render::RenderResources;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages, TextureSampleType,
@@ -8,6 +9,7 @@ use acacia_rhi::{
 };
 
 pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
+    let [cookie_texture, cookie_sampler] = LightCookies2D::layout_entries(2, 3);
     gpu.create_bind_group_layout(
         &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
@@ -30,6 +32,8 @@ pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
                 },
                 count: None,
             },
+            cookie_texture,
+            cookie_sampler,
         ])
         .with_label("acacia.render2d.world_lighting"),
     )
@@ -45,6 +49,8 @@ pub(crate) fn bind(
     let buffer = lights.buffer()?;
     let shadow = resources.allocations.texture_handle(shadow_id)?;
     let shadow = resources.textures.view(shadow).ok()?;
+    let cookies = world.get_resource::<LightCookies2D>()?;
+    let (cookie_atlas, cookie_sampler) = cookies.binding(resources.gpu).ok()?;
     resources
         .gpu
         .create_bind_group(&BindGroupDescriptor {
@@ -59,6 +65,14 @@ pub(crate) fn bind(
                 BindGroupEntry {
                     binding: 1,
                     resource: BindingResource::TextureView(shadow),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(cookie_atlas),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::Sampler(cookie_sampler),
                 },
             ],
         })

@@ -115,6 +115,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-gpu-test-support/src/tests/lib/probe.rs", &["gpu.gpu-test-support-library"]),
     ("crates/acacia-light2d/tests/integration/plugin.rs", &["gpu.light2d-plugin"]),
     ("crates/acacia-light2d/src/tests/render_feature/resources.rs", &["gpu.light-draw-resources"]),
+    ("crates/acacia-light2d/src/tests/render_feature/resources/cookies.rs", &["gpu.light-draw-resources"]),
     ("crates/acacia-material/src/tests/draw/material_bind_groups/object_materials.rs", &["gpu.material-object-groups"]),
     (
         "crates/acacia-material/src/tests/draw/material_bind_groups/texture_lifetime.rs",

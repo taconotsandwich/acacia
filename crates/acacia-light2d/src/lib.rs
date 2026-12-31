@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 mod components;
+mod cookies;
 pub mod engine;
 mod error;
 pub mod frame_prep;
@@ -35,6 +36,7 @@ pub mod shadow_pass;
 mod viewport;
 
 pub use components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
+pub use cookies::LightCookies2D;
 pub use error::Light2DError;
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
@@ -58,7 +60,7 @@ const LIGHT2D_FEATURE_ID: &str = "acacia::light2d";
 /// Inserts every resource this crate owns: [`LightActive2D`], so downstream
 /// systems such as the sprite render feature can detect that the lighting pass
 /// is active; [`LightViewport2D`], which the sprite layer writes each frame;
-/// and [`ShadowPreparedFrame`].
+/// [`ShadowPreparedFrame`]; and [`LightCookies2D`].
 ///
 /// Mirror of `acacia_light3d::LightPlugin3D` for the 2D subsystem.
 pub struct LightPlugin2D;
@@ -101,10 +103,19 @@ impl Plugin for LightPlugin2D {
         if app.world.get_resource::<GeneratedShadowOccluders2D>().is_none() {
             app.add_resource(GeneratedShadowOccluders2D::new());
         }
+        if app.world.get_resource::<LightCookies2D>().is_none() {
+            app.add_resource(LightCookies2D::new());
+        }
 
-        // Shadow geometry is shared by every output. Each 2D view then
-        // uploads its visible lights with the prepared shadow slot indices.
+        // Shadow geometry and cookies are shared by every output. Each 2D view
+        // then uploads its visible lights with the prepared shadow slot
+        // indices and cookie rects.
         shadow::register_shadow_prep_system(app);
+        app.schedule.add_exclusive_system_to_set(
+            acacia_ecs::Phase::PreRender,
+            "PrepareLightCookies2D",
+            cookies::prepare_light_cookies_2d,
+        );
 
         // GPU resources (`LightBuffer2D`, `ShadowMap2D`). Created only when a
         // live `GpuDevice` is present; skipped in headless tests. Pattern from

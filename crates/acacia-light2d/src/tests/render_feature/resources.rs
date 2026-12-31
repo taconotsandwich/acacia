@@ -2,6 +2,8 @@ use super::*;
 use crate::render_feature::resources::LightDrawResources2D;
 use acacia_gpu::api as gpu;
 
+mod cookies;
+
 struct Fixture {
     gpu: acacia_gpu::GpuDevice,
     library: acacia_shader::ShaderLibrary,
@@ -9,6 +11,7 @@ struct Fixture {
     color: gpu::TextureView,
     normal: gpu::TextureView,
     shadow: gpu::TextureView,
+    cookies: LightCookies2D,
 }
 
 impl Fixture {
@@ -46,6 +49,7 @@ impl Fixture {
             color,
             normal,
             shadow,
+            cookies: LightCookies2D::new(),
         }
     }
 
@@ -76,6 +80,7 @@ impl Fixture {
             &self.color,
             &self.normal,
             &self.shadow,
+            self.cookies.binding(&self.gpu).unwrap(),
             &view_buffer,
             background,
             format,
@@ -232,6 +237,14 @@ fn render_light2d_pass(
     light_pos: glam::Vec2,
     light: crate::PointLight2D,
 ) -> Vec<u8> {
+    let mut world = light_world(gpu, viewport);
+    spawn_light(&mut world, light_pos, 0.0, light);
+    draw_light_world(gpu, &mut world, width, height, normal_texel_f16)
+}
+
+/// A world the light pass can draw, with the baked light2d shaders, its
+/// resources, an empty `RuntimeTextureRegistry` and `viewport`, but no light.
+fn light_world(gpu: &acacia_gpu::GpuDevice, viewport: LightViewport2D) -> acacia_ecs::World {
     let library = std::sync::Arc::new(
         acacia_shader_aot::build_shader_library(
             &[("acacia-light2d", crate::shader_registry::VARIANT_SETS)],
@@ -239,6 +252,50 @@ fn render_light2d_pass(
         )
         .expect("build baked light2d shader library"),
     );
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<acacia_ecs::transform2d::WorldTransform2D>("WorldTransform2D");
+    world.register_component::<crate::AmbientLight>("AmbientLight");
+    world.register_component::<crate::DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<crate::PointLight2D>("PointLight2D");
+    world.register_component::<crate::SpotLight2D>("SpotLight2D");
+    world.insert_resource(gpu.clone());
+    world.insert_resource(acacia_shader::ShaderVariantCache::new(library));
+    world.insert_resource(acacia_render::RenderTargetSettings::default());
+    world.insert_resource(LightBuffer2D::new(gpu).expect("create light buffer"));
+    world.insert_resource(LightCookies2D::new());
+    world.insert_resource(acacia_gpu::RuntimeTextureRegistry::new());
+    world.insert_resource(viewport);
+    world
+}
+
+/// Spawn `light` at `position`, turned by `rotation` radians.
+fn spawn_light(
+    world: &mut acacia_ecs::World,
+    position: glam::Vec2,
+    rotation: f32,
+    light: impl acacia_ecs::Component,
+) -> acacia_core::Entity {
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(position, rotation, glam::Vec2::ONE),
+    );
+    world.add_component(entity, light);
+    entity
+}
+
+/// Prepare and draw one frame of `world`'s lights over a white sprite whose
+/// normal attachment holds `normal_texel_f16`, and read the lit output.
+fn draw_light_world(
+    gpu: &acacia_gpu::GpuDevice,
+    world: &mut acacia_ecs::World,
+    width: u32,
+    height: u32,
+    normal_texel_f16: [u8; 8],
+) -> Vec<u8> {
+    crate::cookies::prepare_light_cookies_2d(world);
+    let viewport = *world.resource::<LightViewport2D>();
+    crate::frame_prep::prepare_lights_2d(world, Some(viewport));
 
     let mut textures = acacia_gpu::TextureStore::new();
     let sprite_color = textures.create(
@@ -362,25 +419,6 @@ fn render_light2d_pass(
         .with_label("light2d.test.output"),
     );
 
-    let mut world = acacia_ecs::World::new();
-    world.register_component::<acacia_ecs::transform2d::WorldTransform2D>("WorldTransform2D");
-    world.register_component::<crate::AmbientLight>("AmbientLight");
-    world.register_component::<crate::DirectionalLight2D>("DirectionalLight2D");
-    world.register_component::<crate::PointLight2D>("PointLight2D");
-    world.insert_resource(gpu.clone());
-    world.insert_resource(acacia_shader::ShaderVariantCache::new(library));
-    world.insert_resource(acacia_render::RenderTargetSettings::default());
-    world.insert_resource(LightBuffer2D::new(gpu).expect("create light buffer"));
-    world.insert_resource(viewport);
-
-    let entity = world.spawn();
-    world.add_component(
-        entity,
-        acacia_ecs::engine::world_transform_2d(light_pos, 0.0, glam::Vec2::ONE),
-    );
-    world.add_component(entity, light);
-    crate::frame_prep::prepare_lights_2d(&mut world, Some(viewport));
-
     world.insert_resource(textures);
 
     let mut graph = acacia_render::engine::RhiRenderGraph::new(width, height);
@@ -389,7 +427,7 @@ fn render_light2d_pass(
     graph.import_texture(SHADOW_MAP_2D_NAME, shadow_map);
     graph.import_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT, target);
     graph.set_clear_color(acacia_rhi::Color::BLACK);
-    acacia_render::engine::run_feature_passes(&AcaciaLightRenderFeature2D::default(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaLightRenderFeature2D::default(), &mut graph, world);
     graph.set_output(acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut textures = world
@@ -411,7 +449,7 @@ fn render_light2d_pass(
             &pipeline_cache,
             &bind_groups,
             &samplers,
-            &world,
+            world,
         )
         .expect("execute light2d pass");
 

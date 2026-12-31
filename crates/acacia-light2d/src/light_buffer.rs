@@ -25,6 +25,12 @@ const HEADER_SIZE: usize = 16;
 ///   ambient/directional
 /// - `target_layers_lo`: bitmask of targeted sort layers `0..=127` (`[u32::MAX; 4]` when empty)
 /// - `target_layers_hi`: bitmask of targeted sort layers `128..=255` (`[u32::MAX; 4]` when empty)
+/// - `cookie_axis`: xy = the light's `+X` (`WorldTransform2D::right()`) over the side of its
+///   radius square (`2 * radius`), zw = 0
+/// - `cookie_uv_rect`: `[u_min, v_min, u_size, v_size]` of the cookie in the 2D cookie atlas
+///
+/// Both cookie fields are zero while the light draws no cookie: it has none, its texture is not
+/// loaded yet, or the atlas has no room for it.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight2D {
@@ -35,6 +41,8 @@ pub struct GpuLight2D {
     pub shadow_cone: [f32; 4],
     pub target_layers_lo: [u32; 4],
     pub target_layers_hi: [u32; 4],
+    pub cookie_axis: [f32; 4],
+    pub cookie_uv_rect: [f32; 4],
 }
 
 pub const LIGHT_2D_TYPE_AMBIENT: f32 = 0.0;
@@ -147,7 +155,7 @@ impl LightBuffer2D {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<GpuLight2D>() == 112);
+const _: () = assert!(std::mem::size_of::<GpuLight2D>() == 144);
 
 #[cfg(test)]
 #[path = "tests/light_buffer/mod.rs"]

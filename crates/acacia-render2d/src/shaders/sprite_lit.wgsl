@@ -23,6 +23,8 @@ enable wgpu_binding_array;
 #import "shaders/light2d/types.wgsl"
 @group(3) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
 @group(3) @binding(1) var shadow_map_2d: texture_2d<f32>;
+@group(3) @binding(2) var cookie_atlas_2d: texture_2d<f32>;
+@group(3) @binding(3) var cookie_sampler_2d: sampler;
 #import "shaders/light2d/evaluate.wgsl"
 #endif
 

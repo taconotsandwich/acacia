@@ -16,6 +16,7 @@ use acacia_rhi::BufferUsages;
 use crate::viewport::LightViewport2D;
 
 mod resources;
+use crate::cookies::LightCookies2D;
 use crate::light_buffer::LightBuffer2D;
 use crate::shadow_pass::SHADOW_MAP_2D_NAME;
 use resources::build_draw_resources;
@@ -160,6 +161,17 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                         tracing::warn!("light2d: LightBuffer2D missing; skipping pass");
                         return;
                     };
+                    let Some(cookies) = world.get_resource::<LightCookies2D>() else {
+                        tracing::warn!("light2d: LightCookies2D missing; skipping pass");
+                        return;
+                    };
+                    let cookie_binding = match cookies.binding(res.gpu) {
+                        Ok(binding) => binding,
+                        Err(error) => {
+                            tracing::warn!(%error, "light2d: cookie binding creation failed; skipping pass");
+                            return;
+                        }
+                    };
 
                     let Some(camera) = camera else {
                         tracing::warn!("light2d: LightViewport2D or the output missing; skipping pass");
@@ -223,6 +235,7 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                         sprite_color_view,
                         sprite_normal_view,
                         shadow_map_view,
+                        cookie_binding,
                         &view_buffer,
                         background,
                         format,
