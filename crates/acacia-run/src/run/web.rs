@@ -2,13 +2,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_build::{BuildProfile, TargetPlatform};
+use acacia_project::play_plan::InstanceTarget;
 use acacia_web_bundle_server::{WebBundleRoutes, WebBundleServer, WebBundleServerOptions};
 
 use super::browser::{PageOpener, open_page};
 use super::web_relay::WebInspectRelay;
 use crate::error::RunError;
-use crate::run::{CANCELLATION_POLL, RunInspectConfig, build_client, keep_running};
+use crate::run::{CANCELLATION_POLL, RunFolder, RunInspectConfig, build_client, keep_running};
 
 pub(super) fn run_web(
     project_dir: &Path,
@@ -22,7 +24,9 @@ pub(super) fn run_web(
     if let Some(inspect) = &inspect {
         WebInspectRelay::check_listen_addr(inspect.listen_addr)?;
     }
-    let bundle_dir = build_bundle(project_dir, profile, None, cancellation)?;
+    let folder = RunFolder::new(project_dir);
+    let run_bundle = folder.bundle_dir(RuntimeRole::Client, InstanceTarget::Web)?;
+    let bundle_dir = build_bundle(project_dir, profile, Some(run_bundle), cancellation)?;
     let relay = inspect.map(WebInspectRelay::bind).transpose()?;
     let result = start_server(&bundle_dir, port, relay.as_ref()).and_then(|server| {
         let port = server.address().port();

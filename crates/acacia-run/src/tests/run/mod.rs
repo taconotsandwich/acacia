@@ -2,6 +2,9 @@ use std::collections::BTreeMap;
 
 use super::*;
 
+#[cfg(unix)]
+mod server;
+
 /// The launch values in the query of `address`, read by the rules by which
 /// `acacia-runtime` reads those of a page.
 pub(super) fn page_launch_values(address: &str) -> BTreeMap<String, String> {
@@ -146,17 +149,22 @@ fn a_cancelled_run_lets_its_server_shut_down_and_kills_one_that_does_not() {
     let temp = tempfile::tempdir().unwrap();
     let cancelled = AtomicBool::new(true);
 
-    let ending = write_unix_script(temp.path(), "server-ending", "sleep 0.3\ntouch saved");
-    let server = Command::new(ending).current_dir(temp.path()).spawn().unwrap();
+    let ending = write_unix_script(
+        temp.path(),
+        "server-ending",
+        "trap 'sleep 0.3; touch saved; exit 0' TERM\ntouch started\nwhile :; do sleep 0.02; done",
+    );
+    let server = RunningProcess::spawn(Command::new(ending).current_dir(temp.path())).unwrap();
+    wait_until(|| temp.path().join("started").exists());
     assert!(matches!(
         wait_for_server(server, &cancelled, Duration::from_secs(60)),
         Err(RunError::Interrupted)
     ));
     assert!(temp.path().join("saved").exists());
 
-    let hanging = write_unix_script(temp.path(), "server-hanging", "exec sleep 60");
+    let hanging = write_unix_script(temp.path(), "server-hanging", "trap '' TERM\nexec sleep 60");
     let started = Instant::now();
-    let server = Command::new(hanging).spawn().unwrap();
+    let server = RunningProcess::spawn(&mut Command::new(hanging)).unwrap();
     assert!(matches!(
         wait_for_server(server, &cancelled, Duration::from_millis(50)),
         Err(RunError::Interrupted)

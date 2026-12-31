@@ -1,22 +1,20 @@
 # acacia-run
 
-The `acacia run` command: builds a project for one target through
-`acacia-build`, deploys the result to the host, an Android device, an iOS
-Simulator or a local browser, and launches it. It also runs the instances
-of a Play plan together on the host, and all but one beside a caller.
+The `acacia run` command: builds a project for one target through `acacia-build`, deploys the result to the host,
+an Android device, an iOS Simulator or a local browser, and launches it. It also runs the instances of a Play
+plan together on the host, and all but one beside a caller.
 
 Package: none. Zone: tooling.
 
 ## Responsibilities
 
-- Owns deploying and launching what `acacia-build` produced: the desktop
-  player, the Android APK over `adb`, the iOS Simulator `.app` over `xcrun
-  simctl`, the Web bundle on a localhost server, the dedicated server.
-- Owns supervising a plan run, also one whose caller runs an instance itself:
-  when each instance starts, its launch values, how its output looks and when
-  the run ends. The plan format and its references belong to `acacia-project`.
-- Owns the `--smoke-seconds` check (the app must still be alive when the
-  time is up) and the `--inspect` plumbing for each target.
+- Owns deploying and launching what `acacia-build` produced: the desktop player, the Android APK over `adb`, the
+  iOS Simulator `.app` over `xcrun simctl`, the Web bundle on a localhost server, the dedicated server.
+- Owns supervising a plan run, also one whose caller runs an instance itself: when each instance starts, its
+  launch values, how its output looks and when the run ends. The plan format and its references belong to
+  `acacia-project`.
+- Owns the `--smoke-seconds` check (the app must still be alive when the time is up) and the `--inspect`
+  plumbing for each target.
 - Builds nothing itself: every run starts with `cmd_build_with_options` and
   finds its output through the `BuildPaths` it returns.
 - Ends early once its caller sets the cancellation flag it was given; it
@@ -30,7 +28,7 @@ Package: none. Zone: tooling.
 | `plan` | `resolve_plan`, which refuses an instance this run cannot start; `headless_browser`, the executable for a plan with a headless page; `build_roles`, one build for each pair of role and target; `environment` and `page_query`, the launch values of a native and of a web instance |
 | `plan::supervisor` | `supervise`: serves the pages, starts the instances, reads their output and consoles, judges their exits and ends them; it knows executables and a bundle, no builds |
 | `plan::companions` | A plan without the instance its caller runs, and one game alone (`GameBuilds::build_instance`): resolves and builds it, and runs the supervisor's `accompany` on a thread |
-| `folder` | `RunFolder`, `builds/runs/<process id>-<count>` of the project, taken at the first bundle under `builds/runs.lock` and kept by a `FileLock` on `<name>.lock` beside it: the games of a plan run and of `GameBuilds` are bundled there, one folder per role and target, and start from it; it goes on drop, and a run removes the folder of each run whose lock is free |
+| `folder` | `RunFolder`, `builds/runs/<process id>-<count>` of the project, taken at the first bundle under `builds/runs.lock` and kept by a `FileLock` on `<name>.lock` beside it: the games of a run on the host are bundled there, one folder per role and target, and start from it; it goes on drop, and a run removes the folder of each run whose lock is free |
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
@@ -70,8 +68,8 @@ smoke duration and inspect config, rejects `--web-port` and `--no-open` off the 
 Android, iOS Simulator and Web by name, any target that `supports_server_build` to the desktop runner,
 anything else is an error. Each runner builds with `RuntimeRole::Client`, locates its artifact, deploys and
 launches. With a smoke duration it waits, checks the app is still alive and stops it. `cmd_run_server` runs
-the linked executable of a `RuntimeRole::Server` build to completion. The cancellation flag ends either with
-`RunError::Interrupted`.
+the bundled executable of a `RuntimeRole::Server` build to completion, as a `RunningProcess`. The cancellation
+flag ends either with `RunError::Interrupted`.
 
 `cmd_run_plan` resolves the plan, finds the browser of its headless pages, builds its roles with their
 bundles in a `RunFolder` and supervises. One `WebBundleServer` on a free port, whose origin is
@@ -89,13 +87,13 @@ until it is cancelled.
    check `is_native_host` before building, and point at `acacia build`.
 2. With a smoke duration (zero is refused) an app that exits before its end,
    even with success, and a plan's page that shows an error fail the run.
-3. A player dies with the run: `RunningProcess` ends on drop and when the run is killed.
+3. A player or server dies with the run: `RunningProcess` ends on drop and when the run is killed.
 4. `acacia-web-bundle-server` decides what a request of a Web run gets;
    the relay takes only the upgrades of its two paths. The server stops
    before the relay does, so no upgrade reaches a relay that has shut down.
-5. A cancelled server gets `SERVER_SHUTDOWN` to end by itself, since a
-   terminal's Ctrl-C reaches it too, and is then killed. An app on a device
-   or simulator is left running.
+5. A cancelled server run's server gets `request_stop` and `SERVER_SHUTDOWN`
+   to end by itself, and is then killed, as in 7. An app on a device or
+   simulator is left running.
 6. A plan's launch values travel only in the environment or in a page's
    address. Neither that nor a published value is shown: it can be a secret.
    A stack trace can name the address, so its query is cut from console lines.
@@ -114,11 +112,12 @@ until it is cancelled.
     constant-time secret: the relay's in the player path, the token in an
     opening `ClientHello` for a client (else `AuthRejected`). Players get
     that hello first; WebSockets poll via `SingleReadStream` and `MAX_` caps.
-11. A game of a plan run or of `GameBuilds` starts from the bundle in its run's `RunFolder`, which no other build
-    replaces. Runs differ only in `BuildOptions::bundle_dir`: the builds of a product share its staging and caches,
-    one at a time, so an unchanged later build compiles nothing again. A killed run's games end with it (3), its
-    folder with the next run of the project. Only a free lock tells that a run ended, never a process id: runs in
-    other process namespaces share the folder. `cmd_run` and `cmd_run_server` use the product's own folders.
+11. A game of a plan run, of `GameBuilds`, or of a desktop, Web or server run starts from the bundle in its run's
+    `RunFolder`, which no other build replaces, and none of them writes the product's own `bundle`. Runs differ
+    only in `BuildOptions::bundle_dir`: the builds of a product share its staging and caches, one at a time, so an
+    unchanged later build compiles nothing again. A killed run's games end with it (3), its folder with the next
+    run of the project. Only a free lock tells that a run ended, never a process id: runs in other process
+    namespaces share the folder. Android and iOS runs install from the product's `bundle`.
 
 ## Dependencies
 
@@ -137,12 +136,13 @@ until it is cancelled.
 
 ## Testing
 
-- `src/tests/`: `run` covers smoke validation, host checks and the `simctl` parser; `desktop.rs` runs shell-script
-  players to their exit, the smoke deadline and cancellation; `plan` covers what a plan needs before it starts and
-  the folder of each run, its `supervisor.rs` plans of shell scripts, `companions.rs` those without one instance
-  and two runs in one project folder whose builds stand in for `acacia-build`, `pages.rs` headless pages and
-  consoles; `run/web` serving, the port and a relay round trip; `run/web_relay.rs` who is admitted and gets frames;
-  `run/browser.rs` the opener and the query. A script stands in for a browser.
+- `src/tests/`: `run` covers smoke validation, host checks and the `simctl` parser, its `server.rs` a server run
+  asking its server to stop; `desktop.rs` runs shell-script players to their exit, the smoke deadline and
+  cancellation; `plan` covers what a plan needs before it starts and the folder of each run, its `supervisor.rs`
+  plans of shell scripts, `companions.rs` those without one instance and two runs in one project folder whose
+  builds stand in for `acacia-build`, `pages.rs` headless pages and consoles; `run/web` serving, the port and a
+  relay round trip; `run/web_relay.rs` who is admitted and gets frames; `run/browser.rs` the opener and the query.
+  A script stands in for a browser.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points

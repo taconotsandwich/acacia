@@ -26,7 +26,6 @@ use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
 use acacia_process_supervisor::{ProcessContainment, ProcessSpawnError, child_has_exited};
 use acacia_project::{manifest::ProjectManifest, play_plan::InstanceTarget};
 use acacia_web_bundle_server::HeadlessBrowser;
-use wait_timeout::ChildExt;
 
 use crate::error::RunError;
 
@@ -50,10 +49,12 @@ use ios::{SimctlDevice, parse_simctl_devices};
 /// How long a run waits for its app before it looks at its cancellation again.
 const CANCELLATION_POLL: Duration = Duration::from_millis(100);
 
-/// How long a run that ends leaves its server to end by itself. The Ctrl-C of a
-/// terminal reaches the server of a server run as well, and the servers and
-/// headless clients of a plan are asked to stop, so that each shuts down in
-/// order.
+/// How often a run looks whether a game it waits for has ended.
+const EXIT_POLL: Duration = Duration::from_millis(10);
+
+/// How long a run that ends leaves its server to end by itself. The server of a
+/// server run and the servers and headless clients of a plan are asked to
+/// stop, so that each shuts down in order.
 const SERVER_SHUTDOWN: Duration = Duration::from_secs(5);
 
 /// How `cmd_run` launches what it built.
@@ -137,8 +138,11 @@ pub fn cmd_run_server(
     inspect: Option<&str>,
     cancellation: Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let executable = build_server(project_dir, profile, target, overrides, None, &cancellation)?
-        .linked_executable()
+    check_server_target(target)?;
+    let folder = RunFolder::new(project_dir);
+    let bundle_dir = folder.bundle_dir(RuntimeRole::Server, InstanceTarget::Native)?;
+    let executable = build_server(project_dir, profile, target, overrides, Some(bundle_dir), &cancellation)?
+        .bundle_executable()
         .ok_or(RunError::ServerExecutableUnavailable { target })?;
     run_server_executable(&executable, inspect, &cancellation)
 }
@@ -244,20 +248,7 @@ fn build_server(
     bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<BuildPaths, RunError> {
-    if !target.supports_server_build() {
-        return Err(RunError::ServerUnsupportedTarget { target });
-    }
-    if !server_target_runs_on_host(target) {
-        let target_arch = target
-            .fixed_architecture()
-            .expect("detected host platforms have a fixed architecture");
-        return Err(RunError::ServerHostMismatch {
-            target,
-            target_arch,
-            host_arch: std::env::consts::ARCH,
-        });
-    }
-
+    check_server_target(target)?;
     let options = BuildOptions {
         overrides,
         bundle_dir,
@@ -273,6 +264,26 @@ fn build_server(
     )?)
 }
 
+/// Refuse a server target that this host cannot run.
+fn check_server_target(target: TargetPlatform) -> Result<(), RunError> {
+    if !target.supports_server_build() {
+        return Err(RunError::ServerUnsupportedTarget { target });
+    }
+    if !server_target_runs_on_host(target) {
+        let target_arch = target
+            .fixed_architecture()
+            .expect("detected host platforms have a fixed architecture");
+        return Err(RunError::ServerHostMismatch {
+            target,
+            target_arch,
+            host_arch: std::env::consts::ARCH,
+        });
+    }
+    Ok(())
+}
+
+/// Run the server `executable` until it ends, or until the run is cancelled.
+/// It does not outlive the run, as a game of a plan does not.
 fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation: &AtomicBool) -> Result<(), RunError> {
     if !executable.is_file() {
         return Err(RunError::ServerExecutableNotStaged {
@@ -291,22 +302,25 @@ fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation:
         cmd.env(acacia_inspection::ENV_INSPECT_LISTEN, inspect.listen_addr.to_string())
             .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
     }
-    let server = cmd.spawn().map_err(|source| RunError::ServerSpawn {
+    let server = RunningProcess::spawn(&mut cmd).map_err(|error| RunError::ServerSpawn {
         path: executable.to_path_buf(),
-        source,
+        source: io::Error::other(error),
     })?;
     wait_for_server(server, cancellation, SERVER_SHUTDOWN)
 }
 
-/// Wait until `server` ends. Once the run is cancelled, a server that does not
-/// end within `shutdown` is killed.
-fn wait_for_server(mut server: Child, cancellation: &AtomicBool, shutdown: Duration) -> Result<(), RunError> {
+/// Wait until `server` ends. Once the run is cancelled, the server is asked to
+/// stop, and one that does not end within `shutdown` is killed with what it
+/// started.
+fn wait_for_server(mut server: RunningProcess, cancellation: &AtomicBool, shutdown: Duration) -> Result<(), RunError> {
     loop {
-        let ended = server.wait_timeout(CANCELLATION_POLL)?;
+        let ended = server.exit_within(CANCELLATION_POLL)?;
         if cancellation.load(Ordering::Acquire) {
-            if ended.is_none() && server.wait_timeout(shutdown)?.is_none() {
-                server.kill()?;
-                server.wait()?;
+            if ended.is_none() {
+                // A server that could not be asked is killed with one that did
+                // not heed it.
+                let _ = server.containment.request_stop();
+                server.exit_within(shutdown)?;
             }
             return Err(RunError::Interrupted);
         }
@@ -358,6 +372,22 @@ impl RunningProcess {
         // Until the process is reaped, its id names no group but its own.
         self.containment.terminate()?;
         self.child.wait().map(Some)
+    }
+
+    /// The status of the process once it ended within `limit`, or `None` if it
+    /// still runs then.
+    fn exit_within(&mut self, limit: Duration) -> io::Result<Option<ExitStatus>> {
+        let end = Instant::now() + limit;
+        loop {
+            if let Some(status) = self.exit_status()? {
+                return Ok(Some(status));
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(None);
+            }
+            std::thread::sleep(left.min(EXIT_POLL));
+        }
     }
 }
 
