@@ -121,38 +121,38 @@ behavior-identity-inspection-revision:
 behavior-identity-invalidated-handle:
     cargo test --locked -p acacia-behavior --lib ecs::tests::stale_instance_id_cannot_reach_reused_slot -- --exact
 
-# Behavior native and managed: matching results
+# Behavior through the FFI crate: matching results
 [private, group("behavior")]
-[metadata("id=behavior.native-managed.matching-results", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
-behavior-native-managed-matching-results:
+[metadata("id=behavior.ffi.matching-results", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
+behavior-ffi-matching-results:
     cargo test --locked -p acacia-behavior-ffi --test script_lifecycle behavior_regions::agent_brain_matches_a_natively_driven_execution -- --exact --test-threads=1
 
-# Behavior native and managed: failing callbacks and lost owners
+# Behavior through the FFI crate: failing callbacks and lost owners
 [private, group("behavior")]
-[metadata("id=behavior.native-managed.failing-callbacks", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
-behavior-native-managed-failing-callbacks:
+[metadata("id=behavior.ffi.failing-callbacks", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
+behavior-ffi-failing-callbacks:
     cargo test --locked -p acacia-behavior-ffi --test script_lifecycle agent_brain_follows_the_execution_contract_through_the_script_lifecycle -- --exact --test-threads=1
 
-# Behavior native and managed: parallel regions
+# Behavior through the FFI crate: parallel regions
 [private, group("behavior")]
-[metadata("id=behavior.native-managed.parallel-regions", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
-behavior-native-managed-parallel-regions:
+[metadata("id=behavior.ffi.parallel-regions", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-behavior")]
+behavior-ffi-parallel-regions:
     cargo test --locked -p acacia-behavior-ffi --test script_lifecycle behavior_regions::agent_brain_runs_gameplay_and_body_regions_in_parallel -- --exact --test-threads=1
 
-# Behavior native and managed: owner cleanup through the ABI
+# Behavior through the FFI crate: owner cleanup through the ABI
 [private, group("behavior")]
-[metadata("id=behavior.native-managed.owner-cleanup", "timeout=900", "host=per-host", "kind=libtest")]
-behavior-native-managed-owner-cleanup:
+[metadata("id=behavior.ffi.owner-cleanup", "timeout=900", "host=per-host", "kind=libtest")]
+behavior-ffi-owner-cleanup:
     cargo test --locked -p acacia-behavior-ffi --lib tests::owner_cleanup_removes_exact_instances_and_empty_component -- --exact
 
-# Behavior native and managed: stop, pause and cleanup through the ABI
+# Behavior through the FFI crate: stop, pause and cleanup through the ABI
 [private, group("behavior")]
-[metadata("id=behavior.native-managed.abi-contract", "timeout=900", "host=per-host", "kind=libtest")]
-behavior-native-managed-abi-contract:
+[metadata("id=behavior.ffi.abi-contract", "timeout=900", "host=per-host", "kind=libtest")]
+behavior-ffi-abi-contract:
     cargo test --locked -p acacia-behavior-ffi --lib tests::lifecycle::native_abi_stop_pause_and_cleanup_follow_the_execution_contract -- --exact
 
-# Behavior native and managed: task exits across the ABI
+# Behavior through the FFI crate: task exits across the ABI
 [private, group("behavior")]
-[metadata("id=behavior.native-managed.task-exit", "timeout=900", "host=per-host", "kind=libtest")]
-behavior-native-managed-task-exit:
+[metadata("id=behavior.ffi.task-exit", "timeout=900", "host=per-host", "kind=libtest")]
+behavior-ffi-task-exit:
     cargo test --locked -p acacia-behavior-ffi --lib tests::task_exit_yield_carries_identity_status_and_cause -- --exact

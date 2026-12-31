@@ -25,12 +25,12 @@ const PROMISES: &[&str] = &[
     "behavior.identity.stale-completion",
     "behavior.identity.inspection-revision",
     "behavior.identity.invalidated-handle",
-    "behavior.native-managed.matching-results",
-    "behavior.native-managed.failing-callbacks",
-    "behavior.native-managed.parallel-regions",
-    "behavior.native-managed.owner-cleanup",
-    "behavior.native-managed.abi-contract",
-    "behavior.native-managed.task-exit",
+    "behavior.ffi.matching-results",
+    "behavior.ffi.failing-callbacks",
+    "behavior.ffi.parallel-regions",
+    "behavior.ffi.owner-cleanup",
+    "behavior.ffi.abi-contract",
+    "behavior.ffi.task-exit",
 ];
 
 /// The tiers the dev hosts run.

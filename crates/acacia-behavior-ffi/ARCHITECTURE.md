@@ -76,12 +76,12 @@ Package: `acacia-behavior`. Zone: runtime.
   mounts `tests/script_lifecycle/fixture.rs` too.
 - Steps: `breadth.acacia-behavior-ffi`; `behavior.scheduling.native-abi`,
   `behavior.scheduling.script-lifecycle`,
-  `behavior.native-managed.owner-cleanup`,
-  `behavior.native-managed.abi-contract`,
-  `behavior.native-managed.task-exit`,
-  `behavior.native-managed.matching-results`,
-  `behavior.native-managed.failing-callbacks`, and
-  `behavior.native-managed.parallel-regions` run its tests by exact name.
+  `behavior.ffi.owner-cleanup`,
+  `behavior.ffi.abi-contract`,
+  `behavior.ffi.task-exit`,
+  `behavior.ffi.matching-results`,
+  `behavior.ffi.failing-callbacks`, and
+  `behavior.ffi.parallel-regions` run its tests by exact name.
 
 ## Entry points
 
