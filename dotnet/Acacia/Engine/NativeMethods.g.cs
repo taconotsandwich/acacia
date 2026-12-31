@@ -44181,7 +44181,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Apply a continuous force to the rigidbody.</summary>
+    /// <summary>Queue a continuous force for the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_add_force_native(Entity entity, IntPtr force);
@@ -44205,7 +44205,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Apply an instant impulse to the rigidbody.</summary>
+    /// <summary>Queue an instant impulse for the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_add_impulse_native(Entity entity, IntPtr impulse);
@@ -44229,7 +44229,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Apply a continuous torque to the rigidbody.</summary>
+    /// <summary>Queue a continuous torque for the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_torque")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_add_torque_native(Entity entity, IntPtr torque);
@@ -44253,7 +44253,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
+    /// <summary>Queue an instant torque impulse for the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_torque_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_add_torque_impulse_native(Entity entity, IntPtr impulse);
@@ -44277,7 +44277,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Apply a continuous force at a world-space point on the rigidbody.</summary>
+    /// <summary>Queue a continuous force at a world-space point for the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_force_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_add_force_at_point_native(Entity entity, IntPtr force, IntPtr point);
@@ -44301,7 +44301,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Apply an instant impulse at a world-space point on the rigidbody.</summary>
+    /// <summary>Queue an instant impulse at a world-space point for the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_impulse_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody3d_add_impulse_at_point_native(Entity entity, IntPtr impulse, IntPtr point);

@@ -25,7 +25,7 @@ fn force_and_point(
     ))
 }
 
-/// Apply a continuous force to the rigidbody.
+/// Queue a continuous force for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_force(entity: FfiEntity, force: In<'_, FfiVec3>) -> StatusCode {
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_rigidbody3d_add_force(entity: FfiEntity, force: In<'_, 
     })
 }
 
-/// Apply an instant impulse to the rigidbody.
+/// Queue an instant impulse for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_impulse(entity: FfiEntity, impulse: In<'_, FfiVec3>) -> StatusCode {
@@ -45,7 +45,7 @@ pub extern "C" fn acacia_rigidbody3d_add_impulse(entity: FfiEntity, impulse: In<
     })
 }
 
-/// Apply a continuous torque to the rigidbody.
+/// Queue a continuous torque for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_torque(entity: FfiEntity, torque: In<'_, FfiVec3>) -> StatusCode {
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_rigidbody3d_add_torque(entity: FfiEntity, torque: In<'_
     })
 }
 
-/// Apply an instant torque impulse to the rigidbody.
+/// Queue an instant torque impulse for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_torque_impulse(entity: FfiEntity, impulse: In<'_, FfiVec3>) -> StatusCode {
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_rigidbody3d_add_torque_impulse(entity: FfiEntity, impul
     })
 }
 
-/// Apply a continuous force at a world-space point on the rigidbody.
+/// Queue a continuous force at a world-space point for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_force_at_point(
@@ -81,7 +81,7 @@ pub extern "C" fn acacia_rigidbody3d_add_force_at_point(
     })
 }
 
-/// Apply an instant impulse at a world-space point on the rigidbody.
+/// Queue an instant impulse at a world-space point for the next physics step.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
