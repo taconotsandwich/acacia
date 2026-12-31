@@ -4,12 +4,23 @@ use glam::Vec2;
 use crate::bake::BakeError2D;
 use crate::nav_mesh::NavMesh2D;
 
+/// How far past an edge's x range its seam vertices are looked for, as a
+/// fraction of the range. A vertex the `f64` test accepts lies within
+/// `2^-49` of the range.
+const X_RANGE_MARGIN: f64 = 1.0 / (1_u64 << 40) as f64;
+
 pub(crate) fn build_mesh(
     agent_type_id: NavAgentTypeId,
     polygons: Vec<(Vec<Vec2>, u8)>,
     max_verts: u8,
 ) -> Result<NavMesh2D, BakeError2D> {
-    let mut vertices: Vec<Vec2> = polygons.iter().flat_map(|(points, _)| points.iter().copied()).collect();
+    // Sorted by x, so an edge reads only the vertices inside its x range. A
+    // vertex with no x order lies on no edge.
+    let mut vertices: Vec<Vec2> = polygons
+        .iter()
+        .flat_map(|(points, _)| points.iter().copied())
+        .filter(|point| !point.x.is_nan())
+        .collect();
     vertices.sort_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
     vertices.dedup();
     let max_verts = usize::from(max_verts);
@@ -20,7 +31,7 @@ pub(crate) fn build_mesh(
             let a_d = a.as_dvec2();
             let edge = b.as_dvec2() - a_d;
             let mut on_edge = vec![(0.0, a)];
-            for &point in &vertices {
+            for &point in vertices_in_x_range(&vertices, a_d.x, f64::from(b.x)) {
                 let offset = point.as_dvec2() - a_d;
                 let along = offset.dot(edge);
                 if offset.perp_dot(edge) == 0.0 && along > 0.0 && along < edge.length_squared() {
@@ -33,6 +44,17 @@ pub(crate) fn build_mesh(
         split_convex_boundary(boundary, max_verts, area, &mut linked);
     }
     NavMesh2D::from_convex_polygons(agent_type_id, &linked)
+}
+
+/// The part of `vertices`, sorted by x, that an edge between `start_x` and
+/// `end_x` can pass through. The range is wider than the edge by more than
+/// the rounding of the test that places a vertex on it.
+fn vertices_in_x_range(vertices: &[Vec2], start_x: f64, end_x: f64) -> &[Vec2] {
+    let (low, high) = (start_x.min(end_x), start_x.max(end_x));
+    let margin = (high - low) * X_RANGE_MARGIN;
+    let first = vertices.partition_point(|point| f64::from(point.x) < low - margin);
+    let end = vertices.partition_point(|point| f64::from(point.x) <= high + margin);
+    vertices.get(first..end).unwrap_or(&[])
 }
 
 /// Split a convex CCW boundary with collinear seam vertices along existing
