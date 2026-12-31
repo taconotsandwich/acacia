@@ -13,6 +13,76 @@ fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
     assert!(!sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key).unwrap());
 }
 
+/// A session whose world of a root and `children` nodes under it has the
+/// last node selected.
+fn world_session(children: usize) -> (EditorSession, String) {
+    let root = uuid::Uuid::from_u128(1).to_string();
+    let mut nodes = vec![acacia_editor::state::Node::new(&root, "Root")];
+    for index in 0..children {
+        let mut node = acacia_editor::state::Node::new(
+            uuid::Uuid::from_u128(2 + index as u128).to_string(),
+            format!("Child{index}"),
+        );
+        node.parent_id = Some(root.clone());
+        nodes.push(node);
+    }
+    let selected = nodes.last().expect("the root").id.clone();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    state.set_nodes(nodes);
+    state.select_node(&selected);
+    (EditorSession::from_state(state), selected)
+}
+
+#[test]
+fn an_open_world_loads_once_then_keeps_its_selection_in_step() {
+    crate::initialize_editor_registry();
+    let (mut session, selected) = world_session(2);
+    let mut renderer = TestWorldView::new(64, 64);
+    let reloads = renderer.reload_count.clone();
+    let mut active_key = None;
+
+    assert!(sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key).unwrap());
+    assert_eq!(active_key, Some(ViewportPreviewKey::World));
+    assert_eq!(reloads.get(), 1);
+    assert_eq!(renderer.selection(), [selected]);
+
+    let root = uuid::Uuid::from_u128(1).to_string();
+    assert!(session.select_node(&root).is_success());
+    assert!(!sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key).unwrap());
+    assert_eq!(reloads.get(), 1);
+    assert_eq!(renderer.selection(), [root]);
+}
+
+#[test]
+fn a_view_that_shows_the_world_does_not_serialize_it() {
+    crate::initialize_editor_registry();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let mut orphan = acacia_editor::state::Node::new(uuid::Uuid::from_u128(2).to_string(), "Orphan");
+    orphan.parent_id = Some(uuid::Uuid::from_u128(3).to_string());
+    state.set_nodes(vec![
+        acacia_editor::state::Node::new(uuid::Uuid::from_u128(1).to_string(), "Root"),
+        orphan,
+    ]);
+    let session = EditorSession::from_state(state);
+    assert!(session.to_node_file().is_err(), "the world does not serialize");
+    let mut renderer = TestWorldView::new(64, 64);
+    let reloads = renderer.reload_count.clone();
+
+    let mut shown = Some(ViewportPreviewKey::World);
+    assert!(!sync_authoring_viewport_preview(&session, &mut renderer, &mut shown).unwrap());
+    assert_eq!(shown, Some(ViewportPreviewKey::World));
+
+    let mut not_shown = Some(ViewportPreviewKey::Empty { context: "world" });
+    assert!(matches!(
+        sync_authoring_viewport_preview(&session, &mut renderer, &mut not_shown),
+        Err(ViewportPreviewError::SerializeWorld(_))
+    ));
+    assert_eq!(not_shown, Some(ViewportPreviewKey::Empty { context: "world" }));
+    assert_eq!(reloads.get(), 0);
+}
+
 #[test]
 fn package_world_highlight_change_keeps_preview_content_current() {
     let key = ViewportPreviewKey::PackageWorld {
