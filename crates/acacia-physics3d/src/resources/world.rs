@@ -97,11 +97,11 @@ impl PhysicsWorld3D {
         &mut self,
         entity: Entity,
         global: &WorldTransform3D,
-        collider: Option<&Collider3D>,
+        collider: &Collider3D,
         config: &PhysicsSettings3D,
     ) {
         let body = Rigidbody3D::default().with_body_type(BodyType::Static);
-        self.backend.sync_entity(entity, &body, global, collider, config);
+        self.backend.sync_entity(entity, &body, global, Some(collider), config);
         self.collider_bodies.insert(entity);
         self.kinematic_targets.remove(&entity);
     }

@@ -77,8 +77,8 @@ pub fn physics_sync_3d(
     // -----------------------------------------------------------------------
     // Detect runtime collider shape changes and rebuild the Rapier collider.
     // -----------------------------------------------------------------------
-    // Track entities whose colliders were just rebuilt so we don't re-process
-    // them in the main sync loop below.
+    // Track entities whose colliders were just rebuilt: one that turns out to
+    // be a child collider below is taken off the body it was rebuilt on.
     let mut rebuilt_collider_entities = std::collections::HashSet::new();
 
     for (entity, collider) in added_body_collider_query.iter() {
@@ -94,14 +94,9 @@ pub fn physics_sync_3d(
         }
     }
 
+    // Every body is handed its collider, a rebuilt one too: the backend takes
+    // the collision groups from it and drops the collider of a body with none.
     for (entity, rb, transform, collider) in query.iter() {
-        // Skip collider creation if this entity's collider was already rebuilt
-        // by the changed-collider loop above.
-        let collider = if rebuilt_collider_entities.contains(&entity) {
-            None
-        } else {
-            collider
-        };
         physics_world.sync_entity(entity, rb, transform, collider, &config);
     }
 
@@ -132,9 +127,7 @@ pub fn physics_sync_3d(
                 body_transform.rotation().inverse() * (transform.position() - body_transform.position());
             physics_world.sync_child_collider(entity, body_entity, collider_shape, Some(local_position));
         } else {
-            let collider = (!rebuilt_collider_entities.contains(&entity) || !physics_world.has_body(entity))
-                .then_some(collider_shape);
-            physics_world.sync_bare_collider(entity, transform, collider, &config);
+            physics_world.sync_bare_collider(entity, transform, collider_shape, &config);
         }
     }
 }
@@ -146,3 +139,7 @@ fn resolve_owning_body(
 ) -> Option<Entity> {
     acacia_physics_core::resolve_owning_body_by(start, parent_map, |e| body_transforms.get(&e).copied()).map(|(e, _)| e)
 }
+
+#[cfg(test)]
+#[path = "../tests/systems/sync/mod.rs"]
+mod tests;

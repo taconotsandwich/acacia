@@ -1,10 +1,11 @@
-//! A 3D physics backend that keeps the bodies a test builds by hand and
-//! records the scene queries it is asked, answering each with a canned value,
-//! so a test sees what a script function forwarded and that it returns the
-//! world's answer.
+//! A 3D physics backend that keeps the bodies and colliders a test builds by
+//! hand and records the scene queries it is asked, answering each with a
+//! canned value, so a test sees what a script function forwarded and that it
+//! returns the world's answer. It also records the collider each body sync
+//! hands it.
 
 use std::any::Any;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::Entity;
@@ -170,6 +171,10 @@ pub(crate) struct Body {
 pub(crate) struct TestBackend {
     /// The bodies the test built, by entity.
     pub(crate) bodies: HashMap<Entity, Body>,
+    /// The entities whose collider the test built. A rebuild of one succeeds.
+    pub(crate) colliders: HashSet<Entity>,
+    /// The collider each body sync handed over, oldest first.
+    pub(crate) synced_colliders: Vec<(Entity, Option<Collider3D>)>,
     queries: Queries,
     cleanups: Cleanups,
 }
@@ -195,15 +200,16 @@ impl TestBackend {
 impl PhysicsBackend3D for TestBackend {
     fn sync_entity(
         &mut self,
-        _: Entity,
+        entity: Entity,
         _: &Rigidbody3D,
         _: &WorldTransform3D,
-        _: Option<&Collider3D>,
+        collider: Option<&Collider3D>,
         _: &PhysicsSettings3D,
     ) {
+        self.synced_colliders.push((entity, collider.cloned()));
     }
-    fn rebuild_collider(&mut self, _: Entity, _: &Collider3D, _: bool) -> bool {
-        false
+    fn rebuild_collider(&mut self, entity: Entity, _: &Collider3D, _: bool) -> bool {
+        self.colliders.contains(&entity)
     }
     fn sync_child_collider(&mut self, _: Entity, _: Entity, _: &Collider3D, _: Option<Vec3>) {}
     fn remove_body(&mut self, entity: Entity) {
@@ -216,8 +222,8 @@ impl PhysicsBackend3D for TestBackend {
     fn has_body(&self, entity: Entity) -> bool {
         self.bodies.contains_key(&entity)
     }
-    fn has_collider(&self, _: Entity) -> bool {
-        false
+    fn has_collider(&self, entity: Entity) -> bool {
+        self.colliders.contains(&entity)
     }
     fn has_joint(&self, _: Entity) -> bool {
         false
@@ -226,7 +232,7 @@ impl PhysicsBackend3D for TestBackend {
         self.bodies.len()
     }
     fn collider_count(&self) -> usize {
-        0
+        self.colliders.len()
     }
     fn joint_count(&self) -> usize {
         0
