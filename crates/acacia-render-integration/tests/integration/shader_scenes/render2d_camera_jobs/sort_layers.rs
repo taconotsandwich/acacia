@@ -82,7 +82,12 @@ fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
     pixels[start..start + 4].try_into().unwrap()
 }
 
-fn atlas_from_rgba(app: &mut App, gpu: &GpuDevice, rgba: &[u8]) -> Handle<TextureAtlas> {
+fn atlas_from_rgba_with_mode(
+    app: &mut App,
+    gpu: &GpuDevice,
+    rgba: &[u8],
+    alpha_mode: acacia_render2d::SpriteAlphaEncoding,
+) -> Handle<TextureAtlas> {
     let mut textures = app.world.resource_mut::<TextureStore>();
     let tex = texture(gpu, &mut textures, TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
@@ -110,9 +115,14 @@ fn atlas_from_rgba(app: &mut App, gpu: &GpuDevice, rgba: &[u8]) -> Handle<Textur
             gpu_texture: Some(tex),
             width: SIZE,
             height: SIZE,
+            alpha_mode,
             ..Default::default()
         },
     ))
+}
+
+fn atlas_from_rgba(app: &mut App, gpu: &GpuDevice, rgba: &[u8]) -> Handle<TextureAtlas> {
+    atlas_from_rgba_with_mode(app, gpu, rgba, acacia_render2d::SpriteAlphaEncoding::default())
 }
 
 fn spawn_rect_sprite(
@@ -166,11 +176,11 @@ fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: 
     app.world.add_component(entity, tf.to_world());
 }
 
-/// Decision point 1: the sort-layer value in `sprite_normal.a` is never
-/// blended. A half-transparent sprite of layer 3 drawn over an opaque sprite
-/// of layer 1 must carry exact layer 3 (never blended toward layer 2), so a
-/// light targeting only layer 1 (or layer 2) does not light the overlap pixel,
-/// while a light targeting only layer 3 does.
+/// The sort-layer value in `sprite_normal.a` is never blended: a
+/// half-transparent sprite of layer 3 drawn over an opaque sprite of layer 1
+/// must carry exact layer 3 (never blended toward layer 2), so a light
+/// targeting only layer 1 (or layer 2) does not light the overlap pixel, while
+/// a light targeting only layer 3 does.
 #[test]
 fn half_transparent_sprite_layer_is_never_blended_over_lower_layer() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -813,3 +823,5 @@ fn lit_skeleton_2d_respects_target_sort_layers() {
         pixel(&lit_3, 32, 32)
     );
 }
+
+mod special;

@@ -152,6 +152,81 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
     }
 }
 
+#[test]
+fn a_camera3d_world_sprites_honour_2d_light_target_sort_layers() {
+    use acacia_app::SortLayer;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+
+    let render_case = |targets: Vec<SortLayer>| {
+        let (mut app, target, camera3d) = composed_mixed_app(&gpu, true, &[], true, 1);
+        look_at_z0_from_z111(&mut app, camera3d);
+        let atlas = white_atlas(&mut app, &gpu);
+        let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
+            atlas,
+            Rect::from_min_max(Vec2::ZERO, Vec2::new(32.0, SIZE as f32)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        for (x, layer) in [(-16.0_f32, 1_u8), (16.0_f32, 200_u8)] {
+            let e = app.world.spawn();
+            app.world.add_component(
+                e,
+                SpriteRenderer::new(sprite.clone()).with_sort_layer(SortLayer::new(layer)),
+            );
+            app.world.add_component(
+                e,
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(x, 0.0))
+                    .to_world(),
+            );
+        }
+        let light = app.world.spawn();
+        app.world.add_component(
+            light,
+            acacia_light2d::AmbientLight::default()
+                .with_color(Color::RED)
+                .unwrap()
+                .with_target_sort_layers(targets),
+        );
+        render(&mut app, &target, &gpu)
+    };
+
+    let only_1 = render_case(vec![SortLayer::new(1)]);
+    assert!(
+        pixel(&only_1, 24)[0] > 120 && pixel(&only_1, 24)[1] <= 2,
+        "forward-lit layer-1 world sprite must be lit red: got {:?}",
+        pixel(&only_1, 24)
+    );
+    assert!(
+        pixel(&only_1, 40)[0] <= 2 && pixel(&only_1, 40)[1] <= 2,
+        "forward-lit layer-200 world sprite must stay dark under layer-1 light: got {:?}",
+        pixel(&only_1, 40)
+    );
+
+    let only_200 = render_case(vec![SortLayer::new(200)]);
+    assert!(
+        pixel(&only_200, 24)[0] <= 2 && pixel(&only_200, 24)[1] <= 2,
+        "forward-lit layer-1 world sprite must stay dark under layer-200 light: got {:?}",
+        pixel(&only_200, 24)
+    );
+    assert!(
+        pixel(&only_200, 40)[0] > 120 && pixel(&only_200, 40)[1] <= 2,
+        "forward-lit layer-200 world sprite must be lit red: got {:?}",
+        pixel(&only_200, 40)
+    );
+
+    let all = render_case(Vec::new());
+    assert!(
+        pixel(&all, 24)[0] > 120 && pixel(&all, 40)[0] > 120,
+        "forward-lit world sprites must both be lit when target_sort_layers is empty: left={:?}, right={:?}",
+        pixel(&all, 24),
+        pixel(&all, 40)
+    );
+}
+
 /// Imports a pre-created texture as `"hdr"` so the forward world-sprite pass
 /// (`sprite_lit.wgsl` with `FORWARD_LIGHTING`) writes directly into a readable
 /// `Rgba8UnormSrgb` target without tone-map distortion.

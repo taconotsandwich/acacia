@@ -317,3 +317,68 @@ fn terrain2d_lit_target_writes_sort_layer_in_normal_alpha() {
         );
     }
 }
+
+#[test]
+fn terrain2d_lit_color_respects_target_sort_layers() {
+    use acacia_app::SortLayer;
+    use acacia_light2d::AmbientLight;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+
+    let render_with_target = |target_layer: u8| {
+        let (mut app, color, normal) = fixture(&gpu, true, [128, 128, 255, 255], false);
+        let mut terrain_entity = None;
+        app.world
+            .query_each::<(acacia_core::Entity, &Terrain2D), acacia_ecs::Active, ()>(|(entity, _)| {
+                terrain_entity = Some(entity);
+            });
+        let terrain_entity = terrain_entity.expect("terrain entity");
+        app.world
+            .get_component_mut::<Terrain2D>(terrain_entity)
+            .expect("terrain component")
+            .set_sort_layer(SortLayer::new(3));
+        let light = app.world.spawn();
+        app.world.add_component(
+            light,
+            AmbientLight::default().with_target_sort_layers(vec![SortLayer::new(target_layer)]),
+        );
+        let textures = draw(&mut app, &gpu, color, normal);
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(color).unwrap(),
+            SIZE,
+            SIZE,
+        ))
+    };
+
+    let px = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let start = ((y * SIZE + x) * 4) as usize;
+        buf[start..start + 4].try_into().unwrap()
+    };
+
+    let lit_3 = render_with_target(3);
+    assert!(
+        px(&lit_3, 32, 32)[2] > 180 && px(&lit_3, 32, 32)[0] == 0,
+        "layer-3 Terrain2D fill must be lit blue by layer-3 light: got {:?}",
+        px(&lit_3, 32, 32)
+    );
+    assert!(
+        px(&lit_3, 32, 18)[0] > 180 && px(&lit_3, 32, 18)[2] == 0,
+        "layer-3 Terrain2D edge must be lit red by layer-3 light: got {:?}",
+        px(&lit_3, 32, 18)
+    );
+
+    let lit_5 = render_with_target(5);
+    assert_eq!(
+        px(&lit_5, 32, 32),
+        [0, 0, 0, 255],
+        "layer-3 Terrain2D fill must stay dark under layer-5 light"
+    );
+    assert_eq!(
+        px(&lit_5, 32, 18),
+        [0, 0, 0, 255],
+        "layer-3 Terrain2D edge must stay dark under layer-5 light"
+    );
+}

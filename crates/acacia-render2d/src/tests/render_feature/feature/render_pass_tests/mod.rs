@@ -410,11 +410,7 @@ fn lit_2d_normal_target_never_attaches_depth_and_stays_single_sampled_under_msaa
         builder.write_color("hdr", TextureFormat::Rgba16Float);
         builder.write_depth("depth", TextureFormat::Depth32Float);
     });
-    acacia_render::engine::run_feature_passes(
-        &AcaciaSpritesFeature::with_target("hdr"),
-        &mut graph_3d,
-        &world_3d,
-    );
+    acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::with_target("hdr"), &mut graph_3d, &world_3d);
     assert!(
         !graph_3d.has_resource(SPRITE_NORMAL_TARGET),
         "World3D view with LightActive2D must forward-light directly and never create MSAA sprite_normal"
