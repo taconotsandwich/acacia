@@ -80,7 +80,7 @@ public sealed class HandleFinalizerTests
     }
 
     [Fact]
-    public void DisposingHandles_ReleasesImmediateHandlesAndDefersReadbackTargetsToDrain()
+    public void DisposingHandles_ReleasesImmediateHandlesAndDefersReadbackAndDispatchTargetsToDrain()
     {
         if (!NativeFfiFixture.IsAvailable("csharp-handle-finalizers-dispose", RequiredExports))
             return;
@@ -128,9 +128,10 @@ public sealed class HandleFinalizerTests
             computeShader.Dispose();
             computeShader.Dispose();
 
-            // Explicit Dispose evicts non-deferred handles immediately while
-            // RenderTexture and ComputeBuffer defer release to TextureRelease / ComputeRelease
-            // so same-frame AsyncGpuReadback requests still copy before destruction.
+            // Explicit Dispose evicts non-deferred handles immediately while RenderTexture,
+            // ComputeBuffer and ComputeShader defer release to TextureRelease / ComputeRelease,
+            // so same-frame AsyncGpuReadback requests still copy and same-frame dispatches
+            // still run before destruction.
             AssertImmediateEvictedAndDeferredLive(handles);
 
             Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_drain_dropped_handles());
@@ -315,7 +316,7 @@ public sealed class HandleFinalizerTests
         fixed (byte* ptr = kernelName)
         {
             Assert.Equal(
-                StatusCode.InvalidArgument,
+                StatusCode.Ok,
                 NativeMethods.acacia_compute_shader_find_kernel(
                     handles.ComputeShader,
                     (nint)ptr,

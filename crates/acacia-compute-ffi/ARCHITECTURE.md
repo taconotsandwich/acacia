@@ -48,11 +48,13 @@ Package: `acacia-compute`. Zone: runtime.
 4. Readback requests queue pending `ReadbackRegistry` slots onto
    `BufferReadbackQueue` or `TextureReadbackQueue` for frame-end
    (`PostRender` or `end_unrendered_frame`) submission after the frame's
-   dispatches and rendering. `acacia_compute_buffer_destroy` defers bound
-   destroys onto `DroppedHandles` for `ComputeRelease` so a buffer disposed
-   after a same-frame readback request stays alive until copied. A readback
-   request without those queue resources, or any non-destroy call with no
-   world bound, returns `InternalError`; `acacia_compute_buffer_destroy`,
+   dispatches and rendering. `acacia_compute_buffer_destroy` and
+   `acacia_compute_shader_destroy` defer bound destroys onto `DroppedHandles`
+   for `ComputeRelease`, so a buffer disposed after a same-frame readback
+   request stays alive until copied, and a shader disposed after a
+   same-frame dispatch until the dispatch runs. A readback request without
+   those queue resources, or any non-destroy call with no world bound,
+   returns `InternalError`; `acacia_compute_buffer_destroy`,
    `acacia_compute_shader_destroy` and `acacia_readback_release` route
    off-thread finalizer calls (no bound world) through each registry's
    `queue_finalized`, returning `Ok` when queued or when the owning registry
@@ -78,7 +80,8 @@ Package: `acacia-compute`. Zone: runtime.
 - `src/tests/compute/mod.rs`: argument errors, non-finite parameters,
   texture and storage texture binding validation, missing-binding dispatch
   refusals, truncating reads, readback without GPU resources, indirect
-  dispatch kernel checks.
+  dispatch kernel checks, a shader destroyed after a same-frame dispatch
+  living until frame end.
 - `tests/integration/readback.rs`: round trips an unaligned buffer and
   `RenderTexture`s (`Rgba8UnormSrgb`, `Rgba16Float`) through GPU readback.
 - `dotnet/Acacia/Engine/Tests/ComputeShaderTextureBindingTests.cs`: C#

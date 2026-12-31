@@ -564,8 +564,10 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
             assert_eq!(entry.storage_texture_bindings.get("target"), Some(&rt_rgba16.value()));
         });
 
-        // Dead shader handle rejected by both setters.
+        // Destroying the shader releases it at frame end; then both setters
+        // refuse its dead handle.
         assert_eq!(acacia_compute_shader_destroy(shader.value()), StatusCode::Ok);
+        scope.with_mut(acacia_gpu::plugin::drain_dropped_compute_objects_system);
         // SAFETY: `source` and `runtime_ffi` are valid.
         let status = unsafe {
             acacia_compute_shader_set_texture(
@@ -593,62 +595,110 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
     .expect("no world is bound");
 }
 
-#[test]
-fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
+/// A package of one kernel, `main`, with no bindings.
+fn kernel_package() -> acacia_gpu::compute_shader::ComputeShaderPackage {
     use std::sync::Arc;
 
     use acacia_gpu::api::{ShaderArtifactPackage, ShaderEntryPoint};
     use acacia_gpu::compute_shader::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
     use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 
-    let make_package = || {
-        let shader = ShaderArtifactPackage::new(
-            vec![ShaderDescriptor {
-                label: None,
-                package_digest: [11; 32],
-                artifact_digest: [11; 32],
-                interface_digest: [11; 32],
-                artifact: ShaderArtifact {
-                    backend: BackendId::WGPU,
-                    format: ArtifactFormatId::new(1).unwrap(),
-                    payload: Arc::from([]),
-                    backend_abi: Arc::from([]),
-                },
-            }],
-            vec![ShaderEntryPoint {
-                stage: ShaderStage::Compute,
-                name: "main".to_string(),
-                id: ShaderEntryPointId::new(1, 1).unwrap(),
-            }],
-            Vec::new(),
-        )
-        .unwrap();
-        let metadata = ComputeShaderMetadata::new(
-            vec![ComputeKernelDescriptor {
-                name: "main".to_string(),
-                workgroup_size: [1, 1, 1],
-                bindings: Vec::new(),
-            }],
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            0,
-        )
-        .unwrap();
-        ComputeShaderPackage::new(shader, metadata).unwrap()
-    };
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [11; 32],
+            artifact_digest: [11; 32],
+            interface_digest: [11; 32],
+            artifact: ShaderArtifact {
+                backend: BackendId::WGPU,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: Arc::from([]),
+                backend_abi: Arc::from([]),
+            },
+        }],
+        vec![ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: "main".to_string(),
+            id: ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    let metadata = ComputeShaderMetadata::new(
+        vec![ComputeKernelDescriptor {
+            name: "main".to_string(),
+            workgroup_size: [1, 1, 1],
+            bindings: Vec::new(),
+        }],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        0,
+    )
+    .unwrap();
+    ComputeShaderPackage::new(shader, metadata).unwrap()
+}
 
+#[test]
+fn shader_destroyed_after_a_dispatch_lives_until_frame_end() {
+    use acacia_gpu::compute_shader::dispatch::ComputeDispatchQueue;
+
+    let mut world = setup_world();
+    world.insert_resource(ComputeDispatchQueue::new());
+    let shader = world
+        .resource_mut::<ComputeShaderRegistry>()
+        .register_package(kernel_package());
+
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |scope| {
+        // A script dispatches and disposes the shader in one frame.
+        assert_eq!(
+            acacia_compute_shader_dispatch(shader.value(), 0, 2, 1, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_compute_shader_destroy(shader.value()), StatusCode::Ok);
+
+        // The dispatch runs later in the frame, against a live shader.
+        scope.with_mut(|world| {
+            let queued = world.resource_mut::<ComputeDispatchQueue>().drain();
+            assert_eq!(queued.len(), 1);
+            assert_eq!(queued[0].shader_handle, shader);
+            let checked = world
+                .resource::<ComputeShaderRegistry>()
+                .check_kernel(queued[0].shader_handle, queued[0].kernel_index);
+            assert!(
+                checked.is_ok(),
+                "a shader destroyed after a dispatch must stay live until the dispatch runs: {checked:?}"
+            );
+        });
+
+        // Frame end releases it.
+        scope.with_mut(acacia_gpu::plugin::drain_dropped_compute_objects_system);
+        scope.with_mut(|world| {
+            assert!(world.resource::<ComputeShaderRegistry>().get(shader).is_none());
+        });
+        assert_eq!(
+            acacia_compute_shader_destroy(shader.value()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "invalid compute shader handle");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
     let mut world_a = setup_world();
     let mut world_b = setup_world();
 
     let shader_a = world_a
         .resource_mut::<ComputeShaderRegistry>()
-        .register_package(make_package());
+        .register_package(kernel_package());
     let shader_b = world_b
         .resource_mut::<ComputeShaderRegistry>()
-        .register_package(make_package());
+        .register_package(kernel_package());
     let rb_a = world_a.resource_mut::<ReadbackRegistry>().request_pending();
     let rb_b = world_b.resource_mut::<ReadbackRegistry>().request_pending();
 

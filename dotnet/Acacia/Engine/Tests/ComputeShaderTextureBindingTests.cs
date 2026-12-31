@@ -36,6 +36,7 @@ public sealed class ComputeShaderTextureBindingTests
                 "compute-texture-bindings",
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
+                "acacia_test_world_drain_dropped_handles",
                 "acacia_test_compute_shader_install",
                 "acacia_test_compute_render_texture_create",
                 "acacia_compute_shader_set_texture",
@@ -126,8 +127,9 @@ public sealed class ComputeShaderTextureBindingTests
             // Every refused write kept the prior valid bindings intact.
             shader.Dispatch(0, 1, 1, 1);
 
-            // Destroying the shader makes both setters refuse the dead shader handle.
+            // Destroying the shader releases it at frame end; then both setters refuse the dead shader handle.
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_compute_shader_destroy(shaderHandle));
+            Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_drain_dropped_handles());
             var deadShaderTex = Assert.Throws<InvalidOperationException>(() => shader.SetTexture("source", runtimeTex));
             Assert.Contains("invalid compute shader handle", deadShaderTex.Message, StringComparison.Ordinal);
 
