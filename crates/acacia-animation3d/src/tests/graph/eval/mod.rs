@@ -4,6 +4,7 @@ use crate::skeleton::{BoneTransform, Skeleton3D};
 use acacia_animation_core::ParameterLayout;
 use glam::{Mat4, Quat, Vec3};
 
+mod blend_nodes;
 mod blend_spaces;
 mod foot_placement;
 mod look_at;

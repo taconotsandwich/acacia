@@ -36,11 +36,9 @@ impl Evaluation<'_, '_, '_, '_> {
             // -----------------------------------------------------------------
             GraphNode::Blend { a, b, alpha_param, out } => {
                 let alpha = params.float(*alpha_param);
-                // blend::lerp_blend borrows a, b immutably and out mutably.
-                // We need to work around the borrow checker by copying inputs.
-                let pose_a = arena.slot(*a).clone();
-                let pose_b = arena.slot(*b).clone();
-                blend::lerp_blend(&pose_a, &pose_b, alpha, arena.slot_mut(*out));
+                write_from_pair(arena, [*a, *b], *out, |pose_a, pose_b, output| {
+                    blend::lerp_blend(pose_a, pose_b, alpha, output);
+                });
                 let delta_a = get_slot_root_motion(slot_root_motion, *a);
                 let delta_b = get_slot_root_motion(slot_root_motion, *b);
                 set_slot_root_motion(slot_root_motion, *out, blend_root_motion(delta_a, delta_b, alpha));
@@ -58,11 +56,11 @@ impl Evaluation<'_, '_, '_, '_> {
                 out,
             } => {
                 let alpha = params.float(*alpha_param);
-                let pose_base = arena.slot(*base).clone();
-                let pose_add = arena.slot(*additive).clone();
                 // Use skeleton rest pose as the additive reference.
                 let rest = crate::pose::PoseBuffer::from_rest_pose(ctx.skeleton);
-                blend::additive_blend(&pose_base, &pose_add, &rest, alpha, arena.slot_mut(*out));
+                write_from_pair(arena, [*base, *additive], *out, |pose_base, pose_add, output| {
+                    blend::additive_blend(pose_base, pose_add, &rest, alpha, output);
+                });
                 let base_delta = get_slot_root_motion(slot_root_motion, *base);
                 set_slot_root_motion(slot_root_motion, *out, base_delta);
                 let samples = combine_weighted_sampled_clips(
@@ -133,4 +131,26 @@ impl Evaluation<'_, '_, '_, '_> {
         }
         true
     }
+}
+
+/// Calls `write` with the poses of the two `inputs` slots and the pose of slot `out` to
+/// fill. The inputs are read where they are; only an `out` that is one of them makes
+/// `write` read copies.
+fn write_from_pair(
+    arena: &mut PoseArena,
+    inputs: [u8; 2],
+    out: u8,
+    write: impl FnOnce(&PoseBuffer, &PoseBuffer, &mut PoseBuffer),
+) {
+    let [a, b] = inputs;
+    if inputs.contains(&out) {
+        let (pose_a, pose_b) = (arena.slot(a).clone(), arena.slot(b).clone());
+        write(&pose_a, &pose_b, arena.slot_mut(out));
+        return;
+    }
+    let mut output = PoseBuffer {
+        transforms: std::mem::take(&mut arena.slot_mut(out).transforms),
+    };
+    write(arena.slot(a), arena.slot(b), &mut output);
+    arena.slot_mut(out).transforms = output.transforms;
 }
