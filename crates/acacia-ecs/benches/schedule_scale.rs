@@ -128,8 +128,20 @@ fn engine_shaped_schedule(sample_bias: u32) -> Schedule {
     schedule
 }
 
-fn bench_unchanged_initialize(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
+fn bench_engine_shape_initialize(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("schedule_unchanged_initialize");
+    // The first initialize of a schedule of the engine's size: every phase
+    // builds its graph once.
+    criterion_case!(group, "ecs.schedule.initialize-first.engine-shape", |b| {
+        b.iter_batched(
+            || (engine_shaped_schedule(sample_bias), World::new()),
+            |(mut schedule, mut world)| {
+                schedule.initialize(&mut world);
+                (schedule, world)
+            },
+            BatchSize::PerIteration,
+        );
+    });
     // What App::run_once adds to every frame it drives.
     criterion_case!(group, "ecs.schedule.initialize-unchanged.engine-shape", |b| {
         let mut schedule = engine_shaped_schedule(sample_bias);
@@ -143,5 +155,5 @@ fn bench_unchanged_initialize(c: &mut Criterion<acacia_benchmark_support::Instru
 pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     bench_graph_build(c);
     bench_ready_scan(c);
-    bench_unchanged_initialize(c, sample_bias);
+    bench_engine_shape_initialize(c, sample_bias);
 }
