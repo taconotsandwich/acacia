@@ -15,36 +15,6 @@
 //! terrain queries. Height sampling never exposes the terrain collider's
 //! internal hole sentinel over the C# API.
 //!
-//! ## Authoring (write-side) FFI
-//!
-//! The `acacia_terrain3d_editor_*` exports wrap [`acacia_terrain::authoring`]'s
-//! [`RaiseTool`](acacia_terrain::authoring::RaiseTool),
-//! [`LowerTool`](acacia_terrain::authoring::LowerTool),
-//! [`SmoothTool`](acacia_terrain::authoring::SmoothTool),
-//! [`FlattenTool`](acacia_terrain::authoring::FlattenTool),
-//! [`PaintTool`](acacia_terrain::authoring::PaintTool), and
-//! [`HoleTool`](acacia_terrain::authoring::HoleTool). They mutate
-//! the per-tile [`TerrainTileData`](acacia_terrain::TerrainTileData) asset and mark
-//! the parent [`TerrainTile`](acacia_terrain::TerrainTile) component's
-//! `dirty_region` so the upload system streams the affected
-//! sub-rectangle to the GPU on the next tick. C# editor code in
-//! `dotnet/Acacia/Editor/Terrain3D/TerrainEditor.cs` calls these via
-//! `NativeMethods.g.cs`. They are compiled only when this crate's
-//! `authoring` feature is on, which acacia-runtime selects through its
-//! `internal-terrain-authoring` feature for the editor runtime and a shipped
-//! game build does not.
-//!
-//! ### Mutation model: clone-and-replace
-//!
-//! `Handle<TerrainTileData>` stores its asset behind an
-//! `arc_swap::ArcSwapOption<TerrainTileData>` so reads are
-//! lock-free. There is no in-place mutation API — callers clone the
-//! current `Arc<TerrainTileData>`, mutate the clone, and atomically
-//! swap it back in via `Handle::reload_with`. The authoring tools
-//! take `&mut TerrainTileData`, so each editor stroke step clones
-//! the tile's data, runs the tool, and reloads. The upload system
-//! reads the swapped-in value via the same handle on the next tick.
-//!
 //! This crate owns the terrain domain's `#[unsafe(no_mangle)] extern "C"` exports.
 //! The descriptors they are generated from live beside them in
 //! `api/terrain.toml`, registered with acacia-bindgen through
@@ -58,14 +28,6 @@ mod queries;
 pub use queries::{
     acacia_terrain3d_is_hole, acacia_terrain3d_raycast, acacia_terrain3d_sample_normal, acacia_terrain3d_sample_splat,
     acacia_terrain3d_try_sample_height,
-};
-
-#[cfg(feature = "authoring")]
-mod editor;
-#[cfg(feature = "authoring")]
-pub use editor::{
-    acacia_terrain3d_editor_add_height, acacia_terrain3d_editor_flatten, acacia_terrain3d_editor_paint,
-    acacia_terrain3d_editor_set_height, acacia_terrain3d_editor_set_hole, acacia_terrain3d_editor_smooth,
 };
 
 mod metadata;
@@ -98,18 +60,6 @@ acacia_scripting_core::domain_ffi_exports! {
     domain: "terrain",
     exports: [
         acacia_terrain3d_create_tile,
-        #[cfg(feature = "authoring")]
-        acacia_terrain3d_editor_add_height,
-        #[cfg(feature = "authoring")]
-        acacia_terrain3d_editor_flatten,
-        #[cfg(feature = "authoring")]
-        acacia_terrain3d_editor_paint,
-        #[cfg(feature = "authoring")]
-        acacia_terrain3d_editor_set_height,
-        #[cfg(feature = "authoring")]
-        acacia_terrain3d_editor_set_hole,
-        #[cfg(feature = "authoring")]
-        acacia_terrain3d_editor_smooth,
         acacia_terrain3d_get_grid_size,
         acacia_terrain3d_get_height_range,
         acacia_terrain3d_get_layer_count,

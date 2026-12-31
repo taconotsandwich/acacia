@@ -119,8 +119,8 @@ Package: `acacia-terrain3d`. Zone: runtime.
   `terrain3d` for `internal-server-terrain3d`.
 - `physics-3d`: collider sync, weakly on with `acacia-physics3d`.
 - `authoring`: brush tools and the tile encoder, for the editor manifest,
-  `acacia-terrain3d-import`, `acacia-terrain3d-ffi` and `acacia-runtime`'s
-  `editor-host` and `internal-terrain-authoring`.
+  `acacia-terrain3d-editor`, `acacia-terrain3d-import` and `acacia-runtime`'s
+  `editor-host`.
 - `shader-authoring`: WGSL sources and variant sets, for `-shader-aot`.
   `native-scripts`: `ScriptCtx` twins, on through the facade's `script`.
 

@@ -13,12 +13,14 @@ fn domain_export_table_is_read_from_the_owning_crate() {
         "{terrain:#?}"
     );
     assert!(
-        terrain.contains(&"acacia_terrain3d_editor_add_height".to_owned()),
-        "an entry carrying a cfg attribute is still an export: {terrain:#?}"
-    );
-    assert!(
         terrain.iter().all(|export| export.starts_with("acacia_")),
         "{terrain:#?}"
+    );
+
+    let window = domain_table_exports(&root, "acacia_window_ffi").expect("read the window table");
+    assert!(
+        window.contains(&"acacia_test_window_backend_install".to_owned()),
+        "an entry carrying a cfg attribute is still an export: {window:#?}"
     );
 
     let tween = domain_table_exports(&root, "acacia_tween_ffi").expect("read the tween table");

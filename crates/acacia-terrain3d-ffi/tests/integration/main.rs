@@ -5,11 +5,6 @@
 //! way out so other tests start clean. One further test holds the domain FFI
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this
 //! crate declares.
-//!
-//! The target requires `authoring` because the completeness scan is textual:
-//! the `acacia_terrain3d_editor_*` exports are in this crate's sources whether or
-//! not they are compiled, so only the configuration that compiles all of them
-//! can prove the table complete.
 
 use std::path::Path;
 
@@ -23,8 +18,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::{
-    HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainTile,
-    TerrainTileData, TexelRect, TileState, write_heights_region,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainTile, TerrainTileData, TexelRect,
+    TileState, write_heights_region,
 };
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
@@ -248,7 +243,6 @@ fn tile_snapshot(world: &World, terrain_entity: Entity) -> (TileState, bool, Opt
 }
 
 include!("sampling.rs");
-include!("editor.rs");
 include!("tiles.rs");
 include!("settings.rs");
 include!("arguments.rs");

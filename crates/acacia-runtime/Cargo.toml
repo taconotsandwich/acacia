@@ -493,11 +493,6 @@ acacia-navigation3d = [
     "acacia-render3d?/navigation-3d",
     "acacia-tilemap3d?/navigation-3d",
 ]
-internal-terrain-authoring = [
-    "acacia-terrain3d",
-    "acacia-terrain-runtime/authoring",
-    "acacia-terrain3d-ffi/authoring",
-]
 internal-particles = ["dep:acacia-vfx", "acacia-rendering"]
 acacia-particles2d = [
     "acacia-rendering2d",

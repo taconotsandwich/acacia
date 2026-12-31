@@ -7,11 +7,6 @@ publish = false
 
 [features]
 default = []
-# The `acacia_terrain3d_editor_*` brush exports. acacia-runtime selects this
-# through its `internal-terrain-authoring` feature, which only the editor
-# runtime turns on, so a shipped game build carries the sampling ABI without
-# brush tools.
-authoring = ["acacia-terrain/authoring"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -32,12 +27,8 @@ acacia-node = { path = "../acacia-node" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness", "dimension-3d"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 
-# The export-table completeness scan is textual: the editor exports are in
-# this crate's sources whether or not they compile, so only a build that
-# compiles all of them can prove the table complete.
 [[test]]
 name = "integration"
-required-features = ["authoring"]
 
 [[test]]
 name = "terrain_scripting"
