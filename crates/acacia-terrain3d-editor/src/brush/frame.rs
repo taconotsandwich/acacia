@@ -106,10 +106,18 @@ impl TerrainBrushFrame {
 }
 
 pub(super) fn read_terrain_component(state: &EditorState, node_id: &str) -> Result<(String, Vec2), BrushError> {
-    if state.world_document_path().is_none() && state.expanded_nodes().is_empty() {
+    read_terrain_component_from_nodes(state.world_document_path(), state.expanded_nodes(), node_id)
+}
+
+pub(super) fn read_terrain_component_from_nodes(
+    world_document_path: Option<&str>,
+    nodes: &[Node],
+    node_id: &str,
+) -> Result<(String, Vec2), BrushError> {
+    if world_document_path.is_none() && nodes.is_empty() {
         return Err(BrushError::State("No world document is loaded.".into()));
     }
-    let Some(node) = state.expanded_nodes().iter().find(|node| node.id == node_id) else {
+    let Some(node) = nodes.iter().find(|node| node.id == node_id) else {
         return Err(BrushError::State(format!("Node '{node_id}' was not found.")));
     };
     if node.dimension() != NodeDimension::D3 {
@@ -166,7 +174,7 @@ fn optional_table_f32(table: &Table, key: &str, node_id: &str) -> Result<f32, Br
     Ok(number)
 }
 
-fn compose_node_world_matrix(nodes: &[Node], node_id: &str) -> Result<Mat4, BrushError> {
+pub(super) fn compose_node_world_matrix(nodes: &[Node], node_id: &str) -> Result<Mat4, BrushError> {
     let mut chain = Vec::new();
     let mut visited = HashSet::new();
     let mut current = Some(node_id);

@@ -61,6 +61,15 @@ gpu-world-view-rendering-dimensions:
 gpu-world-view-rendering-terrain2d:
     cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-terrain2d --test integration -- world_view_rendering_terrain2d::terrain2d::
 
+# World View Terrain3D cross-package GPU integration tests
+[private, group("gpu")]
+[metadata("id=gpu.world-view-rendering-terrain3d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-terrain3d")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-world-view-rendering-terrain3d:
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-rendering,acacia-terrain3d --test integration -- world_view_rendering_terrain3d::terrain3d::
+
 # World View Navigation3D cross-package GPU integration tests
 [private, group("gpu")]
 [metadata("id=gpu.world-view-rendering-navigation3d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]

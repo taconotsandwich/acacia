@@ -484,6 +484,11 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
     <Compile Include="Terrain3D/Terrain3DEditor.cs" AcaciaEnginePackages="acacia-terrain3d" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="Terrain3D/Terrain3DSculptMode.cs" AcaciaEnginePackages="acacia-terrain3d" />
+    <Compile Include="Terrain3D/Terrain3DSculptBrush.cs" AcaciaEnginePackages="acacia-terrain3d" />
+    <Compile Include="Terrain3D/Terrain3DSculptTool.cs" AcaciaEnginePackages="acacia-terrain3d" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Tilemap/TilemapPaintMode.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/ITilemapBrushTransformAdapter.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />

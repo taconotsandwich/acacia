@@ -10,6 +10,9 @@
 mod frame;
 mod loader;
 mod ops;
+mod query;
+
+pub(crate) use query::{TerrainQuery, query_terrain};
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -107,7 +110,7 @@ pub struct BrushCommand {
     pub label: Option<String>,
 }
 
-pub(super) enum BrushError {
+pub(crate) enum BrushError {
     InvalidArguments(String),
     State(String),
     Project(EditorProjectError),

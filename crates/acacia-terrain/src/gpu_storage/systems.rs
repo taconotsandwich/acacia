@@ -124,6 +124,12 @@ fn warn_if_terrain_is_not_drawn(world: &World) {
 /// to look up; the queued entry is simply dropped, which is correct —
 /// the storage component died with the entity.
 pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
+    if world
+        .get_resource::<TerrainGpuReleaseQueue>()
+        .is_none_or(|queue| queue.is_empty())
+    {
+        return;
+    }
     let Some(mut queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() else {
         return;
     };

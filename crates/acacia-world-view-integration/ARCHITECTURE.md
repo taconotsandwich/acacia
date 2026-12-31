@@ -27,6 +27,7 @@ Package: none. Zone: dev.
 | `tests/integration/world_view_rendering_navigation3d` | 3D navmesh debug overlay rendering in World View |
 | `tests/integration/world_view_rendering_rendering2d` | 2D sprite capture, gizmos, camera, and picking in World View |
 | `tests/integration/world_view_rendering_terrain2d` | 2D terrain surface rendering and shape picking in World View |
+| `tests/integration/world_view_rendering_terrain3d` | 3D terrain rendering, targeted tile refresh, idle change stamps, streaming source, and picking in World View |
 | `tests/integration/world_view_rendering_tilemap` | 2D tilemap tile picking in World View |
 | `tests/integration/world_view_rendering_tilemap3d` | 3D tilemap viewport rendering and asset hydration |
 | `tests/integration/world_view_rendering_ui` | World View UI preview, import reload, and runtime UI display |
@@ -61,7 +62,8 @@ None.
   `acacia-render2d`, `acacia-render3d`, `acacia-rendering-editor`,
   `acacia-rendering2d-editor`, `acacia-rendering3d-editor`, `acacia-rhi`,
   `acacia-shader`, `acacia-shader-aot`, `acacia-spline`,
-  `acacia-terrain2d`, `acacia-terrain2d-editor`, `acacia-tilemap`,
+  `acacia-terrain2d`, `acacia-terrain2d-editor`, `acacia-terrain`,
+  `acacia-terrain3d-editor`, `acacia-tilemap`,
   `acacia-tilemap3d`, `acacia-tilemap3d-editor`, `acacia-tilemap2d-editor`,
   `acacia-ui-editor`, `acacia-ui-mount`, `acacia-ui-paint`,
   `acacia-window`.
@@ -94,6 +96,9 @@ None.
   `acacia-navigation3d-editor`, forwarding World View navigation support.
 - `acacia-terrain2d`: implies `acacia-rendering2d` and enables
   `acacia-spline`, `acacia-terrain2d` and `acacia-terrain2d-editor`.
+- `acacia-terrain3d`: implies `acacia-rendering3d` and enables
+  `acacia-terrain` (`terrain3d`, `render-3d`, `authoring`) and
+  `acacia-terrain3d-editor` (`routes`, `host`, `world-view`).
 - `acacia-tilemap`: implies `acacia-rendering2d` and enables
   `acacia-tilemap`, `acacia-tilemap2d-editor`, and 2D tilemap fixtures.
 - `acacia-tilemap3d`: implies `acacia-rendering3d` and enables
@@ -102,13 +107,14 @@ None.
 ## Testing
 
 - One integration test target, `tests/integration/main.rs`, hosting
-  thirteen feature-gated World View suites across CPU and GPU tests,
+  fourteen feature-gated World View suites across CPU and GPU tests,
   with library doctests disabled (`doctest = false`).
 - Steps: `breadth.acacia-world-view-integration`,
   `gpu.world-view-rendering-ui`, `gpu.world-view-rendering2d`,
   `gpu.world-view-rendering2d-ui`, `gpu.world-view-rendering2d-post`,
   `gpu.world-view-rendering2d-environment3d`,
   `gpu.world-view-rendering-dimensions`, `gpu.world-view-rendering-terrain2d`,
+  `gpu.world-view-rendering-terrain3d`,
   `gpu.world-view-rendering-navigation3d`, `gpu.world-view-rendering-tilemap3d`,
   `gpu.world-view-tilemap-rendering3d`.
 

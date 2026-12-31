@@ -2,6 +2,7 @@
 
 mod authoring;
 mod brush_editing;
+mod brush_query;
 mod csharp_proofs;
 mod linkage;
 

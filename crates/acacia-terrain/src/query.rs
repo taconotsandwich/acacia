@@ -511,9 +511,9 @@ where
     // previous (distance, ray_y, terrain_y) so we can bracket the
     // first crossing.
     let mut prev_t = 0.0_f32;
-    let mut prev_above: Option<bool> = None;
     let mut prev_ray_y = ray_origin.y;
     let mut prev_terrain_y = sample_at(grid_size, tile_world_size, height_range, ray_origin, &tile_lookup);
+    let mut prev_above: Option<bool> = (prev_terrain_y != HOLE_SENTINEL_HEIGHT).then_some(prev_ray_y > prev_terrain_y);
 
     let mut t = step_size;
     while t <= max_distance {

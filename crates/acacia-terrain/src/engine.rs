@@ -430,4 +430,17 @@ pub mod terrain3d {
     pub fn terrain_tile_data_normal_map(tile: &TerrainTileData) -> &[u8] {
         &tile.normal_map
     }
+
+    /// Returns `true` when `coord` has an assigned GPU slot holding the exact
+    /// uploaded `Arc<TerrainTileData>` instance.
+    #[cfg(feature = "render-3d")]
+    pub fn terrain_gpu_storage_tile_uploaded(
+        storage: &crate::TerrainGpuStorage,
+        coord: UVec2,
+        tile_data: &std::sync::Arc<TerrainTileData>,
+    ) -> bool {
+        storage
+            .slot_for(coord)
+            .is_some_and(|slot| storage.uploaded_tile_data_matches(slot, tile_data))
+    }
 }

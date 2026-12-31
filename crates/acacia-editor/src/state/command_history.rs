@@ -85,7 +85,9 @@ impl EditorState {
     /// until the outermost open scope ends becomes one undo step under that
     /// scope's label.
     pub(crate) fn begin_operation_scope(&mut self, label: &str) -> u64 {
-        self.history.scopes.begin(label)
+        let selection = self.current_selection();
+        let viewport_status = self.viewport_status.clone();
+        self.history.scopes.begin(label, selection, viewport_status)
     }
 
     /// End scope `id`, which must be the innermost open one.
@@ -164,7 +166,10 @@ impl EditorState {
         let selection = self.current_selection();
         let viewport_status = self.viewport_status.clone();
         let recorded_start = self.history.scopes.recorded_len();
-        let id = self.history.scopes.begin(label);
+        let id = self
+            .history
+            .scopes
+            .begin(label, selection.clone(), viewport_status.clone());
         AbortableOperationScope {
             id,
             recorded_start,
@@ -181,13 +186,33 @@ impl EditorState {
         scope: AbortableOperationScope,
     ) -> Result<Vec<EditorTransactionId>, OperationScopeError> {
         let recorded = self.history.scopes.abort(scope.id, scope.recorded_start)?;
+        Ok(self.rollback_aborted_commands(recorded, &scope.selection, &scope.viewport_status))
+    }
+
+    /// Abort the innermost open scope `id`, undoing every state command recorded
+    /// since it began, restoring its pre-scope selection and status, and
+    /// returning the aborted transaction ids newest-first.
+    pub(crate) fn abort_operation_scope_id(
+        &mut self,
+        id: u64,
+    ) -> Result<Vec<EditorTransactionId>, OperationScopeError> {
+        let (recorded, selection, viewport_status) = self.history.scopes.abort_innermost(id)?;
+        Ok(self.rollback_aborted_commands(recorded, &selection, &viewport_status))
+    }
+
+    fn rollback_aborted_commands(
+        &mut self,
+        recorded: Vec<EditorCommand>,
+        selection: &SelectionState,
+        viewport_status: &str,
+    ) -> Vec<EditorTransactionId> {
         let mut transaction_ids = Vec::new();
         for command in recorded.iter().rev() {
             transaction_ids.extend(command.transaction_ids().into_iter().rev());
             command.undo(self);
         }
-        self.apply_selection_state(&scope.selection, &scope.viewport_status);
-        Ok(transaction_ids)
+        self.apply_selection_state(selection, viewport_status);
+        transaction_ids
     }
 
     /// Begin a multi-node edit scope that groups all recorded commands into one

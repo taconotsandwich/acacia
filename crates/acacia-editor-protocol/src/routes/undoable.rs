@@ -37,6 +37,7 @@ const UNDOABLE: &[&str] = &[
     api::EDITOR_SESSION_UNDO_RECORD,
     api::EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE,
     api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE,
+    api::EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE,
 ];
 
 pub struct UndoableRoutes(pub &'static [&'static str]);

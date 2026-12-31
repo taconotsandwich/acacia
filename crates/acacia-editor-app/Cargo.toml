@@ -542,6 +542,7 @@ editor-package-acacia-terrain3d = [
     "acacia-editor-shaders/acacia-terrain3d",
     "acacia-terrain3d-editor/host",
     "acacia-terrain3d-editor/shell",
+    "acacia-terrain3d-editor/world-view",
     "dep:acacia-terrain3d-editor",
 ]
 editor-package-acacia-tweening = [

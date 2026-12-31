@@ -30,6 +30,9 @@ mod world_view_rendering2d_post;
 #[cfg(all(feature = "acacia-rendering", feature = "acacia-terrain2d"))]
 mod world_view_rendering_terrain2d;
 
+#[cfg(all(feature = "acacia-rendering", feature = "acacia-terrain3d"))]
+mod world_view_rendering_terrain3d;
+
 #[cfg(all(feature = "acacia-rendering", feature = "acacia-tilemap"))]
 mod world_view_rendering_tilemap;
 
@@ -58,6 +61,8 @@ fn initialize_editor_registry() {
         acacia_rendering_editor::register(_registry);
         #[cfg(feature = "acacia-terrain2d")]
         acacia_terrain2d_editor::register(_registry);
+        #[cfg(feature = "acacia-terrain3d")]
+        acacia_terrain3d_editor::register(_registry);
         #[cfg(feature = "acacia-tilemap")]
         acacia_tilemap2d_editor::register(_registry);
         #[cfg(feature = "acacia-tilemap3d")]

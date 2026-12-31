@@ -45,6 +45,7 @@ internal static class RouteIds
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     internal const string EDITOR_SESSION_TERRAIN3D_APPLY_BRUSH = "Acacia.Editor.Session.Terrain3D.ApplyBrush";
+    internal const string EDITOR_SESSION_TERRAIN3D_QUERY = "Acacia.Editor.Session.Terrain3D.Query";
 #endif
     internal const string EDITOR_WINDOW_TOOLS_SET_ACTIVE = "Acacia.Editor.Window.Tools.SetActive";
     internal const string EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Window.Viewport.SnapSettings";
@@ -154,6 +155,7 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_UNDO_REDO = "Acacia.Editor.Session.Undo.Redo";
     internal const string EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE = "Acacia.Editor.Session.Undo.BeginOperationScope";
     internal const string EDITOR_SESSION_UNDO_END_OPERATION_SCOPE = "Acacia.Editor.Session.Undo.EndOperationScope";
+    internal const string EDITOR_SESSION_UNDO_ABORT_OPERATION_SCOPE = "Acacia.Editor.Session.Undo.AbortOperationScope";
     internal const string EDITOR_SESSION_SELECTION_NODES = "Acacia.Editor.Session.Selection.Nodes";
     internal const string EDITOR_SESSION_SELECTION_ACTIVE = "Acacia.Editor.Session.Selection.Active";
     internal const string EDITOR_SESSION_SELECTION_SET = "Acacia.Editor.Session.Selection.Set";

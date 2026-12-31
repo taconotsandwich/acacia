@@ -2964,6 +2964,14 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-terrain3d"], ["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "Terrain3D/Terrain3DSculptMode.cs",
+  "Terrain3D/Terrain3DSculptBrush.cs",
+  "Terrain3D/Terrain3DSculptTool.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-tilemap", "acacia-tilemap3d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Tilemap/TilemapPaintMode.cs",
@@ -4240,6 +4248,12 @@ files = [
 requirements = [["acacia-terrain3d"]]
 files = [
   "Terrain3DEditorTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain3d"], ["acacia-ui"]]
+files = [
+  "Terrain3DSculptToolTests.cs",
 ]
 
 [[projects.groups]]

@@ -1,19 +1,27 @@
-//! Host route handler for `Acacia.Editor.Session.Terrain3D.ApplyBrush`.
+//! Host route handlers for `Acacia.Editor.Session.Terrain3D.ApplyBrush` and
+//! `Acacia.Editor.Session.Terrain3D.Query`.
+
+use std::collections::BTreeMap;
 
 use acacia_editor::host::command_response;
-use acacia_editor::host::package_routes::{PackageRouteHandler, no_query};
+use acacia_editor::host::package_routes::PackageRouteHandler;
 use acacia_editor::host::route_args::{bool_arg, f32_arg, integer_arg, optional_string_arg, string_arg, vec3_arg};
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::PackageRoute};
+use acacia_editor::state::{EditorPanelSnapshot, Node};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
+};
 use glam::Vec3;
 
-use crate::brush::{BrushCommand, BrushOperation, PLAY_REFUSAL_MESSAGE, apply_brush};
+use crate::brush::{
+    BrushCommand, BrushError, BrushOperation, PLAY_REFUSAL_MESSAGE, TerrainQuery, apply_brush, query_terrain,
+};
 use crate::routes::Terrain3DRoute;
 
 const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: crate::PACKAGE,
     dispatch,
-    query: no_query,
+    query,
 };
 
 fn unknown(route: PackageRoute) -> EditorHostResponse {
@@ -23,13 +31,123 @@ fn unknown(route: PackageRoute) -> EditorHostResponse {
     )
 }
 
+fn query(
+    snapshot: &EditorPanelSnapshot,
+    route: PackageRoute,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    let operation = Terrain3DRoute::from_operation(route.operation)?;
+    match operation {
+        Terrain3DRoute::Query => Some(execute_query(
+            &snapshot.project_path,
+            snapshot.world_document_path.as_deref(),
+            &snapshot.nodes,
+            request,
+        )),
+        Terrain3DRoute::ApplyBrush => None,
+    }
+}
+
 fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(operation) = Terrain3DRoute::from_operation(route.operation) else {
         return unknown(route);
     };
     match operation {
         Terrain3DRoute::ApplyBrush => dispatch_apply_brush(session, request),
+        Terrain3DRoute::Query => {
+            let snapshot = session.snapshot();
+            execute_query(
+                &snapshot.project_path,
+                snapshot.world_document_path.as_deref(),
+                &snapshot.nodes,
+                request,
+            )
+        }
     }
+}
+
+fn execute_query(
+    project_path: &str,
+    world_document_path: Option<&str>,
+    nodes: &[Node],
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let query = match parse_terrain_query(request) {
+        Ok(query) => query,
+        Err(response) => return response,
+    };
+    match query_terrain(project_path, world_document_path, nodes, &query) {
+        Ok(None) => {
+            let mut result = BTreeMap::new();
+            result.insert("hit".to_owned(), EditorHostValue::Bool(false));
+            EditorHostResponse::success(Some(EditorHostValue::Object(result)))
+        }
+        Ok(Some(hit)) => {
+            let mut result = BTreeMap::new();
+            result.insert("hit".to_owned(), EditorHostValue::Bool(true));
+            result.insert(
+                "position".to_owned(),
+                EditorHostValue::List(vec![
+                    EditorHostValue::F64(f64::from(hit.position.x)),
+                    EditorHostValue::F64(f64::from(hit.position.y)),
+                    EditorHostValue::F64(f64::from(hit.position.z)),
+                ]),
+            );
+            result.insert(
+                "normal".to_owned(),
+                EditorHostValue::List(vec![
+                    EditorHostValue::F64(f64::from(hit.normal.x)),
+                    EditorHostValue::F64(f64::from(hit.normal.y)),
+                    EditorHostValue::F64(f64::from(hit.normal.z)),
+                ]),
+            );
+            result.insert("distance".to_owned(), EditorHostValue::F64(f64::from(hit.distance)));
+            result.insert("height".to_owned(), EditorHostValue::F64(f64::from(hit.height)));
+            EditorHostResponse::success(Some(EditorHostValue::Object(result)))
+        }
+        Err(BrushError::InvalidArguments(message)) => {
+            EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+        }
+        Err(BrushError::State(message)) => EditorHostResponse::error(EditorHostErrorKind::State, message),
+        Err(BrushError::Project(error)) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
+    }
+}
+
+fn parse_terrain_query(request: &EditorHostRequest) -> Result<TerrainQuery, EditorHostResponse> {
+    let node_id = string_arg(request, "node")?;
+    if node_id.trim().is_empty() {
+        return Err(invalid(request, "argument 'node' must not be empty"));
+    }
+    let origin = Vec3::from_array(vec3_arg(request, None, "origin")?);
+    if !origin.is_finite() {
+        return Err(invalid(request, "argument 'origin' must contain only finite numbers"));
+    }
+    let direction = Vec3::from_array(vec3_arg(request, None, "direction")?);
+    if !direction.is_finite() || direction.length_squared() <= 1e-12 {
+        return Err(invalid(
+            request,
+            "argument 'direction' must be a non-zero finite vector",
+        ));
+    }
+    let max_distance = match request.arguments.get("maxDistance") {
+        None | Some(EditorHostValue::Null) => f32::INFINITY,
+        Some(_) => {
+            let value = finite_f32_arg(request, "maxDistance")?;
+            if value <= 0.0 {
+                return Err(invalid(
+                    request,
+                    "argument 'maxDistance' must be a positive finite number",
+                ));
+            }
+            value
+        }
+    };
+    Ok(TerrainQuery {
+        node_id,
+        origin,
+        direction,
+        max_distance,
+    })
 }
 
 fn dispatch_apply_brush(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
