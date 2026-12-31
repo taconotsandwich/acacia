@@ -231,13 +231,7 @@ public sealed partial class Tilemap2D : Component2D
         Entity instance;
         byte found;
         ThrowIfFailed(
-            NativeMethods.acacia_tilemap2d_instance_at(
-                Entity,
-                cell.X,
-                cell.Y,
-                (IntPtr)(&instance),
-                (IntPtr)(&found)
-            )
+            NativeMethods.acacia_tilemap2d_instance_at(Entity, cell.X, cell.Y, (IntPtr)(&instance), (IntPtr)(&found))
         );
         return found != 0 ? Node.TryFromEntity(instance) : null;
     }

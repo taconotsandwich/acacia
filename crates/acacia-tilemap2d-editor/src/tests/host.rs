@@ -281,6 +281,7 @@ fn auto_tile_2d_tileset_metadata_solve_erase_and_growth_limit() {
         anchor: None,
         collision: None,
         navigation: None,
+        occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
         auto_tile: Some(StoredAutoTile {
