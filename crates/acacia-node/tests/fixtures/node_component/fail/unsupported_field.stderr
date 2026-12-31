@@ -12,10 +12,10 @@ help: the trait `DescriptorField` is not implemented for `Widget`
   = help: the following other types implement trait `DescriptorField`:
             String
             [f32; 2]
+            acacia_app::sort_layer::SortLayer
+            acacia_app::sort_layer::SortOrder
             acacia_core::asset_id::AssetId
             acacia_core::asset_id::AssetRef<T>
             acacia_core::clock::ClockId
-            acacia_loader::handle::Handle<T>
-            bool
-            f32
+            acacia_core::color::Color
           and $N others
