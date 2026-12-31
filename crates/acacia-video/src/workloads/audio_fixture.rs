@@ -143,6 +143,11 @@ fn compile_document(markup: &str) -> acacia_node::NodeAsset {
     acacia_ui_compiler::compile_ui_document("test/video.html", &format!("<!DOCTYPE html>{markup}"), &manifest)
         .expect("video document compiles")
 }
+/// The markup of a surface that plays the video at `src`.
+#[cfg(feature = "benchmarks")]
+pub(crate) fn device_markup(src: &str) -> String {
+    format!("<div><Video id=\"clip\" src=\"{src}\" autoplay=\"true\" loop=\"true\"/></div>")
+}
 #[cfg(all(feature = "audio", feature = "ui"))]
 fn document_path(directory: &std::path::Path, markup: &str) -> std::path::PathBuf {
     use std::hash::{Hash, Hasher};
@@ -160,12 +165,13 @@ pub(crate) fn prepare_audio_sync(directory: &std::path::Path) {
         "device-repeated-seek",
         "device-multi-minute-loop",
     ] {
-        let path = directory.join(format!("{tag}.webm"));
-        std::fs::write(&path, include_bytes!("../decode/fixtures/stereo_audio.webm")).unwrap();
-        let markup = format!(
-            "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></div>",
-            path.to_string_lossy()
-        );
+        let video = format!("{tag}.webm");
+        std::fs::write(
+            directory.join(&video),
+            include_bytes!("../decode/fixtures/stereo_audio.webm"),
+        )
+        .unwrap();
+        let markup = device_markup(&video);
         let compiled = compile_document(&markup);
         let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
         std::fs::write(document_path(directory, &markup), bytes).unwrap();
