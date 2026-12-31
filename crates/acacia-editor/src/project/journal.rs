@@ -185,7 +185,7 @@ impl AssetFilesystemOperation {
             .sum()
     }
 
-    #[cfg(test)]
+    /// The bytes of the files it keeps to undo and redo from.
     pub(crate) fn retained_bytes(&self) -> usize {
         self.rewrites
             .iter()
@@ -440,6 +440,20 @@ impl SettingsFileRewrite {
         changes.extend(self.related.clone());
         changes
     }
+    /// The bytes of the files it keeps to undo and redo from.
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.before_bytes.len()
+            + self.after_bytes.len()
+            + self
+                .related
+                .iter()
+                .map(|change| {
+                    let kept = |bytes: &Option<Vec<u8>>| bytes.as_ref().map_or(0, Vec::len);
+                    kept(&change.before) + kept(&change.after)
+                })
+                .sum::<usize>()
+    }
+
     pub fn has_effect(&self) -> bool {
         self.created
             || self.before_bytes != self.after_bytes

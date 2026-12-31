@@ -19,6 +19,17 @@ pub struct CustomOperation {
     pub arguments: BTreeMap<String, String>,
 }
 
+impl CustomOperation {
+    fn retained_bytes(&self) -> usize {
+        let arguments: usize = self
+            .arguments
+            .iter()
+            .map(|(name, value)| name.len() + value.len())
+            .sum();
+        self.apply.len() + self.revert.len() + arguments
+    }
+}
+
 /// Failure running a command of a custom undo step.
 #[derive(Debug, thiserror::Error)]
 pub enum CustomOperationError {
@@ -140,8 +151,12 @@ impl EditorSession {
             return custom_failed(label, &CustomOperationError::Unavailable);
         }
         let id = self.workspace.state.record_custom_edit(label.to_string());
+        let bytes = operation.retained_bytes();
+        self.workspace.state.count_journal_bytes(id, bytes);
+        let held = self.workspace.state.history_transaction_ids();
         let domain = self.extensions.custom_operations_mut();
         domain.undo.push((id, operation));
+        domain.undo.retain(|(id, _)| held.contains(id));
         domain.redo.clear();
         EditorCommandResult::succeeded(
             format!("Recorded {label}."),

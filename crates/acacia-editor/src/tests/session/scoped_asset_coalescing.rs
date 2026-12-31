@@ -646,3 +646,27 @@ fn abort_operation_scope_route_restores_files_without_undo_or_redo_and_refuses_i
     assert_eq!(second_err.kind, EditorHostErrorKind::State);
     assert!(second_err.message.contains("is not open"));
 }
+
+/// A journal keeps the files of a step to undo it from, so they count toward
+/// the history limit and go with the step.
+#[test]
+fn the_files_of_a_dropped_step_leave_the_journal() {
+    let (_temp, project_dir, mut session) = project_session();
+    let (file, _) = seed_imported_file(&mut session, &project_dir, "assets/large.txt", b"seed");
+    assert!(session.clear_undo_history().is_success());
+    session.set_undo_history_limit(2_000_000);
+
+    for content in *b"1234" {
+        write_ok(&mut session, "assets/large.txt", &[content; 500_000], "Write");
+    }
+    // The first write keeps half a megabyte and each later one a whole, the
+    // asset lists beside them more, so two of them pass two megabytes.
+    assert_eq!(session.asset_undo_op_count(), 1);
+    assert_eq!(session.asset_undo_retained_bytes(), 1_000_000);
+
+    assert!(session.undo().is_success());
+    assert_eq!(std::fs::read(&file).unwrap(), [b'3'; 500_000]);
+    assert!(!session.can_undo());
+    assert!(session.redo().is_success());
+    assert_eq!(std::fs::read(&file).unwrap(), [b'4'; 500_000]);
+}

@@ -129,6 +129,7 @@ impl EditorState {
             .undo_stack
             .iter()
             .chain(&self.history.redo_stack)
+            .map(|step| &step.command)
             .chain(self.history.scopes.recorded_commands())
             .all(|command| compatible(command, &changes, &self.assets, &paths))
     }
@@ -166,6 +167,7 @@ impl EditorState {
             .undo_stack
             .iter_mut()
             .chain(&mut self.history.redo_stack)
+            .map(|step| &mut step.command)
             .chain(self.history.scopes.recorded_commands_mut())
         {
             extend(command, &changes, assets);
@@ -182,6 +184,7 @@ impl EditorState {
             .undo_stack
             .iter()
             .chain(&history.redo_stack)
+            .map(|step| &step.command)
             .chain(history.scopes.recorded_commands())
             .flat_map(EditorCommand::transaction_ids)
             .collect()

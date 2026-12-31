@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_node::NodeSettings;
@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use crate::EditorTransactionId;
 
+use super::heap_bytes::{HeapBytes, changed_node_bytes};
 use super::operation_scopes::{OperationScopeError, OperationScopes};
 use super::tool::ToolId;
 use super::{AssetEntry, EditorState, Node, Revised};
@@ -33,32 +34,119 @@ pub(super) struct AssetState {
     pub(super) viewport_status: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+/// What the undo history may hold, by the estimate of
+/// [`EditorCommand::held_bytes`]. An edit of a node takes a few kilobytes and
+/// an edit of the asset list a copy of the list, so this keeps thousands of
+/// the first and dozens of the second in a project of ten thousand assets.
+const HISTORY_BYTES: usize = 256 * 1024 * 1024;
+
+/// One step undo and redo take, and the bytes it holds.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct HistoryStep {
+    pub(super) command: EditorCommand,
+    held_bytes: usize,
+}
+
+impl std::ops::Deref for HistoryStep {
+    type Target = EditorCommand;
+
+    fn deref(&self) -> &EditorCommand {
+        &self.command
+    }
+}
+
+impl std::ops::DerefMut for HistoryStep {
+    fn deref_mut(&mut self) -> &mut EditorCommand {
+        &mut self.command
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct CommandHistory {
-    pub(super) undo_stack: Vec<EditorCommand>,
-    pub(super) redo_stack: Vec<EditorCommand>,
+    pub(super) undo_stack: Vec<HistoryStep>,
+    pub(super) redo_stack: Vec<HistoryStep>,
     pub(super) scopes: OperationScopes,
     pub(super) hold: super::held_world_command::WorldHold,
+    /// Bytes the session journals hold for commands the open scopes
+    /// recorded, which join the step those become.
+    scoped_journal_bytes: HashMap<EditorTransactionId, usize>,
+    /// The bytes the undo stack may hold.
+    pub(super) limit: usize,
+}
+
+impl Default for CommandHistory {
+    fn default() -> Self {
+        Self {
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            scopes: OperationScopes::default(),
+            hold: super::held_world_command::WorldHold::default(),
+            scoped_journal_bytes: HashMap::new(),
+            limit: HISTORY_BYTES,
+        }
+    }
 }
 
 impl CommandHistory {
     pub(super) fn push(&mut self, command: EditorCommand) {
-        if let Some(command) = self.scopes.collect(command) {
-            self.undo_stack.push(command);
-        }
         self.redo_stack.clear();
+        if let Some(command) = self.scopes.collect(command) {
+            self.push_step(command, 0);
+        }
+    }
+
+    fn push_step(&mut self, command: EditorCommand, journal_bytes: usize) {
+        self.undo_stack.push(HistoryStep {
+            held_bytes: command.held_bytes() + journal_bytes,
+            command,
+        });
+        self.drop_oldest();
+    }
+
+    /// Let go of the oldest undo steps until the rest are within the limit.
+    /// The newest step stays, however much it holds, so the last edit can
+    /// always be undone. Whether the document is saved is judged by its
+    /// contents and not by a place in the history, so it does not change.
+    fn drop_oldest(&mut self) {
+        let mut held: usize = self.undo_stack.iter().map(|step| step.held_bytes).sum();
+        let mut dropped = 0;
+        while held > self.limit && dropped + 1 < self.undo_stack.len() {
+            held -= self.undo_stack[dropped].held_bytes;
+            dropped += 1;
+        }
+        self.undo_stack.drain(..dropped);
+    }
+
+    /// Count the `bytes` a session journal holds for the command
+    /// `transaction_id`, in place of what was counted for it before while a
+    /// scope is open.
+    pub(super) fn count_journal_bytes(&mut self, transaction_id: EditorTransactionId, bytes: usize) {
+        if self.scopes.depth() > 0 {
+            self.scoped_journal_bytes.insert(transaction_id, bytes);
+        } else if let Some(step) = self.undo_stack.last_mut()
+            && step.transaction_id() == transaction_id
+        {
+            step.held_bytes += bytes;
+            self.drop_oldest();
+        }
     }
 
     /// Clear both stacks. Open scopes stay open; what they recorded goes.
     pub(super) fn clear(&mut self) {
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.scoped_journal_bytes.clear();
         self.scopes.forget_recorded();
     }
 
     pub(super) fn end_scope(&mut self, id: u64) -> Result<(), OperationScopeError> {
-        if let Some(step) = self.scopes.end(id)? {
-            self.undo_stack.push(step);
+        let step = self.scopes.end(id)?;
+        if self.scopes.depth() == 0 {
+            let journaled = std::mem::take(&mut self.scoped_journal_bytes);
+            if let Some(step) = step {
+                let bytes = step.transaction_ids().iter().filter_map(|id| journaled.get(id)).sum();
+                self.push_step(step, bytes);
+            }
         }
         Ok(())
     }
@@ -71,6 +159,7 @@ impl CommandHistory {
             .undo_stack
             .iter_mut()
             .chain(&mut self.redo_stack)
+            .map(|step| &mut step.command)
             .chain(self.scopes.recorded_commands_mut());
         for selection in commands.flat_map(EditorCommand::selections_mut) {
             selection.node_ids.retain(|id| !nodes.contains(id));
@@ -90,11 +179,11 @@ impl CommandHistory {
     }
 
     pub(super) fn undo_label(&self) -> Option<&str> {
-        self.undo_stack.last().map(EditorCommand::label)
+        self.undo_stack.last().map(|step| step.label())
     }
 
     pub(super) fn redo_label(&self) -> Option<&str> {
-        self.redo_stack.last().map(EditorCommand::label)
+        self.redo_stack.last().map(|step| step.label())
     }
 
     /// The transactions the next undo reverts, newest first.
@@ -102,7 +191,7 @@ impl CommandHistory {
         let mut ids = self
             .undo_stack
             .last()
-            .map(EditorCommand::transaction_ids)
+            .map(|step| step.transaction_ids())
             .unwrap_or_default();
         ids.reverse();
         ids
@@ -112,7 +201,7 @@ impl CommandHistory {
     pub(super) fn redo_transaction_ids(&self) -> Vec<EditorTransactionId> {
         self.redo_stack
             .last()
-            .map(EditorCommand::transaction_ids)
+            .map(|step| step.transaction_ids())
             .unwrap_or_default()
     }
 }
@@ -240,6 +329,63 @@ impl EditorCommand {
         }
     }
 
+    /// About how many bytes this command alone keeps in memory: what it holds
+    /// that neither its neighbours nor the live state shares.
+    ///
+    /// Steps chain, since the state one leaves is the state the next finds,
+    /// so a world or asset edit adds one state and not two. Of its two sides
+    /// the larger counts, because after an undo it is the later one that
+    /// nothing else holds. Node lists share the nodes an edit left alone.
+    pub(super) fn held_bytes(&self) -> usize {
+        size_of::<HistoryStep>()
+            + match self {
+                Self::Selection {
+                    label,
+                    before,
+                    before_status,
+                    after,
+                    after_status,
+                    ..
+                } => {
+                    label.heap_bytes()
+                        + before.heap_bytes()
+                        + before_status.heap_bytes()
+                        + after.heap_bytes()
+                        + after_status.heap_bytes()
+                }
+                Self::World {
+                    label, before, after, ..
+                } => label.heap_bytes() + changed_node_bytes(before, after),
+                Self::WorldAndSources {
+                    label,
+                    before,
+                    after,
+                    sources_before,
+                    sources_after,
+                    ..
+                } => {
+                    label.heap_bytes()
+                        + changed_node_bytes(before, after)
+                        + sources_before.heap_bytes()
+                        + sources_after.heap_bytes()
+                }
+                Self::Assets {
+                    label, before, after, ..
+                } => {
+                    let assets = if before.assets.revision() == after.assets.revision() {
+                        0
+                    } else {
+                        before.assets.heap_bytes().max(after.assets.heap_bytes())
+                    };
+                    label.heap_bytes() + assets
+                }
+                Self::Tool { label, .. } | Self::Journaled { label, .. } => label.heap_bytes(),
+                Self::Group { label, commands, .. } => {
+                    label.heap_bytes() + commands.iter().map(Self::held_bytes).sum::<usize>()
+                }
+            }
+    }
+
     /// The selections undoing and redoing this command restore.
     pub(super) fn selections_mut(&mut self) -> Vec<&mut SelectionState> {
         match self {
@@ -315,3 +461,7 @@ impl EditorCommand {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/state/history_limit.rs"]
+mod tests;

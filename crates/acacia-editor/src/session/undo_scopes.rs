@@ -124,6 +124,11 @@ impl EditorSession {
     }
 
     #[cfg(test)]
+    pub(crate) fn set_undo_history_limit(&mut self, bytes: usize) {
+        self.workspace.state.set_undo_history_limit(bytes);
+    }
+
+    #[cfg(test)]
     pub(crate) fn asset_undo_op_count(&self) -> usize {
         self.workspace.asset_undo_op_count()
     }

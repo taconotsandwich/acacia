@@ -63,6 +63,8 @@ mod field_kinds;
 mod field_path;
 #[path = "state/field_values.rs"]
 mod field_values;
+#[path = "state/heap_bytes.rs"]
+mod heap_bytes;
 #[path = "state/held_world_command.rs"]
 mod held_world_command;
 #[path = "state/import_diagnostics.rs"]
