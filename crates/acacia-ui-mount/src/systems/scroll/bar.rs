@@ -17,7 +17,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_layout::{DirtyFlags, scrollbar_bar_thickness};
 use acacia_ui_paint::UIRectInstance;
-use acacia_ui_style::{ComputedStyle, Display, Overflow, ScrollbarColors, ScrollbarWidth, Visibility};
+use acacia_ui_style::{ComputedStyle, Display, Overflow, ScrollbarColors, ScrollbarWidth, Transform, Visibility};
 
 use crate::components::UILayoutState;
 use crate::mounted::MountedUIInstance;
@@ -216,12 +216,77 @@ fn covers(rect: [f32; 4], point: [f32; 2]) -> bool {
 
 /// The bar under `point`, or `None` where the point is on no bar.
 pub fn hit(view: ScrollView<'_, '_>, root: Entity, point: [f32; 2]) -> Option<BarHit> {
-    let mut found = None;
-    walk(view, root, ChildSpace::root(), point, &mut found);
-    found
+    Scrollers::of(view, root).hit(view, point)
 }
 
-fn walk(view: ScrollView<'_, '_>, idx: Entity, space: ChildSpace, point: [f32; 2], found: &mut Option<BarHit>) {
+/// A box that scrolls along an axis: what takes a canvas point into its own
+/// space, and its border box there.
+#[derive(Clone, Copy, Debug)]
+struct Scroller {
+    node: Entity,
+    inverse: Transform,
+    border_box: [f32; 4],
+}
+
+/// The boxes under a root that scroll along an axis, each after the boxes it
+/// holds, so the last one whose bar covers a point is the one drawn on top.
+///
+/// Most boxes of a canvas scroll along no axis, and where a box is takes a
+/// walk from the root to tell, so the few that do are kept for as long as the
+/// tree, the styles and the boxes they were read from stand. How far each has
+/// scrolled and what its bars look like are read when a point is asked.
+#[derive(Debug, Default)]
+pub(crate) struct Scrollers(Vec<Scroller>);
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread walked a canvas for its scrolling boxes.
+    pub(crate) static WALKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Scrollers {
+    /// The scrolling boxes under `root` as its tree, styles and boxes stand.
+    pub(crate) fn of(view: ScrollView<'_, '_>, root: Entity) -> Self {
+        #[cfg(test)]
+        WALKED.with(|walked| walked.set(walked.get() + 1));
+        let mut scrollers = Vec::new();
+        walk(view, root, ChildSpace::root(), &mut scrollers);
+        Self(scrollers)
+    }
+
+    /// The bar under `point`, or `None` where the point is on no bar.
+    pub(crate) fn hit(&self, view: ScrollView<'_, '_>, point: [f32; 2]) -> Option<BarHit> {
+        let mut found = None;
+        for scroller in &self.0 {
+            let point = scroller.inverse.apply(point);
+            let Some(area) = area(view, scroller.node) else {
+                continue;
+            };
+            let bars = bars(view, scroller.node, &area, scroller.border_box);
+            for (axis, bar) in bars.iter().enumerate() {
+                let Some(bar) = *bar else { continue };
+                if !covers(bar.bar_rect, point) && !covers(bar.track, point) {
+                    continue;
+                }
+                let along = point[axis] - bar.thumb[axis];
+                let part = if (0.0..=bar.thumb[2 + axis]).contains(&along) {
+                    Part::Thumb
+                } else {
+                    Part::Track
+                };
+                found = Some(BarHit {
+                    node: scroller.node,
+                    axis,
+                    part,
+                    bar,
+                });
+            }
+        }
+        found
+    }
+}
+
+fn walk(view: ScrollView<'_, '_>, idx: Entity, space: ChildSpace, scrollers: &mut Vec<Scroller>) {
     let style = view.dom.style(idx);
     if style.display == Display::None {
         return;
@@ -230,39 +295,21 @@ fn walk(view: ScrollView<'_, '_>, idx: Entity, space: ChildSpace, point: [f32; 2
         return;
     };
     crate::systems::for_each_child_in_paint_order(view.dom, idx, |child| {
-        walk(view, child, ChildSpace::from(coordinates), point, found);
+        walk(view, child, ChildSpace::from(coordinates), scrollers);
     });
-    let Some(inverse) = coordinates.transform.inverse() else {
-        return;
-    };
-    let point = inverse.apply(point);
     let overflow = style.overflow();
     if !overflow.x.scrolls() && !overflow.y.scrolls() {
         return;
     }
-    let Some(area) = area(view, idx) else {
+    let Some(inverse) = coordinates.transform.inverse() else {
         return;
     };
     let layout = coordinates.border_box;
-    let bars = bars(view, idx, &area, [layout.x, layout.y, layout.width, layout.height]);
-    for (axis, bar) in bars.iter().enumerate() {
-        let Some(bar) = *bar else { continue };
-        if !covers(bar.bar_rect, point) && !covers(bar.track, point) {
-            continue;
-        }
-        let along = point[axis] - bar.thumb[axis];
-        let part = if (0.0..=bar.thumb[2 + axis]).contains(&along) {
-            Part::Thumb
-        } else {
-            Part::Track
-        };
-        *found = Some(BarHit {
-            node: idx,
-            axis,
-            part,
-            bar,
-        });
-    }
+    scrollers.push(Scroller {
+        node: idx,
+        inverse,
+        border_box: [layout.x, layout.y, layout.width, layout.height],
+    });
 }
 
 /// One thing a bar paints.
