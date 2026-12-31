@@ -49,10 +49,11 @@ Package: `acacia-animation3d`. Zone: runtime.
    backed by `acacia-animation-core`'s `AnimationCheckpoints` store and
    `before_dispatch` schedule hook. Ragdolls need
    `AnimationUpdateMode::Fixed`.
-5. Montage play options, the root motion read and ragdoll transitions and
-   state go through `acacia-animation3d` and `acacia-animation-core`
-   `engine` helpers, the one implementation of those checks for every
-   script language.
+5. Montage play options, the root motion read, ragdoll transitions and
+   state and the blend-shape rules go through `acacia-animation3d` and
+   `acacia-animation-core` `engine` helpers, the one implementation of
+   those checks for every script language. A blend-shape export maps a
+   `BlendShapeError` to its status and records its text.
 
 ## Dependencies
 

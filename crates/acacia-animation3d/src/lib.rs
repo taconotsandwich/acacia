@@ -17,6 +17,8 @@ mod test_assets;
 #[cfg(feature = "runtime")]
 pub mod blend;
 #[cfg(feature = "runtime")]
+pub mod blend_shapes;
+#[cfg(feature = "runtime")]
 pub mod clip;
 #[cfg(feature = "runtime")]
 pub mod clip_source;
@@ -70,6 +72,10 @@ pub mod motion_matching;
 #[cfg(feature = "runtime")]
 pub mod node_descriptors;
 
+#[cfg(feature = "runtime")]
+pub use blend_shapes::BlendShapeError;
+#[cfg(all(feature = "native-scripts", feature = "runtime-render"))]
+pub use blend_shapes::BlendShapes;
 #[cfg(feature = "runtime")]
 pub use clip::{
     AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage, ClipTracks,
