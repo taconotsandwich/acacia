@@ -284,3 +284,61 @@ fn menu_shortcut_labels_use_short_key_names() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A project type reads as its own name. The engine's render texture, stored
+/// under a catalog key, reads as a name while its command keeps the key.
+#[test]
+fn new_data_asset_items_show_labels_and_command_the_stored_types() {
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorRef, FieldType,
+    };
+    let thread = SessionThread::spawn(|| {
+        let mut descriptor = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Screen").unwrap(),
+            "Screen",
+            "Screen",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        descriptor.fields.push(acacia_api_desc::field_descriptor!(
+            "target",
+            "target",
+            FieldType::AssetRef {
+                asset_type: Some(DescriptorRef::new(
+                    DescriptorKey::new("acacia.render.rendertexture").unwrap(),
+                )),
+            },
+        ));
+        let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_component_manifest(manifest);
+        state.set_data_asset_type_names(vec!["WeaponStatsData".into()]);
+        acacia_editor::session::EditorSession::from_state(state)
+    })
+    .unwrap();
+    let (mut app, thread, _entity) = fixture_from(thread);
+    run_until_idle(&mut app);
+    let shown: Vec<_> = menu(&app, "menu-data-assets")
+        .unwrap()
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            WindowMenuEntry::Item(item) => (item.id.clone(), item.label.clone()),
+            other => panic!("the types are items: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("asset:data:WeaponStatsData".to_owned(), "WeaponStatsData".to_owned()),
+            (
+                "asset:data:acacia.render.rendertexture".to_owned(),
+                "Render Texture".to_owned()
+            ),
+        ]
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

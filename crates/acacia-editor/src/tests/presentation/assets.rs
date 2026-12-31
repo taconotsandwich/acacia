@@ -186,6 +186,9 @@ fn asset_data_type_label_collapses_self_typed_kind() {
     let self_typed =
         AssetEntry::new("d1", "axe", "WeaponStatsData", "data/axe.acaciadata").with_data_type_name("WeaponStatsData");
     assert_eq!(asset_data_type_label(&self_typed), "WeaponStatsData (Data)");
+    let texture = AssetEntry::new("r1", "minimap", "acacia.render.rendertexture", "art/minimap.acaciadata")
+        .with_data_type_name("acacia.render.rendertexture");
+    assert_eq!(asset_data_type_label(&texture), "Render Texture (Data)");
 
     let plain_kind =
         AssetEntry::new("d2", "axe", "acacia.asset.data", "data/axe.acaciadata").with_data_type_name("WeaponStatsData");

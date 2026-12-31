@@ -31,7 +31,7 @@ mod tests;
 
 pub use crate::project::DATA_MANIFEST_FILE;
 pub(crate) use builtins::RENDER_TEXTURE_TYPE_NAME;
-pub use builtins::builtin_engine_data_schema;
+pub use builtins::{builtin_engine_data_schema, data_type_label};
 
 /// One editable field on a data-asset type: the TOML key it reads and writes,
 /// and the value type that drives inspector widgets and validation.

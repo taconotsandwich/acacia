@@ -27,8 +27,10 @@ pub struct EditorPanelSnapshot {
     pub component_descriptors: Vec<ComponentDescriptor>,
     pub script_behaviors: Vec<ScriptBehaviorEntry>,
     pub script_behavior_discovery_error: Option<String>,
-    /// Short names of the available data-asset types, in manifest order. Drives the
-    /// shell's "New Data Asset" type picker; empty when no schema has been built.
+    /// The headers of the available data-asset types, in manifest order. Drives the
+    /// shell's "New Data Asset" type picker, which shows each by its
+    /// [`data_type_label`](crate::data_fields::data_type_label); empty when no
+    /// schema has been built.
     pub data_asset_types: Vec<String>,
     pub console_entries: Revised<Vec<ConsoleEntry>>,
     /// The sequence number of `console_entries[0]`; the entry at index `i` is

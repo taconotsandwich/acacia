@@ -1,5 +1,6 @@
 use super::options::ReferenceOptionRow;
 use crate::asset_tree::{self, FolderNode};
+use crate::data_fields::data_type_label;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorPanelSnapshot};
 use std::collections::{BTreeMap, HashSet};
 
@@ -82,8 +83,8 @@ pub fn asset_icon(asset: &AssetEntry) -> &'static str {
 /// name; otherwise "WeaponStatsData (Kind)". Empty for non-data assets.
 pub fn asset_data_type_label(asset: &AssetEntry) -> String {
     match asset.data_type_name.as_deref() {
-        Some(type_name) if type_name == asset.kind => format!("{type_name} (Data)"),
-        Some(type_name) => format!("{type_name} ({})", asset.kind),
+        Some(type_name) if type_name == asset.kind => format!("{} (Data)", data_type_label(type_name)),
+        Some(type_name) => format!("{} ({})", data_type_label(type_name), asset.kind),
         None => String::new(),
     }
 }

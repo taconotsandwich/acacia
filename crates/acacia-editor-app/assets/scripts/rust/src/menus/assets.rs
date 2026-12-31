@@ -1,5 +1,7 @@
 use super::model::item;
-use acacia_editor::{project_capabilities::EditorPackageCapabilities, state::EditorPanelSnapshot};
+use acacia_editor::{
+    data_fields::data_type_label, project_capabilities::EditorPackageCapabilities, state::EditorPanelSnapshot,
+};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
 
 /// Slint's Assets menu (`main.slint` 388-494) has no enable rule but the
@@ -15,7 +17,7 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
     let mut data: Vec<_> = snapshot
         .data_asset_types
         .iter()
-        .map(|name| item(&format!("asset:data:{name}"), name, true, None, true))
+        .map(|name| item(&format!("asset:data:{name}"), data_type_label(name), true, None, true))
         .collect();
     if data.is_empty() {
         data.push(item(
