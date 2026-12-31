@@ -1,6 +1,8 @@
 use super::*;
 use acacia_core::ComponentTypeId;
 
+mod pairwise;
+
 fn comp_id(n: usize) -> ComponentTypeId {
     ComponentTypeId::from_raw_unchecked(n)
 }

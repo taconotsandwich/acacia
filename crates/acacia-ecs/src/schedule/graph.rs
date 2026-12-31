@@ -1,7 +1,117 @@
+use alloc::vec;
 use alloc::vec::Vec;
+use core::any::TypeId;
 
-use crate::query::access::Access;
-use acacia_core::DependencyGraph;
+use crate::query::access::{Access, LogicalAccessKey};
+use acacia_core::__private::collections::HashMap;
+use acacia_core::{ComponentTypeId, DependencyGraph};
+
+/// One thing a system declares that it reads or writes.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum AccessKey {
+    Component(ComponentTypeId),
+    Resource(TypeId),
+    Event(TypeId),
+    Logical(LogicalAccessKey),
+    EntityAllocator,
+    WorldStructuralAllocation,
+}
+
+/// The systems seen so far that read or write one key, in insertion order.
+#[derive(Default)]
+struct KeyUsers {
+    readers: Vec<usize>,
+    writers: Vec<usize>,
+}
+
+/// Call `visit` with every key of `access` and whether the access writes it.
+fn for_each_key(access: &Access, mut visit: impl FnMut(AccessKey, bool)) {
+    for &id in access.component_reads() {
+        visit(AccessKey::Component(id), false);
+    }
+    for &id in access.component_writes() {
+        visit(AccessKey::Component(id), true);
+    }
+    for &id in access.resource_reads() {
+        visit(AccessKey::Resource(id), false);
+    }
+    for &id in access.resource_writes() {
+        visit(AccessKey::Resource(id), true);
+    }
+    for &id in access.event_reads() {
+        visit(AccessKey::Event(id), false);
+    }
+    for &id in access.event_writes() {
+        visit(AccessKey::Event(id), true);
+    }
+    for &key in access.logical_reads() {
+        visit(AccessKey::Logical(key), false);
+    }
+    for &key in access.logical_writes() {
+        visit(AccessKey::Logical(key), true);
+    }
+    if access.reads_entity_allocator() {
+        visit(AccessKey::EntityAllocator, false);
+    }
+    if access.writes_entity_allocator() {
+        visit(AccessKey::EntityAllocator, true);
+    }
+    if access.reads_world_structural_allocation() {
+        visit(AccessKey::WorldStructuralAllocation, false);
+    }
+    if access.writes_world_structural_allocation() {
+        visit(AccessKey::WorldStructuralAllocation, true);
+    }
+}
+
+/// The edge `(i, j)` for every pair `i < j` where either system is exclusive
+/// or `Access::conflicts_with` holds between them.
+///
+/// Two accesses conflict exactly when they share a key that one of them
+/// writes, so each system is checked against the earlier users of its own
+/// keys only, not against every earlier system.
+fn conflict_edges(accesses: &[&Access], exclusive: &[bool]) -> Vec<(usize, usize)> {
+    let mut edges = Vec::new();
+    let mut users: HashMap<AccessKey, KeyUsers> = HashMap::new();
+    let mut barriers: Vec<usize> = Vec::new();
+    // `linked[earlier]` is the last later system an edge from `earlier` was
+    // written for, so two shared keys give one edge.
+    let mut linked = vec![usize::MAX; accesses.len()];
+
+    for (later, access) in accesses.iter().enumerate() {
+        if exclusive[later] {
+            edges.extend((0..later).map(|earlier| (earlier, later)));
+            barriers.push(later);
+            continue;
+        }
+        let mut link = |earlier: usize| {
+            if linked[earlier] != later {
+                linked[earlier] = later;
+                edges.push((earlier, later));
+            }
+        };
+        barriers.iter().copied().for_each(&mut link);
+        for_each_key(access, |key, writes| {
+            if let Some(found) = users.get(&key) {
+                found.writers.iter().copied().for_each(&mut link);
+                if writes {
+                    found.readers.iter().copied().for_each(&mut link);
+                }
+            }
+        });
+        // Registered only after the lookups: an event a system both reads and
+        // writes must not link the system to itself.
+        for_each_key(access, |key, writes| {
+            let found = users.entry(key).or_default();
+            if writes {
+                found.writers.push(later);
+            } else {
+                found.readers.push(later);
+            }
+        });
+    }
+    edges
+}
 
 /// Dependency graph for parallel system execution within a phase.
 ///
@@ -38,19 +148,11 @@ impl SystemGraph {
             exclusive.len(),
             "system access and exclusivity declarations must have equal lengths"
         );
-        let n = accesses.len();
-        let mut edges = Vec::new();
-
-        for i in 0..n {
-            for j in (i + 1)..n {
-                if exclusive[i] || exclusive[j] || accesses[i].conflicts_with(accesses[j]) {
-                    edges.push((i, j));
-                }
-            }
-        }
+        let mut edges = conflict_edges(accesses, exclusive);
         edges.extend_from_slice(extra_edges);
 
-        let graph = DependencyGraph::new(n, edges).expect("system dependency edges must reference registered systems");
+        let graph = DependencyGraph::new(accesses.len(), edges)
+            .expect("system dependency edges must reference registered systems");
         graph
             .topological_order()
             .expect("system dependency graph must be acyclic before execution");
