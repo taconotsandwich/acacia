@@ -506,6 +506,11 @@ impl ArchetypeTable {
         self.enableable.contains(&component)
     }
 
+    /// The components of this table that can be enabled and disabled.
+    pub(crate) fn enableable_components(&self) -> &[ComponentTypeId] {
+        &self.enableable
+    }
+
     /// Return whether `component` is enabled on `row`, or `None` when this
     /// table has no such column.
     #[inline]

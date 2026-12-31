@@ -1,6 +1,6 @@
 use super::*;
 use crate::change_detection::CHANGE_CHUNK_ROWS;
-use crate::disable::ActivityChange;
+use crate::disable::{ActivityChange, ComponentActivityChange};
 
 /// Despawns kept for activity readers. Double-buffered like events: an entry
 /// lives through the frame after the one that logged it.
@@ -78,6 +78,61 @@ impl World {
             despawned: true,
         });
         rows.chain(despawned)
+    }
+
+    /// Yield every enableable component that started or stopped being active
+    /// on its entity inside `read`: it was added to an active entity, its
+    /// enable bit flipped on one, or the entity's activity in the hierarchy
+    /// flipped under the enabled component. A component is reported once,
+    /// with its state at the end of the window, and only its archetype
+    /// instance is.
+    ///
+    /// An enable bit flipped on an inactive entity changes no activity and is
+    /// not reported; neither is a component that left by its removal or by
+    /// its entity's despawn. [`World::iter_activity_changes`] reports the
+    /// entity when it becomes active again and when it is despawned.
+    pub fn iter_component_activity_changes(
+        &self,
+        read: ChangeRead,
+    ) -> impl Iterator<Item = ComponentActivityChange> + '_ {
+        self.archetypes
+            .active_ids()
+            .iter()
+            .map(|id| self.archetypes.get(*id))
+            .flat_map(move |table| {
+                table.enableable_components().iter().filter_map(move |&component| {
+                    let trackers = table.change_trackers(component)?;
+                    let activity = trackers.activity();
+                    (activity.activated_may_match(read)
+                        || activity.deactivated_may_match(read)
+                        || trackers.added_may_match(read))
+                    .then_some((table, component, trackers))
+                })
+            })
+            .flat_map(move |(table, component, trackers)| {
+                let activity = trackers.activity();
+                (0..table.len().div_ceil(CHANGE_CHUNK_ROWS))
+                    .filter(move |&chunk| {
+                        activity.activated_chunk_may_match(chunk, read)
+                            || activity.deactivated_chunk_may_match(chunk, read)
+                            || trackers.added_chunk_may_match(chunk, read)
+                    })
+                    .flat_map(move |chunk| {
+                        let start = chunk * CHANGE_CHUNK_ROWS;
+                        start..(start + CHANGE_CHUNK_ROWS).min(table.len())
+                    })
+                    .filter_map(move |row| {
+                        let stamps = activity.activation(row);
+                        let active = table.row_active(row) && !activity.inactive(row);
+                        let flipped = read.contains(stamps.activated) || read.contains(stamps.deactivated);
+                        let added = active && read.contains(trackers.get(row).added);
+                        (flipped || added).then(|| ComponentActivityChange {
+                            entity: table.entity_at(row),
+                            component,
+                            active,
+                        })
+                    })
+            })
     }
 
     pub(crate) fn is_disabled_by_parent(&self, entity: Entity) -> bool {

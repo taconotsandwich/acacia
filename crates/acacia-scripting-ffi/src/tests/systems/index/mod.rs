@@ -22,6 +22,7 @@ fn slot(entity: Entity, gc_handle: u64, mask: CallbackMask) -> ScriptSlot {
     slot
 }
 
+mod activity_changes;
 mod metadata;
 mod mutation;
 mod stress;
