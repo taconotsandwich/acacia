@@ -319,7 +319,8 @@ pub(super) fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBu
         &ctx.asset_dir.join("scripts/csharp"),
         ctx.manifest.scripting.entry_assembly.as_deref(),
     ) {
-        Ok(path) => path.canonicalize().unwrap_or(path),
+        // NuGet refuses the verbatim prefix std::fs::canonicalize returns on Windows.
+        Ok(path) => dunce::canonicalize(&path).unwrap_or(path),
         Err(EntryProjectError::NoCsproj(_)) => return Ok(None),
         Err(err) => return Err(err.into()),
     };
