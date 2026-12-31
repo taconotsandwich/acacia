@@ -231,17 +231,16 @@ impl<'a, 'w> UITreeView<'a, 'w> {
     /// Resolved computed style of `entity`.
     #[inline]
     pub fn style(self, entity: Entity) -> &'a ComputedStyle {
-        &self
-            .styles
+        self.styles
             .get(entity)
             .expect("live UI entity carries UIComputedStyle")
-            .computed
+            .computed()
     }
 
     /// Resolved computed style if `entity` is live.
     #[inline]
     pub fn try_style(self, entity: Entity) -> Option<&'a ComputedStyle> {
-        self.styles.get(entity).map(|s| &s.computed)
+        self.styles.get(entity).map(|s| s.computed())
     }
 
     #[inline]
@@ -256,7 +255,7 @@ impl<'a, 'w> UITreeView<'a, 'w> {
 
     #[inline]
     pub fn scroll_offset(self, entity: Entity) -> [f32; 2] {
-        self.layouts.get(entity).map_or([0.0, 0.0], |l| l.scroll_offset)
+        self.layouts.get(entity).map_or([0.0, 0.0], |l| l.scroll_offset())
     }
 
     #[inline]
@@ -300,7 +299,7 @@ impl<'a, 'w> UITreeView<'a, 'w> {
 
     #[inline]
     pub fn compositor_opacity(self, entity: Entity) -> Option<f32> {
-        self.styles.get(entity).and_then(|s| s.compositor_opacity)
+        self.styles.get(entity).and_then(|s| s.compositor_opacity())
     }
 
     /// Parent UI element entity within this document, stopping at [`Self::root`].

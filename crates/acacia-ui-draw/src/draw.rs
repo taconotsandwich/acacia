@@ -66,7 +66,7 @@ pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas:
                 let Some(list) = views.layouts.get(node).and_then(|l| l.draw_list.as_deref()) else {
                     continue;
                 };
-                let Some(style) = views.styles.get(node).map(|s| &s.computed) else {
+                let Some(style) = views.styles.get(node).map(|s| s.computed()) else {
                     continue;
                 };
                 let raster_mode = resolve_glyph_raster_mode(render_mode, style.text_rendering, style.font_smoothing);

@@ -677,13 +677,13 @@ impl MountedUIInstance {
         let guard = world
             .get::<crate::components::UIComputedStyle>(entity)
             .expect("live UI entity carries UIComputedStyle");
-        acacia_ecs::Borrow::map(guard, |s| &s.computed)
+        acacia_ecs::Borrow::map(guard, |s| s.computed())
     }
 
     /// Resolved computed style if `entity` is live.
     pub fn try_style<'w>(&self, world: &'w World, entity: Entity) -> Option<acacia_ecs::Borrow<'w, ComputedStyle>> {
         let guard = world.get::<crate::components::UIComputedStyle>(entity)?;
-        Some(acacia_ecs::Borrow::map(guard, |s| &s.computed))
+        Some(acacia_ecs::Borrow::map(guard, |s| s.computed()))
     }
 
     /// Walk the mounted tree depth-first and return the first matching element.

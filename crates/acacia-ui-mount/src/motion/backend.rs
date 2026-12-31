@@ -64,7 +64,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                         && descriptor(property).is_some_and(|row| row.damage().contains(UIDamage::COMPOSITE))
                         && world
                             .get_component_mut::<UIComputedStyle>(node_idx)
-                            .is_some_and(|mut s| s.compositor_opacity.take().is_some())
+                            .is_some_and(|mut s| take_compositor_opacity(&mut s))
                     {
                         state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                     }
@@ -73,14 +73,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                 match &write.target {
                     UIAnimTarget::MaterialProperty(name) => {
                         if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
-                            match &write.value {
-                                Some(value) => {
-                                    style.computed.material_properties.insert_in_place(name, value.clone());
-                                }
-                                None => {
-                                    style.computed.material_properties.remove(name);
-                                }
-                            }
+                            style.set_material_property(name, write.value.clone());
                             if write.damage {
                                 state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                             }
@@ -95,7 +88,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                             continue;
                         };
                         if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
-                            row.set_keyframe_value(&mut style.computed, value);
+                            style.set_keyframe_value(row, value);
                         }
                         let damage = row.damage();
                         if damage.contains(UIDamage::COMPOSITE)
@@ -103,14 +96,14 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                         {
                             if write.moving {
                                 if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
-                                    style.compositor_opacity = Some(*multiplier as f32);
+                                    style.set_compositor_opacity(Some(*multiplier as f32));
                                 }
                                 if !active_composited.contains(&node_idx) {
                                     active_composited.push(node_idx);
                                 }
                             } else {
                                 if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
-                                    style.compositor_opacity = None;
+                                    style.set_compositor_opacity(None);
                                 }
                                 if write.damage {
                                     state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
@@ -131,7 +124,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                 if !active_composited.contains(&node_idx)
                     && world
                         .get_component_mut::<UIComputedStyle>(node_idx)
-                        .is_some_and(|mut s| s.compositor_opacity.take().is_some())
+                        .is_some_and(|mut s| take_compositor_opacity(&mut s))
                 {
                     state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                 }
@@ -179,4 +172,12 @@ impl UIPropertyBackend for MountUIPropertyBackend {
             while crate::action_events::dispatch::dispatch_next(world).is_some() {}
         }
     }
+}
+
+/// Take the opacity of `style` back from the compositor, and say whether it
+/// carried one.
+fn take_compositor_opacity(style: &mut UIComputedStyle) -> bool {
+    let carried = style.compositor_opacity().is_some();
+    style.set_compositor_opacity(None);
+    carried
 }

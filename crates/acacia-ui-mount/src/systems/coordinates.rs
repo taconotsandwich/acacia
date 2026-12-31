@@ -447,7 +447,7 @@ fn sticky_offset(
         [s_layout.width, s_layout.height]
     };
     let (s_border, _, s_scrollbar) = layout_tree.final_edges(s_taffy);
-    let [sx, sy] = scroller_layout.scroll_offset;
+    let [sx, sy] = scroller_layout.scroll_offset();
     let sp_left = sx + s_border.left;
     let sp_top = sy + s_border.top;
     let sp_right = sx + (vw - s_border.right - s_scrollbar.width).max(s_border.left);

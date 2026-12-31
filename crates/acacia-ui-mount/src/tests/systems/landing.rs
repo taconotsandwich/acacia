@@ -19,7 +19,7 @@ use acacia_ui_paint::UIImageCoverage;
 
 /// A 200 by 100 window: a panel, and a scroller whose two rows are taller
 /// than it is.
-const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
+pub(super) const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 10px; top: 10px; width: 100px; height: 60px; }
 #scroller { position: absolute; left: 130px; top: 0; width: 60px; height: 60px; overflow: auto; }
@@ -36,19 +36,19 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 </style></head><body><div id="backdrop"><img id="picture" src="strip.png"></div></body></html>"#;
 
 /// Two boxes on the same place, the later one over the earlier.
-const STACK: &str = r#"<!DOCTYPE html><html><head><style>
+pub(super) const STACK: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #under, #over { position: absolute; left: 10px; top: 10px; width: 100px; height: 60px; z-index: 1; }
 #over { z-index: 2; }
 </style></head><body><div id="under"></div><div id="over"></div></body></html>"#;
 
-const ON_PANEL: [f32; 2] = [60.0, 50.0];
-const ON_FIRST_ROW: [f32; 2] = [150.0, 20.0];
+pub(super) const ON_PANEL: [f32; 2] = [60.0, 50.0];
+pub(super) const ON_FIRST_ROW: [f32; 2] = [150.0, 20.0];
 const ON_BAR: [f32; 2] = [188.0, 50.0];
 /// On the clear end of the picture.
 const ON_PICTURE: [f32; 2] = [55.0, 40.0];
 
-fn world_of(markup: &str) -> (World, acacia_core::Entity) {
+pub(super) fn world_of(markup: &str) -> (World, acacia_core::Entity) {
     let (mut world, canvas, _) = two_window_input_world(markup, "<!DOCTYPE html><html><body></body></html>");
     rest(&mut world, canvas);
     READS.set(0);
@@ -59,7 +59,7 @@ fn world_of(markup: &str) -> (World, acacia_core::Entity) {
 
 /// Bring `canvas` to where a frame leaves it: laid out, its semantic tree
 /// derived and every element painted.
-fn rest(world: &mut World, canvas: acacia_core::Entity) {
+pub(super) fn rest(world: &mut World, canvas: acacia_core::Entity) {
     settle_documents(world);
     with_canvas_mut(world, canvas, |world, state| {
         state.refresh_semantics(world);
@@ -69,7 +69,7 @@ fn rest(world: &mut World, canvas: acacia_core::Entity) {
     });
 }
 
-fn ask(world: &World, canvas: acacia_core::Entity, at: [f32; 2]) -> Option<UICanvasTarget> {
+pub(super) fn ask(world: &World, canvas: acacia_core::Entity, at: [f32; 2]) -> Option<UICanvasTarget> {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("mounted");
     canvas_target_at(world, state, canvas, at, &UIModalReach::default())
@@ -81,13 +81,13 @@ fn reads() -> usize {
 }
 
 /// How many times a canvas was planned since the last call.
-fn planned() -> usize {
+pub(super) fn planned() -> usize {
     PLANNED.replace(0)
 }
 
 /// How many times a canvas was walked for its scrolling boxes since the last
 /// call.
-fn walked() -> usize {
+pub(super) fn walked() -> usize {
     WALKED.replace(0)
 }
 
@@ -190,7 +190,7 @@ fn an_opacity_the_compositor_carries_keeps_nothing() {
     world
         .get_component_mut::<UIComputedStyle>(panel)
         .expect("styled")
-        .compositor_opacity = Some(0.5);
+        .set_compositor_opacity(Some(0.5));
 
     ask(&world, canvas, ON_PANEL);
     ask(&world, canvas, ON_PANEL);
@@ -266,30 +266,27 @@ fn a_pointer_that_travels_over_a_canvas_at_rest_plans_it_once() {
 }
 
 #[test]
-fn a_mark_of_any_kind_has_the_canvas_planned_again() {
-    for flag in [
-        DirtyFlags::STYLE_DIRTY,
-        DirtyFlags::LAYOUT_DIRTY,
-        DirtyFlags::PAINT_DIRTY,
-        DirtyFlags::SEMANTICS_DIRTY,
-    ] {
-        let (mut world, canvas) = world_of(PAGE);
-        let panel = node_index(&world, canvas, "#panel");
-        ask(&world, canvas, ON_PANEL);
-        assert_eq!(planned(), 1);
+fn a_layout_mark_has_the_canvas_planned_again_when_set_and_when_taken() {
+    let (mut world, canvas) = world_of(PAGE);
+    let panel = node_index(&world, canvas, "#panel");
+    ask(&world, canvas, ON_PANEL);
+    assert_eq!(planned(), 1);
 
-        with_canvas_mut(&mut world, canvas, |world, state| {
-            state.mark_local(world, panel, flag);
-        });
-        ask(&world, canvas, [61.0, 50.0]);
-        ask(&world, canvas, [62.0, 50.0]);
-        assert_eq!(planned(), 2, "what {flag:?} stands for may show at any ask");
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        state.mark_local(world, panel, DirtyFlags::LAYOUT_DIRTY);
+    });
+    ask(&world, canvas, [61.0, 50.0]);
+    ask(&world, canvas, [62.0, 50.0]);
+    assert_eq!(
+        planned(),
+        1,
+        "the boxes stand until the pass, so one plan serves the wait"
+    );
 
-        rest(&mut world, canvas);
-        ask(&world, canvas, [63.0, 50.0]);
-        ask(&world, canvas, [64.0, 50.0]);
-        assert_eq!(planned(), 1, "the frame that took {flag:?} left another canvas");
-    }
+    rest(&mut world, canvas);
+    ask(&world, canvas, [63.0, 50.0]);
+    ask(&world, canvas, [64.0, 50.0]);
+    assert_eq!(planned(), 1, "the pass that took the mark may have moved any box");
 }
 
 #[test]
@@ -302,7 +299,7 @@ fn an_opacity_the_compositor_carries_keeps_no_plan() {
     world
         .get_component_mut::<UIComputedStyle>(panel)
         .expect("styled")
-        .compositor_opacity = Some(0.5);
+        .set_compositor_opacity(Some(0.5));
 
     ask(&world, canvas, [61.0, 50.0]);
     ask(&world, canvas, [62.0, 50.0]);
@@ -405,30 +402,23 @@ fn a_pointer_that_travels_along_a_bar_looks_for_the_scrolling_boxes_once() {
 }
 
 #[test]
-fn a_mark_of_any_kind_has_the_scrolling_boxes_looked_for_again() {
-    for flag in [
-        DirtyFlags::STYLE_DIRTY,
-        DirtyFlags::LAYOUT_DIRTY,
-        DirtyFlags::PAINT_DIRTY,
-        DirtyFlags::SEMANTICS_DIRTY,
-    ] {
-        let (mut world, canvas) = world_of(PAGE);
-        let panel = node_index(&world, canvas, "#panel");
-        ask(&world, canvas, ON_BAR);
-        assert_eq!(walked(), 1);
+fn a_layout_mark_has_the_scrolling_boxes_looked_for_again_when_set_and_when_taken() {
+    let (mut world, canvas) = world_of(PAGE);
+    let panel = node_index(&world, canvas, "#panel");
+    ask(&world, canvas, ON_BAR);
+    assert_eq!(walked(), 1);
 
-        with_canvas_mut(&mut world, canvas, |world, state| {
-            state.mark_local(world, panel, flag);
-        });
-        ask(&world, canvas, [188.0, 51.0]);
-        ask(&world, canvas, [188.0, 52.0]);
-        assert_eq!(walked(), 2, "what {flag:?} stands for may show at any ask");
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        state.mark_local(world, panel, DirtyFlags::LAYOUT_DIRTY);
+    });
+    ask(&world, canvas, [188.0, 51.0]);
+    ask(&world, canvas, [188.0, 52.0]);
+    assert_eq!(walked(), 1, "the boxes stand until the pass");
 
-        rest(&mut world, canvas);
-        ask(&world, canvas, [188.0, 53.0]);
-        ask(&world, canvas, [188.0, 54.0]);
-        assert_eq!(walked(), 1, "the frame that took {flag:?} left another canvas");
-    }
+    rest(&mut world, canvas);
+    ask(&world, canvas, [188.0, 53.0]);
+    ask(&world, canvas, [188.0, 54.0]);
+    assert_eq!(walked(), 1, "the pass that took the mark may have moved any box");
 }
 
 #[test]

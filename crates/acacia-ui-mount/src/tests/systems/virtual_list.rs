@@ -44,7 +44,7 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
         world
             .get::<crate::components::UILayoutState>(list_entity)
             .unwrap()
-            .scroll_offset[1],
+            .scroll_offset()[1],
         1987.0
     );
     assert_eq!(
@@ -146,7 +146,7 @@ fn padded_virtual_list_keeps_its_end_once_the_last_rows_are_laid_out() {
         world
             .get::<crate::components::UILayoutState>(list_entity)
             .unwrap()
-            .scroll_offset[1],
+            .scroll_offset()[1],
         19_898.0
     );
 }
@@ -187,7 +187,7 @@ fn a_virtual_list_of_fractional_rows_rests_exactly_at_its_end() {
         world
             .get::<crate::components::UILayoutState>(list_entity)
             .unwrap()
-            .scroll_offset[1],
+            .scroll_offset()[1],
         limit
     );
 }

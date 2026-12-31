@@ -7,7 +7,7 @@
 //! engine node model while keeping all UI metadata, style, layout, control,
 //! part and text state in typed ECS components.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use acacia_core::{Color, Entity};
@@ -16,12 +16,17 @@ use acacia_text::{ShapedText, TextFieldState};
 use acacia_ui_api::{UICollectionId, UIStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIImageSource;
-use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoElement, PseudoState};
+use acacia_ui_style::{
+    ComputedStyle, CssProperty, CustomProperties, Declaration, Overflow, OverflowAxes, PseudoElement, PseudoState,
+    UIPropertyDescriptor,
+};
+use acacia_value::Value;
 use uuid::Uuid;
 
 use crate::canvas_state::TextMeasureKey;
 use crate::mounted::{MountedSelection, UICollectionRecord, UISelectionKey};
 use crate::presentation::UIBindingValue;
+use crate::systems::geometry::reads;
 
 /// Why a handle cannot be resolved against a mounted instance or cannot accept
 /// a mutation.
@@ -312,10 +317,15 @@ impl UIText {
 
 /// Resolved CSS style and fragment styles stored on every UI element and text
 /// entity.
-#[derive(Component, Clone, Debug)]
+///
+/// The computed style is written only through the methods here: each says
+/// to the canvas when it changes a longhand the stacking plan reads. The
+/// canvas also counts the entities whose opacity the compositor carries.
+#[derive(Component, Debug)]
 #[component(clone = skip)]
 pub struct UIComputedStyle {
-    pub computed: ComputedStyle,
+    computed: ComputedStyle,
+    marks: Arc<UIMarkCounts>,
     /// Effective `overflow` axes resolved before CSS Overflow 3 §3.3 viewport
     /// propagation.
     pub cascaded_overflow: OverflowAxes,
@@ -328,13 +338,15 @@ pub struct UIComputedStyle {
     /// Resolved `::placeholder` colour, if authored.
     pub placeholder_color: Option<Color>,
     /// Compositor-promoted opacity override driven by active motion.
-    pub compositor_opacity: Option<f32>,
+    compositor_opacity: Option<f32>,
 }
 
 impl UIComputedStyle {
-    pub fn new() -> Self {
+    /// The style of an entity new to the canvas `marks` counts for.
+    pub fn new(marks: Arc<UIMarkCounts>) -> Self {
         Self {
             computed: ComputedStyle::default(),
+            marks,
             cascaded_overflow: OverflowAxes {
                 x: Overflow::Visible,
                 y: Overflow::Visible,
@@ -346,11 +358,105 @@ impl UIComputedStyle {
             compositor_opacity: None,
         }
     }
+
+    /// The opacity the compositor carries for this entity while motion drives
+    /// it, written there without a mark on the entity.
+    pub fn compositor_opacity(&self) -> Option<f32> {
+        self.compositor_opacity
+    }
+
+    /// Hand the opacity of this entity to the compositor, or take it back
+    /// with `None`.
+    pub fn set_compositor_opacity(&mut self, opacity: Option<f32>) {
+        self.marks
+            .composited_moved(self.compositor_opacity.is_some(), opacity.is_some());
+        self.compositor_opacity = opacity;
+    }
+
+    /// The computed style of this entity.
+    pub fn computed(&self) -> &ComputedStyle {
+        &self.computed
+    }
+
+    /// Replace the computed style.
+    pub fn set_computed(&mut self, style: ComputedStyle) {
+        if reads::differ(&self.computed, &style) {
+            self.marks.restacked();
+        }
+        self.computed = style;
+    }
+
+    /// Apply one declaration of the longhand `row` describes.
+    pub fn apply_longhand(&mut self, row: &UIPropertyDescriptor, declaration: &CssProperty) {
+        if reads::reads(row) {
+            self.marks.restacked();
+        }
+        row.apply(&mut self.computed, declaration);
+    }
+
+    /// Write a sampled keyframe value of the longhand `row` describes.
+    pub fn set_keyframe_value(&mut self, row: &UIPropertyDescriptor, value: &Value) {
+        if reads::reads(row) {
+            self.marks.restacked();
+        }
+        row.set_keyframe_value(&mut self.computed, value);
+    }
+
+    /// Replace the used `overflow` of both axes.
+    pub fn set_overflow(&mut self, overflow: OverflowAxes) {
+        if self.computed.overflow() != overflow {
+            self.marks.restacked();
+        }
+        self.computed.overflow_x = overflow.x;
+        self.computed.overflow_y = overflow.y;
+    }
+
+    /// Replace the custom properties this entity resolves `var()` against.
+    pub fn set_custom_properties(&mut self, properties: Arc<CustomProperties>) {
+        self.computed.custom_properties = properties;
+    }
+
+    /// Replace the root font size and line height `rem` and `rlh` resolve
+    /// against.
+    pub fn set_root_font(&mut self, size: f32, line_height: f32) {
+        self.computed.root_font_size = size;
+        self.computed.root_line_height = line_height;
+    }
+
+    /// Set the material property `name`, or take it off with `None`.
+    pub fn set_material_property(&mut self, name: &str, value: Option<Value>) {
+        match value {
+            Some(value) => {
+                self.computed.material_properties.insert_in_place(name, value);
+            }
+            None => {
+                self.computed.material_properties.remove(name);
+            }
+        }
+    }
 }
 
-impl Default for UIComputedStyle {
-    fn default() -> Self {
-        Self::new()
+impl Clone for UIComputedStyle {
+    /// A copy carries the compositor opacity of the original, and is counted
+    /// for it.
+    fn clone(&self) -> Self {
+        self.marks.composited_moved(false, self.compositor_opacity.is_some());
+        Self {
+            computed: self.computed.clone(),
+            marks: Arc::clone(&self.marks),
+            cascaded_overflow: self.cascaded_overflow,
+            structural_matches: self.structural_matches.clone(),
+            styled: self.styled,
+            selection_style: self.selection_style,
+            placeholder_color: self.placeholder_color,
+            compositor_opacity: self.compositor_opacity,
+        }
+    }
+}
+
+impl Drop for UIComputedStyle {
+    fn drop(&mut self) {
+        self.marks.composited_moved(self.compositor_opacity.is_some(), false);
     }
 }
 
@@ -458,13 +564,24 @@ impl UIPartStyles {
 /// Every [`UILayoutState`] of a canvas holds the counts of that canvas and
 /// moves them with each change of its own marks, so the canvas knows that no
 /// entity of it carries a mark without visiting one.
+///
+/// The canvas also counts here how often something its boxes stack by
+/// changed: a longhand the stacking plan reads, a scroll offset, an entity
+/// that came, went or was copied, a derived box, an attribute, and a layout
+/// mark set or taken, since the layout pass between the two moves boxes. And
+/// it counts the entities whose opacity the compositor carries, which moves
+/// without a mark.
 #[derive(Debug, Default)]
-pub struct UIMarkCounts([AtomicU32; 4]);
+pub struct UIMarkCounts {
+    marked: [AtomicU32; 4],
+    restacks: AtomicU64,
+    composited: AtomicU32,
+}
 
 impl UIMarkCounts {
     /// Whether any entity carries one of `flags`.
     pub fn any(&self, flags: DirtyFlags) -> bool {
-        Self::each(flags).any(|kind| self.0[kind].load(Ordering::Relaxed) != 0)
+        Self::each(flags).any(|kind| self.marked[kind].load(Ordering::Relaxed) != 0)
     }
 
     /// The index of each single mark in `flags`.
@@ -474,11 +591,37 @@ impl UIMarkCounts {
 
     fn moved(&self, from: DirtyFlags, to: DirtyFlags) {
         for kind in Self::each(to - from) {
-            self.0[kind].fetch_add(1, Ordering::Relaxed);
+            self.marked[kind].fetch_add(1, Ordering::Relaxed);
         }
         for kind in Self::each(from - to) {
-            self.0[kind].fetch_sub(1, Ordering::Relaxed);
+            self.marked[kind].fetch_sub(1, Ordering::Relaxed);
         }
+        if (from ^ to).contains(DirtyFlags::LAYOUT_DIRTY) {
+            self.restacked();
+        }
+    }
+
+    /// How often something the boxes of the canvas stack by has changed.
+    pub(crate) fn restacks(&self) -> u64 {
+        self.restacks.load(Ordering::Relaxed)
+    }
+
+    /// Whether the compositor carries the opacity of any entity.
+    pub(crate) fn composited(&self) -> bool {
+        self.composited.load(Ordering::Relaxed) != 0
+    }
+
+    fn composited_moved(&self, from: bool, to: bool) {
+        if to && !from {
+            self.composited.fetch_add(1, Ordering::Relaxed);
+        } else if from && !to {
+            self.composited.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Count a change to something the boxes of the canvas stack by.
+    pub(crate) fn restacked(&self) {
+        self.restacks.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -490,7 +633,7 @@ pub struct UILayoutState {
     dirty: DirtyFlags,
     marks: Arc<UIMarkCounts>,
     pub taffy_node: Option<taffy::NodeId>,
-    pub scroll_offset: [f32; 2],
+    scroll_offset: [f32; 2],
     pub scroll_extent: OnceLock<[f32; 2]>,
     pub scrollbar_hover: Option<crate::systems::scroll::bar::BarHover>,
     pub virtual_extent: Option<f32>,
@@ -550,6 +693,19 @@ impl UILayoutState {
         self.dirty = marked;
     }
 
+    /// How far the content of this entity is scrolled.
+    pub fn scroll_offset(&self) -> [f32; 2] {
+        self.scroll_offset
+    }
+
+    /// Scroll the content of this entity to `offset`.
+    pub fn set_scroll_offset(&mut self, offset: [f32; 2]) {
+        if self.scroll_offset != offset {
+            self.marks.restacked();
+        }
+        self.scroll_offset = offset;
+    }
+
     /// Take `flags` off, for the pass that has seen the entity.
     pub fn clear(&mut self, flags: DirtyFlags) {
         let left = self.dirty - flags;
@@ -562,6 +718,7 @@ impl Clone for UILayoutState {
     /// A copy carries the marks of the original, and is counted for them.
     fn clone(&self) -> Self {
         self.marks.moved(DirtyFlags::empty(), self.dirty);
+        self.marks.restacked();
         Self {
             dirty: self.dirty,
             marks: Arc::clone(&self.marks),
@@ -585,6 +742,7 @@ impl Clone for UILayoutState {
 impl Drop for UILayoutState {
     fn drop(&mut self) {
         self.marks.moved(self.dirty, DirtyFlags::empty());
+        self.marks.restacked();
     }
 }
 
@@ -729,7 +887,7 @@ pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity
             world.insert_bundle(
                 entity,
                 (
-                    UIComputedStyle::new(),
+                    UIComputedStyle::new(Arc::clone(marks)),
                     UIPartStyles::default(),
                     UILayoutState::new(Arc::clone(marks)),
                     UIControlState::default(),
@@ -740,7 +898,7 @@ pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity
             world.insert_bundle(
                 entity,
                 (
-                    UIComputedStyle::new(),
+                    UIComputedStyle::new(Arc::clone(marks)),
                     UILayoutState::new(Arc::clone(marks)),
                     UITextState::default(),
                 ),
@@ -759,7 +917,7 @@ pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement, marks: &Ar
             acacia_node::NodeMarker,
             acacia_node::NodeDimension::General,
             element,
-            UIComputedStyle::new(),
+            UIComputedStyle::new(Arc::clone(marks)),
             UIPartStyles::default(),
             UILayoutState::new(Arc::clone(marks)),
             UIControlState::default(),
@@ -777,7 +935,7 @@ pub(crate) fn spawn_ui_text(world: &mut World, text: UIText, marks: &Arc<UIMarkC
         entity,
         (
             text,
-            UIComputedStyle::new(),
+            UIComputedStyle::new(Arc::clone(marks)),
             UILayoutState::new(Arc::clone(marks)),
             UITextState::default(),
         ),

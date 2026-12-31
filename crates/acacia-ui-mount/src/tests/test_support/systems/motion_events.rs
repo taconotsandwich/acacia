@@ -321,7 +321,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     assert_eq!(
         world
             .get::<crate::components::UIComputedStyle>(idx)
-            .and_then(|s| s.compositor_opacity),
+            .and_then(|s| s.compositor_opacity()),
         Some(0.25)
     );
 }

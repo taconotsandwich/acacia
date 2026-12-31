@@ -48,7 +48,7 @@ pub fn release(world: &mut World, canvas: Entity, state: &mut MountedUIInstance,
         held.panned = false;
         if lifted
             && let Some(area) = area
-            && let Some(from) = world.get::<UILayoutState>(node).map(|layout| layout.scroll_offset)
+            && let Some(from) = world.get::<UILayoutState>(node).map(|layout| layout.scroll_offset())
         {
             fling(world, state, node, &area, &mut held, from, now);
         }

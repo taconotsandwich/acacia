@@ -94,11 +94,9 @@ fn text_reshapes_when_container_resizes() {
     crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
         let root = state.root();
         let (taffy_id, taffy_style) = {
-            world
-                .get_component_mut::<crate::components::UIComputedStyle>(root)
-                .unwrap()
-                .computed
-                .width = LengthPercentageAuto::Px(60.0);
+            crate::test_support::systems::pin_computed(world, root, |style| {
+                style.width = LengthPercentageAuto::Px(60.0);
+            });
             let taffy_id = world
                 .get::<crate::components::UILayoutState>(root)
                 .unwrap()

@@ -32,22 +32,24 @@ pub fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_co
         .expect("root has text child")
         .0[0];
     {
-        let style = &mut world
+        let mut entry = world
             .get_component_mut::<crate::components::UIComputedStyle>(root)
-            .unwrap()
-            .computed;
+            .unwrap();
+        let mut style = entry.computed().clone();
         style.display = Display::Flex;
         style.flex_direction = acacia_ui_style::FlexDirection::Column;
         style.width = LengthPercentageAuto::Px(width);
         style.height = LengthPercentageAuto::Auto;
+        entry.set_computed(style);
     }
     {
-        let style = &mut world
+        let mut entry = world
             .get_component_mut::<crate::components::UIComputedStyle>(text_entity)
-            .unwrap()
-            .computed;
+            .unwrap();
+        let mut style = entry.computed().clone();
         style.width = LengthPercentageAuto::Auto;
         style.height = LengthPercentageAuto::Auto;
+        entry.set_computed(style);
     }
 
     let nodes = [root, text_entity];

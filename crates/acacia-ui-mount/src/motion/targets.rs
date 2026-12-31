@@ -24,7 +24,7 @@ pub(super) fn apply_property_damage(
         state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
         let taffy_style = world
             .get::<UIComputedStyle>(node_idx)
-            .map(|s| computed_to_taffy(&s.computed));
+            .map(|s| computed_to_taffy(s.computed()));
         let taffy_node = world.get::<UILayoutState>(node_idx).and_then(|l| l.taffy_node);
         state.inline_layout.invalidate_inputs(node_idx);
         if let (Some(taffy_id), Some(taffy_style)) = (taffy_node, taffy_style) {
@@ -91,9 +91,9 @@ pub(super) fn restore_cascaded_longhand(
         let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) else {
             return;
         };
-        let changed = row.changed(&style.computed, &resolved);
+        let changed = row.changed(style.computed(), &resolved);
         if let Some(decl) = row.computed_declaration(&resolved) {
-            row.apply(&mut style.computed, &decl);
+            style.apply_longhand(row, &decl);
         }
         changed
     };

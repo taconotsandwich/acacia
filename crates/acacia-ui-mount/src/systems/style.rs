@@ -474,7 +474,7 @@ fn resolve_dirty_styles(
             let mut entry = world
                 .get_component_mut::<UIComputedStyle>(idx)
                 .expect("live style target");
-            let old_style = entry.computed.clone();
+            let old_style = entry.computed().clone();
             let was_styled = entry.styled;
             entry.styled = true;
             (old_style, was_styled)
@@ -520,7 +520,7 @@ fn resolve_dirty_styles(
                 x: computed.overflow_x,
                 y: computed.overflow_y,
             };
-            entry.computed = computed;
+            entry.set_computed(computed);
         }
         let RestyleEffects {
             structural,

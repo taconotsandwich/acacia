@@ -173,8 +173,8 @@ impl MountedUIInstance {
                     .unwrap_or([0.0, 0.0]);
                 let gap = world
                     .get::<UIComputedStyle>(element)
-                    .map_or(0.0, |s| s.computed.row_gap.resolve(viewport[1]).max(0.0));
-                let scroll_y = layout_state.as_ref().map_or(0.0, |l| l.scroll_offset[1]);
+                    .map_or(0.0, |s| s.computed().row_gap.resolve(viewport[1]).max(0.0));
+                let scroll_y = layout_state.as_ref().map_or(0.0, |l| l.scroll_offset()[1]);
                 let block_end = taffy_node.map_or(0.0, |id| self.layout_tree.trailing_inset(id).1);
                 (viewport, gap, scroll_y, block_end)
             };
@@ -196,9 +196,10 @@ impl MountedUIInstance {
             let extent = Some(projection.rows.total());
             let mut extent_changed = false;
             if let Some(mut layout_state) = world.get_component_mut::<UILayoutState>(element) {
-                if layout_state.scroll_offset[1] != offset {
+                if layout_state.scroll_offset()[1] != offset {
                     self.placements.invalidate(element);
-                    layout_state.scroll_offset[1] = offset;
+                    let x = layout_state.scroll_offset()[0];
+                    layout_state.set_scroll_offset([x, offset]);
                 }
                 if layout_state.virtual_extent != extent {
                     layout_state.virtual_extent = extent;
@@ -579,6 +580,7 @@ impl MountedUIInstance {
         if existing == desired {
             return false;
         }
+        self.marks.restacked();
         for &child in &desired {
             if ui_parent(world, self.root, child) != Some(element) {
                 self.structural_readers.parent_changed(child);

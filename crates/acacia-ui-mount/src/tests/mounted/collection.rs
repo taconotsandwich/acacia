@@ -132,7 +132,7 @@ fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
     world
         .get_component_mut::<crate::components::UILayoutState>(node)
         .unwrap()
-        .scroll_offset = [0.0, 7.0];
+        .set_scroll_offset([0.0, 7.0]);
     let list = state.element_handle(&world, "list").unwrap();
     crate::set_presentation_selected_keys(&mut world, &mut state, list, &[key(1)]).unwrap();
     let selected_row = state.resolve(&world, item(&world, &state, 1, "row")).unwrap();
@@ -160,7 +160,7 @@ fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
         world
             .get::<crate::components::UILayoutState>(node)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [0.0, 7.0]
     );
     assert_eq!(
@@ -202,7 +202,7 @@ fn collection_recycling_invalidates_handles_and_resets_all_row_presentation() {
     world
         .get_component_mut::<crate::components::UILayoutState>(old_node)
         .unwrap()
-        .scroll_offset = [2.0, 8.0];
+        .set_scroll_offset([2.0, 8.0]);
     world
         .get_component_mut::<crate::components::UIControlState>(old_node)
         .unwrap()
@@ -228,7 +228,7 @@ fn collection_recycling_invalidates_handles_and_resets_all_row_presentation() {
         world
             .get::<crate::components::UILayoutState>(new_node)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [0.0, 0.0]
     );
     assert!(state.text_field(&world, new_node).is_none());

@@ -76,7 +76,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let offset = world
         .get::<acacia_ui_mount::components::UILayoutState>(scroller)
         .unwrap()
-        .scroll_offset;
+        .scroll_offset();
     assert_eq!(offset[0], 0.0, "`touch-action: pan-y` scrolls nothing horizontally");
     assert!(
         offset[1] > 0.0,

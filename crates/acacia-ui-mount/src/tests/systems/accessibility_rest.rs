@@ -261,7 +261,7 @@ fn an_opacity_the_compositor_carries_states_nothing() {
     world
         .get_component_mut::<crate::components::UIComputedStyle>(go)
         .expect("styled")
-        .compositor_opacity = Some(0.5);
+        .set_compositor_opacity(Some(0.5));
     assert_eq!(frame(&mut world), [None, None]);
     assert_eq!(stated_times(), 0, "no statement reads an opacity");
 }

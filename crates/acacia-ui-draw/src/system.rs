@@ -105,7 +105,7 @@ pub fn ui_paint_system(world: &mut World) {
     let drawn_from = DrawnFrom::read(world, &store, selection_highlight);
     if painted.is_held_by(draw_list.as_deref())
         && painted.drawn_from.as_ref() == Some(&drawn_from)
-        && painted.settled(world)
+        && painted.settled(world, &store)
     {
         let windows = store.iter().filter(|(_, state)| state.mount.is_none());
         for ((&entity, state), canvas) in windows.zip(&mut painted.canvases) {
@@ -384,8 +384,18 @@ impl Painted {
         list.is_none_or(|list| list.batches.len() == self.batches)
     }
 
-    /// Whether every canvas is [settled](PaintedCanvas::settled).
-    fn settled(&self, world: &World) -> bool {
+    /// Whether every canvas is [settled](PaintedCanvas::settled). No element
+    /// is visited when no canvas counts a mark the paint waits on and no
+    /// opacity is or was carried.
+    fn settled(&self, world: &World, store: &UIDocumentStore) -> bool {
+        let waited = DirtyFlags::PAINT_DIRTY | DirtyFlags::SEMANTICS_DIRTY;
+        if self.canvases.iter().all(|canvas| canvas.carried.is_empty())
+            && store
+                .iter()
+                .all(|(_, state)| !state.any_dirty(world, waited) && !state.any_composited())
+        {
+            return true;
+        }
         let layouts = world.component_view::<UILayoutState>();
         let styles = world.component_view::<UIComputedStyle>();
         self.canvases
@@ -423,7 +433,7 @@ impl PaintedCanvas {
 /// The opacity the compositor carries for `node`, when it carries one. A
 /// moving opacity is written there without a mark on the element.
 fn carried_opacity(styles: &ComponentView<'_, UIComputedStyle>, node: Entity) -> Option<(Entity, u32)> {
-    let opacity = styles.get(node)?.compositor_opacity?;
+    let opacity = styles.get(node)?.compositor_opacity()?;
     Some((node, opacity.to_bits()))
 }
 

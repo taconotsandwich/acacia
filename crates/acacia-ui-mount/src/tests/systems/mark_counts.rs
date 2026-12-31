@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::components::{UILayoutState, UIMarkCounts};
+use crate::components::{UIComputedStyle, UILayoutState, UIMarkCounts};
 use crate::ecs_dom::collect_pre_order;
 use crate::systems::scroll::bar::{BarHover, Part, hover};
 use crate::systems::ui_semantics_system;
@@ -187,4 +187,52 @@ fn rows_put_in_and_taken_out_leave_no_mark_counted_after_their_frame() {
         DirtyFlags::empty(),
         "a row taken out carries nothing into the count"
     );
+}
+
+#[test]
+fn an_opacity_the_compositor_carries_is_counted_until_taken_back_or_its_entity_goes() {
+    let counts = Arc::new(UIMarkCounts::default());
+    let mut first = UIComputedStyle::new(Arc::clone(&counts));
+    assert!(!counts.composited());
+
+    first.set_compositor_opacity(Some(0.5));
+    first.set_compositor_opacity(Some(0.25));
+    assert_eq!(first.compositor_opacity(), Some(0.25));
+    assert!(counts.composited());
+    first.set_compositor_opacity(None);
+    first.set_compositor_opacity(None);
+    assert!(!counts.composited(), "an opacity that moved is carried once");
+
+    first.set_compositor_opacity(Some(0.5));
+    let second = first.clone();
+    first.set_compositor_opacity(None);
+    assert!(counts.composited(), "the copy carries what the original did");
+    drop(second);
+    assert!(!counts.composited(), "an entity that is gone carries nothing");
+
+    first.set_compositor_opacity(Some(0.5));
+    drop(first);
+    assert!(!counts.composited());
+}
+
+#[test]
+fn a_canvas_says_whether_the_compositor_carries_an_opacity_on_it() {
+    let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
+    settle_documents(&mut world);
+    let root = with_canvas_mut(&mut world, canvas, |_, state| {
+        assert!(!state.any_composited());
+        state.root()
+    });
+
+    world
+        .get_component_mut::<UIComputedStyle>(root)
+        .expect("styled")
+        .set_compositor_opacity(Some(0.5));
+    with_canvas_mut(&mut world, canvas, |_, state| assert!(state.any_composited()));
+
+    world
+        .get_component_mut::<UIComputedStyle>(root)
+        .expect("styled")
+        .set_compositor_opacity(None);
+    with_canvas_mut(&mut world, canvas, |_, state| assert!(!state.any_composited()));
 }
