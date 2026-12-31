@@ -29,3 +29,25 @@ fn pairs_of_ids_spread_over_the_buckets_by_either_half() {
     assert!(buckets_used((1..=1024u64).map(|second| (entity, second))) >= 512);
     assert!(buckets_used((0..1024).map(|index| (Entity::new(index, 1), u64::MAX))) >= 512);
 }
+
+#[test]
+fn entities_paired_with_one_name_spread_over_the_buckets() {
+    let name = "acacia.animation2d.animator2d";
+    assert!(buckets_used((0..1024).map(|index| (Entity::new(index, 1), name))) >= 512);
+}
+
+#[test]
+fn every_byte_of_a_name_and_its_length_change_the_hash() {
+    let hasher = BuildHasherDefault::<IdHasher>::default();
+    let name = *b"component.overlay";
+    for length in 0..name.len() {
+        assert_ne!(hasher.hash_one(&name[..length]), hasher.hash_one(&name[..=length]));
+        let mut changed = name;
+        changed[length] ^= 1;
+        assert_ne!(
+            hasher.hash_one(&name[..]),
+            hasher.hash_one(&changed[..]),
+            "byte {length}"
+        );
+    }
+}
