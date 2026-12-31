@@ -14,6 +14,7 @@ use acacia_animation_core::ParameterLayout;
 mod deformation_bounds;
 mod idle_changes;
 mod placement;
+mod scripted_weights;
 
 fn make_app() -> App {
     let mut app = App::new();

@@ -1,9 +1,8 @@
 use acacia_core::AssetState;
-use acacia_ecs::World;
 
 use super::{
     check_known_shape, check_node, check_shape_index, check_weight, clear_scripted_weights, find_shape, load_state,
-    scripted_weight, shape_count, shape_name, unready_error, write_scripted_weight,
+    scripted_weight, shape_count, shape_name, unready_error,
 };
 use crate::blend_shapes::BlendShapeError;
 use crate::engine::morph_target_data_new;
@@ -113,46 +112,19 @@ fn shapes_are_counted_named_and_found_in_target_order() {
 }
 
 #[test]
-fn the_scripted_layer_is_added_by_its_first_weight_and_keeps_a_zero() {
-    let mut world = World::new();
-    world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-    let node = world.spawn();
-    assert_eq!(
-        scripted_weight(world.get_component::<ScriptedMorphWeights>(node).as_deref(), "smile"),
-        0.0
-    );
+fn a_scripted_weight_reads_zero_until_set_and_after_a_clear() {
+    let mut weights = ScriptedMorphWeights::default();
+    assert_eq!(scripted_weight(None, "smile"), 0.0);
+    assert_eq!(scripted_weight(Some(&weights), "smile"), 0.0);
 
-    write_scripted_weight(&mut world, node, "smile", 0.5);
-    write_scripted_weight(&mut world, node, "blink", 1.0);
-    write_scripted_weight(&mut world, node, "smile", 0.0);
+    weights.set_weight("smile", 0.5);
+    weights.set_weight("blink", 1.0);
+    assert_eq!(scripted_weight(Some(&weights), "smile"), 0.5);
+    assert_eq!(scripted_weight(Some(&weights), "blink"), 1.0);
+    assert_eq!(scripted_weight(Some(&weights), "frown"), 0.0);
 
-    {
-        let weights = world.get_component::<ScriptedMorphWeights>(node);
-        assert_eq!(
-            weights.as_deref().map(|weights| weights.weights.clone()),
-            Some(vec![("smile".to_owned(), 0.0), ("blink".to_owned(), 1.0)])
-        );
-        assert_eq!(scripted_weight(weights.as_deref(), "blink"), 1.0);
-        assert_eq!(scripted_weight(weights.as_deref(), "frown"), 0.0);
-    }
-
-    let mut weights = world
-        .get_component_mut::<ScriptedMorphWeights>(node)
-        .expect("the first weight added the layer");
     clear_scripted_weights(&mut weights);
     assert!(weights.is_empty());
-}
-
-#[test]
-fn a_dead_node_takes_no_weight() {
-    let mut world = World::new();
-    world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-    let node = world.spawn();
-    world.despawn(node);
-
-    write_scripted_weight(&mut world, node, "smile", 0.5);
-
-    assert!(world.get_component::<ScriptedMorphWeights>(node).is_none());
 }
 
 #[test]

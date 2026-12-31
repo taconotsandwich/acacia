@@ -2,8 +2,7 @@
 //! needs before one is answered, how a morph target asset without a payload
 //! is told apart, and the scripted weight layer both write.
 
-use acacia_core::{AssetState, Entity};
-use acacia_ecs::World;
+use acacia_core::AssetState;
 
 use crate::blend_shapes::BlendShapeError;
 use crate::morph::{MorphTargetData, ScriptedMorphWeights};
@@ -95,26 +94,6 @@ pub fn check_shape_index(targets: &MorphTargetData, index: u32) -> Result<&str, 
 /// has set, and for every name of a node without the layer.
 pub fn scripted_weight(weights: Option<&ScriptedMorphWeights>, name: &str) -> f32 {
     weights.and_then(|weights| weights.get_weight(name)).unwrap_or(0.0)
-}
-
-/// Store `weight` for `name` in the scripted layer of `entity`, adding the
-/// layer when this is the first weight a script sets on the node. A dead
-/// node takes nothing.
-///
-/// The scripted layer is not `MorphWeights`: animation clears and refills
-/// that component every frame for any node it drives, so a weight written
-/// there would never reach the renderer.
-pub fn write_scripted_weight(world: &mut World, entity: Entity, name: &str, weight: f32) {
-    if !world.is_alive(entity) {
-        return;
-    }
-    if let Some(mut weights) = world.get_component_mut::<ScriptedMorphWeights>(entity) {
-        weights.set_weight(name, weight);
-        return;
-    }
-    let mut weights = ScriptedMorphWeights::default();
-    weights.set_weight(name, weight);
-    world.add_component(entity, weights);
 }
 
 /// Drop every weight scripts have set, so animation alone drives the node.

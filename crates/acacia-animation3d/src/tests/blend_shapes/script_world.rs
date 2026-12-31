@@ -1,3 +1,4 @@
+use acacia_app::{App, MinimalPlugins};
 use acacia_core::{Asset, AssetId, AssetState, Entity};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render3d::SkinnedMeshRenderer;
@@ -6,6 +7,7 @@ use acacia_script_host::test_harness::ScriptHarness;
 use crate::blend_shapes::{BlendShapeError, BlendShapes};
 use crate::engine::morph_target_data_new;
 use crate::morph::{MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, ScriptedMorphWeights};
+use crate::runtime_plugin::AnimationRuntimePlugin;
 
 fn two_shapes() -> MorphTargetData {
     let targets = ["smile", "blink"]
@@ -27,13 +29,14 @@ fn server() -> AssetServer {
 }
 
 /// A harness over `server` with a skinned node whose reference holds `morphs`.
-/// A node apart holds an empty scripted layer, which registers the component
-/// as `AnimationRuntimePlugin` does in a running world.
+/// The world is the one `AnimationRuntimePlugin` builds, so the node has the
+/// components the plugin requires beside the reference.
 fn skinned_scene(server: AssetServer, morphs: Handle<MorphTargetData>) -> (ScriptHarness, Entity) {
-    let mut harness = ScriptHarness::new();
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationRuntimePlugin);
+    let mut harness = ScriptHarness::from_app(app);
     harness.insert_resource(server);
-    let apart = harness.spawn();
-    harness.add_component(apart, ScriptedMorphWeights::default());
     let node = harness.spawn();
     harness.add_component(node, SkinnedMeshRenderer::default());
     harness.add_component(node, MorphTargetRef { morphs });
@@ -102,10 +105,10 @@ fn every_call_refuses_a_node_that_is_dead_unskinned_or_without_targets() {
     let untargeted = harness.spawn();
     harness.add_component(untargeted, SkinnedMeshRenderer::default());
 
-    for (node, error) in [
-        (dead, BlendShapeError::DeadNode),
-        (unskinned, BlendShapeError::MissingRenderer),
-        (untargeted, BlendShapeError::MissingTargets),
+    for (node, error, stored) in [
+        (dead, BlendShapeError::DeadNode, None),
+        (unskinned, BlendShapeError::MissingRenderer, Some(Vec::new())),
+        (untargeted, BlendShapeError::MissingTargets, None),
     ] {
         let refused = harness.ctx(skinned, |ctx| {
             (
@@ -137,8 +140,31 @@ fn every_call_refuses_a_node_that_is_dead_unskinned_or_without_targets() {
             ),
             "{error:?}"
         );
-        assert_eq!(stored_weights(&mut harness, skinned, node), None, "{error:?}");
+        assert_eq!(stored_weights(&mut harness, skinned, node), stored, "{error:?}");
     }
+}
+
+#[test]
+fn the_first_weight_of_a_node_reads_back_in_the_callback_that_set_it() {
+    let (mut harness, node) = loaded_scene();
+    let by_name = harness.ctx(node, |ctx| {
+        (
+            BlendShapes::set_weight(ctx, node, "smile", 0.75),
+            BlendShapes::weight(ctx, node, "smile"),
+            BlendShapes::weight_index(ctx, node, 0),
+        )
+    });
+    assert_eq!(by_name, (Ok(()), Ok(0.75), Ok(0.75)));
+
+    let (mut harness, node) = loaded_scene();
+    let by_index = harness.ctx(node, |ctx| {
+        (
+            BlendShapes::set_weight_index(ctx, node, 1, 0.5),
+            BlendShapes::weight_index(ctx, node, 1),
+            BlendShapes::weight(ctx, node, "blink"),
+        )
+    });
+    assert_eq!(by_index, (Ok(()), Ok(0.5), Ok(0.5)));
 }
 
 #[test]
