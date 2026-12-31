@@ -164,6 +164,7 @@ sync::with_sync_exports! {
     acacia_audio_get_output_format,
     acacia_audio_get_session_state,
     acacia_audio_get_session_error,
+    acacia_audio_last_error,
     acacia_audio_resume_session,
     acacia_audio_get_mix_format,
     acacia_audio_get_mix_layout,
@@ -590,6 +591,8 @@ sync::with_sync_exports! {
     acacia_audio_voice_set_looping,
     acacia_audio_voice_get_looping,
     acacia_audio_voice_stop_at,
+    #[cfg(feature = "test-fixtures")]
+    acacia_test_audio_error,
     #[cfg(feature = "test-fixtures")]
     acacia_test_tween_audio_voice,
 }

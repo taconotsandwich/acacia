@@ -15,7 +15,8 @@ Package: `acacia-audio`. Zone: runtime.
   between the generated FFI types and the audio crates' types
   (`FromFfi`, `IntoFfi`).
 - Reports each failure as a `StatusCode` with its message in the
-  scripting error buffer; bool queries return `FFI_ERROR_BOOL`.
+  scripting error buffer, and an `AudioError`'s variant through
+  `acacia_audio_last_error`; bool queries return `FFI_ERROR_BOOL`.
 - Owns the audio export table, `DOMAIN_FFI_EXPORTS`, and `register`,
   which installs the audio component probe and the loaded-clip query
   and retains the exports.
@@ -36,11 +37,11 @@ Package: `acacia-audio`. Zone: runtime.
 | `device::midi` | MIDI access, devices, files, banks, the sampler and the scheduler |
 | `events` | Event-runtime entry points: `event`, `clock`, `inspection`, `modulator_control`, `notices`, `snapshots`, `output`, `source` (dimension features) |
 | `events::exports` | Entry points for delivery, mix HDR, music, output, reflection and game syncs |
-| `conversions`, `value`, `channels` | `FromFfi`, `IntoFfi`; `invalid`, `name`, `write`, `status_from_audio_error`; speaker layouts and mix matrices |
+| `conversions`, `value`, `channels` | `FromFfi`, `IntoFfi`; `invalid`, `name`, `write`, `status_from_audio_error`, `code` and `acacia_audio_last_error`; speaker layouts and mix matrices |
 | `ffi_types` | The generated `src/ffi_types_audio.rs` and its parts |
 | `exports` | The per-area export lists, chained into one `domain_ffi_exports` table |
 | `component_probe`, `loaded_asset` | Component existence checks for audio components; the loaded `AudioClipInfo` query |
-| `tween_test_fixtures` | Managed-suite fixtures (`test-fixtures`) |
+| `tween_test_fixtures`, `error_test_fixtures` | Managed-suite fixtures (`test-fixtures`) |
 
 ## Key types
 
@@ -73,7 +74,9 @@ or `invalid`, which set the last error and return the status.
 1. Every failure leaves a message in the error buffer. A full command
    queue, a missing voice slot or the memory budget is `PoolFull`;
    other audio errors are `InvalidArgument`; a missing world is
-   `InternalError`.
+   `InternalError`. `acacia_audio_last_error` answers the byte `code`
+   gives an `AudioError` variant (its value in C# `AudioError`, never
+   renumbered) while that error's message is in the buffer, else 255.
 2. Playback checks caller pointers and slices before it takes the audio
    state lock, and processor creation releases the registry lock before
    any foreign callback runs.
@@ -118,16 +121,17 @@ or `invalid`, which set the last error and return the status.
 - `dimension-2d`, `dimension-3d`: the listener and source entry points
   and the world poses of `acacia-scripting-core` that they place voices at;
   `physics-2d`, `physics-3d`: event geometry rays, with their dimension.
-- `test-fixtures`: `acacia_test_tween_audio_voice` for the managed
-  suite; turned on by the matching `acacia-runtime` feature.
+- `test-fixtures`: `acacia_test_tween_audio_voice` and
+  `acacia_test_audio_error` for the managed suite; turned on by the
+  matching `acacia-runtime` feature.
 
 ## Testing
 
 - Unit tests in `src/tests/` under `ThreadCountingAllocator`: `catalog`
-  (every request id is the id its Rust asset type declares), `device`
+  (every request id is the id its Rust asset type declares), `value`
+  (each `AudioError` variant, its byte, status and text), `device`
   (one `ffi_` module per area, typed tests, native processor plugins on
-  macOS and Linux), `events`, `channels`, `component_probe`,
-  `loaded_asset`.
+  macOS and Linux), `events`, `channels`, `component_probe`, `loaded_asset`.
 - `tests/integration/` needs both dimension features; one module per
   area, and `domain_table_registers_every_no_mangle_export` fails when
   an exported item is missing from the table. The inspection registry

@@ -378,9 +378,15 @@ pub use events::source::{
     acacia_audio_source3d_set_attenuation, acacia_audio_source3d_set_sound, acacia_audio_source3d_stop_all,
 };
 #[cfg(feature = "test-fixtures")]
+pub mod error_test_fixtures;
+#[cfg(feature = "test-fixtures")]
+pub use error_test_fixtures::acacia_test_audio_error;
+#[cfg(feature = "test-fixtures")]
 pub mod tween_test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use tween_test_fixtures::acacia_test_tween_audio_voice;
+
+pub use value::acacia_audio_last_error;
 
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};

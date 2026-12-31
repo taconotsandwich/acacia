@@ -4050,6 +4050,7 @@ acacia_status_code acacia_audio_devices_unwatch(void);
 uint8_t acacia_audio_devices_is_watching(void);
 int32_t acacia_audio_get_session_state(void);
 int32_t acacia_audio_get_session_error(uint8_t* out, int32_t capacity);
+uint8_t acacia_audio_last_error(void);
 acacia_status_code acacia_audio_resume_session(void);
 uint8_t acacia_audio_output_device_selection_supported(void);
 int32_t acacia_audio_get_output_fallback_backend(void);
