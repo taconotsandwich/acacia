@@ -43,6 +43,7 @@ enum Asked {
     RawBytes(AssetId),
     WithLoaded(u64),
     StoreLoaderHandle(u64),
+    AdoptLoaderHandle,
     Dependencies(AssetId),
     Dependents(AssetId),
     LoadLabel(String),
@@ -84,6 +85,10 @@ fn sink_seam() -> AssetSeam {
             let slot = slot.downcast_mut::<u64>().ok_or(AssetError::WrongType)?;
             *slot = handle;
             Ok(())
+        },
+        adopt_loader_handle: |loader| {
+            record(Asked::AdoptLoaderHandle);
+            loader.downcast_ref::<u64>().copied().ok_or(AssetError::WrongType)
         },
         load_id: |_, id| {
             record(Asked::LoadId(id));
@@ -271,6 +276,7 @@ fn an_unavailable_seam_fails_every_entry() {
     let mut slot = 5_u64;
     assert_eq!((seam.store_loader_handle)(1, &mut slot), Err(AssetError::Unavailable));
     assert_eq!(slot, 5);
+    assert_eq!((seam.adopt_loader_handle)(&7_u64), Err(AssetError::Unavailable));
     assert_eq!(seam.type_name(&world, id, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::Unavailable));
@@ -650,6 +656,41 @@ mod local_seam {
             Err(AssetError::InvalidHandle)
         );
         assert_eq!(acacia_loader::engine::handle_ref_count(&loader), 2);
+    }
+
+    #[test]
+    fn a_loader_handle_is_adopted_through_the_seam_that_made_the_context() {
+        let id = AssetId::new();
+        let handle = AssetHandle::<Text>::of_loader_handle(&41_u64, id, sink_seam()).unwrap();
+        assert_eq!((handle.handle(), handle.asset_ref().id()), (41, id));
+        assert_eq!(drain_asked(), [Asked::AdoptLoaderHandle]);
+        assert!(matches!(
+            AssetHandle::<Text>::of_loader_handle(&"text", id, sink_seam()),
+            Err(AssetError::WrongType)
+        ));
+    }
+
+    /// An engine package's loader handle becomes a script handle that holds one
+    /// reference in the table until it drops.
+    #[test]
+    fn a_loader_handle_becomes_a_script_handle_of_its_own() {
+        let loader = Handle::<Text>::new(AssetId::new());
+        let mut harness = crate::test_harness::ScriptHarness::new();
+        let node = harness.spawn();
+        let script = harness.ctx(node, |ctx| {
+            crate::engine::adopt_loader_handle::<Text>(ctx, loader.id(), &UntypedHandle::from_typed(&loader)).unwrap()
+        });
+
+        assert_eq!(script.asset_ref().id(), loader.id());
+        assert!(acacia_loader::engine::handle_set_loading(&loader));
+        assert_eq!(script.state(), AssetState::Loading);
+        assert_eq!(acacia_loader::engine::handle_ref_count(&loader), 2);
+        drop(script);
+        assert_eq!(acacia_loader::engine::handle_ref_count(&loader), 1);
+        assert_eq!(
+            (AssetSeam::local().adopt_loader_handle)(&loader),
+            Err(AssetError::WrongType)
+        );
     }
 
     #[test]

@@ -6,7 +6,7 @@
 use alloc::boxed::Box;
 use core::any::Any;
 
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetId};
 use acacia_ecs::{Access, Borrow, Entity, Resource, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
@@ -85,6 +85,17 @@ pub fn store_loader_handle<T: Asset>(asset: &AssetHandle<T>, slot: &mut dyn Any)
     asset.store_loader_handle(slot)
 }
 
+/// The script handle of `loader`, the `acacia_loader::UntypedHandle` an engine
+/// package holds for asset `id`, so a script receives the asset as
+/// [`Assets::load`](crate::ctx::Assets::load) hands one over.
+pub fn adopt_loader_handle<T: Asset>(
+    cx: &ScriptCtx<'_>,
+    id: AssetId,
+    loader: &dyn core::any::Any,
+) -> Result<AssetHandle<T>, AssetError> {
+    AssetHandle::of_loader_handle(loader, id, *cx.seams().assets())
+}
+
 /// The type and the attachment identity of the script instance `cx` runs,
 /// which name one attachment to the packages' detach hooks. `None` for a
 /// context no script instance runs.
@@ -104,6 +115,12 @@ pub fn world_access<'a>(cx: &'a ScriptCtx<'_>) -> WorldAccess<'a> {
 /// neither read nor declare it.
 pub fn host_resource<'a, R: Resource>(cx: &'a ScriptCtx<'_>) -> Option<Borrow<'a, R>> {
     cx.world_access().resources().borrow::<R>()
+}
+
+/// Whether `node`'s `T` is enabled and the node active in the hierarchy.
+/// False for a node without one.
+pub fn component_is_active<T: acacia_ecs::Component>(cx: &ScriptCtx<'_>, node: Entity) -> bool {
+    cx.component_is_active::<T>(node)
 }
 
 /// Queue `command` behind the structural commands the running callback has

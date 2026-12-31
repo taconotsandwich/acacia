@@ -77,6 +77,16 @@ impl<T: Asset> AssetHandle<T> {
         (self.seam.store_loader_handle)(self.raw, slot)
     }
 
+    /// The script handle of `loader`, an `acacia_loader::UntypedHandle` of
+    /// asset `asset_id`, in the table of the image `seam` reaches.
+    pub(crate) fn of_loader_handle(
+        loader: &dyn core::any::Any,
+        asset_id: AssetId,
+        seam: AssetSeam,
+    ) -> Result<Self, AssetError> {
+        (seam.adopt_loader_handle)(loader).map(|raw| Self::adopt(raw, asset_id, seam))
+    }
+
     /// Adopt the reference `raw` already stands for.
     ///
     /// The caller must have just taken it - every load entry answers with a

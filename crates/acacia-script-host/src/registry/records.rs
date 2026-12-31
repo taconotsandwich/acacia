@@ -419,11 +419,11 @@ const _: () = {
     assert!(size_of::<CommandSeam>() == 13 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
-    // The asset seam, on the same terms: thirty-two function pointers,
+    // The asset seam, on the same terms: thirty-three function pointers,
     // ordered by `#[repr(C)]`, sized here. A plugin loading an asset must land
     // in the host's handle table, and a wrong-slot call there would hand a
     // script a handle that stands for nothing.
-    assert!(size_of::<AssetSeam>() == 32 * PTR);
+    assert!(size_of::<AssetSeam>() == 33 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
 
     // The persistence seam, on the same terms: one function pointer, the one
