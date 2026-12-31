@@ -57,6 +57,8 @@ impl ScriptDispatchIndex {
             };
             let key = DispatchIndexKey { entity, script_type_id };
             let active_in_hierarchy = world.is_active_in_hierarchy(entity);
+            let enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id);
+            index.queue_owed_transition(entity, enabled && active_in_hierarchy, stored.is_lifecycle_active());
             index.entries.push(DispatchEntry {
                 sort_key,
                 script: IndexedScript {
@@ -65,11 +67,7 @@ impl ScriptDispatchIndex {
                     gc_handle: slot.gc_handle,
                     entity_bits: slot.entity_bits,
                     callback_mask: type_map.callback_mask(script_type_id).unwrap_or(CallbackMask::ALL).0,
-                    enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(
-                        world,
-                        entity,
-                        script_type_id,
-                    )),
+                    enabled: u8::from(enabled),
                     started: slot.started,
                     script_type_id: script_type_id.value(),
                     active_in_hierarchy,

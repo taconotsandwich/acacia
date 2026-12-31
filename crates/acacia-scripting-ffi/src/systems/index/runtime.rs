@@ -55,6 +55,7 @@ pub(crate) fn index_attached_script(
                 entry.insertion_sequence(),
                 *entry.slot(),
                 captured_fixed_blob(entry),
+                entry.is_lifecycle_active(),
             )
         })
     });
@@ -66,11 +67,13 @@ pub(crate) fn index_attached_script(
         world.insert_resource(index);
         return;
     }
-    if let (Some((attachment_identity, insertion_sequence, slot, fixed_blob)), Some(type_map)) =
+    if let (Some((attachment_identity, insertion_sequence, slot, fixed_blob, lifecycle_active)), Some(type_map)) =
         (attachment_metadata, world.get_resource::<ScriptTypeMap>())
     {
         // Metadata reconciliation may still be pending, but the current type map
         // already provides valid metadata for this new entry.
+        let enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id);
+        let active_in_hierarchy = world.is_active_in_hierarchy(entity);
         let indexed = index.upsert(
             DispatchAttachmentKey {
                 key: DispatchIndexKey { entity, script_type_id },
@@ -79,11 +82,12 @@ pub(crate) fn index_attached_script(
             insertion_sequence,
             &slot,
             &type_map,
-            acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
-            world.is_active_in_hierarchy(entity),
+            enabled,
+            active_in_hierarchy,
         );
         if let Some(indexed) = indexed {
             indexed.fixed_blob = fixed_blob;
+            index.queue_owed_transition(entity, enabled && active_in_hierarchy, lifecycle_active);
         }
     }
     world.insert_resource(index);

@@ -165,12 +165,21 @@ impl ScriptDispatchIndex {
                             stored.insertion_sequence(),
                             *stored.slot(),
                             captured_fixed_blob(stored),
+                            stored.is_lifecycle_active(),
                         )
                     })
                     .collect::<Vec<_>>()
             })
             .filter_map(
-                |(entity, script_type_id, attachment_identity, insertion_sequence, slot, fixed_blob)| {
+                |(
+                    entity,
+                    script_type_id,
+                    attachment_identity,
+                    insertion_sequence,
+                    slot,
+                    fixed_blob,
+                    lifecycle_active,
+                )| {
                     let &(execution_order, registration_index, callback_mask) = metadata.get(&script_type_id)?;
                     let key = DispatchIndexKey { entity, script_type_id };
                     if slot.gc_handle == 0 || !indexed.insert(key) {
@@ -187,6 +196,7 @@ impl ScriptDispatchIndex {
                         registration_index,
                         callback_mask,
                         active_in_hierarchy,
+                        lifecycle_active,
                     ))
                 },
             )
@@ -201,8 +211,11 @@ impl ScriptDispatchIndex {
             registration_index,
             callback_mask,
             active_in_hierarchy,
+            lifecycle_active,
         ) in missing
         {
+            let enabled = acacia_scripting_core::managed_component::is_enabled(world, key.entity, key.script_type_id);
+            self.queue_owed_transition(key.entity, enabled && active_in_hierarchy, lifecycle_active);
             self.entries.push(DispatchEntry {
                 sort_key: DispatchSortKey {
                     execution_order,
@@ -215,11 +228,7 @@ impl ScriptDispatchIndex {
                     gc_handle: slot.gc_handle,
                     entity_bits: slot.entity_bits,
                     callback_mask,
-                    enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(
-                        world,
-                        key.entity,
-                        key.script_type_id,
-                    )),
+                    enabled: u8::from(enabled),
                     started: slot.started,
                     script_type_id: key.script_type_id.value(),
                     active_in_hierarchy,

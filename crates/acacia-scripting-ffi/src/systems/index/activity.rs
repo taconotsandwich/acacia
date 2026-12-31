@@ -8,49 +8,33 @@ impl ScriptDispatchIndex {
         }
     }
 
+    /// Queue a script just indexed whose stored lifecycle state is not the
+    /// one the world gives it, so the enable or disable it is owed is sent.
+    /// A script indexed in step with its store entry is never queued, and the
+    /// world's change logs report every later change.
+    pub(super) fn queue_owed_transition(&mut self, entity: Entity, active: bool, lifecycle_active: bool) {
+        if active != lifecycle_active {
+            self.transition_activity_dirty.insert(entity);
+        }
+    }
+
+    /// Mark every indexed entity whose activity in the hierarchy changed, or
+    /// on which a component started or stopped being active, since the last
+    /// capture. The script attachment is such a component, so this reaches
+    /// every enable bit written in the world without visiting the scripts
+    /// that did not change.
     pub(crate) fn capture_activity_changes(&mut self, world: &World) {
         let read = world.change_read(&self.activity_changes);
         let changed = world
             .iter_activity_changes(read)
             .map(|change| change.entity)
+            .chain(world.iter_component_activity_changes(read).map(|change| change.entity))
             .filter(|entity| self.by_entity.contains_key(entity))
             .collect::<Vec<_>>();
         for entity in changed {
             self.mark_activity_dirty(entity);
         }
         self.activity_changes.commit(read);
-        let store = world.get_resource::<ManagedScriptStore>();
-        // Scripts of one type sit together in dispatch order, so the component
-        // of a script type is looked up once per run of that type.
-        let mut resolved = None;
-        let component_changes = self
-            .entries
-            .iter()
-            .filter_map(|dispatch| {
-                let entry = &dispatch.script;
-                let component = match resolved {
-                    Some((script_type, component)) if script_type == entry.key.script_type_id => component,
-                    _ => {
-                        let component =
-                            acacia_scripting_core::managed_component::component_id(world, entry.key.script_type_id);
-                        resolved = Some((entry.key.script_type_id, component));
-                        component
-                    }
-                };
-                let enabled = component.is_some_and(|component| {
-                    acacia_scripting_core::managed_component::is_component_enabled(world, entry.key.entity, component)
-                });
-                let active = enabled && world.is_active_in_hierarchy(entry.key.entity);
-                let lifecycle_active = store
-                    .as_ref()
-                    .and_then(|store| store.get(entry.key.entity, entry.key.script_type_id))
-                    .is_some_and(|stored| stored.is_lifecycle_active());
-                (enabled != (entry.enabled != 0) || active != lifecycle_active).then_some(entry.key.entity)
-            })
-            .collect::<Vec<_>>();
-        for entity in component_changes {
-            self.mark_activity_dirty(entity);
-        }
     }
 
     pub(super) fn refresh_phase_activity(&mut self, world: &World) {
