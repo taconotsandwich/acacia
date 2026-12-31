@@ -496,6 +496,9 @@ fn init_git(project_dir: &Path) -> Result<(), ProjectError> {
     init_git_with_program(project_dir, OsStr::new("git"))
 }
 
+/// Make the project a repository. A computer without `git` keeps the project,
+/// which is whole without one, and is told what it lacks.
+///
 /// An inherited `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` would initialize
 /// and configure another repository instead of the project's, so both commands
 /// clear them.
@@ -506,7 +509,18 @@ fn init_git_with_program(project_dir: &Path, git_program: &OsStr) -> Result<(), 
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
-        .output()?;
+        .output();
+    let output = match output {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            tracing::warn!(
+                "git is not installed, so {} has no Git repository. Install git and run `git init` and \
+                 `git config --local include.path ../.gitconfig` in it to add one.",
+                project_dir.display()
+            );
+            return Ok(());
+        }
+        output => output?,
+    };
     require_git_success("initialize", output)?;
 
     let output = std::process::Command::new(git_program)

@@ -468,12 +468,12 @@ fn default_scaffold_initializes_git_with_project_config() {
 }
 
 #[test]
-fn git_initialization_reports_missing_executable() {
+fn a_project_goes_without_a_repository_where_git_is_not_installed() {
     let dir = tempfile::tempdir().unwrap();
-    let error = init_git_with_program(dir.path(), OsStr::new("acacia-test-missing-git-executable"))
-        .unwrap_err();
 
-    assert!(matches!(error, ProjectError::IO(_)));
+    init_git_with_program(dir.path(), OsStr::new("acacia-test-missing-git-executable")).unwrap();
+
+    assert!(!dir.path().join(".git").exists());
 }
 
 #[test]
