@@ -41,6 +41,25 @@ const VARYING_SAMPLE: &str = "
 }
 ";
 
+/// A project's sprite shader, which the compiler gives its lit entry points.
+const PROJECT_SPRITE: &str = r#"
+#import "@acacia/render2d/sprite_material.wgsl"
+
+@vertex
+fn vs_sprite(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {
+    return acacia_sprite_vertex(input);
+}
+
+@diagnostic(off, derivative_uniformity)
+@fragment
+fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
+    if (input.tint.a > 0.5) {
+        return textureSample(acacia_sprite_texture, acacia_sprite_sampler, input.uv);
+    }
+    return acacia_sprite_output(input, input.tint);
+}
+"#;
+
 /// Whether the shader uses what WebGPU does not have: a language extension of
 /// wgpu's own, such as binding arrays, or multiview rendering. A player asks
 /// for such a variant only on a device with the native feature behind it.
@@ -53,8 +72,21 @@ fn is_native_only(wgsl: &str) -> bool {
 fn chrome_compiles_every_engine_shader_a_web_game_can_use() {
     let chrome = chrome_for_testing().unwrap_or_else(|missing| panic!("{missing}"));
     let registry = crate::package_shaders::registry();
-    let library =
-        acacia_shader_aot::build_shader_library(&registry.registries, &[acacia_core::ShaderBackend::Wgpu]).unwrap();
+    let sprite = acacia_shader_aot::ProjectShaderSource {
+        surface: None,
+        library_key: "project://sprite".to_owned(),
+        virtual_path: "assets/shaders/sprite.wgsl".to_owned(),
+        source: PROJECT_SPRITE.to_owned(),
+    };
+    let (library, _) = acacia_shader_aot::build_player_shader_library(
+        &registry.registries,
+        &[sprite],
+        &[],
+        &[acacia_core::ShaderBackend::Wgpu],
+        None,
+        &|| false,
+    )
+    .unwrap();
 
     let site = tempfile::tempdir().unwrap();
     fs::write(site.path().join("index.html"), "<!doctype html><title>shaders</title>").unwrap();

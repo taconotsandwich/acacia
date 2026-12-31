@@ -1,5 +1,5 @@
 //! Additional real-GPU `target_sort_layers` pixel tests: custom sprite
-//! material layer inheritance, additive premultiplied zero-alpha texels
+//! material layers, additive premultiplied zero-alpha texels
 //! (sprites and skeletons), and polygon / sliced / tiled sprites.
 
 use std::sync::Arc;
@@ -142,33 +142,39 @@ fn install_custom_sprite_material(app: &mut App, gpu: &GpuDevice) -> Handle<Mate
     h_inst
 }
 
-/// Custom sprite shaders mask `sprite_normal` with `ColorWrites::empty()`, so
-/// their pixels keep the sort layer written by any lit pixel drawn beneath
-/// them and fall back to layer 0 only over empty background.
+/// A custom sprite shader that returns only a color is lit on the sprite's own
+/// sort layer and by lights that weigh the normal, as a flat sprite is. Where
+/// it draws nothing, what is beneath keeps its layer.
 #[test]
-fn custom_sprite_material_inherits_layer_beneath_and_defaults_to_layer_0_over_background() {
+fn a_custom_sprite_material_is_lit_on_its_own_layer_as_a_flat_sprite() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
+    // The upper half has a color and no alpha, as straight alpha images do
+    // around a figure.
+    let rgba: Vec<u8> = (0..SIZE * SIZE)
+        .flat_map(|index| [GREY, GREY, GREY, if index / SIZE < SIZE / 2 { 0 } else { 255 }])
+        .collect();
 
-    let render_with_target = |target_layer: u8| {
+    let render = |spawn_light: &dyn Fn(&mut App)| {
         let (mut app, output) = build_lit_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
         let mat_handle = install_custom_sprite_material(&mut app, &gpu);
         let grey_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
 
-        // Left half: lit standard sprite on layer 3. Right half: empty background (layer 0).
+        // Left half: a sprite on layer 3. Right half: empty background.
         spawn_rect_sprite(
             &mut app,
-            grey_atlas.clone(),
+            grey_atlas,
             Vec2::new(32.0, SIZE as f32),
             Vec2::new(-16.0, 0.0),
             SortLayer::new(3),
             Color::WHITE,
         );
 
-        // Full-screen custom-material sprite drawn on top, declaring sort layer 7.
+        // A sprite with the custom shader over all of it, on layer 7.
+        let custom_atlas = atlas_from_rgba_with_mode(&mut app, &gpu, &rgba, SpriteAlphaEncoding::Straight);
         let custom_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
-            grey_atlas,
+            custom_atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
@@ -184,47 +190,34 @@ fn custom_sprite_material_inherits_layer_beneath_and_defaults_to_layer_0_over_ba
         );
         app.world.add_component(custom, tf);
         app.world.add_component(custom, tf.to_world());
-
-        let light = app.world.spawn();
-        app.world.add_component(
-            light,
-            acacia_light2d::AmbientLight::default().with_target_sort_layers(vec![SortLayer::new(target_layer)]),
-        );
-        step_and_read(&mut app, &gpu, output)
+        spawn_light(&mut app);
+        let picture = step_and_read(&mut app, &gpu, output);
+        // Over the layer-3 sprite and over the background: where the custom
+        // sprite is empty, then where it draws.
+        [(16, 16), (48, 16), (16, 48), (48, 48)].map(|(x, y)| pixel(&picture, x, y)[0] > 80)
+    };
+    let ambient = |target_layer: u8| {
+        render(&|app| {
+            let light = app.world.spawn();
+            app.world.add_component(
+                light,
+                acacia_light2d::AmbientLight::default().with_target_sort_layers(vec![SortLayer::new(target_layer)]),
+            );
+        })
     };
 
-    // Light targeting layer 3: lights the custom sprite over the layer-3 sprite,
-    // not over empty background.
-    let lit_3 = render_with_target(3);
-    assert!(
-        pixel(&lit_3, 16, 32)[0] > 80,
-        "custom sprite over layer-3 sprite must inherit layer 3: got {:?}",
-        pixel(&lit_3, 16, 32)
-    );
-    assert_eq!(
-        pixel(&lit_3, 48, 32),
-        [0, 0, 0, 255],
-        "custom sprite over empty background must stay dark under layer-3 light"
-    );
+    assert_eq!(ambient(7), [false, false, true, true], "its own layer");
+    assert_eq!(ambient(3), [true, false, false, false], "the layer beneath it");
+    assert_eq!(ambient(0), [false; 4], "the background's layer");
 
-    // Light targeting layer 0: lights the custom sprite over empty background,
-    // not over the layer-3 sprite beneath it.
-    let lit_0 = render_with_target(0);
-    assert_eq!(
-        pixel(&lit_0, 16, 32),
-        [0, 0, 0, 255],
-        "custom sprite over layer-3 sprite must NOT count as layer 0"
-    );
-    assert!(
-        pixel(&lit_0, 48, 32)[0] > 80,
-        "custom sprite over empty background must fall back to layer 0: got {:?}",
-        pixel(&lit_0, 48, 32)
-    );
-
-    // Light targeting layer 7 (the custom sprite's own declared layer): neither half lit.
-    let lit_7 = render_with_target(7);
-    assert_eq!(pixel(&lit_7, 16, 32), [0, 0, 0, 255]);
-    assert_eq!(pixel(&lit_7, 48, 32), [0, 0, 0, 255]);
+    let directional = render(&|app| {
+        let light = app.world.spawn();
+        app.world
+            .add_component(light, acacia_light2d::DirectionalLight2D::default());
+        app.world.add_component(light, Transform2D::identity());
+        app.world.add_component(light, Transform2D::identity().to_world());
+    });
+    assert_eq!(directional, [true, false, true, true], "a light that weighs the normal");
 }
 
 /// Premultiplied additive glow texels (`alpha == 0, rgb > 0`) must NOT be

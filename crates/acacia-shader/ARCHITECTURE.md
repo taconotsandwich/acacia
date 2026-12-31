@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `asset` | `Shader`, `ShaderLoader`, `ShaderCodecError`; the `ACSA` asset codec in `src/asset/codec.rs` (the key and, with `compute`, kernels, uniforms, buffers, sampled and storage textures) and its `SHADER_ASSET_VERSION` |
 | `engine`, `src/script.rs` | Building and reading a `Shader` (`new_shader`, `shader_key`, `shader_compute`, `shader_compute_package`, `encode_shader`, `decode_shader`); the script re-export of `Shader` |
 | `variant_cache`, `target_pipelines` | `VariantKey`, `ShaderLibrary`, `ShaderLibraryError`, `ShaderVariantCache`; `TargetPipelines`, `PipelineBatch` |
-| `library_codec` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY` |
+| `library_codec`, `lit_sprite` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY`; `LitSpriteCoverage`, which names the lit 2D entry points `acacia-shader-aot` adds to a sprite shader |
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
 | `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |

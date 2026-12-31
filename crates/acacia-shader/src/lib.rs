@@ -6,6 +6,7 @@ mod byte_codec;
 pub mod engine;
 pub mod error;
 mod library_codec;
+mod lit_sprite;
 // Build-time graph compiler, its private lowering IR and what it reflects.
 // All stay behind the explicit authoring feature so runtime/default users do
 // not depend on graph sources.
@@ -49,6 +50,7 @@ pub use graph_reflection::{
     ShaderGraphValue,
 };
 pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
+pub use lit_sprite::LitSpriteCoverage;
 #[cfg(feature = "authoring")]
 pub use preprocessor::{PreprocessOutput, preprocess};
 #[cfg(feature = "authoring")]

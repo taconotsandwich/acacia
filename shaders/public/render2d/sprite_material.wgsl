@@ -36,6 +36,8 @@ struct AcaciaSpriteVertexOutput {
     @location(4) region_min: vec2<f32>,
     @location(5) region_max: vec2<f32>,
     @location(6) fill: vec4<f32>,
+    // Bits 0 to 7 are the ACACIA_SPRITE_FLAG values, and bits 24 to 31 the
+    // sprite's sort layer, which the engine writes for the 2D lights.
     @location(7) @interpolate(flat) flags: u32,
 };
 
@@ -100,7 +102,7 @@ fn acacia_sprite_vertex(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOut
     out.region_min = region_min;
     out.region_max = region_max;
     out.fill = input.fill;
-    out.flags = input.flags_atlas & 0xFFu;
+    out.flags = input.flags_atlas & 0xFF0000FFu;
     return out;
 }
 

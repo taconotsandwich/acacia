@@ -21,8 +21,7 @@ Package: `acacia-rendering`. Zone: tooling.
 - Project shaders: `validate_wgsl_source`, `preprocess_project_shader`,
   `compose_project_shader_variant`, the composition of an authored surface
   with an engine pass, and the public `@acacia/` modules in `shaders/public/`.
-- A build tool: it must stay out of the shipped runtime graph (see
-  Invariants).
+- A build tool, kept out of the shipped runtime graph (see Invariants).
 
 ## Layout
 
@@ -39,6 +38,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/package/ash.rs`, `src/package/metal.rs` | SPIR-V per variant; linked `.metallib`, `MetalEmitError`, and toolchain probe through `xcrun` |
 | `project` | `ProjectShaderSource`, `ProjectShaderError`, `preprocess_project_shader`, `compose_project_shader`, `compose_project_shader_variant`, `validate_wgsl_source`, `project_shader_abi_digest`, `PUBLIC_SHADER_IMPORT_PREFIX` |
 | `src/project/surface.rs` | The composition root of a surface shader, its contract checks and `validate_surface_material_layout` |
+| `src/project/lit_sprite.rs` | The `LitSpriteCoverage` entry points added to a sprite shader that takes the public vertex output: its color, its normal or a flat one, and its sort layer |
 
 ## Key types
 

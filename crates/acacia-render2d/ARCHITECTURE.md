@@ -92,8 +92,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
    (16-bit capped) and normal slots (0 = neutral). `flags_atlas` packs atlas
    index (`8..23`) and `SortLayer` (`24..31`), written unblended into
    single-sampled `@location(1).a` (empty `a=0,rgb=0` discarded); custom
-   shaders mask `@location(1)` with `ColorWrites::empty()` and keep the
-   layer beneath them (layer 0 only over empty background).
+   shaders draw through their `LitSpriteCoverage` entry, and one without it
+   (own varyings) masks `@location(1)` and keeps the layer beneath it.
 5. `sprite_cull.wgsl` binds at most four storage buffers per stage.
 6. `SpriteGpuTable` tracks per-slot `SpriteFilterMode`; non-bindless mixed
    filters fall back to per-batch samplers.
