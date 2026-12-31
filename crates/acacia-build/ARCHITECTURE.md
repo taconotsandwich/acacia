@@ -63,17 +63,16 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-`build_project_outcome` rejects server builds for targets without server
-support, opens the import store, and creates the `BuildContext`.
-`build_context_outcome` then validates host, window, release and managed-mode
-settings, the platform package and the scripting package, and runs `BuildStage`
-in order, timing each: resolve packages, import assets, merge package assets,
-validate project data (audio buses and input maps, read from the one settings
-selection), run native build steps, compile scripts, compile shaders, build
-native plugins, write `runtime.bin`, stage project settings, pack nodes (and
-check emitters), pack content groups, write `catalog.bin`, compile the runtime,
-stage the player (`step_link`), bundle (with native build step outputs), and
-optionally measure the bundle. The import service shuts down after node packing.
+`build_project_outcome` rejects server builds for targets without server support, opens the import store,
+creates the `BuildContext` and holds the product's `build.lock` in its cache folder until the build ends:
+every build of a product stages and bundles into the same folders, so they run one at a time, as the builds
+of the tests product do (`build_packaged_project_tests`). `build_context_outcome` then validates host, window,
+release and managed-mode settings, the platform package and the scripting package, and runs `BuildStage` in
+order, timing each: resolve packages, import assets, merge package assets, validate project data (audio buses
+and input maps, read from the one settings selection), run native build steps, compile scripts, compile
+shaders, build native plugins, write `runtime.bin`, stage project settings, pack nodes (and check emitters),
+pack content groups, write `catalog.bin`, compile the runtime, stage the player (`step_link`), bundle (with
+native build step outputs), and optionally measure the bundle. The import service shuts down after node packing.
 
 ## Invariants and decisions
 

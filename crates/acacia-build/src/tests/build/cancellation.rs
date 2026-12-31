@@ -5,6 +5,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
+use std::time::{Duration, Instant};
 
 /// A project for the host's target with one native build step, which runs
 /// `script` with the path of the returned marker as `$0`.
@@ -88,6 +89,61 @@ fn a_build_canceled_before_it_starts_leaves_the_project_untouched() {
         .map(|entry| entry.unwrap().file_name())
         .collect();
     assert_eq!(entries, ["cancel-game.acaprj"]);
+}
+
+#[test]
+fn a_held_product_lock_is_waited_for_until_the_deadline_or_a_cancel() {
+    let root = tempfile::tempdir().unwrap();
+    let canceled = AtomicBool::new(false);
+    let later = || Some(Instant::now() + Duration::from_secs(5));
+    let first = lock_build(root.path(), later(), Some(&canceled)).unwrap();
+    let soon = Some(Instant::now() + Duration::from_millis(40));
+    let BuildError::Process(error) = lock_build(root.path(), soon, Some(&canceled)).unwrap_err() else {
+        panic!("expected lock deadline");
+    };
+    assert_eq!(error.kind, ProcessRunErrorKind::Deadline);
+    canceled.store(true, Ordering::Release);
+    assert_canceled(lock_build(root.path(), later(), Some(&canceled)).unwrap_err());
+    drop(first);
+    canceled.store(false, Ordering::Release);
+    lock_build(root.path(), later(), Some(&canceled)).unwrap();
+}
+
+#[test]
+fn a_build_waits_while_another_build_of_its_product_runs_and_a_cancel_ends_the_wait() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("lock-game.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let host = TargetPlatform::detect_host();
+    let context = BuildContext::new(project.path(), BuildProfile::Dev, host, RuntimeRole::Client, None).unwrap();
+    let running = lock_build(context.paths.cache_dir(), None, None).unwrap();
+    let canceled = Arc::new(AtomicBool::new(false));
+    let waiting = std::thread::spawn({
+        let (project, canceled) = (project.path().to_path_buf(), Arc::clone(&canceled));
+        move || {
+            let options = BuildOptions {
+                cancellation: Some(canceled),
+                ..BuildOptions::default()
+            };
+            build_project_report_outcome(&project, BuildProfile::Dev, host, RuntimeRole::Client, options)
+        }
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    if waiting.is_finished() {
+        let (report, _) = waiting.join().unwrap();
+        panic!("the build did not wait: {:?} {:?}", report.result, report.errors);
+    }
+
+    canceled.store(true, Ordering::Release);
+    let (report, outcome) = waiting.join().unwrap();
+    assert_canceled(outcome.unwrap_err());
+    assert_eq!(report.result, BuildResultKind::Cancelled);
+    assert_eq!(stage_ids(&report), Vec::<&str>::new());
+    assert!(!context.paths.data_dir().exists());
+    drop(running);
 }
 
 #[cfg(unix)]

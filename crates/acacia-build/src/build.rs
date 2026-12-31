@@ -1,5 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::Instant;
 
 #[cfg(test)]
 use acacia_app::{PlayerSettings, WebCanvasResizePolicy};
@@ -404,14 +408,45 @@ fn build_project_outcome(
         return empty_err(err);
     }
 
-    match BuildContext::new(project_dir, profile, target, role, options.host.as_deref()) {
-        Ok(ctx) => build_context_outcome(ctx, options),
-        Err(err) => empty_err(err),
-    }
+    let ctx = match BuildContext::new(project_dir, profile, target, role, options.host.as_deref()) {
+        Ok(ctx) => ctx,
+        Err(err) => return empty_err(err),
+    };
+    let _lock = match lock_build(ctx.paths.cache_dir(), None, options.cancellation.as_deref()) {
+        Ok(lock) => lock,
+        Err(err) => return empty_err(err),
+    };
+    build_context_outcome(ctx, options)
 }
 
 fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<BuildPaths, BuildError> {
     build_context_outcome(ctx, options).paths
+}
+
+/// What waiting for the build lock of a product is called in its errors.
+const LOCK_BUILD: &str = "lock the build of the product";
+
+/// Hold the build lock of the product whose caches are in `cache_dir`, until
+/// it drops. Every build of a product stages and bundles in the same folders,
+/// so one waits while another holds the lock, until `deadline` or until
+/// `cancellation` is set.
+fn lock_build(
+    cache_dir: &Path,
+    deadline: Option<Instant>,
+    cancellation: Option<&AtomicBool>,
+) -> Result<acacia_file_lock::FileLock, BuildError> {
+    let canceled = || cancellation.is_some_and(|flag| flag.load(Ordering::Acquire));
+    acacia_process_supervisor::check_cancellation(LOCK_BUILD, deadline, &canceled)?;
+    std::fs::create_dir_all(cache_dir)?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(cache_dir.join("build.lock"))?;
+    Ok(acacia_process_supervisor::lock_file(
+        file, LOCK_BUILD, deadline, &canceled,
+    )?)
 }
 
 fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildExecution {
