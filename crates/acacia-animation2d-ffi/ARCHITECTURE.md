@@ -27,6 +27,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `playback`, `queries`, `owned` | `SpriteAnimator` direct writes (`checked_write`), reads, and owned `PlaybackHandle` lifecycle |
 | `assets2d`, `custom_skin2d` | Loaded `AnimationClip2D`/`Skeleton2D` asset queries and runtime `CustomSkin2D` lifecycle over `CustomSkinTable2D` |
 | `animator2d`, `animator2d_tracks`, `animator2d_graph`, `animator2d_montage`, `animator2d_pose` | `Animator2D` properties, asset/skin/graph bindings, typed/owned parameters, state playback channels, montages, multi-track playback/chaining/tuning, slot/bone/constraint overrides, point/bounding-box queries, checkpoints, and 2D ragdoll transitions |
+| `animator2d_access` | The reads and checked writes every `Animator2D` export goes through, and the overlay of the animator a script sees |
 | `skeleton_renderer` | `SkeletonRenderer` color, dark tint, fill, sort layer/order, visibility, premultiplied alpha, `TextureRef` override, per-slot tints, and separator slots |
 | `components2d` | `SkeletonShadowCaster`, `SocketAttachment2D`, `TransformAnimationTarget2D`, `SkeletonCollider`, and `RagdollMapping2D` reads and checked writes |
 | `ffi_helpers` | Shared UTF-8, bool-byte, and asset-UUID boundary codecs |
@@ -59,6 +60,11 @@ Package: `acacia-animation2d`. Zone: runtime.
 6. The parameter setters and getters of `Animator2D` take the number that
    `acacia-animation-ffi` interned the name as; owned parameters and
    `acacia_animator2d_parameter_kind` take the name.
+7. Reads and checks of an animator borrow it. The first deferred write of a
+   dispatch other than a parameter set copies the animator into the overlay,
+   and later writes change that copy. A parameter set before that copy exists
+   only notes its value (`ParameterAccess`); making the copy brings the noted
+   values in and later sets go to the copy, so the two never both hold one.
 
 ## Dependencies
 
@@ -74,7 +80,8 @@ Package: `acacia-animation2d`. Zone: runtime.
   sprite playback), `src/tests/catalog.rs` (all six 2D animation asset
   types are requestable), `src/tests/skeletal.rs` (skeletal exports, component
   probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle),
-  `src/tests/parameters.rs` (parameter exports by interned name), and
+  `src/tests/parameters.rs` (parameter exports by interned name, the newest
+  deferred write winning, and the allocations of reads and writes), and
   `src/tests/graph.rs` (`AnimationGraph2D` parameters, state channels,
   `Montage2D`, and deferred script overlay semantics).
 - `benches/animation2d_parameters.rs` (`scripting-animation2d-parameters` in

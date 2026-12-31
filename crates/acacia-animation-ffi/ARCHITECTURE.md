@@ -14,6 +14,8 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
   of `acacia_animation_core::AnimationCheckpoint` handles.
 - Exports `acacia_animation_intern_parameter_name`, whose number every 2D and
   3D animator parameter export takes in place of a name.
+- Owns `parameter_access::ParameterAccess`, through which both animator FFI
+  crates read and write parameters without a copy of the animator.
 - Exposes `checkpoints::issue_domain` so 2D and 3D animator FFI crates issue
   checkpoint tokens bound to the calling world's `IssuedIds` resource.
 - Registers `BoneMask` and `ParameterLayout` requestable catalog keys and the
@@ -24,6 +26,7 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs`, `checkpoints` | `domain_ffi_exports!` table; `OWNERS` handle table, `IssuedIds`, `install`, `issue_domain` and the three checkpoint exports |
+| `parameter_access` | `ParameterAccess` (`read`, `write`, `take_noted`) and `ParameterValue` |
 | `parameter_names`, `conversions`, `registration` | `acacia_animation_intern_parameter_name`; `RootMotionMode` <-> `FfiRootMotionMode`; `register` |
 | `ffi_types` | Includes `src/ffi_types_animation.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation_core.toml` |
 
@@ -41,11 +44,16 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 3. `acacia-runtime` calls `register` at most once under
    `any(feature = "acacia-animation2d", feature = "acacia-animation3d")`.
 
+4. A deferred parameter set queues its interned name and value and notes the
+   value in a per-entity overlay of its own. A parameter read consults that
+   before the animator, and both borrow the animator.
+
 ## Dependencies
 
 - `acacia-animation-core`, `acacia-app`, `acacia-core`, `acacia-ecs`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`.
-- Dependents: `acacia-runtime`, `acacia-animation3d-ffi`.
+- Dependents: `acacia-runtime`, `acacia-animation2d-ffi`,
+  `acacia-animation3d-ffi`.
 
 ## Testing
 
@@ -58,4 +66,5 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 
 - `acacia_animation_checkpoint_status`, `acacia_animation_checkpoint_restore`,
   `acacia_animation_checkpoint_release`,
-  `acacia_animation_intern_parameter_name`; `register`; `checkpoints::issue_domain`.
+  `acacia_animation_intern_parameter_name`; `register`; `checkpoints::issue_domain`;
+  `parameter_access`.

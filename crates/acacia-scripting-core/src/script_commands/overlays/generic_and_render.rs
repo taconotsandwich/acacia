@@ -11,6 +11,18 @@ pub fn overlay_record_value<T: Clone + 'static>(entity: Entity, key: &'static st
     });
 }
 
+/// Change the overlay value in place, if one of type `T` was recorded.
+pub fn overlay_change_value<T: 'static, R>(
+    entity: Entity,
+    key: &'static str,
+    change: impl FnOnce(&mut T) -> R,
+) -> Option<R> {
+    TYPED_OVERLAY.with(|overlay| {
+        let mut overlay = overlay.borrow_mut();
+        overlay.get_mut(&(entity, key))?.downcast_mut::<T>().map(change)
+    })
+}
+
 pub fn overlay_update_value<T: Default + 'static>(entity: Entity, key: &'static str, update: impl FnOnce(&mut T)) {
     TYPED_OVERLAY.with(|overlay| {
         let mut overlay = overlay.borrow_mut();

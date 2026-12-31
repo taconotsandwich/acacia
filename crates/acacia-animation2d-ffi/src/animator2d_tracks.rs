@@ -11,7 +11,6 @@ use acacia_curve::engine::ease_from_wire;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, IdIn, Out};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     dispatch_component_command, no_world_status, query_owned_playback, read_world, write_world,
@@ -21,7 +20,7 @@ use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, Sta
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 use acacia_scripting_ffi::ffi::curve::FfiEase;
 
-use crate::animator2d::{ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D};
+use crate::animator2d_access::{MISSING_ANIMATOR2D, read_animator, write_animator};
 use crate::commands::Animation2dCommand;
 use crate::ffi_helpers::{invalid_argument, parse_asset_id, parse_bool_byte};
 
@@ -454,10 +453,8 @@ pub extern "C" fn acacia_animator2d_set_mix(
             Ok(f) => f,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>((AssetRef::new(from_id), AssetRef::new(to_id), fade)),
             |animator, (from, to, fade)| engine::apply_animator_2d_mix(animator, from, to, fade),
         )
@@ -536,16 +533,13 @@ pub extern "C" fn acacia_animator2d_get_track_playback(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                let handle = animator.get_track_playback(track as usize);
-                out.write(FfiPlaybackHandle {
-                    id: handle_value(handle),
-                });
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            let handle = animator.get_track_playback(track as usize);
+            out.write(FfiPlaybackHandle {
+                id: handle_value(handle),
+            });
+            StatusCode::Ok
+        })
     })
 }
 
@@ -564,22 +558,19 @@ pub extern "C" fn acacia_animator2d_get_track_alpha(
         if out_alpha.is_null() {
             return report("out_alpha", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                match animator.get_track_alpha(track as usize) {
-                    Some(v) => {
-                        out_has.write(1);
-                        out_alpha.write(v);
-                    }
-                    None => {
-                        out_has.write(0);
-                        out_alpha.write(0.0);
-                    }
+        read_animator(Entity::from(entity), |animator| {
+            match animator.get_track_alpha(track as usize) {
+                Some(v) => {
+                    out_has.write(1);
+                    out_alpha.write(v);
                 }
-                StatusCode::Ok
+                None => {
+                    out_has.write(0);
+                    out_alpha.write(0.0);
+                }
             }
-            Err(status) => status,
-        }
+            StatusCode::Ok
+        })
     })
 }
 
@@ -588,10 +579,8 @@ pub extern "C" fn acacia_animator2d_get_track_alpha(
 pub extern "C" fn acacia_animator2d_set_track_alpha(entity: FfiEntity, track: u32, alpha: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let track = track as usize;
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| {
                 engine::check_animator_2d_track(track)?;
                 let alpha = engine::check_animator_2d_unit_weight(alpha)?;
@@ -620,22 +609,19 @@ pub extern "C" fn acacia_animator2d_get_track_speed(
         if out_speed.is_null() {
             return report("out_speed", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                match animator.get_track_speed(track as usize) {
-                    Some(v) => {
-                        out_has.write(1);
-                        out_speed.write(v);
-                    }
-                    None => {
-                        out_has.write(0);
-                        out_speed.write(0.0);
-                    }
+        read_animator(Entity::from(entity), |animator| {
+            match animator.get_track_speed(track as usize) {
+                Some(v) => {
+                    out_has.write(1);
+                    out_speed.write(v);
                 }
-                StatusCode::Ok
+                None => {
+                    out_has.write(0);
+                    out_speed.write(0.0);
+                }
             }
-            Err(status) => status,
-        }
+            StatusCode::Ok
+        })
     })
 }
 
@@ -644,10 +630,8 @@ pub extern "C" fn acacia_animator2d_get_track_speed(
 pub extern "C" fn acacia_animator2d_set_track_speed(entity: FfiEntity, track: u32, speed: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let track = track as usize;
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| {
                 engine::check_animator_2d_track(track)?;
                 let speed = engine::check_animator_2d_speed_err(speed)?;
@@ -676,22 +660,19 @@ pub extern "C" fn acacia_animator2d_get_track_time(
         if out_seconds.is_null() {
             return report("out_seconds", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                match animator.get_track_time(track as usize) {
-                    Some(v) => {
-                        out_has.write(1);
-                        out_seconds.write(v);
-                    }
-                    None => {
-                        out_has.write(0);
-                        out_seconds.write(0.0);
-                    }
+        read_animator(Entity::from(entity), |animator| {
+            match animator.get_track_time(track as usize) {
+                Some(v) => {
+                    out_has.write(1);
+                    out_seconds.write(v);
                 }
-                StatusCode::Ok
+                None => {
+                    out_has.write(0);
+                    out_seconds.write(0.0);
+                }
             }
-            Err(status) => status,
-        }
+            StatusCode::Ok
+        })
     })
 }
 
@@ -700,10 +681,8 @@ pub extern "C" fn acacia_animator2d_get_track_time(
 pub extern "C" fn acacia_animator2d_seek_track(entity: FfiEntity, track: u32, seconds: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let track = track as usize;
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |animator| {
                 engine::check_animator_2d_track(track)?;
                 if !seconds.is_finite() {

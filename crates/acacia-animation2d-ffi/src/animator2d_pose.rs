@@ -11,13 +11,12 @@ use acacia_animation2d::{Animator2D, Animator2DError, engine};
 use acacia_core::{Entity, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{no_world_status, read_world};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
-use crate::animator2d::{ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D};
+use crate::animator2d_access::{MISSING_ANIMATOR2D, read_animator, write_animator};
 use crate::ffi_helpers::{parse_bool_byte, read_utf8_arg};
 
 fn to_ffi_vec2(v: Vec2) -> FfiVec2 {
@@ -60,10 +59,8 @@ pub unsafe extern "C" fn acacia_animator2d_set_slot_attachment(
             None
         };
         let slot_idx = SlotIndex { value: slot };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let slot_idx = engine::check_animator_2d_slot_index(slot_idx)?;
                 Ok::<_, Animator2DError>((slot_idx, owned.clone()))
@@ -80,10 +77,8 @@ pub unsafe extern "C" fn acacia_animator2d_set_slot_attachment(
 pub extern "C" fn acacia_animator2d_clear_slot_attachment_override(entity: FfiEntity, slot: u16) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let slot = SlotIndex { value: slot };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(slot),
             Animator2D::clear_slot_attachment_override,
         )
@@ -94,10 +89,8 @@ pub extern "C" fn acacia_animator2d_clear_slot_attachment_override(entity: FfiEn
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_clear_slot_attachment_overrides(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(()),
             |animator, ()| animator.clear_slot_attachment_overrides(),
         )
@@ -135,28 +128,25 @@ pub extern "C" fn acacia_animator2d_get_bone_local_pose(
         if out_shear.is_null() {
             return report("out_shear", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                match engine::animator_2d_bone_local_pose(&animator, BoneIndex { value: bone }) {
-                    Some(pose) => {
-                        out_has.write(1);
-                        out_position.write(to_ffi_vec2(pose.trs.position));
-                        out_rotation.write(pose.trs.rotation);
-                        out_scale.write(to_ffi_vec2(pose.trs.scale));
-                        out_shear.write(to_ffi_vec2(pose.shear));
-                    }
-                    None => {
-                        out_has.write(0);
-                        out_position.write(FfiVec2 { x: 0.0, y: 0.0 });
-                        out_rotation.write(0.0);
-                        out_scale.write(FfiVec2 { x: 1.0, y: 1.0 });
-                        out_shear.write(FfiVec2 { x: 0.0, y: 0.0 });
-                    }
+        read_animator(Entity::from(entity), |animator| {
+            match engine::animator_2d_bone_local_pose(animator, BoneIndex { value: bone }) {
+                Some(pose) => {
+                    out_has.write(1);
+                    out_position.write(to_ffi_vec2(pose.trs.position));
+                    out_rotation.write(pose.trs.rotation);
+                    out_scale.write(to_ffi_vec2(pose.trs.scale));
+                    out_shear.write(to_ffi_vec2(pose.shear));
                 }
-                StatusCode::Ok
+                None => {
+                    out_has.write(0);
+                    out_position.write(FfiVec2 { x: 0.0, y: 0.0 });
+                    out_rotation.write(0.0);
+                    out_scale.write(FfiVec2 { x: 1.0, y: 1.0 });
+                    out_shear.write(FfiVec2 { x: 0.0, y: 0.0 });
+                }
             }
-            Err(status) => status,
-        }
+            StatusCode::Ok
+        })
     })
 }
 
@@ -246,10 +236,8 @@ pub extern "C" fn acacia_animator2d_set_bone_local_override(
         };
         let pose = BonePose2D::new(NodePose2D::new(pos, rotation, sc), sh);
         let bone = BoneIndex { value: bone };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let bone = engine::check_animator_2d_bone_index(bone)?;
                 let pose = engine::check_animator_2d_bone_pose(pose)?;
@@ -268,10 +256,8 @@ pub extern "C" fn acacia_animator2d_set_bone_local_override(
 pub extern "C" fn acacia_animator2d_clear_bone_override(entity: FfiEntity, bone: u16) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let bone = BoneIndex { value: bone };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(bone),
             Animator2D::clear_bone_override,
         )
@@ -282,10 +268,8 @@ pub extern "C" fn acacia_animator2d_clear_bone_override(entity: FfiEntity, bone:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_clear_bone_overrides(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(()),
             |animator, ()| animator.clear_bone_overrides(),
         )
@@ -430,10 +414,8 @@ pub extern "C" fn acacia_animator2d_set_ik_mix(
     bend_direction: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let idx = engine::check_animator_2d_constraint_index(constraint)?;
                 let bend_i8 = i8::try_from(bend_direction).map_err(|_| Animator2DError::InvalidParameter)?;
@@ -452,10 +434,8 @@ pub extern "C" fn acacia_animator2d_set_ik_mix(
 pub extern "C" fn acacia_animator2d_clear_ik_override(entity: FfiEntity, constraint: u16) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let constraint = IKConstraintIndex { value: constraint };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(constraint),
             Animator2D::clear_ik_override,
         )
@@ -481,10 +461,8 @@ pub extern "C" fn acacia_animator2d_set_transform_constraint_mix(
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let idx = engine::check_animator_2d_constraint_index(constraint)?;
                 let rot = engine::check_animator_2d_unit_weight(rotate_mix)?;
@@ -508,10 +486,8 @@ pub extern "C" fn acacia_animator2d_clear_transform_constraint_override(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let constraint = TransformConstraintIndex { value: constraint };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(constraint),
             Animator2D::clear_transform_constraint_override,
         )
@@ -527,10 +503,8 @@ pub extern "C" fn acacia_animator2d_set_path_constraint_position(
     spacing: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let idx = engine::check_animator_2d_constraint_index(constraint)?;
                 if !position.is_finite() || !spacing.is_finite() {
@@ -558,10 +532,8 @@ pub extern "C" fn acacia_animator2d_set_path_constraint_mix(
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let idx = engine::check_animator_2d_constraint_index(constraint)?;
                 let rot = engine::check_animator_2d_unit_weight(rotate_mix)?;
@@ -580,10 +552,8 @@ pub extern "C" fn acacia_animator2d_set_path_constraint_mix(
 pub extern "C" fn acacia_animator2d_clear_path_constraint_override(entity: FfiEntity, constraint: u16) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let constraint = PathConstraintIndex { value: constraint };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(constraint),
             Animator2D::clear_path_constraint_override,
         )
@@ -598,10 +568,8 @@ pub extern "C" fn acacia_animator2d_set_physics_constraint_mix(
     mix: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let idx = engine::check_animator_2d_constraint_index(constraint)?;
                 let mix = engine::check_animator_2d_unit_weight(mix)?;
@@ -622,10 +590,8 @@ pub extern "C" fn acacia_animator2d_clear_physics_constraint_override(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let constraint = PhysicsConstraintIndex { value: constraint };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(constraint),
             Animator2D::clear_physics_constraint_override,
         )
@@ -640,10 +606,8 @@ pub extern "C" fn acacia_animator2d_physics_translate(entity: FfiEntity, delta: 
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| engine::check_finite_vec2(delta),
             engine::apply_animator_2d_physics_translate,
         )
@@ -662,10 +626,8 @@ pub extern "C" fn acacia_animator2d_physics_rotate(
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| {
                 let origin = engine::check_finite_vec2(origin)?;
                 let radians = engine::check_finite_f32(radians)?;
@@ -680,10 +642,8 @@ pub extern "C" fn acacia_animator2d_physics_rotate(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_reset_physics(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(()),
             |animator, ()| engine::apply_animator_2d_reset_physics(animator),
         )

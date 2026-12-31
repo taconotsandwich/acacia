@@ -1,5 +1,6 @@
 use acacia_animation_core::engine::parameter_layout_kind_of;
 use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
+use acacia_animation_ffi::parameter_access::{ParameterAccess, ParameterValue};
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::engine;
 use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
@@ -8,8 +9,13 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
-mod access;
-use access::{ParameterValue, read_parameter, write_parameter};
+use crate::{ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D};
+
+const PARAMETERS: ParameterAccess = ParameterAccess {
+    animator_overlay: ANIMATOR3D_OVERLAY,
+    parameter_overlay: "acacia.animation3d.animator3d.parameters",
+    missing: MISSING_ANIMATOR3D,
+};
 
 // ===========================================================================
 // Parameter setters
@@ -21,9 +27,9 @@ use access::{ParameterValue, read_parameter, write_parameter};
 pub extern "C" fn acacia_animator3d_set_float(entity: FfiEntity, parameter: u32, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
-        write_parameter(
+        PARAMETERS.write(
             acacia_core::Entity::from(entity),
-            |animator| engine::check_set_float(animator, name, value),
+            |animator: &Animator3D| engine::check_set_float(animator, name, value),
             engine::apply_set_float,
             |(name, value)| Some((*name, ParameterValue::Float(*value))),
         )
@@ -37,9 +43,9 @@ pub extern "C" fn acacia_animator3d_set_bool(entity: FfiEntity, parameter: u32, 
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
         let value = value != 0;
-        write_parameter(
+        PARAMETERS.write(
             acacia_core::Entity::from(entity),
-            |animator| engine::check_set_bool(animator, name, value),
+            |animator: &Animator3D| engine::check_set_bool(animator, name, value),
             engine::apply_set_bool,
             |(name, value)| Some((*name, ParameterValue::Bool(*value))),
         )
@@ -52,9 +58,9 @@ pub extern "C" fn acacia_animator3d_set_bool(entity: FfiEntity, parameter: u32, 
 pub extern "C" fn acacia_animator3d_set_int(entity: FfiEntity, parameter: u32, value: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
-        write_parameter(
+        PARAMETERS.write(
             acacia_core::Entity::from(entity),
-            |animator| engine::check_set_int(animator, name, value),
+            |animator: &Animator3D| engine::check_set_int(animator, name, value),
             engine::apply_set_int,
             |(name, value)| Some((*name, ParameterValue::Int(*value))),
         )
@@ -67,9 +73,9 @@ pub extern "C" fn acacia_animator3d_set_int(entity: FfiEntity, parameter: u32, v
 pub extern "C" fn acacia_animator3d_set_trigger(entity: FfiEntity, parameter: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let name = AnimationParameterName::from_raw(parameter);
-        write_parameter(
+        PARAMETERS.write(
             acacia_core::Entity::from(entity),
-            |animator| engine::check_set_trigger(animator, name),
+            |animator: &Animator3D| engine::check_set_trigger(animator, name),
             engine::apply_set_trigger,
             |_| None,
         )
@@ -87,11 +93,11 @@ pub extern "C" fn acacia_animator3d_set_vec3(entity: FfiEntity, parameter: u32, 
             Err(err) => return report("value", err),
         };
         let vec3 = glam::Vec3::new(value.x, value.y, value.z);
-        write_parameter(
+        PARAMETERS.write(
             acacia_core::Entity::from(entity),
-            |animator| engine::check_set_vec3(animator, name, vec3),
+            |animator: &Animator3D| engine::check_set_vec3(animator, name, vec3),
             engine::apply_set_vec3,
-            |(name, value)| Some((*name, ParameterValue::Vec3(*value))),
+            |(name, value)| Some((*name, ParameterValue::Vec3(FfiVec3::from(*value)))),
         )
     })
 }
@@ -110,7 +116,7 @@ pub extern "C" fn acacia_animator3d_get_float(entity: FfiEntity, parameter: u32,
             return report("out", ArgError::Null { len: None });
         }
 
-        match read_parameter(
+        match PARAMETERS.read(
             acacia_core::Entity::from(entity),
             name,
             ParameterValue::float,
@@ -197,7 +203,7 @@ pub extern "C" fn acacia_animator3d_get_bool(entity: FfiEntity, parameter: u32, 
             return report("out", ArgError::Null { len: None });
         }
 
-        match read_parameter(
+        match PARAMETERS.read(
             acacia_core::Entity::from(entity),
             name,
             ParameterValue::bool,
@@ -223,7 +229,7 @@ pub extern "C" fn acacia_animator3d_get_int(entity: FfiEntity, parameter: u32, o
             return report("out", ArgError::Null { len: None });
         }
 
-        match read_parameter(
+        match PARAMETERS.read(
             acacia_core::Entity::from(entity),
             name,
             ParameterValue::int,
@@ -249,15 +255,15 @@ pub extern "C" fn acacia_animator3d_get_vec3(entity: FfiEntity, parameter: u32, 
             return report("out", ArgError::Null { len: None });
         }
 
-        match read_parameter(
+        match PARAMETERS.read(
             acacia_core::Entity::from(entity),
             name,
             ParameterValue::vec3,
-            engine::animator_get_vec3,
+            |animator: &Animator3D, name| engine::animator_get_vec3(animator, name).map(FfiVec3::from),
             "unknown vec3 parameter",
         ) {
             Ok(value) => {
-                out.write(FfiVec3::from(value));
+                out.write(value);
                 StatusCode::Ok
             }
             Err(status) => status,

@@ -9,22 +9,17 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, IdIn, Out};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{no_world_status, read_world, write_world};
 use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
-use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_value, overlay_record_value, push_world_command,
-};
+use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
+use crate::animator2d_access::{MISSING_ANIMATOR2D, read_animator, show_animator_change, write_animator};
 use crate::commands::Animation2dCommand;
 use crate::custom_skin2d::{map_custom_skin_err, resolve_owner};
 use crate::ffi_helpers::{invalid_argument, parse_asset_id, parse_bool_byte, read_utf8_arg};
-
-pub(crate) const ANIMATOR2D_OVERLAY: &str = "acacia.animation2d.animator2d";
-pub(crate) const MISSING_ANIMATOR2D: &str = "entity has no Animator2D";
 
 fn parse_update_mode(raw: u8) -> Result<AnimationUpdateMode, StatusCode> {
     match raw {
@@ -84,33 +79,20 @@ pub extern "C" fn acacia_animator2d_set_skeleton(entity: FfiEntity, asset_id_ptr
         }
         let e = Entity::from(entity);
         if is_deferred() {
-            return read_world(|world| {
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
+            if let Err(status) = show_animator_change(e, |animator| {
+                engine::animator_2d_set_skeleton(animator, engine::skeleton_handle(None, id))
+            }) {
+                return status;
+            }
+            push_world_command(move |world| {
+                if world.is_alive(e) {
+                    let handle = engine::skeleton_handle(world.get_resource::<AssetServer>().as_deref(), id);
+                    if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
+                        engine::animator_2d_set_skeleton(&mut animator, handle);
+                    }
                 }
-                let mut current = match overlay_get_value::<Animator2D>(e, ANIMATOR2D_OVERLAY)
-                    .or_else(|| world.get_component::<Animator2D>(e).map(|a| a.clone()))
-                {
-                    Some(a) => a,
-                    None => {
-                        set_last_error(MISSING_ANIMATOR2D);
-                        return StatusCode::ComponentNotFound;
-                    }
-                };
-                engine::animator_2d_set_skeleton(&mut current, engine::skeleton_handle(None, id));
-                overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
-                push_world_command(move |world| {
-                    if world.is_alive(e) {
-                        let handle = engine::skeleton_handle(world.get_resource::<AssetServer>().as_deref(), id);
-                        if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
-                            engine::animator_2d_set_skeleton(&mut animator, handle);
-                        }
-                    }
-                });
-                StatusCode::Ok
-            })
-            .unwrap_or_else(no_world_status);
+            });
+            return StatusCode::Ok;
         }
         write_world(|world| {
             if !world.is_alive(e) {
@@ -149,33 +131,20 @@ pub extern "C" fn acacia_animator2d_set_skin(entity: FfiEntity, has_skin: u8, as
         };
         let e = Entity::from(entity);
         if is_deferred() {
-            return read_world(|world| {
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
+            if let Err(status) = show_animator_change(e, |animator| {
+                engine::animator_2d_set_skin(animator, engine::skin_handle(None, id))
+            }) {
+                return status;
+            }
+            push_world_command(move |world| {
+                if world.is_alive(e) {
+                    let handle = engine::skin_handle(world.get_resource::<AssetServer>().as_deref(), id);
+                    if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
+                        engine::animator_2d_set_skin(&mut animator, handle);
+                    }
                 }
-                let mut current = match overlay_get_value::<Animator2D>(e, ANIMATOR2D_OVERLAY)
-                    .or_else(|| world.get_component::<Animator2D>(e).map(|a| a.clone()))
-                {
-                    Some(a) => a,
-                    None => {
-                        set_last_error(MISSING_ANIMATOR2D);
-                        return StatusCode::ComponentNotFound;
-                    }
-                };
-                engine::animator_2d_set_skin(&mut current, engine::skin_handle(None, id));
-                overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
-                push_world_command(move |world| {
-                    if world.is_alive(e) {
-                        let handle = engine::skin_handle(world.get_resource::<AssetServer>().as_deref(), id);
-                        if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
-                            engine::animator_2d_set_skin(&mut animator, handle);
-                        }
-                    }
-                });
-                StatusCode::Ok
-            })
-            .unwrap_or_else(no_world_status);
+            });
+            return StatusCode::Ok;
         }
         write_world(|world| {
             if !world.is_alive(e) {
@@ -230,17 +199,11 @@ pub extern "C" fn acacia_animator2d_set_custom_skin(entity: FfiEntity, handle: u
                     }
                     None => None,
                 };
-                let mut current = match overlay_get_value::<Animator2D>(e, ANIMATOR2D_OVERLAY)
-                    .or_else(|| world.get_component::<Animator2D>(e).map(|a| a.clone()))
-                {
-                    Some(a) => a,
-                    None => {
-                        set_last_error(MISSING_ANIMATOR2D);
-                        return StatusCode::ComponentNotFound;
-                    }
-                };
-                engine::animator_2d_bind_custom_skin(&mut current, binding.clone());
-                overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
+                if let Err(status) = show_animator_change(e, |animator| {
+                    engine::animator_2d_bind_custom_skin(animator, binding.clone())
+                }) {
+                    return status;
+                }
                 push_world_command(move |world| {
                     if world.is_alive(e)
                         && let Some(mut animator) = world.get_component_mut::<Animator2D>(e)
@@ -289,10 +252,8 @@ pub extern "C" fn acacia_animator2d_set_custom_skin(entity: FfiEntity, handle: u
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_clear_skin(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(()),
             |animator, ()| animator.clear_skin(),
         )
@@ -317,33 +278,20 @@ pub extern "C" fn acacia_animator2d_set_clip(entity: FfiEntity, has_clip: u8, as
         };
         let e = Entity::from(entity);
         if is_deferred() {
-            return read_world(|world| {
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
+            if let Err(status) = show_animator_change(e, |animator| {
+                engine::animator_2d_set_clip(animator, engine::clip_2d_handle(None, id))
+            }) {
+                return status;
+            }
+            push_world_command(move |world| {
+                if world.is_alive(e) {
+                    let handle = engine::clip_2d_handle(world.get_resource::<AssetServer>().as_deref(), id);
+                    if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
+                        engine::animator_2d_set_clip(&mut animator, handle);
+                    }
                 }
-                let mut current = match overlay_get_value::<Animator2D>(e, ANIMATOR2D_OVERLAY)
-                    .or_else(|| world.get_component::<Animator2D>(e).map(|a| a.clone()))
-                {
-                    Some(a) => a,
-                    None => {
-                        set_last_error(MISSING_ANIMATOR2D);
-                        return StatusCode::ComponentNotFound;
-                    }
-                };
-                engine::animator_2d_set_clip(&mut current, engine::clip_2d_handle(None, id));
-                overlay_record_value(e, ANIMATOR2D_OVERLAY, current);
-                push_world_command(move |world| {
-                    if world.is_alive(e) {
-                        let handle = engine::clip_2d_handle(world.get_resource::<AssetServer>().as_deref(), id);
-                        if let Some(mut animator) = world.get_component_mut::<Animator2D>(e) {
-                            engine::animator_2d_set_clip(&mut animator, handle);
-                        }
-                    }
-                });
-                StatusCode::Ok
-            })
-            .unwrap_or_else(no_world_status);
+            });
+            return StatusCode::Ok;
         }
         write_world(|world| {
             if !world.is_alive(e) {
@@ -371,13 +319,10 @@ pub extern "C" fn acacia_animator2d_get_auto_play(entity: FfiEntity, out: Out<'_
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out.write(u8::from(animator.auto_play()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out.write(u8::from(animator.auto_play()));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -389,10 +334,8 @@ pub extern "C" fn acacia_animator2d_set_auto_play(entity: FfiEntity, auto_play: 
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(value),
             engine::apply_animator_2d_auto_play,
         )
@@ -406,13 +349,10 @@ pub extern "C" fn acacia_animator2d_get_speed(entity: FfiEntity, out: Out<'_, f3
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out.write(animator.speed());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out.write(animator.speed());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -420,10 +360,8 @@ pub extern "C" fn acacia_animator2d_get_speed(entity: FfiEntity, out: Out<'_, f3
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| engine::check_animator_2d_speed(speed),
             engine::apply_animator_2d_speed,
         )
@@ -437,13 +375,10 @@ pub extern "C" fn acacia_animator2d_get_update_mode(entity: FfiEntity, out: Out<
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out.write(animator.update_mode() as u8);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out.write(animator.update_mode() as u8);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -455,10 +390,8 @@ pub extern "C" fn acacia_animator2d_set_update_mode(entity: FfiEntity, mode: u8)
             Ok(m) => m,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(mode),
             engine::apply_animator_2d_update_mode,
         )
@@ -476,13 +409,10 @@ pub unsafe extern "C" fn acacia_animator2d_get_clock(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let animator = match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D)
-        {
-            Ok(a) => a,
-            Err(status) => return status,
-        };
-        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-        unsafe { write_clock_name(Some(engine::animator_2d_clock_id(&animator)), out_ptr, out_cap, out_len) }
+        read_animator(Entity::from(entity), |animator| {
+            // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+            unsafe { write_clock_name(Some(engine::animator_2d_clock_id(animator)), out_ptr, out_cap, out_len) }
+        })
     })
 }
 
@@ -501,10 +431,8 @@ pub unsafe extern "C" fn acacia_animator2d_set_clock(
             Ok(c) => c,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(clock),
             engine::apply_animator_2d_clock,
         )
@@ -518,13 +446,10 @@ pub extern "C" fn acacia_animator2d_get_flip_x(entity: FfiEntity, out: Out<'_, u
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out.write(u8::from(animator.flip_x()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out.write(u8::from(animator.flip_x()));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -536,10 +461,8 @@ pub extern "C" fn acacia_animator2d_set_flip_x(entity: FfiEntity, flip_x: u8) ->
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(value),
             engine::apply_animator_2d_flip_x,
         )
@@ -553,13 +476,10 @@ pub extern "C" fn acacia_animator2d_get_flip_y(entity: FfiEntity, out: Out<'_, u
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out.write(u8::from(animator.flip_y()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out.write(u8::from(animator.flip_y()));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -571,10 +491,8 @@ pub extern "C" fn acacia_animator2d_set_flip_y(entity: FfiEntity, flip_y: u8) ->
             Ok(v) => v,
             Err(status) => return status,
         };
-        write_component::<Animator2D, _, _>(
+        write_animator(
             Entity::from(entity),
-            ANIMATOR2D_OVERLAY,
-            MISSING_ANIMATOR2D,
             |_| Ok::<_, &str>(value),
             engine::apply_animator_2d_flip_y,
         )
@@ -603,13 +521,10 @@ pub unsafe extern "C" fn acacia_animator2d_is_tag_active(
         if name.is_empty() {
             return invalid_argument("tag name must not be empty");
         }
-        match read_component::<Animator2D>(Entity::from(entity), ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
-            Ok(animator) => {
-                out.write(u8::from(engine::animator_2d_is_tag_active_named(&animator, name)));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_animator(Entity::from(entity), |animator| {
+            out.write(u8::from(engine::animator_2d_is_tag_active_named(animator, name)));
+            StatusCode::Ok
+        })
     })
 }
 

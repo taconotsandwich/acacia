@@ -1,9 +1,11 @@
+use core::cell::Cell;
+
 use acacia_core::Entity;
 use acacia_ecs::World;
 
 use super::{
-    read_component, read_resource, write_component, write_component_with_status, write_resource,
-    write_resource_with_status,
+    read_component, read_component_noted, read_component_with, read_resource, write_component, write_component_noted,
+    write_component_overlay, write_component_with_status, write_resource, write_resource_with_status,
 };
 use crate::error_buffer::{peek_last_error, set_last_error};
 use crate::ffi::world_ptr::enter_world;
@@ -552,4 +554,146 @@ fn read_ignores_stale_overlay_outside_deferred_dispatch() {
         script_commands::end_script_overlay();
     })
     .unwrap();
+}
+
+thread_local! {
+    static CLONES: Cell<u32> = const { Cell::new(0) };
+}
+
+struct Tracked(i32);
+
+impl Clone for Tracked {
+    fn clone(&self) -> Self {
+        CLONES.with(|clones| clones.set(clones.get() + 1));
+        Self(self.0)
+    }
+}
+
+impl acacia_ecs::Component for Tracked {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
+    fn name() -> &'static str {
+        "TestCheckedWriteTracked"
+    }
+}
+
+const TRACKED_OVERLAY: &str = "test.checked_write.tracked";
+const MISSING_TRACKED: &str = "tracked component not found";
+
+fn add_tracked(entity: Entity, delta: i32) -> StatusCode {
+    write_component(
+        entity,
+        TRACKED_OVERLAY,
+        MISSING_TRACKED,
+        |current: &Tracked| {
+            if current.0 + delta < 0 {
+                return Err("below zero");
+            }
+            Ok(delta)
+        },
+        |target, delta| target.0 += delta,
+    )
+}
+
+fn read_tracked(entity: Entity) -> Result<i32, StatusCode> {
+    read_component_with(entity, TRACKED_OVERLAY, MISSING_TRACKED, |tracked: &Tracked| tracked.0)
+}
+
+fn world_with_tracked() -> (World, Entity) {
+    let mut world = World::new();
+    world.register_component::<Tracked>("Tracked");
+    let entity = world.spawn();
+    world.add_component(entity, Tracked(2));
+    CLONES.with(|clones| clones.set(0));
+    (world, entity)
+}
+
+#[test]
+fn a_dispatch_clones_a_component_only_for_its_first_accepted_write() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_tracked();
+    let clones = || CLONES.with(Cell::get);
+
+    let commands = enter_world(&mut world, |_scope| {
+        assert_eq!(read_tracked(entity), Ok(2));
+        assert_eq!(add_tracked(entity, 1), StatusCode::Ok);
+        let _deferred = DeferredGuard::enter();
+        assert_eq!(read_tracked(entity), Ok(3));
+        assert_eq!(add_tracked(entity, -4), StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "below zero");
+        assert_eq!(clones(), 0);
+
+        assert_eq!(add_tracked(entity, 1), StatusCode::Ok);
+        assert_eq!(clones(), 1);
+        assert_eq!(add_tracked(entity, 2), StatusCode::Ok);
+        assert_eq!(
+            write_component_overlay(entity, TRACKED_OVERLAY, MISSING_TRACKED, |tracked: &mut Tracked| {
+                tracked.0 += 10;
+                tracked.0
+            }),
+            Ok(16)
+        );
+        assert_eq!(read_tracked(entity), Ok(16));
+        assert_eq!(clones(), 1);
+        script_commands::take_commands()
+    })
+    .unwrap();
+
+    assert_eq!(commands.len(), 2);
+    assert_eq!(
+        script_commands::apply_core_commands(&mut world, commands),
+        StatusCode::Ok
+    );
+    assert_eq!(world.get_component::<Tracked>(entity).unwrap().0, 6);
+}
+
+#[test]
+fn a_noted_write_hands_over_its_value_and_clones_nothing() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_tracked();
+    let read_noted = |noted: Option<i32>| {
+        read_component_noted(
+            entity,
+            TRACKED_OVERLAY,
+            MISSING_TRACKED,
+            || noted,
+            |tracked: &Tracked| tracked.0,
+        )
+    };
+    let set = |value: i32, noted: &mut Option<i32>| {
+        write_component_noted(
+            entity,
+            TRACKED_OVERLAY,
+            MISSING_TRACKED,
+            |_: &Tracked| if value < 0 { Err("below zero") } else { Ok(value) },
+            |target, value| target.0 = value,
+            |value| *noted = Some(*value),
+        )
+    };
+
+    let commands = enter_world(&mut world, |_scope| {
+        let mut noted = None;
+        assert_eq!(set(4, &mut noted), StatusCode::Ok);
+        assert_eq!((noted, read_tracked(entity)), (None, Ok(4)));
+        assert_eq!(read_noted(Some(8)), Ok(4));
+
+        let _deferred = DeferredGuard::enter();
+        assert_eq!(set(-1, &mut noted), StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "below zero");
+        assert_eq!(noted, None);
+        assert_eq!(set(9, &mut noted), StatusCode::Ok);
+        assert_eq!((noted, read_tracked(entity)), (Some(9), Ok(4)));
+        assert_eq!(read_noted(noted), Ok(9));
+        assert_eq!(read_noted(None), Ok(4));
+        script_commands::take_commands()
+    })
+    .unwrap();
+
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        script_commands::apply_core_commands(&mut world, commands),
+        StatusCode::Ok
+    );
+    assert_eq!(world.get_component::<Tracked>(entity).unwrap().0, 9);
+    assert_eq!(CLONES.with(Cell::get), 0);
 }

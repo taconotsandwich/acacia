@@ -5,8 +5,9 @@
 //! an infallible `apply`. On a rejected check, `set_last_error` records the
 //! diagnostic, the mapped [`StatusCode`] is returned, and neither the script
 //! overlay nor the deferred command queue changes. Inside a deferred dispatch,
-//! an accepted write applies immediately to an overlay clone (so later reads
-//! and checks in the same dispatch observe it) and enqueues the live mutation
+//! an accepted write applies immediately to an overlay value (so later reads
+//! and checks in the same dispatch observe it), a clone of the component that
+//! the first write makes and later ones change in place, and enqueues the live mutation
 //! through [`script_commands::push_world_command`]. Outside deferred dispatch,
 //! the write applies directly in [`write_world`] after `check` succeeds so a
 //! rejected write never borrows component or resource storage mutably.
@@ -46,10 +47,75 @@ fn report_check_error<E: Display>(error: &E, map_error: impl FnOnce(&E) -> Statu
     map_error(error)
 }
 
-/// Read `entity`'s component `C` as a script sees it: the pending overlay
-/// value recorded under `overlay_key` during deferred dispatch, or the live
-/// component from `World` otherwise.
+/// Read `entity`'s component `C` as a script sees it, as a copy.
+/// [`read_component_with`] reads part of it without one.
 pub fn read_component<C>(entity: Entity, overlay_key: &'static str, missing: &str) -> Result<C, StatusCode>
+where
+    C: Component + Clone,
+{
+    read_component_with(entity, overlay_key, missing, C::clone)
+}
+
+/// Run `read` on `entity`'s component `C` as a script sees it: the pending
+/// overlay value recorded under `overlay_key` during deferred dispatch, or the
+/// live component from `World` otherwise. `read` must not write an overlay.
+pub fn read_component_with<C, T>(
+    entity: Entity,
+    overlay_key: &'static str,
+    missing: &str,
+    read: impl FnOnce(&C) -> T,
+) -> Result<T, StatusCode>
+where
+    C: Component,
+{
+    read_component_noted(entity, overlay_key, missing, || None, read)
+}
+
+/// [`read_component_with`] for a domain whose deferred writes go through
+/// [`write_component_noted`]: during deferred dispatch, what `noted` finds in
+/// the domain's own record comes before the component.
+pub fn read_component_noted<C, T>(
+    entity: Entity,
+    overlay_key: &'static str,
+    missing: &str,
+    noted: impl FnOnce() -> Option<T>,
+    read: impl FnOnce(&C) -> T,
+) -> Result<T, StatusCode>
+where
+    C: Component,
+{
+    read_world(|world| {
+        if !world.is_alive(entity) {
+            return Err(dead_entity());
+        }
+        let mut read = Some(read);
+        let mut run = |component: &C| read.take().map(|read| read(component));
+        if script_commands::is_deferred() {
+            if let Some(value) = noted() {
+                return Ok(value);
+            }
+            if let Some(value) = script_commands::overlay_read_value(entity, overlay_key, &mut run) {
+                return value.ok_or_else(|| missing_component(missing));
+            }
+        }
+        world
+            .get_component::<C>(entity)
+            .and_then(|component| run(&component))
+            .ok_or_else(|| missing_component(missing))
+    })
+    .unwrap_or_else(|| Err(no_world()))
+}
+
+/// Show the rest of a deferred dispatch a write to `entity`'s component `C`:
+/// `apply` changes the overlay value under `overlay_key`, which starts as a copy
+/// of the live component. The caller queues the live write itself. `apply` must
+/// not touch an overlay.
+pub fn write_component_overlay<C, T>(
+    entity: Entity,
+    overlay_key: &'static str,
+    missing: &str,
+    apply: impl FnOnce(&mut C) -> T,
+) -> Result<T, StatusCode>
 where
     C: Component + Clone,
 {
@@ -57,15 +123,13 @@ where
         if !world.is_alive(entity) {
             return Err(dead_entity());
         }
-        if script_commands::is_deferred()
-            && let Some(pending) = script_commands::overlay_get_value::<C>(entity, overlay_key)
-        {
-            return Ok(pending);
+        if script_commands::overlay_read_value(entity, overlay_key, |_: &C| ()).is_none() {
+            let Some(component) = world.get_component::<C>(entity) else {
+                return Err(missing_component(missing));
+            };
+            script_commands::overlay_record_value(entity, overlay_key, component.clone());
         }
-        world
-            .get_component::<C>(entity)
-            .map(|component| component.clone())
-            .ok_or_else(|| missing_component(missing))
+        script_commands::overlay_change_value(entity, overlay_key, apply).ok_or_else(|| missing_component(missing))
     })
     .unwrap_or_else(|| Err(no_world()))
 }
@@ -105,26 +169,76 @@ where
     E: Display,
 {
     if script_commands::is_deferred() {
-        let mut current = match read_component::<C>(entity, overlay_key, missing) {
-            Ok(value) => value,
+        let validated = match read_component_with(entity, overlay_key, missing, check) {
+            Ok(Ok(validated)) => validated,
+            Ok(Err(error)) => return report_check_error(&error, map_error),
             Err(status) => return status,
         };
-        let validated = match check(&current) {
-            Ok(validated) => validated,
-            Err(error) => return report_check_error(&error, map_error),
-        };
-        apply(&mut current, validated.clone());
-        script_commands::overlay_record_value(entity, overlay_key, current);
-        script_commands::push_world_command(move |world| {
-            if world.is_alive(entity)
-                && let Some(mut component) = world.get_component_mut::<C>(entity)
-            {
-                apply(&mut component, validated);
-            }
-        });
+        let shown = validated.clone();
+        if let Err(status) = write_component_overlay(entity, overlay_key, missing, |component| apply(component, shown))
+        {
+            return status;
+        }
+        queue_component_write(entity, apply, validated);
         return StatusCode::Ok;
     }
 
+    write_live_component(entity, missing, check, apply, map_error)
+}
+
+/// Validate and apply a write to `entity`'s component `C` for a domain that
+/// keeps a smaller record of its deferred writes than a copy of `C`. A deferred
+/// write leaves the overlay under `overlay_key` as it is and hands the accepted
+/// value to `note`; the domain's reads consult what `note` recorded.
+pub fn write_component_noted<C, V, E>(
+    entity: Entity,
+    overlay_key: &'static str,
+    missing: &str,
+    check: impl FnOnce(&C) -> Result<V, E>,
+    apply: impl Fn(&mut C, V) + Send + Sync + 'static,
+    note: impl FnOnce(&V),
+) -> StatusCode
+where
+    C: Component,
+    V: Send + Sync + 'static,
+    E: Display,
+{
+    let map_error = |_: &E| StatusCode::InvalidArgument;
+    if !script_commands::is_deferred() {
+        return write_live_component(entity, missing, check, apply, map_error);
+    }
+    match read_component_with(entity, overlay_key, missing, check) {
+        Ok(Ok(validated)) => {
+            note(&validated);
+            queue_component_write(entity, apply, validated);
+            StatusCode::Ok
+        }
+        Ok(Err(error)) => report_check_error(&error, map_error),
+        Err(status) => status,
+    }
+}
+
+fn queue_component_write<C: Component, V: Send + Sync + 'static>(
+    entity: Entity,
+    apply: impl Fn(&mut C, V) + Send + Sync + 'static,
+    validated: V,
+) {
+    script_commands::push_world_command(move |world| {
+        if world.is_alive(entity)
+            && let Some(mut component) = world.get_component_mut::<C>(entity)
+        {
+            apply(&mut component, validated);
+        }
+    });
+}
+
+fn write_live_component<C: Component, V, E: Display>(
+    entity: Entity,
+    missing: &str,
+    check: impl FnOnce(&C) -> Result<V, E>,
+    apply: impl Fn(&mut C, V),
+    map_error: impl FnOnce(&E) -> StatusCode,
+) -> StatusCode {
     write_world(|world| {
         if !world.is_alive(entity) {
             return dead_entity();
