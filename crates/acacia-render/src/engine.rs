@@ -539,19 +539,3 @@ pub fn apply_text_renderer_fields(renderer: &mut TextRenderer, fields: Validated
     renderer.max_width = fields.max_width;
     renderer.raster_mode = fields.raster_mode;
 }
-
-/// Construct a validated [`TextRenderer`] from validated fields and text.
-pub fn build_text_renderer(fields: ValidatedTextRendererFields, text: String) -> TextRenderer {
-    TextRenderer {
-        text,
-        font: fields.font,
-        font_size: fields.font_size,
-        color: fields.color,
-        sort_layer: fields.sort_layer,
-        sort_order: fields.sort_order,
-        visible: fields.visible,
-        pixels_per_unit: fields.pixels_per_unit,
-        max_width: fields.max_width,
-        raster_mode: fields.raster_mode,
-    }
-}

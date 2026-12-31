@@ -5,7 +5,6 @@ use acacia_render::CameraRenderOverrides;
 use acacia_render::engine::{
     setting_value_from_binary_value, setting_value_kind_from_u8, setting_value_to_binary_value,
 };
-use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
@@ -19,6 +18,13 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<CameraRenderOverrides>("CameraRenderOverrides");
     world
+}
+
+/// A camera's entity carrying default overrides, as a loaded node asset leaves it.
+fn authored(world: &mut World) -> acacia_core::Entity {
+    let entity = world.spawn();
+    world.add_component(entity, CameraRenderOverrides::default());
+    entity
 }
 
 fn read_setting(entity: FfiEntity, feature: &str, key: &str) -> Result<Option<SettingValue>, StatusCode> {
@@ -91,13 +97,10 @@ fn write_setting(entity: FfiEntity, feature: &str, key: &str, value: &SettingVal
 }
 
 #[test]
-fn add_mutate_read_clear_and_remove_round_trip() {
+fn mutate_read_and_clear_round_trip() {
     let mut world = setup_world();
+    let entity = FfiEntity::from(authored(&mut world));
     enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        assert_eq!(acacia_camera_render_overrides_add(entity), StatusCode::Ok);
-        assert_eq!(acacia_camera_render_overrides_add(entity), StatusCode::AlreadyExists);
-
         let (status, empty) = out_value(|out| acacia_camera_render_overrides_is_empty(entity, out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(empty, 1);
@@ -162,12 +165,46 @@ fn add_mutate_read_clear_and_remove_round_trip() {
         let (status, empty) = out_value(|out| acacia_camera_render_overrides_is_empty(entity, out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(empty, 1);
+    })
+    .expect("world entered");
+}
 
-        assert_eq!(acacia_camera_render_overrides_remove(entity), StatusCode::Ok);
+#[test]
+fn every_export_requires_authored_overrides() {
+    let mut world = setup_world();
+    let bare = world.spawn();
+    let entity = FfiEntity::from(bare);
+    enter_world(&mut world, |scope| {
+        let feature = "acacia::bloom";
+        let (status, _) = out_value(|out| acacia_camera_render_overrides_is_empty(entity, out));
+        assert_eq!(status, StatusCode::ComponentNotFound);
         assert_eq!(
-            acacia_camera_render_overrides_remove(entity),
+            acacia_scripting_core::error_buffer::peek_last_error(),
+            "entity has no CameraRenderOverrides"
+        );
+        // SAFETY: `feature` bytes are valid UTF-8.
+        let status = unsafe {
+            acacia_camera_render_overrides_set_feature_enabled(entity, feature.as_ptr(), feature.len() as i32, 1)
+        };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!(
+            write_setting(entity, feature, "threshold", &SettingValue::F32(1.0)),
             StatusCode::ComponentNotFound
         );
+        assert_eq!(
+            read_setting(entity, feature, "threshold"),
+            Err(StatusCode::ComponentNotFound)
+        );
+        assert_eq!(
+            acacia_camera_render_overrides_clear_all(entity),
+            StatusCode::ComponentNotFound
+        );
+        scope.with_mut(|world| {
+            assert!(
+                world.get_component::<CameraRenderOverrides>(bare).is_none(),
+                "a refused write attaches nothing"
+            );
+        });
     })
     .expect("world entered");
 }
@@ -175,13 +212,12 @@ fn add_mutate_read_clear_and_remove_round_trip() {
 #[test]
 fn deferred_commands_read_through_overlay_and_commit_on_flush() {
     let mut world = setup_world();
-    let entity = world.spawn();
+    let entity = authored(&mut world);
     let ffi_entity = FfiEntity::from(entity);
     enter_world(&mut world, |scope| {
         acacia_scripting_core::ffi::world_ptr::with_world(|world| {
             let deferred = DeferredCommandScope::enter_without_write_access(world);
             begin_script_overlay();
-            assert_eq!(acacia_camera_render_overrides_add(ffi_entity), StatusCode::Ok);
             let feature = "acacia::depth_of_field";
             // SAFETY: valid UTF-8 span.
             let status = unsafe {
@@ -206,6 +242,13 @@ fn deferred_commands_read_through_overlay_and_commit_on_flush() {
         })
         .unwrap();
         scope.with_mut(|world| {
+            assert!(
+                world
+                    .get_component::<CameraRenderOverrides>(entity)
+                    .expect("authored overrides")
+                    .is_empty(),
+                "a deferred write waits for the flush"
+            );
             flush_core_commands(world);
             let stored = world
                 .get_component::<CameraRenderOverrides>(entity)
@@ -221,12 +264,43 @@ fn deferred_commands_read_through_overlay_and_commit_on_flush() {
 }
 
 #[test]
+fn a_deferred_write_does_not_restore_overrides_removed_before_the_flush() {
+    let mut world = setup_world();
+    let entity = authored(&mut world);
+    let ffi_entity = FfiEntity::from(entity);
+    enter_world(&mut world, |scope| {
+        acacia_scripting_core::ffi::world_ptr::with_world(|world| {
+            let deferred = DeferredCommandScope::enter_without_write_access(world);
+            begin_script_overlay();
+            let feature = "acacia::bloom";
+            // SAFETY: valid UTF-8 span.
+            let status = unsafe {
+                acacia_camera_render_overrides_set_feature_enabled(
+                    ffi_entity,
+                    feature.as_ptr(),
+                    feature.len() as i32,
+                    1,
+                )
+            };
+            assert_eq!(status, StatusCode::Ok);
+            deferred.commit();
+            end_script_overlay();
+        })
+        .unwrap();
+        scope.with_mut(|world| {
+            world.remove_component::<CameraRenderOverrides>(entity);
+            flush_core_commands(world);
+            assert!(world.get_component::<CameraRenderOverrides>(entity).is_none());
+        });
+    })
+    .expect("world entered");
+}
+
+#[test]
 fn invalid_arguments_are_rejected_without_mutating() {
     let mut world = setup_world();
+    let entity = FfiEntity::from(authored(&mut world));
     enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        assert_eq!(acacia_camera_render_overrides_add(entity), StatusCode::Ok);
-
         // SAFETY: testing invalid arguments rejected at the boundary.
         let bad_enabled = unsafe {
             acacia_camera_render_overrides_set_feature_enabled(

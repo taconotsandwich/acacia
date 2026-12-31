@@ -15,51 +15,34 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const OVERLAY: &str = "acacia.render.CameraRenderOverrides";
 
-fn read_state(entity: Entity) -> Result<Option<CameraRenderOverrides>, StatusCode> {
+fn read_overrides(entity: Entity) -> Result<CameraRenderOverrides, StatusCode> {
     with_world(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
         }
+        let Some(overrides) = world.get_component::<CameraRenderOverrides>(entity) else {
+            set_last_error("entity has no CameraRenderOverrides");
+            return Err(StatusCode::ComponentNotFound);
+        };
         if is_deferred()
-            && let Some(pending) = overlay_get_value::<Option<CameraRenderOverrides>>(entity, OVERLAY)
+            && let Some(pending) = overlay_get_value::<CameraRenderOverrides>(entity, OVERLAY)
         {
             return Ok(pending);
         }
-        Ok(world
-            .get_component::<CameraRenderOverrides>(entity)
-            .map(|component| component.clone()))
+        Ok(overrides.clone())
     })
     .unwrap_or(Err(StatusCode::InternalError))
 }
 
-pub(crate) fn camera_render_overrides_exists(world: &acacia_ecs::World, entity: Entity) -> bool {
-    if is_deferred()
-        && let Some(pending) = overlay_get_value::<Option<CameraRenderOverrides>>(entity, OVERLAY)
-    {
-        return pending.is_some();
-    }
-    world.get_component::<CameraRenderOverrides>(entity).is_some()
-}
-
-fn read_overrides(entity: Entity) -> Result<CameraRenderOverrides, StatusCode> {
-    read_state(entity)?.ok_or_else(|| {
-        set_last_error("entity has no CameraRenderOverrides");
-        StatusCode::ComponentNotFound
-    })
-}
-
-fn write_overrides(entity: Entity, overrides: Option<CameraRenderOverrides>) -> StatusCode {
+fn write_overrides(entity: Entity, overrides: CameraRenderOverrides) -> StatusCode {
     if is_deferred() {
         overlay_record_value(entity, OVERLAY, overrides.clone());
     }
     let apply = move |world: &mut acacia_ecs::World| {
-        if !world.is_alive(entity) {
-            return;
-        }
-        if let Some(overrides) = overrides {
-            world.add_component(entity, overrides);
-        } else {
-            world.remove_component::<CameraRenderOverrides>(entity);
+        if world.is_alive(entity)
+            && let Some(mut component) = world.get_component_mut::<CameraRenderOverrides>(entity)
+        {
+            *component = overrides;
         }
     };
     if is_deferred() {
@@ -70,31 +53,6 @@ fn write_overrides(entity: Entity, overrides: Option<CameraRenderOverrides>) -> 
             .map(|()| StatusCode::Ok)
             .unwrap_or(StatusCode::InternalError)
     }
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_camera_render_overrides_add(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let entity = Entity::from(entity);
-        match read_state(entity) {
-            Ok(Some(_)) => StatusCode::AlreadyExists,
-            Ok(None) => write_overrides(entity, Some(CameraRenderOverrides::default())),
-            Err(status) => status,
-        }
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_camera_render_overrides_remove(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let entity = Entity::from(entity);
-        match read_overrides(entity) {
-            Ok(_) => write_overrides(entity, None),
-            Err(status) => status,
-        }
-    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -194,7 +152,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_set_feature_enabled(
             Err(status) => return status,
         };
         apply_set_feature_enabled(&mut overrides, feature_id.to_owned(), enabled);
-        write_overrides(entity, Some(overrides))
+        write_overrides(entity, overrides)
     })
 }
 
@@ -229,7 +187,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_clear_feature_enabled(
         };
         let removed = apply_clear_feature_enabled(&mut overrides, feature_id);
         out_removed.write(u8::from(removed));
-        write_overrides(entity, Some(overrides))
+        write_overrides(entity, overrides)
     })
 }
 
@@ -393,7 +351,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_set_feature_setting(
             Err(status) => return status,
         };
         apply_set_feature_setting(&mut overrides, feature_id.to_owned(), key.to_owned(), setting_value);
-        write_overrides(entity, Some(overrides))
+        write_overrides(entity, overrides)
     })
 }
 
@@ -439,7 +397,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_clear_feature_setting(
         };
         let removed = apply_clear_feature_setting(&mut overrides, feature_id, key);
         out_removed.write(u8::from(removed));
-        write_overrides(entity, Some(overrides))
+        write_overrides(entity, overrides)
     })
 }
 
@@ -453,7 +411,7 @@ pub extern "C" fn acacia_camera_render_overrides_clear_all(entity: FfiEntity) ->
             Err(status) => return status,
         };
         apply_clear_all(&mut overrides);
-        write_overrides(entity, Some(overrides))
+        write_overrides(entity, overrides)
     })
 }
 

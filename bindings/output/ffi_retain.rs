@@ -1718,8 +1718,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_world_to_screen();
         #[cfg(feature = "acacia-rendering")]
-        fn acacia_camera_render_overrides_add();
-        #[cfg(feature = "acacia-rendering")]
         fn acacia_camera_render_overrides_clear_all();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_camera_render_overrides_clear_feature_enabled();
@@ -1731,8 +1729,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_camera_render_overrides_get_feature_setting();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_camera_render_overrides_is_empty();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_camera_render_overrides_remove();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_camera_render_overrides_set_feature_enabled();
         #[cfg(feature = "acacia-rendering")]
@@ -4043,11 +4039,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain3d_write_heights();
         fn acacia_text_asset_text();
         #[cfg(feature = "acacia-rendering")]
-        fn acacia_text_renderer_add();
-        #[cfg(feature = "acacia-rendering")]
         fn acacia_text_renderer_get();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_text_renderer_remove();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_text_renderer_set();
         #[cfg(feature = "acacia-rendering")]
@@ -6710,8 +6702,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_world_to_screen as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_camera_render_overrides_add as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_camera_render_overrides_clear_all as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_camera_render_overrides_clear_feature_enabled as *const () as usize);
@@ -6723,8 +6713,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera_render_overrides_get_feature_setting as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_camera_render_overrides_is_empty as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_camera_render_overrides_remove as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_camera_render_overrides_set_feature_enabled as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -9035,11 +9023,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain3d_write_heights as *const () as usize);
     black_box(acacia_text_asset_text as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_text_renderer_add as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_text_renderer_get as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_text_renderer_remove as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_text_renderer_set as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

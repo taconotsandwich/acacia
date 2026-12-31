@@ -1,16 +1,8 @@
 pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(|world, entity, kind| match kind {
-        65 => acacia_scripting_ffi::component_exists!(
-            65,
-            acacia_render::TextRenderer,
-            crate::text_renderer::text_renderer_exists(world, entity),
-        ),
-        86 => acacia_scripting_ffi::component_exists!(
-            86,
-            acacia_render::CameraRenderOverrides,
-            crate::camera_overrides::camera_render_overrides_exists(world, entity),
-        ),
+        65 => acacia_scripting_ffi::component_exists!(65, world, entity, acacia_render::TextRenderer),
+        86 => acacia_scripting_ffi::component_exists!(86, world, entity, acacia_render::CameraRenderOverrides),
         _ => None,
     });
     acacia_scripting_core::requested_assets::register::<Package>(&[

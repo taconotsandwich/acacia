@@ -59,8 +59,8 @@ Package: `acacia-rendering`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
-| `camera_overrides` | `acacia_camera_render_overrides_*` component exports with deferred script overlay |
-| `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
+| `camera_overrides` | `acacia_camera_render_overrides_*` reads and writes of an existing component, with deferred script overlay |
+| `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` reads and writes of an existing component, with deferred script overlay |
 | `screen_capture`, `render_zones`, `graphics`, `graphics_options`, `color_vision` | Captures, zone query handles, adapter snapshot, `Graphics` options, quality level and `ScreenSize`, the color vision filter |
 | `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
@@ -105,6 +105,9 @@ Package: `acacia-rendering`. Zone: runtime.
    handles through `queue_finalized` onto their owning registry's
    `DroppedHandles` (returning `Ok` if queued or if that registry already
    dropped, and `InternalError` for unknown handles).
+8. No export attaches or removes a `TextRenderer` or `CameraRenderOverrides`:
+   reads and writes return `ComponentNotFound` without the component, and a
+   deferred write whose component is gone at the flush is dropped.
 
 ## Dependencies
 
@@ -126,12 +129,11 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: texture creation refusals, image upload, pixel access,
-  blit refusals, `TextRenderer` lifecycle and deferred overlay, captures,
-  the color vision filter,
-  zones, the snapshot, pipeline building, features, frame scope, scoped
-  `RenderGraph` / pass builders / feature registration,
-  `RemovedGpuResources`, particle system helpers, loaded-asset queries,
-  and asset request id checks.
+  blit refusals, `TextRenderer` and `CameraRenderOverrides` writes and
+  deferred overlay, captures, the color vision filter, zones, the
+  snapshot, pipeline building, features, frame scope, scoped `RenderGraph`
+  / pass builders / feature registration, `RemovedGpuResources`, particle
+  system helpers, loaded-asset queries, and asset request id checks.
 - `tests/integration/readback.rs`: GPU screen capture readback, image
   texture upload/oversize rejection, GPU `acacia_graphics_blit` over all
   four `TextureRef` kinds and sRGB format conversion, real-GPU device limits
