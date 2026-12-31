@@ -20,11 +20,11 @@ Package: `acacia-editor`. Zone: tooling.
   the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last
   (`wake_on_remote_inspection` hands the host's waker to remote inspection transports).
 - Records undoable commands with an `EditorTransactionId` and journals file moves, multi-file asset
-  creation (`create_project_assets_journaled`), and rewrites so undo/redo restore exact bytes and IDs,
-  warning in the Console with dependents on move or delete. A mid-way failure restores every file.
-  Folders and effective imports step through editor trash, batched imports at outermost stop,
-  background imports while replaying from base (`apply_requested_import`); custom steps run loaded
-  extension code's `CustomOperationCommands`, dropped on unload.
+  creation (`create_project_assets_journaled`) and rewrites (`rewrite_project_assets_journaled`) so
+  undo/redo restore exact bytes and IDs, warning in the Console on move or delete; a mid-way failure
+  restores every file. Folders and effective imports step through editor trash, batched imports at
+  outermost stop, background imports while replaying from base (`apply_requested_import`); custom
+  steps run loaded extension code's `CustomOperationCommands`, dropped on unload.
 - Holds editor view state apart from widgets (`EditorPresentation`) and the dock (`dock`).
 - Defines the seams package editor crates register into (`package`) and serves
   their routes (`PackageRouteHandler`). `acacia-editor-ffi` exports the C ABI.

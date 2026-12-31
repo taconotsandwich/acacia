@@ -139,7 +139,7 @@ where
 
 /// Read integer argument `name` as a `T`, exactly as [`host_integer`] reads
 /// it, or `None` when the request leaves it out or passes null.
-pub(crate) fn optional_integer_arg<T>(request: &EditorHostRequest, name: &str) -> Result<Option<T>, EditorHostResponse>
+pub fn optional_integer_arg<T>(request: &EditorHostRequest, name: &str) -> Result<Option<T>, EditorHostResponse>
 where
     T: TryFrom<i64> + TryFrom<u64>,
 {
@@ -208,7 +208,7 @@ pub(crate) fn list_string_arg(request: &EditorHostRequest, name: &str) -> Result
         .collect()
 }
 
-pub(crate) fn bool_arg(request: &EditorHostRequest, name: &str) -> Result<bool, EditorHostResponse> {
+pub fn bool_arg(request: &EditorHostRequest, name: &str) -> Result<bool, EditorHostResponse> {
     request
         .arguments
         .get(name)
@@ -262,7 +262,7 @@ pub fn vec2_arg(
     })
 }
 
-pub(crate) fn vec3_arg(
+pub fn vec3_arg(
     request: &EditorHostRequest,
     object: Option<&BTreeMap<String, EditorHostValue>>,
     name: &str,
