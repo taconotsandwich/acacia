@@ -9,7 +9,10 @@ use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
+use acacia_audio_voice::{
+    voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
+    voice::modulation::AudioModulator,
+};
 use std::sync::Arc;
 
 #[path = "effect_automation/order.rs"]
@@ -194,18 +197,19 @@ fn effect_clock_curves_cross_blocks_and_cancel_to_latest_base() {
 
 #[test]
 fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() {
-    let modulator = Modulator::effect_parameter(
-        0,
-        AudioEffectKind::Gain,
-        0,
-        2.0,
-        ModulatorSource::Random {
-            min: 1.0,
-            max: 1.0,
-            rate_hz: 0.0,
-            seed: 0,
+    let modulator = AudioModulator::Random {
+        min: 1.0,
+        max: 1.0,
+        rate_hz: 0.0,
+        seed: 0,
+        target: AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount: 2.0,
         },
-    );
+        combination: AudioModulationCombination::Add,
+    };
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         if bus {

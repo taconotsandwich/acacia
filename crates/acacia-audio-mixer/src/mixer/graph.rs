@@ -10,7 +10,7 @@ use acacia_audio_core::RenderLimits;
 
 use super::topology::GraphLayout;
 
-use acacia_audio_voice::voice::modulation::ModulationTarget;
+use acacia_audio_voice::voice::modulation::AudioModulationTarget;
 
 use crate::config::{AudioMixerSettings, db_to_linear};
 use acacia_audio_clock::AudioSendTap;
@@ -239,7 +239,7 @@ impl BusGraph {
                 rate,
                 &self.scratch.modulation_inputs,
             );
-            let modulates_gain = self.scratch.modulation.has(ModulationTarget::Volume);
+            let modulates_gain = self.scratch.modulation.has(AudioModulationTarget::Volume);
             if let Some(duck) = route.sidechain {
                 let key = self.layout.index(duck.key_bus).expect("validated sidechain key");
                 let mut previous = self.buses[index].duck_gain;
@@ -307,7 +307,7 @@ impl BusGraph {
                     let gain = if modulates_gain {
                         self.scratch
                             .modulation
-                            .apply(ModulationTarget::Volume, frame_index, gain)
+                            .apply(AudioModulationTarget::Volume, frame_index, gain)
                             .max(0.0) as f32
                     } else {
                         gain
@@ -379,9 +379,9 @@ impl BusGraph {
             let Some(send) = send else {
                 continue;
             };
-            let target = ModulationTarget::SendLevel {
+            let target = AudioModulationTarget::SendLevel {
                 bus: self.layout.routes[send.target as usize].id,
-                tap,
+                pre_fader: tap == AudioSendTap::PreFader,
             };
             let modulated = self.scratch.modulation.has(target);
             if send.source as usize == source && send.tap == tap && (send.level > 0.0 || modulated) {
@@ -465,7 +465,7 @@ struct BusMix {
 
 struct SendControl<'a> {
     curve: &'a acacia_audio_clock::AutomationCurve,
-    modulation: Option<(&'a ModulationBlock, ModulationTarget)>,
+    modulation: Option<(&'a ModulationBlock, AudioModulationTarget)>,
     buffer: &'a mut [f32],
 }
 

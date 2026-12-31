@@ -40,7 +40,7 @@ pub struct RecordedVoiceStart<
     pub ducking: acacia_audio_mixer::command::DuckingRamp,
     pub key_off: bool,
     pub preset_pending: bool,
-    pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],

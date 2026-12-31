@@ -4,7 +4,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::Modulator,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulator, voice::modulation::AudioModulatorOwner,
     voice::modulation::ModulatorAction,
 };
 
@@ -20,7 +20,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(self.buses[index].modulators[slot].map(|value| value.handle(AudioModulatorOwner::Bus, bus.0, slot)))
     }
 
-    pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
+    pub fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
         let bus = handle.bus().ok_or_else(invalid_handle)?;
         validate_slot(handle.slot())?;
         let index = self.bus_index(bus)?;
@@ -34,7 +34,7 @@ impl<H: ControlHost> AudioMixer<H> {
         &mut self,
         bus: AudioBusId,
         slot: usize,
-        modulator: Option<Modulator>,
+        modulator: Option<AudioModulator>,
     ) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
@@ -46,8 +46,8 @@ impl<H: ControlHost> AudioMixer<H> {
                     .filter(|effect| effect.kind == acacia_audio_effects::effects::AudioEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
-            if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus: target, .. } =
-                modulator.target
+            if let acacia_audio_voice::voice::modulation::AudioModulationTarget::SendLevel { bus: target, .. } =
+                modulator.target()
             {
                 self.bus_index(target)?;
                 if target == bus {

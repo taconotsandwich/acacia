@@ -8,9 +8,8 @@ use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_voice::voice::modulation::LfoWaveform;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::AudioModulator;
+use acacia_audio_voice::voice::modulation::{AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget};
 
 #[path = "modulation/retrigger.rs"]
 mod retrigger;
@@ -44,26 +43,30 @@ fn event_modulator_handles_survive_stop_start_and_reject_release() {
     assert!(h.events.restart_modulator(first).is_err());
 }
 
-fn gain(value: f32) -> Modulator {
-    Modulator::volume(acacia_audio_voice::voice::modulation::ModulatorSource::Random {
+fn gain(value: f32) -> AudioModulator {
+    acacia_audio_voice::voice::modulation::AudioModulator::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
         seed: 123,
-    })
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
-fn envelope(attack: f32, release: f32) -> Modulator {
-    Modulator::volume(acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr {
+fn envelope(attack: f32, release: f32) -> AudioModulator {
+    acacia_audio_voice::voice::modulation::AudioModulator::Ahdsr {
         attack,
         hold: 0.0,
         decay: 0.0,
         sustain: 1.0,
         release,
-    })
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
-fn event(modulators: Vec<Modulator>) -> AudioEvent {
+fn event(modulators: Vec<AudioModulator>) -> AudioEvent {
     let mut event = definition(Instrument::Single { clip: "tone".into() });
     event.modulators = modulators;
     event
@@ -81,13 +84,12 @@ fn assert_level(output: &[f32], gain: f32) {
 fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     let mut definition = event(vec![
         gain(0.5),
-        Modulator::send(
-            acacia_audio_core::AudioBusId(42),
-            acacia_audio_clock::AudioSendTap::PreFader,
-            gain(0.25).source,
-        ),
-        Modulator::playback_rate(envelope(0.01, 0.2).source),
-        Modulator::volume(ModulatorSource::Sidechain {
+        gain(0.25).with_target(AudioModulationTarget::SendLevel {
+            bus: acacia_audio_core::AudioBusId(42),
+            pre_fader: true,
+        }),
+        envelope(0.01, 0.2).with_target(AudioModulationTarget::PlaybackRate),
+        AudioModulator::Sidechain {
             key_bus: AudioBusId(42),
             attack: 0.01,
             release: 0.2,
@@ -95,8 +97,10 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
             ceiling_db: 0.0,
             min: 0.2,
             max: 1.0,
-            invert: true,
-        }),
+            inverted: true,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
+        },
     ]);
     definition.sends = vec![acacia_audio_voice::voice::routing::VoiceSend {
         bus: acacia_audio_core::AudioBusId(42),
@@ -145,7 +149,7 @@ fn authored_modulation_starts_atomically_and_multiplies_parameter_automation() {
 fn event_pitch_modulation_reaches_voices_without_mutating_base_rate() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    let playback_rate = Modulator::playback_rate(gain(2.0).source);
+    let playback_rate = gain(2.0).with_target(AudioModulationTarget::PlaybackRate);
     let id = h.events.create(Arc::new(event(vec![playback_rate]))).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -159,13 +163,15 @@ fn event_pitch_modulation_reaches_voices_without_mutating_base_rate() {
 fn modulation_phase_freezes_on_pause_and_is_not_reset_by_event_ticks() {
     let mut h = Harness::new(8);
     h.clip("tone", 48_000);
-    let lfo = Modulator::volume(acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
+    let lfo = acacia_audio_voice::voice::modulation::AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
         frequency_hz: 1000.0,
         phase: 0.0,
         min: 0.0,
         max: 1.0,
-    });
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    };
     let id = h.events.create(Arc::new(event(vec![lfo]))).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();

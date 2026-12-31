@@ -1,8 +1,8 @@
 //! The modulator panel's rules that hold without an editor.
 
 use acacia_audio::{
-    AudioBusId, AudioEffectKind, AudioEvent, AudioSendTap, EventCommand, Instrument, LfoWaveform,
-    ModulationCombination, ModulationTarget, Modulator, ModulatorSource, VoiceSend,
+    AudioBusId, AudioEffectKind, AudioEvent, AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget,
+    AudioModulator, AudioSendTap, EventCommand, Instrument, VoiceSend,
 };
 use acacia_audio_effects::{effects::Limiter, effects::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -12,11 +12,13 @@ use super::modulators::{modulator_line, modulator_problems};
 use super::tests::{EVENT, event, merged};
 use acacia_audio_session_editor::document::Diagnostic;
 
-const SEEDED: ModulatorSource = ModulatorSource::Random {
+const SEEDED: AudioModulator = AudioModulator::Random {
     min: 0.25,
     max: 1.0,
     rate_hz: 4.0,
     seed: 9,
+    target: AudioModulationTarget::Volume,
+    combination: AudioModulationCombination::Multiply,
 };
 
 fn buses() -> Vec<AudioBusEntry> {
@@ -63,28 +65,28 @@ const WAVEFORM: &str = "sync-modulator-waveform";
 fn every_target_round_trips_through_its_text() {
     let buses = buses();
     for target in [
-        ModulationTarget::Volume,
-        ModulationTarget::PlaybackRate,
-        ModulationTarget::Pan,
-        ModulationTarget::Transposition { amount: -12.5 },
-        ModulationTarget::EffectParameter {
+        AudioModulationTarget::Volume,
+        AudioModulationTarget::PlaybackRate,
+        AudioModulationTarget::Pan,
+        AudioModulationTarget::Transposition { amount: -12.5 },
+        AudioModulationTarget::EffectParameter {
             slot: 7,
-            kind: AudioEffectKind::LowPass,
-            index: 0,
+            effect: AudioEffectKind::LowPass,
+            parameter: 0,
             amount: 0.5,
         },
-        ModulationTarget::SendLevel {
+        AudioModulationTarget::SendLevel {
             bus: AudioBusId(2),
-            tap: AudioSendTap::PreFader,
+            pre_fader: true,
         },
-        ModulationTarget::SendLevel {
+        AudioModulationTarget::SendLevel {
             bus: AudioBusId(0),
-            tap: AudioSendTap::PostFader,
+            pre_fader: false,
         },
         // A bus the project does not declare keeps its number.
-        ModulationTarget::SendLevel {
+        AudioModulationTarget::SendLevel {
             bus: AudioBusId(9),
-            tap: AudioSendTap::PostFader,
+            pre_fader: false,
         },
     ] {
         assert_eq!(
@@ -95,9 +97,9 @@ fn every_target_round_trips_through_its_text() {
     }
     assert_eq!(
         target_text(
-            &ModulationTarget::SendLevel {
+            &AudioModulationTarget::SendLevel {
                 bus: AudioBusId(2),
-                tap: AudioSendTap::PreFader
+                pre_fader: true
             },
             &buses
         ),
@@ -200,22 +202,26 @@ fn the_runtime_limits_hold_at_their_boundaries() {
 fn every_source_round_trips_through_its_fields() {
     let buses = buses();
     for source in [
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
+        AudioModulator::Lfo {
+            waveform: AudioLfoWaveform::Saw,
             frequency_hz: 2.5,
             phase: 0.25,
             min: 0.5,
             max: 1.5,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
-        ModulatorSource::Ahdsr {
+        AudioModulator::Ahdsr {
             attack: 0.01,
             hold: 0.5,
             decay: 0.25,
             sustain: 0.75,
             release: 2.0,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
         SEEDED,
-        ModulatorSource::Sidechain {
+        AudioModulator::Sidechain {
             key_bus: AudioBusId(1),
             attack: 0.1,
             release: 0.2,
@@ -223,10 +229,12 @@ fn every_source_round_trips_through_its_fields() {
             ceiling_db: -6.0,
             min: 0.25,
             max: 1.0,
-            invert: true,
+            inverted: true,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
     ] {
-        let modulator = Modulator::volume(source).with_combination(ModulationCombination::Replace);
+        let modulator = source.with_combination(AudioModulationCombination::Replace);
         let form = ModulatorForm::of(&modulator, &buses);
         assert_eq!(form.modulator(&buses), Ok(modulator), "{form:?}");
     }
@@ -240,7 +248,7 @@ fn a_seed_makes_the_same_modulator_every_time() {
     assert_ne!(seeded.modulator(&buses()), other.modulator(&buses()));
 }
 
-fn warnings(modulator: Modulator) -> Vec<Diagnostic> {
+fn warnings(modulator: AudioModulator) -> Vec<Diagnostic> {
     let mut event = event();
     event.modulators.push(modulator);
     let problems = modulator_problems(&event, &buses());
@@ -248,8 +256,8 @@ fn warnings(modulator: Modulator) -> Vec<Diagnostic> {
     problems
 }
 
-fn sidechain(key_bus: AudioBusId) -> Modulator {
-    Modulator::volume(ModulatorSource::Sidechain {
+fn sidechain(key_bus: AudioBusId) -> AudioModulator {
+    AudioModulator::Sidechain {
         key_bus,
         attack: 0.1,
         release: 0.2,
@@ -257,8 +265,10 @@ fn sidechain(key_bus: AudioBusId) -> Modulator {
         ceiling_db: -6.0,
         min: 0.25,
         max: 1.0,
-        invert: true,
-    })
+        inverted: true,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
 #[test]
@@ -267,7 +277,7 @@ fn a_missing_sidechain_is_reported_and_still_saves() {
     assert!(warnings(sidechain(AudioBusId(0))).is_empty());
     let missing = warnings(sidechain(AudioBusId(7)));
     assert_eq!(missing.len(), 1);
-    assert_eq!(missing[0].field.as_deref(), Some("modulators[0].source.key_bus"));
+    assert_eq!(missing[0].field.as_deref(), Some("modulators[0].key_bus"));
     assert!(missing[0].message.contains("Key bus 7"), "{missing:?}");
     assert!(missing[0].message.contains("silence"), "{missing:?}");
 
@@ -284,17 +294,25 @@ fn a_missing_sidechain_is_reported_and_still_saves() {
 #[test]
 fn a_target_with_nothing_to_bind_is_reported() {
     let send = |bus, tap| {
-        warnings(Modulator {
-            target: ModulationTarget::SendLevel { bus, tap },
-            source: SEEDED,
-            combination: ModulationCombination::Multiply,
-        })
+        warnings(SEEDED.with_target(AudioModulationTarget::SendLevel {
+            bus,
+            pre_fader: tap == AudioSendTap::PreFader,
+        }))
     };
     let undeclared = send(AudioBusId(7), AudioSendTap::PostFader);
     assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
     let unsent = send(AudioBusId(1), AudioSendTap::PreFader);
     assert!(unsent[0].message.contains("no pre_fader send to Music"), "{unsent:?}");
-    let unbound = warnings(Modulator::effect_parameter(3, AudioEffectKind::LowPass, 0, 1.0, SEEDED));
+    let unbound = warnings(
+        SEEDED
+            .with_target(AudioModulationTarget::EffectParameter {
+                slot: 3,
+                effect: AudioEffectKind::LowPass,
+                parameter: 0,
+                amount: 1.0,
+            })
+            .with_combination(AudioModulationCombination::Add),
+    );
     assert!(unbound[0].message.contains("slot 3 holds no LowPass"), "{unbound:?}");
 
     let mut sent = event();
@@ -304,16 +322,19 @@ fn a_target_with_nothing_to_bind_is_reported() {
         tap: AudioSendTap::PreFader,
     });
     sent.modulators
-        .push(Modulator::send(AudioBusId(1), AudioSendTap::PreFader, SEEDED));
+        .push(SEEDED.with_target(AudioModulationTarget::SendLevel {
+            bus: AudioBusId(1),
+            pre_fader: true,
+        }));
     assert!(modulator_problems(&sent, &buses()).is_empty());
 }
 
 #[test]
 fn an_event_holds_eight_modulators_and_only_on_a_voice_instrument() {
     let mut event = event();
-    event.modulators = vec![Modulator::volume(SEEDED); 8];
+    event.modulators = vec![SEEDED; 8];
     assert!(event.validate().is_ok());
-    event.modulators.push(Modulator::volume(SEEDED));
+    event.modulators.push(SEEDED);
     let refusal = event.validate().unwrap_err().to_string();
     assert!(refusal.contains("at most eight"), "{refusal}");
 
@@ -347,7 +368,10 @@ fn a_line_names_the_source_and_where_it_goes() {
     assert_eq!(
         modulator_line(
             1,
-            &Modulator::send(AudioBusId(1), AudioSendTap::PostFader, SEEDED),
+            &SEEDED.with_target(AudioModulationTarget::SendLevel {
+                bus: AudioBusId(1),
+                pre_fader: false
+            }),
             &buses
         ),
         "1: random 4 Hz, 0.25 to 1, seed 9 -> send_level Music post_fader, multiply"
@@ -361,25 +385,36 @@ fn a_line_names_the_source_and_where_it_goes() {
 #[test]
 fn modulators_round_trip_through_the_document() {
     let modulators = vec![
-        Modulator::effect_parameter(1, AudioEffectKind::LowPass, 0, 0.5, SEEDED),
-        Modulator::transposition(
-            2.0,
-            ModulatorSource::Lfo {
-                waveform: LfoWaveform::Triangle,
-                frequency_hz: 0.5,
-                phase: 0.25,
-                min: -1.0,
-                max: 1.0,
-            },
-        ),
-        Modulator::send(AudioBusId(2), AudioSendTap::PreFader, SEEDED),
-        Modulator::pan(ModulatorSource::Ahdsr {
+        SEEDED
+            .with_target(AudioModulationTarget::EffectParameter {
+                slot: 1,
+                effect: AudioEffectKind::LowPass,
+                parameter: 0,
+                amount: 0.5,
+            })
+            .with_combination(AudioModulationCombination::Add),
+        AudioModulator::Lfo {
+            waveform: AudioLfoWaveform::Triangle,
+            frequency_hz: 0.5,
+            phase: 0.25,
+            min: -1.0,
+            max: 1.0,
+            target: AudioModulationTarget::Transposition { amount: 2.0 },
+            combination: AudioModulationCombination::Add,
+        },
+        SEEDED.with_target(AudioModulationTarget::SendLevel {
+            bus: AudioBusId(2),
+            pre_fader: true,
+        }),
+        AudioModulator::Ahdsr {
             attack: 0.5,
             hold: 0.0,
             decay: 0.25,
             sustain: 0.5,
             release: 1.0,
-        }),
+            target: AudioModulationTarget::Pan,
+            combination: AudioModulationCombination::Add,
+        },
         sidechain(AudioBusId(7)),
     ];
     let written = merged(EVENT, |event| event.modulators = modulators.clone());

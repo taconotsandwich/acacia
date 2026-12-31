@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 
 impl RecordedPlayback {
     pub(in super::super) fn validate(&self, rate: u32) -> Result<(), AudioError> {

@@ -12,51 +12,55 @@ pub mod control;
 pub mod state;
 #[cfg(not(feature = "test-support"))]
 mod state;
-pub use combination::ModulationCombination;
 pub use combination::evaluate;
+pub use combination::{AudioModulationCombination, ModulationCombinationInternal};
 pub use control::{AudioModulation, AudioModulatorOwner, ModulatorAction};
 pub use state::RecordedModulator;
 
 pub const MAX_MODULATORS: usize = 8;
 
+/// The shape of one LFO cycle, from `min` to `max` and back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum LfoWaveform {
+pub enum AudioLfoWaveform {
     Sine,
     Triangle,
     Saw,
     Square,
 }
 
-/// Effect parameters and transposition scale the source by `amount` before
-/// combining it with the underlying value. Other targets use the source directly.
+/// What a modulator moves. Effect parameters and transposition scale the
+/// signal by `amount` before combining it with the underlying value. Other
+/// targets use the signal directly.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum ModulationTarget {
+pub enum AudioModulationTarget {
     Volume,
     PlaybackRate,
     /// Binds the current matching effect, or the first matching installation.
     /// Removing or replacing that effect retires this modulator and its handle.
     /// Moving, bypassing or reloading its impulse response preserves the binding.
-    /// A different kind or empty slot leaves an unbound modulator running.
+    /// A different effect or empty slot leaves an unbound modulator running.
     EffectParameter {
         slot: usize,
-        kind: acacia_audio_effects::AudioEffectKind,
-        index: usize,
+        effect: acacia_audio_effects::AudioEffectKind,
+        parameter: usize,
         amount: f32,
     },
-    /// Multiply an existing route's base level. The phase continues while the
-    /// route is absent or solo-muted; adding it later uses the current phase.
+    /// Multiply an existing route's base level: the pre-fader send when
+    /// `pre_fader` is set, the post-fader one otherwise. The phase continues
+    /// while the route is absent or solo-muted; adding it later uses the
+    /// current phase.
     SendLevel {
         bus: acacia_audio_core::AudioBusId,
-        tap: acacia_audio_clock::AudioSendTap,
+        pre_fader: bool,
     },
     /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
     /// The phase advances on mono and multichannel output too.
     Pan,
-    /// Independent transposition in semitones: scales the source by `amount`,
+    /// Independent transposition in semitones: scales the signal by `amount`,
     /// then combines after clock automation and clamps to -24..24. Requires a
     /// clip or PCM stream and retains the processor's analysis window/lookahead.
     Transposition {
@@ -64,154 +68,20 @@ pub enum ModulationTarget {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Modulator {
-    pub target: ModulationTarget,
-    pub source: ModulatorSource,
-    pub combination: ModulationCombination,
-}
-
-impl Modulator {
-    pub fn volume(source: ModulatorSource) -> Self {
-        Self {
-            target: ModulationTarget::Volume,
-            source,
-            combination: ModulationCombination::Multiply,
-        }
-    }
-
-    pub fn playback_rate(source: ModulatorSource) -> Self {
-        Self {
-            target: ModulationTarget::PlaybackRate,
-            source,
-            combination: ModulationCombination::Multiply,
-        }
-    }
-
-    pub fn pan(source: ModulatorSource) -> Self {
-        Self {
-            target: ModulationTarget::Pan,
-            source,
-            combination: ModulationCombination::Add,
-        }
-    }
-
-    pub fn transposition(amount: f32, source: ModulatorSource) -> Self {
-        Self {
-            target: ModulationTarget::Transposition { amount },
-            source,
-            combination: ModulationCombination::Add,
-        }
-    }
-
-    pub fn send(
-        bus: acacia_audio_core::AudioBusId,
-        tap: acacia_audio_clock::AudioSendTap,
-        source: ModulatorSource,
-    ) -> Self {
-        Self {
-            target: ModulationTarget::SendLevel { bus, tap },
-            source,
-            combination: ModulationCombination::Multiply,
-        }
-    }
-
-    pub fn effect_parameter(
-        slot: usize,
-        kind: acacia_audio_effects::AudioEffectKind,
-        index: usize,
-        amount: f32,
-        source: ModulatorSource,
-    ) -> Self {
-        Self {
-            target: ModulationTarget::EffectParameter {
-                slot,
-                kind,
-                index,
-                amount,
-            },
-            source,
-            combination: ModulationCombination::Add,
-        }
-    }
-
-    pub fn with_combination(mut self, combination: ModulationCombination) -> Self {
-        self.combination = combination;
-        self
-    }
-
-    pub fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
-        self.source.validate()?;
-        match self.target {
-            ModulationTarget::Pan => {}
-            ModulationTarget::Transposition { amount } => {
-                if !amount.is_finite() {
-                    return Err(acacia_audio_core::AudioError::InvalidParameter {
-                        name: "transposition modulator",
-                        reason: "amount must be finite",
-                    });
-                }
-            }
-            ModulationTarget::EffectParameter {
-                slot,
-                kind,
-                index,
-                amount,
-            } => {
-                if slot >= acacia_audio_effects::MAX_EFFECTS
-                    || !amount.is_finite()
-                    || if kind == acacia_audio_effects::AudioEffectKind::Custom {
-                        index >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS
-                    } else {
-                        kind.params().get(index).is_none()
-                    }
-                    || (kind == acacia_audio_effects::AudioEffectKind::Limiter
-                        && index == acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS)
-                    || (kind == acacia_audio_effects::AudioEffectKind::MultibandDynamics
-                        && index == acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS)
-                {
-                    return Err(acacia_audio_core::AudioError::InvalidParameter {
-                        name: "effect modulator",
-                        reason: "requires slot 0..8, finite amount and a valid parameter index; latency-changing lookahead is not modulatable",
-                    });
-                }
-            }
-            _ if self.combination != ModulationCombination::Add && self.source.bounds().0 < 0.0 => {
-                return Err(acacia_audio_core::AudioError::InvalidParameter {
-                    name: "modulator",
-                    reason: "volume, playback_rate and send replacement values or multipliers must be non-negative",
-                });
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-}
-
-/// A sample-rate control signal. Installing a slot restarts its phase.
+/// A sample-rate control signal and the value it moves. Installing a slot
+/// restarts its phase.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum ModulatorSource {
-    /// Post-fader bus level, delayed by one fixed render block. Attack/release
-    /// are seconds; floor/ceiling map decibels to the output range. Inversion
-    /// maps louder keys toward `min`. Missing keys behave as silence.
-    Sidechain {
-        key_bus: acacia_audio_core::AudioBusId,
-        attack: f32,
-        release: f32,
-        floor_db: f32,
-        ceiling_db: f32,
+pub enum AudioModulator {
+    Lfo {
+        waveform: AudioLfoWaveform,
+        frequency_hz: f32,
         min: f32,
         max: f32,
-        invert: bool,
-    },
-    Lfo {
-        waveform: LfoWaveform,
-        frequency_hz: f32,
         /// Initial phase in cycles, from zero (inclusive) to one (exclusive).
         phase: f32,
-        min: f32,
-        max: f32,
+        target: AudioModulationTarget,
+        combination: AudioModulationCombination,
     },
     /// Linear attack, hold, decay, sustain and release. Key-off begins release
     /// from the current level. A completed envelope stays at zero; it does not
@@ -222,6 +92,8 @@ pub enum ModulatorSource {
         decay: f32,
         sustain: f32,
         release: f32,
+        target: AudioModulationTarget,
+        combination: AudioModulationCombination,
     },
     /// Seeded sample-and-hold. Rate zero chooses one value for the slot's lifetime.
     Random {
@@ -229,75 +101,130 @@ pub enum ModulatorSource {
         max: f32,
         rate_hz: f32,
         seed: u64,
+        target: AudioModulationTarget,
+        combination: AudioModulationCombination,
+    },
+    /// Post-fader bus level, delayed by one fixed render block. Floor/ceiling
+    /// map decibels to the output range; attack/release are seconds.
+    /// Inversion maps louder keys toward `min`. Missing keys behave as silence.
+    Sidechain {
+        key_bus: acacia_audio_core::AudioBusId,
+        floor_db: f32,
+        ceiling_db: f32,
+        attack: f32,
+        release: f32,
+        min: f32,
+        max: f32,
+        inverted: bool,
+        target: AudioModulationTarget,
+        combination: AudioModulationCombination,
     },
 }
 
-impl ModulatorSource {
-    pub fn bounds(&self) -> (f32, f32) {
+impl AudioModulator {
+    /// The value this modulator moves.
+    pub fn target(&self) -> AudioModulationTarget {
         match *self {
-            Self::Lfo { min, max, .. } | Self::Random { min, max, .. } | Self::Sidechain { min, max, .. } => (min, max),
-            Self::Ahdsr { .. } => (0.0, 1.0),
+            Self::Lfo { target, .. }
+            | Self::Ahdsr { target, .. }
+            | Self::Random { target, .. }
+            | Self::Sidechain { target, .. } => target,
         }
     }
-    pub fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
-        let range =
-            |min: f32, max: f32| min.is_finite() && max.is_finite() && -16.0 <= min && min <= max && max <= 16.0;
-        let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
-        let valid = match *self {
-            Self::Sidechain {
-                attack,
-                release,
-                floor_db,
-                ceiling_db,
-                min,
-                max,
-                ..
-            } => {
-                range(min, max)
-                    && [attack, release]
-                        .iter()
-                        .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
-                    && floor_db.is_finite()
-                    && ceiling_db.is_finite()
-                    && -120.0 <= floor_db
-                    && floor_db < ceiling_db
-                    && ceiling_db <= 24.0
-            }
-            Self::Lfo {
-                frequency_hz,
-                phase,
-                min,
-                max,
-                ..
-            } => range(min, max) && rate(frequency_hz) && frequency_hz > 0.0 && (0.0..1.0).contains(&phase),
-            Self::Ahdsr {
-                attack,
-                hold,
-                decay,
-                sustain,
-                release,
-            } => {
-                [attack, hold, decay, release]
-                    .iter()
-                    .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
-                    && (0.0..=1.0).contains(&sustain)
-            }
-            Self::Random { min, max, rate_hz, .. } => range(min, max) && rate(rate_hz),
-        };
-        if valid {
-            Ok(())
-        } else {
-            Err(acacia_audio_core::AudioError::InvalidParameter {
-                name: "modulator",
-                reason: "invalid modulation bounds, frequency, phase or envelope duration/level",
-            })
+
+    /// How the signal combines with the value it moves.
+    pub fn combination(&self) -> AudioModulationCombination {
+        match *self {
+            Self::Lfo { combination, .. }
+            | Self::Ahdsr { combination, .. }
+            | Self::Random { combination, .. }
+            | Self::Sidechain { combination, .. } => combination,
         }
+    }
+
+    /// This signal, moving `value` instead.
+    pub fn with_target(mut self, value: AudioModulationTarget) -> Self {
+        match &mut self {
+            Self::Lfo { target, .. }
+            | Self::Ahdsr { target, .. }
+            | Self::Random { target, .. }
+            | Self::Sidechain { target, .. } => *target = value,
+        }
+        self
+    }
+
+    /// This signal, combining with its target by `value` instead.
+    pub fn with_combination(mut self, value: AudioModulationCombination) -> Self {
+        match &mut self {
+            Self::Lfo { combination, .. }
+            | Self::Ahdsr { combination, .. }
+            | Self::Random { combination, .. }
+            | Self::Sidechain { combination, .. } => *combination = value,
+        }
+        self
     }
 }
+
+/// Whether the signal's own settings are in range, whatever it moves.
+fn validate_signal(modulator: &AudioModulator) -> Result<(), acacia_audio_core::AudioError> {
+    let range = |min: f32, max: f32| min.is_finite() && max.is_finite() && -16.0 <= min && min <= max && max <= 16.0;
+    let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
+    let valid = match *modulator {
+        AudioModulator::Sidechain {
+            attack,
+            release,
+            floor_db,
+            ceiling_db,
+            min,
+            max,
+            ..
+        } => {
+            range(min, max)
+                && [attack, release]
+                    .iter()
+                    .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
+                && floor_db.is_finite()
+                && ceiling_db.is_finite()
+                && -120.0 <= floor_db
+                && floor_db < ceiling_db
+                && ceiling_db <= 24.0
+        }
+        AudioModulator::Lfo {
+            frequency_hz,
+            phase,
+            min,
+            max,
+            ..
+        } => range(min, max) && rate(frequency_hz) && frequency_hz > 0.0 && (0.0..1.0).contains(&phase),
+        AudioModulator::Ahdsr {
+            attack,
+            hold,
+            decay,
+            sustain,
+            release,
+            ..
+        } => {
+            [attack, hold, decay, release]
+                .iter()
+                .all(|v| v.is_finite() && (0.0..=86400.0).contains(v))
+                && (0.0..=1.0).contains(&sustain)
+        }
+        AudioModulator::Random { min, max, rate_hz, .. } => range(min, max) && rate(rate_hz),
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(acacia_audio_core::AudioError::InvalidParameter {
+            name: "modulator",
+            reason: "invalid modulation bounds, frequency, phase or envelope duration/level",
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ModulatorState {
     sidechain: super::sidechain::SidechainEnvelope,
-    definition: Modulator,
+    definition: AudioModulator,
     seconds: f64,
     phase: f64,
     random_state: u64,
@@ -321,13 +248,13 @@ impl ModulatorState {
         }
     }
 
-    pub fn new(definition: Modulator) -> Self {
-        let phase = match definition.source {
-            ModulatorSource::Lfo { phase, .. } => f64::from(phase),
+    pub fn new(definition: AudioModulator) -> Self {
+        let phase = match definition {
+            AudioModulator::Lfo { phase, .. } => f64::from(phase),
             _ => 0.0,
         };
-        let mut random_state = match definition.source {
-            ModulatorSource::Random { seed, .. } => seed,
+        let mut random_state = match definition {
+            AudioModulator::Random { seed, .. } => seed,
             _ => 0,
         };
         let random_value = random(&mut random_state);
@@ -343,48 +270,48 @@ impl ModulatorState {
     }
 
     pub fn bounds(&self) -> (f32, f32) {
-        self.definition.source.bounds()
+        self.definition.bounds()
     }
 
     pub fn sidechain_bus(&self) -> Option<acacia_audio_core::AudioBusId> {
-        match self.definition.source {
-            ModulatorSource::Sidechain { key_bus, .. } => Some(key_bus),
+        match self.definition {
+            AudioModulator::Sidechain { key_bus, .. } => Some(key_bus),
             _ => None,
         }
     }
-    pub fn target(&self) -> ModulationTarget {
-        self.definition.target
+    pub fn target(&self) -> AudioModulationTarget {
+        self.definition.target()
     }
 
-    pub fn combination(&self) -> ModulationCombination {
-        self.definition.combination
+    pub fn combination(&self) -> AudioModulationCombination {
+        self.definition.combination()
     }
     pub fn key_off(&mut self) {
-        if self.release.is_none() && matches!(self.definition.source, ModulatorSource::Ahdsr { .. }) {
+        if self.release.is_none() && matches!(self.definition, AudioModulator::Ahdsr { .. }) {
             self.release = Some((self.seconds, self.value()));
         }
     }
 
     fn value(&self) -> f32 {
-        match self.definition.source {
-            ModulatorSource::Sidechain {
+        match self.definition {
+            AudioModulator::Sidechain {
                 floor_db,
                 ceiling_db,
                 min,
                 max,
-                invert,
+                inverted,
                 ..
             } => {
                 let level = 20.0 * self.sidechain.level.max(1e-10).log10();
                 let value = ((level - floor_db) / (ceiling_db - floor_db)).clamp(0.0, 1.0);
-                min + (max - min) * if invert { 1.0 - value } else { value }
+                min + (max - min) * if inverted { 1.0 - value } else { value }
             }
-            ModulatorSource::Lfo { waveform, min, max, .. } => {
+            AudioModulator::Lfo { waveform, min, max, .. } => {
                 let value = match waveform {
-                    LfoWaveform::Sine => 0.5 - 0.5 * (self.phase * std::f64::consts::TAU).cos(),
-                    LfoWaveform::Triangle => 1.0 - (2.0 * self.phase - 1.0).abs(),
-                    LfoWaveform::Saw => self.phase,
-                    LfoWaveform::Square => {
+                    AudioLfoWaveform::Sine => 0.5 - 0.5 * (self.phase * std::f64::consts::TAU).cos(),
+                    AudioLfoWaveform::Triangle => 1.0 - (2.0 * self.phase - 1.0).abs(),
+                    AudioLfoWaveform::Saw => self.phase,
+                    AudioLfoWaveform::Square => {
                         if self.phase < 0.5 {
                             0.0
                         } else {
@@ -394,13 +321,14 @@ impl ModulatorState {
                 };
                 min + (max - min) * value as f32
             }
-            ModulatorSource::Random { min, max, .. } => min + (max - min) * self.random_value,
-            ModulatorSource::Ahdsr {
+            AudioModulator::Random { min, max, .. } => min + (max - min) * self.random_value,
+            AudioModulator::Ahdsr {
                 attack,
                 hold,
                 decay,
                 sustain,
                 release,
+                ..
             } => {
                 if let Some((start, level)) = self.release {
                     return if release == 0.0 {
@@ -425,16 +353,16 @@ impl ModulatorState {
         }
     }
     pub fn next(&mut self, sample_rate: u32, input: f32) -> f32 {
-        if let ModulatorSource::Sidechain { attack, release, .. } = self.definition.source {
+        if let AudioModulator::Sidechain { attack, release, .. } = self.definition {
             self.sidechain.advance(input, sample_rate, attack, release);
         }
         let value = self.value();
         let seconds = 1.0 / f64::from(sample_rate.max(1));
         self.seconds += seconds;
-        let frequency = match self.definition.source {
-            ModulatorSource::Lfo { frequency_hz, .. } => frequency_hz,
-            ModulatorSource::Random { rate_hz, .. } => rate_hz,
-            ModulatorSource::Ahdsr { .. } | ModulatorSource::Sidechain { .. } => 0.0,
+        let frequency = match self.definition {
+            AudioModulator::Lfo { frequency_hz, .. } => frequency_hz,
+            AudioModulator::Random { rate_hz, .. } => rate_hz,
+            AudioModulator::Ahdsr { .. } | AudioModulator::Sidechain { .. } => 0.0,
         };
         self.phase += f64::from(frequency) * seconds;
         // Roundoff from repeated phase increments must not delay an exact
@@ -461,7 +389,16 @@ fn random(state: &mut u64) -> f32 {
     ((z ^ (z >> 31)) >> 40) as f32 / 16777216.0
 }
 
+/// What the engine asks of a modulator beyond the script API.
 pub trait ModulatorInternal: Sized {
+    /// The range of the signal before it combines with its target.
+    fn bounds(&self) -> (f32, f32);
+
+    /// Whether the signal and its target are in range, and whether the
+    /// combination keeps volume, playback rate and send multipliers
+    /// non-negative.
+    fn validate(&self) -> Result<(), acacia_audio_core::AudioError>;
+
     fn transposes(&self) -> bool;
 
     fn validate_bus(&self) -> Result<(), acacia_audio_core::AudioError>;
@@ -472,16 +409,72 @@ pub trait ModulatorInternal: Sized {
     ) -> Result<(), acacia_audio_core::AudioError>;
 }
 
-impl ModulatorInternal for Modulator {
+impl ModulatorInternal for AudioModulator {
+    fn bounds(&self) -> (f32, f32) {
+        match *self {
+            Self::Lfo { min, max, .. } | Self::Random { min, max, .. } | Self::Sidechain { min, max, .. } => (min, max),
+            Self::Ahdsr { .. } => (0.0, 1.0),
+        }
+    }
+
+    fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
+        validate_signal(self)?;
+        match self.target() {
+            AudioModulationTarget::Pan => {}
+            AudioModulationTarget::Transposition { amount } => {
+                if !amount.is_finite() {
+                    return Err(acacia_audio_core::AudioError::InvalidParameter {
+                        name: "transposition modulator",
+                        reason: "amount must be finite",
+                    });
+                }
+            }
+            AudioModulationTarget::EffectParameter {
+                slot,
+                effect,
+                parameter,
+                amount,
+            } => {
+                if slot >= acacia_audio_effects::MAX_EFFECTS
+                    || !amount.is_finite()
+                    || if effect == acacia_audio_effects::AudioEffectKind::Custom {
+                        parameter >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS
+                    } else {
+                        effect.params().get(parameter).is_none()
+                    }
+                    || (effect == acacia_audio_effects::AudioEffectKind::Limiter
+                        && parameter == acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS)
+                    || (effect == acacia_audio_effects::AudioEffectKind::MultibandDynamics
+                        && parameter == acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS)
+                {
+                    return Err(acacia_audio_core::AudioError::InvalidParameter {
+                        name: "effect modulator",
+                        reason: "requires slot 0..8, finite amount and a valid parameter index; latency-changing lookahead is not modulatable",
+                    });
+                }
+            }
+            _ if self.combination() != AudioModulationCombination::Add && self.bounds().0 < 0.0 => {
+                return Err(acacia_audio_core::AudioError::InvalidParameter {
+                    name: "modulator",
+                    reason: "volume, playback_rate and send replacement values or multipliers must be non-negative",
+                });
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     fn transposes(&self) -> bool {
-        matches!(self.target, ModulationTarget::Transposition { .. })
+        matches!(self.target(), AudioModulationTarget::Transposition { .. })
     }
 
     fn validate_bus(&self) -> Result<(), acacia_audio_core::AudioError> {
         self.validate()?;
         if matches!(
-            self.target,
-            ModulationTarget::Volume | ModulationTarget::EffectParameter { .. } | ModulationTarget::SendLevel { .. }
+            self.target(),
+            AudioModulationTarget::Volume
+                | AudioModulationTarget::EffectParameter { .. }
+                | AudioModulationTarget::SendLevel { .. }
         ) {
             Ok(())
         } else {
@@ -496,14 +489,14 @@ impl ModulatorInternal for Modulator {
         &self,
         parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_effects::AudioEffectParameterInfo]>,
     ) -> Result<(), acacia_audio_core::AudioError> {
-        if let ModulationTarget::EffectParameter {
+        if let AudioModulationTarget::EffectParameter {
             slot,
-            kind: acacia_audio_effects::AudioEffectKind::Custom,
-            index,
+            effect: acacia_audio_effects::AudioEffectKind::Custom,
+            parameter,
             ..
-        } = self.target
+        } = self.target()
             && parameters(slot)
-                .and_then(|parameters| parameters.get(index))
+                .and_then(|parameters| parameters.get(parameter))
                 .and_then(acacia_audio_effects::AudioEffectParameterInfo::float_bounds)
                 .is_none()
         {

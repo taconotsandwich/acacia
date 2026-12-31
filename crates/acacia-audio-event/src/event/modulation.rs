@@ -6,7 +6,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::Modulator,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulator, voice::modulation::AudioModulatorOwner,
     voice::modulation::ModulatorAction,
 };
 
@@ -21,7 +21,7 @@ impl AudioEvents {
         Ok(instance.modulators[slot].map(|value| value.handle(AudioModulatorOwner::Event, event.0, slot)))
     }
 
-    pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
+    pub fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
         let event = handle.event().ok_or_else(invalid_handle)?;
         validate_slot(handle.slot())?;
         let instance = self
@@ -60,8 +60,8 @@ impl super::EventInstance {
         self.key_off = true;
         for value in self.modulators.iter_mut().flatten() {
             if matches!(
-                value.definition.source,
-                acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr { .. }
+                value.definition,
+                acacia_audio_voice::voice::modulation::AudioModulator::Ahdsr { .. }
             ) {
                 value.request(ModulatorAction::Release);
             }

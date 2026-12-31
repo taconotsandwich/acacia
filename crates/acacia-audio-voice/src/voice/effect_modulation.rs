@@ -1,4 +1,4 @@
-use super::modulation::{MAX_MODULATORS, ModulationTarget, ModulatorState};
+use super::modulation::{AudioModulationTarget, MAX_MODULATORS, ModulationCombinationInternal, ModulatorState};
 use acacia_audio_effects::effects::AudioEffectKind;
 pub type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
 
@@ -6,13 +6,14 @@ pub fn retire_effect<T>(
     modulators: &mut [Option<T>],
     slot: usize,
     kind: AudioEffectKind,
-    target: impl Fn(&T) -> ModulationTarget,
+    target: impl Fn(&T) -> AudioModulationTarget,
 ) {
     for modulator in modulators {
-        if modulator.as_ref().is_some_and(|value| {
-            matches!(target(value), ModulationTarget::EffectParameter { slot: target_slot, kind: target_kind, .. }
-                if target_slot == slot && target_kind == kind)
-        }) {
+        let bound = modulator.as_ref().map(&target).is_some_and(|value| {
+            matches!(value, AudioModulationTarget::EffectParameter { slot: bound, effect, .. }
+                if bound == slot && effect == kind)
+        });
+        if bound {
             *modulator = None;
         }
     }
@@ -24,14 +25,21 @@ pub(super) struct Target {
     pub(super) index: usize,
 }
 
-pub(super) fn target(value: ModulationTarget) -> Option<(Target, f32)> {
+pub(super) fn target(value: AudioModulationTarget) -> Option<(Target, f32)> {
     match value {
-        ModulationTarget::EffectParameter {
+        AudioModulationTarget::EffectParameter {
             slot,
-            kind,
-            index,
+            effect,
+            parameter,
             amount,
-        } => Some((Target { slot, kind, index }, amount)),
+        } => Some((
+            Target {
+                slot,
+                kind: effect,
+                index: parameter,
+            },
+            amount,
+        )),
         _ => None,
     }
 }

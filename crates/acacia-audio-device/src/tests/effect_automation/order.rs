@@ -4,7 +4,10 @@ use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
-use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::preset::AudioPreset};
+use acacia_audio_voice::{
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::preset::AudioPreset,
+};
 
 fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
     if h.target(0).is_bus() {
@@ -155,20 +158,19 @@ fn effect_order_queue_rejection_preserves_the_accepted_processing_order() {
 
 #[test]
 fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effect() {
-    let modulator = |slot| {
-        Modulator::effect_parameter(
+    let modulator = |slot| AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
+        frequency_hz: 250.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+        target: AudioModulationTarget::EffectParameter {
             slot,
-            AudioEffectKind::Gain,
-            0,
-            4.0,
-            ModulatorSource::Lfo {
-                waveform: LfoWaveform::Saw,
-                frequency_hz: 250.0,
-                phase: 0.0,
-                min: 0.0,
-                max: 1.0,
-            },
-        )
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount: 4.0,
+        },
+        combination: AudioModulationCombination::Add,
     };
     for bus in [false, true] {
         let mut h = Harness::gain(bus);

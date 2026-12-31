@@ -1,4 +1,5 @@
 use acacia_audio_mixer::config::AudioConfigInternal;
+use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 
 use super::*;
 

@@ -4,9 +4,10 @@
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
+use acacia_audio::engine::ModulatorInternal as _;
 use acacia_audio::{
-    AudioBusId, AudioEffectKind, AudioSendTap, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget,
-    Modulator, ModulatorSource,
+    AudioBusId, AudioEffectKind, AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator,
+    MAX_MODULATORS,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
@@ -75,23 +76,21 @@ pub(super) const SOURCES: [(&str, &[&str], &str); 4] = [
     ),
 ];
 
-pub(super) const WAVEFORMS: [(&str, LfoWaveform); 4] = [
-    ("sine", LfoWaveform::Sine),
-    ("triangle", LfoWaveform::Triangle),
-    ("saw", LfoWaveform::Saw),
-    ("square", LfoWaveform::Square),
+pub(super) const WAVEFORMS: [(&str, AudioLfoWaveform); 4] = [
+    ("sine", AudioLfoWaveform::Sine),
+    ("triangle", AudioLfoWaveform::Triangle),
+    ("saw", AudioLfoWaveform::Saw),
+    ("square", AudioLfoWaveform::Square),
 ];
 
-pub(super) const COMBINATIONS: [(&str, ModulationCombination); 3] = [
-    ("multiply", ModulationCombination::Multiply),
-    ("add", ModulationCombination::Add),
-    ("replace", ModulationCombination::Replace),
+pub(super) const COMBINATIONS: [(&str, AudioModulationCombination); 3] = [
+    ("multiply", AudioModulationCombination::Multiply),
+    ("add", AudioModulationCombination::Add),
+    ("replace", AudioModulationCombination::Replace),
 ];
 
-pub(super) const TAPS: [(&str, AudioSendTap); 2] = [
-    ("pre_fader", AudioSendTap::PreFader),
-    ("post_fader", AudioSendTap::PostFader),
-];
+/// A send level target's tap, by whether it is the pre-fader send.
+pub(super) const TAPS: [(&str, bool); 2] = [("pre_fader", true), ("post_fader", false)];
 
 /// The implicit root every project has, which the mixer settings do not list.
 pub(super) const MASTER_ID: AudioBusId = AudioBusId(0);
@@ -142,43 +141,43 @@ fn parse_bus(text: &str, buses: &[AudioBusEntry]) -> Result<AudioBusId, String> 
 }
 
 /// A target as the panel's field spells it.
-pub(super) fn target_text(target: &ModulationTarget, buses: &[AudioBusEntry]) -> String {
+pub(super) fn target_text(target: &AudioModulationTarget, buses: &[AudioBusEntry]) -> String {
     match *target {
-        ModulationTarget::Volume => "volume".into(),
-        ModulationTarget::PlaybackRate => "playback_rate".into(),
-        ModulationTarget::Pan => "pan".into(),
-        ModulationTarget::Transposition { amount } => format!("transposition {amount}"),
-        ModulationTarget::EffectParameter {
+        AudioModulationTarget::Volume => "volume".into(),
+        AudioModulationTarget::PlaybackRate => "playback_rate".into(),
+        AudioModulationTarget::Pan => "pan".into(),
+        AudioModulationTarget::Transposition { amount } => format!("transposition {amount}"),
+        AudioModulationTarget::EffectParameter {
             slot,
-            kind,
-            index,
+            effect,
+            parameter,
             amount,
-        } => format!("effect_param {slot} {} {index} {amount}", kind.name()),
-        ModulationTarget::SendLevel { bus, tap } => {
-            format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, tap))
+        } => format!("effect_param {slot} {} {parameter} {amount}", effect.name()),
+        AudioModulationTarget::SendLevel { bus, pre_fader } => {
+            format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, pre_fader))
         }
     }
 }
 
 /// The target the panel's field spells.
-pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<ModulationTarget, String> {
+pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<AudioModulationTarget, String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     match words.as_slice() {
-        ["volume"] => Ok(ModulationTarget::Volume),
-        ["playback_rate"] => Ok(ModulationTarget::PlaybackRate),
-        ["pan"] => Ok(ModulationTarget::Pan),
-        ["transposition", amount] => Ok(ModulationTarget::Transposition {
+        ["volume"] => Ok(AudioModulationTarget::Volume),
+        ["playback_rate"] => Ok(AudioModulationTarget::PlaybackRate),
+        ["pan"] => Ok(AudioModulationTarget::Pan),
+        ["transposition", amount] => Ok(AudioModulationTarget::Transposition {
             amount: number("Amount", amount)?,
         }),
-        ["effect_param", slot, kind, index, amount] => Ok(ModulationTarget::EffectParameter {
+        ["effect_param", slot, kind, index, amount] => Ok(AudioModulationTarget::EffectParameter {
             slot: number("Slot", slot)?,
-            kind: effect_kind(kind)?,
-            index: number("Parameter index", index)?,
+            effect: effect_kind(kind)?,
+            parameter: number("Parameter index", index)?,
             amount: number("Amount", amount)?,
         }),
-        ["send_level", bus @ .., tap] if !bus.is_empty() => Ok(ModulationTarget::SendLevel {
+        ["send_level", bus @ .., tap] if !bus.is_empty() => Ok(AudioModulationTarget::SendLevel {
             bus: parse_bus(&bus.join(" "), buses)?,
-            tap: named(&TAPS, "a send tap", tap)?,
+            pre_fader: named(&TAPS, "a send tap", tap)?,
         }),
         _ => Err(format!(
             "'{}' is not a target: use volume, playback_rate, pan, transposition <amount>, effect_param <slot> <effect> <index> <amount> or send_level <bus> <tap>.",
@@ -218,14 +217,15 @@ impl ModulatorForm {
         }
     }
 
-    pub(super) fn of(modulator: &Modulator, buses: &[AudioBusEntry]) -> Self {
-        let (source, settings): (&str, Vec<(&'static str, String)>) = match modulator.source {
-            ModulatorSource::Lfo {
+    pub(super) fn of(modulator: &AudioModulator, buses: &[AudioBusEntry]) -> Self {
+        let (source, settings): (&str, Vec<(&'static str, String)>) = match *modulator {
+            AudioModulator::Lfo {
                 waveform,
                 frequency_hz,
                 phase,
                 min,
                 max,
+                ..
             } => (
                 "lfo",
                 vec![
@@ -236,12 +236,13 @@ impl ModulatorForm {
                     (MAX, max.to_string()),
                 ],
             ),
-            ModulatorSource::Ahdsr {
+            AudioModulator::Ahdsr {
                 attack,
                 hold,
                 decay,
                 sustain,
                 release,
+                ..
             } => (
                 "ahdsr",
                 vec![
@@ -252,11 +253,12 @@ impl ModulatorForm {
                     (RELEASE, release.to_string()),
                 ],
             ),
-            ModulatorSource::Random {
+            AudioModulator::Random {
                 min,
                 max,
                 rate_hz,
                 seed,
+                ..
             } => (
                 "random",
                 vec![
@@ -266,15 +268,16 @@ impl ModulatorForm {
                     (SEED, seed.to_string()),
                 ],
             ),
-            ModulatorSource::Sidechain {
+            AudioModulator::Sidechain {
                 key_bus,
-                attack,
-                release,
                 floor_db,
                 ceiling_db,
+                attack,
+                release,
                 min,
                 max,
-                invert,
+                inverted,
+                ..
             } => (
                 "sidechain",
                 vec![
@@ -285,13 +288,13 @@ impl ModulatorForm {
                     (CEILING, ceiling_db.to_string()),
                     (MIN, min.to_string()),
                     (MAX, max.to_string()),
-                    (INVERT, invert.to_string()),
+                    (INVERT, inverted.to_string()),
                 ],
             ),
         };
         let mut form = Self::fresh();
-        form.target = target_text(&modulator.target, buses);
-        form.combination = name_of(&COMBINATIONS, modulator.combination).to_string();
+        form.target = target_text(&modulator.target(), buses);
+        form.combination = name_of(&COMBINATIONS, modulator.combination()).to_string();
         form.source = source.to_string();
         form.settings.extend(settings);
         form
@@ -301,21 +304,28 @@ impl ModulatorForm {
         self.settings.get(id).map_or("", String::as_str)
     }
 
-    fn source(&self, buses: &[AudioBusEntry]) -> Result<ModulatorSource, String> {
+    /// The modulator the source and its settings describe, moving `target` and
+    /// multiplying it until the combination is read.
+    fn read_source(&self, buses: &[AudioBusEntry], target: AudioModulationTarget) -> Result<AudioModulator, String> {
+        let combination = AudioModulationCombination::Multiply;
         match self.source.trim() {
-            "lfo" => Ok(ModulatorSource::Lfo {
+            "lfo" => Ok(AudioModulator::Lfo {
                 waveform: named(&WAVEFORMS, "a waveform", self.text(WAVEFORM))?,
                 frequency_hz: number("Frequency", self.text(FREQUENCY))?,
-                phase: number("Phase", self.text(PHASE))?,
                 min: number("Minimum", self.text(MIN))?,
                 max: number("Maximum", self.text(MAX))?,
+                phase: number("Phase", self.text(PHASE))?,
+                target,
+                combination,
             }),
-            "ahdsr" => Ok(ModulatorSource::Ahdsr {
+            "ahdsr" => Ok(AudioModulator::Ahdsr {
                 attack: number("Attack", self.text(ATTACK))?,
                 hold: number("Hold", self.text(HOLD))?,
                 decay: number("Decay", self.text(DECAY))?,
                 sustain: number("Sustain", self.text(SUSTAIN))?,
                 release: number("Release", self.text(RELEASE))?,
+                target,
+                combination,
             }),
             "random" => {
                 let seed: u64 = number("Seed", self.text(SEED))?;
@@ -323,14 +333,16 @@ impl ModulatorForm {
                 if i64::try_from(seed).is_err() {
                     return Err(format!("Seed {seed} is above {}.", i64::MAX));
                 }
-                Ok(ModulatorSource::Random {
+                Ok(AudioModulator::Random {
                     min: number("Minimum", self.text(MIN))?,
                     max: number("Maximum", self.text(MAX))?,
                     rate_hz: number("Rate", self.text(RATE))?,
                     seed,
+                    target,
+                    combination,
                 })
             }
-            "sidechain" => Ok(ModulatorSource::Sidechain {
+            "sidechain" => Ok(AudioModulator::Sidechain {
                 key_bus: parse_bus(self.text(KEY_BUS), buses)?,
                 attack: number("Attack", self.text(ATTACK))?,
                 release: number("Release", self.text(RELEASE))?,
@@ -338,11 +350,13 @@ impl ModulatorForm {
                 ceiling_db: number("Ceiling", self.text(CEILING))?,
                 min: number("Minimum", self.text(MIN))?,
                 max: number("Maximum", self.text(MAX))?,
-                invert: self
+                inverted: self
                     .text(INVERT)
                     .trim()
                     .parse()
                     .map_err(|_| format!("Invert '{}' is neither true nor false.", self.text(INVERT)))?,
+                target,
+                combination,
             }),
             other => Err(format!(
                 "'{other}' is not a source: use lfo, ahdsr, random or sidechain."
@@ -351,12 +365,13 @@ impl ModulatorForm {
     }
 
     /// The modulator these fields describe, held to what the runtime accepts.
-    pub(super) fn modulator(&self, buses: &[AudioBusEntry]) -> Result<Modulator, String> {
-        let modulator = Modulator {
-            target: parse_target(&self.target, buses)?,
-            source: self.source(buses)?,
-            combination: named(&COMBINATIONS, "a combination", &self.combination)?,
-        };
+    pub(super) fn modulator(&self, buses: &[AudioBusEntry]) -> Result<AudioModulator, String> {
+        let target = parse_target(&self.target, buses)?;
+        let modulator = self.read_source(buses, target)?.with_combination(named(
+            &COMBINATIONS,
+            "a combination",
+            &self.combination,
+        )?);
         modulator.validate().map_err(|error| error.to_string())?;
         Ok(modulator)
     }

@@ -3,21 +3,23 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::preset::PresetPlayOptions;
 use acacia_audio_voice::{
-    voice::modulation::AudioModulatorOwner, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::preset::AudioPreset,
+    voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
+    voice::modulation::AudioModulator, voice::modulation::AudioModulatorOwner, voice::preset::AudioPreset,
 };
 use std::sync::Arc;
 
 #[path = "modulator_handles/retrigger.rs"]
 mod retrigger;
 
-fn definition() -> Modulator {
-    Modulator::volume(ModulatorSource::Random {
+fn definition() -> AudioModulator {
+    AudioModulator::Random {
         min: 0.5,
         max: 0.5,
         rate_hz: 0.0,
         seed: 3,
-    })
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
 fn clip() -> AudioClip {
@@ -98,12 +100,14 @@ fn modulator_handle_survives_failed_queue_admission_and_invalid_presets() {
         Err(AudioError::CommandQueueFull)
     ));
     let invalid = AudioPreset {
-        modulators: vec![Some(Modulator::volume(ModulatorSource::Random {
+        modulators: vec![Some(AudioModulator::Random {
             min: 2.0,
             max: 1.0,
             rate_hz: 0.0,
             seed: 0,
-        }))],
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
+        })],
         ..Default::default()
     };
     assert!(audio.apply_preset(voice, &invalid).is_err());

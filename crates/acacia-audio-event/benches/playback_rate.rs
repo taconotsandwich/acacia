@@ -4,8 +4,8 @@ use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::source::VoiceSource,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::source::VoiceSource,
 };
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{Criterion, criterion_main};
@@ -28,13 +28,15 @@ fn fixture(voices: u32) -> (MixerEngine, [f32; FRAMES]) {
             looping: true,
             ..Default::default()
         };
-        start.modulators[0] = Some(Modulator::playback_rate(ModulatorSource::Lfo {
-            waveform: LfoWaveform::Sine,
+        start.modulators[0] = Some(AudioModulator::Lfo {
+            waveform: AudioLfoWaveform::Sine,
             frequency_hz: 5.0,
             phase: 0.0,
             min: 0.8,
             max: 1.2,
-        }));
+            target: AudioModulationTarget::PlaybackRate,
+            combination: AudioModulationCombination::Multiply,
+        });
         mixer
             .apply_command(AudioCommand::PlayVoice {
                 voice_id: AudioVoiceId(id),

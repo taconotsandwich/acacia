@@ -4,10 +4,9 @@ use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_voice::voice::modulation::LfoWaveform;
+use acacia_audio_voice::voice::modulation::AudioModulator;
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget};
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
@@ -54,19 +53,23 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
         })
         .collect();
     let mut modulators = [None; MAX_MODULATORS];
-    modulators[0] = Some(Modulator::volume(ModulatorSource::Random {
+    modulators[0] = Some(AudioModulator::Random {
         min: 0.5,
         max: 0.9,
         rate_hz: 799.1,
         seed: 717,
-    }));
-    modulators[1] = Some(Modulator::volume(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Triangle,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    });
+    modulators[1] = Some(AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Triangle,
         frequency_hz: 701.7,
         phase: 0.13,
         min: 0.3,
         max: 0.9,
-    }));
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    });
     run.audio
         .try_send(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(77),

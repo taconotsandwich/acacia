@@ -23,7 +23,7 @@ pub(super) fn render_playback_rate_source(
         let tape = voice.tape.advance();
         let modulated = acacia_audio_voice::voice::modulation::evaluate(
             &mut voice.modulators,
-            acacia_audio_voice::voice::modulation::ModulationTarget::PlaybackRate,
+            acacia_audio_voice::voice::modulation::AudioModulationTarget::PlaybackRate,
             f64::from(base_playback_rate),
             shape.sample_rate,
             &scratch.sidechain_inputs,
@@ -99,7 +99,7 @@ fn render_playback_rate_block(
     for frame in 0..frames {
         let modulated = acacia_audio_voice::voice::modulation::evaluate(
             &mut voice.modulators,
-            acacia_audio_voice::voice::modulation::ModulationTarget::PlaybackRate,
+            acacia_audio_voice::voice::modulation::AudioModulationTarget::PlaybackRate,
             f64::from(voice.playback_rate),
             shape.sample_rate,
             &scratch.sidechain_inputs,

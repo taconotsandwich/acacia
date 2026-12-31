@@ -82,7 +82,7 @@ impl<H: ControlHost> AudioMixer<H> {
                 &mut self.buses[index].modulators,
                 slot,
                 kind,
-                |value| value.definition.target,
+                |value| value.definition.target(),
             );
         }
         self.buses[index].effects[slot] = mirror;

@@ -12,8 +12,7 @@ use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget, AudioModulator};
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
@@ -62,12 +61,14 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
                     level: 0.25,
                     tap: AudioSendTap::PostFader,
                 }],
-                modulators: vec![Some(Modulator::volume(ModulatorSource::Random {
+                modulators: vec![Some(AudioModulator::Random {
                     seed: 913,
                     rate_hz: 31.0,
                     min: 0.2,
                     max: 0.8,
-                }))],
+                    target: AudioModulationTarget::Volume,
+                    combination: AudioModulationCombination::Multiply,
+                })],
             },
         )
         .unwrap();
@@ -272,12 +273,14 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
         .audio
         .schedule_automation(ClockAutomationTarget::VoiceGain(voice), &points(0.2, 0.8))
         .unwrap();
-    let modulation = Modulator::volume(ModulatorSource::Random {
+    let modulation = AudioModulator::Random {
         seed: 789,
         rate_hz: 31.0,
         min: 0.4,
         max: 1.0,
-    });
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    };
     run.audio
         .apply_preset(
             voice,

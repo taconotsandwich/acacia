@@ -44,12 +44,14 @@ fn event_modulator_ffi_copies_validates_and_initializes_voice_slots() {
         |handle: FfiAudioModulatorHandle| kept(empty, |out| acacia_audio_modulator_get(Some(&handle), out));
     enter_world(&mut world, |scope| {
         let definition = configured_asset(|event| {
-            event.modulators = vec![Modulator::volume(ModulatorSource::Random {
+            event.modulators = vec![AudioModulator::Random {
                 min: 0.25,
                 max: 0.5,
                 rate_hz: 0.0,
                 seed,
-            })];
+                target: AudioModulationTarget::Volume,
+                combination: AudioModulationCombination::Multiply,
+            }];
         });
         let id = create(definition);
         release_asset_handle(definition).unwrap();
@@ -76,12 +78,14 @@ fn event_modulator_ffi_copies_validates_and_initializes_voice_slots() {
         };
         assert_eq!(
             start.modulators[0],
-            Some(Modulator::volume(ModulatorSource::Random {
+            Some(AudioModulator::Random {
                 min: 0.25,
                 max: 0.5,
                 rate_hz: 0.0,
                 seed,
-            }))
+                target: AudioModulationTarget::Volume,
+                combination: AudioModulationCombination::Multiply
+            })
         );
         assert_eq!(start.modulators[1], None);
         assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);

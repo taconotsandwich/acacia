@@ -4,25 +4,25 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_voice::voice::modulation::LfoWaveform;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::AudioModulator;
+use acacia_audio_voice::voice::modulation::{AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget};
 
 fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()];
-    definition.modulators = vec![Modulator::effect_parameter(
-        0,
-        AudioEffectKind::Gain,
-        0,
-        3.0,
-        ModulatorSource::Random {
-            min: 1.0,
-            max: 1.0,
-            rate_hz: 0.0,
-            seed: 0,
+    definition.modulators = vec![AudioModulator::Random {
+        min: 1.0,
+        max: 1.0,
+        rate_hz: 0.0,
+        seed: 0,
+        target: AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount: 3.0,
         },
-    )];
+        combination: AudioModulationCombination::Add,
+    }];
     definition
 }
 
@@ -115,12 +115,14 @@ fn event_effect_edits_do_not_restart_modulator_phase() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let mut definition = event();
-    definition.modulators[0].source = ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
+    definition.modulators[0] = AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
         frequency_hz: 1000.0,
-        phase: 0.0,
         min: 0.0,
         max: 1.0,
+        phase: 0.0,
+        target: definition.modulators[0].target(),
+        combination: definition.modulators[0].combination(),
     };
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();

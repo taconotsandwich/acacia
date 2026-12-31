@@ -26,7 +26,7 @@ use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_spatial::AudioOcclusion;
 use acacia_audio_spatial::ListenerState;
-use acacia_audio_voice::voice::modulation::ModulationTarget;
+use acacia_audio_voice::voice::modulation::AudioModulationTarget;
 
 #[cfg(feature = "test-support")]
 pub mod checkpoint;
@@ -454,7 +454,7 @@ impl ReflectionPass<'_> {
             .modulators
             .iter()
             .flatten()
-            .any(|modulator| modulator.target() == ModulationTarget::Volume);
+            .any(|modulator| modulator.target() == AudioModulationTarget::Volume);
         for (frame, gains) in self.envelope[..shape.frames].iter_mut().enumerate() {
             let pre_fader = fade.advance() * seek_ramp.advance();
             let sample = shape.dsp_sample.saturating_add(frame as u64);
@@ -463,7 +463,7 @@ impl ReflectionPass<'_> {
             let volume = if volume_modulated {
                 acacia_audio_voice::voice::modulation::evaluate(
                     &mut modulators,
-                    ModulationTarget::Volume,
+                    AudioModulationTarget::Volume,
                     base,
                     shape.sample_rate,
                     &scratch.sidechain_inputs,

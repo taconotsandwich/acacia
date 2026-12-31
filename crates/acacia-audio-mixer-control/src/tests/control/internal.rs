@@ -9,7 +9,9 @@ use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
-use acacia_audio_voice::voice::modulation::{LfoWaveform, ModulatorSource};
+use acacia_audio_voice::voice::modulation::{
+    AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator,
+};
 
 struct Controls {
     mixer: AudioMixer<MixerHost>,
@@ -114,14 +116,16 @@ fn a_modulator_and_a_snapshot_are_installed() {
         music,
         ..
     } = controls();
-    let lfo = ModulatorSource::Lfo {
-        waveform: LfoWaveform::Sine,
+    let lfo = AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Sine,
         frequency_hz: 2.0,
         phase: 0.0,
         min: 0.5,
         max: 1.0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     };
-    let handle = AudioMixerInternal::set_modulator(&mut mixer, music, 1, Some(Modulator::volume(lfo)))
+    let handle = AudioMixerInternal::set_modulator(&mut mixer, music, 1, Some(lfo))
         .unwrap()
         .unwrap();
     assert_eq!(mixer.modulator_handle(music, 1).unwrap(), Some(handle));

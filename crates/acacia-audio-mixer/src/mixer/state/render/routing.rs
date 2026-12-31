@@ -1,6 +1,7 @@
 use super::{ActiveVoice, Bus, RenderCallbackShape, RenderScratch};
 
 use crate::mixer::compensation::{LatencyCompensation, MixBuffers};
+use acacia_audio_voice::voice::modulation::ModulationCombinationInternal;
 
 pub(super) fn mix_voice_routes(
     buses: &mut [Bus],
@@ -75,7 +76,7 @@ pub(super) fn prepare_send_modulation(
     if voice.modulators.iter().flatten().any(|m| {
         matches!(
             m.target(),
-            acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { .. }
+            acacia_audio_voice::voice::modulation::AudioModulationTarget::SendLevel { .. }
         )
     }) || voice.send_automation.iter().any(|curve| curve.bounds().is_some())
     {
@@ -102,13 +103,16 @@ pub(super) fn prepare_send_modulation(
         .enumerate()
         .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
     {
-        let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus, tap } = modulator.target() else {
+        let acacia_audio_voice::voice::modulation::AudioModulationTarget::SendLevel { bus, pre_fader } =
+            modulator.target()
+        else {
             continue;
         };
-        let route = voice
-            .sends
-            .iter()
-            .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap));
+        let route = voice.sends.iter().position(|send| {
+            send.is_some_and(|send| {
+                send.bus == bus && (send.tap == acacia_audio_clock::AudioSendTap::PreFader) == pre_fader
+            })
+        });
         for frame in 0..shape.frames {
             let value = modulator.next(shape.sample_rate, scratch.sidechain_inputs.level(slot, frame));
             if let Some(route) = route {

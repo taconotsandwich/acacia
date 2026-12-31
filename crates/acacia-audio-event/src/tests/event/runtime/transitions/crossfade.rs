@@ -13,8 +13,7 @@ use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget, AudioModulator};
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
@@ -452,12 +451,14 @@ fn a_modulated_retiring_stream_consumes_only_its_audible_fade_frames() {
     let mut h = Harness::new(16);
     let mut data = with_transition(false);
     data.timeline.transitions[0].quantization = Quantization::Immediate;
-    data.modulators.push(Modulator::playback_rate(ModulatorSource::Random {
+    data.modulators.push(AudioModulator::Random {
         min: 1.0,
         max: 1.0,
         rate_hz: 0.0,
         seed: 1,
-    }));
+        target: AudioModulationTarget::PlaybackRate,
+        combination: AudioModulationCombination::Multiply,
+    });
     let id = begin(&mut h, data);
     let old = h.events.instance(id).unwrap().voices[0].id;
     let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();

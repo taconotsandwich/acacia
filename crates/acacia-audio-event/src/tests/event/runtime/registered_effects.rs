@@ -7,9 +7,8 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
-use acacia_audio_voice::voice::modulation::ModulationTarget;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::AudioModulator;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget};
 use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::EffectDefinition};
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -158,27 +157,27 @@ fn registered_event_modulation_uses_registered_float_descriptors() {
     let mut h = Harness::new(8);
     let (_, counts) = registered(&h.audio);
     let mut definition = event();
-    let mut modulator = Modulator::effect_parameter(
-        0,
-        AudioEffectKind::Custom,
-        0,
-        1.0,
-        ModulatorSource::Random {
-            min: 1.0,
-            max: 1.0,
-            rate_hz: 0.0,
-            seed: 0,
+    let modulator = AudioModulator::Random {
+        min: 1.0,
+        max: 1.0,
+        rate_hz: 0.0,
+        seed: 0,
+        target: AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Custom,
+            parameter: 0,
+            amount: 1.0,
         },
-    );
+        combination: AudioModulationCombination::Add,
+    };
     definition.modulators.push(modulator);
     let id = h.events.create(Arc::new(definition.clone())).unwrap();
-    modulator.target = ModulationTarget::EffectParameter {
+    definition.modulators[0] = modulator.with_target(AudioModulationTarget::EffectParameter {
         slot: 0,
-        kind: AudioEffectKind::Custom,
-        index: 1,
+        effect: AudioEffectKind::Custom,
+        parameter: 1,
         amount: 1.0,
-    };
-    definition.modulators[0] = modulator;
+    });
     assert!(h.events.create(Arc::new(definition)).is_err());
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
     h.clip("tone", 48_000);

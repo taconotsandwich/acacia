@@ -2,26 +2,30 @@ use super::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::LfoWaveform, voice::preset::AudioPreset,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulation,
+    voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
+    voice::modulation::AudioModulator, voice::preset::AudioPreset,
 };
 
-fn constant(value: f32) -> ModulatorSource {
-    ModulatorSource::Random {
+fn constant(value: f32) -> AudioModulator {
+    AudioModulator::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
         seed: 0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
-fn install_bus(h: &mut Harness, slot: usize, definition: Modulator) -> AudioModulation {
+fn install_bus(h: &mut Harness, slot: usize, definition: AudioModulator) -> AudioModulation {
     h.mixer
         .set_modulator(AudioBusId(0), slot, Some(definition))
         .unwrap()
         .unwrap()
 }
 
-fn apply_voice_preset(h: &mut Harness, effect: AudioEffectConfig, modulators: Vec<Option<Modulator>>) {
+fn apply_voice_preset(h: &mut Harness, effect: AudioEffectConfig, modulators: Vec<Option<AudioModulator>>) {
     h.audio
         .apply_preset(
             h.voice,
@@ -35,7 +39,7 @@ fn apply_voice_preset(h: &mut Harness, effect: AudioEffectConfig, modulators: Ve
     h.effect = h.audio.effect_handle(h.voice, 0).unwrap();
 }
 
-fn definition(h: &Harness, handle: AudioModulation) -> Result<Modulator, AudioError> {
+fn definition(h: &Harness, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
     if h.target(0).is_bus() {
         h.mixer.modulator(handle)
     } else {
@@ -74,9 +78,23 @@ fn assert_retired(h: &mut Harness, handle: AudioModulation) {
 
 #[test]
 fn effect_modulation_lifetime_retires_on_removal_before_same_kind_reuse() {
-    let effect_mod = Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, 6.0, constant(1.0));
-    let volume_mod = Modulator::volume(constant(0.5));
-    let next_mod = Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, 3.0, constant(1.0));
+    let effect_mod = constant(1.0)
+        .with_target(AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount: 6.0,
+        })
+        .with_combination(AudioModulationCombination::Add);
+    let volume_mod = constant(0.5);
+    let next_mod = constant(1.0)
+        .with_target(AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount: 3.0,
+        })
+        .with_combination(AudioModulationCombination::Add);
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         let (effect, volume) = if bus {
@@ -120,12 +138,26 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
     let gain = install_bus(
         &mut h,
         0,
-        Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, 6.0, constant(1.0)),
+        constant(1.0)
+            .with_target(AudioModulationTarget::EffectParameter {
+                slot: 0,
+                effect: AudioEffectKind::Gain,
+                parameter: 0,
+                amount: 6.0,
+            })
+            .with_combination(AudioModulationCombination::Add),
     );
     let pan = install_bus(
         &mut h,
         1,
-        Modulator::effect_parameter(0, AudioEffectKind::Pan, 0, 0.5, constant(1.0)),
+        constant(1.0)
+            .with_target(AudioModulationTarget::EffectParameter {
+                slot: 0,
+                effect: AudioEffectKind::Pan,
+                parameter: 0,
+                amount: 0.5,
+            })
+            .with_combination(AudioModulationCombination::Add),
     );
     h.sample();
     h.mixer
@@ -147,19 +179,20 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
 
 #[test]
 fn effect_modulation_lifetime_failed_removal_preserves_binding_and_phase() {
-    let lfo = Modulator::effect_parameter(
-        0,
-        AudioEffectKind::Gain,
-        0,
-        8.0,
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
-            frequency_hz: 250.0,
-            phase: 0.0,
-            min: 0.0,
-            max: 1.0,
+    let lfo = AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
+        frequency_hz: 250.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+        target: AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount: 8.0,
         },
-    );
+        combination: AudioModulationCombination::Add,
+    };
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         let handle = if bus {
@@ -185,13 +218,14 @@ fn effect_modulation_lifetime_failed_removal_preserves_binding_and_phase() {
 #[cfg(feature = "convolution")]
 fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal() {
     let impulse = AudioClip::buffered(Arc::from([1.0]), 1000, 1, 1, 0.001);
-    let conv_mod = Modulator::effect_parameter(
-        0,
-        AudioEffectKind::ConvolutionReverb,
-        acacia_audio_effects::effects::ConvolutionReverb::GAIN_DB,
-        6.0,
-        constant(1.0),
-    );
+    let conv_mod = constant(1.0)
+        .with_target(AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::ConvolutionReverb,
+            parameter: acacia_audio_effects::effects::ConvolutionReverb::GAIN_DB,
+            amount: 6.0,
+        })
+        .with_combination(AudioModulationCombination::Add);
     for bus in [false, true] {
         let config = AudioEffectConfig::ConvolutionReverb {
             ir: String::new(),

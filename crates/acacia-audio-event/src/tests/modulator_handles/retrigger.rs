@@ -4,10 +4,9 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget, AudioModulator};
 use acacia_audio_voice::voice::preset::AudioPreset;
-use acacia_audio_voice::{voice::modulation::AudioModulation, voice::modulation::LfoWaveform};
+use acacia_audio_voice::{voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulation};
 
 struct Fixture {
     audio: AudioState,
@@ -18,7 +17,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(source: ModulatorSource) -> Self {
+    fn new(source: AudioModulator) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,
@@ -39,7 +38,7 @@ impl Fixture {
                         ..Default::default()
                     },
                     preset: Some(AudioPreset {
-                        modulators: vec![Some(Modulator::volume(source))],
+                        modulators: vec![Some(source)],
                         ..Default::default()
                     }),
                 },
@@ -74,31 +73,37 @@ impl Fixture {
     }
 }
 
-fn envelope() -> ModulatorSource {
-    ModulatorSource::Ahdsr {
+fn envelope() -> AudioModulator {
+    AudioModulator::Ahdsr {
         attack: 0.01,
         hold: 0.0,
         decay: 0.0,
         sustain: 1.0,
         release: 0.01,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
 #[test]
 fn modulator_restart_replays_phase_and_seed_without_changing_handle_or_transport() {
     for source in [
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
+        AudioModulator::Lfo {
+            waveform: AudioLfoWaveform::Saw,
             frequency_hz: 7.0,
             phase: 0.25,
             min: 0.0,
             max: 1.0,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
-        ModulatorSource::Random {
+        AudioModulator::Random {
             min: 0.0,
             max: 1.0,
             rate_hz: 123.0,
             seed: 456,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
         envelope(),
     ] {
@@ -141,7 +146,7 @@ fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() 
 
 #[test]
 fn modulator_restart_clears_sidechain_history() {
-    let definition = Modulator::volume(ModulatorSource::Sidechain {
+    let definition = AudioModulator::Sidechain {
         key_bus: acacia_audio_core::AudioBusId(0),
         attack: 0.0,
         release: 1.0,
@@ -149,8 +154,10 @@ fn modulator_restart_clears_sidechain_history() {
         ceiling_db: 0.0,
         min: 0.0,
         max: 1.0,
-        invert: false,
-    });
+        inverted: false,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    };
     let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(definition);
     assert!(state.next(1000, 1.0) > 0.9);
     assert!(state.next(1000, 0.0) > 0.9);

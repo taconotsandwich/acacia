@@ -18,7 +18,7 @@ pub enum RecordedPreparedCommand<
     T = RecordedTimeStretch,
     M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
     R = Box<
-        [Option<acacia_audio_voice::voice::modulation::Modulator>;
+        [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     >,
 > {
@@ -61,7 +61,7 @@ pub enum RecordedPreparedCommand<
     SetVoiceModulator {
         voice_id: AudioVoiceId,
         slot: usize,
-        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        modulator: Option<acacia_audio_voice::voice::modulation::AudioModulator>,
         initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,
         prepared: Option<T>,
     },
@@ -73,7 +73,7 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     &'a [acacia_audio_clock::AutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
     acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
-    &'a [Option<acacia_audio_voice::voice::modulation::Modulator>;
+    &'a [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
 >;
 

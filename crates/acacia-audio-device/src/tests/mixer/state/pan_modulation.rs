@@ -3,16 +3,18 @@ use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator,
 };
 
-fn constant(value: f32) -> ModulatorSource {
-    ModulatorSource::Random {
+fn constant(value: f32) -> AudioModulator {
+    AudioModulator::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
         seed: 0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
@@ -37,14 +39,16 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
         })
         .unwrap();
     for (slot, modulator) in [
-        Modulator::pan(ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
+        AudioModulator::Lfo {
+            waveform: AudioLfoWaveform::Saw,
             frequency_hz: 750.0,
             phase: 0.0,
             min: -2.0,
             max: 2.0,
-        }),
-        Modulator::pan(constant(-1.0)).with_combination(ModulationCombination::Multiply),
+            target: AudioModulationTarget::Pan,
+            combination: AudioModulationCombination::Add,
+        },
+        constant(-1.0).with_target(AudioModulationTarget::Pan),
     ]
     .into_iter()
     .enumerate()
@@ -156,7 +160,11 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
             prepared: None,
             voice_id: AudioVoiceId(1),
             slot: 2,
-            modulator: Some(Modulator::pan(constant(-1.0)).with_combination(ModulationCombination::Replace)),
+            modulator: Some(
+                constant(-1.0)
+                    .with_target(AudioModulationTarget::Pan)
+                    .with_combination(AudioModulationCombination::Replace),
+            ),
         })
         .unwrap();
     mixer

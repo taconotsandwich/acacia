@@ -6,7 +6,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::preset::PresetPlayOptions;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioEffectPreset,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::preset::AudioEffectPreset,
     voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -41,13 +42,15 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(tx, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let modulator = Modulator::volume(acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
+    let modulator = AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
         frequency_hz: 100.0,
         phase: 0.0,
         min: 0.0,
         max: 1.0,
-    });
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    };
     let preset = AudioPreset {
         modulators: vec![Some(modulator)],
         ..Default::default()
@@ -105,15 +108,15 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     );
     for modulators in [
         vec![Some(modulator); 9],
-        vec![Some(Modulator::volume(
-            acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr {
-                attack: -1.0,
-                hold: 0.0,
-                decay: 0.0,
-                sustain: 1.0,
-                release: 0.0,
-            },
-        ))],
+        vec![Some(AudioModulator::Ahdsr {
+            attack: -1.0,
+            hold: 0.0,
+            decay: 0.0,
+            sustain: 1.0,
+            release: 0.0,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
+        })],
     ] {
         let invalid = AudioPreset {
             modulators,

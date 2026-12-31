@@ -10,8 +10,9 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::preset::AudioPreset,
+    voice::routing::VoiceSend,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
@@ -240,17 +241,18 @@ fn voice_send_automation_multiplies_modulation_and_taps_are_independent() {
                         tap: AudioSendTap::PostFader,
                     },
                 ],
-                modulators: vec![Some(Modulator::send(
-                    AudioBusId(29),
-                    AudioSendTap::PreFader,
-                    ModulatorSource::Lfo {
-                        waveform: LfoWaveform::Saw,
-                        frequency_hz: 250.0,
-                        phase: 0.0,
-                        min: 0.0,
-                        max: 1.0,
+                modulators: vec![Some(AudioModulator::Lfo {
+                    waveform: AudioLfoWaveform::Saw,
+                    frequency_hz: 250.0,
+                    phase: 0.0,
+                    min: 0.0,
+                    max: 1.0,
+                    target: AudioModulationTarget::SendLevel {
+                        bus: AudioBusId(29),
+                        pre_fader: true,
                     },
-                ))],
+                    combination: AudioModulationCombination::Multiply,
+                })],
                 ..Default::default()
             },
         )
