@@ -925,43 +925,39 @@ name = "acacia_animator2d_set_float"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "f32" },
 ]
-doc = "Set a float 2D animation graph parameter by name."
+doc = "Set a float 2D animation graph parameter by interned name."
 
 [[functions]]
 name = "acacia_animator2d_set_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "u8" },
 ]
-doc = "Set a bool 2D animation graph parameter by name (0 = false, non-zero = true)."
+doc = "Set a bool 2D animation graph parameter by interned name (0 = false, 1 = true)."
 
 [[functions]]
 name = "acacia_animator2d_set_int"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "value", type = "i32" },
 ]
-doc = "Set an int 2D animation graph parameter by name."
+doc = "Set an int 2D animation graph parameter by interned name."
 
 [[functions]]
 name = "acacia_animator2d_set_trigger"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
 ]
-doc = "Fire a trigger 2D animation graph parameter by name."
+doc = "Fire a trigger 2D animation graph parameter by interned name."
 
 [[functions]]
 name = "acacia_animator2d_parameter_kind"
@@ -979,33 +975,30 @@ name = "acacia_animator2d_get_float"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut f32" },
 ]
-doc = "Read a float 2D animation graph parameter by name."
+doc = "Read a float 2D animation graph parameter by interned name."
 
 [[functions]]
 name = "acacia_animator2d_get_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut u8" },
 ]
-doc = "Read a bool 2D animation graph parameter by name (writes 0 or 1)."
+doc = "Read a bool 2D animation graph parameter by interned name (writes 0 or 1)."
 
 [[functions]]
 name = "acacia_animator2d_get_int"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
+    { name = "parameter", type = "u32" },
     { name = "out", type = "*mut i32" },
 ]
-doc = "Read an int 2D animation graph parameter by name."
+doc = "Read an int 2D animation graph parameter by interned name."
 
 [[functions]]
 name = "acacia_animator2d_set_owned_float"

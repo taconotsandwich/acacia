@@ -6,9 +6,17 @@
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use acacia_animation_core::engine::animation_tag_new;
-use acacia_animation_core::{LoopMode, ParameterLayout, PlaybackDirection, TagPayload};
+use acacia_animation_core::{
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind, LoopMode,
+    ParameterLayout, PlaybackDirection, TagPayload,
+};
+use acacia_animation2d::graph::{AnimationGraph2DDescriptor, AnimationNode2DDescriptor, compile_descriptor_2d};
+use acacia_animation2d::skeleton::{
+    BoneData2D, BoneInheritMode, BonePose2D, SKELETON2D_FORMAT_VERSION, StoredSkeleton2D, StoredSkin2D,
+};
 use acacia_animation2d::{AnimationPlugin2D, SpriteAnimationClip, engine as anim2d_engine};
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::engine as anim3d_engine;
@@ -28,6 +36,7 @@ use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
 use acacia_scripting_core::{FfiEntity, report};
+use acacia_value::Value;
 use glam::{Mat4, Quat, Vec3};
 use serde::Serialize;
 
@@ -314,5 +323,76 @@ pub extern "C" fn acacia_test_blend_shapes_attach(entity: FfiEntity) -> bool {
             world.add_component(entity.into(), acacia_animation3d::MorphTargetRef { morphs });
         })
         .is_some()
+    })
+}
+
+/// Give `entity` an `Animator2D` with a one-bone skeleton, on a graph that declares
+/// the float `speed`, the bool `grounded`, the int `combo` and the trigger `fire`. The
+/// animator meets its graph on the next frame, as a spawned one does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_animator2d_attach(entity: FfiEntity) -> bool {
+    acacia_ffi_abi::guard(|| {
+        let skeleton = anim2d_engine::skeleton_from_stored(StoredSkeleton2D {
+            version: SKELETON2D_FORMAT_VERSION,
+            name: "fixture".into(),
+            bones: vec![BoneData2D {
+                name: "root".into(),
+                parent: None,
+                length: 0.0,
+                setup: BonePose2D::IDENTITY,
+                inherit: BoneInheritMode::Normal,
+                skin_required: false,
+            }],
+            slots: Vec::new(),
+            default_skin: StoredSkin2D {
+                version: SKELETON2D_FORMAT_VERSION,
+                name: "default".into(),
+                skeleton: AssetId::NIL,
+                bones: Vec::new(),
+                ik_constraints: Vec::new(),
+                transform_constraints: Vec::new(),
+                path_constraints: Vec::new(),
+                physics_constraints: Vec::new(),
+                entries: Vec::new(),
+            },
+            ik_constraints: Vec::new(),
+            transform_constraints: Vec::new(),
+            path_constraints: Vec::new(),
+            physics_constraints: Vec::new(),
+            named_skins: Vec::new(),
+            named_clips: Vec::new(),
+        })
+        .expect("the fixture skeleton is valid");
+        let parameters = [
+            ("speed", AnimationParameterKind::Float, Value::Float(0.0)),
+            ("grounded", AnimationParameterKind::Bool, Value::Bool(false)),
+            ("combo", AnimationParameterKind::Int, Value::Int(0)),
+            ("fire", AnimationParameterKind::Trigger, Value::Bool(false)),
+        ];
+        let graph = compile_descriptor_2d(&AnimationGraph2DDescriptor {
+            skeleton_id: AssetId::NIL,
+            parameters: parameters
+                .into_iter()
+                .zip(1..)
+                .map(|((name, kind, default_value), id)| AnimationParameterDescriptor {
+                    id: AnimationParameterId(id),
+                    name: name.into(),
+                    kind,
+                    default_value,
+                })
+                .collect(),
+            slots: Vec::new(),
+            nodes: vec![AnimationNode2DDescriptor::RestPose { id: AnimationNodeId(1) }],
+            output: AnimationNodeId(1),
+            source_nodes: Vec::new(),
+        })
+        .expect("the fixture graph compiles");
+        let mut animator = anim2d_engine::animator_2d_new(Handle::from_loaded(AssetId::new(), Arc::new(skeleton)));
+        anim2d_engine::animator_2d_set_graph_handle(
+            &mut animator,
+            Handle::from_loaded(AssetId::new(), Arc::new(graph)),
+        );
+        with_world_mut(|world| world.add_component(entity.into(), animator)).is_some()
     })
 }

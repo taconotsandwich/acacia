@@ -91,29 +91,10 @@ public sealed partial class Animator3D : Component3D
     /// <summary>Read a float parameter by name, for the timeline override binder's snapshot and restore.</summary>
     internal float GetFloatByName(string name) => GetFloat(AnimationParameterName.Of(name));
 
-    private static readonly Func<string, uint> InternName = InternParameterName;
-
-    private static uint InternParameterName(string name)
-    {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            uint raw;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_animation_intern_parameter_name((nint)ptr, bytes.Length, (nint)(&raw)),
-                    "Animation parameter name interning failed"
-                );
-            }
-            return raw;
-        }
-    }
-
     private void SetFloat(AnimationParameterName parameter, float value)
     {
         ThrowIfFailed(
-            NativeMethods.acacia_animator3d_set_float(Entity, parameter.Raw(InternName), value),
+            NativeMethods.acacia_animator3d_set_float(Entity, parameter.Raw(), value),
             "Animation float parameter write failed"
         );
     }
@@ -121,7 +102,7 @@ public sealed partial class Animator3D : Component3D
     private void SetBool(AnimationParameterName parameter, bool value)
     {
         ThrowIfFailed(
-            NativeMethods.acacia_animator3d_set_bool(Entity, parameter.Raw(InternName), value ? (byte)1 : (byte)0),
+            NativeMethods.acacia_animator3d_set_bool(Entity, parameter.Raw(), value ? (byte)1 : (byte)0),
             "Animation bool parameter write failed"
         );
     }
@@ -129,7 +110,7 @@ public sealed partial class Animator3D : Component3D
     private void SetInt(AnimationParameterName parameter, int value)
     {
         ThrowIfFailed(
-            NativeMethods.acacia_animator3d_set_int(Entity, parameter.Raw(InternName), value),
+            NativeMethods.acacia_animator3d_set_int(Entity, parameter.Raw(), value),
             "Animation int parameter write failed"
         );
     }
@@ -137,7 +118,7 @@ public sealed partial class Animator3D : Component3D
     private void SetTrigger(AnimationParameterName parameter)
     {
         ThrowIfFailed(
-            NativeMethods.acacia_animator3d_set_trigger(Entity, parameter.Raw(InternName)),
+            NativeMethods.acacia_animator3d_set_trigger(Entity, parameter.Raw()),
             "Animation trigger parameter write failed"
         );
     }
@@ -153,7 +134,7 @@ public sealed partial class Animator3D : Component3D
                 Z = value.Z,
             };
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_vec3(Entity, parameter.Raw(InternName), (nint)(&v)),
+                NativeMethods.acacia_animator3d_set_vec3(Entity, parameter.Raw(), (nint)(&v)),
                 "Animation vector parameter write failed"
             );
         }
@@ -165,7 +146,7 @@ public sealed partial class Animator3D : Component3D
         {
             float result;
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_get_float(Entity, parameter.Raw(InternName), (nint)(&result)),
+                NativeMethods.acacia_animator3d_get_float(Entity, parameter.Raw(), (nint)(&result)),
                 "Animation float parameter read failed"
             );
             AnimationGuards.RequireFinite(result, nameof(GetFloat));
@@ -179,7 +160,7 @@ public sealed partial class Animator3D : Component3D
         {
             byte result;
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_get_bool(Entity, parameter.Raw(InternName), (nint)(&result)),
+                NativeMethods.acacia_animator3d_get_bool(Entity, parameter.Raw(), (nint)(&result)),
                 "Animation bool parameter read failed"
             );
             return ReadBoolByte(result, nameof(GetBool));
@@ -192,7 +173,7 @@ public sealed partial class Animator3D : Component3D
         {
             int result;
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_get_int(Entity, parameter.Raw(InternName), (nint)(&result)),
+                NativeMethods.acacia_animator3d_get_int(Entity, parameter.Raw(), (nint)(&result)),
                 "Animation int parameter read failed"
             );
             return result;
@@ -205,7 +186,7 @@ public sealed partial class Animator3D : Component3D
         {
             Vec3 result;
             ThrowIfFailed(
-                NativeMethods.acacia_animator3d_get_vec3(Entity, parameter.Raw(InternName), (nint)(&result)),
+                NativeMethods.acacia_animator3d_get_vec3(Entity, parameter.Raw(), (nint)(&result)),
                 "Animation vector parameter read failed"
             );
             var value = new Vector3(result.X, result.Y, result.Z);

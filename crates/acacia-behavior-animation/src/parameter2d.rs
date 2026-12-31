@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_animation_core::AnimationParameterKind;
+use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
 use acacia_animation2d::{Animator2D, engine};
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskType};
 use acacia_behavior::script::{BehaviorTaskConfigReader, BehaviorTaskField};
@@ -160,13 +160,14 @@ impl ParamValue2D {
 }
 
 enum ParamWrite2D {
-    Bool((String, bool)),
-    Int((String, i32)),
-    Float((String, f32)),
+    Bool((AnimationParameterName, bool)),
+    Int((AnimationParameterName, i32)),
+    Float((AnimationParameterName, f32)),
 }
 
 impl ParamWrite2D {
     fn check(animator: &Animator2D, name: &str, value: ParamValue2D) -> Result<Self, &'static str> {
+        let name = AnimationParameterName::new(name);
         match value {
             ParamValue2D::Bool(v) => engine::check_animator_2d_set_bool(animator, name, v).map(Self::Bool),
             ParamValue2D::Int(v) => engine::check_animator_2d_set_int(animator, name, v).map(Self::Int),
@@ -275,7 +276,9 @@ impl NativeTask for FireTrigger2D {
             FIRE_TRIGGER_2D,
             entity,
             NO_ANIMATOR_2D,
-            |animator: &Animator2D| engine::check_animator_2d_set_trigger(animator, parameter),
+            |animator: &Animator2D| {
+                engine::check_animator_2d_set_trigger(animator, AnimationParameterName::new(parameter))
+            },
         ) else {
             return LayerStatus::Failure;
         };

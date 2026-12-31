@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_animation_core::engine::bone_mask_from_weights;
 use acacia_animation_core::{
     AnimationFade, AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind,
-    AnimationSlotDescriptor, AnimationSlotId, LoopMode, SlotReplacement, SyncGroupConfig,
+    AnimationParameterName, AnimationSlotDescriptor, AnimationSlotId, LoopMode, SlotReplacement, SyncGroupConfig,
 };
 use acacia_animation2d::AnimationPlugin2D;
 use acacia_animation2d::engine::{
@@ -488,7 +488,7 @@ impl GraphEvalWorkload {
                 .world
                 .get_component_mut::<Animator2D>(entity)
                 .expect("Animator2D component");
-            apply_animator_2d_set_float(&mut anim_mut, ("speed".to_owned(), 0.65));
+            apply_animator_2d_set_float(&mut anim_mut, (AnimationParameterName::new("speed"), 0.65));
         }
         workload.step();
         workload

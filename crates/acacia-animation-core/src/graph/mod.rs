@@ -1,12 +1,14 @@
 //! Dimension-free animation graph identifiers, parameter descriptors and runtime
 //! stores, owned parameter overrides, playback-channel state handles and fades.
 
+pub mod animator_parameter_layout;
 pub mod ids;
 pub mod overrides;
 pub mod parameter;
 pub mod parameter_name;
 pub mod state;
 
+pub use animator_parameter_layout::AnimatorParameterLayout;
 pub use ids::{
     AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind, AnimationSlot,
     AnimationSlotDescriptor, AnimationSlotId, GraphInstanceError,

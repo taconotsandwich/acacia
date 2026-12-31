@@ -2,11 +2,13 @@
 
 pub mod checkpoints;
 pub mod conversions;
+mod parameter_names;
 mod registration;
 
 pub use checkpoints::{
     acacia_animation_checkpoint_release, acacia_animation_checkpoint_restore, acacia_animation_checkpoint_status,
 };
+pub use parameter_names::acacia_animation_intern_parameter_name;
 pub use registration::register;
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -15,6 +17,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animation_checkpoint_status,
         acacia_animation_checkpoint_restore,
         acacia_animation_checkpoint_release,
+        acacia_animation_intern_parameter_name,
     ],
 }
 

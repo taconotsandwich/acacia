@@ -120,16 +120,6 @@ fields = [
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_animation_intern_parameter_name"
-returns = "StatusCode"
-params = [
-    { name = "name_ptr", type = "*const u8" },
-    { name = "name_len", type = "i32" },
-    { name = "out", type = "*mut u32" },
-]
-doc = "Intern an animation parameter name, writing the number the parameter setters and getters take. The number holds for the life of the process."
-
-[[functions]]
 name = "acacia_animator3d_set_float"
 returns = "StatusCode"
 params = [

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_animation_core::{
     AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind,
-    AnimationSlotDescriptor, AnimationSlotId, LoopMode,
+    AnimationParameterName, AnimationSlotDescriptor, AnimationSlotId, LoopMode,
 };
 use acacia_animation2d::graph::{
     AnimationGraph2DDescriptor, AnimationNode2DDescriptor, AnimationState2DDescriptor, compile_descriptor_2d,
@@ -11,8 +11,8 @@ use acacia_animation2d::montage::{
     BlendParams2D, Montage2DDescriptor, Montage2DSectionDescriptor, MontageInterruption2D,
 };
 use acacia_animation2d::skeleton::{
-    BoneData2D, BoneInheritMode, BonePose2D, SKELETON2D_FORMAT_VERSION, Skeleton2DLoader, SlotBlendMode, SlotData2D,
-    StoredSkeleton2D, StoredSkin2D, encode_skeleton_2d,
+    BoneData2D, BoneInheritMode, BonePose2D, SKELETON2D_FORMAT_VERSION, Skeleton2D, Skeleton2DLoader, SlotBlendMode,
+    SlotData2D, StoredSkeleton2D, StoredSkin2D, encode_skeleton_2d,
 };
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, engine};
 use acacia_app::App;
@@ -27,19 +27,9 @@ use acacia_value::Value;
 
 use crate::*;
 
-#[test]
-fn ffi_graph_parameters_states_and_montages_round_trip() {
-    crate::register();
-    let mut app = App::new();
-    app.add_plugin(AnimationPlugin2D);
-    app.add_resource(acacia_app::Time::default());
-
-    let skel_id = AssetId::new();
-    let graph_id = AssetId::new();
-    let montage_id = AssetId::new();
-    let clip_id = AssetId::new();
-
-    let skel_bytes = encode_skeleton_2d(&StoredSkeleton2D {
+/// A skeleton of one bone with `slots` on it.
+pub(super) fn one_bone_skeleton(slots: Vec<SlotData2D>) -> Skeleton2D {
+    let bytes = encode_skeleton_2d(&StoredSkeleton2D {
         version: SKELETON2D_FORMAT_VERSION,
         name: "rig".into(),
         bones: vec![BoneData2D {
@@ -50,14 +40,7 @@ fn ffi_graph_parameters_states_and_montages_round_trip() {
             inherit: BoneInheritMode::Normal,
             skin_required: false,
         }],
-        slots: vec![SlotData2D {
-            name: "body".into(),
-            bone: 0,
-            color: Color::WHITE,
-            dark_color: None,
-            attachment: None,
-            blend_mode: SlotBlendMode::Normal,
-        }],
+        slots,
         default_skin: StoredSkin2D {
             version: SKELETON2D_FORMAT_VERSION,
             name: "default".into(),
@@ -77,9 +60,36 @@ fn ffi_graph_parameters_states_and_montages_round_trip() {
         named_clips: Vec::new(),
     })
     .unwrap();
-    let skel = Skeleton2DLoader
-        .load(&skel_bytes, &mut LoadContext::new(skel_id))
-        .unwrap();
+    Skeleton2DLoader
+        .load(&bytes, &mut LoadContext::new(AssetId::new()))
+        .unwrap()
+}
+
+/// The number `name` is interned as.
+pub(super) fn raw(name: &str) -> u32 {
+    AnimationParameterName::new(name).raw()
+}
+
+#[test]
+fn ffi_graph_parameters_states_and_montages_round_trip() {
+    crate::register();
+    let mut app = App::new();
+    app.add_plugin(AnimationPlugin2D);
+    app.add_resource(acacia_app::Time::default());
+
+    let skel_id = AssetId::new();
+    let graph_id = AssetId::new();
+    let montage_id = AssetId::new();
+    let clip_id = AssetId::new();
+
+    let skel = one_bone_skeleton(vec![SlotData2D {
+        name: "body".into(),
+        bone: 0,
+        color: Color::WHITE,
+        dark_color: None,
+        attachment: None,
+        blend_mode: SlotBlendMode::Normal,
+    }]);
 
     let graph = compile_descriptor_2d(&AnimationGraph2DDescriptor {
         skeleton_id: skel_id,
@@ -187,54 +197,42 @@ fn ffi_graph_parameters_states_and_montages_round_trip() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(kind, 0);
 
-        // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_set_float(ffi_entity, speed.as_ptr(), 5, 2.5) };
+        let status = acacia_animator2d_set_float(ffi_entity, raw("speed"), 2.5);
         assert_eq!(status, StatusCode::Ok);
         let mut fval = 0.0f32;
-        // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_get_float(ffi_entity, speed.as_ptr(), 5, Out::from(&mut fval)) };
+        let status = acacia_animator2d_get_float(ffi_entity, raw("speed"), Out::from(&mut fval));
         assert_eq!(status, StatusCode::Ok);
         assert!((fval - 2.5).abs() < 1e-5);
 
-        let grounded = b"grounded";
-        // SAFETY: `grounded` points to 8 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_set_bool(ffi_entity, grounded.as_ptr(), 8, 0) };
+        let status = acacia_animator2d_set_bool(ffi_entity, raw("grounded"), 0);
         assert_eq!(status, StatusCode::Ok);
         let mut bval = 1u8;
-        // SAFETY: `grounded` points to 8 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_get_bool(ffi_entity, grounded.as_ptr(), 8, Out::from(&mut bval)) };
+        let status = acacia_animator2d_get_bool(ffi_entity, raw("grounded"), Out::from(&mut bval));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(bval, 0);
 
-        let combo = b"combo";
-        // SAFETY: `combo` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_set_int(ffi_entity, combo.as_ptr(), 5, 7) };
+        let status = acacia_animator2d_set_int(ffi_entity, raw("combo"), 7);
         assert_eq!(status, StatusCode::Ok);
         let mut ival = 0i32;
-        // SAFETY: `combo` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_get_int(ffi_entity, combo.as_ptr(), 5, Out::from(&mut ival)) };
+        let status = acacia_animator2d_get_int(ffi_entity, raw("combo"), Out::from(&mut ival));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(ival, 7);
 
-        let fire = b"fire";
-        // SAFETY: `fire` points to 4 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_set_trigger(ffi_entity, fire.as_ptr(), 4) };
+        let status = acacia_animator2d_set_trigger(ffi_entity, raw("fire"));
         assert_eq!(status, StatusCode::Ok);
 
         // Owned float override and release.
         // SAFETY: `speed` points to 5 valid UTF-8 bytes.
         let status = unsafe { acacia_animator2d_set_owned_float(ffi_entity, 99, speed.as_ptr(), 5, 9.0) };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_get_float(ffi_entity, speed.as_ptr(), 5, Out::from(&mut fval)) };
+        let status = acacia_animator2d_get_float(ffi_entity, raw("speed"), Out::from(&mut fval));
         assert_eq!(status, StatusCode::Ok);
         assert!((fval - 9.0).abs() < 1e-5);
         assert_eq!(
             acacia_animator2d_release_playback_owner(ffi_entity, 99, 0),
             StatusCode::Ok
         );
-        // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_get_float(ffi_entity, speed.as_ptr(), 5, Out::from(&mut fval)) };
+        let status = acacia_animator2d_get_float(ffi_entity, raw("speed"), Out::from(&mut fval));
         assert_eq!(status, StatusCode::Ok);
         assert!((fval - 2.5).abs() < 1e-5);
 
@@ -306,40 +304,7 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
     let skel_id = AssetId::new();
     let graph_id_1 = AssetId::new();
     let graph_id_2 = AssetId::new();
-    let skel_bytes = encode_skeleton_2d(&StoredSkeleton2D {
-        version: SKELETON2D_FORMAT_VERSION,
-        name: "rig".into(),
-        bones: vec![BoneData2D {
-            name: "root".into(),
-            parent: None,
-            length: 0.0,
-            setup: BonePose2D::IDENTITY,
-            inherit: BoneInheritMode::Normal,
-            skin_required: false,
-        }],
-        slots: Vec::new(),
-        default_skin: StoredSkin2D {
-            version: SKELETON2D_FORMAT_VERSION,
-            name: "default".into(),
-            skeleton: AssetId::NIL,
-            bones: Vec::new(),
-            ik_constraints: Vec::new(),
-            transform_constraints: Vec::new(),
-            path_constraints: Vec::new(),
-            physics_constraints: Vec::new(),
-            entries: Vec::new(),
-        },
-        ik_constraints: Vec::new(),
-        transform_constraints: Vec::new(),
-        path_constraints: Vec::new(),
-        physics_constraints: Vec::new(),
-        named_skins: Vec::new(),
-        named_clips: Vec::new(),
-    })
-    .unwrap();
-    let skel = Skeleton2DLoader
-        .load(&skel_bytes, &mut LoadContext::new(skel_id))
-        .unwrap();
+    let skel = one_bone_skeleton(Vec::new());
     let graph = compile_descriptor_2d(&AnimationGraph2DDescriptor {
         skeleton_id: skel_id,
         parameters: vec![
@@ -383,9 +348,7 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
             StatusCode::InvalidArgument,
             "acacia_animator2d_set_graph must reject AssetId::NIL"
         );
-        let flag = b"flag";
-        // SAFETY: `flag` points to 4 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_set_bool(ffi_e, flag.as_ptr(), 4, 2) };
+        let status = acacia_animator2d_set_bool(ffi_e, raw("flag"), 2);
         assert_eq!(
             status,
             StatusCode::InvalidArgument,
@@ -407,8 +370,7 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
         let status = unsafe { acacia_animator2d_set_owned_float(ffi_e, 55, speed.as_ptr(), 5, 6.25) };
         assert_eq!(status, StatusCode::Ok);
         let mut fval = 0.0_f32;
-        // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        let status = unsafe { acacia_animator2d_get_float(ffi_e, speed.as_ptr(), 5, Out::from(&mut fval)) };
+        let status = acacia_animator2d_get_float(ffi_e, raw("speed"), Out::from(&mut fval));
         assert_eq!(status, StatusCode::Ok);
         assert!(
             (fval - 6.25).abs() < 1e-5,

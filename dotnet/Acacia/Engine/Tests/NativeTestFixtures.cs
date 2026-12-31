@@ -212,6 +212,14 @@ internal static partial class NativeTestFixtures
     internal static partial byte acacia_test_blend_shapes_attach(ulong entity);
 
     /// <summary>
+    /// Give an entity, named by its bits, a 2D animator on a graph with one parameter of each kind.
+    /// Returns zero on failure.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_animator2d_attach(ulong entity);
+
+    /// <summary>
     /// Pin a world whose save store keeps its keys in memory, refusing every write and delete when
     /// <paramref name="refuse_writes"/> is non-zero. Returns an opaque handle for
     /// <see cref="acacia_test_persistence_world_uninstall"/>, or zero if a world is already pinned.

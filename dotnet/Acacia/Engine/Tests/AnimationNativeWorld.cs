@@ -21,6 +21,7 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         "acacia_test_animation_load_pose_clip",
         "acacia_test_animation_load_graph",
         "acacia_test_animator3d_attach",
+        "acacia_test_animator2d_attach",
     ];
 
     private readonly ulong _world;
@@ -84,6 +85,16 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
         UuidConvert.ToBigEndian(graph.Id.Value, new Span<byte>(id, 16));
         Require(NativeTestFixtures.acacia_test_animator3d_attach(entity.Bits, (nint)id), "pose animator");
         return Animator3D.Of(entity);
+    }
+
+    /// <summary>
+    /// Give <paramref name="entity"/> a 2D animator, which on the next frame meets a graph with the float
+    /// <c>speed</c>, the bool <c>grounded</c>, the int <c>combo</c> and the trigger <c>fire</c>.
+    /// </summary>
+    internal Animator2D AttachAnimator2D(Entity entity)
+    {
+        Require(NativeTestFixtures.acacia_test_animator2d_attach(entity.Bits), "2D animator");
+        return Animator2D.Of(entity);
     }
 
     /// <summary>Run one frame of the app's systems.</summary>

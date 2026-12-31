@@ -12,6 +12,8 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
   `acacia_animation_checkpoint_restore` and
   `acacia_animation_checkpoint_release` over the generational `SyncHandleTable`
   of `acacia_animation_core::AnimationCheckpoint` handles.
+- Exports `acacia_animation_intern_parameter_name`, whose number every 2D and
+  3D animator parameter export takes in place of a name.
 - Exposes `checkpoints::issue_domain` so 2D and 3D animator FFI crates issue
   checkpoint tokens bound to the calling world's `IssuedIds` resource.
 - Registers `BoneMask` and `ParameterLayout` requestable catalog keys and the
@@ -22,7 +24,7 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs`, `checkpoints` | `domain_ffi_exports!` table; `OWNERS` handle table, `IssuedIds`, `install`, `issue_domain` and the three checkpoint exports |
-| `conversions`, `registration` | `RootMotionMode` <-> `FfiRootMotionMode`; `register` |
+| `parameter_names`, `conversions`, `registration` | `acacia_animation_intern_parameter_name`; `RootMotionMode` <-> `FfiRootMotionMode`; `register` |
 | `ffi_types` | Includes `src/ffi_types_animation.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation_core.toml` |
 
 ## Key types
@@ -48,11 +50,12 @@ Package: `acacia-animation2d`, `acacia-animation3d`. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/` cover checkpoint lifecycle, generational handle
-  invalidation, cross-world isolation, `RootMotionMode` round-trips and
+  invalidation, cross-world isolation, parameter name arguments, `RootMotionMode` round-trips and
   requestable asset catalog types.
 - Covered by `breadth.acacia-animation-ffi`.
 
 ## Entry points
 
 - `acacia_animation_checkpoint_status`, `acacia_animation_checkpoint_restore`,
-  `acacia_animation_checkpoint_release`; `register`; `checkpoints::issue_domain`.
+  `acacia_animation_checkpoint_release`,
+  `acacia_animation_intern_parameter_name`; `register`; `checkpoints::issue_domain`.

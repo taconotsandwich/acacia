@@ -5,13 +5,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_animation_core::engine::{
-    animation_state_target, check_play_state, check_seek_state, parameter_layout_bool_index,
-    parameter_layout_float_index, parameter_layout_int_index, remap_parameters,
+    animation_bool_name, animation_float_name, animation_int_name, animation_state_target, animation_trigger_name,
+    check_play_state, check_seek_state, remap_parameters,
 };
 use acacia_animation_core::{
-    AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationRestart, AnimationSeekEvents, AnimationSlot,
-    AnimationState, AnimationSync, AnimationTrigger, FollowOnOptions, MontageSectionError, ParameterLayout,
-    PlayStateOptions, SlotReplacement, StateTarget,
+    AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationParameterName, AnimationRestart,
+    AnimationSeekEvents, AnimationSlot, AnimationState, AnimationSync, AnimationTrigger, AnimatorParameterLayout,
+    FollowOnOptions, MontageSectionError, ParameterLayout, PlayStateOptions, SlotReplacement, StateTarget,
 };
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStop, PlaybackTable,
@@ -77,7 +77,7 @@ impl Animator2D {
         self.last_synced_graph = Some(Arc::clone(graph));
         if self.parameter_layout != graph.parameter_layout {
             self.parameters = remap_parameters(&self.parameter_layout, &self.parameters, &graph.parameter_layout);
-            self.parameter_layout = graph.parameter_layout.clone();
+            self.parameter_layout = AnimatorParameterLayout::new(graph.parameter_layout.clone());
         }
         self.pose_dirty = true;
     }
@@ -97,39 +97,39 @@ impl Animator2D {
     // --- Parameters --------------------------------------------------------
 
     pub fn set_float(&mut self, parameter: &AnimationFloat, value: f32) -> bool {
-        engine::check_animator_2d_set_float(self, parameter.name(), value)
+        engine::check_animator_2d_set_float(self, animation_float_name(parameter), value)
             .map(|checked| engine::apply_animator_2d_set_float(self, checked))
             .is_ok()
     }
 
     pub fn set_bool(&mut self, parameter: &AnimationBool, value: bool) -> bool {
-        engine::check_animator_2d_set_bool(self, parameter.name(), value)
+        engine::check_animator_2d_set_bool(self, animation_bool_name(parameter), value)
             .map(|checked| engine::apply_animator_2d_set_bool(self, checked))
             .is_ok()
     }
 
     pub fn set_int(&mut self, parameter: &AnimationInt, value: i32) -> bool {
-        engine::check_animator_2d_set_int(self, parameter.name(), value)
+        engine::check_animator_2d_set_int(self, animation_int_name(parameter), value)
             .map(|checked| engine::apply_animator_2d_set_int(self, checked))
             .is_ok()
     }
 
     pub fn trigger(&mut self, parameter: &AnimationTrigger) -> bool {
-        engine::check_animator_2d_set_trigger(self, parameter.name())
+        engine::check_animator_2d_set_trigger(self, animation_trigger_name(parameter))
             .map(|checked| engine::apply_animator_2d_set_trigger(self, checked))
             .is_ok()
     }
 
     pub fn get_float(&self, parameter: &AnimationFloat) -> Option<f32> {
-        self.float_named(parameter.name())
+        self.float_named(animation_float_name(parameter))
     }
 
     pub fn get_bool(&self, parameter: &AnimationBool) -> Option<bool> {
-        self.bool_named(parameter.name())
+        self.bool_named(animation_bool_name(parameter))
     }
 
     pub fn get_int(&self, parameter: &AnimationInt) -> Option<i32> {
-        self.int_named(parameter.name())
+        self.int_named(animation_int_name(parameter))
     }
 
     pub fn set_owned_float(&mut self, owner: PlaybackOwner, parameter: &AnimationFloat, value: f32) -> bool {
@@ -144,18 +144,18 @@ impl Animator2D {
         self.set_owned_parameter(owner, parameter.name(), Value::Int(i64::from(value)))
     }
 
-    pub(crate) fn float_named(&self, name: &str) -> Option<f32> {
-        let index = parameter_layout_float_index(&self.parameter_layout, name)?;
+    pub(crate) fn float_named(&self, name: AnimationParameterName) -> Option<f32> {
+        let index = self.parameter_layout.float_index(name)?;
         Some(self.parameters.float(index))
     }
 
-    pub(crate) fn bool_named(&self, name: &str) -> Option<bool> {
-        let index = parameter_layout_bool_index(&self.parameter_layout, name)?;
+    pub(crate) fn bool_named(&self, name: AnimationParameterName) -> Option<bool> {
+        let index = self.parameter_layout.bool_index(name)?;
         Some(self.parameters.bool_val(index))
     }
 
-    pub(crate) fn int_named(&self, name: &str) -> Option<i32> {
-        let index = parameter_layout_int_index(&self.parameter_layout, name)?;
+    pub(crate) fn int_named(&self, name: AnimationParameterName) -> Option<i32> {
+        let index = self.parameter_layout.int_index(name)?;
         Some(self.parameters.int(index))
     }
 

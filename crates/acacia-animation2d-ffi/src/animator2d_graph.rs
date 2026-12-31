@@ -5,7 +5,9 @@ use acacia_animation_core::engine::{
     animation_restart_from_raw, animation_seek_events_from_raw, animation_sync_from_raw, check_fade_seconds,
     check_play_state, check_seek_state, parameter_layout_kind_of,
 };
-use acacia_animation_core::{AnimationFade, AnimationParameterKind, FollowOnOptions, StateTarget};
+use acacia_animation_core::{
+    AnimationFade, AnimationParameterKind, AnimationParameterName, FollowOnOptions, StateTarget,
+};
 use acacia_animation2d::graph::AnimationGraph2D;
 use acacia_animation2d::{Animator2D, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
@@ -117,23 +119,13 @@ pub extern "C" fn acacia_animator2d_graph(entity: FfiEntity, out_asset_id_ptr: I
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set the float parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_set_float(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_set_float(entity: FfiEntity, parameter: u32, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        write_component::<Animator2D, (String, f32), &'static str>(
+        let name = AnimationParameterName::from_raw(parameter);
+        write_component::<Animator2D, (AnimationParameterName, f32), &'static str>(
             Entity::from(entity),
             ANIMATOR2D_OVERLAY,
             MISSING_ANIMATOR2D,
@@ -143,27 +135,17 @@ pub unsafe extern "C" fn acacia_animator2d_set_float(
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set the bool parameter whose interned name is `parameter`; `value` is 0 or 1.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_set_bool(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    value: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_set_bool(entity: FfiEntity, parameter: u32, value: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         let b = match parse_bool_byte(value, "value") {
             Ok(b) => b,
             Err(status) => return status,
         };
-        write_component::<Animator2D, (String, bool), &'static str>(
+        write_component::<Animator2D, (AnimationParameterName, bool), &'static str>(
             Entity::from(entity),
             ANIMATOR2D_OVERLAY,
             MISSING_ANIMATOR2D,
@@ -173,23 +155,13 @@ pub unsafe extern "C" fn acacia_animator2d_set_bool(
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set the int parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_set_int(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    value: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_set_int(entity: FfiEntity, parameter: u32, value: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        write_component::<Animator2D, (String, i32), &'static str>(
+        let name = AnimationParameterName::from_raw(parameter);
+        write_component::<Animator2D, (AnimationParameterName, i32), &'static str>(
             Entity::from(entity),
             ANIMATOR2D_OVERLAY,
             MISSING_ANIMATOR2D,
@@ -199,22 +171,13 @@ pub unsafe extern "C" fn acacia_animator2d_set_int(
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Fire the trigger parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_set_trigger(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_set_trigger(entity: FfiEntity, parameter: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        write_component::<Animator2D, String, &'static str>(
+        let name = AnimationParameterName::from_raw(parameter);
+        write_component::<Animator2D, AnimationParameterName, &'static str>(
             Entity::from(entity),
             ANIMATOR2D_OVERLAY,
             MISSING_ANIMATOR2D,
@@ -276,22 +239,12 @@ pub unsafe extern "C" fn acacia_animator2d_parameter_kind(
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Read the float parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_get_float(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_get_float(entity: FfiEntity, parameter: u32, out: Out<'_, f32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -308,22 +261,12 @@ pub unsafe extern "C" fn acacia_animator2d_get_float(
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Read the bool parameter whose interned name is `parameter`, writing 0 or 1.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_get_bool(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_get_bool(entity: FfiEntity, parameter: u32, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -340,22 +283,12 @@ pub unsafe extern "C" fn acacia_animator2d_get_bool(
     })
 }
 
-/// # Safety
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Read the int parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_get_int(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_get_int(entity: FfiEntity, parameter: u32, out: Out<'_, i32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: Caller passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
