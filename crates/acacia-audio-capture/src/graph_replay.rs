@@ -66,7 +66,7 @@ impl GraphReplayRegistry {
             let insertion = layouts.prepare_insert(index, 1, memory)?;
             let storage = Storage::admit(&graph.definition, memory)?;
             graph.validate(log.sample_rate)?;
-            let layout = graph.definition.validate(None).map_err(AudioError::InvalidGraph)?;
+            let layout = graph.definition.validate(None).map_err(AudioError::from)?;
             insertion.commit(std::iter::once((graph.id, layout, storage)));
             Ok(())
         };

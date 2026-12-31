@@ -247,7 +247,7 @@ fn node_state(
     use SourceGraphNodeKind as Kind;
     let id = node.id;
     let kind = &node.kind;
-    let fail = |message: String| acacia_audio_core::AudioError::InvalidGraph(GraphError::new(Some(id), None, message));
+    let fail = |message: String| acacia_audio_core::AudioError::from(GraphError::new(Some(id), None, message));
     Ok(match kind {
         Kind::Input { name, .. } => NodeState::Input(inputs[name]),
         Kind::Constant { value } => NodeState::Constant(*value),

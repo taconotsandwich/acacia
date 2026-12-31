@@ -110,9 +110,7 @@ impl<'a> BorrowedGraph<'a> {
 
 impl RecordedGraph {
     pub(super) fn channels(&self) -> Result<u16, AudioError> {
-        self.definition
-            .audio_output_channels()
-            .map_err(AudioError::InvalidGraph)
+        self.definition.audio_output_channels().map_err(AudioError::from)
     }
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         if self.id == 0 || self.sample_rate != rate {
@@ -129,7 +127,7 @@ impl RecordedGraph {
                 "registered processors do not provide replay state",
             ));
         }
-        self.definition.validate_structure().map_err(AudioError::InvalidGraph)?;
+        self.definition.validate_structure().map_err(AudioError::from)?;
         for clip in self.clips.values() {
             clip.validate()?;
         }

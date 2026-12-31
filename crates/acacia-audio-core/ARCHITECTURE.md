@@ -26,7 +26,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The id newtypes (`AudioBusId` default bus constants `MASTER`, `MUSIC`, `SFX`, `VOICE`, `UI`), `AudioPriority` and the re-exported surface |
-| `error` | `AudioError`, `GraphError`, `AudioInputPermission` (its `code` matches C#) |
+| `error` | `AudioError` (script API; `InvalidGraph` holds the text of a `GraphError`, which is not script API), `GraphError`, `AudioInputPermission` (its `code` matches C#) |
 | `memory` | `AudioMemory`, `AudioMemoryCategory`, `AudioMemoryUsage`, `MemoryReservation` and `AudioMemoryInternal`; `buffer`, `vector` and `table` hold `DspBuffer`, `DspVec` and `Table`; `fft` sizes FFT plans; `samples` is the shared sample registry (`AudioSampleMemory`, path and clip admission, the KEMAR HRTF cache under `hrtf`) |
 | `channels` | `Speaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AmbisonicFormat` |
 | `clip` | `AudioClip`, `AudioClipData` (buffered PCM or a streaming path), `AudioClipMetadata` with cues and loops, generated `AudioWaveform` |
@@ -86,7 +86,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers ids, memory and its error text, sample export,
+- `src/tests/` covers ids, the graph error text, memory and its error text, sample export,
   channels and raw gain mixing, ambisonics, clips, clip and render-format
   validation, render limits, snapshot covers, WAV format and metadata
   parsing, the HRTF cache, recorded resampling history and resampling

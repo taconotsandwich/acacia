@@ -46,8 +46,9 @@ pub enum AudioError {
     #[error("invalid audio event: {0}")]
     InvalidEvent(String),
 
-    #[error(transparent)]
-    InvalidGraph(#[from] GraphError),
+    /// The text of the [`GraphError`] a source graph was refused for.
+    #[error("{0}")]
+    InvalidGraph(String),
 
     #[error("audio device error: {0}")]
     Device(String),
@@ -57,6 +58,12 @@ pub enum AudioError {
 
     #[error("microphone permission is {0}")]
     InputPermission(AudioInputPermission),
+}
+
+impl From<GraphError> for AudioError {
+    fn from(error: GraphError) -> Self {
+        Self::InvalidGraph(error.to_string())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -134,3 +141,7 @@ impl fmt::Display for AudioInputPermission {
 pub fn decode_error(message: &str) -> AudioError {
     AudioError::Decode(message.to_string())
 }
+
+#[cfg(test)]
+#[path = "tests/error.rs"]
+mod tests;

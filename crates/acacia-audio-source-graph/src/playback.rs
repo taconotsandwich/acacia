@@ -65,7 +65,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 index += 1;
                 Ok(node.kind.input_pins_with(parameters))
             })
-            .map_err(AudioError::InvalidGraph)?;
+            .map_err(AudioError::from)?;
         let mut clips = BTreeMap::new();
         let layout = self
             .check_assets(layout, sample_rate, |key| {
@@ -76,9 +76,9 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 clips.insert(key.to_owned(), Arc::clone(&clip));
                 Some(clip)
             })
-            .map_err(AudioError::InvalidGraph)?;
+            .map_err(AudioError::from)?;
         super::runtime::prepare::Program::new(self, layout, sample_rate, options, clips, effects, storage.retained)
-            .map_err(AudioError::InvalidGraph)
+            .map_err(AudioError::from)
             .map(|program| AudioSourceGraph(Arc::new(program)))
     }
 }
