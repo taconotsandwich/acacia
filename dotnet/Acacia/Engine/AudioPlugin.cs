@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
 internal readonly record struct AudioPlugin
@@ -36,7 +38,7 @@ internal readonly record struct AudioPlugin
         {
             int count = NativeMethods.acacia_audio_plugin_get_processor_count(Id);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio plugin processor enumeration failed"));
+                throw AudioException.Failure("Audio plugin processor enumeration failed");
             var processors = new AudioProcessor[count];
             for (int index = 0; index < count; index++)
             {

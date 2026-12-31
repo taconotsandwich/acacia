@@ -174,7 +174,7 @@ internal sealed unsafe partial class AudioCommandReplay : IDisposable
         {
             0 => false,
             1 => true,
-            _ => throw new InvalidOperationException(NativeErrors.Describe("Replay result read failed")),
+            _ => throw AudioException.Failure("Replay result read failed"),
         };
 
     public AudioPcmFormat? PcmFormat(ulong analyzer)

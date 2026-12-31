@@ -106,7 +106,7 @@ internal static class AudioProcessors
         {
             0 => null,
             1 => new AudioProcessor(id),
-            _ => throw new InvalidOperationException(NativeErrors.Describe("Audio processor lookup failed")),
+            _ => throw AudioException.Failure("Audio processor lookup failed"),
         };
     }
 
@@ -114,7 +114,7 @@ internal static class AudioProcessors
     {
         int count = NativeMethods.acacia_audio_processor_get_count();
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio processor enumeration failed"));
+            throw AudioException.Failure("Audio processor enumeration failed");
         var result = new AudioProcessor[count];
         for (int index = 0; index < count; index++)
         {

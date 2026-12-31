@@ -349,6 +349,7 @@
     <Compile Include="AudioEffectParameterTests.cs" />
     <Compile Include="AudioEventApiTests.cs" />
     <Compile Include="AudioEventDispatcherTests.cs" />
+    <Compile Include="AudioExceptionTests.cs" />
     <Compile Include="AudioFileRecordingTests.cs" />
     <Compile Include="AudioGranularTests.cs" />
     <Compile Include="AudioInputTests.cs" />

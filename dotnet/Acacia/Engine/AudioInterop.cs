@@ -1,3 +1,5 @@
+using Acacia.Engine.Audio;
+
 namespace Acacia.Engine;
 
 internal static unsafe class AudioInterop
@@ -9,20 +11,20 @@ internal static unsafe class AudioInterop
         {
             0 => false,
             1 => true,
-            _ => throw new InvalidOperationException(NativeErrors.Describe(operation)),
+            _ => throw AudioException.Failure(operation),
         };
 
     internal static void Check(StatusCode status, string operation)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(operation, status));
+            throw AudioException.Failure(operation, status);
     }
 
     internal static string ReadText(uint id, TextReader reader)
     {
         int length = reader(id, IntPtr.Zero, 0);
         if (length < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio name read failed"));
+            throw AudioException.Failure("Audio name read failed");
         byte[] bytes = new byte[length];
         fixed (byte* buffer = bytes)
         {

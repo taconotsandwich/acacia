@@ -3113,6 +3113,13 @@ returns = "i32"
 params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
 
 [[functions]]
+name = "acacia_audio_last_error"
+package = "acacia-audio"
+returns = "u8"
+params = []
+doc = "The AudioError variant the message in this thread's error buffer was reported for, or 255 when an audio error did not leave it."
+
+[[functions]]
 name = "acacia_audio_resume_session"
 package = "acacia-audio"
 returns = "StatusCode"

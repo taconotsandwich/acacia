@@ -38,12 +38,12 @@ internal static unsafe class AudioBackends
     {
         int count = NativeMethods.acacia_audio_backends_list(IntPtr.Zero, 0);
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio backend count failed"));
+            throw AudioException.Failure("Audio backend count failed");
         var native = new FfiAudioBackendInfo[count];
         fixed (FfiAudioBackendInfo* data = native)
         {
             if (NativeMethods.acacia_audio_backends_list((IntPtr)data, (uint)count) != count)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio backend enumeration failed"));
+                throw AudioException.Failure("Audio backend enumeration failed");
         }
         var result = new AudioBackendInfo[count];
         for (int index = 0; index < count; index++)

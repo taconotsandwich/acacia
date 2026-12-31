@@ -10,7 +10,7 @@ public readonly partial struct AudioVoice
             ThrowIfInvalid();
             float value = NativeMethods.acacia_audio_voice_get_tape_speed(Id.NativeValue);
             if (!float.IsFinite(value))
-                throw new InvalidOperationException(NativeErrors.Describe("Tape speed read failed"));
+                throw AudioException.Failure("Tape speed read failed");
             return value;
         }
     }

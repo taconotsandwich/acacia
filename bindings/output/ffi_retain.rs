@@ -900,6 +900,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_inspection_release();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_last_error();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_layout_from_wave_mask();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_layout_get_wave_mask();
@@ -5871,6 +5873,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_inspection_read as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_inspection_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_last_error as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_layout_from_wave_mask as *const () as usize);
     #[cfg(feature = "acacia-audio")]

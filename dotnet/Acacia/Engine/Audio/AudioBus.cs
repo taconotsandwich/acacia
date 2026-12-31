@@ -189,7 +189,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
             (byte)fade.Shape
         );
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
+            throw AudioException.Failure("Audio bus volume change failed", status);
     }
 
     /// <summary>Bus volume in decibels. Values at or below -80 dB are silent.</summary>
@@ -207,7 +207,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         {
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_muted(Id.Value, value ? (byte)1 : (byte)0);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio bus mute change failed", status));
+                throw AudioException.Failure("Audio bus mute change failed", status);
         }
     }
 
@@ -237,7 +237,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         {
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_paused(Id.Value, value ? (byte)1 : (byte)0);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio bus pause change failed", status));
+                throw AudioException.Failure("Audio bus pause change failed", status);
         }
     }
 
@@ -247,7 +247,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         {
             int count = NativeMethods.acacia_audio_bus_get_effect_count(Id.Value);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio effect count read failed"));
+                throw AudioException.Failure("Audio effect count read failed");
             return count;
         }
     }
@@ -311,7 +311,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         {
             int state = NativeMethods.acacia_audio_bus_get_preset_load_state(Id.Value);
             if (state < 0 || state > (int)AudioEffectLoadState.Failed)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio bus preset state read failed"));
+                throw AudioException.Failure("Audio bus preset state read failed");
             return (AudioEffectLoadState)state;
         }
     }
@@ -326,7 +326,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         ArgumentNullException.ThrowIfNull(target);
         float level = NativeMethods.acacia_audio_bus_get_send(Id.Value, target.Id.Value, preFader ? (byte)1 : (byte)0);
         if (!float.IsFinite(level))
-            throw new InvalidOperationException(NativeErrors.Describe("Audio send read failed"));
+            throw AudioException.Failure("Audio send read failed");
         return level;
     }
 

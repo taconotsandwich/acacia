@@ -18,7 +18,7 @@ public readonly record struct AudioAttenuation
             ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity, IntPtr.Zero, 0)
             : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity, IntPtr.Zero, 0);
         if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Audio attenuation read failed"));
+            throw AudioException.Failure("Audio attenuation read failed");
         FfiAudioAttenuationPoint[] points = new FfiAudioAttenuationPoint[count];
         fixed (FfiAudioAttenuationPoint* buffer = points)
         {
@@ -26,7 +26,7 @@ public readonly record struct AudioAttenuation
                 ? NativeMethods.acacia_audio_source3d_get_attenuation_curve(entity, (IntPtr)buffer, count)
                 : NativeMethods.acacia_audio_source2d_get_attenuation_curve(entity, (IntPtr)buffer, count);
             if (copied < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio attenuation read failed"));
+                throw AudioException.Failure("Audio attenuation read failed");
             if (copied != count)
                 throw new InvalidOperationException("Audio attenuation changed while being read.");
         }

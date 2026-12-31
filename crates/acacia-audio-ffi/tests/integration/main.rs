@@ -83,7 +83,7 @@ fn domain_table_registers_every_no_mangle_export() {
             .expect("the audio domain sources are readable");
         unregistered.sort();
         let expected: &[&str] = if package == "acacia-audio-ffi" && !cfg!(feature = "test-fixtures") {
-            &["acacia_test_tween_audio_voice"]
+            &["acacia_test_audio_error", "acacia_test_tween_audio_voice"]
         } else {
             &[]
         };

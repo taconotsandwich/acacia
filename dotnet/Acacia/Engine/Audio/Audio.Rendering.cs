@@ -9,7 +9,7 @@ public static unsafe partial class Audio
             0 => AudioOutputMode.Realtime,
             1 => AudioOutputMode.Manual,
             255 => null,
-            _ => throw new InvalidOperationException(NativeErrors.Describe("Audio output mode read failed")),
+            _ => throw AudioException.Failure("Audio output mode read failed"),
         };
 
     public static bool OutputModePending =>

@@ -10,7 +10,7 @@ public static unsafe partial class Audio
             if (value == 255)
                 return null;
             if (value < 0 || value > byte.MaxValue || !EnumGuards.IsDefined((AudioBackend)value))
-                throw new InvalidOperationException(NativeErrors.Describe("Audio fallback backend read failed"));
+                throw AudioException.Failure("Audio fallback backend read failed");
             return (AudioBackend)value;
         }
         set
@@ -37,7 +37,7 @@ public static unsafe partial class Audio
         {
             int state = NativeMethods.acacia_audio_get_session_state();
             if (state < 0 || state > (int)AudioSessionState.Unavailable)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio session state read failed"));
+                throw AudioException.Failure("Audio session state read failed");
             return (AudioSessionState)state;
         }
     }
@@ -89,7 +89,7 @@ public static unsafe partial class Audio
             FfiAudioPcmFormat value;
             int status = NativeMethods.acacia_audio_get_mix_format((IntPtr)(&value));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio mixer format read failed"));
+                throw AudioException.Failure("Audio mixer format read failed");
             return status == 0 ? null : new AudioPcmFormat(value.SampleRate, value.Channels);
         }
     }
@@ -102,7 +102,7 @@ public static unsafe partial class Audio
             FfiAudioSpeakerLayout value;
             int status = NativeMethods.acacia_audio_get_mix_layout((IntPtr)(&value));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio mixer layout read failed"));
+                throw AudioException.Failure("Audio mixer layout read failed");
             return status == 0 ? null : AudioSpeakerLayout.FromNative(value);
         }
     }
@@ -115,7 +115,7 @@ public static unsafe partial class Audio
             FfiAudioOutputFormat value;
             int status = NativeMethods.acacia_audio_get_output_format((IntPtr)(&value));
             if (status < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio output format read failed"));
+                throw AudioException.Failure("Audio output format read failed");
             if (status == 0)
                 return null;
             string deviceId = ReadOutputText(NativeMethods.acacia_audio_get_output_device_id);

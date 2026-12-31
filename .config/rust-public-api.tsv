@@ -614,6 +614,7 @@ acacia-audio	Acacia.Engine	data_enum	AudioClipData			script
 acacia-audio	Acacia.Engine	data_enum	AudioConcurrencyPlayback			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterShape			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterValue			script
+acacia-audio	Acacia.Engine	data_enum	AudioError			script
 acacia-audio	Acacia.Engine	data_enum	AudioPlacement			script
 acacia-audio	Acacia.Engine	data_enum	AudioScheduledTime			script
 acacia-audio	Acacia.Engine	data_enum	MidiFileEventKind			script
@@ -1679,6 +1680,23 @@ acacia-audio	Acacia.Engine	variant	AudioEqParam	LowQ	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEqParam	SubFrequency	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEqParam	SubGainDb	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEqParam	SubQ	unit	script
+acacia-audio	Acacia.Engine	variant	AudioError	CommandQueueFull	unit	script
+acacia-audio	Acacia.Engine	variant	AudioError	Decode	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	Device	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	DeviceLost	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	IO	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	InputPermission	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	InvalidBus	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	InvalidClipMetadata	unit	script
+acacia-audio	Acacia.Engine	variant	AudioError	InvalidEvent	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	InvalidGraph	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	InvalidParameter	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	MemoryBudget	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	NoVoiceSlot	unit	script
+acacia-audio	Acacia.Engine	variant	AudioError	SampleRateRatioExceeded	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	SeekOutOfRange	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	TooManyChannels	data	script
+acacia-audio	Acacia.Engine	variant	AudioError	UnsupportedFormat	data	script
 acacia-audio	Acacia.Engine	variant	AudioFlangerParam	DelayMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioFlangerParam	DepthMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioFlangerParam	Feedback	unit	script
@@ -1911,6 +1929,17 @@ acacia-audio	Acacia.Engine	variant_field	AudioEffectParameterShape::Float	min		s
 acacia-audio	Acacia.Engine	variant_field	AudioEffectParameterShape::Integer	default		script
 acacia-audio	Acacia.Engine	variant_field	AudioEffectParameterShape::Integer	max		script
 acacia-audio	Acacia.Engine	variant_field	AudioEffectParameterShape::Integer	min		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::InvalidParameter	name		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::InvalidParameter	reason		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::MemoryBudget	available		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::MemoryBudget	category		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::MemoryBudget	requested		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::SampleRateRatioExceeded	max_ratio		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::SampleRateRatioExceeded	ratio		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::SeekOutOfRange	requested		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::SeekOutOfRange	total		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::TooManyChannels	channels		script
+acacia-audio	Acacia.Engine	variant_field	AudioError::TooManyChannels	max_channels		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::Meta	data		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::Meta	kind		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::SystemExclusive	data		script

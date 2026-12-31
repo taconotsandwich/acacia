@@ -41,7 +41,7 @@ public static partial class Audio
         {
             int result = NativeMethods.acacia_audio_concurrency_get((IntPtr)data, bytes.Length, (IntPtr)(&value));
             if (result < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Concurrency read failed"));
+                throw AudioException.Failure("Concurrency read failed");
             return result == 0 ? null : AudioConcurrencySettings.FromNative(value);
         }
     }

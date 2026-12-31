@@ -831,6 +831,8 @@
     <Compile Include="Audio/AudioInputFormat.cs" />
     <Compile Include="Audio/AudioInputMonitorOptions.cs" />
     <Compile Include="Audio/AudioInputOptions.cs" />
+    <Compile Include="Audio/AudioError.cs" />
+    <Compile Include="Audio/AudioException.cs" />
     <Compile Include="Audio/AudioInputPermission.cs" />
     <Compile Include="Audio/AudioInputPosition.cs" />
     <Compile Include="Audio/AudioInputProcessingCapabilities.cs" />

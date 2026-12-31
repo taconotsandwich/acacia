@@ -119,7 +119,7 @@ public sealed partial class AudioSourceGraphDefinition
                 0
             );
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Source graph validation failed"));
+                throw AudioException.Failure("Source graph validation failed");
             layout = new byte[count];
             fixed (byte* output = layout)
             {
@@ -133,7 +133,7 @@ public sealed partial class AudioSourceGraphDefinition
                     (uint)layout.Length
                 );
                 if (written != count)
-                    throw new InvalidOperationException(NativeErrors.Describe("Source graph validation failed"));
+                    throw AudioException.Failure("Source graph validation failed");
             }
         }
         GC.KeepAlive(clips);
@@ -275,7 +275,7 @@ public sealed partial class AudioSourceGraphDefinition
                 ? NativeMethods.acacia_audio_source_graph_compose((IntPtr)data, (uint)bytes.Length, IntPtr.Zero, 0)
                 : NativeMethods.acacia_audio_source_graph_preset((IntPtr)data, (uint)bytes.Length, IntPtr.Zero, 0);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Source graph composition failed"));
+                throw AudioException.Failure("Source graph composition failed");
             var output = new byte[count];
             fixed (byte* destination = output)
             {
@@ -293,7 +293,7 @@ public sealed partial class AudioSourceGraphDefinition
                         (uint)count
                     );
                 if (written != count)
-                    throw new InvalidOperationException(NativeErrors.Describe("Source graph composition failed"));
+                    throw AudioException.Failure("Source graph composition failed");
             }
             return BinaryValueReader.DecodeTable(output);
         }

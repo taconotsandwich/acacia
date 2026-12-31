@@ -66,7 +66,7 @@ unsafe fn transform<T: DeserializeOwned, R: Serialize>(
         }
         let request = acacia_binary::binary_value::decode(bytes).map_err(|error| value::invalid(&error.to_string()))?;
         let request = acacia_binary::from_value(request).map_err(|error| value::invalid(&error.to_string()))?;
-        let result = apply(request).map_err(|error| value::invalid(&error.to_string()))?;
+        let result = apply(request).map_err(|error| value::status_from_audio_error(error.into()))?;
         let result = acacia_binary::to_value(&result).map_err(|error| value::invalid(&error.to_string()))?;
         let bytes = acacia_binary::binary_value::encode(&result).map_err(|error| value::invalid(&error.to_string()))?;
         super::source_graph::copy_bytes(&bytes, out)

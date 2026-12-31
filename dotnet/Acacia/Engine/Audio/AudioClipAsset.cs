@@ -114,7 +114,7 @@ public sealed partial class AudioClipAsset
         {
             int count = NativeMethods.acacia_audio_clip_get_cue_count(Handle);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio cue count read failed"));
+                throw AudioException.Failure("Audio cue count read failed");
             var cues = new AudioCue[count];
             for (uint index = 0; index < count; index++)
             {
@@ -141,7 +141,7 @@ public sealed partial class AudioClipAsset
         {
             int count = NativeMethods.acacia_audio_clip_get_loop_count(Handle);
             if (count < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio sample loop count read failed"));
+                throw AudioException.Failure("Audio sample loop count read failed");
             var loops = new AudioSampleLoop[count];
             for (uint index = 0; index < count; index++)
             {

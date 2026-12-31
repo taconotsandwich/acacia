@@ -97,6 +97,14 @@ internal static partial class NativeTestFixtures
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_world_load_float_curve(nint bytes, int len, nint out_id);
 
+    /// <summary>
+    /// Fail the way an audio call fails with a sample engine error of the variant <paramref name="code"/>
+    /// names. A code no variant has fails as a refused argument, which is not an audio error.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_test_audio_error(byte code);
+
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial ulong acacia_test_tween_audio_voice();

@@ -82,7 +82,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
             ulong handle = RequireHandle();
             int length = NativeMethods.acacia_audio_analysis_get_error(handle, IntPtr.Zero, 0);
             if (length < 0)
-                throw new InvalidOperationException(NativeErrors.Describe("Clip analysis error read failed"));
+                throw AudioException.Failure("Clip analysis error read failed");
             if (length == 0)
                 return null;
             byte[] bytes = new byte[length];
@@ -164,7 +164,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
         {
             0 => false,
             1 => true,
-            _ => throw new InvalidOperationException(NativeErrors.Describe("Clip analysis result read failed")),
+            _ => throw AudioException.Failure("Clip analysis result read failed"),
         };
 
     public void Dispose()

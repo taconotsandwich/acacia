@@ -13,7 +13,7 @@ public sealed class AudioVca : IEquatable<AudioVca>
         {
             float volume = NativeMethods.acacia_audio_vca_get_volume(Id);
             if (!float.IsFinite(volume) || volume < 0f)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio VCA volume read failed"));
+                throw AudioException.Failure("Audio VCA volume read failed");
             return volume;
         }
         set => FadeVolumeTo(value, AudioFade.Immediate);
