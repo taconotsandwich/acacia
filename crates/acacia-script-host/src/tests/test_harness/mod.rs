@@ -20,6 +20,7 @@ use crate::test_support::{record, registry_of};
 use acacia_app::engine::TimeState;
 use acacia_app::{App, Time};
 
+mod bound;
 mod declared;
 mod faults;
 

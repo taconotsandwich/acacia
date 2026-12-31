@@ -42,6 +42,7 @@ use acacia_scripting_core::{ScriptTypeId, script_commands};
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry, resolve_script_access_of};
 use crate::application::run_native_application_signal;
 use crate::attach::attach_pending_native_scripts;
+use crate::bound::{install_bound_callback_host, remove_bound_callback_host};
 use crate::ctx::ScriptCtx;
 use crate::diagnostics::{FaultObserverGuard, ScriptFault, install_fault_observer};
 use crate::field_access::CaptureScriptFields;
@@ -216,6 +217,18 @@ impl ScriptHarness {
     /// the engine does at the top of a frame.
     pub(crate) fn swap_events(&mut self) {
         self.world.swap_events();
+    }
+
+    /// Run `system`, an exclusive system of a package, over the world as the
+    /// engine's schedule runs it. Bound callbacks reach the harness's scripts
+    /// for its duration.
+    pub(crate) fn run_system<R>(&mut self, system: impl FnOnce(&mut World) -> R) -> R {
+        let registry = scripts(&self.world);
+        install_bound_callback_host(&mut self.world, registry);
+        let result = system(&mut self.world);
+        remove_bound_callback_host(&mut self.world);
+        self.raise_faults();
+        result
     }
 
     /// Attach `script` to `node` the way an authored node attaches it: its

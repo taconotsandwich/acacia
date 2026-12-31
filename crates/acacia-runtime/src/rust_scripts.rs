@@ -293,8 +293,7 @@ mod wiring {
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_native_script_activity_observer(&mut app.world, handle.clone());
         acacia_script_host::methods::install_native_script_methods(&mut app.world, handle.clone());
-        #[cfg(feature = "acacia-ui")]
-        acacia_script_host::ui::install_ui_listener_host(&mut app.world, handle.clone());
+        acacia_script_host::bound::install_bound_callback_host(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_host::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
         // The checkpoints animators queue, shared with the managed host's.
