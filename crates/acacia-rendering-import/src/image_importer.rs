@@ -1,4 +1,6 @@
 use std::fs;
+use std::io::Cursor;
+use std::path::Path;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
@@ -97,6 +99,16 @@ impl Importer for ImageImporter {
     }
 }
 
+/// Decodes by the signature in `bytes`, or by the extension of `path` for a
+/// format that has no signature, as TGA.
+fn decode_image(path: &Path, bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
+    let mut reader = image::ImageReader::new(Cursor::new(bytes));
+    if let Ok(format) = image::ImageFormat::from_path(path) {
+        reader.set_format(format);
+    }
+    reader.with_guessed_format()?.decode()
+}
+
 fn import_texture_or_sprite(
     ctx: &ImportExecuteRequest,
     settings: &ImageImportSettings,
@@ -109,7 +121,7 @@ fn import_texture_or_sprite(
     let input_color_space = settings.texture.color_space;
 
     let bytes = fs::read(ctx.source_path())?;
-    let dynamic = image::load_from_memory(&bytes)
+    let dynamic = decode_image(Path::new(ctx.source_path()), &bytes)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string()))?;
     let rgba = dynamic.to_rgba8();
     let (source_width, source_height) = rgba.dimensions();
