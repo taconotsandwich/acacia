@@ -173,8 +173,8 @@ printf '{"reason":"build-finished","success":true}\n'
         );
         assert_eq!(
             fs::read_to_string(&features_log).unwrap().trim(),
-            "editor-package-acacia-terrain2d,editor-package-acacia-tilemap,\
-             editor-package-acacia-tilemap3d,import-worker-fixtures"
+            "editor-package-acacia-terrain2d,editor-package-acacia-terrain3d,\
+             editor-package-acacia-tilemap,editor-package-acacia-tilemap3d,import-worker-fixtures"
         );
         let staged = root.join("target/acacia-dev/managed-editor-ffi").join(filename);
         assert_eq!(fs::read(staged).unwrap(), b"editor fixture");
