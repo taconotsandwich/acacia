@@ -56,8 +56,8 @@ Package: `acacia-core`. Zone: runtime.
    requirements, constructs, deserializes fields, moves the value into its
    column, seeds `NativeScriptStates`, then fires `Awake` and `OnEnable`.
 3. Frame: `FixedUpdate`, `Update` (`Start`, checkpoint, `Update`),
-   `LateUpdate`, then application signals at frame end (`PostRender` or
-   `end_unrendered_frame`). In a tick phase declared nodes run in parallel
+   `LateUpdate`, then at frame end (`PostRender` or `end_unrendered_frame`)
+   application signals and `EndOfFrame` behaviors. In a tick phase declared nodes run in parallel
    and flush commands by `(execution_order, script type id)`; then the
    exclusive runner drives undeclared scripts.
 4. Despawn: the observer runs `OnDisable` and `OnDestroy` on the live

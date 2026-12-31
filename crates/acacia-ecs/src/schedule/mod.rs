@@ -342,7 +342,12 @@ impl Schedule {
     /// place, so reloads never duplicate it, and replacing or removing it
     /// with any other `Phase::PostRender` system or [`Schedule::remove_node`]
     /// stops [`Schedule::end_unrendered_frame`] running it.
-    pub fn upsert_frame_end_system(&mut self, key: ScheduleNodeKey, set: &str, system: fn(&mut World)) -> &mut Self {
+    pub fn upsert_frame_end_system(
+        &mut self,
+        key: ScheduleNodeKey,
+        set: &str,
+        system: impl FnMut(&mut World) + Send + 'static,
+    ) -> &mut Self {
         let executor = self.phases.entry(Phase::PostRender).or_default();
         executor.upsert_frame_end_system(key, set, system);
         self.initialized = false;
