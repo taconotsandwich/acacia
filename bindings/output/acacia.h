@@ -5347,8 +5347,6 @@ acacia_status_code acacia_compute_pass_set_global_texture(const uint8_t* name_pt
 acacia_status_code acacia_compute_pass_set_keyword(const uint8_t* name_ptr, int32_t name_len, uint8_t enabled);
 acacia_status_code acacia_compute_pass_allow_pass_culling(uint8_t allow);
 acacia_status_code acacia_compute_pass_dispatch(uint64_t shader_handle, const uint8_t* kernel_ptr, int32_t kernel_len, uint32_t groups_x, uint32_t groups_y, uint32_t groups_z);
-acacia_status_code acacia_camera_render_overrides_add(acacia_entity entity);
-acacia_status_code acacia_camera_render_overrides_remove(acacia_entity entity);
 acacia_status_code acacia_camera_render_overrides_is_empty(acacia_entity entity, uint8_t* out_empty);
 acacia_status_code acacia_camera_render_overrides_get_feature_enabled(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, uint8_t* out_has_value, uint8_t* out_enabled);
 acacia_status_code acacia_camera_render_overrides_set_feature_enabled(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, uint8_t enabled);
@@ -5580,8 +5578,6 @@ acacia_status_code acacia_physics3d_test_world_attach_joint(acacia_entity entity
 acacia_status_code acacia_physics3d_test_world_break_joint(acacia_entity entity);
 acacia_status_code acacia_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);
 acacia_status_code acacia_text_renderer_set(acacia_entity entity, const acacia_ffi_text_renderer* data);
-acacia_status_code acacia_text_renderer_add(acacia_entity entity, const acacia_ffi_text_renderer* data, const uint8_t* text, int32_t text_len);
-acacia_status_code acacia_text_renderer_remove(acacia_entity entity);
 int32_t acacia_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
 acacia_status_code acacia_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
 acacia_status_code acacia_runtime_texture_create(uint32_t width, uint32_t height, uint8_t format, uint64_t* out_handle);

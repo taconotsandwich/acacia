@@ -22,54 +22,6 @@ public sealed partial class TextRenderer : Component
             ? renderer!
             : throw new InvalidOperationException("Entity does not have a TextRenderer component.");
 
-    /// <summary>
-    /// Create world text at runtime. An empty font uses the shared default font, and a null
-    /// <paramref name="sortLayer"/> draws on sort layer 1, the "UI" layer of the default settings.
-    /// </summary>
-    public static unsafe TextRenderer Add(
-        Entity entity,
-        string text = "",
-        AssetRef<FontAsset> font = default,
-        float fontSize = 24f,
-        float pixelsPerUnit = 100f,
-        SortLayer? sortLayer = null,
-        SortOrder sortOrder = default
-    )
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        RequirePositive(fontSize, nameof(fontSize));
-        RequirePositive(pixelsPerUnit, nameof(pixelsPerUnit));
-        EntityGuards.EnsureAlive(entity);
-        var data = new FfiTextRenderer
-        {
-            FontSize = fontSize,
-            PixelsPerUnit = pixelsPerUnit,
-            Color = Color.White,
-            SortLayer = (sortLayer ?? new SortLayer(1)).Index,
-            SortOrder = sortOrder.Value,
-            Visible = 1,
-        };
-        UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
-        data.RasterMode = (byte)GlyphRasterMode.Sdf;
-        byte[] bytes = TextBytes(text);
-        fixed (byte* pointer = bytes)
-            ThrowIfFailed(
-                NativeMethods.acacia_text_renderer_add(entity, (IntPtr)(&data), (IntPtr)pointer, bytes.Length)
-            );
-        return (TextRenderer)
-            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.TextRenderer, () =>
-                new TextRenderer(entity)
-            )!;
-    }
-
-    /// <summary>Remove the native component; existing wrappers become invalid.</summary>
-    public static void Remove(Entity entity)
-    {
-        EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_text_renderer_remove(entity));
-        NativeComponentCache.Remove(entity, ManagedComponentKind.TextRenderer);
-    }
-
     /// <summary>UTF-8 text. Empty text emits no glyphs and may be populated later.</summary>
     public unsafe string Text
     {

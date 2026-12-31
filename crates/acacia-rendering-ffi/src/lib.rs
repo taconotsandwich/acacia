@@ -19,10 +19,9 @@ pub mod texture;
 #[cfg(feature = "post")]
 use anti_aliasing::{acacia_anti_aliasing_get_mode, acacia_anti_aliasing_set_mode};
 use camera_overrides::{
-    acacia_camera_render_overrides_add, acacia_camera_render_overrides_clear_all,
-    acacia_camera_render_overrides_clear_feature_enabled, acacia_camera_render_overrides_clear_feature_setting,
-    acacia_camera_render_overrides_get_feature_enabled, acacia_camera_render_overrides_get_feature_setting,
-    acacia_camera_render_overrides_is_empty, acacia_camera_render_overrides_remove,
+    acacia_camera_render_overrides_clear_all, acacia_camera_render_overrides_clear_feature_enabled,
+    acacia_camera_render_overrides_clear_feature_setting, acacia_camera_render_overrides_get_feature_enabled,
+    acacia_camera_render_overrides_get_feature_setting, acacia_camera_render_overrides_is_empty,
     acacia_camera_render_overrides_set_feature_enabled, acacia_camera_render_overrides_set_feature_setting,
 };
 use color_vision::{
@@ -71,8 +70,8 @@ use screen_capture::{
     acacia_screen_capture_request, acacia_screen_capture_size,
 };
 pub use text_renderer::{
-    FfiTextRenderer, acacia_text_renderer_add, acacia_text_renderer_get, acacia_text_renderer_remove,
-    acacia_text_renderer_set, acacia_text_renderer_text_read, acacia_text_renderer_text_set,
+    FfiTextRenderer, acacia_text_renderer_get, acacia_text_renderer_set, acacia_text_renderer_text_read,
+    acacia_text_renderer_text_set,
 };
 use texture::{
     acacia_graphics_blit, acacia_render_texture_create, acacia_render_texture_destroy,
@@ -203,8 +202,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_compute_pass_allow_pass_culling,
         acacia_compute_pass_dispatch,
         acacia_render_zones_get,
-        acacia_camera_render_overrides_add,
-        acacia_camera_render_overrides_remove,
         acacia_camera_render_overrides_is_empty,
         acacia_camera_render_overrides_get_feature_enabled,
         acacia_camera_render_overrides_set_feature_enabled,
@@ -213,9 +210,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_camera_render_overrides_set_feature_setting,
         acacia_camera_render_overrides_clear_feature_setting,
         acacia_camera_render_overrides_clear_all,
-        acacia_text_renderer_add,
         acacia_text_renderer_get,
-        acacia_text_renderer_remove,
         acacia_text_renderer_set,
         acacia_text_renderer_text_read,
         acacia_text_renderer_text_set,

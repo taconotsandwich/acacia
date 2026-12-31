@@ -23,25 +23,6 @@ public sealed partial class CameraRenderOverrides : Component
             ? overrides!
             : throw new InvalidOperationException("Entity does not have a CameraRenderOverrides component.");
 
-    /// <summary>Attach a default CameraRenderOverrides component to <paramref name="entity"/>.</summary>
-    public static CameraRenderOverrides Add(Entity entity)
-    {
-        EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_camera_render_overrides_add(entity));
-        return (CameraRenderOverrides)
-            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.CameraRenderOverrides, () =>
-                new CameraRenderOverrides(entity)
-            )!;
-    }
-
-    /// <summary>Remove the native CameraRenderOverrides component; existing wrappers become invalid.</summary>
-    public static void Remove(Entity entity)
-    {
-        EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_camera_render_overrides_remove(entity));
-        NativeComponentCache.Remove(entity, ManagedComponentKind.CameraRenderOverrides);
-    }
-
     /// <summary>True when no feature enablement or feature setting overrides are present.</summary>
     public unsafe bool IsEmpty
     {

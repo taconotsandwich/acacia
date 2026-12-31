@@ -43917,54 +43917,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Attach a default CameraRenderOverrides component to an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera_render_overrides_add")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_camera_render_overrides_add_native(Entity entity);
-
-    internal static StatusCode acacia_camera_render_overrides_add(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_camera_render_overrides_add_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_camera_render_overrides_add_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera_render_overrides_add", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Remove the CameraRenderOverrides component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera_render_overrides_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_camera_render_overrides_remove_native(Entity entity);
-
-    internal static StatusCode acacia_camera_render_overrides_remove(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_camera_render_overrides_remove_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_camera_render_overrides_remove_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera_render_overrides_remove", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Write 1 to out_empty if CameraRenderOverrides on entity has no enabled or setting overrides, else 0.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera_render_overrides_is_empty")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -49437,52 +49389,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_text_renderer_set", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_text_renderer_add")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_text_renderer_add_native(Entity entity, IntPtr data, IntPtr text, int text_len);
-
-    internal static StatusCode acacia_text_renderer_add(Entity entity, IntPtr data, IntPtr text, int text_len)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_text_renderer_add_native(entity, data, text, text_len);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_text_renderer_add_native(entity, data, text, text_len);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_text_renderer_add", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_text_renderer_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_text_renderer_remove_native(Entity entity);
-
-    internal static StatusCode acacia_text_renderer_remove(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_text_renderer_remove_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_text_renderer_remove_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_text_renderer_remove", __ffiStart);
         }
     }
 

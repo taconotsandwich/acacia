@@ -812,24 +812,6 @@ params = [
 doc = "Record a compute shader dispatch on the active ComputePassBuilder."
 
 [[functions]]
-name = "acacia_camera_render_overrides_add"
-package = "acacia-rendering"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-]
-doc = "Attach a default CameraRenderOverrides component to an entity."
-
-[[functions]]
-name = "acacia_camera_render_overrides_remove"
-package = "acacia-rendering"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-]
-doc = "Remove the CameraRenderOverrides component from an entity."
-
-[[functions]]
 name = "acacia_camera_render_overrides_is_empty"
 package = "acacia-rendering"
 returns = "StatusCode"
