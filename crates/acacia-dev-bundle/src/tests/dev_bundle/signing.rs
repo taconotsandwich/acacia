@@ -5,6 +5,7 @@ fn overrides(identity: &str, profile: &str) -> EnvOverrides {
     EnvOverrides {
         codesign_identity: Some(identity.to_owned()),
         notarize_profile: Some(profile.to_owned()),
+        frame_timing: false,
     }
 }
 
@@ -128,6 +129,7 @@ fn install_without_an_identity_signs_ad_hoc_with_a_warning() {
         let overrides = EnvOverrides {
             codesign_identity: environment.map(str::to_owned),
             notarize_profile: None,
+            frame_timing: false,
         };
         let (resolved, warning) = MacosPackageOptions::for_install(None, &overrides);
         assert_eq!(resolved.signing_identity, "-");
