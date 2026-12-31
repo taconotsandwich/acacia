@@ -77,6 +77,15 @@
 
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
+  <!-- A browser build runs in a browser only. The platform analyzer warns
+       (CA1416) where it calls an API marked unsupported there, such as
+       Acacia.Testing's ScriptHarness, only when the browser is the supported
+       platform. -->
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <SupportedPlatform Remove="@(SupportedPlatform)" />
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
   <PropertyGroup>
     <AcaciaSourceGeneratorPath Condition="'$(AcaciaSourceGeneratorPath)' == ''">$([MSBuild]::NormalizePath('$(AcaciaSdkRoot)', 'analyzers', 'Acacia.SourceGenerator.dll'))</AcaciaSourceGeneratorPath>
     <AcaciaWeaverPath Condition="'$(AcaciaWeaverPath)' == ''">$([MSBuild]::NormalizePath('$(AcaciaSdkRoot)', 'tools', 'weaver', 'Acacia.Weaver.dll'))</AcaciaWeaverPath>
