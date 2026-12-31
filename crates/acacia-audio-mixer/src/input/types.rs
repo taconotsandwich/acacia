@@ -71,6 +71,7 @@ pub struct AudioInputPosition {
     pub dsp_sample: u64,
 }
 
+/// What a capture and its monitor voice lost since the capture started.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputDiagnostics {
     /// Frames dropped because the ring was full.

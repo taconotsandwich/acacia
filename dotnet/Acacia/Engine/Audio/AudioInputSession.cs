@@ -191,7 +191,8 @@ public sealed unsafe class AudioInputSession : IDisposable
         }
     }
 
-    internal AudioInputDiagnostics Diagnostics
+    /// <summary>What the capture and its monitor voice lost since the start; all zero while the input is idle.</summary>
+    public AudioInputDiagnostics Diagnostics
     {
         get
         {

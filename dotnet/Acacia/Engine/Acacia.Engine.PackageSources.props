@@ -826,7 +826,7 @@
     <Compile Include="Audio/AudioInput.cs" />
     <Compile Include="Audio/AudioInputSession.cs" />
     <Compile Include="Audio/AudioInputSessionId.cs" />
-    <Compile Include="AudioInputDiagnostics.cs" />
+    <Compile Include="Audio/AudioInputDiagnostics.cs" />
     <Compile Include="Audio/AudioInputDriftOptions.cs" />
     <Compile Include="Audio/AudioInputDriftStatus.cs" />
     <Compile Include="Audio/AudioInputFormat.cs" />

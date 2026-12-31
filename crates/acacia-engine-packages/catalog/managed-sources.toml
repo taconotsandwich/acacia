@@ -858,7 +858,7 @@ files = [
   "Audio/AudioInput.cs",
   "Audio/AudioInputSession.cs",
   "Audio/AudioInputSessionId.cs",
-  "AudioInputDiagnostics.cs",
+  "Audio/AudioInputDiagnostics.cs",
   "Audio/AudioInputDriftOptions.cs",
   "Audio/AudioInputDriftStatus.cs",
   "Audio/AudioInputFormat.cs",
