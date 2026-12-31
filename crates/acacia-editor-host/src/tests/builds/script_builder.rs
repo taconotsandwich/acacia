@@ -26,8 +26,8 @@ fn build(
         project_dir: project.path().to_owned(),
         role,
     };
-    let built = CommandScriptBuilder.run(&params, cancel, true, &mut |stage| {
-        panic!("a project with no C# scripts began '{stage}'")
+    let built = CommandScriptBuilder.run(&params, cancel, true, &mut |progress| {
+        panic!("a project with no C# scripts reported {progress:?}")
     });
     (project, built)
 }

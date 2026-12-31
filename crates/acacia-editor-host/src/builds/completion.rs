@@ -13,6 +13,14 @@ impl BuildService {
                     }
                     continue;
                 }
+                // Shown whatever the build's end: the build reports it once.
+                BuildScriptsMessage::Warning { job_id, warning } => {
+                    if self.owns(job_id, BuildKind::Scripts) {
+                        session.push_console_entry(ConsoleEntry::warn(warning, "scripting"));
+                        changed(update, &[EditorRefreshHint::Console]);
+                    }
+                    continue;
+                }
                 BuildScriptsMessage::Done(completion) => *completion,
             };
             let BuildScriptsCompletion {

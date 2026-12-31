@@ -440,7 +440,10 @@ fn the_script_build_reports_its_engine_build_as_a_stage_before_the_build_starts(
         project_dir,
         role: RuntimeRole::Client,
     };
-    let result = run_build_scripts_blocking(&params, &cancel, |stage| {
+    let result = run_build_scripts_blocking(&params, &cancel, |progress| {
+        let ScriptBuildProgress::Stage(stage) = progress else {
+            panic!("the build warned before its engine stage: {progress:?}");
+        };
         stages.push(stage.to_owned());
         cancel.cancel();
     });

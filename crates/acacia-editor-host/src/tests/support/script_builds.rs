@@ -45,7 +45,7 @@ impl ScriptBuilder for ScriptBuilds {
         params: &BuildScriptsParams,
         _: &BuildCancelHandle,
         native_changed: bool,
-        _: &mut dyn FnMut(&str),
+        _: &mut dyn FnMut(acacia_editor::project::ScriptBuildProgress<'_>),
     ) -> Result<BuildOutcome, EditorProjectError> {
         self.halves.lock().unwrap().push((params.role, native_changed));
         if *self.failing.lock().unwrap() == Some(params.role) {

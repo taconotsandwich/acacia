@@ -27,6 +27,7 @@ mod failed_registry_writes;
 mod field_map_writer;
 mod import_refresh;
 mod managed_importers;
+mod nuget_config_notice;
 mod reference_metadata;
 mod script_roles;
 mod startup_progress;

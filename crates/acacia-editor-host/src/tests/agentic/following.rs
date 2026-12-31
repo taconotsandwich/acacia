@@ -270,7 +270,7 @@ impl ScriptBuilder for GatedScripts {
         _: &BuildScriptsParams,
         _: &BuildCancelHandle,
         _: bool,
-        _: &mut dyn FnMut(&str),
+        _: &mut dyn FnMut(acacia_editor::project::ScriptBuildProgress<'_>),
     ) -> Result<BuildOutcome, EditorProjectError> {
         self.0.lock().unwrap().recv().unwrap();
         Ok(BuildOutcome {

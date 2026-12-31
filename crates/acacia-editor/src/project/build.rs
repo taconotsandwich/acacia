@@ -185,6 +185,18 @@ pub fn prepare_build_scripts_params(project_path: &str) -> Result<BuildScriptsPa
     })
 }
 
+/// What a script build reports while it runs, each when it happens.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScriptBuildProgress<'a> {
+    /// A long stage starts: the build of the engine the scripts compile
+    /// against, then the script compile.
+    Stage(&'a str),
+    /// A console warning of its own, which holds whichever way the build
+    /// ends: the project's own `NuGet.Config` and what it lacks, the first
+    /// time this process builds the project.
+    Warning(&'a str),
+}
+
 /// The build stage the script build reports while `dotnet` compiles the
 /// project's scripts.
 const SCRIPT_COMPILE_STAGE: &str = "Compiling scripts.";
@@ -207,14 +219,14 @@ const SCRIPT_COMPILE_STAGE: &str = "Compiling scripts.";
 /// build returns [`EditorProjectError::BuildCancelled`], distinct from a real
 /// failure, so callers can flip the job to `Cancelled` instead of `Failed`.
 ///
-/// `on_stage` receives the name of each long stage as it starts: the build of
-/// the engine the scripts compile against, then the script compile.
+/// `on_progress` receives each long stage as it starts and each warning as
+/// the build meets it ([`ScriptBuildProgress`]).
 pub fn run_build_scripts_blocking(
     params: &BuildScriptsParams,
     cancel: &BuildCancelHandle,
-    on_stage: impl FnMut(&str),
+    on_progress: impl FnMut(ScriptBuildProgress<'_>),
 ) -> Result<BuildOutcome, EditorProjectError> {
-    build_scripts(params, cancel, on_stage).map_err(|error| match (params.role, error) {
+    build_scripts(params, cancel, on_progress).map_err(|error| match (params.role, error) {
         (RuntimeRole::Client, error) | (RuntimeRole::Server, error @ EditorProjectError::BuildCancelled) => error,
         (RuntimeRole::Server, error) => EditorProjectError::ServerBuildFailed(Box::new(error)),
     })
@@ -223,7 +235,7 @@ pub fn run_build_scripts_blocking(
 fn build_scripts(
     params: &BuildScriptsParams,
     cancel: &BuildCancelHandle,
-    mut on_stage: impl FnMut(&str),
+    mut on_progress: impl FnMut(ScriptBuildProgress<'_>),
 ) -> Result<BuildOutcome, EditorProjectError> {
     let BuildScriptsParams { project_dir, role } = params;
     if cancel.is_cancelled() {
@@ -250,7 +262,7 @@ fn build_scripts(
         || Ok(acacia_paths::engine_output_root(&engine_source_root)?),
         &package_defines,
         cancel,
-        &mut on_stage,
+        |stage| on_progress(ScriptBuildProgress::Stage(stage)),
     )?;
     let package_script_projects = resolve_existing_package_script_projects(project_dir, &manifest)?;
     // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
@@ -270,7 +282,12 @@ fn build_scripts(
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
     let (dotnet, authored_nuget_config) = prepare_sdk_dotnet(cancel, &dotnet_sdk()?, project_dir)?;
-    on_stage(SCRIPT_COMPILE_STAGE);
+    // Reported now, before anything later can fail the build: this process
+    // reports the file once.
+    if let Some(authored) = authored_nuget_config {
+        on_progress(ScriptBuildProgress::Warning(&authored.to_string()));
+    }
+    on_progress(ScriptBuildProgress::Stage(SCRIPT_COMPILE_STAGE));
     let mut command = dotnet.command_in(project_dir);
     command
         .args(editor_script_build_args(
@@ -307,20 +324,15 @@ fn build_scripts(
     let script_assembly_path =
         run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, &tools, cancel)?;
 
-    let mut outcome = match role {
-        RuntimeRole::Client => script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")?,
-        RuntimeRole::Server => BuildOutcome {
+    match role {
+        RuntimeRole::Client => script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts"),
+        RuntimeRole::Server => Ok(BuildOutcome {
             info_message: format!("The server's C# scripts built to {}.", output_dir.display()),
             output_dir,
             editor_metadata: None,
             script_assembly_path: Some(script_assembly_path),
-        },
-    };
-    // A project's own `NuGet.Config` is reported on the build's console line: what it lacks.
-    if let Some(authored) = authored_nuget_config {
-        outcome.info_message = format!("{} {authored}", outcome.info_message);
+        }),
     }
-    Ok(outcome)
 }
 
 /// The `dotnet` arguments for building a project's scripts for a game of the
@@ -411,7 +423,11 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     let params = prepare_build_scripts_params(state.project_path())?;
     // The synchronous host route is not user-cancellable; hand it a fresh,
     // never-tripped handle so it behaves exactly as before.
-    let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new(), |_| {})?;
+    let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new(), |progress| {
+        if let ScriptBuildProgress::Warning(warning) = progress {
+            state.report_warn(warning, "scripting");
+        }
+    })?;
     apply_build_outcome(state, outcome)
 }
 

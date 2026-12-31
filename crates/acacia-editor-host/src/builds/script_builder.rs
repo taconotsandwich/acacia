@@ -2,18 +2,19 @@ use super::workers::failure_of;
 use acacia_asset::RuntimeRole;
 use acacia_editor::project::{
     self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError, EditorScriptMetadata,
+    ScriptBuildProgress,
 };
 
 pub(crate) trait ScriptBuilder: Send + Sync {
     /// Build the project's scripts for the role of `params`, reporting each
-    /// long stage to `on_stage` as it starts. `native_changed` builds the
-    /// role's Rust scripts first.
+    /// long stage and each warning to `on_progress` as it comes.
+    /// `native_changed` builds the role's Rust scripts first.
     fn run(
         &self,
         params: &BuildScriptsParams,
         cancel: &BuildCancelHandle,
         native_changed: bool,
-        on_stage: &mut dyn FnMut(&str),
+        on_progress: &mut dyn FnMut(ScriptBuildProgress<'_>),
     ) -> Result<BuildOutcome, EditorProjectError>;
 }
 
@@ -25,7 +26,7 @@ impl ScriptBuilder for CommandScriptBuilder {
         params: &BuildScriptsParams,
         cancel: &BuildCancelHandle,
         native_changed: bool,
-        on_stage: &mut dyn FnMut(&str),
+        on_progress: &mut dyn FnMut(ScriptBuildProgress<'_>),
     ) -> Result<BuildOutcome, EditorProjectError> {
         if native_changed {
             let built = build_rust_scripts(params, cancel).map_err(|error| match error {
@@ -36,7 +37,7 @@ impl ScriptBuilder for CommandScriptBuilder {
                 return Ok(outcome);
             }
         }
-        project::run_build_scripts_blocking(params, cancel, on_stage)
+        project::run_build_scripts_blocking(params, cancel, on_progress)
     }
 }
 

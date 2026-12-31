@@ -131,8 +131,14 @@ impl EditorSession {
         // handle so it runs to completion exactly as before.
         let cancel = project::BuildCancelHandle::new();
         self.scripts.set_reload_state(ScriptReloadState::Building);
-        let result = project::prepare_build_scripts_params(self.workspace.state.project_path())
-            .and_then(|params| project::run_build_scripts_blocking(&params, &cancel, |_| {}));
+        let state = &mut self.workspace.state;
+        let result = project::prepare_build_scripts_params(state.project_path()).and_then(|params| {
+            project::run_build_scripts_blocking(&params, &cancel, |progress| {
+                if let project::ScriptBuildProgress::Warning(warning) = progress {
+                    state.report_warn(warning, "scripting");
+                }
+            })
+        });
         self.apply_script_build_result(result)
     }
 

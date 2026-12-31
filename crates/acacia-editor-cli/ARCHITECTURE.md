@@ -26,7 +26,7 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | `src/host.rs` | Headless host startup and `serve_headless` |
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
-| `src/scripts.rs` | A project path's scripts with no editor session: `create_project_script`, and `build_project_scripts`, stopped by a caller-owned flag |
+| `src/scripts.rs` | A project path's scripts with no editor session: `create_project_script`, and `build_project_scripts`, stopped by a caller-owned flag, its stages and `warning: ` lines to a callback |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
 | `src/bin/acacia-editor-routes.rs` | The C# route table and error kind generator and drift check |
 | `src/error.rs` | `EditorCliError` |

@@ -173,7 +173,7 @@ fn a_canceled_build_is_canceled_and_a_failed_one_names_the_server() {
     let refused = run_build_scripts_blocking(
         &params(project, RuntimeRole::Server),
         &BuildCancelHandle::new(),
-        |stage| panic!("a refused build reported {stage}"),
+        |progress| panic!("a refused build reported {progress:?}"),
     )
     .unwrap_err();
     assert!(
