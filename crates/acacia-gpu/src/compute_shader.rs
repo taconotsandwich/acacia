@@ -546,6 +546,25 @@ impl ComputeShaderRegistry {
         textures: Option<&mut TextureStore>,
         pipelines: Option<&mut PipelineCache>,
     ) -> bool {
+        self.destroy_with_optional_gpu_resources(
+            handle,
+            Some(shader_modules),
+            bind_groups,
+            buffers,
+            textures,
+            pipelines,
+        )
+    }
+
+    pub(crate) fn destroy_with_optional_gpu_resources(
+        &mut self,
+        handle: ComputeShaderHandle,
+        shader_modules: Option<&mut ShaderModuleStore>,
+        bind_groups: Option<&mut BindGroupStore>,
+        buffers: Option<&mut BufferStore>,
+        textures: Option<&mut TextureStore>,
+        pipelines: Option<&mut PipelineCache>,
+    ) -> bool {
         let Ok(entry) = self.shaders.remove(handle) else {
             return false;
         };
@@ -553,7 +572,9 @@ impl ComputeShaderRegistry {
             if let Some(pipelines) = pipelines {
                 pipelines.invalidate_shader(&[module]);
             }
-            let _ = shader_modules.destroy(module);
+            if let Some(shader_modules) = shader_modules {
+                let _ = shader_modules.destroy(module);
+            }
         }
         if let Some(buffer_store) = buffers
             && let Some(buffer) = entry.uniform_buffer

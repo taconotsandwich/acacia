@@ -29,16 +29,10 @@ pub fn retain_managed_pinvoke_exports() {
     }
     #[cfg(all(feature = "test-fixtures", feature = "acacia-compute"))]
     {
-        retain_ffi_symbol(
-            crate::test_world::compute_readback::acacia_test_compute_readback_world_install as *const () as usize,
-        );
-        retain_ffi_symbol(
-            crate::test_world::compute_readback::acacia_test_compute_readback_world_uninstall as *const () as usize,
-        );
-        retain_ffi_symbol(crate::test_world::compute_readback::acacia_test_compute_readback_step as *const () as usize);
-        retain_ffi_symbol(
-            crate::test_world::compute_readback::acacia_test_compute_readback_fill_texture as *const () as usize,
-        );
+        retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_world_install as *const () as usize);
+        retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_world_uninstall as *const () as usize);
+        retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_step as *const () as usize);
+        retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_fill_texture as *const () as usize);
     }
     #[cfg(all(feature = "test-fixtures", any(feature = "dimension-2d", feature = "dimension-3d")))]
     retain_ffi_symbol(crate::test_world::acacia_test_world_load_zone_profile as *const () as usize);

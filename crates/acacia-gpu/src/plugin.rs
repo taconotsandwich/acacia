@@ -391,6 +391,19 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
     }
 }
 
+#[cfg(feature = "compute")]
+fn optional_resource_scope<R: acacia_ecs::Resource, T>(
+    world: &mut World,
+    run: impl FnOnce(&mut World, Option<acacia_ecs::MutRef<'_, R>>) -> T,
+) -> T {
+    let mut run = Some(run);
+    if let Some(value) = world.resource_scope::<R, _>(|world, res| (run.take().unwrap())(world, Some(res))) {
+        value
+    } else {
+        (run.take().unwrap())(world, None)
+    }
+}
+
 /// Destroy the compute shaders, buffers, readbacks and replaced asset textures
 /// whose owners dropped or replaced them since the last frame, at frame end
 /// after readbacks submit. Safe in headless worlds without GPU stores, and
@@ -400,48 +413,74 @@ pub fn drain_dropped_compute_objects_system(world: &mut World) {
     let dropped_shaders = world
         .get_resource::<ComputeShaderRegistry>()
         .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
+    let live_shaders: Vec<_> = world
+        .get_resource::<ComputeShaderRegistry>()
+        .map(|reg| {
+            dropped_shaders
+                .into_iter()
+                .filter(|&handle| reg.get(handle).is_some())
+                .collect()
+        })
+        .unwrap_or_default();
     let has_retired = world
         .get_resource::<ComputeShaderRegistry>()
         .as_deref()
         .is_some_and(ComputeShaderRegistry::has_retired_textures);
-    if !dropped_shaders.is_empty() || has_retired {
+    if !live_shaders.is_empty() || has_retired {
         world.resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
-            let mut shader_modules = world.remove_resource::<ShaderModuleStore>();
-            let mut bind_groups = world.remove_resource::<BindGroupStore>();
-            let mut buffer_store = world.remove_resource::<BufferStore>();
-            let mut texture_store = world.remove_resource::<TextureStore>();
-            let mut pipelines = world.remove_resource::<PipelineCache>();
-            for handle in dropped_shaders {
-                if let Some(shader_modules) = shader_modules.as_mut() {
-                    shaders.destroy_with_gpu_resources(
-                        handle,
-                        shader_modules,
-                        bind_groups.as_mut(),
-                        buffer_store.as_mut(),
-                        texture_store.as_mut(),
-                        pipelines.as_mut(),
-                    );
-                } else {
-                    shaders.destroy(handle);
-                }
+            if !live_shaders.is_empty() {
+                optional_resource_scope::<ShaderModuleStore, _>(world, |world, mut shader_modules| {
+                    optional_resource_scope::<BindGroupStore, _>(world, |world, mut bind_groups| {
+                        optional_resource_scope::<BufferStore, _>(world, |world, mut buffer_store| {
+                            optional_resource_scope::<TextureStore, _>(world, |world, mut texture_store| {
+                                optional_resource_scope::<PipelineCache, _>(world, |_world, mut pipelines| {
+                                    for handle in live_shaders {
+                                        let Some(entry) = shaders.get(handle) else {
+                                            continue;
+                                        };
+                                        let has_module = entry.module.is_some();
+                                        let has_uniform_buffer = entry.uniform_buffer.is_some();
+                                        let has_bind_group_layout =
+                                            entry.kernels.iter().any(|kernel| kernel.bind_group_layout.is_some());
+                                        let has_owned_textures = entry
+                                            .texture_bindings
+                                            .values()
+                                            .any(|binding| binding.owns_resolved && binding.resolved.is_some());
+                                        shaders.destroy_with_optional_gpu_resources(
+                                            handle,
+                                            if has_module {
+                                                shader_modules.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_bind_group_layout {
+                                                bind_groups.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_uniform_buffer {
+                                                buffer_store.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_owned_textures {
+                                                texture_store.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_module { pipelines.as_deref_mut() } else { None },
+                                        );
+                                    }
+                                });
+                            });
+                        });
+                    });
+                });
             }
-            if has_retired && let Some(texture_store) = texture_store.as_mut() {
-                shaders.drain_retired_textures(texture_store);
-            }
-            if let Some(pipelines) = pipelines {
-                world.insert_resource(pipelines);
-            }
-            if let Some(texture_store) = texture_store {
-                world.insert_resource(texture_store);
-            }
-            if let Some(buffer_store) = buffer_store {
-                world.insert_resource(buffer_store);
-            }
-            if let Some(bind_groups) = bind_groups {
-                world.insert_resource(bind_groups);
-            }
-            if let Some(shader_modules) = shader_modules {
-                world.insert_resource(shader_modules);
+            if shaders.has_retired_textures()
+                && let Some(mut texture_store) = world.get_resource_mut::<TextureStore>()
+            {
+                shaders.drain_retired_textures(&mut texture_store);
             }
         });
     }

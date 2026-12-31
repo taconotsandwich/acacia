@@ -30,6 +30,19 @@ fn wait_for_registry_request(app: &mut App, handle: crate::ReadbackHandle) -> Re
     }
 }
 
+fn assert_cycle_panic(result: std::thread::Result<()>, context: &str) {
+    let payload = result.expect_err(context);
+    let message = payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("<non-string panic>");
+    assert!(
+        message.contains("cycle detected in system set ordering constraints"),
+        "{context}; got unexpected panic: {message}"
+    );
+}
+
 #[test]
 fn unrendered_frames_submit_texture_readbacks_and_drain_dropped_textures() {
     let fixture = Fixture::with_resources();
@@ -97,9 +110,9 @@ fn post_render_schedule_orders_texture_readback_before_texture_release() {
             .configure_set_order(Phase::PostRender, "TextureRelease", "TextureReadback");
         a.update();
     }));
-    assert!(
-        texture_reverse.is_err(),
-        "GpuPlugin must order TextureReadback before TextureRelease in PostRender"
+    assert_cycle_panic(
+        texture_reverse,
+        "GpuPlugin must order TextureReadback before TextureRelease in PostRender",
     );
 }
 
@@ -214,12 +227,12 @@ fn post_render_schedule_orders_readbacks_before_release() {
             .configure_set_order(Phase::PostRender, "ComputeRelease", "BufferReadback");
         a.update();
     }));
-    assert!(
-        buffer_reverse.is_err(),
-        "GpuComputePlugin must order BufferReadback before ComputeRelease in PostRender"
+    assert_cycle_panic(
+        buffer_reverse,
+        "GpuComputePlugin must order BufferReadback before ComputeRelease in PostRender",
     );
 
-    // No spurious TextureReadback -> ComputeRelease edge remains.
+    // TextureReadback and ComputeRelease are independent sets in PostRender.
     let f = Fixture::with_resources();
     let mut a = App::new();
     GpuPlugin::insert_device(&mut a, f.gpu.clone());
@@ -227,4 +240,76 @@ fn post_render_schedule_orders_readbacks_before_release() {
     a.schedule
         .configure_set_order(Phase::PostRender, "ComputeRelease", "TextureReadback");
     a.update();
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn in_memory_fixture_round_trips_buffer_and_texture_readback_bytes() {
+    let fixture = Fixture::with_memory();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+
+    let buf = app
+        .world
+        .resource_mut::<ComputeBufferRegistry>()
+        .create(4, 1, ComputeBufferType::Raw)
+        .unwrap();
+    assert!(
+        app.world
+            .resource_mut::<ComputeBufferRegistry>()
+            .set_data(buf, &[11, 22, 33, 44])
+    );
+    let buf_req = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buf);
+    app.world
+        .resource::<ComputeBufferRegistry>()
+        .dropped_handles()
+        .push(buf);
+
+    let rt = app
+        .world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(2, 1, TextureFormat::Rgba8UnormSrgb)
+        .unwrap();
+    let pixels = [10u8, 20, 30, 255, 40, 50, 60, 255];
+    app.world.resource_scope::<TextureStore, _>(|world, mut textures| {
+        let mut reg = world.resource_mut::<RenderTextureRegistry>();
+        let target = reg.ensure_gpu_target(rt, &fixture.gpu, &mut textures).unwrap();
+        let tex = textures.texture(target.color_texture).unwrap();
+        fixture
+            .gpu
+            .write_texture(
+                crate::api::TexelCopyTextureInfo {
+                    texture: tex,
+                    mip_level: 0,
+                    origin: acacia_rhi::Origin3d::default(),
+                    aspect: acacia_rhi::TextureAspect::All,
+                },
+                &pixels,
+                acacia_rhi::BufferDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(8),
+                    rows_per_image: Some(1),
+                },
+                acacia_rhi::Extent3d {
+                    width: 2,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+            )
+            .unwrap();
+    });
+    let tex_req = app.world.resource_mut::<TextureReadbackQueue>().enqueue(rt);
+    app.world.resource::<RenderTextureRegistry>().dropped_handles().push(rt);
+
+    app.update();
+
+    wait_for_script_request(&buf_req);
+    wait_for_script_request(&tex_req);
+    assert!(buf_req.done());
+    assert!(tex_req.done());
+    assert_eq!(buf_req.get_data().unwrap().collect::<Vec<_>>(), vec![11, 22, 33, 44]);
+    assert_eq!(tex_req.get_data().unwrap().collect::<Vec<_>>(), pixels.to_vec());
+    assert!(app.world.resource::<ComputeBufferRegistry>().get(buf).is_none());
+    assert!(app.world.resource::<RenderTextureRegistry>().get(rt).is_none());
 }

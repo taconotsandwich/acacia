@@ -1,8 +1,5 @@
 //! A project compute shader baked for the test device, and the texels it wrote.
 
-use std::future::Future;
-use std::task::{Context, Poll, Waker};
-
 use acacia_gpu::{ComputeShaderPackage, GpuDevice, GpuTextureId, TextureStore, read_texture_rgba8};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_shader_test_support::shader_backend;
@@ -25,14 +22,7 @@ pub(crate) fn compute_package(gpu: &GpuDevice, source: &str) -> ComputeShaderPac
 
 /// The values of an `R32Float` texture of `SIDE` by `SIDE` texels.
 pub(crate) fn texels(gpu: &GpuDevice, textures: &TextureStore, texture: GpuTextureId) -> Vec<f32> {
-    let mut future = std::pin::pin!(read_texture_rgba8(gpu, textures.texture(texture).unwrap(), SIDE, SIDE));
-    let mut context = Context::from_waker(Waker::noop());
-    let bytes = loop {
-        match future.as_mut().poll(&mut context) {
-            Poll::Ready(bytes) => break bytes,
-            Poll::Pending => std::thread::yield_now(),
-        }
-    };
+    let bytes = pollster::block_on(read_texture_rgba8(gpu, textures.texture(texture).unwrap(), SIDE, SIDE));
     bytes
         .as_chunks::<4>()
         .0

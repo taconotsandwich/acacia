@@ -80,7 +80,7 @@ public sealed class HandleFinalizerTests
     }
 
     [Fact]
-    public void DisposingHandles_ReleasesNativeEntriesImmediatelyWithoutDrain()
+    public void DisposingHandles_ReleasesImmediateHandlesAndDefersReadbackTargetsToDrain()
     {
         if (!NativeFfiFixture.IsAvailable("csharp-handle-finalizers-dispose", RequiredExports))
             return;

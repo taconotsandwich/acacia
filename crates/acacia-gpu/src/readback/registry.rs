@@ -68,8 +68,9 @@ impl ReadbackRegistry {
     }
 
     /// Shared queue of readback handles whose script owners dropped without
-    /// calling `release`. The host drains and releases them in `PostRender`,
-    /// in `ComputeRelease` and before fulfilling screen captures.
+    /// calling `release`. The host drains and releases them at frame end
+    /// (`PostRender` on rendered frames, `end_unrendered_frame` on update-only
+    /// frames), in `ComputeRelease` and before fulfilling screen captures.
     pub fn dropped_handles(&self) -> DroppedHandles<ReadbackEntry> {
         self.dropped.handles()
     }

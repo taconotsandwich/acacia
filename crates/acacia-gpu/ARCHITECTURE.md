@@ -126,14 +126,15 @@ Package: `acacia-rendering`. Zone: runtime.
   that `acacia-video-vulkan` never turns it on.
 - `editor-backend`: `wgpu-alternative` plus `new_with_backend_factory`,
   so editor renderers and their Play children select the same backend set.
-- `test-fixtures`: enables `new_with_backend_factory` for managed test harnesses.
+- `test-fixtures`: enables `new_with_backend_factory` and `test_helpers::backend` for downstream managed test harnesses.
 
 ## Testing
 
 - `src/tests/`, a module per source module; `src/tests/support/backend.rs` opens a `GpuDevice` on a mock
-  backend (`Fixture`, `Fixture::with_resources`, `Fixture::with_limits`, `Fixture::with_formats` for an
-  adapter reporting given texture formats, `Fixture::with_surface` for surfaces that record their
-  configurations). `acacia-render` includes the same file for its device-free tests.
+  backend (`Fixture`, `Fixture::with_resources`, `Fixture::with_memory` for in-memory buffer and texture
+  round-trips, `Fixture::with_limits`, `Fixture::with_formats` for an adapter reporting given texture
+  formats, `Fixture::with_surface` for surfaces that record their configurations). `acacia-render` includes
+  the same file for its device-free tests, and `test-fixtures` exposes it as `test_helpers::backend`.
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
 - Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each file that calls

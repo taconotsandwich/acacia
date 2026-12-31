@@ -352,6 +352,22 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
             "retain_ffi_symbol(crate::test_world::acacia_test_world_drain_dropped_handles as *const () as usize);",
         ),
         (
+            Some("acacia_test_compute_readback_world_install"),
+            "retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_world_install as *const () as usize);",
+        ),
+        (
+            Some("acacia_test_compute_readback_world_uninstall"),
+            "retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_world_uninstall as *const () as usize);",
+        ),
+        (
+            Some("acacia_test_compute_readback_step"),
+            "retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_step as *const () as usize);",
+        ),
+        (
+            Some("acacia_test_compute_readback_fill_texture"),
+            "retain_ffi_symbol(crate::test_world::acacia_test_compute_readback_fill_texture as *const () as usize);",
+        ),
+        (
             Some("acacia_test_world_load_float_curve"),
             "retain_ffi_symbol(crate::test_world::acacia_test_world_load_float_curve as *const () as usize);",
         ),

@@ -118,9 +118,10 @@ impl TextureReadbackQueue {
     /// Queue a readback of `render_texture` for a Rust script without making
     /// any GPU call.
     ///
-    /// The host submits the copy in `Phase::PostRender`, after this frame's
-    /// compute dispatches and rendering, so the request reads the picture of
-    /// the frame in which it was asked for.
+    /// The host submits the copy at frame end (`Phase::PostRender` on rendered
+    /// frames, or `end_unrendered_frame` on update-only frames), after this
+    /// frame's compute dispatches and rendering, so the request reads the
+    /// picture of the frame in which it was asked for.
     pub fn enqueue(&mut self, render_texture: Handle<RenderTextureEntry>) -> GpuReadbackRequest {
         let request = GpuReadbackRequest::queued();
         self.pending.push(PendingTextureReadback {
@@ -131,8 +132,9 @@ impl TextureReadbackQueue {
     }
 
     /// Queue a readback of `render_texture` that fulfils a pending
-    /// [`ReadbackRegistry`] slot in `Phase::PostRender`, matching the Rust
-    /// script path.
+    /// [`ReadbackRegistry`] slot at frame end (`Phase::PostRender` on rendered
+    /// frames, or `end_unrendered_frame` on update-only frames), matching the
+    /// Rust script path.
     pub fn enqueue_registry(&mut self, render_texture: Handle<RenderTextureEntry>, handle: ReadbackHandle) {
         self.pending.push(PendingTextureReadback {
             render_texture,
@@ -240,8 +242,9 @@ impl BufferReadbackQueue {
     }
 
     /// Queue a readback of `buffer` for a Rust script without making any GPU
-    /// call. The host submits the copy in `Phase::PostRender`, after this
-    /// frame's compute dispatches and render graph passes.
+    /// call. The host submits the copy at frame end (`Phase::PostRender` on
+    /// rendered frames, or `end_unrendered_frame` on update-only frames),
+    /// after this frame's compute dispatches and render graph passes.
     pub fn enqueue(&mut self, buffer: ComputeBufferHandle) -> GpuReadbackRequest {
         let request = GpuReadbackRequest::queued();
         self.pending.push(PendingBufferReadback {
@@ -252,7 +255,9 @@ impl BufferReadbackQueue {
     }
 
     /// Queue a readback of `buffer` that fulfils a pending [`ReadbackRegistry`]
-    /// slot in `Phase::PostRender`, matching the Rust script path.
+    /// slot at frame end (`Phase::PostRender` on rendered frames, or
+    /// `end_unrendered_frame` on update-only frames), matching the Rust script
+    /// path.
     pub fn enqueue_registry(&mut self, buffer: ComputeBufferHandle, handle: ReadbackHandle) {
         self.pending.push(PendingBufferReadback {
             buffer,
