@@ -1,7 +1,7 @@
 use acacia_core::__private::collections::HashSet;
 use alloc::vec::Vec;
 
-use acacia_core::Entity;
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +20,17 @@ pub struct ActivityChange {
     pub active: bool,
     /// Whether the entity was despawned. Despawned entities are not active.
     pub despawned: bool,
+}
+
+/// A component that started or stopped being active on its entity inside a
+/// change window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComponentActivityChange {
+    pub entity: Entity,
+    pub component: ComponentTypeId,
+    /// Whether the component is enabled, on an entity active in the
+    /// hierarchy, at the end of the window.
+    pub active: bool,
 }
 
 impl World {
