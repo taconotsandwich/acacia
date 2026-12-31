@@ -162,36 +162,13 @@ pub(crate) fn node_dependencies(bytes: &[u8]) -> Result<Vec<AssetId>, AssetRegis
         .map_err(|err| AssetRegistryError::Import(format!("node binary dependency scan failed: {err}")))?;
     let mut dependencies = Vec::new();
     for node in file.nodes {
-        collect_asset_ids_from_table(&node.components, &mut dependencies);
+        for value in node.components.values() {
+            acacia_node::collect_value_asset_ids(value, &mut dependencies);
+        }
     }
     dependencies.sort_by_key(|asset_id| asset_id.to_string());
     dependencies.dedup();
     Ok(dependencies)
-}
-
-fn collect_asset_ids_from_table(table: &acacia_binary::Table, dependencies: &mut Vec<AssetId>) {
-    for value in table.values() {
-        collect_asset_ids_from_value(value, dependencies);
-    }
-}
-
-fn collect_asset_ids_from_value(value: &acacia_binary::Value, dependencies: &mut Vec<AssetId>) {
-    match value {
-        acacia_binary::Value::String(value) => {
-            if let Ok(asset_id) = value.parse::<AssetId>()
-                && asset_id != AssetId::NIL
-            {
-                dependencies.push(asset_id);
-            }
-        }
-        acacia_binary::Value::Array(values) => {
-            for value in values {
-                collect_asset_ids_from_value(value, dependencies);
-            }
-        }
-        acacia_binary::Value::Table(table) => collect_asset_ids_from_table(table, dependencies),
-        _ => {}
-    }
 }
 
 fn add_render_components(

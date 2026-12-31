@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `document` | `ModelDocument` and its nodes, meshes, materials, textures, skeleton, skins, morphs, animations, cameras and lights |
 | `emit` | `emit_model`; `src/emit/mesh.rs` builds meshes and tangents, `src/emit/animation.rs` clips and clip compression, `src/emit/paths.rs` the file stem and source reference |
-| `node_build` | The generated `NodeFile`: synthesized root, render, skin, animation, camera and light components, deterministic node UUIDs |
+| `node_build` | The generated `NodeFile`: synthesized root, render, skin, animation, camera and light components, deterministic node UUIDs; `node_dependencies` reads the assets its components name with `acacia_node::collect_value_asset_ids` |
 | `material`, `packing` | The compiled `.acaciadata` material envelope through `toml_edit`; packing PBR texture pairs into one channel-packed texture |
 | `morph_schema` | `MorphBindingSchema` and the descriptors the C# source generator turns into typed morph classes |
 | `lightmap_uv` | Generates a second UV set through `brigalow` and remaps the mesh (`mesh`) |
