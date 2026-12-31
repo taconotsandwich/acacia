@@ -2,6 +2,7 @@
 //! continues outside its keys.
 
 use super::{CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, find_segment_by};
+use crate::Ease;
 
 /// The keys a curve samples, read by index: a [`super::Curve`]'s own storage, or keys a caller
 /// keeps in its own layout. Key times are sorted under IEEE total order.
@@ -23,6 +24,9 @@ pub trait CurveKeySource<T> {
     /// The value of the key at `index`.
     fn value(&self, index: usize) -> T;
 
+    /// The ease of the key at `index`, which shapes the segment the key starts.
+    fn ease(&self, index: usize) -> Result<Option<Ease>, Self::Error>;
+
     /// The key at `index`, with its tangents and ease.
     fn key(&self, index: usize) -> Result<CurveKey<T>, Self::Error>;
 
@@ -42,6 +46,10 @@ pub trait CurveKeySource<T> {
 /// shifts each repeat by the change from the first key to the last, and `Linear` follows the
 /// slope at the end key, holding the end value where that slope is infinite. A non-finite
 /// `time`, or keys that all share one time, hold the end values.
+///
+/// A `Step` read takes one value. A `Linear` or `CubicSpline` read takes the values it blends
+/// and the ease of both keys of its segment, so either ease failing fails the read. Only
+/// `CubicHermite` and the slope a `Linear` side follows read whole keys.
 pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
     keys: &K,
     interpolation: CurveInterpolation,
@@ -55,7 +63,10 @@ pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
         _ => {}
     }
     let (first, last) = (keys.time(0), keys.time(keys.len() - 1));
-    match place(first, last, pre, post, time) {
+    let Some((extrapolation, end)) = outside(first, last, pre, post, time) else {
+        return sample_inside(keys, interpolation, time);
+    };
+    match place_outside(first, last, extrapolation, end, time) {
         Placement::Held { time } => sample_inside(keys, interpolation, time),
         Placement::Keys { time, cycles, .. } => {
             let value = sample_inside(keys, interpolation, time)?;
@@ -149,18 +160,37 @@ pub fn wrap_time(first: f32, last: f32, pre: CurveExtrapolation, post: CurveExtr
     }
 }
 
-fn place(first: f32, last: f32, pre: CurveExtrapolation, post: CurveExtrapolation, time: f32) -> Placement {
-    let (extrapolation, end) = if time < first {
-        (pre, End::First)
+/// The end of the keyed range `first..=last` that `time` lies past and the extrapolation
+/// that continues the curve there, or `None` for a time the keys cover.
+fn outside(
+    first: f32,
+    last: f32,
+    pre: CurveExtrapolation,
+    post: CurveExtrapolation,
+    time: f32,
+) -> Option<(CurveExtrapolation, End)> {
+    if time < first {
+        Some((pre, End::First))
     } else if time > last {
-        (post, End::Last)
+        Some((post, End::Last))
     } else {
-        return Placement::Keys {
+        None
+    }
+}
+
+fn place(first: f32, last: f32, pre: CurveExtrapolation, post: CurveExtrapolation, time: f32) -> Placement {
+    match outside(first, last, pre, post, time) {
+        Some((extrapolation, end)) => place_outside(first, last, extrapolation, end, time),
+        None => Placement::Keys {
             time,
             cycles: 0.0,
             backwards: false,
-        };
-    };
+        },
+    }
+}
+
+/// Where a `time` past the `end` of the keyed range lands under `extrapolation`.
+fn place_outside(first: f32, last: f32, extrapolation: CurveExtrapolation, end: End, time: f32) -> Placement {
     let span = f64::from(last) - f64::from(first);
     if !time.is_finite() || span <= 0.0 {
         return Placement::Held { time };
@@ -208,25 +238,37 @@ fn sample_inside<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
         return Ok(keys.value(keys.count_at_or_before(time).saturating_sub(1)));
     }
     let (index, alpha) = find_segment_by(keys.len(), |i| keys.time(i), |t| keys.search_time(t), time);
-    let k0 = keys.key(index)?;
-    let k1 = keys.key(index + 1)?;
-    let [p0, p3] = neighbours(keys, interpolation, index);
-    let alpha = match k0.ease {
+    if interpolation == CurveInterpolation::CubicHermite {
+        let k0 = keys.key(index)?;
+        let k1 = keys.key(index + 1)?;
+        return Ok(T::cubic_hermite(&k0, &k1, eased(k0.ease, alpha)));
+    }
+    let ease = keys.ease(index)?;
+    keys.ease(index + 1)?;
+    let alpha = eased(ease, alpha);
+    let (start, end) = (keys.value(index), keys.value(index + 1));
+    if interpolation == CurveInterpolation::Linear {
+        return Ok(T::lerp_value(&start, &end, alpha));
+    }
+    let before = if index > 0 {
+        keys.value(index - 1)
+    } else {
+        start.clone()
+    };
+    let after = if index + 2 < keys.len() {
+        keys.value(index + 2)
+    } else {
+        end.clone()
+    };
+    Ok(T::catmull_rom(&before, &start, &end, &after, alpha))
+}
+
+/// The fraction of a segment `alpha` reads at through the ease of the key that starts it.
+fn eased(ease: Option<Ease>, alpha: f32) -> f32 {
+    match ease {
         Some(ease) => ease.evaluate(alpha),
         None => alpha,
-    };
-    Ok(match interpolation {
-        CurveInterpolation::Step => k0.value,
-        CurveInterpolation::Linear => T::lerp_value(&k0.value, &k1.value, alpha),
-        CurveInterpolation::CubicSpline => T::catmull_rom(
-            p0.as_ref().unwrap_or(&k0.value),
-            &k0.value,
-            &k1.value,
-            p3.as_ref().unwrap_or(&k1.value),
-            alpha,
-        ),
-        CurveInterpolation::CubicHermite => T::cubic_hermite(&k0, &k1, alpha),
-    })
+    }
 }
 
 /// How fast segment `index` changes per unit of time at its fraction `alpha`, through the

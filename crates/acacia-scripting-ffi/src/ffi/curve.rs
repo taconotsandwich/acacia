@@ -180,12 +180,17 @@ fn unpack_color(v: FfiCurveValue) -> Color {
     Color::new(v.x, v.y, v.z, v.w)
 }
 
-fn to_curve_key<T>(key: &FfiCurveKey, unpack: fn(FfiCurveValue) -> T) -> Result<CurveKey<T>, StatusCode> {
-    let ease = if key.flags & FLAG_HAS_EASE != 0 {
-        Some(decode_ease(key.ease)?)
+/// The ease a raw key carries, if its flags say it has one.
+fn key_ease(key: &FfiCurveKey) -> Result<Option<Ease>, StatusCode> {
+    if key.flags & FLAG_HAS_EASE != 0 {
+        decode_ease(key.ease).map(Some)
     } else {
-        None
-    };
+        Ok(None)
+    }
+}
+
+fn to_curve_key<T>(key: &FfiCurveKey, unpack: fn(FfiCurveValue) -> T) -> Result<CurveKey<T>, StatusCode> {
+    let ease = key_ease(key)?;
     Ok(CurveKey {
         time: key.time,
         value: unpack(key.value),
@@ -303,6 +308,10 @@ impl<T> CurveKeySource<T> for RawKeys<'_, T> {
 
     fn value(&self, index: usize) -> T {
         (self.unpack)(self.keys[index].value)
+    }
+
+    fn ease(&self, index: usize) -> Result<Option<Ease>, StatusCode> {
+        key_ease(&self.keys[index])
     }
 
     fn key(&self, index: usize) -> Result<CurveKey<T>, StatusCode> {

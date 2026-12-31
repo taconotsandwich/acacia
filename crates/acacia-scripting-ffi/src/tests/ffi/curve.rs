@@ -136,6 +136,40 @@ fn an_eased_key_shapes_its_segment_and_an_invalid_ease_is_refused() {
 }
 
 #[test]
+fn an_invalid_ease_on_the_key_that_ends_a_segment_is_refused_unless_stepped() {
+    let invalid = FfiCurveKey {
+        ease: FfiEase {
+            tag: u32::MAX,
+            ..FfiEase::default()
+        },
+        flags: BOTH_TANGENTS | FLAG_HAS_EASE,
+        ..float_key(1.0, 2.0, 0.0, 0.0)
+    };
+    let keys = [float_key(0.0, 0.0, 0.0, 0.0), invalid, float_key(2.0, 1.0, 0.0, 0.0)];
+    for interpolation in [
+        CurveInterpolation::Linear,
+        CurveInterpolation::CubicSpline,
+        CurveInterpolation::CubicHermite,
+    ] {
+        for time in [0.5, 1.5] {
+            assert_eq!(
+                sample(&keys, interpolation, time).0,
+                StatusCode::InvalidArgument,
+                "{interpolation:?} at {time}"
+            );
+        }
+    }
+    assert_eq!(
+        sample(&keys, CurveInterpolation::Step, 0.5),
+        (StatusCode::Ok, float_value(0.0))
+    );
+    assert_eq!(
+        sample(&keys, CurveInterpolation::Step, 1.5),
+        (StatusCode::Ok, float_value(2.0))
+    );
+}
+
+#[test]
 fn sampling_continues_past_the_keys_as_the_curve_crate_does() {
     let keys = [
         FfiCurveKey {

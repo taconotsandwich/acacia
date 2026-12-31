@@ -67,7 +67,10 @@ counts repeats for `LoopWithOffset`), and `Linear` keeps the distance
 from the end key. Inside the keys, `Step` takes the held key directly;
 otherwise `find_segment_by` binary-searches the segment and its fraction,
 the left key's `Ease` reshapes the fraction, and the interpolation mode
-blends the neighbouring keys. `CubicSpline` and `CubicHermite` build a
+blends the neighbouring keys. `Linear` and `CubicSpline` ask the
+`CurveKeySource` for values and the eases of the segment's two keys;
+`CubicHermite` and `segment_rate` ask for whole keys.
+`CubicSpline` and `CubicHermite` build a
 `CubicSegment` per `f32` lane in `f64` and read it at the fraction.
 `segment_rate` (through the ease's `slope`) and `advance` shift a repeat
 and follow a line. `sample_derivative` calls `sample_keys_derivative`,

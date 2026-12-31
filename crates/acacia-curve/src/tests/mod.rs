@@ -13,6 +13,7 @@ mod curve;
 mod derivative;
 mod ease;
 mod extrapolation;
+mod sampling;
 mod segment;
 mod slope;
 mod weights;
