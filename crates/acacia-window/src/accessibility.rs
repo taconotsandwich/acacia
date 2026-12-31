@@ -318,6 +318,16 @@ impl WindowAccessibility {
         published.focus = tree.focus;
     }
 
+    /// Whether a statement of `window` is held: one was published and the
+    /// window was not forgotten since.
+    ///
+    /// A producer that states a window only when what it means changed asks
+    /// this first: an exchange that holds nothing of the window has
+    /// everything to learn.
+    pub fn holds(&self, window: WindowId) -> bool {
+        self.windows.contains_key(&window)
+    }
+
     /// Say everything about `window` again.
     ///
     /// A platform client that has just started listening holds nothing, so the
