@@ -269,7 +269,7 @@ fn build_scripts(
     std::fs::create_dir_all(&output_dir)?;
     reset_metadata_assembly_list(&metadata_assembly_list)?;
 
-    let dotnet = prepare_sdk_dotnet(cancel, &dotnet_sdk()?)?;
+    let (dotnet, authored_nuget_config) = prepare_sdk_dotnet(cancel, &dotnet_sdk()?, project_dir)?;
     on_stage(SCRIPT_COMPILE_STAGE);
     let mut command = dotnet.command_in(project_dir);
     command
@@ -307,15 +307,20 @@ fn build_scripts(
     let script_assembly_path =
         run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, &tools, cancel)?;
 
-    match role {
-        RuntimeRole::Client => script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts"),
-        RuntimeRole::Server => Ok(BuildOutcome {
+    let mut outcome = match role {
+        RuntimeRole::Client => script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts")?,
+        RuntimeRole::Server => BuildOutcome {
             info_message: format!("The server's C# scripts built to {}.", output_dir.display()),
             output_dir,
             editor_metadata: None,
             script_assembly_path: Some(script_assembly_path),
-        }),
+        },
+    };
+    // A project's own `NuGet.Config` is reported on the build's console line: what it lacks.
+    if let Some(authored) = authored_nuget_config {
+        outcome.info_message = format!("{} {authored}", outcome.info_message);
     }
+    Ok(outcome)
 }
 
 /// The `dotnet` arguments for building a project's scripts for a game of the
