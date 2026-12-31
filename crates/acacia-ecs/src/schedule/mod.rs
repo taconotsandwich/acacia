@@ -13,9 +13,9 @@ pub use ready::{ReadyExecutor, ReadyRoute, maximum_frontier_width};
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
 use acacia_core::__private::collections::{HashMap, HashSet};
+use alloc::boxed::Box;
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-use alloc::string::String;
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{string::String, vec::Vec};
 use core::any::TypeId;
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 use core::cell::RefCell;
@@ -171,18 +171,9 @@ pub fn take_frame_timings() -> Option<FrameTimingData> {
     FRAME_TIMINGS.with(|ft| ft.borrow_mut().take())
 }
 
-struct FrameEndEntry {
-    key: Option<ScheduleNodeKey>,
-    system: fn(&mut World),
-}
-
 /// The complete schedule: a phase-keyed collection of executors.
 pub struct Schedule {
     phases: HashMap<Phase, PhaseExecutor>,
-    /// Frame-end systems. A frame that renders runs them as `PostRender`
-    /// nodes; [`Schedule::end_unrendered_frame`] runs them for a frame that
-    /// updates without rendering.
-    frame_end: Vec<FrameEndEntry>,
     markers: HashSet<TypeId>,
     initialized: bool,
 }
@@ -191,7 +182,6 @@ impl Schedule {
     pub fn new() -> Self {
         Self {
             phases: HashMap::new(),
-            frame_end: Vec::new(),
             markers: HashSet::new(),
             initialized: false,
         }
@@ -257,9 +247,6 @@ impl Schedule {
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.upsert_system(key, set, placement, Box::new(system.into_system()));
-        if phase == Phase::PostRender {
-            self.frame_end.retain(|entry| entry.key != Some(key));
-        }
         self.initialized = false;
         self
     }
@@ -274,9 +261,6 @@ impl Schedule {
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.upsert_system(key, set, placement, system);
-        if phase == Phase::PostRender {
-            self.frame_end.retain(|entry| entry.key != Some(key));
-        }
         self.initialized = false;
         self
     }
@@ -290,9 +274,6 @@ impl Schedule {
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.upsert_exclusive_system(key, set, system);
-        if phase == Phase::PostRender {
-            self.frame_end.retain(|entry| entry.key != Some(key));
-        }
         self.initialized = false;
         self
     }
@@ -302,9 +283,6 @@ impl Schedule {
             .phases
             .get_mut(&phase)
             .is_some_and(|executor| executor.remove_node(key));
-        if removed && phase == Phase::PostRender {
-            self.frame_end.retain(|entry| entry.key != Some(key));
-        }
         self.initialized &= !removed;
         removed
     }
@@ -338,41 +316,35 @@ impl Schedule {
     /// runs it as a `PostRender` node, ordered there like any other exclusive
     /// system. A frame that updates without rendering has no `PostRender`; its
     /// driver ends it with [`Schedule::end_unrendered_frame`], which runs the
-    /// system instead. No frame runs it twice.
+    /// system instead, in the same order. No frame runs it twice.
     pub fn add_frame_end_system(&mut self, system: fn(&mut World)) -> &mut Self {
-        self.add_exclusive_system(Phase::PostRender, system);
-        self.frame_end.push(FrameEndEntry { key: None, system });
-        self
+        self.add_frame_end_system_to_set("", system)
     }
 
     /// Add an exclusive system to a named `PostRender` set that also runs when
     /// a frame ends without rendering.
     ///
-    /// A frame that renders runs it in `Phase::PostRender`, honoring
-    /// `configure_set_order` for `set`. A frame that updates without rendering
-    /// runs it during [`Schedule::end_unrendered_frame`]. No frame runs it
-    /// twice.
+    /// Both frame ends run it in `Phase::PostRender`'s order, honoring
+    /// `configure_set_order` for `set`: a frame that renders in
+    /// `Phase::PostRender`, a frame that updates without rendering during
+    /// [`Schedule::end_unrendered_frame`]. No frame runs it twice.
     pub fn add_frame_end_system_to_set(&mut self, set: &str, system: fn(&mut World)) -> &mut Self {
-        self.add_exclusive_system_to_set(Phase::PostRender, set, system);
-        self.frame_end.push(FrameEndEntry { key: None, system });
+        let executor = self.phases.entry(Phase::PostRender).or_default();
+        executor.add_frame_end_system_to_set(set, system);
+        self.initialized = false;
         self
     }
 
     /// Upsert a keyed exclusive system in a named `PostRender` set that also
     /// runs when a frame ends without rendering.
     ///
-    /// Replacing an existing `key` updates both the `Phase::PostRender` node
-    /// and the [`Schedule::end_unrendered_frame`] entry in place so reloads
-    /// never duplicate it. Removing the `Phase::PostRender` node via
-    /// [`Schedule::remove_node`] removes the matching frame-end entry too.
+    /// Replacing an existing `key` updates the `Phase::PostRender` node in
+    /// place, so reloads never duplicate it, and replacing or removing it
+    /// with any other `Phase::PostRender` system or [`Schedule::remove_node`]
+    /// stops [`Schedule::end_unrendered_frame`] running it.
     pub fn upsert_frame_end_system(&mut self, key: ScheduleNodeKey, set: &str, system: fn(&mut World)) -> &mut Self {
         let executor = self.phases.entry(Phase::PostRender).or_default();
-        executor.upsert_exclusive_system(key, set, system);
-        if let Some(entry) = self.frame_end.iter_mut().find(|entry| entry.key == Some(key)) {
-            entry.system = system;
-        } else {
-            self.frame_end.push(FrameEndEntry { key: Some(key), system });
-        }
+        executor.upsert_frame_end_system(key, set, system);
         self.initialized = false;
         self
     }

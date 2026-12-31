@@ -9,6 +9,26 @@ impl PhaseExecutor {
         let _ = self.execute::<false>(world, None, false);
     }
 
+    /// Run the frame-end nodes alone, in the order [`run`](Self::run) runs
+    /// them, for a frame that ends without running this phase. An initialized
+    /// phase holds its nodes in that order already.
+    pub(crate) fn run_frame_end(&self, world: &mut World) {
+        let mut run = |node: &ExecutionNode| {
+            if node.frame_end {
+                run_world_node::<false>(node, world, None);
+            }
+        };
+        if self.graph.is_some() {
+            for node in &self.nodes {
+                run(node);
+            }
+        } else {
+            for index in self.execution_order() {
+                run(&self.nodes[index]);
+            }
+        }
+    }
+
     /// Run all phase nodes as [`run`](Self::run) does, timing each one.
     #[cfg(any(feature = "profiler", all(test, feature = "std")))]
     pub fn run_profiled(&mut self, world: &mut World) -> Vec<NodeTiming> {

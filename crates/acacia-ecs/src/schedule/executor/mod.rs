@@ -144,6 +144,9 @@ struct ExecutionNode {
     access_mode: AccessMode,
     access: Access,
     runner: Mutex<NodeRunner>,
+    /// Whether the node also runs when a frame ends without running this
+    /// phase, through [`PhaseExecutor::run_frame_end`].
+    frame_end: bool,
 }
 
 /// Executor for systems within a single phase.
@@ -212,25 +215,44 @@ impl PhaseExecutor {
         edges
     }
 
-    fn apply_ordering(&mut self) {
-        if self.nodes.len() < 2 {
-            return;
-        }
-
+    /// The indices of the nodes in the order the phase runs them: declared
+    /// systems before exclusive ones, each in registration order, then
+    /// reordered as the set ordering constraints require.
+    fn execution_order(&self) -> Vec<usize> {
         let n = self.nodes.len();
-        self.nodes.sort_by_key(|node| {
+        let mut by_priority: Vec<usize> = (0..n).collect();
+        by_priority.sort_by_key(|&index| {
+            let node = &self.nodes[index];
             let access_priority = match node.access_mode {
                 AccessMode::Declared => 0,
                 AccessMode::WorldExclusive => 1,
             };
             (access_priority, node.registration_order)
         });
-        let graph = DependencyGraph::new(n, self.set_ordering_edges())
-            .expect("system set ordering edges must reference registered systems");
-        let order = graph
+        let mut rank_of = alloc::vec![0; n];
+        for (rank, &index) in by_priority.iter().enumerate() {
+            rank_of[index] = rank;
+        }
+        let edges = self
+            .set_ordering_edges()
+            .into_iter()
+            .map(|(from, to)| (rank_of[from], rank_of[to]));
+        let graph =
+            DependencyGraph::new(n, edges).expect("system set ordering edges must reference registered systems");
+        graph
             .topological_order()
-            .expect("cycle detected in system set ordering constraints");
+            .expect("cycle detected in system set ordering constraints")
+            .into_iter()
+            .map(|rank| by_priority[rank])
+            .collect()
+    }
 
+    fn apply_ordering(&mut self) {
+        if self.nodes.len() < 2 {
+            return;
+        }
+
+        let order = self.execution_order();
         let mut nodes: Vec<Option<ExecutionNode>> = self.nodes.drain(..).map(Some).collect();
         for idx in order {
             self.nodes
