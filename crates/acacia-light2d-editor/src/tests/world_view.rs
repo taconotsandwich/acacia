@@ -381,3 +381,38 @@ fn a_loaded_spot_light_keeps_its_authored_cone_and_shadow_settings() {
     assert_eq!(light.shadow_strength(), 0.55);
     assert_eq!(light.shadow_softness(), 0.65);
 }
+
+/// Whether the light `component` has a cookie, and the cookie, once a World
+/// View loads it from a node that authors `cookie` under `Cookie` or authors
+/// no cookie.
+fn loaded_cookie(component: &str, cookie: Option<Uuid>) -> (bool, impl PartialEq + std::fmt::Debug) {
+    let mut fields = Table::new();
+    if let Some(cookie) = cookie {
+        fields.insert("Cookie".to_owned(), Value::String(cookie.to_string()));
+    }
+    let (renderer, id, _) = view_with(component, fields);
+    let entity = renderer.node_entity(&id).expect("the node loaded");
+    let world = renderer.world().expect("the view holds a world");
+    let cookie = match component {
+        "PointLight2D" => world.get_component::<PointLight2D>(entity).map(|light| light.cookie()),
+        "SpotLight2D" => world.get_component::<SpotLight2D>(entity).map(|light| light.cookie()),
+        other => panic!("{other} has no cookie"),
+    }
+    .expect("the light loaded");
+    (!cookie.is_nil(), cookie)
+}
+
+#[test]
+fn a_loaded_point_and_spot_light_keep_the_cookie_their_node_authors() {
+    let lamp = Uuid::from_u128(0x0b6f_1a52_3c1d_4f7e_9a40_6d2e_8c5b_7a11);
+    let window = Uuid::from_u128(0x5d13_2ac2_fbed_4858_9e09_f558_dcd1_c258);
+    let point = loaded_cookie("PointLight2D", Some(lamp));
+    let spot = loaded_cookie("SpotLight2D", Some(lamp));
+    assert!(point.0 && spot.0, "both lights keep a cookie");
+    assert_eq!(point, spot, "both lights name the texture the node authors");
+    assert_ne!(point, loaded_cookie("PointLight2D", Some(window)));
+    assert_ne!(spot, loaded_cookie("SpotLight2D", Some(window)));
+    for component in ["PointLight2D", "SpotLight2D"] {
+        assert!(!loaded_cookie(component, None).0, "{component} without the key");
+    }
+}
