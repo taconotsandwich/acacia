@@ -10,6 +10,13 @@ use std::{
 /// A write this soon after the stamp can leave the time unchanged.
 const CLOCK_RESOLUTION: Duration = Duration::from_secs(2);
 
+/// Whether a file last written at `written` can no longer change at `now`
+/// without its time moving. A time in the future, as after the clock was set
+/// back, says nothing about the next write.
+pub fn is_settled(written: SystemTime, now: SystemTime) -> bool {
+    now.duration_since(written).is_ok_and(|age| age >= CLOCK_RESOLUTION)
+}
+
 /// What a file's metadata said when it was read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileStamp {
@@ -33,12 +40,9 @@ impl FileStamp {
                 settled: false,
             };
         };
-        let settled = SystemTime::now()
-            .duration_since(modified)
-            .is_ok_and(|age| age >= CLOCK_RESOLUTION);
         Self {
             seen: Some((metadata.len(), modified)),
-            settled,
+            settled: is_settled(modified, SystemTime::now()),
         }
     }
 

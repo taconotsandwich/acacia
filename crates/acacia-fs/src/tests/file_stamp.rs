@@ -68,3 +68,15 @@ fn a_missing_file_is_read_once_until_it_appears() {
     std::fs::write(&path, "a").unwrap();
     assert_eq!(read_if_changed(&path, &mut stamp, read).as_deref(), Some("a"));
 }
+
+#[test]
+fn a_time_settles_after_the_clock_resolution_and_never_in_the_future() {
+    let written = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
+    assert!(!is_settled(written, written));
+    assert!(!is_settled(
+        written,
+        written + CLOCK_RESOLUTION - Duration::from_nanos(1)
+    ));
+    assert!(is_settled(written, written + CLOCK_RESOLUTION));
+    assert!(!is_settled(written, written - Duration::from_secs(60)));
+}

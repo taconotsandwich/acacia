@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use acacia_editor::file_stamp::FileStamp;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::ConsoleEntry;
+use acacia_fs::file_stamp::FileStamp;
 use acacia_import::{ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome, ProjectImportService};
 
 use super::pending::ImportDependencyIndex;

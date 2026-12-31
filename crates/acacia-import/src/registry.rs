@@ -13,6 +13,7 @@ use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, WorkerInitialization,
 };
 
+use crate::source_hashes::SourceHashes;
 use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor, worker_request_hooks};
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -35,6 +36,7 @@ pub struct ImporterRegistry {
     catalog: ImporterCatalog,
     worker: WorkerSupervisor,
     warned_dropped_settings: Mutex<HashSet<(String, String, String)>>,
+    source_hashes: SourceHashes,
 }
 
 impl ImporterRegistry {
@@ -64,6 +66,7 @@ impl ImporterRegistry {
             catalog,
             worker,
             warned_dropped_settings: Mutex::new(HashSet::new()),
+            source_hashes: SourceHashes::default(),
         })
     }
 
@@ -269,7 +272,7 @@ impl ImporterRegistry {
         analysis
             .validate_for(request)
             .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))?;
-        crate::pipeline::materialize_import_action(request, analysis, entry, manifest, validated)
+        crate::pipeline::materialize_import_action(request, analysis, entry, manifest, validated, &self.source_hashes)
             .map_err(|error| analysis_failure(request, importer_id, ImportFailureKind::InvalidAction, error))
     }
 
@@ -292,6 +295,10 @@ impl ImporterRegistry {
 
     pub fn target(&self) -> &ImportTarget {
         &self.target
+    }
+
+    pub(crate) fn source_hashes(&self) -> &SourceHashes {
+        &self.source_hashes
     }
 
     pub(crate) fn engine_packages(&self) -> &[String] {

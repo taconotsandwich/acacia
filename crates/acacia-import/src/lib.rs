@@ -14,6 +14,7 @@ pub mod plugin;
 mod project_catalog;
 mod project_service;
 mod registry;
+mod source_hashes;
 pub mod systems;
 #[cfg(test)]
 #[path = "tests/test_dir.rs"]

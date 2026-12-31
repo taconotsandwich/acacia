@@ -5,9 +5,11 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
-    ImportManifest, ImportPrimaryInput, ImportSourceInput, ImporterActionIdentity, ImporterCatalogEntry, hash_file,
+    ImportManifest, ImportPrimaryInput, ImportSourceInput, ImporterActionIdentity, ImporterCatalogEntry,
 };
 use acacia_core::AssetId;
+
+use crate::source_hashes::SourceHashes;
 
 pub(crate) struct ValidatedActionRequest {
     asset_root: PathBuf,
@@ -41,15 +43,13 @@ pub(crate) fn materialize_import_action(
     catalog_entry: &ImporterCatalogEntry,
     manifest: &ImportManifest,
     validated: ValidatedActionRequest,
+    source_hashes: &SourceHashes,
 ) -> Result<ImportActionIdentity, AssetRegistryError> {
     analysis.validate_for(request)?;
 
-    let primary = ImportPrimaryInput::new(
-        request.asset_id(),
-        validated.primary_key,
-        hash_file(&validated.primary_path)?,
-    )
-    .map_err(action_identity_error)?;
+    let content_sha256 = source_hashes.hash(&validated.primary_key, &validated.primary_path)?;
+    let primary = ImportPrimaryInput::new(request.asset_id(), validated.primary_key, content_sha256)
+        .map_err(action_identity_error)?;
 
     let mut claimed_inputs = BTreeMap::new();
     for path in analysis.claimed_sources() {
@@ -59,7 +59,7 @@ pub(crate) fn materialize_import_action(
 
     let mut source_inputs = Vec::with_capacity(analysis.source_inputs().len());
     for path in analysis.source_inputs() {
-        let (key, digest) = materialize_source_input(path, &validated.asset_root)?;
+        let (key, digest) = materialize_source_input(path, &validated.asset_root, source_hashes)?;
         source_inputs.push(
             ImportSourceInput::new(key.clone(), digest, claimed_inputs.contains_key(&key))
                 .map_err(action_identity_error)?,
@@ -131,20 +131,22 @@ fn canonical_existing_input(path: &Path, asset_root: &Path, kind: &str) -> Resul
 fn materialize_source_input(
     path: &Path,
     asset_root: &Path,
+    source_hashes: &SourceHashes,
 ) -> Result<(AssetKey, Option<acacia_asset::Sha256Digest>), AssetRegistryError> {
     require_absolute_normalized_path(path, "additional source input")?;
     match path.canonicalize() {
         Ok(canonical) => {
             require_under_asset_root(&canonical, asset_root, "additional source input")?;
             require_regular_file(&canonical, "additional source input")?;
-            Ok((
-                project_key_for_input(&canonical, asset_root)?,
-                Some(hash_file(&canonical)?),
-            ))
+            let key = project_key_for_input(&canonical, asset_root)?;
+            let content_sha256 = source_hashes.hash(&key, &canonical)?;
+            Ok((key, Some(content_sha256)))
         }
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
             let canonical = canonical_missing_input(path, asset_root, "additional source input")?;
-            Ok((project_key_for_input(&canonical, asset_root)?, None))
+            let key = project_key_for_input(&canonical, asset_root)?;
+            source_hashes.forget(&key);
+            Ok((key, None))
         }
         Err(error) => Err(error.into()),
     }

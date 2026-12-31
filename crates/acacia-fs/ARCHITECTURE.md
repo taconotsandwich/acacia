@@ -16,6 +16,8 @@ Package: none. Zone: runtime.
   non-ignored subdirectories with standard gitignore precedence.
 - Owns executable lookup (`find_executable`, `find_executable_in`) and
   directory copies (`copy_dir_recursive`, `copy_dir_if_exists`).
+- Owns the rule that tells from a file's metadata whether it changed since
+  it was read (`FileStamp`, `read_if_changed`, `is_settled`).
 - Owns the debounced watcher behind `acacia run --watch`, `acacia check
   --watch`, the asset watcher of `acacia-import` and the native-plugin
   hot reload of `acacia-dylib`.
@@ -27,6 +29,7 @@ Package: none. Zone: runtime.
 |---|---|
 | crate root (`src/lib.rs`) | `WalkOptions`, `SymlinkPolicy`, `MissingDir`, the walks over the `ignore` crate's parallel walker, the copies, the `PATH` lookups over `which` |
 | `ignore_rules` | `IgnoreRules` and `IgnoreError`: gitignore-rule matching for custom ignore files across a root and its subdirectories |
+| `file_stamp` | `FileStamp`, `read_if_changed` and `is_settled`: a file modified less than two seconds before it was read, or in the future, never vouches for what was read |
 | `watch` | `EventWatcher` and `WatchBatch`; re-exports `notify` and `DebouncedEvent` |
 | `watch::observed` | Builds the native watcher so every raw event also reaches the quiet tracker |
 | `watch::identity` | `ObservedCache`, the debouncer's file-id cache, which also reports the ids it resolves renames with |
@@ -117,7 +120,7 @@ the waker.
   writes its fixture tools through
   `acacia_process_supervisor::write_executable`, a dev-dependency), and
   `src/tests/ignore_rules/` holds the gitignore-rule and `walk_files_ignoring`
-  tests.
+  tests, `src/tests/file_stamp.rs` those of the stamp.
   `src/tests/watch/` drives `PendingEvents` through a synthetic channel
   and one native watcher, and `src/tests/watch/settle/` the settle thread
   through a synthetic channel on the real clock; these compile only with

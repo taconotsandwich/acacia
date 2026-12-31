@@ -27,7 +27,7 @@ Package: none. Zone: dev.
 | `bench_games` | Shared benchmark worlds (`2d.empty`, `2d.sprites-1000`, `3d.empty`, `3d.meshes-1000`) and release web/mobile exporters (feature `benchmarks`) |
 | `bench_project` | `BenchProjectError`; clean copies of sample projects for the benchmark examples |
 | `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages`, `web-frame`, `mobile-frame` (feature `benchmarks`) |
-| `benches/` | `import_unchanged`: instruction counts of the import and the stale search over an unchanged project of 200 sources (feature `benchmarks`) |
+| `benches/` | `import_unchanged`: instruction counts of the import and the stale search over an unchanged project of 200 sources, and of the stale search over a few large ones (feature `benchmarks`) |
 
 ## Key types
 
