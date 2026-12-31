@@ -41,6 +41,15 @@ impl<T> Revised<T> {
     pub(crate) fn revision(&self) -> u64 {
         self.revision
     }
+
+    /// The same shared value under a fresh revision, for a holder that
+    /// derives its value anew and so says it may have changed.
+    pub(crate) fn reissued(&self) -> Self {
+        Self {
+            value: Arc::clone(&self.value),
+            revision: fresh_revision(),
+        }
+    }
 }
 
 impl<T> Clone for Revised<T> {

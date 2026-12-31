@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use acacia_node::validate_dimension_edge_kinds;
 
 use super::node_instances::{build_expansion, resolve_node_asset};
@@ -8,8 +10,9 @@ use super::{EditorState, EditorStateError, MAX_NODE_NAME_LEN, Node, NodeDimensio
 
 impl EditorState {
     /// Rebuild [`Self::expanded_nodes`] and [`Self::expansion`] from the authored
-    /// [`Self::nodes`], materializing any node instances. Cheap identity
-    /// rebuild when no instances are present.
+    /// [`Self::nodes`], materializing any node instances. A world with no
+    /// instance shows its authored list itself, shared, under a revision of
+    /// its own.
     pub(super) fn rebuild_expanded(&mut self) {
         let authored = self.nodes.clone();
         let project_path = self.project_path.clone();
@@ -24,7 +27,11 @@ impl EditorState {
         );
         self.node_asset_sources = sources;
         match expansion_result {
-            Ok(expansion) => {
+            Ok(None) => {
+                self.expanded_nodes = authored.reissued();
+                self.expansion = Revised::new(HashMap::new());
+            }
+            Ok(Some(expansion)) => {
                 self.expanded_nodes = expansion.nodes.into();
                 self.expansion = expansion.meta.into();
                 for failure in expansion.failures {

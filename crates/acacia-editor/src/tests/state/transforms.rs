@@ -53,6 +53,86 @@ fn transform_preview_commits_as_single_undo_step() {
     assert_eq!(state.snapshot().undo_label, pre_drag_undo_label);
 }
 
+const NO_ROTATION: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+const NO_SCALE: [f32; 3] = [1.0, 1.0, 1.0];
+
+/// A world of three plain nodes, with their ids.
+fn plain_world() -> (EditorState, Vec<String>) {
+    let ids: Vec<String> = (0..3).map(|_| Uuid::new_v4().to_string()).collect();
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_nodes(
+        ids.iter()
+            .enumerate()
+            .map(|(index, id)| Node::new(id.clone(), format!("Node {index}")))
+            .collect(),
+    );
+    (state, ids)
+}
+
+#[test]
+fn a_world_with_no_instance_shows_its_authored_nodes_without_a_copy() {
+    let (mut state, ids) = plain_world();
+    assert!(std::ptr::eq(&*state.nodes, &*state.expanded_nodes));
+    let loaded = state.expanded_nodes.revision();
+
+    state
+        .set_node_transform_preview(&ids[1], [1.0, 2.0, 3.0], NO_ROTATION, NO_SCALE)
+        .unwrap();
+
+    assert!(std::ptr::eq(&*state.nodes, &*state.expanded_nodes));
+    assert_ne!(state.expanded_nodes.revision(), loaded);
+    assert_ne!(state.expanded_nodes.revision(), state.nodes.revision());
+}
+
+#[test]
+fn a_preview_of_one_node_shows_every_node_as_a_rebuild_from_the_authored_ones_does() {
+    let (mut state, ids) = plain_world();
+    let before = state.expanded_nodes().to_vec();
+
+    state
+        .set_node_transform_preview(&ids[1], [1.0, 2.0, 3.0], NO_ROTATION, NO_SCALE)
+        .unwrap();
+
+    let mut rebuilt = EditorState::default();
+    attach_world_document(&mut rebuilt);
+    rebuilt.set_nodes(state.nodes.to_vec());
+    assert_eq!(state.expanded_nodes(), rebuilt.expanded_nodes());
+    assert_eq!(state.expanded_nodes()[1].position, [1.0, 2.0, 3.0]);
+    assert_eq!(state.expanded_nodes()[0], before[0]);
+    assert_eq!(state.expanded_nodes()[2], before[2]);
+}
+
+/// The snapshot without its console, which every undo and redo adds a line to.
+fn without_console(mut snapshot: EditorPanelSnapshot) -> EditorPanelSnapshot {
+    snapshot.console_entries = Default::default();
+    snapshot.console_first_sequence = 0;
+    snapshot
+}
+
+#[test]
+fn undo_and_redo_after_a_preview_show_what_they_showed_before_it() {
+    let (mut state, ids) = plain_world();
+    state.select_node(&ids[0]);
+    state
+        .set_node_transform(&ids[0], [1.0, 0.0, 0.0], NO_ROTATION, NO_SCALE)
+        .unwrap();
+    state.undo();
+    let undone = without_console(state.snapshot());
+    state.redo();
+    let redone = without_console(state.snapshot());
+    assert_ne!(undone.nodes, redone.nodes);
+
+    state
+        .set_node_transform_preview(&ids[2], [5.0, 5.0, 5.0], NO_ROTATION, NO_SCALE)
+        .unwrap();
+    assert_ne!(state.snapshot().nodes, redone.nodes);
+    state.undo();
+    assert_eq!(without_console(state.snapshot()), undone);
+    state.redo();
+    assert_eq!(without_console(state.snapshot()), redone);
+}
+
 #[test]
 fn transform_preview_commits_2d_node_as_transform2d() {
     let mut state = EditorState::default();
