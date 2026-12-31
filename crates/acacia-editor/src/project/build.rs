@@ -28,8 +28,9 @@ pub(super) use managed::{
 };
 pub(super) use managed::{
     managed_packages_for_manifest, prepare_editor_dotnet_tools, resolve_existing_package_script_projects,
+    run_script_metadata_extraction,
 };
-use managed::{prepare_sdk_dotnet, reset_metadata_assembly_list, run_script_metadata_extraction};
+use managed::{prepare_sdk_dotnet, reset_metadata_assembly_list};
 pub use process::BuildCancelHandle;
 pub(in crate::project) use process::run_cancellable_command;
 pub use worker::{RouteWorker, RouteWorkerError, prepare_route_worker, resolve_acacia_binary};
@@ -256,8 +257,9 @@ fn build_scripts(
     // lacks fails here first. An install builds it from its snapshot into the
     // user cache and builds none of the managed tools it ships.
     let engine_source_root = acacia_paths::engine_source_root();
+    let tool_source = acacia_paths::ManagedToolSource::current();
     let tools = prepare_editor_dotnet_tools(
-        &acacia_paths::ManagedToolSource::current(),
+        &tool_source,
         &engine_source_root,
         || Ok(acacia_paths::engine_output_root(&engine_source_root)?),
         &package_defines,
@@ -321,8 +323,20 @@ fn build_scripts(
         .write_hostfxr_marker(&runtime_config)
         .map_err(|error| EditorProjectError::DotnetUnavailable(error.to_string()))?;
 
-    let script_assembly_path =
-        run_script_metadata_extraction(&csproj, &output_dir, &metadata_assembly_list, &tools, cancel)?;
+    let weaver_output_root = if tool_source == acacia_paths::ManagedToolSource::Checkout {
+        let engine_output_root = acacia_paths::engine_output_root(&engine_source_root)?;
+        Some(acacia_scripting_build::WHOLE_ENGINE.output_root(&engine_output_root))
+    } else {
+        None
+    };
+    let script_assembly_path = run_script_metadata_extraction(
+        &csproj,
+        &output_dir,
+        &metadata_assembly_list,
+        &tools,
+        weaver_output_root.as_deref(),
+        cancel,
+    )?;
 
     match role {
         RuntimeRole::Client => script_build_outcome(project_dir, output_dir, Some(script_assembly_path), "C# scripts"),

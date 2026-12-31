@@ -1,6 +1,10 @@
 use std::path::{Path, PathBuf};
 
+use acacia_paths::ManagedToolSource;
+use acacia_scripting_build::WHOLE_ENGINE;
+
 use super::BuildError;
+use super::dotnet_output::DotnetOutput;
 
 pub(super) const RUNTIME_METADATA_ARTIFACTS: [&str; 2] = ["field_map.bin", "behavior_manifest.json"];
 pub(super) const BUILD_METADATA_ARTIFACTS: [&str; 5] = [
@@ -21,6 +25,11 @@ pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), BuildError
     Ok(())
 }
 
+/// Extract the shipped metadata of the assemblies in `assembly_list` with `weaver_dll`.
+///
+/// A checkout's weaver lies in the whole engine's output root, which any build
+/// of the checkout may write, so its run holds that root's lock as a build
+/// does. A prebuilt weaver is never written.
 pub(super) fn emit_script_metadata(
     ctx: &super::BuildContext,
     weaver_dll: &Path,
@@ -40,6 +49,9 @@ pub(super) fn emit_script_metadata(
     std::fs::create_dir_all(rust_output_dir)?;
     std::fs::create_dir_all(binary_output_dir)?;
 
+    let _weaver_output = (ctx.managed_tool_source == ManagedToolSource::Checkout)
+        .then(|| DotnetOutput::acquire(ctx, &WHOLE_ENGINE))
+        .transpose()?;
     let dotnet = super::dotnet_sdk(ctx)?;
     let mut command = dotnet.command_in(binary_output_dir);
     command.arg(weaver_dll).arg("--metadata");

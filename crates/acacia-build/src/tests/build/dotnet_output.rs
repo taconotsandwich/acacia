@@ -85,3 +85,44 @@ fn a_managed_build_holds_its_settings_root_until_it_drops() {
     ctx.process_deadline = soon();
     DotnetOutput::acquire(&ctx, &settings).unwrap();
 }
+
+#[test]
+fn a_checkouts_weaver_runs_under_the_lock_of_the_root_it_lies_in() {
+    let (directory, mut ctx) = context();
+    ctx.engine_output_root = directory.path().join("target");
+    let weaver = directory.path().join("Acacia.Weaver.dll");
+    let assembly_list = directory.path().join("assemblies.txt");
+    std::fs::write(&weaver, b"not an assembly").unwrap();
+    let game = directory.path().join("game.dll");
+    std::fs::write(&game, b"not an assembly").unwrap();
+    std::fs::write(&assembly_list, game.display().to_string()).unwrap();
+    let extract = |ctx: &BuildContext| {
+        crate::build::managed_metadata::emit_script_metadata(
+            ctx,
+            &weaver,
+            &assembly_list,
+            &directory.path().join("rust"),
+            &directory.path().join("binary"),
+        )
+        .unwrap_err()
+    };
+    let _held = DotnetOutput::acquire(&ctx, &WHOLE_ENGINE).unwrap();
+
+    ctx.managed_tool_source = acacia_paths::ManagedToolSource::Checkout;
+    ctx.process_deadline = soon();
+    let waiting = match extract(&ctx) {
+        BuildError::Process(waiting) => waiting,
+        error => panic!("a checkout's weaver did not wait for a held root: {error}"),
+    };
+    let root = WHOLE_ENGINE.output_root(&ctx.engine_output_root);
+    assert_eq!(waiting.kind, ProcessRunErrorKind::Deadline);
+    assert!(waiting.to_string().contains(&root.display().to_string()), "{waiting}");
+
+    ctx.managed_tool_source = acacia_paths::ManagedToolSource::EngineDir(directory.path().to_path_buf());
+    ctx.process_deadline = None;
+    assert!(matches!(
+        extract(&ctx),
+        BuildError::ManagedBuild(error)
+            if matches!(*error, crate::error::ManagedBuildError::WeaverNonZeroExit { .. })
+    ));
+}
