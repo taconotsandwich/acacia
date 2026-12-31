@@ -381,7 +381,7 @@ pub use test_fixtures::acacia_test_blend_shapes_attach;
 pub use test_fixtures::{
     acacia_test_animation_load_graph, acacia_test_animation_load_pose_clip, acacia_test_animation_load_sprite_clip,
     acacia_test_animation_step, acacia_test_animation_world_install, acacia_test_animation_world_uninstall,
-    acacia_test_animator3d_attach,
+    acacia_test_animator2d_attach, acacia_test_animator3d_attach,
 };
 #[cfg(feature = "rendering3d")]
 pub mod blend_shapes;
@@ -488,6 +488,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_test_animation_load_pose_clip,
         #[cfg(feature = "test-fixtures")]
         acacia_test_animation_load_graph,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_animator2d_attach,
         #[cfg(feature = "test-fixtures")]
         acacia_test_animator3d_attach,
         #[cfg(all(feature = "test-fixtures", feature = "rendering3d"))]
