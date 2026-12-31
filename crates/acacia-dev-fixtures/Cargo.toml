@@ -26,6 +26,11 @@ benchmarks = [
     "acacia-shader/authoring",
 ]
 
+[[bench]]
+name = "import_unchanged"
+harness = false
+required-features = ["benchmarks"]
+
 [[example]]
 name = "bundle-size"
 path = "examples/bundle_size/main.rs"
@@ -93,6 +98,7 @@ thiserror.workspace = true
 toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]
+criterion.workspace = true
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-web-bundle-server = { path = "../acacia-web-bundle-server" }

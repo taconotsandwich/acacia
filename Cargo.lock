@@ -1953,6 +1953,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-shader",
  "acacia-web-bundle-server",
+ "criterion",
  "serde",
  "serde_json",
  "sha2",
