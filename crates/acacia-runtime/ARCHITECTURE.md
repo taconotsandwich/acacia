@@ -75,7 +75,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
    bakes them first, as the editor does, compiles against `render_feature_registry`, what the plugins register.
 10. `build.rs` (shader library path) exports
     `acacia_*` on Linux so managed `DllImport` finds it in the program, and
-    keeps all sections on Windows GNU for `linkme`.
+    on Windows GNU exports every unmangled name and keeps all sections for `linkme`.
 11. Persistence installs before scripts; hooks run in reverse, so the shutdown
     flush waits up to 10 s for every save. Losing focus runs it bounded to 2 s;
     the web drains queued writes each frame (4 ms) and on `pagehide`.

@@ -6,8 +6,8 @@
 // `EntryPointNotFoundException: Unable to find an entry point named
 // 'acacia_*' in shared library 'acacia_ffi'`.
 //
-// Windows GNU uses automatic exports; MSVC entry points carry COFF export
-// directives from the shared native_export attribute.
+// Windows GNU uses automatic exports of the unmangled names; MSVC entry points
+// carry COFF export directives from the shared native_export attribute.
 //
 // Keyed on `CARGO_CFG_TARGET_OS` (the build *target*), not `cfg!(target_os)`:
 // build scripts are compiled for the host, so a `cfg!` check would emit this
@@ -25,11 +25,27 @@ fn main() {
             // GNU ld for PE has no root for a `linkme` element's section, so
             // `--gc-sections` empties every registration slice: linked plugins and
             // `#[script]` and `#[data]` records. Tests collect them too.
+            // The version script leaves Rust's and C++'s mangled names out, which
+            // no import names: they are several times the 65,535 exports a PE
+            // image can hold.
+            let exports = out_dir().join("exports.ver");
+            std::fs::write(&exports, "{ local: _R*; _Z*; };\n").expect("write the export filter");
             println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Xlinker");
+            println!(
+                "cargo:rustc-link-arg-bin=acacia-runtime=--version-script={}",
+                exports.display()
+            );
             println!("cargo:rustc-link-arg=-Wl,--no-gc-sections");
         }
         _ => {}
     }
+}
+
+fn out_dir() -> std::path::PathBuf {
+    std::env::var_os("OUT_DIR")
+        .expect("Cargo always provides OUT_DIR")
+        .into()
 }
 
 fn configure_shader_library() {
@@ -54,8 +70,7 @@ fn configure_shader_library() {
         // writes looks changed to the next build, which would rerun the
         // script and rebuild every crate above this one.
         None => {
-            let path = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo always provides OUT_DIR"))
-                .join("empty-shaders.acsl");
+            let path = out_dir().join("empty-shaders.acsl");
             if std::fs::read(&path).ok().as_deref() != Some(EMPTY_LIBRARY) {
                 std::fs::write(&path, EMPTY_LIBRARY).expect("write empty baked shader library");
             }
