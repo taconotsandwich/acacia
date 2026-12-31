@@ -4,7 +4,8 @@
 //! [`TextureRef::nil()`] to restore the platform default icon. A host with
 //! `acacia-rendering` installs a resolver that turns pending texture references
 //! into RGBA8 [`WindowIconImage`]s and queues [`WindowCommand::SetIcon`] for
-//! the window backend.
+//! the window backend. Runtime window icons apply on Windows and Linux X11;
+//! macOS, Wayland, web, and mobile backends ignore them and log a warning once.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -164,22 +165,31 @@ pub fn check_set_window_icon(
     Ok(CheckedWindowIcon { window: id, texture })
 }
 
-/// Apply `checked` to `icons` (when present) and queue an immediate default
-/// icon reset on `commands` when `checked` is nil.
-pub fn apply_set_window_icon(
-    icons: Option<&mut WindowIcons>,
-    commands: &mut WindowCommands,
+/// Apply `checked` through `with_commands` and `with_icons`, calling
+/// `with_commands` first so a missing `WindowCommands` resource fails before
+/// `WindowIcons` is mutated.
+///
+/// Both [`set_window_icon`] and `acacia-window-script`'s `Window::set_icon`
+/// route through this single apply helper.
+pub fn apply_set_window_icon<C>(
+    ctx: &mut C,
     checked: CheckedWindowIcon,
-) {
-    if let Some(icons) = icons {
-        icons.set_texture(checked.window, checked.texture);
-    }
-    if checked.is_clear() {
-        commands.set_icon_for(checked.window, None);
-    }
+    with_commands: impl FnOnce(&mut C, &mut dyn FnMut(&mut WindowCommands)) -> Result<(), WindowError>,
+    with_icons: impl FnOnce(&mut C, &mut dyn FnMut(&mut WindowIcons)),
+) -> Result<(), WindowError> {
+    with_commands(ctx, &mut |commands| {
+        if checked.is_clear() {
+            commands.set_icon_for(checked.window, None);
+        }
+    })?;
+    with_icons(ctx, &mut |icons| icons.set_texture(checked.window, checked.texture));
+    Ok(())
 }
 
 /// Check and apply a script window icon request on `world`.
+///
+/// Runtime window icons apply on Windows and Linux X11; macOS, Wayland, web,
+/// and mobile backends ignore the request and log a warning once.
 pub fn set_window_icon(world: &mut World, id: WindowId, texture: TextureRef) -> Result<(), WindowError> {
     check_set_window_icon_values(texture)?;
     let resolver_installed = world
@@ -192,18 +202,22 @@ pub fn set_window_icon(world: &mut World, id: WindowId, texture: TextureRef) -> 
             .ok_or(WindowError::MissingResource("Windows"))?;
         check_set_window_icon(&windows, resolver_installed, id, texture)?
     };
-    if world.get_resource::<WindowCommands>().is_none() {
-        return Err(WindowError::MissingResource("WindowCommands"));
-    }
-    if let Some(mut icons) = world.get_resource_mut::<WindowIcons>() {
-        icons.set_texture(checked.window, checked.texture);
-    }
-    if checked.is_clear() {
-        world
-            .resource_mut::<WindowCommands>()
-            .set_icon_for(checked.window, None);
-    }
-    Ok(())
+    apply_set_window_icon(
+        world,
+        checked,
+        |world, apply| {
+            let mut commands = world
+                .get_resource_mut::<WindowCommands>()
+                .ok_or(WindowError::MissingResource("WindowCommands"))?;
+            apply(&mut commands);
+            Ok(())
+        },
+        |world, apply| {
+            if let Some(mut icons) = world.get_resource_mut::<WindowIcons>() {
+                apply(&mut icons);
+            }
+        },
+    )
 }
 
 #[cfg(test)]

@@ -424,7 +424,8 @@ public sealed partial class Window
     /// </summary>
     /// <remarks>
     /// The host resolves a runtime texture's pixels when the next frame starts. Keep a runtime texture alive until
-    /// the next frame starts. Render textures hold no CPU pixels and are refused.
+    /// the next frame starts. Render textures hold no CPU pixels and are refused. Runtime window icons apply on
+    /// Windows and Linux X11; macOS, Wayland, web, and mobile platforms ignore the request and log a warning once.
     /// </remarks>
     /// <exception cref="PlatformNotSupportedException">
     /// The game does not include the <c>acacia-rendering</c> package.

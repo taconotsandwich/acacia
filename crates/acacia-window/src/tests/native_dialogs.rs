@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn macos_omits_filters_when_any_filter_contains_star_wildcard() {
+fn macos_and_windows_omit_filters_when_any_filter_contains_star_wildcard() {
     let specific = vec![FileDialogFilter {
         name: "Images".to_owned(),
         extensions: vec!["png".to_owned(), "jpg".to_owned()],

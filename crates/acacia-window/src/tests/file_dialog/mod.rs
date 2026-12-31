@@ -306,3 +306,66 @@ fn non_utf8_path_is_reported_as_dialog_error_not_dropped() {
     ));
     assert_eq!(task.try_take().ok(), Some(Err(WindowError::InvalidFileDialogPath)));
 }
+
+#[test]
+fn unavailable_dialog_logs_reason_when_mapping_to_window_error() {
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct WarnCollector(Arc<Mutex<Vec<String>>>);
+
+    impl tracing::Subscriber for WarnCollector {
+        fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+            *metadata.level() == tracing::Level::WARN
+        }
+        fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+        fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+        fn event(&self, event: &tracing::Event<'_>) {
+            if *event.metadata().level() != tracing::Level::WARN {
+                return;
+            }
+            struct Visitor(String);
+            impl tracing::field::Visit for Visitor {
+                fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                    if !self.0.is_empty() {
+                        self.0.push(' ');
+                    }
+                    self.0.push_str(&format!("{}={value:?}", field.name()));
+                }
+            }
+            let mut visitor = Visitor(String::new());
+            event.record(&mut visitor);
+            self.0.lock().unwrap().push(visitor.0);
+        }
+        fn enter(&self, _span: &tracing::span::Id) {}
+        fn exit(&self, _span: &tracing::span::Id) {}
+    }
+
+    let mut world = world_with_native_dialogs(true);
+    let task = open_window_file_dialog(&mut world, PRIMARY_WINDOW_ID, FileDialogOptions::default()).expect("open");
+    let asked = world.resource_mut::<WindowFileDialogs>().take_requests();
+
+    let collector = WarnCollector::default();
+    let settled = acacia_tracing_test_support::with_subscriber(collector.clone(), || {
+        world.resource_mut::<WindowFileDialogs>().finish(
+            PRIMARY_WINDOW_ID,
+            asked[0].id,
+            Err(WindowFileDialogError::Unavailable(
+                "xdg-desktop-portal unreachable".to_owned(),
+            )),
+        )
+    });
+    assert!(settled);
+    assert_eq!(task.try_take().ok(), Some(Err(WindowError::FileDialogUnavailable)));
+
+    let warnings = collector.0.lock().unwrap().clone();
+    assert!(
+        warnings
+            .iter()
+            .any(|line| line.contains("xdg-desktop-portal unreachable")),
+        "expected unavailable reason in WARN logs, got: {warnings:?}"
+    );
+}

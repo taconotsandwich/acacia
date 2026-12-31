@@ -2,9 +2,9 @@ use acacia_app::{PresentMode, WindowMode};
 use acacia_core::{CursorLockMode, TextureRef};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
-    CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_window_command_queue,
-    apply_window_command_state, check_create_window, check_set_window_icon, check_set_window_icon_values,
-    check_window_command, read_dropped_files, read_window_state, window_ids,
+    CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_set_window_icon,
+    apply_window_command_queue, apply_window_command_state, check_create_window, check_set_window_icon,
+    check_set_window_icon_values, check_window_command, read_dropped_files, read_window_state, window_ids,
 };
 use acacia_window::{
     Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowIcons, WindowId,
@@ -369,7 +369,9 @@ impl Window {
     /// Render textures hold no CPU pixels and are refused with
     /// [`WindowError::UnsupportedWindowIcon`]; a game without
     /// `acacia-rendering` is refused with
-    /// [`WindowError::RenderingUnavailable`].
+    /// [`WindowError::RenderingUnavailable`]. Runtime window icons apply on
+    /// Windows and Linux X11; macOS, Wayland, web, and mobile platforms ignore
+    /// the request and log a warning once.
     pub fn set_icon(&self, ctx: &mut ScriptCtx<'_>, icon: TextureRef) -> Result<(), WindowError> {
         check_set_window_icon_values(icon)?;
         let resolver_installed = ctx
@@ -382,19 +384,22 @@ impl Window {
                 .ok_or(WindowError::MissingResource("Windows"))?;
             check_set_window_icon(&windows, resolver_installed, self.id, icon)?
         };
-        if ctx.resource::<WindowCommands>().is_none() {
-            return Err(WindowError::MissingResource("WindowCommands"));
-        }
-        if let Some(mut icons) = ctx.resource_mut::<WindowIcons>() {
-            icons.set_texture(checked.window(), checked.texture());
-        }
-        if checked.is_clear() {
-            let mut commands = ctx
-                .resource_mut::<WindowCommands>()
-                .ok_or(WindowError::MissingResource("WindowCommands"))?;
-            commands.set_icon_for(checked.window(), None);
-        }
-        Ok(())
+        apply_set_window_icon(
+            ctx,
+            checked,
+            |ctx, apply| {
+                let mut commands = ctx
+                    .resource_mut::<WindowCommands>()
+                    .ok_or(WindowError::MissingResource("WindowCommands"))?;
+                apply(&mut commands);
+                Ok(())
+            },
+            |ctx, apply| {
+                if let Some(mut icons) = ctx.resource_mut::<WindowIcons>() {
+                    apply(&mut icons);
+                }
+            },
+        )
     }
 
     fn read<T>(&self, ctx: &ScriptCtx<'_>, read: impl FnOnce(&WindowState) -> T) -> Option<T> {

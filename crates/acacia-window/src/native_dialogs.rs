@@ -182,7 +182,7 @@ fn show_file_dialogs(world: &mut World) {
             if let Some(default_name) = &request.default_name {
                 dialog = dialog.set_file_name(default_name);
             }
-            for filter in rfd_filters(&request.filters, cfg!(target_os = "macos")) {
+            for filter in rfd_filters(&request.filters, cfg!(any(target_os = "macos", target_os = "windows"))) {
                 dialog = dialog.add_filter(&filter.name, &filter.extensions);
             }
             let parent = world
@@ -242,8 +242,11 @@ fn show_file_dialogs(world: &mut World) {
 /// On macOS, `rfd` flattens every filter's extensions into a single
 /// `setAllowedFileTypes` array without wildcard expansion, so any `"*"`
 /// wildcard omits filters altogether so the panel accepts every file.
-fn rfd_filters(filters: &[FileDialogFilter], macos: bool) -> &[FileDialogFilter] {
-    if macos
+/// On Windows, a leading `"*"` filter becomes the save dialog's default
+/// extension (`SetDefaultExtension`), so any `"*"` wildcard omits filters
+/// there as well.
+fn rfd_filters(filters: &[FileDialogFilter], strip_wildcard: bool) -> &[FileDialogFilter] {
+    if strip_wildcard
         && filters
             .iter()
             .any(|filter| filter.extensions.iter().any(|ext| ext == "*"))

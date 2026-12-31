@@ -293,7 +293,10 @@ impl WindowFileDialogs {
             let answer = match result {
                 Ok(None) => Ok(None),
                 Ok(Some(paths)) => paths_to_utf8(paths).map(Some),
-                Err(WindowFileDialogError::Unavailable(_)) => Err(WindowError::FileDialogUnavailable),
+                Err(WindowFileDialogError::Unavailable(reason)) => {
+                    tracing::warn!(window = window.0, dialog = id.0, %reason, "file dialog unavailable");
+                    Err(WindowError::FileDialogUnavailable)
+                }
             };
             promise.settle(answer);
         } else {
@@ -303,6 +306,12 @@ impl WindowFileDialogs {
                 .push(WindowFileDialogResult { id, result });
         }
         true
+    }
+
+    /// Cancel any active dialog request on `window` without disturbing prior
+    /// completed UI dialog results on that window.
+    pub fn cancel_active(&mut self, window: WindowId) -> bool {
+        self.current.remove(&window).is_some()
     }
 
     /// Forget `window`, settling any pending script dialog on it with
