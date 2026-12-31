@@ -1,5 +1,6 @@
 pub mod inline;
 mod leaf;
+mod nodes;
 mod table;
 mod taffy_view;
 
@@ -9,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use crate::calc_style::{LayoutStyle, NodeCalc};
 use crate::table::{TableBox, TableGeometry};
 use inline::{InlineLayoutDelegate, InlineOutput};
+use nodes::NodeStore;
 use table::TableSlot;
 use taffy_view::LayoutTreeView;
 
@@ -59,7 +61,7 @@ struct LayoutNode {
 }
 
 pub struct LayoutTree {
-    nodes: HashMap<Entity, LayoutNode>,
+    nodes: NodeStore,
     next_anonymous: u32,
     root: Option<taffy::NodeId>,
     viewport_size: Option<[f32; 2]>,
@@ -98,7 +100,7 @@ pub fn node_id_to_entity(id: taffy::NodeId) -> Entity {
 impl LayoutTree {
     pub fn new() -> Self {
         Self {
-            nodes: HashMap::new(),
+            nodes: NodeStore::default(),
             next_anonymous: 1,
             root: None,
             viewport_size: None,
@@ -108,14 +110,14 @@ impl LayoutTree {
         }
     }
 
+    #[inline]
     fn node(&self, id: taffy::NodeId) -> &LayoutNode {
-        self.nodes.get(&node_id_to_entity(id)).expect("stale layout node id")
+        self.nodes.get(node_id_to_entity(id)).expect("stale layout node id")
     }
 
+    #[inline]
     fn node_mut(&mut self, id: taffy::NodeId) -> &mut LayoutNode {
-        self.nodes
-            .get_mut(&node_id_to_entity(id))
-            .expect("stale layout node id")
+        self.nodes.get_mut(node_id_to_entity(id)).expect("stale layout node id")
     }
 
     fn new_layout_node(style: impl Into<LayoutStyle>, entity: Entity) -> LayoutNode {
@@ -150,7 +152,7 @@ impl LayoutTree {
     /// Insert a layout node keyed directly by `entity`.
     pub fn add_node(&mut self, style: impl Into<LayoutStyle>, entity: Entity) -> taffy::NodeId {
         assert!(
-            !self.nodes.contains_key(&entity),
+            !self.nodes.contains(entity),
             "duplicate layout node for entity {entity:?}"
         );
         self.nodes.insert(entity, Self::new_layout_node(style, entity));
@@ -242,7 +244,7 @@ impl LayoutTree {
     }
 
     fn is_live(&self, id: taffy::NodeId) -> bool {
-        self.nodes.contains_key(&node_id_to_entity(id))
+        self.nodes.contains(node_id_to_entity(id))
     }
 
     pub fn remove_node(&mut self, node: taffy::NodeId) {
@@ -271,7 +273,7 @@ impl LayoutTree {
             self.node_mut(child).parent = None;
         }
         self.nodes
-            .remove(&node_id_to_entity(node))
+            .remove(node_id_to_entity(node))
             .expect("stale layout node id");
     }
 

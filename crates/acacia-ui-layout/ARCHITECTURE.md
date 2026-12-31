@@ -29,7 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tree` | `LayoutTree`, `UINodeData`, `LayoutError`; `compute_with_measure`, placing boxes from the root, containing blocks and hoisted out-of-flow children |
+| `tree`, `src/tree/nodes.rs` | `LayoutTree`, `UINodeData`, `LayoutError`; `compute_with_measure`, placing boxes from the root, containing blocks and hoisted out-of-flow children; `NodeStore`, the nodes by the index of their key |
 | `src/tree/inline.rs` | `InlineLayoutDelegate`, `InlineContext`, `InlineWidth`, `InlineOutput`, `AtomicLayout`; `compute_with_inline` and inline context layout |
 | `src/tree/taffy_view.rs`, `leaf.rs` | `LayoutTreeView`, `taffy` trait impls (dispatch, caching, `calc()`, top-layer deferral) and leaf/replaced sizing |
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
@@ -44,6 +44,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `LayoutTree`: `Entity`-keyed nodes addressed by `taffy::NodeId` (encoding
   `Entity` bits, generation 0 reserved for anonymous boxes), each with its
   parent, children, `taffy` cache, layout, and hoisted out-of-flow boxes.
+  `NodeStore` holds them in pages by key index, one table for entities and one for anonymous ids.
 - `LayoutStyle`: what `computed_to_taffy` returns. It derefs to
   `taffy::Style` and carries `CalcId` handles for `calc()` lengths that
   mix lengths and percentages, plus the style they were built against.
@@ -64,12 +65,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Flow
 
-1. The caller builds nodes with `add_node`, `add_child` or `set_children` and restyles
-   them with `set_style`; a structural or style change clears the `taffy` cache of the
-   node and its ancestors, as `mark_dirty` does for a node whose content changed.
-2. `compute_with_inline` (or `compute_with_measure`, a delegate with no
-   lines) resolves the root's deferred `calc()` against the viewport and
-   runs `taffy::compute_root_layout` through `LayoutTreeView`. Each node
+1. The caller builds nodes with `add_node`, `add_child` or `set_children` and restyles them with `set_style`;
+   a structural or style change clears the `taffy` cache of the node and its ancestors, as `mark_dirty` does.
+2. `compute_with_inline` (or `compute_with_measure`, a delegate with no lines) resolves the root's deferred
+   `calc()` against the viewport and runs `taffy::compute_root_layout` through `LayoutTreeView`. Each node
    resolves its `calc()` against its containing block and intrinsic `min`/`max`
    limits by an uncached content-size probe before layout (root-level and
    top-layer out-of-flow boxes against the viewport) and its container lengths against its inner size; leaves call `measure`,
@@ -77,9 +76,8 @@ Package: `acacia-ui`. Zone: runtime.
    `layout_inline` at a definite, fit-content, min- or max-content width.
 3. A walk from the root places every box it reaches where layout put it;
    hoisted children are placed against their containing block, not their static parent.
-4. Boxes whose geometry changed accumulate until
-   `take_layout_changes`; a box that resized bumps its `size_revision`,
-   a box whose first baseline changed bumps its `baseline_revision`.
+4. Boxes whose geometry changed accumulate until `take_layout_changes`; a box that resized bumps
+   its `size_revision`, a box whose first baseline changed bumps its `baseline_revision`.
 
 ## Invariants and decisions
 
@@ -90,7 +88,9 @@ Package: `acacia-ui`. Zone: runtime.
 2. When a caller edits a field of a `LayoutStyle` through `DerefMut`,
    `into_parts` drops the deferred `calc()` for that field only, so an
    explicit override always wins.
-3. Using a removed node's id panics; anonymous ids use generation 0.
+3. Using a removed node's id panics; anonymous ids use generation 0. A layout pass reads each node many
+   times, so a read indexes a page and hashes nothing; a page lives while it holds a node. Only a node
+   whose index a later generation of the entity took while it was live is kept in a map.
 4. Layout never rounds: every position, size, border and padding keeps
    its fractions; paint alone snaps box edges onto device pixels.
 5. `VisualOrder` sorts by `(order, source index)` on flex and grid boxes
