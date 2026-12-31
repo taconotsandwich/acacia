@@ -1,18 +1,22 @@
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     path::{Path, PathBuf},
 };
 
 use acacia_asset::RuntimeRole;
 use acacia_core::ShaderBackend;
 use acacia_engine_packages::{
-    ResolvedEnginePackages, runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
+    CargoFeatureContext, ResolvedEnginePackages, cargo_feature_entries_for_package, runtime_cargo_features_for_package,
+    server_runtime_cargo_features_for_package,
 };
 use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{BuildContext, BuildError, node_capabilities::PackedNodeCapabilities};
+use super::{
+    BuildContext, BuildError,
+    node_capabilities::{NodeDimensions, PackedNodeCapabilities},
+};
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
 pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 0;
@@ -152,6 +156,30 @@ pub(super) fn runtime_cargo_features_for_build(packages: &ResolvedEnginePackages
         features.push("server".to_string());
     }
     features
+}
+
+/// The dimension features `package` turns on in a player.
+pub(super) fn package_dimension_features(package: &str) -> impl Iterator<Item = &'static str> {
+    cargo_feature_entries_for_package(CargoFeatureContext::Runtime, package)
+        .iter()
+        .copied()
+        .filter(|entry| matches!(*entry, "dimension-2d" | "dimension-3d"))
+}
+
+/// The dimension features a runtime needs in either role: those of the nodes it
+/// packs, and those of the enabled packages. A renderer has no server features
+/// of its own, but the server of a 2D game still simulates 2D nodes, which its
+/// scripts can also create when no packed node is 2D.
+pub(super) fn dimension_cargo_features(packages: &ResolvedEnginePackages, nodes: NodeDimensions) -> Vec<String> {
+    packages
+        .enabled()
+        .iter()
+        .flat_map(|package| package_dimension_features(package))
+        .chain(nodes.cargo_features())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The `acacia-runtime` feature that links wgpu next to the target's native

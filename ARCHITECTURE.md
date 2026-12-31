@@ -250,7 +250,9 @@ dev builds.
 dedicated server: `acacia-runtime` with the `server` feature and each enabled
 package's `server_runtime_features` in place of its `runtime_features`.
 That list is opt-in, so a package that leaves it empty (rendering, window,
-input, UI, audio, video, post, particles, ...) adds nothing to a server.
+input, UI, audio, video, post, particles, ...) adds none of its code to a
+server. `dimension-2d` and `dimension-3d` are the exception: a server gets
+those its packed nodes or enabled packages need, renderers among them.
 Physics, navigation, networking, 3D animation, tweening, behavior,
 persistence and both scripting hosts carry server features.
 

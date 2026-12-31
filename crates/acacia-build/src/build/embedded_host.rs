@@ -24,9 +24,9 @@ use super::{
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
-        DylibPluginMode, build_features_cargo_features, graphics_backend_cargo_feature, native_dialogs_cargo_feature,
-        remove_runtime_build_receipt, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-        runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+        DylibPluginMode, build_features_cargo_features, dimension_cargo_features, graphics_backend_cargo_feature,
+        native_dialogs_cargo_feature, remove_runtime_build_receipt, runtime_cargo_features_for_build,
+        runtime_cargo_subcommand, runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
         write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
@@ -150,6 +150,10 @@ fn write_host_crate(
     node_capabilities: &PackedNodeCapabilities,
 ) -> Result<Vec<String>, BuildError> {
     let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.role);
+    features.extend(dimension_cargo_features(
+        &ctx.engine_packages,
+        node_capabilities.dimensions(),
+    ));
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }

@@ -574,10 +574,11 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             })?;
             Ok((managed, shaders, node_capabilities))
         })();
-        let (managed, shaders, node_capabilities) = finish_import_service(&import_service, imported)?;
+        let (managed, shaders, mut node_capabilities) = finish_import_service(&import_service, imported)?;
         drop(import_service);
         // Resolve decoder features from the same catalog the player will load.
-        progress.run(BuildStage::PackContentGroups, || step_pack_content_groups(&ctx))?;
+        let asset_dimensions = progress.run(BuildStage::PackContentGroups, || step_pack_content_groups(&ctx))?;
+        node_capabilities.add_dimensions(asset_dimensions);
         progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
         let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
             step_compile_runtime(&mut ctx, shaders.library_path.as_deref(), &node_capabilities)
