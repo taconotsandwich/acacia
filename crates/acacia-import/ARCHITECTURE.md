@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `project_service`, `managed_importer_pin` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl` (its flag cancels worker starts and requests and an `import_all_report` batch), `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoadRetry`; `WorkerInitialization` (`project_catalog`: engine packages, the service's `RuntimeRole`, which must be the runtime role of the target's import role, and script crates under the assets); incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress; `pin_managed_importers`, the `ManagedImporterRuntime` the editor and the player build hand a service, each assembly their script build's list names pinned to the digest of its bytes |
 | `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, stale cache retry (`retry`), resolution, publication, Stage 2 project shader/material compilation (`project_materials`) and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `ProjectMaterialCompileReport`, `CompiledAssetDiagnostic`, `RetriedImport`, `ImportBatchProgress`, `RegistryValidationMode` |
-| `registry`, `evaluation`, `action_cache` | `ImporterRegistry`, the first worker's catalog, the supervisor behind `analyze` and `execute`, and once-per-asset-and-field warnings for dropped managed settings; `ImportEvaluation`, whether a recorded action is current; `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
+| `registry`, `evaluation`, `source_hashes`, `action_cache` | `ImporterRegistry`, the first worker's catalog, the supervisor behind `analyze` and `execute`, and once-per-asset-and-field warnings for dropped managed settings; `ImportEvaluation`, whether a recorded action is current; `SourceHashes`, the content hashes of sources by path, kept in memory and in the project's `caches/builds/source-hashes`; `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins`; `src/bin/acacia-import-worker.rs` is the worker binary (`import-worker`), initialized with stderr `init_process_logging` (`warn`) |
 | `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines (`TIMELINE_ASSET_TYPE`) with retired-track rejection in analysis and execution, shape profiles, 3D tilesets whose part, collision, preview and tile `scene` references become dependencies), `.acacia` nodes packed with descriptor-id component keys, and C# importers through the hosted .NET runtime (settings schemas and `AVAL` defaults via `TreeSerializer`, `Analyze` source inputs and dependencies, `ReadDependency`, synchronous `ReportProgress`, off-gate `Cancel` dispatching `CancellationToken` callbacks on the thread pool, and `AcaciaDataAsset` outputs written through `acacia-import-core::typed`) |
 | `morph_bindings`, `authoring_registry` | Republishes morph binding descriptors after each commit for the managed source generator; `AuthoringComponents`, `authoring_components` (the descriptors of every compiled engine package with their owners), `validate_enabled_packages`, `outside_role` (`OutsideRole`: the nodes of the other role in a node file, by the rule of `acacia-node`, with each `RoleIssue`, the components of the other role and those no kept package owns), `filter_for_role` (the file without them) and `unloaded_components` (the same components for the `NodeLoadPolicy` of a game in Play) |
@@ -75,9 +75,9 @@ Commit writes one generation and morph bindings; the batch reports it and its ba
    shared cache; local freshness ignores only that digest so rebuilding editor
    code at the same `Version` leaves recorded imports untouched (neither
    fetching from nor storing in the shared cache) until reimported.
+   A source is read and hashed only when its size, modification time or, on Unix, change time and inode differ from those it was hashed under, or were less than two seconds old then. The file of hashes is a cache: checksummed, written atomically under the store's write lock, and ignored when it is damaged or of another project or version.
 4. A worker that fails, times out or is canceled is terminated and the
-   request hooks clean up after it; an importer error returns it to the
-   pool.
+   request hooks clean up after it; an importer error returns it to the pool.
 5. A batch is all or nothing: a failure or cancellation restores the
    registry and manifest it started with; nothing shows until commit.
    Changed declarations or inputs found by the second analysis fail the
@@ -132,7 +132,7 @@ Commit writes one generation and morph bindings; the batch reports it and its ba
 ## Testing
 
 - `src/tests/` covers planning, claims, batch graphs, progress, scheduling, cache
-  and retry, state, Stage 2, worker lifecycle, catalog scoping, service, failed
+  and retry, source hashes, state, Stage 2, worker lifecycle, catalog scoping, service, failed
   loads, built-in importers, managed importer pins, the authoring registry and
   watcher.
 - `tests/integration/` runs `acacia-import-worker` end-to-end: worker

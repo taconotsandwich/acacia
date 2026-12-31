@@ -346,6 +346,7 @@ impl ImportPipeline {
         self.validate_registry_for_mode()?;
         self.snapshot = None;
         self.write = Some(write);
+        self.importer_registry.source_hashes().load(&self.project_root);
         Ok(())
     }
 }

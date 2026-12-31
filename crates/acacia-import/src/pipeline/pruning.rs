@@ -75,6 +75,7 @@ impl ImportPipeline {
         for (id, key) in deleted {
             self.registry.remove_source_or_subasset(id);
             self.manifest.remove_source(&key);
+            self.importer_registry.source_hashes().forget(&key);
         }
         for key in self.ignored_manifest_sources(ignore) {
             self.manifest.remove_source(&key);

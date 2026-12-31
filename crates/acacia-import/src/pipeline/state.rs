@@ -46,6 +46,7 @@ impl ImportPipeline {
                 error,
             )
         })?;
+        self.save_source_hashes();
         let mut write = self
             .write
             .take()
@@ -115,11 +116,21 @@ impl ImportPipeline {
         }
     }
 
+    /// Keep the hashes this transaction took, whether it commits or not: they
+    /// are of the sources, not of the generation. Only the holder of the write
+    /// lock saves them.
+    fn save_source_hashes(&self) {
+        if self.write.is_some() {
+            self.importer_registry.source_hashes().save(&self.project_root);
+        }
+    }
+
     pub(crate) fn abort_state(
         &mut self,
         baseline_registry: acacia_asset::AssetRegistry,
         baseline_manifest: ImportManifest,
     ) {
+        self.save_source_hashes();
         self.write.take();
         self.registry = baseline_registry;
         self.manifest = baseline_manifest;

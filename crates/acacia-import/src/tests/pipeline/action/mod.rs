@@ -74,9 +74,9 @@ fn macos_system_aliases_resolve_to_one_action_input_identity() {
     );
 
     let expected_key = AssetKey::project("assets/source.bin").unwrap();
-    let (source_key, digest) = materialize_source_input(&alias_source, &asset_root).unwrap();
+    let (source_key, digest) = materialize_source_input(&alias_source, &asset_root, &SourceHashes::default()).unwrap();
     assert_eq!(source_key, expected_key);
-    assert_eq!(digest, Some(hash_file(&source).unwrap()));
+    assert_eq!(digest, Some(acacia_asset::hash_file(&source).unwrap()));
     assert_eq!(
         project_key_for_declared_input(&alias_source, &asset_root).unwrap(),
         expected_key
@@ -84,7 +84,8 @@ fn macos_system_aliases_resolve_to_one_action_input_identity() {
 
     let alias_missing = alias_root.join("optional.meta");
     let expected_missing_key = AssetKey::project("assets/optional.meta").unwrap();
-    let (missing_key, digest) = materialize_source_input(&alias_missing, &asset_root).unwrap();
+    let (missing_key, digest) =
+        materialize_source_input(&alias_missing, &asset_root, &SourceHashes::default()).unwrap();
     assert_eq!(missing_key, expected_missing_key);
     assert_eq!(digest, None);
     assert_eq!(
@@ -105,8 +106,8 @@ fn existing_inputs_must_be_regular_files() {
         .expect_err("socket cannot be a primary source");
     assert!(primary_error.to_string().contains("must be a regular file"));
 
-    let additional_error =
-        materialize_source_input(&socket, &asset_root).expect_err("socket cannot be an additional source");
+    let additional_error = materialize_source_input(&socket, &asset_root, &SourceHashes::default())
+        .expect_err("socket cannot be an additional source");
     assert!(additional_error.to_string().contains("must be a regular file"));
 }
 
