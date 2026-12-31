@@ -251,6 +251,20 @@ fn sdk_home_key(nupkg_bytes: &[u8], feed_dir: &Path, fallback: Option<&Path>) ->
     key
 }
 
+/// Key of the local feed in the private NuGet configuration.
+const ENGINE_PACKAGE_SOURCE: &str = "Acacia";
+
+/// Key of the public feed in the private NuGet configuration.
+const PUBLIC_PACKAGE_SOURCE: &str = "nuget.org";
+
+/// Package ids only the local feed answers: every id under the engine's prefix, which holds
+/// [`ACACIA_SDK_PACKAGE_ID`], the one package the feed ships.
+const ENGINE_PACKAGE_ID_PATTERN: &str = "Acacia.*";
+
+/// The private NuGet configuration. Both sections start with `clear`, so no source or mapping of a
+/// machine-wide configuration is left. NuGet restores an id from the sources of the longest pattern
+/// that matches it and from no other, so an engine id is asked of the local feed alone and is never
+/// sent to the public one, where anyone could publish it.
 fn render_private_nuget_config(feed_dir: &Path, fallback: Option<&Path>) -> String {
     let feed = xml_escape(&feed_dir.to_string_lossy());
     let fallback_section = match fallback {
@@ -268,9 +282,19 @@ fn render_private_nuget_config(feed_dir: &Path, fallback: Option<&Path>) -> Stri
         r#"<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
-    <add key="Acacia" value="{feed}" />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
-  </packageSources>{fallback_section}
+    <clear />
+    <add key="{ENGINE_PACKAGE_SOURCE}" value="{feed}" />
+    <add key="{PUBLIC_PACKAGE_SOURCE}" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+  </packageSources>
+  <packageSourceMapping>
+    <clear />
+    <packageSource key="{ENGINE_PACKAGE_SOURCE}">
+      <package pattern="{ENGINE_PACKAGE_ID_PATTERN}" />
+    </packageSource>
+    <packageSource key="{PUBLIC_PACKAGE_SOURCE}">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>{fallback_section}
 </configuration>
 "#
     )

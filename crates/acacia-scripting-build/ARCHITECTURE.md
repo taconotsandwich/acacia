@@ -116,6 +116,9 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
    the bundle's feed in an install. The feed keeps its package when a pack holds
    the same entries, since the package's bytes name the private SDK home. The
    `acacia-build` binary builds against `acacia_paths::engine_source_root`.
+9. Engine package ids resolve only from the local feed: the private
+   `NuGet.Config` clears inherited sources and mappings and maps `Acacia.*` to
+   the `Acacia` source alone, `*` to nuget.org; NuGet's longest pattern wins.
 
 ## Dependencies
 
@@ -123,8 +126,7 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
   `acacia-process-supervisor` (captured runs, cancellation, file locks),
   `acacia-file-lock`, `acacia-fs`, `acacia-paths`, `acacia-download`
   (streaming download, SHA-512 verification, archive extraction).
-- External: `ureq`, `sha2`, `toml`, `serde`, `serde_json`, `clap`, `dunce`,
-  `thiserror`.
+- External: `ureq`, `sha2`, `toml`, `serde`, `serde_json`, `clap`, `dunce`, `thiserror`.
 - Dependents: `acacia-build`, `acacia-dev-bundle`, `acacia-dev-fixtures`,
   `acacia-editor` and `acacia-editor-host`; the tests of `acacia-script-cs`,
   `acacia-runtime`, `acacia-cli`, `acacia-import` and `acacia-test-runner`.
@@ -136,8 +138,7 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
   cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup, packing and
   private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`, `macos/`,
   `metadata_assembly_list/`, `tests/integration/acacia_build_bin.rs`.
-- `tests/integration/nativeaot_engine.rs`: `engine_publishes_through_nativeaot`
-  (ignored; run by `quality.nativeaot-link` by exact name).
+- `engine_publishes_through_nativeaot` (ignored): `quality.nativeaot-link` runs it by name.
 - Steps: `breadth.acacia-scripting-build`, `quality.nativeaot-link`.
 
 ## Entry points
@@ -146,5 +147,4 @@ brotli directories on `LIBRARY_PATH` for the ILC link.
   `acacia-dev-bundle`; `find_pinned_dotnet_sdk`: `acacia-cli` (`doctor`).
 - `NativeAotBuilder`: the player build in `acacia-build`; `EngineBuildSettings`
   and the lock: `acacia-build`, `acacia-dev-bundle`, `acacia-editor`.
-- The `acacia-build` binary: subcommand native-aot with project, output,
-  configuration and rid options.
+- The `acacia-build` binary: native-aot with project, output, configuration and rid.

@@ -105,6 +105,104 @@ fn private_sdk_home_writes_escaped_nuget_config_and_rekeys_on_nupkg_change() {
     assert_ne!(second.cli_home(), first.cli_home());
 }
 
+/// The text between `open` and `close` in `config`.
+fn section<'a>(config: &'a str, open: &str, close: &str) -> &'a str {
+    let start = config.find(open).unwrap_or_else(|| panic!("no {open} in {config}")) + open.len();
+    let end = config[start..]
+        .find(close)
+        .unwrap_or_else(|| panic!("no {close} in {config}"));
+    &config[start..start + end]
+}
+
+/// Every `name="value"` in `text`, in order.
+fn attribute_values<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
+    let open = format!("{name}=\"");
+    text.split(&open)
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap())
+        .collect()
+}
+
+/// The source keys NuGet restores `id` from under the mapping of `config`: those of the exact id,
+/// otherwise those of the longest prefix pattern, otherwise those of `*`. Ids compare without case.
+fn mapped_sources(config: &str, id: &str) -> Vec<String> {
+    let id = id.to_ascii_lowercase();
+    let mapping = section(config, "<packageSourceMapping>", "</packageSourceMapping>");
+    let mut best: Option<(usize, Vec<String>)> = None;
+    for source in mapping.split("<packageSource ").skip(1) {
+        let key = attribute_values(source, "key")[0];
+        for pattern in attribute_values(source, "pattern") {
+            let pattern = pattern.to_ascii_lowercase();
+            let rank = match pattern.strip_suffix('*') {
+                Some(prefix) if id.starts_with(prefix) => prefix.len(),
+                None if id == pattern => usize::MAX,
+                _ => continue,
+            };
+            match &mut best {
+                Some((held, keys)) if *held == rank => keys.push(key.to_owned()),
+                Some((held, _)) if *held > rank => {}
+                held => *held = Some((rank, vec![key.to_owned()])),
+            }
+        }
+    }
+    best.map(|(_, keys)| keys).unwrap_or_default()
+}
+
+#[test]
+fn private_nuget_config_restores_engine_ids_from_the_local_feed_alone() {
+    let feed = Path::new("/feeds/<local> & \"own\" 'feed'");
+    let fallback = Path::new("/host/<cache> & more");
+    for fallback in [None, Some(fallback)] {
+        let config = render_private_nuget_config(feed, fallback);
+
+        let sources = section(&config, "<packageSources>", "</packageSources>");
+        assert_eq!(sources.trim_start().find("<clear />"), Some(0), "{config}");
+        assert_eq!(attribute_values(sources, "key"), ["Acacia", "nuget.org"], "{config}");
+        assert_eq!(
+            attribute_values(sources, "value"),
+            [
+                "/feeds/&lt;local&gt; &amp; &quot;own&quot; &apos;feed&apos;",
+                "https://api.nuget.org/v3/index.json"
+            ],
+            "{config}"
+        );
+
+        let mapping = section(&config, "<packageSourceMapping>", "</packageSourceMapping>");
+        assert_eq!(mapping.trim_start().find("<clear />"), Some(0), "{config}");
+        assert_eq!(attribute_values(mapping, "key"), ["Acacia", "nuget.org"], "{config}");
+        for engine_id in [
+            ACACIA_SDK_PACKAGE_ID,
+            "acacia.sdk",
+            "Acacia.DoesNotExist",
+            "Acacia.Sdk.Extra",
+            "Acacia.",
+        ] {
+            assert_eq!(mapped_sources(&config, engine_id), ["Acacia"], "{engine_id}: {config}");
+        }
+        for public_id in ["Tomlyn", "Mono.Cecil", "Acacia", "AcaciaSdk", "Not.Acacia.Sdk"] {
+            assert_eq!(
+                mapped_sources(&config, public_id),
+                ["nuget.org"],
+                "{public_id}: {config}"
+            );
+        }
+
+        match fallback {
+            Some(_) => {
+                let folders = section(&config, "<fallbackPackageFolders>", "</fallbackPackageFolders>");
+                assert_eq!(attribute_values(folders, "key"), ["HostNuGetPackages"], "{config}");
+                assert_eq!(
+                    attribute_values(folders, "value"),
+                    ["/host/&lt;cache&gt; &amp; more"],
+                    "{config}"
+                );
+            }
+            None => assert!(!config.contains("fallbackPackageFolders"), "{config}"),
+        }
+        assert!(config.ends_with("\n</configuration>\n"), "{config}");
+    }
+}
+
 #[test]
 fn pack_workspace_acacia_sdk_preserves_output_lock_error_source() {
     use std::error::Error;
