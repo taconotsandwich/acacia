@@ -49,6 +49,7 @@ pub mod gizmo;
 #[cfg(all(test, feature = "rendering3d-test-support"))]
 mod gizmo_icons;
 pub mod import_catalog;
+pub mod moves;
 pub mod navigation_and_guides;
 #[cfg(feature = "navigation3d-test-support")]
 pub mod navigation_overlay_tests;

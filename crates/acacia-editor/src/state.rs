@@ -23,6 +23,8 @@ pub const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]
 mod asset_model;
+#[path = "state/authored_world.rs"]
+mod authored_world;
 #[path = "state/command_history.rs"]
 mod command_history;
 pub use command_history::AbortableOperationScope;
@@ -150,6 +152,7 @@ mod views;
 #[path = "state/world_pose.rs"]
 mod world_pose;
 pub use asset_model::{AssetEntry, AssetLifecycleState};
+pub use authored_world::AuthoredWorld;
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
 use component_tables::node_components_active;

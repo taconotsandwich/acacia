@@ -20,16 +20,16 @@ Package: none. Zone: dev.
 | `tests/integration/main.rs` | Integration harness gating each suite by package features |
 | `tests/integration/world_view_rendering2d_environment3d` | 2D viewport skybox parity against 3D sky capture |
 | `tests/integration/world_view_rendering2d_post` | 2D scene view isolation from 3D post-processing |
-| `tests/integration/world_view_rendering2d_ui` | 2D UI canvas picking, camera alignment, stages, and imports |
+| `tests/integration/world_view_rendering2d_ui` | 2D UI canvas picking, moves in place, camera alignment, stages, and imports |
 | `tests/integration/world_view_rendering3d_animation3d` | Animation asset hydration and fragment loading in 3D viewports |
 | `tests/integration/world_view_rendering3d_ui` | 3D viewport navigation and guide interactions with UI active |
 | `tests/integration/world_view_rendering_dimensions` | Cross-dimension 2D/3D viewport isolation and picking parity |
 | `tests/integration/world_view_rendering_navigation3d` | 3D navmesh debug overlay rendering in World View |
-| `tests/integration/world_view_rendering_rendering2d` | 2D sprite capture, gizmos, camera, and picking in World View |
+| `tests/integration/world_view_rendering_rendering2d` | 2D sprite capture, moves in place, gizmos, camera, and picking in World View |
 | `tests/integration/world_view_rendering_terrain2d` | 2D terrain surface rendering and shape picking in World View |
-| `tests/integration/world_view_rendering_terrain3d` | 3D terrain rendering, targeted tile refresh, idle change stamps, streaming source, and picking in World View |
+| `tests/integration/world_view_rendering_terrain3d` | 3D terrain rendering, moves in place, targeted tile refresh, idle change stamps, streaming source, and picking in World View |
 | `tests/integration/world_view_rendering_tilemap` | 2D tilemap tile picking in World View |
-| `tests/integration/world_view_rendering_tilemap3d` | 3D tilemap viewport rendering and asset hydration |
+| `tests/integration/world_view_rendering_tilemap3d` | 3D tilemap viewport rendering, moves in place, and asset hydration |
 | `tests/integration/world_view_rendering_ui` | World View UI preview, import reload, and runtime UI display |
 | `tests/integration/world_view_tilemap_rendering3d` | 2D tilemap sprite atlas counts inside 3D World View scenes |
 

@@ -142,21 +142,17 @@ pub(crate) struct LightingGuideView {
 }
 impl acacia_ecs::Resource for LightingGuideView {}
 
-/// Let `view` draw the lighting guides of `profile`, with the texel density
-/// when `density` says so. Whether that changed what it draws.
-pub(crate) fn set_lighting_guide_view(view: &mut dyn WorldView, profile: LightingBakeProfile, density: bool) -> bool {
-    let Some(world) = view.world_mut() else {
-        return false;
-    };
-    let next = LightingGuideView { profile, density };
-    if world
-        .get_resource::<LightingGuideView>()
-        .is_some_and(|current| *current == next)
-    {
-        return false;
+/// Whether `view` draws other lighting guides than `guides`.
+pub(crate) fn changes_lighting_guides(view: &dyn WorldView, guides: &LightingGuideView) -> bool {
+    view.world()
+        .is_some_and(|world| world.get_resource::<LightingGuideView>().as_deref() != Some(guides))
+}
+
+/// Let `view` draw the lighting guides `guides` says.
+pub(crate) fn set_lighting_guides(view: &mut dyn WorldView, guides: LightingGuideView) {
+    if let Some(world) = view.world_mut() {
+        world.insert_resource(guides);
     }
-    world.insert_resource(next);
-    true
 }
 
 #[cfg(test)]

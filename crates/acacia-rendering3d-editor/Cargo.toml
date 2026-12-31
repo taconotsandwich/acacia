@@ -71,7 +71,8 @@ project-tests = [
     "dep:acacia-test",
     "dep:image",
 ]
-# The editor's Play tick and startup latency, measured in the 3D World View.
+# The editor's Play tick, startup latency and moved nodes, measured in the 3D
+# World View.
 benchmarks = ["world-view", "acacia-rendering-editor/benchmarks", "dep:acacia-benchmark-support", "dep:criterion"]
 
 [dependencies]
@@ -143,6 +144,11 @@ required-features = ["runtime"]
 
 [[bench]]
 name = "play_tick"
+harness = false
+required-features = ["benchmarks"]
+
+[[bench]]
+name = "world_view_move"
 harness = false
 required-features = ["benchmarks"]
 

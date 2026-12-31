@@ -381,6 +381,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-rendering3d-editor benchmark `play_tick` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-rendering3d-editor",
+        target: "world_view_move",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-rendering3d-editor benchmark `world_view_move` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-editor-host",
         target: "session_latency",
         target_kind: "example",

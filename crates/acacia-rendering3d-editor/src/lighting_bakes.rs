@@ -19,7 +19,7 @@ mod worker;
 use input::Input;
 use worker::{Failure, Publication, Published};
 
-use crate::lighting;
+use crate::lighting::{self, LightingGuideView};
 
 enum Work {
     Capture {
@@ -303,7 +303,7 @@ impl LightingBakeJobs for LightingBakes {
                 show_guides(render, profile, session.presentation().show_texel_density);
                 let node = session.inspector_target_id();
                 render
-                    .with_viewport(|view| lighting::lighting_status(view, &profile, &node))
+                    .with_viewport_ref(|view| lighting::lighting_status(view, &profile, &node))
                     .unwrap_or_default()
             }
             Err(error) => {
@@ -346,12 +346,13 @@ impl LightingBakes {
 }
 
 /// Let the Viewport draw the lighting guides of `profile`, with the texel
-/// density when `density` says so, and draw again if that changed them.
+/// density when `density` says so, and draw again if that changed them. A view
+/// that draws them already is only read, so it stays known to show its world.
 fn show_guides(render: &RenderCoordinator, profile: LightingBakeProfile, density: bool) {
-    if render
-        .with_viewport(|view| lighting::set_lighting_guide_view(view, profile, density))
-        .unwrap_or(false)
-    {
+    let guides = LightingGuideView { profile, density };
+    let changes = render.with_viewport_ref(|view| lighting::changes_lighting_guides(view, &guides));
+    if changes == Some(true) {
+        render.with_viewport(|view| lighting::set_lighting_guides(view, guides));
         render.request_viewport(2);
     }
 }

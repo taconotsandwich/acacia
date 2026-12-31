@@ -94,6 +94,11 @@ impl WorldView for UnavailableWorldView {
         Ok(())
     }
 
+    /// This view draws no world, so it shows every move of one.
+    fn move_nodes(&mut self, _nodes: &[acacia_node::NodeData]) -> bool {
+        true
+    }
+
     fn reload_runtime_world(&mut self, _world: &NodeFile) -> Result<(), super::WorldViewError> {
         Ok(())
     }

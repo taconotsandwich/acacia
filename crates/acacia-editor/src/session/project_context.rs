@@ -514,6 +514,12 @@ impl EditorSession {
         self.workspace.state.to_node_file()
     }
 
+    /// The open world as authored, unsaved edits included, or `None` when none
+    /// is open. A view keeps it to tell which nodes a later one moved.
+    pub fn authored_world(&self) -> Option<crate::state::AuthoredWorld> {
+        self.workspace.state.authored_world()
+    }
+
     /// Append a console entry (e.g. a forwarded play-session log line).
     pub fn push_console_entry(&mut self, entry: crate::state::ConsoleEntry) {
         self.workspace.state.push_console_entry(entry);

@@ -1,10 +1,17 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
+use acacia_editor_host::viewport_contract::ViewportViewMode;
+use acacia_editor_test_support::world_view::node_2d;
+use acacia_node::NodeFile;
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering_editor::viewport::test_support::first_frame::publish_green_sprite;
+use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::capture_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::far_camera2d_and_sprite_world;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::square_and_background;
 use acacia_rendering_editor::viewport::test_support::scene_view2d::write_manifest;
+use uuid::Uuid;
 
 #[test]
 fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
@@ -479,4 +486,49 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
         [0, 0, 255, 255],
         "2D-only World View background outside the sprite must stay blue"
     );
+}
+
+/// A project with a one-unit green square, a view that draws it, and a world
+/// of a camera, a parent and a square below it.
+fn square_scene() -> (tempfile::TempDir, NodeFile) {
+    let project = tempfile::tempdir().unwrap();
+    write_manifest(project.path(), &["acacia-rendering2d"]);
+    let mut world = far_camera2d_and_sprite_world(publish_green_sprite(project.path()));
+    let parent = node_2d(Uuid::new_v4(), [0.0, 0.0]);
+    world.nodes[1].parent = Some(parent.id);
+    world.nodes.push(parent);
+    for node in &mut world.nodes {
+        node.transform_2d.as_mut().unwrap().position = [0.0, 0.0];
+    }
+    (project, world)
+}
+
+fn assert_square_scene_move(surface: ViewportSurfaceKind, node: usize, position: [f32; 2]) {
+    crate::initialize_editor_registry();
+    let (project, before) = square_scene();
+    let mut moved = before.clone();
+    moved.nodes[node].transform_2d.as_mut().unwrap().position = position;
+    let view = || {
+        let mut view = ViewportRenderer::new(64, 64);
+        acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut view, project.path()).unwrap();
+        view.set_view_mode(ViewportViewMode::D2);
+        view
+    };
+    assert_a_move_draws_as_a_reload(view, &before, &moved, surface, |_| {});
+}
+
+#[test]
+fn a_moved_sprite_draws_as_a_reload_of_its_world_does() {
+    assert_square_scene_move(ViewportSurfaceKind::EditorWorld, 1, [0.3, 0.2]);
+    assert_square_scene_move(ViewportSurfaceKind::RuntimeGameView, 1, [0.5, 0.4]);
+}
+
+#[test]
+fn a_sprite_under_a_moved_parent_draws_as_a_reload_of_its_world_does() {
+    assert_square_scene_move(ViewportSurfaceKind::EditorWorld, 2, [0.3, 0.2]);
+}
+
+#[test]
+fn a_moved_2d_camera_draws_as_a_reload_of_its_world_does() {
+    assert_square_scene_move(ViewportSurfaceKind::RuntimeGameView, 0, [0.5, 0.3]);
 }

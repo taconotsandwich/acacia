@@ -284,6 +284,13 @@ pub trait WorldViewExtension {
         _error: &std::cell::RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) {
     }
+    /// Start over what the package's components keep from earlier frames, as
+    /// a load of the world does: the view calls it before it moves nodes of
+    /// the world it shows in place of loading the world again. False when only
+    /// a load can; a package that keeps nothing answers true.
+    fn start_over(&self, _world: &mut World) -> bool {
+        true
+    }
     fn restore_ui(
         &mut self,
         _world: &mut World,

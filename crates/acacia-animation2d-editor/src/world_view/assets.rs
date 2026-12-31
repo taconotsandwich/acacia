@@ -5,9 +5,11 @@ use std::collections::HashSet;
 
 use acacia_animation2d::skeleton::{Skeleton2D, Skin2D};
 use acacia_animation2d::tracks::AnimationClip2D;
-use acacia_animation2d::{AnimationGraph2D, Montage2D, SpriteAnimationClip, SpriteAnimator};
+use acacia_animation2d::{
+    AnimationGraph2D, Animator2D, Montage2D, SkeletonRenderer, SpriteAnimationClip, SpriteAnimator,
+};
 use acacia_core::AssetId;
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, collect_world_view_asset_ids,
@@ -104,6 +106,16 @@ impl WorldViewExtension for AnimationClipAssets {
         status
     }
 
+    /// Playback runs on from frame to frame, and a skeleton keeps the pose of
+    /// the frame before, so only a load restarts them.
+    fn start_over(&self, world: &mut World) -> bool {
+        let mut animated = false;
+        world.for_each_instance::<SpriteAnimator>(IncludeInactive, |_, _| animated = true);
+        world.for_each_instance::<Animator2D>(IncludeInactive, |_, _| animated = true);
+        world.for_each_instance::<SkeletonRenderer>(IncludeInactive, |_, _| animated = true);
+        !animated
+    }
+
     fn startup_stats(&self, world: &World, stats: &mut ViewportDebugStats) {
         self.asset_status(world).add_to_startup_stats(stats);
     }
@@ -118,3 +130,7 @@ const ANIMATION_CLIP_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProv
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(ANIMATION_CLIP_ASSETS);
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view_assets.rs"]
+mod tests;

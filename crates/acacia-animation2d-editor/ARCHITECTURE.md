@@ -43,7 +43,7 @@ Package: `acacia-animation2d`. Zone: tooling.
 |---|---|
 | `overlay_state` | `SkeletonViewportOverlayState2D`, `SkeletonAuthoringTarget2D`, and `SkeletonStrokeMode2D` projected into `EditorPanelSnapshot::extensions` |
 | `world_view::stages` | `ANIMATION2D_APP`, a `WorldViewAppStage` (order 31) that adds the plugins |
-| `world_view::assets` | `AnimationClipAssets`, the `WorldViewExtension` (order 30) preloading and counting sprite and skeletal 2D assets |
+| `world_view::assets` | `AnimationClipAssets`, the `WorldViewExtension` (order 30) preloading and counting sprite and skeletal 2D assets; a world with playback or a skeleton is loaded again rather than moved |
 | `world_view::picking` | `SkeletonPicking2D` (`SKELETON_PICKING_2D`, order 51): deformed/clipped triangle `pick_2d`, guides, XY gizmo anchor, and stroke coalescing |
 | `routes`, `host` | `Animation2DRoute` (`ROUTES`), `UndoableRoutes`, and `PackageRouteHandler` |
 | `authoring` | `rig`, `skin_weights`, `clip_keys` (`SkeletalClipPreview2D`, channel and Bezier key edits), `async_bake` (`MeshBakeWorker2D`, `submit_skin_mesh_bake`, `poll_skin_mesh_bake`), `session_tool` (`SkeletonAuthoringSession2D`), and `gestures` (`ViewportGestureProvider`) |

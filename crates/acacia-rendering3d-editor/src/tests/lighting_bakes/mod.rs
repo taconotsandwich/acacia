@@ -4,6 +4,7 @@ use super::*;
 use acacia_editor::state::EditorState;
 use acacia_light3d::{LightingBakeProfile, ProbeVolumeData};
 
+mod drag;
 mod input;
 mod schema;
 mod workflow;

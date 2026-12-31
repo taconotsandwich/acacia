@@ -34,7 +34,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 | `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
 | `shell`, `ragdoll_inspector` | The asset preview's skeleton panel, the `acacia.animation.RagdollMapping3D` component inspector (`editor-assets/ragdoll-mapping.html`, choosing bones by name through `Animation.SkeletonBones` and adding rows at weight `1.0`), and with `animation2d` the Animation panel |
 | `animation`, `animation_inspector`, `graph_live` | `AnimationGraph3D` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (`editor-assets/animation-inspector.html`, compiled by `build.rs`); `GraphLiveAdapter` in `GRAPH_LIVE_ADAPTERS` (`graph`) |
-| `world_view`, `imported_assets` | The World View app stage and asset hydration; the imported-asset hydrator for worlds outside the World View |
+| `world_view`, `imported_assets` | The World View app stage and asset hydration (a world with an animator or a skin is loaded again rather than moved); the imported-asset hydrator for worlds outside the World View |
 
 ## Key types
 

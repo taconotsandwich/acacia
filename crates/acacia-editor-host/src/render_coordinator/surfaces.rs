@@ -1,4 +1,5 @@
 use acacia_editor::session::EditorSession;
+use acacia_editor::state::AuthoredWorld;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use glam::Vec3;
 
@@ -6,6 +7,7 @@ use crate::viewport_contract::{Presentation, PublishedSurface};
 use crate::world_view::WorldView;
 
 use super::gizmos::ExtensionGizmos;
+use super::shown_worlds::show_in_game_view;
 use super::{
     RenderCoordinator, RenderState, VisibleRenderers, consume_frame_request, editor_surface_should_render,
     request_frames, viewport_needs_startup_render,
@@ -106,6 +108,7 @@ impl RenderCoordinator {
         state.views = Some(renderers);
         state.active_viewport_preview = world_loaded.then_some(ViewportPreviewKey::World);
         state.active_asset_preview = None;
+        state.shown = super::ShownWorlds::default();
     }
 
     pub fn drive_visible_surfaces(&self, input: VisibleSurfaceDrive<'_>) -> VisibleSurfaceTick {
@@ -126,6 +129,7 @@ impl RenderCoordinator {
             game_view_measured,
             active_viewport_preview,
             active_asset_preview,
+            shown,
             timeline_scrub,
             viewport_play_generation,
             extension_gizmos,
@@ -148,6 +152,7 @@ impl RenderCoordinator {
                 background_frames: background_capture_requests,
                 measured: viewport_measured,
                 active_key: active_viewport_preview,
+                shown: &mut shown.viewport,
                 drawn_generation: viewport_play_generation,
                 gizmos: extension_gizmos,
             },
@@ -165,6 +170,7 @@ impl RenderCoordinator {
             game_view_requests,
             game_view_measured,
             timeline_scrub.is_active(),
+            &mut shown.game_view,
         );
         state.driven_requests = state.requests();
         VisibleSurfaceTick {
@@ -231,6 +237,8 @@ struct WorldViewportState<'a> {
     background_frames: &'a mut u8,
     measured: &'a mut bool,
     active_key: &'a mut Option<ViewportPreviewKey>,
+    /// The authored world the renderer shows.
+    shown: &'a mut Option<AuthoredWorld>,
     drawn_generation: &'a mut Option<u64>,
     gizmos: &'a mut Option<ExtensionGizmos>,
 }
@@ -245,6 +253,7 @@ fn drive_world_viewport_surface(
         background_frames,
         measured,
         active_key,
+        shown,
         drawn_generation,
         gizmos,
     } = state;
@@ -317,6 +326,7 @@ fn drive_world_viewport_surface(
     let mut preview_error = None;
     if let Some(frame) = live_frame {
         *drawn_generation = Some(frame.generation);
+        *shown = None;
         if let Err(err) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases) {
             play_error = Some(format!("play world snapshot apply failed: {err}"));
         }
@@ -324,6 +334,7 @@ fn drive_world_viewport_surface(
         match sync_authoring_viewport_preview(session, renderer, active_key) {
             Ok(changed) => {
                 if changed {
+                    *shown = None;
                     request_frames(frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
                 }
             }
@@ -501,6 +512,7 @@ fn drive_game_view_surface(
     frame_requests: &mut u8,
     measured: &mut bool,
     scrubbing: bool,
+    shown: &mut Option<AuthoredWorld>,
 ) -> GameViewSurfaceTick {
     let GameViewSurfaceDrive {
         session,
@@ -557,17 +569,8 @@ fn drive_game_view_surface(
     }
 
     let mut play_error = None;
-    if !scrubbing {
-        match session.to_node_file() {
-            Ok(world) => {
-                if let Err(err) = renderer.reload_runtime_world(&world) {
-                    play_error = Some(format!("game view reload failed: {err}"));
-                }
-            }
-            Err(err) => {
-                play_error = Some(format!("game view serialize failed: {err}"));
-            }
-        }
+    if !scrubbing && let Err(error) = show_in_game_view(session, renderer, shown) {
+        play_error = Some(format!("game view {error}"));
     }
 
     consume_frame_request(frame_requests, drive_continuously);

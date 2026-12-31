@@ -7,8 +7,10 @@ use acacia_ecs::{Changed, IncludeInactive, IntoSystem, Query, Res, ResMut, Resou
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::{TEST_CAPTURE_TIMEOUT, node_3d, test_world};
+use acacia_render::ViewHistoryStore;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::{configure_import_store, record_import_output};
+use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use acacia_terrain::engine::terrain3d::{
     TerrainTileDataFields, new_terrain_tile_data, terrain_gpu_storage_tile_uploaded,
@@ -531,4 +533,37 @@ fn picking_hits_terrain3d_ignores_holes_and_picks_nearest_with_mesh() {
         Some("cube"),
         "a terrain hole must let the ray pass to the cube behind it"
     );
+}
+
+#[test]
+fn a_moved_terrain3d_draws_as_a_reload_of_its_world_does() {
+    crate::initialize_editor_registry();
+    let dir = tempfile::tempdir().unwrap();
+    let (terrain_id, _) = publish_terrain_grid(dir.path(), 0.0);
+    let mut before = test_world(terrain_world_nodes(terrain_id));
+    before.nodes[1].components.insert(
+        "DirectionalLight3D".into(),
+        toml::from_str("intensity = 100000.0\ncasts_shadows = false").unwrap(),
+    );
+    let mut moved = before.clone();
+    let transform = moved.nodes[0].transform_3d.as_mut().unwrap();
+    transform.position = [0.0, 0.2, 0.0];
+    transform.rotation = Quat::from_rotation_z(0.3).to_array();
+    // A terrain is drawn from its world origin whatever its node's transform,
+    // so the sun turns down on it for the picture to show a move.
+    moved.nodes[1].transform_3d.as_mut().unwrap().rotation = Quat::from_rotation_x(1.1).to_array();
+    let view = || {
+        let mut view = ViewportRenderer::new(64, 64);
+        view.set_view_mode(ViewportViewMode::D3);
+        configure_import_store(&mut view, dir.path());
+        view
+    };
+    assert_a_move_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |view| {
+        let terrain = find_terrain_entity(view);
+        wait_until_terrain_settled(view, terrain, 4);
+        // Its tiles arrive after some number of frames, and each frame jitters
+        // the editor camera by another step: both pictures start from none.
+        let camera = view.camera;
+        view.app.world.resource_mut::<ViewHistoryStore>().cut_camera(camera);
+    });
 }

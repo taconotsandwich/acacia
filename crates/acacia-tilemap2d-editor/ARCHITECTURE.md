@@ -29,7 +29,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 | `src/host.rs` | `TilemapDimensionHandler` registration for `D2` |
 | `src/tile_data.rs` | `TileData2D` codec, auto-tile solve/erase delegation and `GridLayout` targeting/preview queries |
 | `src/tileset_tiles.rs` | Imported `Tileset2D` tile list, auto-tile sets/metadata and atlas `Sprite` previews |
-| `src/world_view/` | `stages`, `assets`, `picking`, `geometry`, `grid`, `stats` |
+| `src/world_view/` | `stages`, `assets` (a world with a `TilemapAnimator` is loaded again rather than moved), `picking`, `geometry`, `grid`, `stats` |
 
 ## Key types
 
@@ -97,7 +97,7 @@ Package: `acacia-tilemap`. Zone: tooling.
   projections and bounded >64-cell box previews.
 - `src/tests/host.rs`: 2D handler dispatch, path guards and atlas sprite
   preview resolution.
-- `src/tests/world_view/{geometry,grid,stats}.rs`: picking, grid overlay and
+- `src/tests/world_view/{assets,geometry,grid,stats}.rs`: tile playback, picking, grid overlay and
   prepared-frame tile counts.
 - `tests/integration/`: live managed `Tilemap2DPaintTool`, palette brush
   routes, projections, undo/redo, `Create/2D/Tilemap 2D` and dynamic package

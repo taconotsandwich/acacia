@@ -1,13 +1,13 @@
 //! The sprites the World View's world names, loaded and counted until they
 //! load.
 
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, collect_world_view_asset_ids,
     preload_world_view_assets, single_world_view_asset_status,
 };
-use acacia_render2d::{Sprite, SpriteRenderer};
+use acacia_render2d::{ParallaxLayer, Sprite, SpriteRenderer};
 
 /// Loads the sprites the world's SpriteRenderers draw, and counts them until
 /// they load: all of them are missing while the world has no asset server.
@@ -19,6 +19,16 @@ impl WorldViewExtension for SpriteAssets {
             world,
             collect_world_view_asset_ids::<SpriteRenderer>(world, |renderer| renderer.sprite().id()),
         );
+    }
+
+    /// A layer that scrolls by itself runs on from frame to frame, so only a
+    /// load restarts it.
+    fn start_over(&self, world: &mut World) -> bool {
+        let mut scrolls = false;
+        world.for_each_instance::<ParallaxLayer>(IncludeInactive, |_, layer| {
+            scrolls |= layer.autoscroll() != glam::Vec2::ZERO;
+        });
+        !scrolls
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
@@ -43,3 +53,7 @@ const SPRITE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(SPRITE_ASSETS);
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/assets.rs"]
+mod tests;

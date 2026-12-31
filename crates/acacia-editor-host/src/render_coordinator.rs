@@ -45,6 +45,8 @@ pub use requests::{
     VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST, consume_frame_request, editor_surface_should_render,
     request_frames, viewport_needs_startup_render,
 };
+mod shown_worlds;
+use shown_worlds::ShownWorlds;
 pub mod surfaces;
 pub mod tick;
 pub(crate) mod timeline;
@@ -87,6 +89,7 @@ struct RenderState {
     game_view_measured: bool,
     active_viewport_preview: Option<ViewportPreviewKey>,
     active_asset_preview: Option<ViewportPreviewKey>,
+    shown: ShownWorlds,
     timeline_scrub: TimelineScrubState,
     /// The generation of the running world the Viewport last drew, so it
     /// draws a world it has drawn only once, and shown again draws what
@@ -128,6 +131,7 @@ impl RenderCoordinator {
                 game_view_measured: false,
                 active_viewport_preview: None,
                 active_asset_preview: None,
+                shown: ShownWorlds::default(),
                 timeline_scrub: TimelineScrubState::default(),
                 viewport_play_generation: None,
                 extension_gizmos: None,
@@ -183,7 +187,10 @@ impl RenderCoordinator {
     /// What `f` answers from the Viewport's World View, or `None` when the
     /// editor links no World View.
     pub fn with_viewport<R>(&self, f: impl FnOnce(&mut dyn WorldView) -> R) -> Option<R> {
-        self.state_mut().views.as_mut().map(|views| f(&mut *views.viewport))
+        let mut state = self.state_mut();
+        // `f` may change anything the view's world holds.
+        state.shown.viewport = None;
+        state.views.as_mut().map(|views| f(&mut *views.viewport))
     }
 
     /// What `f` answers from a shared reference to the Viewport's World View,
@@ -323,6 +330,7 @@ impl RenderCoordinator {
     pub fn reload_authoring_world(&self, world: &NodeFile) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let state = &mut *state;
+        state.shown = ShownWorlds::default();
         let Some(views) = state.views.as_mut() else {
             return Ok(());
         };
@@ -346,6 +354,7 @@ impl RenderCoordinator {
     fn preview_world(&self, world: &NodeFile) -> bool {
         let mut state = self.state_mut();
         let state = &mut *state;
+        state.shown = ShownWorlds::default();
         let Some(views) = state.views.as_mut() else {
             return false;
         };
@@ -374,6 +383,7 @@ impl RenderCoordinator {
         removed: &[AssetId],
     ) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
+        state.shown = ShownWorlds::default();
         let Some(views) = state.views.as_mut() else {
             return Ok(());
         };
@@ -414,7 +424,10 @@ impl RenderCoordinator {
     }
 
     pub fn execute_viewport_command(&self, command: &str) -> CommandResult {
-        match self.state_mut().views.as_mut() {
+        let mut state = self.state_mut();
+        // A command may change anything the viewport's world holds.
+        state.shown.viewport = None;
+        match state.views.as_mut() {
             Some(views) => views.viewport.execute_command(command),
             None => CommandResult::Error(NO_WORLD_VIEW.to_string()),
         }
@@ -623,6 +636,7 @@ impl RenderCoordinator {
     /// session draws, so the frame does not reach it.
     pub fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
+        state.shown.viewport = None;
         let applied = match state.views.as_mut() {
             Some(views) => views
                 .viewport
@@ -639,6 +653,7 @@ impl RenderCoordinator {
     /// running world over it.
     pub fn seed_play_world(&self, world: &NodeFile) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
+        state.shown.viewport = None;
         if let Some(views) = state.views.as_mut() {
             views
                 .viewport
@@ -652,6 +667,7 @@ impl RenderCoordinator {
 
     pub fn restore_play_world(&self, world: &NodeFile) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
+        state.shown = ShownWorlds::default();
         if let Some(views) = state.views.as_mut() {
             views
                 .viewport
@@ -671,6 +687,7 @@ impl RenderCoordinator {
     fn render_preview_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let state = &mut *state;
+        state.shown.viewport = None;
         let viewport = &mut state
             .views
             .as_mut()
@@ -756,6 +773,7 @@ impl RenderCoordinator {
         world: &NodeFile,
     ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
+        state.shown.game_view = None;
         let renderer = &mut state
             .views
             .as_mut()

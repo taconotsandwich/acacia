@@ -79,6 +79,8 @@ pub(crate) mod interaction;
 #[path = "viewport/light_handles.rs"]
 #[doc(hidden)]
 pub(crate) mod light_handles;
+#[path = "viewport/moves.rs"]
+mod moves;
 #[path = "viewport/navigation.rs"]
 #[doc(hidden)]
 pub(crate) mod navigation;

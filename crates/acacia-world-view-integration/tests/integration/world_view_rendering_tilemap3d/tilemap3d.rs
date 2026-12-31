@@ -1,15 +1,18 @@
 use acacia_core::{Asset, AssetId};
+use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::world_view::node_3d;
 use acacia_editor_test_support::world_view::test_world;
 use acacia_mesh::cube_mesh;
 use acacia_mesh::encode_mesh;
+use acacia_node::NodeData;
 use acacia_render3d::StaticInstanceBatches;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::DEFAULT_UNLIT_ACACIADATA;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::configure_import_store;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::material_artifact;
 use acacia_rendering_editor::viewport::test_support::asset_hydration::record_import_output;
+use acacia_rendering_editor::viewport::test_support::moves::assert_a_move_draws_as_a_reload;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use acacia_rendering_editor::viewport::test_support::tilemap3d::batches;
 use acacia_rendering_editor::viewport::test_support::tilemap3d::spawn_tilemap3d_node;
@@ -26,9 +29,9 @@ use std::time::Duration;
 use std::time::Instant;
 use uuid::Uuid;
 
-#[test]
-fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
-    crate::initialize_editor_registry();
+/// A project with a painted row of three cube tiles, the cube's mesh and the
+/// node that draws them.
+fn tilemap_project() -> (tempfile::TempDir, AssetId, NodeData) {
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let material_id = AssetId::new();
@@ -78,7 +81,13 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     node.name = "Tilemap".into();
     node.components
         .insert("Tilemap3D".to_string(), acacia_binary::Value::Table(fields));
+    (dir, mesh_id, node)
+}
 
+#[test]
+fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
+    crate::initialize_editor_registry();
+    let (dir, mesh_id, node) = tilemap_project();
     let mut renderer = ViewportRenderer::new(64, 64);
     configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&test_world(vec![node])).unwrap();
@@ -161,4 +170,21 @@ fn the_nearest_of_a_mesh_and_a_tile_wins() {
         Some("cube"),
         "the cube lies between the camera and the cell"
     );
+}
+
+#[test]
+fn a_moved_tilemap3d_draws_as_a_reload_of_its_world_does() {
+    crate::initialize_editor_registry();
+    let (dir, _, node) = tilemap_project();
+    let before = test_world(vec![node]);
+    let mut moved = before.clone();
+    let transform = moved.nodes[0].transform_3d.as_mut().unwrap();
+    transform.position = [-2.0, -0.5, -1.0];
+    transform.rotation = Quat::from_rotation_y(0.4).to_array();
+    let view = || {
+        let mut view = ViewportRenderer::new(64, 64);
+        configure_import_store(&mut view, dir.path());
+        view
+    };
+    assert_a_move_draws_as_a_reload(view, &before, &moved, ViewportSurfaceKind::EditorWorld, |_| {});
 }

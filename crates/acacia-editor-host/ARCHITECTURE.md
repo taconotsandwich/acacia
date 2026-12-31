@@ -48,8 +48,8 @@ Package: `acacia-editor`. Zone: tooling.
   for it. Editor code that calls a worker route that is no job always waits.
 - `SessionHandle`: a `Send + Sync + Clone` handle of a query router and one
   channel; each mutating route is one message with a private reply.
-- `RenderCoordinator`: sole owner of the engine-backed render surfaces and
-  their scheduling; clones share it.
+- `RenderCoordinator`: sole owner of the engine-backed render surfaces and their scheduling; clones share it. It keeps the authored world each view shows
+  (`shown_worlds`): an edit of transforms alone goes through `WorldView::move_nodes`, any other, and one a view refuses, reloads the world in both views.
 - `EditorServices`: the shared session and its workers, for one frontend.
 - `NewProjectDraft`: form state and preview; a relative parent uses the cwd.
 - `BuildService`: the one lease of script builds and worker routes, workers, cancels and joins, and what is built
