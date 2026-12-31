@@ -1,21 +1,80 @@
+use std::sync::Mutex;
+
 use super::*;
 use crate::lighting_group::LightingVariant;
 use crate::retarget::PipelineTarget;
+use acacia_gpu::api::{PipelineLayout, RenderPipeline, ShaderArtifactPackage};
 use acacia_shader::{ShaderError, ShaderLibrary};
+
+struct DeferredCookieLazy {
+    gpu: GpuDevice,
+    pipeline_layout: PipelineLayout,
+    package: ShaderArtifactPackage,
+    split_package: ShaderArtifactPackage,
+    target: PipelineTarget,
+    pipelines: Mutex<Option<(RenderPipeline, RenderPipeline)>>,
+}
+
+impl DeferredCookieLazy {
+    fn pipeline_for(&self, split: bool) -> Result<RenderPipeline, acacia_gpu::GpuError> {
+        let mut guard = self.pipelines.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            let shader_module = self
+                .gpu
+                .create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("deferred_lighting_cookie_shader"),
+                    package: &self.package,
+                })?;
+            let pipeline = DeferredLightingPipelineRes::create_pipeline(
+                &self.gpu,
+                "deferred_lighting_cookies",
+                &self.pipeline_layout,
+                &shader_module,
+                self.target,
+                false,
+            )?;
+            let split_module = self
+                .gpu
+                .create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("deferred_lighting_cookie_split_shader"),
+                    package: &self.split_package,
+                })?;
+            let split_pipeline = DeferredLightingPipelineRes::create_pipeline(
+                &self.gpu,
+                "deferred_lighting_cookies_split",
+                &self.pipeline_layout,
+                &split_module,
+                self.target,
+                true,
+            )?;
+            *guard = Some((pipeline, split_pipeline));
+        }
+        let (pipeline, split_pipeline) = guard.as_ref().expect("cookie pipelines initialized");
+        Ok(if split {
+            split_pipeline.clone()
+        } else {
+            pipeline.clone()
+        })
+    }
+}
 
 /// ECS resource holding the deferred lighting fullscreen pipeline.
 ///
 /// The pass binds the camera at group 0, the lighting group at 1 (the
 /// variant the device fits, see
 /// [`crate::lighting_group::LightingLayouts::variant`]) and the
-/// G-buffer at 2. The `HAS_SHADOWS` build of `lighting.wgsl` backs the
-/// shadowed variant.
+/// G-buffer at 2. Scenes without active cookies use the base [`Self::variant`]
+/// and [`Self::pipeline`]; cookie pipelines build lazily on the first frame
+/// with active light cookies.
 pub struct DeferredLightingPipelineRes {
-    pub pipeline: acacia_gpu::api::RenderPipeline,
+    pub pipeline: RenderPipeline,
     /// Optional MRT variant: specular/emissive and diffuse irradiance.
-    pub split_pipeline: acacia_gpu::api::RenderPipeline,
-    /// The lighting group variant the pipeline binds at group 1.
+    pub split_pipeline: RenderPipeline,
+    /// The non-cookie lighting group variant the base pipeline binds at group 1.
     pub variant: LightingVariant,
+    /// The lighting group variant used when light cookies or IES profiles are active.
+    pub cookie_variant: LightingVariant,
+    cookie_lazy: Option<DeferredCookieLazy>,
     /// The G-buffer textures, sampler, depth, model target and receiver table
     /// (group 2).
     pub gbuffer_bg_layout: acacia_gpu::api::BindGroupLayout,
@@ -114,17 +173,8 @@ impl DeferredLightingPipelineRes {
             usage: acacia_rhi::BufferUsages::STORAGE,
         })?;
 
-        let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true);
-        let mut defines = BTreeSet::new();
-        if variant.shadowed() {
-            defines.insert("HAS_SHADOWS".to_string());
-        }
-        if variant.cookies() {
-            defines.insert("HAS_COOKIES".to_string());
-        }
-        if variant.reflections() {
-            defines.insert("HAS_SSR".to_string());
-        }
+        let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true, false);
+        let mut defines: BTreeSet<String> = variant.shader_defines().into_iter().map(str::to_string).collect();
         let package = crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines.clone())?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("deferred_lighting_shader"),
@@ -162,14 +212,68 @@ impl DeferredLightingPipelineRes {
             true,
         )?;
 
+        let cookie_variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true, true);
+        let cookie_lazy = if cookie_variant != variant {
+            let mut cookie_defines: BTreeSet<String> = cookie_variant
+                .shader_defines()
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            let cookie_package =
+                crate::shader_package::variant(shaders, "pbr_deferred_lighting", cookie_defines.clone())?;
+            cookie_defines.insert("HAS_SSS_SPLIT".to_string());
+            let cookie_split_package =
+                crate::shader_package::variant(shaders, "pbr_deferred_lighting", cookie_defines)?;
+            let cookie_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+                label: Some("deferred_lighting_cookie_pipeline"),
+                bind_group_layouts: &[
+                    Some(bind_groups.get_layout(layouts.camera_bg_layout)?),
+                    Some(bind_groups.get_layout(layouts.lighting.layout(cookie_variant))?),
+                    Some(&gbuffer_bg_layout),
+                ],
+                immediate_size: 0,
+            })?;
+            Some(DeferredCookieLazy {
+                gpu: gpu.clone(),
+                pipeline_layout: cookie_layout,
+                package: cookie_package,
+                split_package: cookie_split_package,
+                target,
+                pipelines: Mutex::new(None),
+            })
+        } else {
+            None
+        };
+
         Ok(Self {
             pipeline,
             split_pipeline,
             variant,
+            cookie_variant,
+            cookie_lazy,
             gbuffer_bg_layout,
             placeholder_instances,
             layouts,
             target,
+        })
+    }
+
+    pub fn lighting_variant(&self, cookies_active: bool) -> LightingVariant {
+        if cookies_active {
+            self.cookie_variant
+        } else {
+            self.variant
+        }
+    }
+
+    pub fn pipeline_for(&self, split: bool, cookies_active: bool) -> Result<RenderPipeline, acacia_gpu::GpuError> {
+        if cookies_active && let Some(lazy) = self.cookie_lazy.as_ref() {
+            return lazy.pipeline_for(split);
+        }
+        Ok(if split {
+            self.split_pipeline.clone()
+        } else {
+            self.pipeline.clone()
         })
     }
 

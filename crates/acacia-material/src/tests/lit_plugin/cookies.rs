@@ -275,3 +275,78 @@ fn atlas_repack_recopies_earlier_active_lights_in_the_same_frame() {
     prepare_light_cookies(&mut world);
     assert_eq!(world.resource::<LightCookies3D>().atlas_stats().copy_count, 6);
 }
+
+#[test]
+fn removing_last_cookie_light_releases_gpu_atlas_and_table_buffer() {
+    let Some(mut world) = test_world_with_limits(128, 64) else {
+        return;
+    };
+    let handle = world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .create(8, 8, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
+        .unwrap();
+    let entity = world.spawn();
+    world.insert(
+        entity,
+        DirectionalLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))),
+    );
+    world.insert(entity, WorldTransform3D::identity());
+
+    prepare_light_cookies(&mut world);
+    {
+        let cookies = world.resource::<LightCookies3D>();
+        assert!(cookies.is_active());
+        assert!(cookies.atlas_view().is_some());
+        assert!(cookies.table_buffer().is_some());
+    }
+
+    world.despawn(entity);
+    prepare_light_cookies(&mut world);
+    {
+        let cookies = world.resource::<LightCookies3D>();
+        assert!(!cookies.is_active());
+        assert!(cookies.atlas_view().is_none());
+        assert!(cookies.table_buffer().is_none());
+        assert_eq!(cookies.atlas_stats().resident_count, 0);
+    }
+}
+
+#[test]
+fn unsupported_cookie_warns_once_and_never_allocates_slot() {
+    let Some(mut world) = test_world_with_limits(128, 64) else {
+        return;
+    };
+    let mut render_reg = acacia_gpu::RenderTextureRegistry::new();
+    let rt_handle = render_reg.create(8, 8, TextureFormat::Rgba8UnormSrgb).unwrap();
+    world.insert_resource(render_reg);
+
+    let entity = world.spawn();
+    world.insert(
+        entity,
+        SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Render(rt_handle.value()))),
+    );
+    world.insert(entity, WorldTransform3D::identity());
+
+    let first_logs = capture_logs(|| prepare_light_cookies(&mut world));
+    assert_eq!(
+        first_logs
+            .iter()
+            .filter(|line| line.contains("light cookie texture format or sample count is unsupported"))
+            .count(),
+        1,
+        "expected 1 unsupported warning, got {first_logs:?}"
+    );
+    assert_eq!(world.resource::<LightCookies3D>().cookie_slot(entity), LIGHT_PARAM_NONE);
+    assert_eq!(world.resource::<LightCookies3D>().atlas_stats().resident_count, 0);
+
+    let second_logs = capture_logs(|| prepare_light_cookies(&mut world));
+    assert_eq!(
+        second_logs
+            .iter()
+            .filter(|line| line.contains("light cookie texture format or sample count is unsupported"))
+            .count(),
+        0,
+        "unsupported cookie warning must fire once per light, got {second_logs:?}"
+    );
+    assert_eq!(world.resource::<LightCookies3D>().cookie_slot(entity), LIGHT_PARAM_NONE);
+}

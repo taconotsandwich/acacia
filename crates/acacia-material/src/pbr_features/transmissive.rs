@@ -100,7 +100,15 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
                         tracing::warn!("forward_transmissive: camera bind group creation failed");
                         return;
                     };
-                    let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.transmissive_lighting) else {
+                    let cookies_active = world
+                        .get_resource::<crate::light_cookies::LightCookies3D>()
+                        .is_some_and(|cookies| cookies.is_active());
+                    let variant = pipeline_res.lighting_for(PbrPass::ForwardTransmissive, cookies_active);
+                    if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
+                    {
+                        group.log_cookie_budget_drops(res.gpu, false, variant);
+                    }
+                    let Some(lighting_bg) = lighting.bind(world, res, variant) else {
                         return;
                     };
 
@@ -114,7 +122,7 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
                         world,
                         res,
                         &pipeline_res,
-                        PbrPass::ForwardTransmissive,
+                        super::PbrBucketPass::new(PbrPass::ForwardTransmissive, cookies_active),
                         batch_buffers,
                         &[crate::OpaqueBucket::ForwardTransmissive],
                     )
@@ -125,11 +133,14 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
                             .iter()
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
                         draw_pbr(pass, world, res, draws, |cmd| {
-                            pipeline_res.lookup(PbrVariantKey {
-                                pass: PbrPass::ForwardTransmissive,
-                                crossfade: cmd.crossfade && cmd.instances.is_none(),
-                                double_sided: cmd.double_sided,
-                            })
+                            pipeline_res.lookup_for(
+                                PbrVariantKey {
+                                    pass: PbrPass::ForwardTransmissive,
+                                    crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                    double_sided: cmd.double_sided,
+                                },
+                                cookies_active,
+                            )
                         });
                     }
                 });

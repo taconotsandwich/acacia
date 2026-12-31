@@ -25,7 +25,9 @@ fn sample_light_cookie(light: GpuLight3D, world_pos: vec3<f32>) -> vec3<f32> {
         let p = vec4<f32>(world_pos, 1.0);
         uv = fract(vec2<f32>(dot(rec.row0, p), dot(rec.row1, p)));
     } else if light_type < 1.5 {
-        // Point: equirectangular (lat-long) projection in light-local space.
+        // Point: equirectangular (lat-long) projection in light-local space,
+        // matching the atmosphere sky table convention: u = fract(atan2(z, x) / (2*pi)),
+        // v = acos(y) / pi (+Y at top, -Y at bottom, unmirrored looking outward).
         let offset = world_pos - light.position_range.xyz;
         let len = length(offset);
         if len <= 1e-6 {
@@ -33,7 +35,7 @@ fn sample_light_cookie(light: GpuLight3D, world_pos: vec3<f32>) -> vec3<f32> {
         }
         let dir = offset / len;
         let local = vec3<f32>(dot(rec.row0.xyz, dir), dot(rec.row1.xyz, dir), dot(rec.row2.xyz, dir));
-        let u = atan2(local.x, local.z) / (2.0 * PI) + 0.5;
+        let u = fract(atan2(local.z, local.x) / (2.0 * PI));
         let v = acos(clamp(local.y, -1.0, 1.0)) / PI;
         uv = vec2<f32>(u, v);
     } else if light_type < 2.5 {

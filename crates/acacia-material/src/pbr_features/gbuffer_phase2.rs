@@ -308,7 +308,7 @@ impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
                         world,
                         res,
                         &pipeline_res,
-                        PbrPass::GBuffer,
+                        super::PbrBucketPass::without_cookies(PbrPass::GBuffer),
                         phase2_buffers,
                         &[crate::OpaqueBucket::GBuffer],
                     );

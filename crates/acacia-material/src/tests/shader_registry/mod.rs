@@ -88,6 +88,10 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     fn with_cookies_and_reflections(sets: Vec<BTreeSet<&str>>) -> Vec<BTreeSet<&str>> {
         let mut all = sets.clone();
         for mut set in sets.clone() {
+            set.insert("HAS_SSR");
+            all.push(set);
+        }
+        for mut set in sets.clone() {
             set.insert("HAS_COOKIES");
             all.push(set);
         }

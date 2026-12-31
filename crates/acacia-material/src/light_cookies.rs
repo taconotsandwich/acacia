@@ -12,7 +12,7 @@ use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{Buffer, TextureView};
 use acacia_light3d::engine::decode_ies_rgba8;
 use acacia_light3d::{DirectionalLight3D, LightBakeMode, PointLight3D, RectLight, SpotLight3D};
-use acacia_render::{CookieAtlas, CookieAtlasError, CookieAtlasStats, CookieKey};
+use acacia_render::{COOKIE_ATLAS_IDLE_EVICT_FRAMES, CookieAtlas, CookieAtlasError, CookieAtlasStats, CookieKey};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use glam::{Quat, Vec2, Vec3};
 
@@ -66,12 +66,19 @@ struct CachedIesRange {
 pub struct LightCookies3D {
     atlas: CookieAtlas,
     table_buffer: Option<Buffer>,
-    last_uploaded: Vec<u8>,
+    table: LightCookieTable,
+    active_slot_count: usize,
+    table_dirty: bool,
+    requests: Vec<LightCookieRequest>,
     cookie_slots: HashMap<Entity, u32>,
     ies_slots: HashMap<Entity, u32>,
     ies_ranges: HashMap<TextureRef, CachedIesRange>,
+    full_this_frame: HashSet<Entity>,
+    invalid_ies_this_frame: HashSet<Entity>,
+    unsupported_this_frame: HashSet<Entity>,
     warned_full_lights: HashSet<Entity>,
     warned_invalid_ies: HashSet<Entity>,
+    warned_unsupported_cookies: HashSet<Entity>,
 }
 
 impl Resource for LightCookies3D {}
@@ -87,12 +94,19 @@ impl LightCookies3D {
         Self {
             atlas: CookieAtlas::new(),
             table_buffer: None,
-            last_uploaded: Vec::new(),
+            table: LightCookieTable::default(),
+            active_slot_count: 0,
+            table_dirty: false,
+            requests: Vec::new(),
             cookie_slots: HashMap::new(),
             ies_slots: HashMap::new(),
             ies_ranges: HashMap::new(),
+            full_this_frame: HashSet::new(),
+            invalid_ies_this_frame: HashSet::new(),
+            unsupported_this_frame: HashSet::new(),
             warned_full_lights: HashSet::new(),
             warned_invalid_ies: HashSet::new(),
+            warned_unsupported_cookies: HashSet::new(),
         }
     }
 
@@ -103,6 +117,12 @@ impl LightCookies3D {
             atlas: CookieAtlas::with_limits(atlas_size, max_slot_size),
             ..Self::new()
         }
+    }
+
+    /// Whether at least one light has an active cookie or IES slot ready for
+    /// GPU shading this frame.
+    pub fn is_active(&self) -> bool {
+        self.active_slot_count > 0 && self.atlas.view().is_some() && self.table_buffer.is_some()
     }
 
     pub fn cookie_slot(&self, entity: Entity) -> u32 {
@@ -125,6 +145,42 @@ impl LightCookies3D {
         self.atlas.stats()
     }
 
+    fn has_resident_or_gpu_state(&self) -> bool {
+        !self.cookie_slots.is_empty()
+            || !self.ies_slots.is_empty()
+            || !self.ies_ranges.is_empty()
+            || !self.warned_full_lights.is_empty()
+            || !self.warned_invalid_ies.is_empty()
+            || !self.warned_unsupported_cookies.is_empty()
+            || self.active_slot_count > 0
+            || self.table_buffer.is_some()
+            || self.atlas.view().is_some()
+            || self.atlas.stats().resident_count > 0
+    }
+
+    fn clear_and_release_gpu(&mut self) {
+        self.cookie_slots.clear();
+        self.ies_slots.clear();
+        self.ies_ranges.clear();
+        self.warned_full_lights.clear();
+        self.warned_invalid_ies.clear();
+        self.warned_unsupported_cookies.clear();
+        for slot in &mut self.table.slots[..self.active_slot_count] {
+            *slot = GpuLightCookie::default();
+        }
+        self.active_slot_count = 0;
+        self.table_dirty = false;
+        self.table_buffer = None;
+        self.atlas.clear_and_release_gpu();
+    }
+
+    fn write_slot(&mut self, slot_index: usize, record: GpuLightCookie) {
+        if self.table.slots[slot_index] != record {
+            self.table.slots[slot_index] = record;
+            self.table_dirty = true;
+        }
+    }
+
     fn ensure_table_buffer(&mut self, gpu: &GpuDevice) -> Option<&Buffer> {
         if self.table_buffer.is_none() {
             let buffer = gpu
@@ -135,20 +191,20 @@ impl LightCookies3D {
                 ))
                 .ok()?;
             self.table_buffer = Some(buffer);
+            self.table_dirty = true;
         }
         self.table_buffer.as_ref()
     }
 
-    fn upload_table(&mut self, gpu: &GpuDevice, table: &LightCookieTable) {
-        let bytes = bytemuck::bytes_of(table);
-        if self.table_buffer.is_some() && self.last_uploaded.as_slice() == bytes {
+    fn upload_table_if_dirty(&mut self, gpu: &GpuDevice) {
+        if !self.table_dirty && self.table_buffer.is_some() {
             return;
         }
-        if let Some(buffer) = self.ensure_table_buffer(gpu)
-            && gpu.write_buffer(buffer, 0, bytes).is_ok()
+        if self.ensure_table_buffer(gpu).is_some()
+            && let Some(buffer) = self.table_buffer.as_ref()
+            && gpu.write_buffer(buffer, 0, bytemuck::bytes_of(&self.table)).is_ok()
         {
-            self.last_uploaded.clear();
-            self.last_uploaded.extend_from_slice(bytes);
+            self.table_dirty = false;
         }
     }
 }
@@ -185,8 +241,91 @@ enum LightCookieRequest {
     },
 }
 
-fn collect_requests(world: &World) -> Vec<LightCookieRequest> {
-    let mut requests = Vec::new();
+impl LightCookieRequest {
+    fn kind_rank(self) -> u8 {
+        match self {
+            Self::Directional { .. } => 0,
+            Self::Point { .. } => 1,
+            Self::Spot { .. } => 2,
+            Self::Rect { .. } => 3,
+        }
+    }
+
+    fn entity(self) -> Entity {
+        match self {
+            Self::Directional { entity, .. }
+            | Self::Point { entity, .. }
+            | Self::Spot { entity, .. }
+            | Self::Rect { entity, .. } => entity,
+        }
+    }
+
+    fn mark_active_keys(self, atlas: &mut CookieAtlas) {
+        match self {
+            Self::Directional { cookie, .. } | Self::Rect { cookie, .. } => {
+                if !cookie.is_nil() {
+                    atlas.mark_active(CookieKey::Cookie(cookie));
+                }
+            }
+            Self::Point {
+                cookie, ies_profile, ..
+            }
+            | Self::Spot {
+                cookie, ies_profile, ..
+            } => {
+                if !cookie.is_nil() {
+                    atlas.mark_active(CookieKey::Cookie(cookie));
+                }
+                if !ies_profile.is_nil() {
+                    atlas.mark_active(CookieKey::IesProfile(ies_profile));
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn has_any_cookie_light(world: &World) -> bool {
+    let mut found = false;
+    world.query_each::<(&DirectionalLight3D, &WorldTransform3D), Active, ()>(|(light, _)| {
+        if !found && light.bake_mode() != LightBakeMode::Baked && !light.cookie().is_nil() {
+            found = true;
+        }
+    });
+    if found {
+        return true;
+    }
+    world.query_each::<(&PointLight3D, &WorldTransform3D), Active, ()>(|(light, _)| {
+        if !found
+            && light.bake_mode() != LightBakeMode::Baked
+            && (!light.cookie().is_nil() || !light.ies_profile().is_nil())
+        {
+            found = true;
+        }
+    });
+    if found {
+        return true;
+    }
+    world.query_each::<(&SpotLight3D, &WorldTransform3D), Active, ()>(|(light, _)| {
+        if !found
+            && light.bake_mode() != LightBakeMode::Baked
+            && (!light.cookie().is_nil() || !light.ies_profile().is_nil())
+        {
+            found = true;
+        }
+    });
+    if found {
+        return true;
+    }
+    world.query_each::<(&RectLight, &WorldTransform3D), Active, ()>(|(light, _)| {
+        if !found && light.bake_mode() != LightBakeMode::Baked && !light.cookie().is_nil() {
+            found = true;
+        }
+    });
+    found
+}
+
+fn collect_requests_into(world: &World, requests: &mut Vec<LightCookieRequest>) {
+    requests.clear();
     world.query_each::<(Entity, &DirectionalLight3D, &WorldTransform3D), Active, ()>(|(entity, light, transform)| {
         if light.bake_mode() != LightBakeMode::Baked && !light.cookie().is_nil() {
             requests.push(LightCookieRequest::Directional {
@@ -231,31 +370,56 @@ fn collect_requests(world: &World) -> Vec<LightCookieRequest> {
             });
         }
     });
-    requests
+    // Stable ordering so atlas/table overflow always selects the same lights
+    // across frames regardless of ECS iteration order.
+    requests.sort_unstable_by_key(|req| (req.kind_rank(), req.entity().index(), req.entity().generation()));
 }
 
-fn planar_cookie_record(origin: Vec3, rotation: Quat, size: Vec2, uv_rect: [f32; 4]) -> GpuLightCookie {
+/// Projection rows for planar (directional / rect) cookies.
+///
+/// Viewed from the light looking along local `+Z` with local `+Y` up in our
+/// right-handed frame, screen-right (`+u`) is local `-X` and screen-down (`+v`)
+/// is local `-Y`, so the projected texture reads unmirrored like a projector
+/// slide with its top at `+Y`.
+pub(crate) fn planar_cookie_record(origin: Vec3, rotation: Quat, size: Vec2, uv_rect: [f32; 4]) -> GpuLightCookie {
     let sx = size.x.max(1e-5);
     let sy = size.y.max(1e-5);
-    let right = (rotation * Vec3::X) / sx;
-    let up = (rotation * Vec3::Y) / sy;
+    let screen_right = -(rotation * Vec3::X) / sx;
+    let screen_down = -(rotation * Vec3::Y) / sy;
     GpuLightCookie {
-        row0: [right.x, right.y, right.z, -origin.dot(right) + 0.5],
-        row1: [-up.x, -up.y, -up.z, origin.dot(up) + 0.5],
+        row0: [
+            screen_right.x,
+            screen_right.y,
+            screen_right.z,
+            -origin.dot(screen_right) + 0.5,
+        ],
+        row1: [
+            screen_down.x,
+            screen_down.y,
+            screen_down.z,
+            -origin.dot(screen_down) + 0.5,
+        ],
         row2: [0.0; 4],
         uv_rect,
     }
 }
 
-fn spot_cookie_record(origin: Vec3, rotation: Quat, outer_angle: f32, uv_rect: [f32; 4]) -> GpuLightCookie {
+/// Projection rows for perspective spot cone cookies (`+Z` forward, `+Y` up,
+/// screen-right `-X`, screen-down `-Y`, unmirrored as seen from the light).
+pub(crate) fn spot_cookie_record(origin: Vec3, rotation: Quat, outer_angle: f32, uv_rect: [f32; 4]) -> GpuLightCookie {
     let tan_outer = outer_angle.clamp(1e-4, std::f32::consts::FRAC_PI_2 - 1e-4).tan();
     let scale = 0.5 / tan_outer;
-    let right = (rotation * Vec3::X) * scale;
-    let up = (rotation * Vec3::Y) * scale;
+    let screen_right = -(rotation * Vec3::X) * scale;
+    let screen_down = -(rotation * Vec3::Y) * scale;
     let forward = rotation * Vec3::Z;
     GpuLightCookie {
-        row0: [right.x, right.y, right.z, -origin.dot(right)],
-        row1: [-up.x, -up.y, -up.z, origin.dot(up)],
+        row0: [
+            screen_right.x,
+            screen_right.y,
+            screen_right.z,
+            -origin.dot(screen_right),
+        ],
+        row1: [screen_down.x, screen_down.y, screen_down.z, -origin.dot(screen_down)],
         row2: [forward.x, forward.y, forward.z, -origin.dot(forward)],
         uv_rect,
     }
@@ -276,19 +440,12 @@ fn basis_record(rotation: Quat, row0_w: f32, row1_w: f32, row2_w: f32, uv_rect: 
 /// Exclusive `Phase::PreRender` system preparing the shared cookie/IES atlas
 /// and uniform slot table before [`crate::prepare_lights`].
 pub fn prepare_light_cookies(world: &mut World) {
-    let requests = collect_requests(world);
-    if requests.is_empty() {
-        let needs_clear = world.get_resource::<LightCookies3D>().is_some_and(|state| {
-            !state.cookie_slots.is_empty()
-                || !state.ies_slots.is_empty()
-                || !state.warned_full_lights.is_empty()
-                || !state.warned_invalid_ies.is_empty()
-        });
+    if !has_any_cookie_light(world) {
+        let needs_clear = world
+            .get_resource::<LightCookies3D>()
+            .is_some_and(|state| state.has_resident_or_gpu_state());
         if needs_clear && let Some(mut state) = world.get_resource_mut::<LightCookies3D>() {
-            state.cookie_slots.clear();
-            state.ies_slots.clear();
-            state.warned_full_lights.clear();
-            state.warned_invalid_ies.clear();
+            state.clear_and_release_gpu();
         }
         return;
     }
@@ -297,44 +454,82 @@ pub fn prepare_light_cookies(world: &mut World) {
         return;
     };
 
-    let mut state = world.remove_resource::<LightCookies3D>().unwrap_or_default();
-    state.atlas.begin_frame();
+    if world.get_resource::<LightCookies3D>().is_none() {
+        world.insert_resource(LightCookies3D::default());
+    }
 
-    let mut full_this_frame: HashSet<Entity> = HashSet::new();
-    let mut invalid_ies_this_frame: HashSet<Entity> = HashSet::new();
-    let mut repacked_once = false;
+    world.resource_scope::<LightCookies3D, _>(|world, mut state| {
+        let mut requests = std::mem::take(&mut state.requests);
+        let mut full_this_frame = std::mem::take(&mut state.full_this_frame);
+        let mut invalid_ies_this_frame = std::mem::take(&mut state.invalid_ies_this_frame);
+        let mut unsupported_this_frame = std::mem::take(&mut state.unsupported_this_frame);
 
-    let table = loop {
-        let repacks_before = state.atlas.stats().repack_count;
-        state.cookie_slots.clear();
-        state.ies_slots.clear();
-        let mut table = LightCookieTable::default();
-        full_this_frame.clear();
-        invalid_ies_this_frame.clear();
-
-        assign_light_slots(
-            &mut state,
-            world,
-            &requests,
-            &mut table,
-            &mut full_this_frame,
-            &mut invalid_ies_this_frame,
-        );
-
-        // If a later light triggered an atlas shelf repack mid-pass, re-run
-        // once so earlier active lights re-copy into their moved rects and
-        // receive their updated UV rects on this same frame.
-        if !repacked_once && state.atlas.stats().repack_count != repacks_before {
-            repacked_once = true;
-            continue;
+        collect_requests_into(world, &mut requests);
+        state.atlas.begin_frame();
+        for &req in &requests {
+            req.mark_active_keys(&mut state.atlas);
         }
-        break table;
-    };
 
-    state.warned_full_lights.retain(|e| full_this_frame.contains(e));
-    state.warned_invalid_ies.retain(|e| invalid_ies_this_frame.contains(e));
-    state.upload_table(&gpu, &table);
-    world.insert_resource(state);
+        let mut repacked_once = false;
+        loop {
+            let repacks_before = state.atlas.stats().repack_count;
+            let prev_slot_count = state.active_slot_count;
+            state.cookie_slots.clear();
+            state.ies_slots.clear();
+            full_this_frame.clear();
+            invalid_ies_this_frame.clear();
+            unsupported_this_frame.clear();
+
+            let next_slot = assign_light_slots(
+                &mut state,
+                world,
+                &requests,
+                &mut full_this_frame,
+                &mut invalid_ies_this_frame,
+                &mut unsupported_this_frame,
+            );
+            if next_slot < prev_slot_count {
+                for slot in &mut state.table.slots[next_slot..prev_slot_count] {
+                    *slot = GpuLightCookie::default();
+                }
+                state.table_dirty = true;
+            }
+            state.active_slot_count = next_slot;
+
+            // If a later light triggered an atlas shelf repack mid-pass, re-run
+            // once so earlier active lights whose rects moved re-copy and
+            // receive their updated UV rects on this same frame.
+            if !repacked_once && state.atlas.stats().repack_count != repacks_before {
+                repacked_once = true;
+                continue;
+            }
+            break;
+        }
+
+        state.atlas.evict_idle(COOKIE_ATLAS_IDLE_EVICT_FRAMES);
+        let state = &mut *state;
+        let atlas = &state.atlas;
+        state
+            .ies_ranges
+            .retain(|tex, _| atlas.contains_key(CookieKey::IesProfile(*tex)));
+        state.warned_full_lights.retain(|e| full_this_frame.contains(e));
+        state.warned_invalid_ies.retain(|e| invalid_ies_this_frame.contains(e));
+        state
+            .warned_unsupported_cookies
+            .retain(|e| unsupported_this_frame.contains(e));
+
+        if state.active_slot_count > 0 {
+            state.upload_table_if_dirty(&gpu);
+        } else if state.atlas.stats().resident_count == 0 {
+            state.table_buffer = None;
+            state.table_dirty = false;
+        }
+
+        state.requests = requests;
+        state.full_this_frame = full_this_frame;
+        state.invalid_ies_this_frame = invalid_ies_this_frame;
+        state.unsupported_this_frame = unsupported_this_frame;
+    });
 }
 
 fn check_slot_capacity(
@@ -361,10 +556,10 @@ fn assign_light_slots(
     state: &mut LightCookies3D,
     world: &mut World,
     requests: &[LightCookieRequest],
-    table: &mut LightCookieTable,
     full_this_frame: &mut HashSet<Entity>,
     invalid_ies_this_frame: &mut HashSet<Entity>,
-) {
+    unsupported_this_frame: &mut HashSet<Entity>,
+) -> usize {
     let mut next_slot: usize = 0;
 
     for &request in requests {
@@ -377,9 +572,11 @@ fn assign_light_slots(
                 cookie_size,
             } => {
                 if check_slot_capacity(state, entity, next_slot, full_this_frame)
-                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
+                    && let Some(uv_rect) =
+                        resolve_cookie_for_light(state, world, entity, cookie, full_this_frame, unsupported_this_frame)
                 {
-                    table.slots[next_slot] = planar_cookie_record(origin, rotation, cookie_size, uv_rect);
+                    let record = planar_cookie_record(origin, rotation, cookie_size, uv_rect);
+                    state.write_slot(next_slot, record);
                     state.cookie_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
@@ -392,9 +589,11 @@ fn assign_light_slots(
             } => {
                 if !cookie.is_nil()
                     && check_slot_capacity(state, entity, next_slot, full_this_frame)
-                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
+                    && let Some(uv_rect) =
+                        resolve_cookie_for_light(state, world, entity, cookie, full_this_frame, unsupported_this_frame)
                 {
-                    table.slots[next_slot] = basis_record(rotation, 0.0, 0.0, 0.0, uv_rect);
+                    let record = basis_record(rotation, 0.0, 0.0, 0.0, uv_rect);
+                    state.write_slot(next_slot, record);
                     state.cookie_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
@@ -409,8 +608,8 @@ fn assign_light_slots(
                         invalid_ies_this_frame,
                     )
                 {
-                    table.slots[next_slot] =
-                        basis_record(rotation, range.theta_min_rad, range.theta_max_rad, 0.0, uv_rect);
+                    let record = basis_record(rotation, range.theta_min_rad, range.theta_max_rad, 0.0, uv_rect);
+                    state.write_slot(next_slot, record);
                     state.ies_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
@@ -425,9 +624,11 @@ fn assign_light_slots(
             } => {
                 if !cookie.is_nil()
                     && check_slot_capacity(state, entity, next_slot, full_this_frame)
-                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
+                    && let Some(uv_rect) =
+                        resolve_cookie_for_light(state, world, entity, cookie, full_this_frame, unsupported_this_frame)
                 {
-                    table.slots[next_slot] = spot_cookie_record(origin, rotation, outer_angle, uv_rect);
+                    let record = spot_cookie_record(origin, rotation, outer_angle, uv_rect);
+                    state.write_slot(next_slot, record);
                     state.cookie_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
@@ -442,8 +643,8 @@ fn assign_light_slots(
                         invalid_ies_this_frame,
                     )
                 {
-                    table.slots[next_slot] =
-                        basis_record(rotation, range.theta_min_rad, range.theta_max_rad, 0.0, uv_rect);
+                    let record = basis_record(rotation, range.theta_min_rad, range.theta_max_rad, 0.0, uv_rect);
+                    state.write_slot(next_slot, record);
                     state.ies_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
@@ -456,15 +657,18 @@ fn assign_light_slots(
                 cookie,
             } => {
                 if check_slot_capacity(state, entity, next_slot, full_this_frame)
-                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
+                    && let Some(uv_rect) =
+                        resolve_cookie_for_light(state, world, entity, cookie, full_this_frame, unsupported_this_frame)
                 {
-                    table.slots[next_slot] = planar_cookie_record(origin, rotation, size, uv_rect);
+                    let record = planar_cookie_record(origin, rotation, size, uv_rect);
+                    state.write_slot(next_slot, record);
                     state.cookie_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
             }
         }
     }
+    next_slot
 }
 
 fn resolve_cookie_for_light(
@@ -473,6 +677,7 @@ fn resolve_cookie_for_light(
     entity: Entity,
     cookie: TextureRef,
     full_this_frame: &mut HashSet<Entity>,
+    unsupported_this_frame: &mut HashSet<Entity>,
 ) -> Option<[f32; 4]> {
     match state.atlas.resolve_cookie(world, cookie) {
         Ok(uv_rect) => Some(uv_rect),
@@ -483,7 +688,17 @@ fn resolve_cookie_for_light(
             }
             None
         }
-        Err(CookieAtlasError::NotReady | CookieAtlasError::Unsupported | CookieAtlasError::GpuUnavailable) => None,
+        Err(CookieAtlasError::Unsupported) => {
+            unsupported_this_frame.insert(entity);
+            if state.warned_unsupported_cookies.insert(entity) {
+                tracing::warn!(
+                    ?entity,
+                    "light cookie texture format or sample count is unsupported; drawing light without its cookie"
+                );
+            }
+            None
+        }
+        Err(CookieAtlasError::NotReady | CookieAtlasError::GpuUnavailable) => None,
     }
 }
 

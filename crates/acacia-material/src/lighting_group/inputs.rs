@@ -172,7 +172,10 @@ impl LightingInputs {
             .and_then(|profiles| res.buffers.get(profiles.buffer).ok());
         let probe_volumes = world.get_resource::<crate::baked_indirect::BakedIndirectLighting>();
         let cloud_shadow = world.get_resource::<acacia_light3d::CloudShadowView>();
-        let light_cookies = world.get_resource::<crate::light_cookies::LightCookies3D>();
+        let light_cookies = variant
+            .cookies()
+            .then(|| world.get_resource::<crate::light_cookies::LightCookies3D>())
+            .flatten();
         let sources = LightingSources {
             lights,
             clusters,

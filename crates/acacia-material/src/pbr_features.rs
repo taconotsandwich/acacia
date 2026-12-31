@@ -29,6 +29,26 @@ pub use gbuffer::AcaciaGBufferFeature;
 pub(crate) use gbuffer_phase2::{AcaciaGBufferPhase2Feature, AcaciaPhase1DepthCopyFeature};
 pub use transmissive::AcaciaForwardTransmissiveFeature;
 
+/// Which PBR pass and cookie mode `draw_pbr_opaque_buckets` resolves pipelines for.
+#[derive(Clone, Copy)]
+pub(crate) struct PbrBucketPass {
+    pub(crate) pass: PbrPass,
+    pub(crate) cookies_active: bool,
+}
+
+impl PbrBucketPass {
+    pub(crate) const fn new(pass: PbrPass, cookies_active: bool) -> Self {
+        Self { pass, cookies_active }
+    }
+
+    pub(crate) const fn without_cookies(pass: PbrPass) -> Self {
+        Self {
+            pass,
+            cookies_active: false,
+        }
+    }
+}
+
 /// Draw each of `draws` that its material draws in its pass, with the
 /// material's bind group for that pass, through the pipeline `pipeline_for`
 /// picks for it, once the groups before the model's are bound. The pipeline
@@ -39,7 +59,7 @@ pub(crate) fn draw_pbr_opaque_buckets(
     world: &World,
     res: &RenderResources<'_>,
     pipeline_res: &PbrPipelineRes,
-    pbr_pass: PbrPass,
+    bucket_pass: PbrBucketPass,
     buffers: Option<CompactBufferIds>,
     buckets: &[OpaqueBucket],
 ) -> Option<bool> {
@@ -48,11 +68,14 @@ pub(crate) fn draw_pbr_opaque_buckets(
             crossfade,
             double_sided,
         } => pipeline_res
-            .lookup(PbrVariantKey {
-                pass: pbr_pass,
-                crossfade: *crossfade,
-                double_sided: *double_sided,
-            })
+            .lookup_for(
+                PbrVariantKey {
+                    pass: bucket_pass.pass,
+                    crossfade: *crossfade,
+                    double_sided: *double_sided,
+                },
+                bucket_pass.cookies_active,
+            )
             .map(ResolvedPipelines::One),
         _ => Err(acacia_gpu::GpuError::Command("unexpected non-PBR batch spec".into())),
     })

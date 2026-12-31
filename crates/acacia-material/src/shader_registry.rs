@@ -15,10 +15,10 @@
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
 //! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,
 //!   `HAS_SHADOWS`, `ALPHA_TO_COVERAGE`, and the lighting tiers with
-//!   `HAS_COOKIES` and `HAS_COOKIES`+`HAS_SSR`.
+//!   `HAS_SSR`, `HAS_COOKIES`, and `HAS_COOKIES`+`HAS_SSR`.
 //! - `pbr/deferred.rs` (`DeferredLightingPipelineRes::new`): baseline,
 //!   `HAS_SHADOWS`, `HAS_SSS_SPLIT`, and the lighting tiers with
-//!   `HAS_COOKIES` and `HAS_COOKIES`+`HAS_SSR`.
+//!   `HAS_SSR`, `HAS_COOKIES`, and `HAS_COOKIES`+`HAS_SSR`.
 //! - `stylized/pipeline.rs` (`StylizedPipelineRes::new`): baseline,
 //!   `LOD_CROSSFADE`.
 //! - Everything else is a static single-variant module (`includes: &[]`
@@ -152,6 +152,14 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_SSR"],
+        &["HAS_SSR", "LOD_CROSSFADE"],
+        &["HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
         &["HAS_COOKIES"],
         &["HAS_COOKIES", "LOD_CROSSFADE"],
         &["HAS_COOKIES", "HAS_SHADOWS"],
@@ -228,6 +236,10 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SHADOWS"],
         &["HAS_SSS_SPLIT"],
         &["HAS_SHADOWS", "HAS_SSS_SPLIT"],
+        &["HAS_SSR"],
+        &["HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_SSR", "HAS_SSS_SPLIT"],
+        &["HAS_SSR", "HAS_SHADOWS", "HAS_SSS_SPLIT"],
         &["HAS_COOKIES"],
         &["HAS_COOKIES", "HAS_SHADOWS"],
         &["HAS_COOKIES", "HAS_SSS_SPLIT"],
