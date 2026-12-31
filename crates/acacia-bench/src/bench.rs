@@ -53,10 +53,11 @@ impl From<&str> for Failure {
     }
 }
 
-const COMMANDS: [&str; 9] = [
+const COMMANDS: [&str; 10] = [
     "list",
     "check",
     "build",
+    "smoke",
     "run",
     "show",
     "functions",
@@ -108,7 +109,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, Failure> 
         return Ok(false);
     }
     let selection = registry.select(&options.set).map_err(|error| error.to_string())?;
-    if matches!(action, "build" | "run" | "record" | "gate") {
+    if matches!(action, "build" | "smoke" | "run" | "record" | "gate") {
         let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
         let _reservation = storage::retention::reserve(&home)?;
         storage::retention::prune_current_targets(&home, &registry.targets.keys().cloned().collect())?;
@@ -132,6 +133,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, Failure> 
         "build" => {
             prepare::build(&root, &selection, &options.set, options.engine_profile.as_deref())?;
         }
+        "smoke" => runner::smoke::run(&root, &selection, &options)?,
         "run" => return Ok(runner::run(&root, &selection, &options)?),
         "show" => {
             let home = storage::namespace::Namespace::open(&storage::home()?, &root, "show")?.directory;
@@ -185,6 +187,8 @@ fn print_help() {
     println!("  covering [BASE]      List targets covering changes since BASE (default main) or");
     println!("                       --path PATH..., counted first, with ready run commands.");
     println!("  build [SET|TARGET]    Prepare/cache binaries, samples and fixtures without measuring.");
+    println!("  smoke [SET|TARGET]    Build, then start every case once outside Valgrind; fail when one");
+    println!("                       does not build or run to its end. Measures and saves nothing.");
     println!("  run [SET|TARGET]      Prepare current inputs, measure repeats, save the latest run");
     println!("                       and print each case's median, extremes and repeat count.");
     println!("  show [SET|TARGET]     Print the saved values of this worktree's latest run again.");
@@ -197,7 +201,7 @@ fn print_help() {
     println!("                       no sample could be judged; exit {UNAVAILABLE_EXIT} without the baseline.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");
     println!();
-    println!("Build, run, record and gate options:");
+    println!("Build, smoke, run, record and gate options:");
     println!("  --engine-profile SEL Scope host crates to a bundled profile, package list, or .toml file;");
     println!("                       defaults to {DEFAULT_ENGINE_PROFILE}; name the packages a target needs.");
     println!();

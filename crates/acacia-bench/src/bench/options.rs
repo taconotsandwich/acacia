@@ -52,7 +52,7 @@ impl BenchOptions {
             if !measures && action != "compare" && parsed.baseline.is_some() {
                 return Err(format!("bench {action} does not use --baseline"));
             }
-            if !measures && action != "build" && parsed.engine_profile.is_some() {
+            if !measures && !matches!(action, "build" | "smoke") && parsed.engine_profile.is_some() {
                 return Err(format!("bench {action} does not use --engine-profile"));
             }
             if action == "check" && parsed.set.is_some() {

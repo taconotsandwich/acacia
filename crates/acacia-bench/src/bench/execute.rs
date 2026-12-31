@@ -5,7 +5,12 @@ use super::{
 };
 use acacia_bench::registry::Runner;
 use serde_json::Value;
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
 
 /// The address space the .NET garbage collector reserves under Valgrind:
 /// 32 GiB, in the hexadecimal form the runtime reads.
@@ -31,7 +36,90 @@ pub(super) fn collect(
         .map_err(|error| format!("{}: program {}: {error}", target.id, program.executable.display()))
 }
 
+/// Runs `case` of `target` to its end outside Valgrind and reads nothing it
+/// measured: a counted program takes the same arguments as under Callgrind,
+/// whose client requests do nothing there.
+pub(super) fn start(target: &BenchmarkTarget, program: &Program, case: Option<&str>, raw: &Path) -> Result<(), String> {
+    launch(target, program, case, raw, false)
+        .and_then(|output| {
+            let criterion = matches!(target.runner, Runner::CargoInstructions | Runner::CargoCriterion);
+            if criterion && !criterion_ran(&output.stdout) {
+                return Err(format!("Criterion has no case {}", case.unwrap_or(&target.id)));
+            }
+            Ok(())
+        })
+        .map_err(|error| format!("{}: program {}: {error}", target.id, program.executable.display()))
+}
+
+/// Whether Criterion in test mode ran a case: a filter that matches none runs
+/// nothing and still exits with success. The filter names one case whole, and
+/// the line Criterion prints for it cuts long names, so the line is enough.
+fn criterion_ran(stdout: &[u8]) -> bool {
+    String::from_utf8_lossy(stdout)
+        .lines()
+        .any(|line| line.starts_with("Testing "))
+}
+
 fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>, raw: &Path) -> Result<Batch, String> {
+    let output = launch(target, program, case, raw, true)?;
+    let mut batch = Batch::default();
+    let counted = target.instructions();
+    let result_file = raw.join(RESULT_FILE);
+    if counted {
+        let instructions = instruction_total(raw)?;
+        if instructions == 0 {
+            return Err(format!("{}: no measured instructions", target.id));
+        }
+        let case = case.ok_or("instruction case missing")?;
+        let metric = target
+            .case_metrics
+            .get(case)
+            .cloned()
+            .unwrap_or_else(|| target.metric.clone());
+        row(&mut batch, case.into(), metric, instructions as f64)?;
+        if result_file.is_file() {
+            measurements(
+                &fs::read(&result_file).map_err(|e| format!("read {}: {e}", result_file.display()))?,
+                &mut batch,
+            )?;
+        }
+    } else if target.runner == Runner::CargoCounter {
+        counters(target, &output.stdout, &mut batch)?;
+    } else if target.runner == Runner::ProjectTest {
+        let report_bytes = read_project_test_report(&output.stdout)?;
+        project_test_measurements(target, &report_bytes, &mut batch)?;
+    } else {
+        let data = fs::read(&result_file).map_err(|e| {
+            format!(
+                "{} emitted no measurement records at {}: {e}",
+                target.id,
+                result_file.display()
+            )
+        })?;
+        measurements(&data, &mut batch)?;
+    }
+    normalize(target, &mut batch)?;
+    for sample in &mut batch.samples {
+        if let Some(error) = &mut sample.failed {
+            *error = format!("{}: program {}: {error}", target.id, program.executable.display());
+        }
+    }
+    reduce_time_observations(target, &mut batch);
+    Ok(batch)
+}
+
+/// The file under a raw directory a workload appends its measurements to.
+const RESULT_FILE: &str = "measurements.jsonl";
+
+/// Runs the program of `target` for `case` and keeps what it printed under
+/// `raw`. A counted program runs under Callgrind only when `valgrind` is set.
+fn launch(
+    target: &BenchmarkTarget,
+    program: &Program,
+    case: Option<&str>,
+    raw: &Path,
+    valgrind: bool,
+) -> Result<Output, String> {
     fs::create_dir_all(raw).map_err(|e| format!("create raw directory {}: {e}", raw.display()))?;
     if !program.executable.is_file() {
         return Err(format!(
@@ -40,17 +128,15 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
             program.executable.display()
         ));
     }
-    let mut batch = Batch::default();
     let counted = target.instructions();
-    let mut command = if counted {
+    let mut command = if counted && valgrind {
         callgrind(target, raw, &program.executable)
     } else {
         Command::new(&program.executable)
     };
     program.configure(&mut command)?;
-    let result_file = raw.join("measurements.jsonl");
     command
-        .env("ACACIA_BENCH_OUTPUT", &result_file)
+        .env("ACACIA_BENCH_OUTPUT", raw.join(RESULT_FILE))
         .env("ACACIA_BENCH_RUN", "1");
     if counted {
         command.env("ACACIA_BENCH_CALLGRIND", "1");
@@ -103,47 +189,7 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    if counted {
-        let instructions = instruction_total(raw)?;
-        if instructions == 0 {
-            return Err(format!("{}: no measured instructions", target.id));
-        }
-        let case = case.ok_or("instruction case missing")?;
-        let metric = target
-            .case_metrics
-            .get(case)
-            .cloned()
-            .unwrap_or_else(|| target.metric.clone());
-        row(&mut batch, case.into(), metric, instructions as f64)?;
-        if result_file.is_file() {
-            measurements(
-                &fs::read(&result_file).map_err(|e| format!("read {}: {e}", result_file.display()))?,
-                &mut batch,
-            )?;
-        }
-    } else if target.runner == Runner::CargoCounter {
-        counters(target, &output.stdout, &mut batch)?;
-    } else if target.runner == Runner::ProjectTest {
-        let report_bytes = read_project_test_report(&output.stdout)?;
-        project_test_measurements(target, &report_bytes, &mut batch)?;
-    } else {
-        let data = fs::read(&result_file).map_err(|e| {
-            format!(
-                "{} emitted no measurement records at {}: {e}",
-                target.id,
-                result_file.display()
-            )
-        })?;
-        measurements(&data, &mut batch)?;
-    }
-    normalize(target, &mut batch)?;
-    for sample in &mut batch.samples {
-        if let Some(error) = &mut sample.failed {
-            *error = format!("{}: program {}: {error}", target.id, program.executable.display());
-        }
-    }
-    reduce_time_observations(target, &mut batch);
-    Ok(batch)
+    Ok(output)
 }
 
 fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command {

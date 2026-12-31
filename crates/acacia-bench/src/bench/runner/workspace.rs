@@ -14,6 +14,10 @@ impl Workspace {
         fs::create_dir_all(&directory).map_err(|e| format!("create run workspace {}: {e}", directory.display()))?;
         Ok(Self { directory })
     }
+    /// Where a run that keeps no raw output writes it: removed with the workspace.
+    pub(super) fn raw(&self) -> PathBuf {
+        self.directory.join("raw")
+    }
     pub(super) fn prepare(&self, home: &Path, artifact: &Artifact, role: &str) -> Result<Vec<Program>, String> {
         super::super::prepare::cache::verify_artifact(home, artifact)?;
         let source = artifact.directory.clone();

@@ -24,10 +24,10 @@ Package: none. Zone: dev.
 | Module | Responsibility |
 |---|---|
 | `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `Capability`, `EnvironmentFormat`, `RegistryError`, `TargetValidationError`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`, `CargoRegistryError`), `Cases` (`CasesError`), `Metric` (`MetricError`) and `MetricTable` |
-| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run`, `show`, `functions`, `compare`, `record` and `gate` commands and help; `Failure`, why a command did not complete |
+| `src/bench.rs` | `execute`: the `list`, `check`, `build`, `smoke`, `run`, `show`, `functions`, `compare`, `record` and `gate` commands and help; `Failure`, why a command did not complete |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |
-| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate; `counted.rs` measures counted cases side by side |
+| `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate; `counted.rs` measures counted cases side by side; `smoke.rs` starts every case once |
 | `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |
 | `src/bench/storage.rs`, `src/bench/storage/` | Namespaces per worktree, latest runs, baselines and their promotion, retained programs, retention |
 | `src/bench/functions.rs` | The instructions each function of a counted case holds, read from the Callgrind output its run keeps |
@@ -52,6 +52,11 @@ manifests of removed targets; `build` prepares inputs, and `run` also
 measures the requested repeats, saves the latest run and prints a `VALUE`
 line per sample: median, extremes and repeat count. `show` prints the saved
 latest run of the worktree again without building or measuring.
+`smoke` prepares as `build` does, then starts every case of every
+available target once as a measured run would, outside Valgrind. It reads,
+judges and saves nothing, and fails when a target does not build, a
+program does not exit with success or Criterion ran no such case, or
+nothing could start.
 `functions` takes a case, finds the newest latest run that measured it and
 sums the Callgrind output of its first repeat per function, each charged
 its own instructions and never its calls; a run made with `--baseline`
@@ -129,14 +134,13 @@ gate that passes has compared something.
 - `tests/integration/`: command help, `--engine-profile` scoping and
   cross-profile baseline refusal, concurrent namespaces, `project-test`
   measurement collection and gating, a gate against a recorded baseline,
-  and the `all` set against baselines with noisy timing limits and the
-  values `run`, `show` and `compare` print
-  (`tests/fixtures/command-workload.py`).
+  a smoke run, and the `all` set against baselines with noisy timing limits and the
+  values `run`, `show` and `compare` print (`command-workload.py`).
 - Steps: `fast.dev-tests-bench`; no breadth step (`NAMED_STEP_PACKAGES`).
 
 ## Entry points
 
-- The `acacia-bench` binary behind `just bench`: `list`, `check`, `build`, `run`,
+- The `acacia-bench` binary behind `just bench`: `list`, `check`, `build`, `smoke`, `run`,
   `show`, `functions`, `compare`, `record`, `gate` (`covering` goes to `acacia-dev-catalog`).
 - Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
   `registry::BENCHMARK_MANIFEST_SCHEMA`.
