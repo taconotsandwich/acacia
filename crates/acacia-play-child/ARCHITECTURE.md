@@ -143,5 +143,6 @@ The Play input extension forwards a text-bearing key as one IPC request.
 - `main` in a generated project image, and `run` with a backend of the
   caller's choosing.
 - The `play-pacing` and `inspection_latency` examples, and the
-  `script_reload` benchmark, whose modules `benches/support/` builds. It
-  includes `acacia-render-integration`'s `counted.rs` via `#[path]`.
+  `play_world` (world diffs sent to the editor) and `script_reload`
+  benchmarks, the modules of the latter built by `benches/support/`. Both
+  include `acacia-render-integration`'s `counted.rs` via `#[path]`.
