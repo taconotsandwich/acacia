@@ -31,7 +31,7 @@ impl AcaciaApp {
             // MenuEvent is queued synchronously by AppKit's selection
             // callback. Queue dismissal after it so the selection wins.
             let _ = self
-                .event_proxy
+                .event_proxy()
                 .send_event(AcaciaEvent::ContextMenuClosed(request.window, request.id));
         }
     }

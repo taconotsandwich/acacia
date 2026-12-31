@@ -298,6 +298,9 @@ server = [
 ]
 acacia-core = ["dep:acacia-spline-ffi"]
 platform-accessibility = ["acacia-winit?/accessibility"]
+# Desktop native open/save file dialogs. Weak forward enabled only by desktop
+# client compositions (never by `acacia-window` itself or by server builds).
+native-dialogs = ["acacia-window?/native-dialogs"]
 linux-x11 = ["acacia-winit?/x11"]
 linux-wayland = ["acacia-winit?/wayland"]
 linux-decorations = ["acacia-winit?/wayland-decorations"]

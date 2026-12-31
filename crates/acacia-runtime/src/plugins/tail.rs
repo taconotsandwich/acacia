@@ -47,11 +47,16 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 #[cfg(all(feature = "internal-window", not(feature = "server")))]
 fn add_window_output(app: &mut App, config: &RuntimeConfig) {
     match config.output {
-        crate::PlayerOutput::Window => app.add_plugin(acacia_winit::WinitPlugin),
-        crate::PlayerOutput::Offscreen(screen) => app.add_plugin(crate::OffscreenScreenPlugin(screen)),
+        crate::PlayerOutput::Window => {
+            app.add_plugin(acacia_winit::WinitPlugin);
+            acacia_window::engine::install_native_file_dialogs(app);
+        }
+        crate::PlayerOutput::Offscreen(screen) => {
+            app.add_plugin(crate::OffscreenScreenPlugin(screen));
+        }
         crate::PlayerOutput::Headless => {
             let screen = crate::offscreen_screen::headless_screen(&app.world);
-            app.add_plugin(crate::OffscreenScreenPlugin(screen))
+            app.add_plugin(crate::OffscreenScreenPlugin(screen));
         }
-    };
+    }
 }

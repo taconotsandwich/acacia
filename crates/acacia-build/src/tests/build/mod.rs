@@ -11,8 +11,8 @@ use super::native_plugins::{
 use super::node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature};
 use super::runtime::{
     RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION, RuntimeBuildReceipt, build_features_cargo_features,
-    graphics_backend_cargo_feature, remove_runtime_build_receipt, runtime_target_abi_matches_host,
-    write_runtime_build_receipt,
+    graphics_backend_cargo_feature, native_dialogs_cargo_feature, remove_runtime_build_receipt,
+    runtime_target_abi_matches_host, write_runtime_build_receipt,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;

@@ -579,5 +579,6 @@ fn tool_descriptor() -> FfiWindowDescriptor {
 }
 
 mod clipboard;
+mod file_dialog;
 mod monitors;
 mod pointer;

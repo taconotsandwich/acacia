@@ -2432,6 +2432,8 @@ files = [
   "Window/CursorIcon.cs",
   "Window/CursorLockMode.cs",
   "Window/CursorMode.cs",
+  "Window/FileDialogFilter.cs",
+  "Window/FileDialogOptions.cs",
   "Window/MonitorInfo.cs",
   "Window/Monitors.cs",
   "Window/MonitorsChangedEvent.cs",
@@ -2439,6 +2441,7 @@ files = [
   "Window/VideoMode.cs",
   "Window/Window.cs",
   "Window/Window.Clipboard.cs",
+  "Window/Window.FileDialog.cs",
   "Window/Window.Monitor.cs",
   "Window/WindowDescriptor.cs",
   "Window/WindowId.cs",
@@ -3851,6 +3854,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-rendering"], ["acacia-window"]]
+files = [
+  "WindowIconNativeTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-rendering"]]
 files = [
   "ColorVisionTests.cs",
@@ -4146,6 +4155,7 @@ requirements = [["acacia-window"]]
 files = [
   "AppRuntimeApiValidationTests.cs",
   "WindowClipboardNativeTests.cs",
+  "WindowDesktopNativeTests.cs",
   "WindowMonitorTests.cs",
   "WindowNativeTests.cs",
   "WindowSizingTests.cs",

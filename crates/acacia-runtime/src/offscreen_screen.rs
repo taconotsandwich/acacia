@@ -283,6 +283,8 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetTextInputPurpose { .. } => "SetTextInputPurpose",
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
             WindowCommand::SetTheme { .. } => "SetTheme",
+            WindowCommand::SetKeepScreenAwake { .. } => "SetKeepScreenAwake",
+            WindowCommand::SetIcon { .. } => "SetIcon",
             WindowCommand::RequestClose { .. } => "RequestClose",
             WindowCommand::RequestAttention { .. } => "RequestAttention",
             WindowCommand::Focus { .. } => "Focus",

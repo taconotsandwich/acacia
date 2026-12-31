@@ -486,3 +486,40 @@ fn dropped_files_read_empty_for_a_quiet_window_and_none_for_a_gone_one() {
     assert_eq!(read(None, PRIMARY_WINDOW_ID), Some(Vec::new()));
     assert_eq!(read(Some(&frames), WindowId(9)), None);
 }
+
+#[test]
+fn set_keep_screen_awake_queues_request_without_eagerly_changing_applied_state() {
+    let mut world = world();
+    assert!(!world.resource::<WindowState>().keep_screen_awake);
+    assert_eq!(
+        write_window(
+            &mut world,
+            WindowCommand::SetKeepScreenAwake {
+                id: PRIMARY_WINDOW_ID,
+                keep_awake: true,
+            },
+        ),
+        Ok(())
+    );
+    assert!(
+        !world.resource::<WindowState>().keep_screen_awake,
+        "keep_screen_awake reflects only what the platform applied"
+    );
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        vec![WindowCommand::SetKeepScreenAwake {
+            id: PRIMARY_WINDOW_ID,
+            keep_awake: true,
+        }]
+    );
+    assert_eq!(
+        write_window(
+            &mut world,
+            WindowCommand::SetKeepScreenAwake {
+                id: WindowId(99),
+                keep_awake: true,
+            },
+        ),
+        Err(WindowError::UnknownWindow(WindowId(99)))
+    );
+}

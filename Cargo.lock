@@ -7453,9 +7453,11 @@ dependencies = [
  "acacia-input",
  "acacia-input-core",
  "acacia-node",
+ "acacia-tracing-test-support",
  "raw-window-handle",
  "rfd",
  "thiserror 2.0.21",
+ "tracing",
  "web-time",
 ]
 
@@ -7510,6 +7512,7 @@ dependencies = [
  "acacia-input-core",
  "acacia-render",
  "acacia-rhi",
+ "acacia-tracing-test-support",
  "acacia-window",
  "accesskit",
  "accesskit_winit",

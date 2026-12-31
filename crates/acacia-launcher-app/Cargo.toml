@@ -11,7 +11,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-app = { path = "../acacia-app" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
-acacia-window = { path = "../acacia-window", features = ["editor-native-dialogs"] }
+acacia-window = { path = "../acacia-window", features = ["native-dialogs"] }
 acacia-launcher = { path = "../acacia-launcher" }
 acacia-project = { path = "../acacia-project" }
 rfd = "=0.17.2"

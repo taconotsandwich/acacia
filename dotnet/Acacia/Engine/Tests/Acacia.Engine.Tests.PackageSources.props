@@ -688,6 +688,9 @@
     <Compile Include="AssetRefDataAsset.cs" />
     <Compile Include="DataValueReaderAssetRefTests.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="WindowIconNativeTests.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="ColorVisionTests.cs" />
     <Compile Include="GizmosApiTests.cs" />
@@ -916,6 +919,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
     <Compile Include="AppRuntimeApiValidationTests.cs" />
     <Compile Include="WindowClipboardNativeTests.cs" />
+    <Compile Include="WindowDesktopNativeTests.cs" />
     <Compile Include="WindowMonitorTests.cs" />
     <Compile Include="WindowNativeTests.cs" />
     <Compile Include="WindowSizingTests.cs" />

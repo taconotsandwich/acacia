@@ -177,7 +177,7 @@ impl AcaciaApp {
             #[cfg(feature = "accessibility")]
             self.accessibility.insert(
                 id,
-                accesskit_winit::Adapter::with_event_loop_proxy(event_loop, &window, self.event_proxy.clone()),
+                accesskit_winit::Adapter::with_event_loop_proxy(event_loop, &window, self.event_proxy().clone()),
             );
             let deferred = id != PRIMARY_WINDOW_ID
                 || self
@@ -289,7 +289,16 @@ impl AcaciaApp {
             state.text_input_enabled = false;
             state.theme = resolved_theme;
         });
+        let _ = self.apply_created_window_keep_screen_awake(id);
         true
+    }
+
+    /// Apply any standing keep-screen-awake request for a window whose native
+    /// handle just came into existence, updating its reported state.
+    pub(super) fn apply_created_window_keep_screen_awake(&mut self, id: AcaciaWindowId) -> bool {
+        let applied = self.screen_awake.on_window_created(id);
+        self.update_window_state(id, |state| state.keep_screen_awake = applied);
+        applied
     }
 
     #[cfg(target_os = "macos")]
@@ -309,6 +318,7 @@ impl AcaciaApp {
     }
 
     pub(super) fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        self.screen_awake.release_window(id);
         if let Some(mut handles) = self.app.world.get_resource_mut::<acacia_window::NativeWindowHandles>() {
             handles.remove(id);
         }
@@ -344,6 +354,12 @@ impl AcaciaApp {
         }
         if let Some(mut frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.remove(id);
+        }
+        if let Some(mut dialogs) = self.app.world.get_resource_mut::<acacia_window::WindowFileDialogs>() {
+            dialogs.remove_window(id);
+        }
+        if let Some(mut icons) = self.app.world.get_resource_mut::<acacia_window::WindowIcons>() {
+            icons.remove_window(id);
         }
         sync_application_focus(&mut self.app.world);
     }

@@ -77,7 +77,8 @@ fn activating_asks_the_window_for_a_dialog_and_takes_the_files_chosen() {
     let request = &asked[0];
     assert_eq!(request.window, PRIMARY_WINDOW_ID);
     assert!(!request.multiple);
-    assert_eq!(request.extensions, ["png", "jpg"]);
+    assert_eq!(request.filters.len(), 1);
+    assert_eq!(request.filters[0].extensions, ["png", "jpg"]);
 
     click_at(&mut world, ON_ONE);
     assert!(requests(&mut world).is_empty(), "one dialog at a time");
@@ -140,7 +141,7 @@ fn the_keys_activate_it_and_multiple_asks_for_more_than_one_file() {
     tap_key(&mut world, &[], "Space");
     let request = requests(&mut world).remove(0);
     assert!(request.multiple);
-    assert!(request.extensions.is_empty(), "no accept offers every file");
+    assert!(request.filters.is_empty(), "no accept offers every file");
     answer(&mut world, &request, Ok(chosen(&["/x.txt", "/y.txt"])));
     assert_eq!(files(&world, canvas, many), chosen(&["/x.txt", "/y.txt"]).unwrap());
 }

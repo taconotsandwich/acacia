@@ -1,12 +1,16 @@
-use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, utf8};
+use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{StatusCode, report};
+use acacia_window::engine::{check_set_window_icon_values, set_window_icon};
 use acacia_window::{WindowCommand, WindowId};
 
 use super::{
-    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, present_mode_from_u8,
-    present_mode_to_u8, window_mode_from_u8, window_mode_to_u8, window_theme_from_u8, window_theme_to_u8,
-    with_dropped_files_by_id, with_window_state_by_id, write_window_command,
+    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, ensure_window_resources,
+    present_mode_from_u8, present_mode_to_u8, window_error_status, window_mode_from_u8, window_mode_to_u8,
+    window_theme_from_u8, window_theme_to_u8, with_dropped_files_by_id, with_window_state_by_id, write_window_command,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -462,6 +466,60 @@ pub extern "C" fn acacia_window_set_position_by_id(window_id: u64, x: i32, y: i3
         write_window_command(WindowCommand::SetPosition {
             id: WindowId(window_id),
             position: [x, y],
+        })
+    })
+}
+
+/// Return 1 when the platform is currently holding a keep-screen-awake request
+/// for `window_id`, 0 when not, or 255 when the window is unknown.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_get_keep_screen_awake_by_id(window_id: u64) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        with_window_state_by_id(window_id, |state| u8::from(state.keep_screen_awake)).unwrap_or(FFI_ERROR_BOOL)
+    })
+}
+
+/// Request that the platform keep the screen awake while `window_id` is open,
+/// or release that request.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_keep_screen_awake_by_id(window_id: u64, keep_awake: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let keep_awake = match bool_from_u8(keep_awake, "keep screen awake") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        write_window_command(WindowCommand::SetKeepScreenAwake {
+            id: WindowId(window_id),
+            keep_awake,
+        })
+    })
+}
+
+/// Set `window_id`'s icon from `icon` (a texture asset or runtime texture), or
+/// restore the platform default icon when `icon` is empty.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_window_set_icon_by_id(window_id: u64, icon: In<'_, FfiTextureRef>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let texture = match texture_ref("icon", icon) {
+            Ok(texture) => texture,
+            Err(status) => return status,
+        };
+        if let Err(error) = check_set_window_icon_values(texture) {
+            return window_error_status(&error);
+        }
+        with_world_mut(|world| {
+            ensure_window_resources(world);
+            match set_window_icon(world, WindowId(window_id), texture) {
+                Ok(()) => StatusCode::Ok,
+                Err(error) => window_error_status(&error),
+            }
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         })
     })
 }

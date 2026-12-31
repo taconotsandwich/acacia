@@ -25,6 +25,7 @@ mod open_files;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
+mod screen_awake;
 mod surface_work;
 mod system_preferences;
 #[cfg(target_arch = "wasm32")]
@@ -231,8 +232,7 @@ struct AcaciaApp {
     surface_work: BTreeMap<AcaciaWindowId, SurfaceWork>,
     /// Whether the platform reported something the next update reads.
     event_reported: Cell<bool>,
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    event_proxy: EventLoopProxy<AcaciaEvent>,
+    event_proxy: Option<EventLoopProxy<AcaciaEvent>>,
     input_queue: SharedInputQueue,
     input_enabled: bool,
     window_command_scratch: Vec<WindowCommand>,
@@ -294,6 +294,10 @@ struct AcaciaApp {
     pointer_conventions: pointer_conventions::PointerConventions,
     /// The monitors last reported to the window model.
     monitors: monitors::ListedMonitors,
+    /// Per-window keep-screen-awake requests and the platform wake assertion.
+    screen_awake: screen_awake::ScreenAwakeTracker,
+    /// Whether an unsupported runtime window icon call already logged a warning.
+    warned_window_icon_unsupported: bool,
 }
 
 #[cfg(test)]

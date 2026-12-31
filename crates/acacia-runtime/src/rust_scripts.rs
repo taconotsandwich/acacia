@@ -546,6 +546,8 @@ mod wiring {
             resources.register::<acacia_window::WindowState>();
             resources.register::<acacia_window::WindowInputFrames>();
             resources.register::<acacia_window::WindowCommands>();
+            resources.register::<acacia_window::WindowFileDialogs>();
+            resources.register::<acacia_window::WindowIcons>();
             resources.register::<acacia_window::PointerCapabilities>();
             resources.register::<acacia_window::Monitors>();
         }

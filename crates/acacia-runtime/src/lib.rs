@@ -39,6 +39,8 @@ mod ffi_exports;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 mod graphics;
 mod graphics_backend_override;
+#[cfg(all(feature = "acacia-window", feature = "acacia-rendering", not(feature = "server")))]
+mod window_icon;
 pub use graphics_backend_override::{GraphicsBackendOverrideError, graphics_backend_override};
 #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
 mod headless_loop;

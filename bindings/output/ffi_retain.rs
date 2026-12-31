@@ -4721,6 +4721,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_exists();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_file_dialog_async_dispose();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_file_dialog_async_is_complete();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_file_dialog_async_take();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_cursor_lock_mode_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_dropped_file_by_id();
@@ -4730,6 +4736,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_get_height_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_ids();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_keep_screen_awake_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_min_size_by_id();
         #[cfg(feature = "acacia-window")]
@@ -4777,6 +4785,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_monitors_get_video_mode();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_open_file_dialog_async_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_primary_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_read_clipboard_text_async_by_id();
@@ -4785,9 +4795,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_request_close_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_save_file_dialog_async_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_lock_mode_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_visible_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_icon_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_keep_screen_awake_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_maximized_by_id();
         #[cfg(feature = "acacia-window")]
@@ -9645,6 +9661,12 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_exists as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_file_dialog_async_dispose as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_file_dialog_async_is_complete as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_file_dialog_async_take as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_dropped_file_by_id as *const () as usize);
@@ -9654,6 +9676,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_get_height_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_ids as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_keep_screen_awake_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_min_size_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
@@ -9701,6 +9725,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_monitors_get_video_mode as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_open_file_dialog_async_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_primary_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_read_clipboard_text_async_by_id as *const () as usize);
@@ -9709,9 +9735,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_request_close_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_save_file_dialog_async_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_cursor_lock_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_cursor_visible_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_icon_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_keep_screen_awake_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_maximized_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]

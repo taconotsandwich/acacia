@@ -58640,6 +58640,198 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Begin a native open file dialog over a runtime window with length-prefixed UTF-8 options and write an operation handle to out_handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_open_file_dialog_async_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_open_file_dialog_async_by_id_native(ulong window_id, IntPtr options_ptr, int options_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_window_open_file_dialog_async_by_id(ulong window_id, IntPtr options_ptr, int options_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_open_file_dialog_async_by_id_native(window_id, options_ptr, options_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_open_file_dialog_async_by_id_native(window_id, options_ptr, options_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_open_file_dialog_async_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Begin a native save file dialog over a runtime window with length-prefixed UTF-8 options and write an operation handle to out_handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_save_file_dialog_async_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_save_file_dialog_async_by_id_native(ulong window_id, IntPtr options_ptr, int options_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_window_save_file_dialog_async_by_id(ulong window_id, IntPtr options_ptr, int options_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_save_file_dialog_async_by_id_native(window_id, options_ptr, options_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_save_file_dialog_async_by_id_native(window_id, options_ptr, options_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_save_file_dialog_async_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Return 1 once a window file dialog operation has ended, 0 while waiting for the user, or 255 with the last error set when the handle names no operation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_file_dialog_async_is_complete")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_file_dialog_async_is_complete_native(ulong handle);
+
+    internal static byte acacia_window_file_dialog_async_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_file_dialog_async_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_file_dialog_async_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_file_dialog_async_is_complete", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Take the result of a completed window file dialog operation. Writes 0 to out_written when dismissed, or a little-endian u32 count followed by length-prefixed UTF-8 paths. Releases the handle once copied, when dismissed, or on failure.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_file_dialog_async_take")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_file_dialog_async_take_native(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written);
+
+    internal static StatusCode acacia_window_file_dialog_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_file_dialog_async_take_native(handle, out_buf, buf_len, out_written);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_file_dialog_async_take_native(handle, out_buf, buf_len, out_written);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_file_dialog_async_take", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Release a window file dialog operation handle without requiring a bound world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_file_dialog_async_dispose")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_file_dialog_async_dispose_native(ulong handle);
+
+    internal static StatusCode acacia_window_file_dialog_async_dispose(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_file_dialog_async_dispose_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_file_dialog_async_dispose_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_file_dialog_async_dispose", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Return 1 when the platform is currently holding a keep-screen-awake request for a runtime window, 0 when not, or 255 when the window is unknown.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_keep_screen_awake_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_window_get_keep_screen_awake_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_get_keep_screen_awake_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_keep_screen_awake_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_keep_screen_awake_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_keep_screen_awake_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Request that the platform keep the screen awake while a runtime window is open, or release that request.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_keep_screen_awake_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_keep_screen_awake_by_id_native(ulong window_id, byte keep_awake);
+
+    internal static StatusCode acacia_window_set_keep_screen_awake_by_id(ulong window_id, byte keep_awake)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_keep_screen_awake_by_id_native(window_id, keep_awake);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_keep_screen_awake_by_id_native(window_id, keep_awake);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_keep_screen_awake_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Set a runtime window's icon from a TextureRef. Pass the empty reference to restore the platform default icon.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_icon_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_icon_by_id_native(ulong window_id, IntPtr icon);
+
+    internal static StatusCode acacia_window_set_icon_by_id(ulong window_id, IntPtr icon)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_icon_by_id_native(window_id, icon);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_icon_by_id_native(window_id, icon);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_icon_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Write the generation of the monitor list: 0 until the window backend first reports, then one more with each change.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_get_generation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

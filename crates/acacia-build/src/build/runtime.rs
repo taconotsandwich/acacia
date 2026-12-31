@@ -162,6 +162,26 @@ pub(super) fn graphics_backend_cargo_feature(target: TargetPlatform, kind: Proje
     wgpu_is_extra.then_some("wgpu-alternative")
 }
 
+/// The `acacia-runtime` feature that enables desktop native file dialogs. On
+/// only for desktop client builds that include `acacia-window`; off for
+/// servers, web, mobile, bare-metal, and windowless clients.
+pub(super) fn native_dialogs_cargo_feature(
+    target: TargetPlatform,
+    role: RuntimeRole,
+    packages: &ResolvedEnginePackages,
+) -> Option<&'static str> {
+    let is_desktop = matches!(
+        target,
+        TargetPlatform::Windows
+            | TargetPlatform::Linux
+            | TargetPlatform::SteamOS
+            | TargetPlatform::Fedora
+            | TargetPlatform::Ubuntu
+            | TargetPlatform::MacOS
+    );
+    (is_desktop && !role.is_server() && packages.contains("acacia-window")).then_some("native-dialogs")
+}
+
 /// Combine the project's runtime capabilities with the target's gamepad
 /// backend and the selected profile's tooling or log ceiling.
 pub(super) fn build_features_cargo_features(

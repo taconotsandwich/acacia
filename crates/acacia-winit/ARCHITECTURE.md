@@ -31,7 +31,7 @@ Package: `acacia-window`. Zone: runtime.
 | `event_loop::input` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots; a key with no physical code that means Enter or types a line break, as a soft keyboard's return key does, is `Keyboard/Enter` |
 | `pointer`, `event_loop::pointer` | `pointer_capabilities` of the target platform; cursor grab, icon and image |
 | `key_labels` | Key labels from the platform layout (macOS; Linux X11, Wayland, xkb) |
-| `menu`, `clipboard`, `monitor`, `monitors`, `display`, `pointer_conventions`, `system_preferences` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the monitors winit lists, read again about once a second since winit sends no event when they change, and reported through `report_monitors` when they differ; `display` carries out `SetFullscreen`, `SetMonitor` and `SetVideoMode`, those of one batch together whatever their order and on the monitors winit lists then, gives a monitor its own mode back when a window leaves it for another, falls back with a warning where the platform cannot (exclusive to borderless, a missing mode to the monitor's own), and writes a window's mode, video mode and monitor from what winit reads back, after each request, on a move, resize or scale change and at each look at the monitors; the user's double-click limits (macOS, Windows, X11 XSETTINGS, KDE `kdeglobals`, GNOME's settings portal, Android `ViewConfiguration`, iOS UIKit), read at start, on resume and when a window gains focus; a thread follows the portal's changes; the web, whose browser keeps them from the page, has the common default; the reader's text size and reduced motion as `SystemPreferences`, read at start, on resume and on focus: Windows text scale and client-area animations, macOS reduced motion, iOS Dynamic Type and reduce motion, Android font scale and animators, the browser's `medium` size and `prefers-reduced-motion`; Linux states neither |
+| `menu`, `clipboard`, `monitor`, `monitors`, `display`, `screen_awake`, `pointer_conventions`, `system_preferences` | Native menus and context menus; `DesktopClipboard`; monitor PPI and `report_monitors`; `display` applies `SetFullscreen`, `SetMonitor` and `SetVideoMode`; `screen_awake` tracks per-window keep-screen-awake requests (retaining pre-window requests until creation) via Windows `SetThreadExecutionState` and macOS `IOKit`, warning once when unsupported and releasing on close and exit; `SetIcon` warns once on macOS, Wayland, web and mobile; platform double-click limits and `SystemPreferences` |
 | `accessibility`, `event_loop::accessibility` | AccessKit tree updates (including modality, text runs, text selection and table indices, counts and spans), adapter publishing and action requests (feature `accessibility`) |
 | `ios_scene`, `open_files`, `web` | UIKit scene lifecycle; macOS `NSApplicationDelegate` (`application:openURLs:`) feeding `PendingOpenFiles`; canvas, frame pump and web input bridge |
 | `capture`, `frame_timing_report` | PNG capture of one presented frame (feature `frame-capture`); opt-in frame-time summary logging from `LaunchValues` (feature `frame-timing`) |
@@ -40,10 +40,9 @@ Package: `acacia-window`. Zone: runtime.
 
 - `WinitPlugin`: inserts `Windows`, `WindowState`, `WindowCommands`,
   `WindowEvents`, `WindowInputFrames`, `NativeWindowHandles`,
-  `CurrentRenderWindow` and the platform's `PointerCapabilities`, and
-  `WindowMenus` and `WindowAccessibility` when absent. The primary
-  window is the one `acacia-window`'s `player_window_descriptor` gives,
-  here and when the loop opens it. It does not start the loop.
+  `CurrentRenderWindow`, `PointerCapabilities`, and when absent
+  `WindowMenus`, `WindowAccessibility` and `WindowFileDialogs`. Does not
+  start the loop.
 - `AcaciaApp`: the winit application handler; holds the app, native
   windows, surfaces and per-window `SurfaceWork`.
 - `WinitInputProvider`: the `InputProvider` fed from `WinitInputQueue`.

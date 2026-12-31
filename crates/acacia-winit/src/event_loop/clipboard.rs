@@ -17,7 +17,7 @@ impl AcaciaApp {
             if self.clipboard.is_none()
                 && let Some(window) = self.windows.get(&id).cloned()
             {
-                let proxy = self.event_proxy.clone();
+                let proxy = self.event_proxy().clone();
                 self.clipboard = DesktopClipboard::new(window, move |id, result| {
                     let _ = proxy.send_event(super::AcaciaEvent::Clipboard(id, result));
                 });

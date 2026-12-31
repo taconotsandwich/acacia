@@ -72,7 +72,7 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-ui-mount`, `acacia-runtime`
   (features `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
   `acacia-app`, `acacia-ecs`, `acacia-window` with
-  `editor-native-dialogs`, `rfd`, `tracing`.
+  `native-dialogs`, `rfd`, `tracing`.
 
 ## Testing
 

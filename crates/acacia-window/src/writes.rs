@@ -54,6 +54,26 @@ pub enum WindowError {
     /// no exclusive fullscreen for it.
     #[error("the window's monitor lists no video modes, so it has no exclusive fullscreen")]
     UnsupportedExclusiveFullscreen,
+    /// Native file dialogs are unavailable on this platform or host.
+    #[error("native file dialogs are unavailable on this platform or host")]
+    FileDialogUnavailable,
+    /// Another file dialog is already open for this window.
+    #[error("a file dialog is already open for this window")]
+    FileDialogBusy,
+    /// A file dialog filter has an empty name, empty extension list, or
+    /// malformed extension (extensions must omit the leading dot; `*` alone
+    /// matches every file).
+    #[error("{0}")]
+    InvalidFileDialogFilter(String),
+    /// A path returned by the platform file dialog is not valid UTF-8.
+    #[error("the selected file path is not valid UTF-8")]
+    InvalidFileDialogPath,
+    /// Setting a custom window icon texture requires `acacia-rendering`.
+    #[error("window icon textures require the acacia-rendering package")]
+    RenderingUnavailable,
+    /// The window icon texture cannot be converted into a window icon.
+    #[error("{0}")]
+    UnsupportedWindowIcon(String),
 }
 
 /// A write to a window that [`check_window_command`] accepted.

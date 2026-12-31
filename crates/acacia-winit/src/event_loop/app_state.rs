@@ -67,7 +67,7 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             surface_work: BTreeMap::new(),
             event_reported: Cell::new(false),
-            event_proxy,
+            event_proxy: Some(event_proxy),
             input_queue,
             input_enabled,
             window_command_scratch: Vec::new(),
@@ -102,7 +102,77 @@ impl AcaciaApp {
             key_labels: None,
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
+            screen_awake: super::screen_awake::ScreenAwakeTracker::default(),
+            warned_window_icon_unsupported: false,
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn new_for_test(
+        app: acacia_app::App,
+        backend: impl super::screen_awake::ScreenAwakeBackend + 'static,
+    ) -> Self {
+        Self {
+            #[cfg(target_os = "macos")]
+            native_menu: menu::NativeMenu::default(),
+            #[cfg(target_os = "macos")]
+            macos_dark_app_appearance: false,
+            app: AppOwner::new(app),
+            #[cfg(target_os = "ios")]
+            scene_state: ios_scene::SceneState::default(),
+            #[cfg(target_os = "ios")]
+            scene_key_window: None,
+            #[cfg(target_os = "ios")]
+            ios_lifecycle: ios_scene::IosLifecycleGate::default(),
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+            clipboard: None,
+            windows: BTreeMap::new(),
+            native_window_ids: HashMap::new(),
+            surfaces: BTreeMap::new(),
+            surface_work: BTreeMap::new(),
+            event_reported: Cell::new(false),
+            event_proxy: None,
+            input_queue: std::sync::Arc::new(std::sync::Mutex::new(super::input::WinitInputQueue::default())),
+            input_enabled: false,
+            window_command_scratch: Vec::new(),
+            window_event_scratch: Vec::new(),
+            candidate_areas: BTreeMap::new(),
+            keyboard_modifiers: BTreeMap::new(),
+            #[cfg(feature = "accessibility")]
+            accessibility: BTreeMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            last_frame_start: None,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
+            capture: None,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+            frame_timing_report: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            touch_slots: [None; MAX_FINGERS],
+            #[cfg(any(not(target_arch = "wasm32"), test))]
+            touch_positions: [[0.0; 2]; MAX_FINGERS],
+            #[cfg(target_arch = "wasm32")]
+            canvas: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_primary_surface: None,
+            #[cfg(target_arch = "wasm32")]
+            web_input_bridge: None,
+            #[cfg(target_arch = "wasm32")]
+            web_frame_pump: None,
+            #[cfg(target_arch = "wasm32")]
+            web_frame_gate: Rc::new(Cell::new(false)),
+            #[cfg(target_arch = "wasm32")]
+            web_last_frame_start: None,
+            #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
+            key_labels: None,
+            pointer_conventions: pointer_conventions::PointerConventions::default(),
+            monitors: super::monitors::ListedMonitors::default(),
+            screen_awake: super::screen_awake::ScreenAwakeTracker::with_backend(backend),
+            warned_window_icon_unsupported: false,
+        }
+    }
+
+    pub(super) fn event_proxy(&self) -> &EventLoopProxy<AcaciaEvent> {
+        self.event_proxy.as_ref().expect("event loop proxy present")
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -121,7 +191,7 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             surface_work: BTreeMap::new(),
             event_reported: Cell::new(false),
-            event_proxy,
+            event_proxy: Some(event_proxy),
             input_queue,
             input_enabled,
             window_command_scratch: Vec::new(),
@@ -138,6 +208,8 @@ impl AcaciaApp {
             web_last_frame_start: None,
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
+            screen_awake: super::screen_awake::ScreenAwakeTracker::default(),
+            warned_window_icon_unsupported: false,
         }
     }
 
@@ -210,7 +282,7 @@ impl AcaciaApp {
         #[cfg(not(target_arch = "wasm32"))]
         {
             Waker::from(Arc::new(surface_work::SurfaceWake {
-                proxy: self.event_proxy.clone(),
+                proxy: self.event_proxy().clone(),
                 id,
             }))
         }

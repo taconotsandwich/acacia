@@ -1,4 +1,5 @@
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using static Acacia.Engine.NativeErrors;
 
 namespace Acacia.Engine.Window;
@@ -399,6 +400,40 @@ public sealed partial class Window
             NativeMethods.acacia_window_request_attention_by_id(Id.Value),
             "failed to request attention for the window"
         );
+    }
+
+    /// <summary>
+    /// Whether this window is currently holding a platform keep-screen-awake request, as actually applied by the
+    /// operating system. Setting this property to <see langword="true"/> requests keeping the display awake while
+    /// this window is open; platforms without support leave it <see langword="false"/> without throwing. The request
+    /// is released automatically when the window closes or the game exits.
+    /// </summary>
+    public bool KeepScreenAwake
+    {
+        get => ReadBoolByte(NativeMethods.acacia_window_get_keep_screen_awake_by_id(Id.Value), nameof(KeepScreenAwake));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_keep_screen_awake_by_id(Id.Value, value ? (byte)1 : (byte)0),
+                "failed to set keep screen awake"
+            );
+    }
+
+    /// <summary>
+    /// Sets the window's icon from a texture asset or runtime texture. Pass <see cref="TextureRef.Empty"/> to
+    /// restore the platform default icon.
+    /// </summary>
+    /// <remarks>
+    /// The host resolves a runtime texture's pixels when the next frame starts. Keep a runtime texture alive until
+    /// the next frame starts. Render textures hold no CPU pixels and are refused. Runtime window icons apply on
+    /// Windows and Linux X11; macOS, Wayland, web, and mobile platforms ignore the request and log a warning once.
+    /// </remarks>
+    /// <exception cref="PlatformNotSupportedException">
+    /// The game does not include the <c>acacia-rendering</c> package.
+    /// </exception>
+    public unsafe void SetIcon(TextureRef icon)
+    {
+        FfiTextureRef ffi = icon.ToFfi();
+        ThrowIfFailed(NativeMethods.acacia_window_set_icon_by_id(Id.Value, (nint)(&ffi)), "failed to set window icon");
     }
 
     private static unsafe IReadOnlyList<Window> ReadAll()

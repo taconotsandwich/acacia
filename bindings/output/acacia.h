@@ -5932,6 +5932,14 @@ uint8_t acacia_window_get_min_size_by_id(uint64_t window_id, int32_t* out_width,
 acacia_status_code acacia_window_set_min_size_by_id(uint64_t window_id, uint8_t has_min_size, int32_t width, int32_t height);
 uint8_t acacia_window_get_position_by_id(uint64_t window_id, int32_t* out_x, int32_t* out_y);
 acacia_status_code acacia_window_set_position_by_id(uint64_t window_id, int32_t x, int32_t y);
+acacia_status_code acacia_window_open_file_dialog_async_by_id(uint64_t window_id, const uint8_t* options_ptr, int32_t options_len, uint64_t* out_handle);
+acacia_status_code acacia_window_save_file_dialog_async_by_id(uint64_t window_id, const uint8_t* options_ptr, int32_t options_len, uint64_t* out_handle);
+uint8_t acacia_window_file_dialog_async_is_complete(uint64_t handle);
+acacia_status_code acacia_window_file_dialog_async_take(uint64_t handle, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
+acacia_status_code acacia_window_file_dialog_async_dispose(uint64_t handle);
+uint8_t acacia_window_get_keep_screen_awake_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_keep_screen_awake_by_id(uint64_t window_id, uint8_t keep_awake);
+acacia_status_code acacia_window_set_icon_by_id(uint64_t window_id, const acacia_texture_ref* icon);
 acacia_status_code acacia_window_monitors_get_generation(uint64_t* out_generation);
 int32_t acacia_window_monitors_count(void);
 acacia_status_code acacia_window_monitors_get(int32_t index, acacia_monitor_info* out_info);

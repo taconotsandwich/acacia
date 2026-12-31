@@ -24,9 +24,10 @@ use super::{
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
-        DylibPluginMode, build_features_cargo_features, graphics_backend_cargo_feature, remove_runtime_build_receipt,
-        runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
-        runtime_uses_host_target, snapshot_host_runtime_artifact, write_runtime_build_receipt,
+        DylibPluginMode, build_features_cargo_features, graphics_backend_cargo_feature, native_dialogs_cargo_feature,
+        remove_runtime_build_receipt, runtime_cargo_features_for_build, runtime_cargo_subcommand,
+        runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
 };
@@ -170,6 +171,7 @@ fn write_host_crate(
         ctx.target,
     ));
     features.extend(graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string));
+    features.extend(native_dialogs_cargo_feature(ctx.target, ctx.role, &ctx.engine_packages).map(str::to_string));
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
     }

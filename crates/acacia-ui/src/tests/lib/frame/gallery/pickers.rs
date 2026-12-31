@@ -193,7 +193,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     click(&mut world, entity, "#f");
     let asked = world.resource_mut::<WindowFileDialogs>().take_requests();
     assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0].extensions, ["png", "jpg"], "lowercase, once each");
+    assert_eq!(asked[0].filters.len(), 1);
+    assert_eq!(asked[0].filters[0].extensions, ["png", "jpg"], "lowercase, once each");
     assert!(world.resource_mut::<WindowFileDialogs>().finish(
         asked[0].window,
         asked[0].id,
