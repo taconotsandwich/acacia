@@ -582,6 +582,17 @@ public class AudioEventDispatcherTests : IDisposable
         nextView.Dispose();
     }
 
+    [Fact]
+    public void ABorrowedLookupOfAnInstanceAScriptHoldsIsThatInstance()
+    {
+        var owner = new AudioEventInstance(23);
+        AudioEventDispatcher.Register(owner);
+        var parent = AudioEventDispatcher.GetOrRegisterBorrowed(23);
+        Assert.Same(owner, parent);
+        Assert.True(parent.OwnsInstance);
+        AudioEventDispatcher.Unregister(owner);
+    }
+
     private static FfiEngineEvent Beat() =>
         new()
         {
