@@ -171,6 +171,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiMeshFilter"
         | "FfiMeshRenderer"
         | "FfiInstancedMeshRenderer"
+        | "BlendShapeError"
         | "InstanceSpace"
         | "ShadowCastingMode"
         | "GlobalIllumination"

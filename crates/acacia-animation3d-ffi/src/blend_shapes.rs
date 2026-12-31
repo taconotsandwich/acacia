@@ -1,3 +1,5 @@
+use core::cell::Cell;
+
 use acacia_animation3d::engine::{self, blend_shapes};
 use acacia_animation3d::{BlendShapeError, MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
 use acacia_core::AssetState;
@@ -10,6 +12,32 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const FFI_ERROR_I32: i32 = i32::MIN;
+
+/// What [`acacia_skinned_mesh_renderer_blend_shape_last_error`] answers when
+/// the last call was not refused for a `BlendShapeError`.
+const NO_BLEND_SHAPE_ERROR: u8 = u8::MAX;
+
+thread_local! {
+    static REFUSED: Cell<Option<BlendShapeError>> = const { Cell::new(None) };
+}
+
+/// The byte a `BlendShapeError` crosses the C ABI as: the value of the C#
+/// `BlendShapeError` member of the same name.
+fn error_byte(error: BlendShapeError) -> u8 {
+    match error {
+        BlendShapeError::DeadNode => 0,
+        BlendShapeError::MissingRenderer => 1,
+        BlendShapeError::MissingTargets => 2,
+        BlendShapeError::UnassignedTargets => 3,
+        BlendShapeError::UncatalogedTargets => 4,
+        BlendShapeError::TargetsLoading => 5,
+        BlendShapeError::TargetsUnreadable => 6,
+        BlendShapeError::TargetsWithoutData => 7,
+        BlendShapeError::UnknownShape => 8,
+        BlendShapeError::IndexOutOfRange => 9,
+        BlendShapeError::WeightOutOfRange => 10,
+    }
+}
 
 /// The status a refused blend-shape call answers with.
 fn status_of(error: BlendShapeError) -> StatusCode {
@@ -27,9 +55,16 @@ fn status_of(error: BlendShapeError) -> StatusCode {
     }
 }
 
-/// Record why a call is refused and answer its status.
+/// Record why a call is refused, in the text a Rust script reads, and answer
+/// its status.
 fn refuse(error: BlendShapeError) -> StatusCode {
-    set_last_error(&error.to_string());
+    refuse_with(error, &error.to_string())
+}
+
+/// [`refuse`] with `text` as the recorded message.
+fn refuse_with(error: BlendShapeError, text: &str) -> StatusCode {
+    REFUSED.set(Some(error));
+    set_last_error(text);
     status_of(error)
 }
 
@@ -55,11 +90,27 @@ fn morph_target_payload(world: &World, entity: acacia_core::Entity) -> Option<st
         .and_then(|morph_ref| morph_ref.morphs.get())
 }
 
+/// How far the node's morph target asset has got. An asset nothing has
+/// requested and the asset server cannot load reads `Missing`, as the asset
+/// handle of a Rust script reads it, not as a load yet to start.
 fn morph_target_state(world: &World, entity: acacia_core::Entity) -> AssetState {
-    world
-        .get_component::<MorphTargetRef>(entity)
-        .map(|morph_ref| morph_ref.morphs.state())
-        .unwrap_or(AssetState::Missing)
+    let Some(morph_ref) = world.get_component::<MorphTargetRef>(entity) else {
+        return AssetState::Missing;
+    };
+    let state = morph_ref.morphs.state();
+    if state == AssetState::NotLoaded && !can_load_morph_targets(world, morph_ref.morphs.id()) {
+        AssetState::Missing
+    } else {
+        state
+    }
+}
+
+/// Whether the asset server holds `morph_id` or has a catalog entry to load
+/// it from.
+fn can_load_morph_targets(world: &World, morph_id: acacia_core::AssetId) -> bool {
+    world.get_resource::<AssetServer>().is_some_and(|server| {
+        server.get_handle::<MorphTargetData>(morph_id).is_some() || server.has_catalog_entry(morph_id)
+    })
 }
 
 /// Adopt the asset server's handle for `morph_id`, starting the catalog load
@@ -110,10 +161,7 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
         })
         .flatten();
     match detail {
-        Some(detail) => {
-            set_last_error(&format!("{error}: {detail}"));
-            status_of(error)
-        }
+        Some(detail) => refuse_with(error, &format!("{error}: {detail}")),
         None => refuse(error),
     }
 }
@@ -143,13 +191,10 @@ fn loaded_morph_targets(
 }
 
 /// Reject a blend shape name the loaded asset does not declare, by
-/// `blend_shapes::check_known_shape`, and name it in the recorded error.
+/// `blend_shapes::check_known_shape`.
 fn require_known_blend_shape(world: &mut World, entity: acacia_core::Entity, name: &str) -> Result<(), StatusCode> {
     let morphs = resolve_morph_payload(world, entity);
-    blend_shapes::check_known_shape(morphs.as_deref(), name).map_err(|error| {
-        set_last_error(&format!("mesh has no blend shape target named '{name}'"));
-        status_of(error)
-    })
+    blend_shapes::check_known_shape(morphs.as_deref(), name).map_err(refuse)
 }
 
 /// Read back a scripted weight, or the status explaining why the name cannot
@@ -196,6 +241,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
     weight: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -226,6 +272,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         if out_weight.is_null() {
             return report("out_weight", ArgError::Null { len: None });
         }
@@ -257,6 +304,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if let Err(status) = require_blend_shape_entity(world, e) {
@@ -283,6 +331,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     out_state: Out<'_, u8>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         if out_state.is_null() {
             return report("out_state", ArgError::Null { len: None });
         }
@@ -311,6 +360,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
     out_count: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -344,6 +394,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
     out_len: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         // SAFETY: C# passes `out_buf` as `out_len` writable bytes, or null to query the size.
         let out = match unsafe { query_out_slice(out_buf, out_len) } {
             Ok(out) => out,
@@ -389,6 +440,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     out_index: Out<'_, i32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         if out_index.is_null() {
             return report("out_index", ArgError::Null { len: None });
         }
@@ -426,6 +478,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
     weight: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             let morphs = match loaded_morph_targets(world, e) {
@@ -455,6 +508,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        REFUSED.set(None);
         if out_weight.is_null() {
             return report("out_weight", ArgError::Null { len: None });
         }
@@ -483,6 +537,18 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
             }
         }
     })
+}
+
+/// The `BlendShapeError` for which the last blend-shape call on this thread
+/// was refused, as the value of the C# member of the same name. 255 when that
+/// call succeeded or failed for another reason. Reading it does not clear it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_skinned_mesh_renderer_blend_shape_last_error() -> u8 {
+    acacia_ffi_abi::guard_or(
+        || NO_BLEND_SHAPE_ERROR,
+        || REFUSED.get().map_or(NO_BLEND_SHAPE_ERROR, error_byte),
+    )
 }
 
 mod bindings;

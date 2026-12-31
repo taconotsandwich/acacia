@@ -1,7 +1,7 @@
 //! The blend-shape calls of a Rust script. Each runs the rules of
 //! `engine::blend_shapes`, which the C ABI exports behind the C#
-//! `SkinnedMeshRenderer` blend-shape members run too, and reaches the world
-//! only through the script context and asset handles.
+//! `BlendShapes` run too, and reaches the world only through the script
+//! context and asset handles.
 //!
 //! A declared script declares `call_read(BlendShapes)` to call the functions
 //! that take `&ScriptCtx`, and `call_write(BlendShapes)` to call those that

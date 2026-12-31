@@ -743,6 +743,7 @@
     <Compile Include="AreaLightApiTests.cs" />
     <Compile Include="AssetRefTests.cs" />
     <Compile Include="AtmosphereLightTests.cs" />
+    <Compile Include="BlendShapeExceptionTests.cs" />
     <Compile Include="CameraEffectOverrideTests.cs" />
     <Compile Include="DiffusionProfileApiTests.cs" />
     <Compile Include="EnvironmentEffectsTests.cs" />

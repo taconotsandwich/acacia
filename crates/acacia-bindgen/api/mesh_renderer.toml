@@ -19,6 +19,28 @@ public = true
 variants = ["ProbeVolumes", "Lightmap"]
 
 [[types]]
+name = "BlendShapeError"
+namespace = "Acacia.Engine.Rendering3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "rendering3d"
+public = true
+variants = [
+    "DeadNode",
+    "MissingRenderer",
+    "MissingTargets",
+    "UnassignedTargets",
+    "UncatalogedTargets",
+    "TargetsLoading",
+    "TargetsUnreadable",
+    "TargetsWithoutData",
+    "UnknownShape",
+    "IndexOutOfRange",
+    "WeightOutOfRange",
+]
+
+[[types]]
 name = "InstanceSpace"
 namespace = "Acacia.Engine.Rendering3D"
 kind = "enum"
@@ -263,7 +285,13 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_state", type = "*mut u8" },
 ]
-doc = "Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading."
+doc = "Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading. An asset the asset server cannot load reads Missing."
+
+[[functions]]
+name = "acacia_skinned_mesh_renderer_blend_shape_last_error"
+returns = "u8"
+params = []
+doc = "The BlendShapeError the last blend shape call on this thread was refused for, or 255 when there is none."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_morph_binding_weight"

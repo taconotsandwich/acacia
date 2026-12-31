@@ -20,3 +20,4 @@ fn setup_world() -> World {
 
 include!("cases.rs");
 include!("buffers.rs");
+include!("refusals.rs");

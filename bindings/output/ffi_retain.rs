@@ -3708,6 +3708,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_skeleton_shadow_caster_set_source_slot();
         #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
+        fn acacia_skinned_mesh_renderer_blend_shape_last_error();
+        #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
         fn acacia_skinned_mesh_renderer_clear_blend_shape_weights();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_skinned_mesh_renderer_clear_skinning();
@@ -8697,6 +8699,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_skeleton_shadow_caster_get_source_slot as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_skeleton_shadow_caster_set_source_slot as *const () as usize);
+    #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
+    black_box(acacia_skinned_mesh_renderer_blend_shape_last_error as *const () as usize);
     #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-animation3d"))]
     black_box(acacia_skinned_mesh_renderer_clear_blend_shape_weights as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

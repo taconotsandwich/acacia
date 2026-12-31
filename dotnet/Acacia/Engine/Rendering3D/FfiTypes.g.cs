@@ -47,6 +47,23 @@ public enum GlobalIllumination : byte
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+public enum BlendShapeError : byte
+{
+    DeadNode = 0,
+    MissingRenderer = 1,
+    MissingTargets = 2,
+    UnassignedTargets = 3,
+    UncatalogedTargets = 4,
+    TargetsLoading = 5,
+    TargetsUnreadable = 6,
+    TargetsWithoutData = 7,
+    UnknownShape = 8,
+    IndexOutOfRange = 9,
+    WeightOutOfRange = 10,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 public enum InstanceSpace : byte
 {
     Local = 0,

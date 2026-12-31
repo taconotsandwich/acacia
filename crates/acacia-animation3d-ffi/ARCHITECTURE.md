@@ -53,7 +53,10 @@ Package: `acacia-animation3d`. Zone: runtime.
    state and the blend-shape rules go through `acacia-animation3d` and
    `acacia-animation-core` `engine` helpers, the one implementation of
    those checks for every script language. A blend-shape export maps a
-   `BlendShapeError` to its status and records its text.
+   `BlendShapeError` to its status, records its text, and keeps it for
+   `acacia_skinned_mesh_renderer_blend_shape_last_error`, which C#
+   `BlendShapeException` reads. A morph target asset nothing has requested
+   and the asset server cannot load reads `Missing`.
 
 ## Dependencies
 

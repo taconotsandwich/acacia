@@ -500,6 +500,19 @@ typedef uint8_t acacia_global_illumination;
 #define ACACIA_GLOBAL_ILLUMINATION_PROBE_VOLUMES 0
 #define ACACIA_GLOBAL_ILLUMINATION_LIGHTMAP 1
 
+typedef uint8_t acacia_blend_shape_error;
+#define ACACIA_BLEND_SHAPE_ERROR_DEAD_NODE 0
+#define ACACIA_BLEND_SHAPE_ERROR_MISSING_RENDERER 1
+#define ACACIA_BLEND_SHAPE_ERROR_MISSING_TARGETS 2
+#define ACACIA_BLEND_SHAPE_ERROR_UNASSIGNED_TARGETS 3
+#define ACACIA_BLEND_SHAPE_ERROR_UNCATALOGED_TARGETS 4
+#define ACACIA_BLEND_SHAPE_ERROR_TARGETS_LOADING 5
+#define ACACIA_BLEND_SHAPE_ERROR_TARGETS_UNREADABLE 6
+#define ACACIA_BLEND_SHAPE_ERROR_TARGETS_WITHOUT_DATA 7
+#define ACACIA_BLEND_SHAPE_ERROR_UNKNOWN_SHAPE 8
+#define ACACIA_BLEND_SHAPE_ERROR_INDEX_OUT_OF_RANGE 9
+#define ACACIA_BLEND_SHAPE_ERROR_WEIGHT_OUT_OF_RANGE 10
+
 typedef uint8_t acacia_instance_space;
 #define ACACIA_INSTANCE_SPACE_LOCAL 0
 #define ACACIA_INSTANCE_SPACE_WORLD 1
@@ -4990,6 +5003,7 @@ acacia_status_code acacia_skinned_mesh_renderer_find_blend_shape(acacia_entity e
 acacia_status_code acacia_skinned_mesh_renderer_set_blend_shape_weight_index(acacia_entity entity, uint32_t index, float weight);
 acacia_status_code acacia_skinned_mesh_renderer_get_blend_shape_weight_index(acacia_entity entity, uint32_t index, float* out_weight);
 acacia_status_code acacia_skinned_mesh_renderer_get_blend_shape_state(acacia_entity entity, uint8_t* out_state);
+uint8_t acacia_skinned_mesh_renderer_blend_shape_last_error(void);
 acacia_status_code acacia_skinned_mesh_renderer_set_morph_binding_weight(acacia_entity entity, uint64_t binding_signature, const uint8_t* name_ptr, int32_t name_len, float weight);
 acacia_status_code acacia_skinned_mesh_renderer_get_morph_binding_weight(acacia_entity entity, uint64_t binding_signature, const uint8_t* name_ptr, int32_t name_len, float* out_weight);
 acacia_status_code acacia_mesh_filter_get(acacia_entity entity, acacia_mesh_filter* out);

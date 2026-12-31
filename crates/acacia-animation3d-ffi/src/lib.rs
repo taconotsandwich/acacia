@@ -381,12 +381,12 @@ pub mod blend_shapes;
 pub mod conversions;
 #[cfg(feature = "rendering3d")]
 use blend_shapes::{
-    acacia_skinned_mesh_renderer_clear_blend_shape_weights, acacia_skinned_mesh_renderer_find_blend_shape,
-    acacia_skinned_mesh_renderer_get_blend_shape_count, acacia_skinned_mesh_renderer_get_blend_shape_name,
-    acacia_skinned_mesh_renderer_get_blend_shape_state, acacia_skinned_mesh_renderer_get_blend_shape_weight,
-    acacia_skinned_mesh_renderer_get_blend_shape_weight_index, acacia_skinned_mesh_renderer_get_morph_binding_weight,
-    acacia_skinned_mesh_renderer_set_blend_shape_weight, acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
-    acacia_skinned_mesh_renderer_set_morph_binding_weight,
+    acacia_skinned_mesh_renderer_blend_shape_last_error, acacia_skinned_mesh_renderer_clear_blend_shape_weights,
+    acacia_skinned_mesh_renderer_find_blend_shape, acacia_skinned_mesh_renderer_get_blend_shape_count,
+    acacia_skinned_mesh_renderer_get_blend_shape_name, acacia_skinned_mesh_renderer_get_blend_shape_state,
+    acacia_skinned_mesh_renderer_get_blend_shape_weight, acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
+    acacia_skinned_mesh_renderer_get_morph_binding_weight, acacia_skinned_mesh_renderer_set_blend_shape_weight,
+    acacia_skinned_mesh_renderer_set_blend_shape_weight_index, acacia_skinned_mesh_renderer_set_morph_binding_weight,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -414,6 +414,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
         #[cfg(feature = "rendering3d")]
         acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
+        #[cfg(feature = "rendering3d")]
+        acacia_skinned_mesh_renderer_blend_shape_last_error,
         acacia_animator3d_capture_checkpoint,
         acacia_animator3d_set_graph,
         acacia_animator3d_graph,
