@@ -351,7 +351,7 @@ fn restyled(world: &World, _entity: acacia_core::Entity, node: Entity) -> bool {
     world
         .get::<acacia_ui_mount::components::UILayoutState>(node)
         .unwrap()
-        .dirty
+        .dirty()
         .contains(DirtyFlags::STYLE_DIRTY)
 }
 

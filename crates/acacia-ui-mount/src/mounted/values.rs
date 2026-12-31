@@ -225,7 +225,7 @@ impl MountedUIInstance {
         }
         self.mark_dirty_slot(world, entity, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
-            layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+            layout.mark_exactly(DirtyFlags::SEMANTICS_DIRTY);
         }
         true
     }
@@ -313,7 +313,7 @@ impl MountedUIInstance {
         crate::systems::controls::panels::value_changed(world, self, entity, name, was_details_open);
         crate::systems::controls::split::value_changed(world, self, entity, name);
         if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
-            layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+            layout.mark_exactly(DirtyFlags::SEMANTICS_DIRTY);
         }
         if (tag == "progress" && matches!(name, "value" | "max"))
             || (tag == "path" && matches!(name, "d" | "stroke-width"))
@@ -398,7 +398,7 @@ impl MountedUIInstance {
         self.invalidate_attribute(world, entity, name);
         crate::systems::controls::panels::value_changed(world, self, entity, name, was_details_open);
         if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
-            layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+            layout.mark_exactly(DirtyFlags::SEMANTICS_DIRTY);
         }
         if tag == "progress" && matches!(name, "value" | "max") {
             self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);

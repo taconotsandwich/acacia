@@ -145,6 +145,8 @@ pub struct MountedUIInstance {
     pub(crate) pending_scroll_anchors: Option<Vec<crate::systems::scroll::anchor::ScrollAnchor>>,
     pub layout_tree: LayoutTree,
     pub(crate) placements: crate::systems::layout::geometry::PlacementState,
+    /// How many entities made for this canvas carry each mark.
+    pub(crate) marks: Arc<crate::components::UIMarkCounts>,
     /// The visual order every box's children are traversed in, derived from
     /// their `order`.
     pub visual_order: VisualOrder,
@@ -364,6 +366,7 @@ impl MountedUIInstance {
             pending_scroll_anchors: None,
             layout_tree: LayoutTree::new(),
             placements: crate::systems::layout::geometry::PlacementState::default(),
+            marks: seed.marks,
             visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
             atlas_scale: 1.0,
@@ -819,7 +822,7 @@ impl MountedUIInstance {
         self.presentation_revision += 1;
         for entity in collect_pre_order(world, self.root) {
             if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
-                layout.dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
+                layout.clear(DirtyFlags::SEMANTICS_DIRTY);
             }
         }
         true

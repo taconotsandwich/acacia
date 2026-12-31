@@ -99,7 +99,7 @@ fn checked_is_the_two_state_controls_own_state() {
         world
             .get::<crate::components::UILayoutState>(switch_node)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(
                 acacia_ui_layout::DirtyFlags::STYLE_DIRTY | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
             )
@@ -168,7 +168,7 @@ fn hidden_drives_the_html_hidden_attribute() {
         world
             .get::<crate::components::UILayoutState>(plain_node)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
     );
     assert_eq!(

@@ -557,7 +557,7 @@ fn resolve_dirty_styles(
             }
         };
         if let Some(mut layout) = world.get_component_mut::<UILayoutState>(idx) {
-            layout.dirty.remove(DirtyFlags::STYLE_DIRTY);
+            layout.clear(DirtyFlags::STYLE_DIRTY);
             layout.mark(DirtyFlags::from(damage));
             if old_fixed_cb != new_fixed_cb || DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
                 layout.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);

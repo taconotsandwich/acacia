@@ -307,14 +307,14 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
         world
             .get::<UILayoutState>(panel)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::STYLE_DIRTY)
     );
     assert!(
         world
             .get::<UILayoutState>(label)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::STYLE_DIRTY),
         "a rule the state matches inherits into the subtree"
     );
@@ -322,7 +322,7 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
         !world
             .get::<UILayoutState>(panel)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::LAYOUT_DIRTY),
         "a state costs a restyle, and what the restyle finds decides the rest"
     );
@@ -334,7 +334,7 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
         !state.write_custom_state_slot(&mut world, panel, expanded, true),
         "setting a state that is already set is not a change"
     );
-    assert!(world.get::<UILayoutState>(panel).unwrap().dirty.is_empty());
+    assert!(world.get::<UILayoutState>(panel).unwrap().dirty().is_empty());
 }
 
 #[test]

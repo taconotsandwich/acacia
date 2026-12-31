@@ -40,7 +40,7 @@ impl MountedUIInstance {
     fn create_prompt_image(&mut self, world: &mut World, kbd: Entity) -> Entity {
         let mut el = UIElement::new(self.canvas, "img");
         el.prompt_image_owner = Some(kbd);
-        let image = spawn_ui_element(world, el);
+        let image = spawn_ui_element(world, el, &self.marks);
         world.insert(image, UIGeneratedChild);
         world.set_parent(image, kbd);
         if let Some(mut kbd_el) = world.get_component_mut::<UIElement>(kbd) {

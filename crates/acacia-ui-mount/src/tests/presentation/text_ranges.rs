@@ -51,7 +51,7 @@ fn text_ranges_are_stored_with_their_resolved_class() {
         world
             .get::<crate::components::UILayoutState>(node)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY),
         "a range can change the weight, so the field is shaped again"
     );

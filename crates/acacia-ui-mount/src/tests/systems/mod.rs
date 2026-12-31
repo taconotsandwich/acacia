@@ -22,6 +22,7 @@ mod inline_spans;
 pub(super) mod keyed;
 mod landing;
 mod layout_check;
+mod mark_counts;
 mod media_preferences;
 mod modal_cover;
 mod pooled_copies;

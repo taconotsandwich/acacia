@@ -198,13 +198,13 @@ pub fn hover(world: &mut World, state: &mut MountedUIInstance, hovered: Option<(
         && let Some(mut layout) = world.get_component_mut::<UILayoutState>(old_node)
     {
         layout.scrollbar_hover = None;
-        layout.dirty.insert(DirtyFlags::PAINT_DIRTY);
+        layout.mark_exactly(DirtyFlags::PAINT_DIRTY);
     }
     if let Some((node, hover)) = hovered
         && let Some(mut layout) = world.get_component_mut::<UILayoutState>(node)
     {
         layout.scrollbar_hover = Some(hover);
-        layout.dirty.insert(DirtyFlags::PAINT_DIRTY);
+        layout.mark_exactly(DirtyFlags::PAINT_DIRTY);
     }
     state.scrollbar_hover = hovered;
 }

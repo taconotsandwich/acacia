@@ -198,7 +198,7 @@ fn restyle_safe_area_readers(world: &mut World, nodes: &[Entity], previous: Opti
             .is_some_and(|s| s.computed.unit_dependencies.safe_area())
             && let Some(mut layout) = layouts.get_mut(entity)
         {
-            layout.dirty |= DirtyFlags::STYLE_DIRTY;
+            layout.mark_exactly(DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -215,7 +215,7 @@ fn restyle_keyboard_inset_readers(world: &mut World, nodes: &[Entity], previous:
             .is_some_and(|s| s.computed.unit_dependencies.keyboard_inset())
             && let Some(mut layout) = layouts.get_mut(entity)
         {
-            layout.dirty |= DirtyFlags::STYLE_DIRTY;
+            layout.mark_exactly(DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -251,7 +251,7 @@ fn restyle_text_scale_readers(world: &mut World, nodes: &[Entity], previous: f32
     let mut layouts = world.component_view_mut::<UILayoutState>();
     for &entity in nodes {
         if let Some(mut layout) = layouts.get_mut(entity)
-            && !layout.dirty.contains(marks)
+            && !layout.dirty().contains(marks)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }

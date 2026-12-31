@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -15,8 +16,8 @@ pub use declarations::{UIBindingSlot, UIDeclarations, UIDeclaredCollection};
 pub use table::{UITable, UITableColumn};
 
 use crate::components::{
-    UIElement, UIText, register_ui_element_components, spawn_ui_element, spawn_ui_element_prototype, spawn_ui_text,
-    spawn_ui_text_prototype,
+    UIElement, UIMarkCounts, UIText, register_ui_element_components, spawn_ui_element, spawn_ui_element_prototype,
+    spawn_ui_text, spawn_ui_text_prototype,
 };
 
 pub(crate) struct MountSeed {
@@ -32,6 +33,8 @@ pub(crate) struct MountSeed {
     pub collection_views: Vec<UICollectionView>,
     pub tables: Vec<UITable>,
     pub declarations: UIDeclarations,
+    /// The counts every entity spawned here moves, which the canvas keeps.
+    pub marks: Arc<UIMarkCounts>,
 }
 
 /// One element of a mounted document whose text may be replaced.
@@ -71,12 +74,13 @@ impl MountSeed {
     ) -> Self {
         register_ui_element_components(world);
         let base = super::resolve_urls::base_of(document_key);
+        let marks = Arc::new(UIMarkCounts::default());
         let SpawnedTree {
             root,
             authored_nodes,
             authored_children,
             mounted,
-        } = spawn_node_document_tree(world, canvas, document, base);
+        } = spawn_node_document_tree(world, canvas, document, base, &marks);
         let mounted_entity = |id: Uuid| mounted.get(&id).copied();
         let collection_views: Vec<UICollectionView> = document
             .collection_views
@@ -135,6 +139,7 @@ impl MountSeed {
             item_templates,
             collection_views,
             stylesheets: node_document_stylesheets(document, base),
+            marks,
         }
     }
 }
@@ -252,6 +257,7 @@ fn spawn_node_document_tree(
     canvas: Entity,
     document: &UINodeDocument,
     base: Option<&str>,
+    marks: &Arc<UIMarkCounts>,
 ) -> SpawnedTree {
     let mut authored_nodes = Vec::with_capacity(document.nodes.len());
     let mut authored_children: HashMap<Entity, Vec<Entity>> = HashMap::new();
@@ -262,7 +268,7 @@ fn spawn_node_document_tree(
     while let Some((id, parent)) = pending.pop() {
         let node = document.node(id).expect("validated UI node");
         let entity = match &node.kind {
-            UINodeKind::Text(text) => spawn_ui_text(world, UIText::new(canvas, text.as_str(), Some(id))),
+            UINodeKind::Text(text) => spawn_ui_text(world, UIText::new(canvas, text.as_str(), Some(id)), marks),
             UINodeKind::Element(element) => {
                 let mut ui_el = UIElement::new(canvas, element.tag.as_str());
                 ui_el.id = element.dom_id.clone();
@@ -280,7 +286,7 @@ fn spawn_node_document_tree(
                 }
                 ui_el.is_select_picker = element.is_select_picker;
                 ui_el.node_id = Some(id);
-                spawn_ui_element(world, ui_el)
+                spawn_ui_element(world, ui_el, marks)
             }
         };
 

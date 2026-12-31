@@ -49,7 +49,7 @@ impl MountedUIInstance {
         el.authored_attributes.push((POPOVER.to_owned(), "hint".to_owned()));
         el.text = Some(text);
         el.tooltip_owner = Some(owner);
-        let hint = spawn_ui_element(world, el);
+        let hint = spawn_ui_element(world, el, &self.marks);
         world.insert(hint, UIGeneratedChild);
         world.set_parent(hint, root);
         if let Some(mut owner_el) = world.get_component_mut::<UIElement>(owner) {

@@ -39,7 +39,7 @@ Package: `acacia-ui`. Zone: runtime.
   cancelable events' `HeldDefault`s and latest published focus arrival. Per-element and per-text state lives
   on ECS entities (`UIElement`, `UIText`, `UIComputedStyle`, `UIPartStyles`, `UILayoutState`, `UIControlState`,
   `UITextState`) linked by `Parent`/`Children`. `measure_cache` keeps, for each entity a layout pass
-  measured or shaped, only the shapes that pass used: text whose value keeps changing holds no shape per value.
+  measured or shaped, only the shapes that pass used: text whose value keeps changing holds no shape per value. Each `UILayoutState` moves its canvas's `UIMarkCounts` with its own marks, so `any_dirty` walks only when a mark is counted.
 
 ## Flow
 

@@ -555,7 +555,7 @@ impl MountedUIInstance {
             .clone_entity_recursive(template.root, None)
             .expect("template prototype subtree is alive");
         let nodes = collect_pre_order(world, root);
-        attach_ui_runtime_components(world, &nodes);
+        attach_ui_runtime_components(world, &nodes, &self.marks);
         ProjectedItem {
             root,
             nodes,
@@ -704,7 +704,7 @@ impl MountedUIInstance {
         for (entity, node) in taffy_ids {
             if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
                 layout.taffy_node = Some(node);
-                layout.dirty = DirtyFlags::all();
+                layout.mark(DirtyFlags::all());
             }
             if let Some(mut text_state) = world.get_component_mut::<UITextState>(entity) {
                 text_state.shaped = None;
