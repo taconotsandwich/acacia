@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
-use acacia_import::{ImportOptions, ProjectImportService};
+use acacia_import::{ImportOptions, ImportOutcome, ProjectImportService};
 use acacia_paths::project_relative::writable_project_relative_file;
 
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
@@ -33,7 +33,9 @@ pub struct NewProjectAssetFile {
 /// before the terrain data asset that references their IDs). Undo removes every
 /// created file and restores the prior import generation; redo recreates every
 /// file byte-for-byte and restores the post-create import generation with the
-/// exact same asset IDs.
+/// exact same asset IDs. As any import does, it settles the import diagnostics
+/// of what it imported and shows the project's shader and material compile
+/// failures as they now stand.
 pub fn create_project_assets_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -47,6 +49,7 @@ pub fn create_project_assets_journaled(
 
     let mut written: Vec<(PathBuf, Option<&[u8]>)> = Vec::new();
     let mut created_records: Vec<(PathBuf, Vec<u8>, AssetId)> = Vec::new();
+    let mut outcomes: Vec<ImportOutcome> = Vec::new();
 
     let result: Result<Vec<(String, AssetId)>, EditorProjectError> = (|| {
         let mut initial_written: Vec<(String, PathBuf, Vec<u8>)> = Vec::with_capacity(initial_files.len());
@@ -62,6 +65,7 @@ pub fn create_project_assets_journaled(
             let outcome = transaction.import_file_with_options(&abs_file, ImportOptions { force: false })?;
             initial_ids.push((rel_path, outcome.asset_id));
             created_records.push((abs_file, bytes, outcome.asset_id));
+            outcomes.push(outcome);
         }
 
         let dependent_files = build_dependent_files(&initial_ids)?;
@@ -77,6 +81,7 @@ pub fn create_project_assets_journaled(
             let outcome = transaction.import_file_with_options(&abs_file, ImportOptions { force: false })?;
             all_ids.push((rel_path, outcome.asset_id));
             created_records.push((abs_file, bytes, outcome.asset_id));
+            outcomes.push(outcome);
         }
 
         transaction.commit()?;
@@ -98,6 +103,10 @@ pub fn create_project_assets_journaled(
         &store,
         created_records,
     )?;
+    state.clear_asset_import_diagnostics_for_outcomes(&outcomes);
+    if let Some(manifest) = store.manifest(service.target()) {
+        state.sync_compiled_asset_diagnostics(manifest, &[]);
+    }
     Ok((operation, all_ids))
 }
 

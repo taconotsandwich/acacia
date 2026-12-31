@@ -194,3 +194,50 @@ fn successful_exact_generation_apply_clears_matching_primary_and_artifact_diagno
     assert!(asset_ids.contains(&fixture.subasset_id.to_string()));
     assert!(asset_ids.contains(&fixture.unrelated_id.to_string()));
 }
+
+/// Creating an asset imports it, which is new work: a failure the Console
+/// showed once before reports again the next time it happens.
+#[test]
+fn creating_an_asset_lets_a_failure_reported_once_report_again() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = EditorState::default();
+    let (_, service) = create_project_into_state(&mut state, temp.path().join("project"), None).unwrap();
+    let message = "The descriptor manifest can't be read.";
+    let report = |state: &mut EditorState| state.report_error_once("descriptor-manifest-broken", message, "scripting");
+    report(&mut state);
+    report(&mut state);
+
+    create_material_asset(&service, &mut state, "Red", [1.0, 0.0, 0.0, 1.0]).unwrap();
+    report(&mut state);
+
+    let snapshot = state.snapshot();
+    let reported = snapshot.console_entries.iter().filter(|entry| entry.message == message);
+    assert_eq!(reported.count(), 2);
+}
+
+/// A created shader that does not compile shows its failure on its asset, as
+/// it would once imported any other way.
+#[test]
+fn creating_a_shader_that_does_not_compile_shows_its_failure() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().canonicalize().unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/shaders")).unwrap();
+    std::fs::write(
+        project_dir.join("shaders.acaprj"),
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
+         [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
+    )
+    .unwrap();
+    let mut state = EditorState::default();
+    let (_, service) = open_project_into_state(&mut state, &project_dir, None).unwrap();
+    assert!(import_diagnostic_ids(&state).is_empty());
+
+    let broken = "fn tint_scale(color: vec4<f32>) -> vec4<f32> { return unknown_var; }\n";
+    let (_, shader) =
+        create_project_asset(&service, &mut state, "assets/shaders/common.wgsl", broken.as_bytes()).unwrap();
+
+    assert_eq!(
+        import_diagnostic_ids(&state),
+        std::collections::BTreeSet::from([shader.to_string()])
+    );
+}
