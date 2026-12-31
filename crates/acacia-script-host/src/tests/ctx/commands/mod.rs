@@ -93,7 +93,7 @@ fn sink_seam() -> CommandSeam {
         },
         set_active: |entity, active| record(Recorded::SetActive(entity, active)),
         clone_recursive_into: |source, root| record(Recorded::CloneRecursiveInto(source, root)),
-        push_world_command: |_, _| {},
+        push_world_command: |_| {},
     }
 }
 
@@ -121,7 +121,7 @@ fn other_sink_seam() -> CommandSeam {
         create_node: |_, _, _, _| Err(StatusCode::NotReady),
         set_active: |entity, active| record_other(Recorded::SetActive(entity, active)),
         clone_recursive_into: |source, root| record_other(Recorded::CloneRecursiveInto(source, root)),
-        push_world_command: |_, _| {},
+        push_world_command: |_| {},
     }
 }
 
