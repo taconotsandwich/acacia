@@ -622,14 +622,14 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
     .unwrap();
     let engine_output_root = dir.path().join("cache/engine/snapshot");
     let snapshot_files = file_inventory(&snapshot);
-    let prepare = |editor: bool| {
+    let prepare = |editor: bool, browser: bool| {
         sdk_prepare::prepare_sdk_from(
             &SdkPrepareOptions {
                 project_dir: project_dir.clone(),
                 configuration: "Debug".to_string(),
-                state_dir: dir.path().join(format!("state-{editor}")),
+                state_dir: dir.path().join(format!("state-{editor}-{browser}")),
                 editor,
-                browser: false,
+                browser,
                 native_aot: false,
                 role: RuntimeRole::Server,
                 test_assembly: true,
@@ -642,7 +642,7 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
         .unwrap()
     };
 
-    let player = prepare(false);
+    let player = prepare(false, false);
     assert!(player.package_defines.ends_with(";ACACIA_SERVER"), "{}", player.package_defines);
     assert_eq!(
         player.engine_assembly,
@@ -661,7 +661,7 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
 
     // The editor compiles against the editor engine of the same package set
     // and role, not the bundle's.
-    let editor = prepare(true);
+    let editor = prepare(true, false);
     assert_eq!(
         editor.engine_assembly,
         acacia_scripting_build::EngineBuildSettings {
@@ -674,6 +674,17 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
     assert!(editor.engine_assembly.is_file());
     assert_eq!(editor.editor_assembly, Some(bundled.join("Acacia.Editor.dll")));
     assert_eq!(editor.testing_assembly, Some(bundled.join("Acacia.Testing.dll")));
+
+    // The test API of the bundle is a native player's.
+    let browser = prepare(false, true);
+    assert_eq!(
+        browser.testing_assembly,
+        Some(
+            super::dotnet_output::browser_engine_settings(&browser.package_defines)
+                .output_root(&engine_output_root)
+                .join("bin/Acacia.Testing/Debug/net10.0/Acacia.Testing.dll")
+        )
+    );
     assert_eq!(
         file_inventory(&snapshot),
         snapshot_files,

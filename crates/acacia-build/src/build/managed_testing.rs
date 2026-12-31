@@ -53,14 +53,17 @@ pub fn compile_managed_project_tests(
 /// `Acacia.Sdk` to reference directly, from the build's [`ManagedToolSource`]:
 /// `ACACIA_ENGINE_DIR` and an install ship them prebuilt and nothing is
 /// built; a checkout compiles them against `engine_dll`, with the `settings`
-/// that compiled it.
+/// that compiled it. The prebuilt ones are for a native player, so a browser
+/// build compiles its own whatever the source, as it does its engine.
 pub(super) fn prepare_test_assemblies(
     context: &BuildContext,
     engine_dll: &Path,
     settings: &EngineBuildSettings<'_>,
 ) -> Result<TestAssemblies, BuildError> {
     let need_editor = context.test_host == Some(TestBuildHost::App);
-    if let ManagedToolSource::EngineDir(dir) | ManagedToolSource::Install(dir) = &context.managed_tool_source {
+    if let ManagedToolSource::EngineDir(dir) | ManagedToolSource::Install(dir) = &context.managed_tool_source
+        && !settings.browser
+    {
         let prebuilt = |name: &str| {
             let path = dir.join(name);
             if path.is_file() {
