@@ -53,7 +53,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "force", type = "*const Vec3" },
 ]
-doc = "Apply a continuous force to the rigidbody."
+doc = "Queue a continuous force for the next physics step."
 
 [[functions]]
 name = "acacia_rigidbody3d_add_impulse"
@@ -62,7 +62,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "impulse", type = "*const Vec3" },
 ]
-doc = "Apply an instant impulse to the rigidbody."
+doc = "Queue an instant impulse for the next physics step."
 
 [[functions]]
 name = "acacia_rigidbody3d_add_torque"
@@ -71,7 +71,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "torque", type = "*const Vec3" },
 ]
-doc = "Apply a continuous torque to the rigidbody."
+doc = "Queue a continuous torque for the next physics step."
 
 [[functions]]
 name = "acacia_rigidbody3d_add_torque_impulse"
@@ -80,7 +80,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "impulse", type = "*const Vec3" },
 ]
-doc = "Apply an instant torque impulse to the rigidbody."
+doc = "Queue an instant torque impulse for the next physics step."
 
 [[functions]]
 name = "acacia_rigidbody3d_add_force_at_point"
@@ -90,7 +90,7 @@ params = [
     { name = "force", type = "*const Vec3" },
     { name = "point", type = "*const Vec3" },
 ]
-doc = "Apply a continuous force at a world-space point on the rigidbody."
+doc = "Queue a continuous force at a world-space point for the next physics step."
 
 [[functions]]
 name = "acacia_rigidbody3d_add_impulse_at_point"
@@ -100,7 +100,7 @@ params = [
     { name = "impulse", type = "*const Vec3" },
     { name = "point", type = "*const Vec3" },
 ]
-doc = "Apply an instant impulse at a world-space point on the rigidbody."
+doc = "Queue an instant impulse at a world-space point for the next physics step."
 
 [[functions]]
 name = "acacia_rigidbody3d_get_linear_velocity"

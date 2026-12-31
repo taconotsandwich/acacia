@@ -49,17 +49,18 @@ Package: `acacia-physics3d`. Zone: runtime.
    `CharacterMove` moves character controllers; in `PreRender`,
    `PhysicsDebugDraw3D` fills the debug buffer.
 3. Each step copies the configured timestep, solver iterations and CCD
-   switch into Rapier's integration parameters, steps, then clears the
-   forces and torques of the bodies that hold one. The other bodies are
-   not borrowed mutably: Rapier goes over every mutably borrowed body
-   again in its next step.
+   switch into Rapier's integration parameters, then steps through
+   `RapierCore::step_pipeline`, which clears the forces and torques the
+   bodies took into the step.
 
 ## Invariants and decisions
 
 1. Building the plugin twice is a no-op: it returns when
    `PhysicsWorld3D` exists.
 2. Syncing a tracked body writes to Rapier only when its pose or settings
-   differ, so a resting body is not woken every step.
+   differ, so a resting body is not woken every step. Its collider takes
+   its collision groups from the collider it is synced with; synced with
+   none, the body loses its collider.
 3. A trimesh on a non-static body is decomposed into convex parts; a
    heightfield on a non-static body is refused with an error. A convex
    hull or trimesh Rapier rejects, and a `ColliderShape3D` this backend

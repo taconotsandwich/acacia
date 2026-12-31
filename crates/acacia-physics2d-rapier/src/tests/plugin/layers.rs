@@ -81,6 +81,56 @@ fn zero_membership_never_contacts() {
         assert!(!pair_in_contact_2d(&app, a, b));
     }
 }
+/// The membership and mask bits of the collider the backend of world 0
+/// holds for `entity`.
+fn backend_filter_2d(app: &App, entity: Entity) -> (u32, u32) {
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let groups = worlds
+        .get(WorldId2D(0))
+        .expect("world 0 exists from the start")
+        .backend_as_any()
+        .downcast_ref::<RapierBackend2D>()
+        .expect("the plugin installs the Rapier backend")
+        .collider(entity)
+        .expect("the entity has a collider")
+        .collision_groups();
+    (groups.memberships.bits(), groups.filter.bits())
+}
+
+#[test]
+fn a_rebuilt_collider_carries_its_filter_from_the_step_that_rebuilt_it() {
+    let mut app = make_app();
+    app.add_resource(FixedTimestep {
+        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        max_iterations: 1,
+        ..FixedTimestep::new()
+    });
+    let body = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
+    let bare_collider = app.world.spawn();
+    app.world.insert(bare_collider, circle(0.5));
+    set_filter_2d(&mut app, bare_collider, 2, 4);
+    app.world.insert(bare_collider, local(Vec2::X * 5.0));
+    app.world.insert(bare_collider, global(Vec2::X * 5.0));
+    app.update();
+    for entity in [body, bare_collider] {
+        assert_eq!(backend_filter_2d(&app, entity), (2, 4));
+    }
+
+    for entity in [body, bare_collider] {
+        set_filter_2d(&mut app, entity, 8, 16);
+    }
+    app.update();
+
+    for entity in [body, bare_collider] {
+        assert_eq!(
+            backend_filter_2d(&app, entity),
+            (8, 16),
+            "one step after the filter changed, the rebuilt collider must carry it"
+        );
+    }
+}
+
 #[test]
 fn exclusive_simulate_uses_collider_filters() {
     let mut app = make_app();

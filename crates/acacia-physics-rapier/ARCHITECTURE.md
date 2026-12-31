@@ -11,8 +11,9 @@ Package: `acacia-physics`. Zone: runtime.
 - Owns the Rapier world state and the bidirectional maps between ECS
   entities and Rapier body, collider and joint handles.
 - Owns what both backends do the same way: removing dead entities,
-  stepping the pipeline, turning narrow-phase pairs into Enter, Stay and
-  Exit events, building query filters, depenetration.
+  stepping the pipeline, clearing the forces a step used, turning
+  narrow-phase pairs into Enter, Stay and Exit events, building query
+  filters, depenetration.
 - Holds no components, systems or plugins. `acacia-physics2d-rapier` and
   `acacia-physics3d-rapier` wrap `RapierCore` in their backends, which
   implement `PhysicsBackend2D` and `PhysicsBackend3D`.
@@ -45,7 +46,8 @@ Package: `acacia-physics`. Zone: runtime.
    `PhysicsLiveEntities` the dimension crate collected, reporting an Exit
    for each active pair that involved a removed body.
 3. `step_pipeline` records the linear velocity of every awake, non-fixed
-   body, then steps Rapier with the given gravity.
+   body, steps Rapier with the given gravity, then clears the forces and
+   torques of the bodies that hold one.
 4. `collect_events` walks the narrow phase's contact and intersection
    pairs, compares them with the active sets to produce Enter or Stay,
    and reports pairs that ended as Exit; the backend builds its event
@@ -74,7 +76,11 @@ Package: `acacia-physics`. Zone: runtime.
    that met, so it would read how they left, not how fast they hit. A
    collider without a body, and a sleeping or fixed body, counts as
    still.
-7. `depenetrate_bvh` resolves overlaps deeper than `1e-5` (ignoring float
+7. A force or torque set on a body acts for one step in both dimensions,
+   because `step_pipeline` clears it. A body that holds none is not
+   borrowed mutably: Rapier goes over every mutably borrowed body again in
+   its next step.
+8. `depenetrate_bvh` resolves overlaps deeper than `1e-5` (ignoring float
    noise on flush contacts) by `penetration + skin_width` so shallow
    overlaps at or below `skin_width` do not stall the character shape
    cast. When single-shot GJK contact stops early with `dist >= -1e-5`
@@ -102,8 +108,8 @@ Package: `acacia-physics`. Zone: runtime.
 
 - `src/tests/mod.rs`: the entity helpers always; `dim2_tests` and
   `dim3_tests` (cleanup, events, relative velocity, scratch reuse,
-  depenetration, a removed body's joints, a dead joint's sweep) only
-  with `2d` and `3d`.
+  depenetration, a force lasting one step, a removed body's joints, a
+  dead joint's sweep) only with `2d` and `3d`.
 - Steps: `breadth.acacia-physics-rapier`. The proof macros run through
   the rapier backends in `kani.classification`.
 

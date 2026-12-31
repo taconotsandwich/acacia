@@ -52,10 +52,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    `PhysicsLiveEntities`: the bodies and joints of every other entity go, a despawned one's among
    them, and disabled colliders go while their body stays. What is kept for an unbuilt body stays as
    long as the entity has its `Rigidbody3D`, active or not.
-2. `physics_sync_3d` rebuilds colliders that changed,
-   creates or updates bodies, attaches each child collider to the nearest
-   ancestor body found with `resolve_owning_body_by`, and makes a static
-   body for a collider with no ancestor body. A body built here starts with
+2. `physics_sync_3d` rebuilds colliders that changed, creates or updates bodies and hands each its collider, a
+   rebuilt one too, attaches each child collider to the nearest ancestor body found with
+   `resolve_owning_body_by`, and makes a static body for a collider with no ancestor body. A body built here starts with
    what was kept for it, and a built body is asked again for the kinematic
    target set since the last sync. `joint_sync_3d` inserts active joints
    and removes deactivated ones.
@@ -134,9 +133,10 @@ Package: `acacia-physics3d`. Zone: runtime.
 ## Testing
 
 - Unit tests under `src/tests/` (components, events, node descriptors, queries, settings, debug, world, character,
-  cleanup, step, writeback, publish) run without a real backend; the rigidbody script calls and `Physics3D` run in a
-  `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and records the queries and cleanups
-  it is asked, and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency.
+  cleanup, sync, step, writeback, publish) run without a real backend; the rigidbody script calls and `Physics3D` run
+  in a `ScriptHarness` over the `test_support` backend, which keeps hand-built bodies and colliders and records the
+  queries, cleanups and synced colliders it is given, and from declared scripts written with `#[script]` of the
+  `acacia-script-rs` dev-dependency.
   Backend-driven tests live in `acacia-physics3d-rapier`.
 - Steps: `physics.3d-api`, `isolation.editor-runtime-3d-check`,
   `tilemap.tilemap3d-physics`, `tilemap.tilemap3d-collision`,

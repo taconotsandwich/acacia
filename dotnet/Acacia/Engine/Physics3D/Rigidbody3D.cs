@@ -125,7 +125,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
     }
 
-    /// <summary>Apply a continuous force to the rigidbody.</summary>
+    /// <summary>Queue a continuous force for the next physics step.</summary>
     public unsafe void AddForce(Vector3 force)
     {
         Vec3 nativeForce = ToVec3(PhysicsGuards.RequireFinite(force, nameof(force)));
@@ -135,7 +135,7 @@ public sealed partial class Rigidbody3D : Component3D
         );
     }
 
-    /// <summary>Apply an instant impulse to the rigidbody.</summary>
+    /// <summary>Queue an instant impulse for the next physics step.</summary>
     public unsafe void AddImpulse(Vector3 impulse)
     {
         Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
@@ -145,7 +145,7 @@ public sealed partial class Rigidbody3D : Component3D
         );
     }
 
-    /// <summary>Apply a continuous torque to the rigidbody.</summary>
+    /// <summary>Queue a continuous torque for the next physics step.</summary>
     public unsafe void AddTorque(Vector3 torque)
     {
         Vec3 nativeTorque = ToVec3(PhysicsGuards.RequireFinite(torque, nameof(torque)));
@@ -155,7 +155,7 @@ public sealed partial class Rigidbody3D : Component3D
         );
     }
 
-    /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
+    /// <summary>Queue an instant torque impulse for the next physics step.</summary>
     public unsafe void AddTorqueImpulse(Vector3 impulse)
     {
         Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
@@ -165,7 +165,7 @@ public sealed partial class Rigidbody3D : Component3D
         );
     }
 
-    /// <summary>Apply a continuous force at a world-space position on the rigidbody.</summary>
+    /// <summary>Queue a continuous force at a world-space position for the next physics step.</summary>
     public unsafe void AddForceAtPosition(Vector3 force, Vector3 position)
     {
         Vec3 nativeForce = ToVec3(PhysicsGuards.RequireFinite(force, nameof(force)));
@@ -176,7 +176,7 @@ public sealed partial class Rigidbody3D : Component3D
         );
     }
 
-    /// <summary>Apply an instant impulse at a world-space position on the rigidbody.</summary>
+    /// <summary>Queue an instant impulse at a world-space position for the next physics step.</summary>
     public unsafe void AddImpulseAtPosition(Vector3 impulse, Vector3 position)
     {
         Vec3 nativeImpulse = ToVec3(PhysicsGuards.RequireFinite(impulse, nameof(impulse)));

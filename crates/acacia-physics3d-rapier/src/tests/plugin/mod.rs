@@ -518,6 +518,52 @@ fn zero_membership_never_contacts() {
     }
 }
 
+/// The membership and mask bits of the collider the backend holds for
+/// `entity`.
+fn backend_filter_3d(app: &App, entity: Entity) -> (u32, u32) {
+    let physics = app.world.resource::<PhysicsWorld3D>();
+    let backend = physics
+        .backend_as_any()
+        .downcast_ref::<RapierBackend3D>()
+        .expect("the plugin installs the Rapier backend");
+    let handle = backend.lookup_collider(entity).expect("the entity has a collider");
+    let groups = backend
+        .core
+        .collider_set
+        .get(handle)
+        .expect("a looked-up collider is in the set")
+        .collision_groups();
+    (groups.memberships.bits(), groups.filter.bits())
+}
+
+#[test]
+fn a_rebuilt_collider_carries_its_filter_from_the_step_that_rebuilt_it() {
+    let mut app = ticking_app();
+    let body = spawn_filtered_body_3d(&mut app, Vec3::ZERO, 2, 4);
+    let bare_collider = app.world.spawn();
+    app.world.insert(bare_collider, sphere_collider(0.5));
+    set_filter_3d(&mut app, bare_collider, 2, 4);
+    app.world.insert(bare_collider, make_transform(Vec3::X * 5.0));
+    app.world.insert(bare_collider, make_global_transform(Vec3::X * 5.0));
+    app.update();
+    for entity in [body, bare_collider] {
+        assert_eq!(backend_filter_3d(&app, entity), (2, 4));
+    }
+
+    for entity in [body, bare_collider] {
+        set_filter_3d(&mut app, entity, 8, 16);
+    }
+    app.update();
+
+    for entity in [body, bare_collider] {
+        assert_eq!(
+            backend_filter_3d(&app, entity),
+            (8, 16),
+            "one step after the filter changed, the rebuilt collider must carry it"
+        );
+    }
+}
+
 #[test]
 fn buffered_force_at_point_acts_for_one_step() {
     let mut app = make_app();

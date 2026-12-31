@@ -428,6 +428,26 @@ fn sync_entity_updates_changed_collider_collision_groups() {
 }
 
 #[test]
+fn sync_entity_removes_the_collider_of_a_body_that_lost_it() {
+    let mut backend = RapierBackend3D::new();
+    let entity = Entity::new(10, 1);
+    let config = default_config();
+    let rb = make_dynamic_rb();
+    let transform = make_transform(Vec3::ZERO);
+    backend.sync_entity(entity, &rb, &transform, Some(&sphere_collider(0.5)), &config);
+    assert!(backend.has_collider(entity));
+
+    backend.sync_entity(entity, &rb, &transform, None, &config);
+
+    assert!(
+        !backend.has_collider(entity),
+        "a body synced without a collider must give up the one it had"
+    );
+    assert_eq!(backend.collider_count(), 0);
+    assert!(backend.has_body(entity), "the body stays");
+}
+
+#[test]
 fn heightfield_collider_builds_and_receives_raycast() {
     let mut backend = RapierBackend3D::new();
     let entity = Entity::new(4, 1);
