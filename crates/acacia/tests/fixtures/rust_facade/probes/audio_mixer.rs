@@ -1,4 +1,4 @@
-use acacia::audio::{Audio, AudioBankLease, AudioBanks, AudioBusId, AudioFade, AudioMixer};
+use acacia::audio::{Audio, AudioBankLease, AudioBanks, AudioBusId, AudioError, AudioFade, AudioMixer};
 use acacia::script::{ScriptCtx, Update, script};
 
 #[script(access(resource_write(AudioMixer), resource_read(Audio)))]
@@ -13,7 +13,11 @@ impl Update for MixerControls {
         }
         let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
         let bus = mixer.find_bus("Music").unwrap_or(AudioBusId::MUSIC);
-        mixer.set_bus_volume(bus, 0.5, AudioFade::NONE).unwrap();
+        match mixer.set_bus_volume(bus, 0.5, AudioFade::NONE) {
+            Ok(()) => {}
+            Err(AudioError::InvalidBus(name)) => panic!("the mixer has no bus {name}"),
+            Err(error) => panic!("{error}"),
+        }
         let _ = mixer.bus_volume(bus);
         mixer.set_bus_muted(bus, true).unwrap();
         let _ = mixer.bus_muted(bus);

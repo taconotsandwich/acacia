@@ -43,3 +43,109 @@ fn public_control_signatures_use_audio_state() {
     type InputPins = Result<Vec<acacia_audio_source_graph::GraphNodePin>, AudioError>;
     let _: fn(&crate::SourceGraphNodeKind, DspLookupRef<'_>) -> InputPins = crate::SourceGraphNodeKind::input_pins;
 }
+
+/// What a script reads out of an audio error, naming only items of the script
+/// module and `std`.
+fn script_reading(error: &crate::script::AudioError) -> String {
+    use crate::script::{AudioError, AudioInputPermission, AudioMemoryCategory};
+    match error {
+        AudioError::MemoryBudget {
+            category,
+            requested,
+            available,
+        } => {
+            let category: &Option<AudioMemoryCategory> = category;
+            format!("budget {category:?} {requested} {available}")
+        }
+        AudioError::UnsupportedFormat(format) => format!("format {format}"),
+        AudioError::Decode(reason) => format!("decode {reason}"),
+        AudioError::SeekOutOfRange { requested, total } => format!("seek {requested} {total}"),
+        AudioError::IO(error) => format!("io {:?}", error.kind()),
+        AudioError::NoVoiceSlot => "no voice slot".into(),
+        AudioError::InvalidBus(bus) => format!("bus {bus}"),
+        AudioError::InvalidClipMetadata => "clip metadata".into(),
+        AudioError::TooManyChannels { channels, max_channels } => format!("channels {channels} {max_channels}"),
+        AudioError::SampleRateRatioExceeded { ratio, max_ratio } => format!("ratio {ratio} {max_ratio}"),
+        AudioError::CommandQueueFull => "queue full".into(),
+        AudioError::InvalidParameter { name, reason } => format!("parameter {name} {reason}"),
+        AudioError::InvalidEvent(reason) => format!("event {reason}"),
+        AudioError::InvalidGraph(text) => {
+            let text: &String = text;
+            format!("graph {text}")
+        }
+        AudioError::Device(reason) => format!("device {reason}"),
+        AudioError::DeviceLost(reason) => format!("device lost {reason}"),
+        AudioError::InputPermission(permission) => {
+            let permission: &AudioInputPermission = permission;
+            format!("permission {permission}")
+        }
+    }
+}
+
+#[test]
+fn a_script_names_the_audio_error_and_reads_every_variant() {
+    use crate::script::{AudioError, AudioInputPermission, AudioMemoryCategory};
+    use acacia_audio_core::GraphErrorInternal;
+    let refused_graph = crate::GraphError::new(Some(3), Some("in"), "not connected");
+    for (error, reading) in [
+        (
+            AudioError::MemoryBudget {
+                category: Some(AudioMemoryCategory::Streams),
+                requested: 64,
+                available: 16,
+            },
+            "budget Some(Streams) 64 16",
+        ),
+        (AudioError::UnsupportedFormat("tracker".into()), "format tracker"),
+        (AudioError::Decode("truncated".into()), "decode truncated"),
+        (
+            AudioError::SeekOutOfRange {
+                requested: 96,
+                total: 48,
+            },
+            "seek 96 48",
+        ),
+        (
+            AudioError::IO(std::io::Error::from(std::io::ErrorKind::NotFound)),
+            "io NotFound",
+        ),
+        (AudioError::NoVoiceSlot, "no voice slot"),
+        (AudioError::InvalidBus("Ambience".into()), "bus Ambience"),
+        (AudioError::InvalidClipMetadata, "clip metadata"),
+        (
+            AudioError::TooManyChannels {
+                channels: 32,
+                max_channels: 18,
+            },
+            "channels 32 18",
+        ),
+        (
+            AudioError::SampleRateRatioExceeded {
+                ratio: 9.0,
+                max_ratio: 8.0,
+            },
+            "ratio 9 8",
+        ),
+        (AudioError::CommandQueueFull, "queue full"),
+        (
+            AudioError::InvalidParameter {
+                name: "volume",
+                reason: "must be finite",
+            },
+            "parameter volume must be finite",
+        ),
+        (AudioError::InvalidEvent("unknown group".into()), "event unknown group"),
+        (
+            AudioError::from(refused_graph),
+            "graph source graph node 3 pin 'in': not connected",
+        ),
+        (AudioError::Device("no stream".into()), "device no stream"),
+        (AudioError::DeviceLost("unplugged".into()), "device lost unplugged"),
+        (
+            AudioError::InputPermission(AudioInputPermission::Denied),
+            "permission denied",
+        ),
+    ] {
+        assert_eq!(script_reading(&error), reading);
+    }
+}
