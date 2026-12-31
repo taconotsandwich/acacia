@@ -65,7 +65,11 @@ fn metadata_refuses_a_storage_texture_that_shares_a_name_or_binding() {
     };
     let rgba16 = crate::TextureFormat::Rgba16Float;
     assert_eq!(
-        storage_metadata(&[0, 1], vec![sampled.clone()], vec![storage_layout("source", 1, rgba16)]),
+        storage_metadata(
+            &[0, 1],
+            vec![sampled.clone()],
+            vec![storage_layout("source", 1, rgba16)]
+        ),
         Err(ComputeShaderPackageError::DuplicateName {
             name: "source".to_string()
         })
@@ -395,9 +399,13 @@ fn direct_dispatch_refuses_a_render_texture_of_another_format() {
         .create(4, 4, crate::TextureFormat::Rgba32Float)
         .unwrap();
     assert_eq!(
-        fixture
-            .shaders
-            .set_storage_texture_binding(fixture.shader, "image", texture, crate::TextureFormat::Rgba32Float, 1),
+        fixture.shaders.set_storage_texture_binding(
+            fixture.shader,
+            "image",
+            texture,
+            crate::TextureFormat::Rgba32Float,
+            1
+        ),
         Err(ComputeBindingError::StorageFormatMismatch {
             name: "image".to_string(),
             expected: crate::TextureFormat::Rgba16Float,
@@ -467,7 +475,9 @@ impl StorageDispatch {
             vectors: &[],
             matrices: &[],
         };
-        let mut encoder = self.gpu.create_command_encoder(&crate::api::CommandEncoderDescriptor::default());
+        let mut encoder = self
+            .gpu
+            .create_command_encoder(&crate::api::CommandEncoderDescriptor::default());
         let result = {
             let mut pass = encoder.begin_compute_pass(&crate::api::ComputePassDescriptor {
                 label: Some("graph storage textures"),
@@ -562,4 +572,25 @@ fn graph_dispatch_refuses_a_script_render_texture_it_cannot_store_to() {
 
     let unbound = StorageDispatch::new(&[0]).record_in_graph(&[], true);
     assert_image_error(unbound, missing);
+}
+
+#[test]
+fn compute_storage_writes_bump_render_texture_revision_on_direct_and_graph_dispatch() {
+    let mut direct = StorageDispatch::new(&[0]);
+    let direct_tex = direct.bind("image", crate::TextureFormat::Rgba16Float);
+    let before_direct = direct.render_textures.revision(direct_tex).unwrap();
+    direct.dispatch().unwrap();
+    let after_direct = direct.render_textures.revision(direct_tex).unwrap();
+    assert_eq!(after_direct, before_direct + 1);
+
+    let mut graph = StorageDispatch::new(&[0]);
+    let graph_tex = graph.bind("image", crate::TextureFormat::Rgba16Float);
+    graph
+        .render_textures
+        .ensure_gpu_target(graph_tex, &graph.gpu, &mut graph.texture_store)
+        .unwrap();
+    let before_graph = graph.render_textures.revision(graph_tex).unwrap();
+    graph.record_in_graph(&[], true).unwrap();
+    let after_graph = graph.render_textures.revision(graph_tex).unwrap();
+    assert_eq!(after_graph, before_graph + 1);
 }

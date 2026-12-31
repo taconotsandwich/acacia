@@ -14,6 +14,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
+use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
@@ -59,7 +60,12 @@ fn punctual_lights_round_trip_through_their_own_exports() {
     world.add_component(entity, PointLight3D::default());
     world.add_component(entity, SpotLight3D::default());
     enter_world(&mut world, |scope| {
+        use acacia_core::engine::{TextureRefParts, asset_id_from_bytes, texture_ref_from_parts};
+        let cookie_asset = texture_ref_from_parts(TextureRefParts::Asset(asset_id_from_bytes([7; 16])));
+        let ies_asset = texture_ref_from_parts(TextureRefParts::Asset(asset_id_from_bytes([9; 16])));
+        let runtime_cookie = texture_ref_from_parts(TextureRefParts::Runtime(0x0001_0000_0000_0005));
         let directional_data = FfiDirectionalLight3D {
+            cookie: FfiTextureRef::from(cookie_asset),
             color_r: 1.0,
             color_g: 0.9,
             color_b: 0.8,
@@ -70,6 +76,8 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             shadow_bias_depth: 0.01,
             shadow_bias_slope: 2.0,
             shadow_bias_normal: 0.04,
+            cookie_size_x: 12.0,
+            cookie_size_y: 8.0,
             shadow_resolution: 512,
             layer_mask: 0b0101,
             casts_shadows: 0,
@@ -80,6 +88,8 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             bake_mode: FfiLightBakeMode::MIXED,
         };
         let point_data = FfiPointLight3D {
+            cookie: FfiTextureRef::from(cookie_asset),
+            ies_profile: FfiTextureRef::from(ies_asset),
             color_r: 1.0,
             color_g: 0.5,
             color_b: 0.0,
@@ -100,6 +110,8 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             bake_mode: FfiLightBakeMode::MIXED,
         };
         let spot_data = FfiSpotLight3D {
+            cookie: FfiTextureRef::from(runtime_cookie),
+            ies_profile: FfiTextureRef::from(ies_asset),
             color_r: 0.8,
             color_g: 0.8,
             color_b: 1.0,
@@ -143,6 +155,8 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             let bias = live.shadow_bias().unwrap();
             assert_eq!((bias.depth, bias.slope, bias.normal), (0.01, 2.0, 0.04));
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b0101));
+            assert_eq!(live.cookie(), cookie_asset);
+            assert_eq!(live.cookie_size(), glam::Vec2::new(12.0, 8.0));
             assert!(!live.casts_shadows());
             assert!(live.contact_shadows());
             let live = world.get_component::<PointLight3D>(entity).unwrap();
@@ -152,6 +166,8 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             assert_eq!(live.color_temperature(), 4500.0);
             assert_eq!(live.volumetric_intensity(), 0.5);
             assert_eq!(live.shadow_bias(), None);
+            assert_eq!(live.cookie(), cookie_asset);
+            assert_eq!(live.ies_profile(), ies_asset);
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b1010));
             let live = world.get_component::<SpotLight3D>(entity).unwrap();
             assert_eq!(live.inner_angle(), 0.2);
@@ -162,6 +178,8 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             assert_eq!(live.volumetric_intensity(), 0.0);
             let bias = live.shadow_bias().unwrap();
             assert_eq!((bias.depth, bias.slope, bias.normal), (0.002, 0.5, 0.01));
+            assert_eq!(live.cookie(), runtime_cookie);
+            assert_eq!(live.ies_profile(), ies_asset);
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0x8000_0001));
         });
     })
@@ -242,6 +260,25 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
                 },
                 "light color channels must be finite and in 0..=1",
             ),
+            (
+                FfiDirectionalLight3D {
+                    cookie_size_x: 0.0,
+                    ..directional_data
+                },
+                "light cookie size axes must be finite and positive",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    cookie: FfiTextureRef {
+                        kind: 99,
+                        _pad: [0; 7],
+                        handle: 0,
+                        asset_id: [0; 16],
+                    },
+                    ..directional_data
+                },
+                "cookie: 99 is not a texture kind",
+            ),
         ] {
             assert_eq!(
                 acacia_directional_light3d_set(entity.into(), Some(&invalid)),
@@ -285,6 +322,18 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
                     ..point_data
                 },
                 "light shadow resolution must be greater than zero",
+            ),
+            (
+                FfiPointLight3D {
+                    ies_profile: FfiTextureRef {
+                        kind: 77,
+                        _pad: [0; 7],
+                        handle: 0,
+                        asset_id: [0; 16],
+                    },
+                    ..point_data
+                },
+                "ies_profile: 77 is not a texture kind",
             ),
         ] {
             assert_eq!(

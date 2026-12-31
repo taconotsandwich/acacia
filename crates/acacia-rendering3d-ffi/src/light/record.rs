@@ -27,6 +27,8 @@ pub(super) enum RecordError {
     /// An enum or flag byte with no meaning, named by its message. No Rust
     /// setter takes such a value, so only the C ABI can meet one.
     Undefined(&'static str),
+    /// A texture reference wire payload that violates the FFI layout contract.
+    TextureRef(&'static str, acacia_core::engine::TextureRefWireError),
     /// A value the component's own setter refuses.
     Value(Light3DError),
 }
@@ -35,6 +37,7 @@ impl fmt::Display for RecordError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Undefined(message) => f.write_str(message),
+            Self::TextureRef(field, error) => write!(f, "{field}: {error}"),
             Self::Value(error) => error.fmt(f),
         }
     }

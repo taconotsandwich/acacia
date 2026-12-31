@@ -280,6 +280,10 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/cloud_shadow.wgsl")),
             ),
             (
+                "shaders/pbr/shading/cookies.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/cookies.wgsl")),
+            ),
+            (
                 "shaders/pbr/shading/lightmaps.wgsl",
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/lightmaps.wgsl")),
             ),
@@ -412,7 +416,12 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_fragment.wgsl")),
             ),
         ],
-        define_sets: &[&["TERRAIN_FORWARD"], &["TERRAIN_FORWARD", "HAS_SHADOWS"]],
+        define_sets: &[
+            &["TERRAIN_FORWARD"],
+            &["TERRAIN_FORWARD", "HAS_SHADOWS"],
+            &["TERRAIN_FORWARD", "HAS_COOKIES"],
+            &["TERRAIN_FORWARD", "HAS_SHADOWS", "HAS_COOKIES"],
+        ],
     },
     acacia_shader::ShaderVariantSet {
         name: "terrain_gbuffer",

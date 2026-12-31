@@ -184,3 +184,123 @@ fn all_five_3d_lights_declare_bake_mode_descriptor_field_with_mixed_default() {
         );
     }
 }
+
+#[test]
+fn cookie_and_ies_profile_descriptor_fields_match_light_kinds() {
+    let mut registry = NodeComponentRegistry::new();
+    register_directional_light_descriptor(&mut registry);
+    register_point_light_descriptor(&mut registry);
+    register_spot_light_descriptor(&mut registry);
+    register_rect_light_descriptor(&mut registry);
+    register_disc_light_descriptor(&mut registry);
+
+    let texture_ty = desc::FieldType::AssetRef {
+        asset_type: Some(desc::DescriptorRef::new(
+            desc::DescriptorKey::new("acacia.image.texture").unwrap(),
+        )),
+    };
+
+    for (name, has_cookie, has_cookie_size, has_ies) in [
+        ("DirectionalLight3D", true, true, false),
+        ("PointLight3D", true, false, true),
+        ("SpotLight3D", true, false, true),
+        ("RectLight", true, false, false),
+        ("DiscLight", false, false, false),
+    ] {
+        let entry = registry.get_by_name(name).unwrap();
+        let fields = &entry.component_descriptor.fields;
+        let find = |field_name: &str| fields.iter().find(|f| f.name == field_name);
+
+        if has_cookie {
+            let cookie = find("cookie").unwrap_or_else(|| panic!("{name} missing cookie field"));
+            match &cookie.ty {
+                desc::FieldType::Table { fields: subfields } => {
+                    let names: Vec<&str> = subfields.iter().map(|f| f.name.as_str()).collect();
+                    assert_eq!(names, vec!["kind", "id"], "{name}.cookie subfields");
+                    assert_eq!(
+                        subfields[0].ty,
+                        desc::enum_field_type!(vec!["Asset".into(), "RenderAsset".into()]),
+                        "{name}.cookie.kind"
+                    );
+                    assert_eq!(
+                        subfields[1].ty,
+                        desc::FieldType::AssetRef { asset_type: None },
+                        "{name}.cookie.id"
+                    );
+                }
+                other => panic!("{name}.cookie must be a Table, got {other:?}"),
+            }
+        } else {
+            assert!(find("cookie").is_none(), "{name} must not declare cookie");
+        }
+        assert_eq!(
+            find("cookie_size").map(|f| &f.ty),
+            has_cookie_size.then_some(&desc::FieldType::Vec2),
+            "{name}.cookie_size"
+        );
+        assert_eq!(
+            find("ies_profile").map(|f| &f.ty),
+            has_ies.then_some(&texture_ty),
+            "{name}.ies_profile"
+        );
+    }
+}
+
+#[test]
+fn node_asset_reference_collector_discovers_asset_and_render_asset_cookies_and_ies() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
+    let mut registry = NodeComponentRegistry::new();
+    register_spot_light_descriptor(&mut registry);
+
+    let asset_cookie =
+        acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888));
+    let render_cookie =
+        acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(0xaaaa_bbbb_cccc_dddd_eeee_ffff_0000_1111));
+    let ies_asset = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(0x9999_8888_7777_6666_5555_4444_3333_2222));
+
+    let collect = |light: &crate::SpotLight3D| -> Vec<acacia_core::AssetId> {
+        let value = acacia_binary::to_value(light).expect("serialize SpotLight3D");
+        let mut node = acacia_node::NodeData::general(uuid::Uuid::from_u128(1), "Light");
+        node.components.insert("SpotLight3D".to_owned(), value);
+        let file = acacia_node::NodeFile {
+            header: acacia_node::NodeHeader {
+                id: uuid::Uuid::from_u128(2),
+                name: "test".to_owned(),
+                format_version: 0,
+                settings: acacia_node::NodeSettings::default(),
+            },
+            nodes: vec![node],
+        };
+        let (canonical, issues) = acacia_node::canonicalize_node_components(&file, &registry);
+        assert!(issues.is_empty(), "canonicalization issues: {issues:?}");
+        acacia_node::collect_node_asset_references(&registry, &canonical)
+            .expect("collect_node_asset_references should succeed")
+            .into_iter()
+            .map(|r| r.id)
+            .collect()
+    };
+
+    let with_asset = crate::SpotLight3D {
+        cookie: texture_ref_from_parts(TextureRefParts::Asset(asset_cookie)),
+        ies_profile: texture_ref_from_parts(TextureRefParts::Asset(ies_asset)),
+        ..Default::default()
+    };
+    let refs = collect(&with_asset);
+    assert!(refs.contains(&asset_cookie), "missing Asset cookie: {refs:?}");
+    assert!(refs.contains(&ies_asset), "missing IES profile: {refs:?}");
+
+    let with_render_asset = crate::SpotLight3D {
+        cookie: texture_ref_from_parts(TextureRefParts::RenderAsset(render_cookie)),
+        ies_profile: acacia_core::TextureRef::nil(),
+        ..Default::default()
+    };
+    assert_eq!(collect(&with_render_asset), vec![render_cookie]);
+
+    let with_none_and_runtime = crate::SpotLight3D {
+        cookie: texture_ref_from_parts(TextureRefParts::Runtime(7)),
+        ies_profile: acacia_core::TextureRef::nil(),
+        ..Default::default()
+    };
+    assert!(collect(&with_none_and_runtime).is_empty());
+}

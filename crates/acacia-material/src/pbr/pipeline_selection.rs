@@ -5,7 +5,33 @@ pub(crate) fn depth_normal_variant_index(crossfade: bool, double_sided: bool) ->
 }
 
 impl PbrPipelineRes {
+    pub fn lighting_for(&self, pass: PbrPass, cookies_active: bool) -> LightingVariant {
+        match (pass, cookies_active) {
+            (PbrPass::Transparent, false) => self.forward_lighting,
+            (PbrPass::Transparent, true) => self.forward_cookie_lighting,
+            (PbrPass::ForwardOpaque, false) => self.opaque_lighting,
+            (PbrPass::ForwardOpaque, true) => self.opaque_cookie_lighting,
+            (PbrPass::ForwardTransmissive, false) => self.transmissive_lighting,
+            (PbrPass::ForwardTransmissive, true) => self.transmissive_cookie_lighting,
+            (PbrPass::GBuffer | PbrPass::DepthNormal, _) => LightingVariant::Lights,
+        }
+    }
+
     pub fn lookup(&self, key: PbrVariantKey) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+        self.lookup_for(key, false)
+    }
+
+    pub fn lookup_for(
+        &self,
+        key: PbrVariantKey,
+        cookies_active: bool,
+    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+        if cookies_active
+            && let Some(lazy) = self.cookie_lazy.as_ref()
+            && let Some(pipeline) = lazy.lookup(&self.gpu, key)?
+        {
+            return Ok(pipeline);
+        }
         let pipeline = match (key.pass, key.crossfade, key.double_sided) {
             (PbrPass::GBuffer, false, false) => &self.opaque_pipeline,
             (PbrPass::GBuffer, true, false) => &self.opaque_pipeline_crossfade,

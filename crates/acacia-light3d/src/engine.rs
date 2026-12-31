@@ -7,9 +7,14 @@
 //! write through them, refuse the same values.
 
 use acacia_binary::BinaryError;
-use acacia_core::{Color, Entity};
+use acacia_core::{Color, Entity, TextureRef};
 use acacia_ecs::World;
 use glam::{Vec2, Vec3};
+
+pub use crate::ies_encoding::{
+    IES_ASYMMETRIC_PHI_SAMPLES, IES_MIN_HEADER_WIDTH, IES_TEXTURE_MAGIC, IES_TEXTURE_VERSION, IES_THETA_SAMPLES,
+    IesEncodingError, IesSymmetry, IesTable, decode_ies_rgba8, encode_ies_rgba8,
+};
 
 use crate::area::{DiscLight, RectLight};
 use crate::bake_profile::LightingBakeProfile;
@@ -322,6 +327,24 @@ pub fn apply_set_directional_light_3d_shadow_bias(target: &mut DirectionalLight3
     target.shadow_bias = shadow_bias;
 }
 
+pub fn apply_set_directional_light_3d_cookie(target: &mut DirectionalLight3D, cookie: TextureRef) {
+    target.cookie = cookie;
+}
+
+pub fn check_set_directional_light_3d_cookie_size(
+    _current: &DirectionalLight3D,
+    cookie_size: Vec2,
+) -> Result<Vec2, Light3DError> {
+    if !cookie_size.is_finite() || cookie_size.min_element() <= 0.0 {
+        return Err(Light3DError::CookieSizeOutOfRange);
+    }
+    Ok(cookie_size)
+}
+
+pub fn apply_set_directional_light_3d_cookie_size(target: &mut DirectionalLight3D, cookie_size: Vec2) {
+    target.cookie_size = cookie_size;
+}
+
 pub fn check_set_point_light_3d_color(_current: &PointLight3D, color: Color) -> Result<Color, Light3DError> {
     check_color(color)
 }
@@ -399,6 +422,14 @@ pub fn check_set_point_light_3d_shadow_bias(
 
 pub fn apply_set_point_light_3d_shadow_bias(target: &mut PointLight3D, shadow_bias: Option<ShadowBias>) {
     target.shadow_bias = shadow_bias;
+}
+
+pub fn apply_set_point_light_3d_cookie(target: &mut PointLight3D, cookie: TextureRef) {
+    target.cookie = cookie;
+}
+
+pub fn apply_set_point_light_3d_ies_profile(target: &mut PointLight3D, ies_profile: TextureRef) {
+    target.ies_profile = ies_profile;
 }
 
 pub fn check_set_spot_light_3d_color(_current: &SpotLight3D, color: Color) -> Result<Color, Light3DError> {
@@ -501,6 +532,14 @@ pub fn apply_set_spot_light_3d_shadow_bias(target: &mut SpotLight3D, shadow_bias
     target.shadow_bias = shadow_bias;
 }
 
+pub fn apply_set_spot_light_3d_cookie(target: &mut SpotLight3D, cookie: TextureRef) {
+    target.cookie = cookie;
+}
+
+pub fn apply_set_spot_light_3d_ies_profile(target: &mut SpotLight3D, ies_profile: TextureRef) {
+    target.ies_profile = ies_profile;
+}
+
 pub fn check_set_rect_light_color(_current: &RectLight, color: Color) -> Result<Color, Light3DError> {
     check_color(color)
 }
@@ -559,6 +598,10 @@ pub fn check_set_rect_light_shadow_bias(
 
 pub fn apply_set_rect_light_shadow_bias(target: &mut RectLight, shadow_bias: Option<ShadowBias>) {
     target.shadow_bias = shadow_bias;
+}
+
+pub fn apply_set_rect_light_cookie(target: &mut RectLight, cookie: TextureRef) {
+    target.cookie = cookie;
 }
 
 pub fn check_set_disc_light_color(_current: &DiscLight, color: Color) -> Result<Color, Light3DError> {

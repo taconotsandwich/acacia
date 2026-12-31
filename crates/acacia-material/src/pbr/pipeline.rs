@@ -1,8 +1,139 @@
+use std::sync::Mutex;
+
 use super::*;
 use crate::lighting_group::{LightingLayouts, LightingVariant};
 use crate::retarget::PipelineTarget;
+use acacia_gpu::api::{PipelineLayout, ShaderArtifactPackage};
 use acacia_gpu::pipeline_cache::RenderPipelineRequest;
 use acacia_shader::{ShaderError, ShaderLibrary};
+
+pub(super) struct PbrCookieFamilies {
+    transparent: Option<[RenderPipelineRequest; 4]>,
+    forward_opaque: Option<[RenderPipelineRequest; 4]>,
+    forward_transmissive: Option<[RenderPipelineRequest; 4]>,
+}
+
+pub(super) struct PbrCookieLazy {
+    target: PipelineTarget,
+    transparent_spec: Option<(PipelineLayout, [ShaderArtifactPackage; 2])>,
+    forward_opaque_spec: Option<(PipelineLayout, [ShaderArtifactPackage; 2])>,
+    forward_transmissive_spec: Option<(PipelineLayout, [ShaderArtifactPackage; 2])>,
+    families: Mutex<Option<PbrCookieFamilies>>,
+}
+
+impl PbrCookieLazy {
+    pub(super) fn lookup(
+        &self,
+        gpu: &GpuDevice,
+        key: PbrVariantKey,
+    ) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
+        let mut guard = self.families.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            let PipelineTarget {
+                hdr_format,
+                depth_format,
+                sample_count,
+            } = self.target;
+            let color = |format, blend, write_mask| {
+                Some(acacia_rhi::ColorTargetState {
+                    format,
+                    blend,
+                    write_mask,
+                })
+            };
+            let all = acacia_rhi::ColorWrites::ALL;
+            let blended = [color(hdr_format, Some(acacia_rhi::BlendState::ALPHA_BLENDING), all)];
+            let composite = [color(hdr_format, None, acacia_rhi::ColorWrites::COLOR)];
+            let less = acacia_core::CompareFunction::Less;
+
+            let build_family = |label: &str,
+                                spec: Option<&(PipelineLayout, [ShaderArtifactPackage; 2])>,
+                                entry_point: &str,
+                                targets: &[Option<acacia_rhi::ColorTargetState>],
+                                depth: (bool, acacia_core::CompareFunction)|
+             -> Result<Option<[RenderPipelineRequest; 4]>, acacia_gpu::GpuError> {
+                let Some((layout, packages)) = spec else {
+                    return Ok(None);
+                };
+                let m0 = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some(label),
+                    package: &packages[0],
+                })?;
+                let m1 = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some(label),
+                    package: &packages[1],
+                })?;
+                let back = Some(acacia_rhi::Face::Back);
+                let variant = |suffix: &str, module: &acacia_gpu::api::ShaderModule, cull_mode| {
+                    let full_label = format!("{label}{suffix}");
+                    crate::binding_layouts::create_surface_pipeline(crate::binding_layouts::SurfacePipelineDesc {
+                        label: &full_label,
+                        layout,
+                        module,
+                        vertex_entry: if !depth.0 || entry_point == "fs_transmissive" {
+                            "vs_media"
+                        } else {
+                            "vs_main"
+                        },
+                        fragment_entry: entry_point,
+                        targets,
+                        depth_format,
+                        depth_write_enabled: depth.0,
+                        depth_compare: depth.1,
+                        cull_mode,
+                        sample_count,
+                    })
+                };
+                Ok(Some([
+                    variant("", &m0, back)?,
+                    variant("_crossfade", &m1, back)?,
+                    variant("_double_sided", &m0, None)?,
+                    variant("_crossfade_double_sided", &m1, None)?,
+                ]))
+            };
+
+            let transparent = build_family(
+                "pbr_forward_transparent_cookies",
+                self.transparent_spec.as_ref(),
+                "fs_forward_main",
+                &blended,
+                (false, less),
+            )?;
+            let forward_opaque = build_family(
+                "pbr_forward_opaque_cookies",
+                self.forward_opaque_spec.as_ref(),
+                "fs_forward_main",
+                &composite,
+                (true, acacia_core::CompareFunction::LessEqual),
+            )?;
+            let forward_transmissive = build_family(
+                "pbr_forward_transmissive_cookies",
+                self.forward_transmissive_spec.as_ref(),
+                "fs_transmissive",
+                &composite,
+                (true, less),
+            )?;
+            *guard = Some(PbrCookieFamilies {
+                transparent,
+                forward_opaque,
+                forward_transmissive,
+            });
+        }
+
+        let families = guard.as_ref().expect("cookie families initialized");
+        let idx = usize::from(key.crossfade) + 2 * usize::from(key.double_sided);
+        let request = match key.pass {
+            PbrPass::Transparent => families.transparent.as_ref().map(|f| &f[idx]),
+            PbrPass::ForwardOpaque => families.forward_opaque.as_ref().map(|f| &f[idx]),
+            PbrPass::ForwardTransmissive => families.forward_transmissive.as_ref().map(|f| &f[idx]),
+            PbrPass::GBuffer | PbrPass::DepthNormal => None,
+        };
+        match request {
+            Some(req) => req.resolve(gpu).map(Some),
+            None => Ok(None),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PbrPass {
@@ -78,11 +209,17 @@ pub struct PbrPipelineRes {
     pub camera_bg_layout: GpuBindGroupLayoutId,
     pub media_camera_bg_layout: GpuBindGroupLayoutId,
     pub lighting: LightingLayouts,
-    /// The lighting group the forward-opaque and transparent pipelines bind.
+    /// The non-cookie lighting group the forward transparent pipelines bind.
     pub forward_lighting: LightingVariant,
+    /// The non-cookie lighting group the forward opaque pipelines bind.
     pub opaque_lighting: LightingVariant,
-    /// The lighting group the transmissive pipelines bind.
+    /// The non-cookie lighting group the transmissive pipelines bind.
     pub transmissive_lighting: LightingVariant,
+    /// Cookie-enabled lighting variants used when light cookies are active.
+    pub forward_cookie_lighting: LightingVariant,
+    pub opaque_cookie_lighting: LightingVariant,
+    pub transmissive_cookie_lighting: LightingVariant,
+    pub(super) cookie_lazy: Option<PbrCookieLazy>,
     pub model_bg_layout: GpuBindGroupLayoutId,
     pub material_bg_layout: GpuBindGroupLayoutId,
     /// Layout of group 0 of the transmissive pipelines: the camera, then
@@ -172,50 +309,48 @@ impl PbrPipelineRes {
         let material_layout = bind_groups.get_layout(material_bg_layout)?;
         // Sampled textures beside the lighting group: the material's ten,
         // and the scene-color snapshot for transmission.
-        let forward_lighting = layouts.lighting.variant(gpu, 10, false);
-        let opaque_lighting = layouts.lighting.variant(gpu, 10, true);
-        let transmissive_lighting = layouts.lighting.variant(gpu, 11, false);
-        let shadowed =
-            if LightingVariant::Shadowed == forward_lighting || LightingVariant::Shadowed == transmissive_lighting {
-                Some([
-                    module("pbr_forward_shader_shadows", &["HAS_SHADOWS"])?,
-                    module(
-                        "pbr_forward_shader_shadows_crossfade",
-                        &["HAS_SHADOWS", "LOD_CROSSFADE"],
-                    )?,
-                ])
-            } else {
-                None
-            };
-        let modules = |variant| match (&shadowed, variant) {
-            (Some(shadowed), LightingVariant::Shadowed) => [&shadowed[0], &shadowed[1]],
-            _ => [&plain[0], &plain[1]],
+        let forward_lighting = layouts.lighting.variant(gpu, 10, false, false);
+        let opaque_lighting = layouts.lighting.variant(gpu, 10, true, false);
+        let transmissive_lighting = layouts.lighting.variant(gpu, 11, false, false);
+        let forward_cookie_lighting = layouts.lighting.variant(gpu, 10, false, true);
+        let opaque_cookie_lighting = layouts.lighting.variant(gpu, 10, true, true);
+        let transmissive_cookie_lighting = layouts.lighting.variant(gpu, 11, false, true);
+        let package_pair = |variant: LightingVariant| -> Result<[ShaderArtifactPackage; 2], ShaderError> {
+            let mut base = variant.shader_defines();
+            let p0 = crate::shader_package::variant(
+                shaders,
+                "pbr_gbuffer",
+                base.iter().copied().chain(coverage).map(str::to_string).collect(),
+            )?;
+            base.push("LOD_CROSSFADE");
+            let p1 = crate::shader_package::variant(
+                shaders,
+                "pbr_gbuffer",
+                base.iter().copied().chain(coverage).map(str::to_string).collect(),
+            )?;
+            Ok([p0, p1])
         };
-
-        let opaque_module = |label, crossfade| {
-            let mut defines = Vec::new();
-            if opaque_lighting.shadowed() {
-                defines.push("HAS_SHADOWS");
-            }
-            if opaque_lighting.reflections() {
-                defines.push("HAS_SSR");
-            }
-            if crossfade {
-                defines.push("LOD_CROSSFADE");
-            }
-            module(label, &defines)
+        let build_lit_pair = |prefix: &'static str, variant: LightingVariant| -> Result<[_; 2], ShaderError> {
+            let mut base = variant.shader_defines();
+            let m0 = module(prefix, &base)?;
+            base.push("LOD_CROSSFADE");
+            let m1 = module(prefix, &base)?;
+            Ok([m0, m1])
         };
-        let reflected_modules = if opaque_lighting.reflections() {
-            Some([
-                opaque_module("pbr_opaque_ssr", false)?,
-                opaque_module("pbr_opaque_ssr_crossfade", true)?,
-            ])
-        } else {
+        let forward_modules = build_lit_pair("pbr_forward_shader", forward_lighting)?;
+        let opaque_modules = if opaque_lighting == forward_lighting {
             None
+        } else {
+            Some(build_lit_pair("pbr_opaque_shader", opaque_lighting)?)
         };
-        let opaque_modules = reflected_modules
-            .as_ref()
-            .map_or_else(|| modules(opaque_lighting), |modules| [&modules[0], &modules[1]]);
+        let transmissive_modules = if transmissive_lighting == forward_lighting {
+            None
+        } else {
+            Some(build_lit_pair("pbr_transmissive_shader", transmissive_lighting)?)
+        };
+        let forward_pair = [&forward_modules[0], &forward_modules[1]];
+        let opaque_pair = opaque_modules.as_ref().map_or(forward_pair, |m| [&m[0], &m[1]]);
+        let transmissive_pair = transmissive_modules.as_ref().map_or(forward_pair, |m| [&m[0], &m[1]]);
 
         let empty_layout =
             gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(Vec::new()).with_label("empty"))?;
@@ -396,7 +531,7 @@ impl PbrPipelineRes {
         let [blend, blend_fade, blend_two_sided, blend_fade_two_sided] = family(
             "pbr_forward_transparent",
             &transparent_pipeline_layout,
-            modules(forward_lighting),
+            forward_pair,
             "fs_forward_main",
             &blended,
             (false, less),
@@ -405,7 +540,7 @@ impl PbrPipelineRes {
         let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
             "pbr_forward_opaque",
             &forward_pipeline_layout,
-            opaque_modules,
+            opaque_pair,
             "fs_forward_main",
             &composite,
             (true, acacia_core::CompareFunction::LessEqual),
@@ -413,7 +548,7 @@ impl PbrPipelineRes {
         let [glass, glass_fade, glass_two_sided, glass_fade_two_sided] = family(
             "pbr_forward_transmissive",
             &transmissive_pipeline_layout,
-            modules(transmissive_lighting),
+            transmissive_pair,
             "fs_transmissive",
             &composite,
             (true, less),
@@ -426,6 +561,53 @@ impl PbrPipelineRes {
             &depth_normal_targets,
             (true, less),
         )?;
+
+        let transparent_cookie_spec = if forward_cookie_lighting != forward_lighting {
+            let layout = crate::binding_layouts::GeometryLayouts {
+                camera: media_camera,
+                scene: bind_groups.get_layout(layouts.lighting.layout(forward_cookie_lighting))?,
+                model: model_layout,
+                material: material_layout,
+            }
+            .create(gpu, "pbr transparent cookies")?;
+            Some((layout, package_pair(forward_cookie_lighting)?))
+        } else {
+            None
+        };
+        let forward_opaque_cookie_spec = if opaque_cookie_lighting != opaque_lighting {
+            let layout = crate::binding_layouts::GeometryLayouts {
+                camera: camera_layout,
+                scene: bind_groups.get_layout(layouts.lighting.layout(opaque_cookie_lighting))?,
+                model: model_layout,
+                material: material_layout,
+            }
+            .create(gpu, "pbr forward opaque cookies")?;
+            Some((layout, package_pair(opaque_cookie_lighting)?))
+        } else {
+            None
+        };
+        let forward_transmissive_cookie_spec = if transmissive_cookie_lighting != transmissive_lighting {
+            let layout = crate::binding_layouts::GeometryLayouts {
+                camera: &scene_color_bg_layout,
+                scene: bind_groups.get_layout(layouts.lighting.layout(transmissive_cookie_lighting))?,
+                model: model_layout,
+                material: material_layout,
+            }
+            .create(gpu, "pbr forward transmissive cookies")?;
+            Some((layout, package_pair(transmissive_cookie_lighting)?))
+        } else {
+            None
+        };
+        let cookie_lazy = (transparent_cookie_spec.is_some()
+            || forward_opaque_cookie_spec.is_some()
+            || forward_transmissive_cookie_spec.is_some())
+        .then(|| PbrCookieLazy {
+            target,
+            transparent_spec: transparent_cookie_spec,
+            forward_opaque_spec: forward_opaque_cookie_spec,
+            forward_transmissive_spec: forward_transmissive_cookie_spec,
+            families: Mutex::new(None),
+        });
 
         Ok(Self {
             gpu: gpu.clone(),
@@ -452,6 +634,10 @@ impl PbrPipelineRes {
             forward_lighting,
             opaque_lighting,
             transmissive_lighting,
+            forward_cookie_lighting,
+            opaque_cookie_lighting,
+            transmissive_cookie_lighting,
+            cookie_lazy,
             model_bg_layout: layouts.model_bg_layout,
             material_bg_layout,
             scene_color_bg_layout,

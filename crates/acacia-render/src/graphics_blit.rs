@@ -237,6 +237,9 @@ fn execute_blit_on_gpu(
             }
             let cmd = encoder.finish();
             gpu.submit(cmd).map_err(|_| GraphicsError::GpuUnavailable)?;
+            if let Some(mut render_textures) = world.get_resource_mut::<RenderTextureRegistry>() {
+                render_textures.mark_written(destination);
+            }
             Ok(())
         })
         .unwrap_or(Err(GraphicsError::MissingResource("TextureStore")))

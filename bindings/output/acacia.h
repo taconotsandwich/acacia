@@ -470,6 +470,7 @@ typedef uint8_t acacia_light3_d_error;
 #define ACACIA_LIGHT3_D_ERROR_COLOR_TEMPERATURE_OUT_OF_RANGE 16
 #define ACACIA_LIGHT3_D_ERROR_VOLUMETRIC_INTENSITY_OUT_OF_RANGE 17
 #define ACACIA_LIGHT3_D_ERROR_SHADOW_BIAS_OUT_OF_RANGE 18
+#define ACACIA_LIGHT3_D_ERROR_COOKIE_SIZE_OUT_OF_RANGE 19
 
 typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_COLOR_OUT_OF_RANGE 0
@@ -1062,91 +1063,6 @@ struct acacia_input_provider_rumble {
     float low;
     float high;
     double duration;
-};
-
-struct acacia_directional_light3_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float angular_diameter;
-    float color_temperature;
-    float volumetric_intensity;
-    float shadow_bias_depth;
-    float shadow_bias_slope;
-    float shadow_bias_normal;
-    uint32_t shadow_resolution;
-    uint32_t layer_mask;
-    uint8_t casts_shadows;
-    uint8_t contact_shadows;
-    acacia_atmosphere_light atmosphere_light;
-    uint8_t use_color_temperature;
-    uint8_t has_shadow_bias;
-    acacia_light_bake_mode bake_mode;
-};
-
-struct acacia_point_light3_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float range;
-    float source_radius;
-    float color_temperature;
-    float volumetric_intensity;
-    float shadow_bias_depth;
-    float shadow_bias_slope;
-    float shadow_bias_normal;
-    uint32_t shadow_resolution;
-    uint32_t layer_mask;
-    uint8_t casts_shadows;
-    uint8_t contact_shadows;
-    uint8_t use_color_temperature;
-    uint8_t has_shadow_bias;
-    acacia_light_bake_mode bake_mode;
-};
-
-struct acacia_spot_light3_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float range;
-    float inner_angle;
-    float outer_angle;
-    float source_radius;
-    float color_temperature;
-    float volumetric_intensity;
-    float shadow_bias_depth;
-    float shadow_bias_slope;
-    float shadow_bias_normal;
-    uint32_t shadow_resolution;
-    uint32_t layer_mask;
-    uint8_t casts_shadows;
-    uint8_t contact_shadows;
-    uint8_t use_color_temperature;
-    uint8_t has_shadow_bias;
-    acacia_light_bake_mode bake_mode;
-};
-
-struct acacia_rect_light {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float size_x;
-    float size_y;
-    float color_temperature;
-    float shadow_bias_depth;
-    float shadow_bias_slope;
-    float shadow_bias_normal;
-    uint32_t shadow_resolution;
-    uint32_t layer_mask;
-    uint8_t casts_shadows;
-    uint8_t contact_shadows;
-    uint8_t use_color_temperature;
-    uint8_t has_shadow_bias;
-    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_disc_light {
@@ -2172,6 +2088,99 @@ struct acacia_texture_ref {
     uint8_t _pad[7];
     uint64_t handle;
     uint8_t asset_id[16];
+};
+
+struct acacia_directional_light3_d {
+    acacia_texture_ref cookie;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float angular_diameter;
+    float color_temperature;
+    float volumetric_intensity;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
+    float cookie_size_x;
+    float cookie_size_y;
+    uint32_t shadow_resolution;
+    uint32_t layer_mask;
+    uint8_t casts_shadows;
+    uint8_t contact_shadows;
+    acacia_atmosphere_light atmosphere_light;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
+};
+
+struct acacia_point_light3_d {
+    acacia_texture_ref cookie;
+    acacia_texture_ref ies_profile;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float range;
+    float source_radius;
+    float color_temperature;
+    float volumetric_intensity;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
+    uint32_t shadow_resolution;
+    uint32_t layer_mask;
+    uint8_t casts_shadows;
+    uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
+};
+
+struct acacia_spot_light3_d {
+    acacia_texture_ref cookie;
+    acacia_texture_ref ies_profile;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float range;
+    float inner_angle;
+    float outer_angle;
+    float source_radius;
+    float color_temperature;
+    float volumetric_intensity;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
+    uint32_t shadow_resolution;
+    uint32_t layer_mask;
+    uint8_t casts_shadows;
+    uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
+};
+
+struct acacia_rect_light {
+    acacia_texture_ref cookie;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float size_x;
+    float size_y;
+    float color_temperature;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
+    uint32_t shadow_resolution;
+    uint32_t layer_mask;
+    uint8_t casts_shadows;
+    uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
+    acacia_light_bake_mode bake_mode;
 };
 
 struct acacia_point_light2_d {

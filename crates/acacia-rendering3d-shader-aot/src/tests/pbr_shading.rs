@@ -1,12 +1,89 @@
 //! The deferred lighting pass and forward PBR shade through the one
 //! `shaders/pbr/shading` include.
 
+use acacia_material::LightingVariant;
 use acacia_material::shader_registry::{PBR_DEFERRED_LIGHTING, PBR_GBUFFER};
 use acacia_shader::{ShaderVariantSet, validate_variant_set};
 
 use acacia_shader_test_support::reachability::{SHADING_FUNCTIONS, reached_functions};
 
 const SHADING_DIR: &str = "shaders/pbr/shading/";
+
+type PbrEntryKey = (&'static str, &'static str, bool, bool, bool);
+
+/// Derives every `(set_name, entry_name, shadowed, cookies, reflections)` tuple
+/// that `LightingVariant::choose` can select on an adapter with `texture_limit`
+/// sampled textures per fragment stage.
+fn selectable_pbr_entries(texture_limit: u32) -> std::collections::BTreeSet<PbrEntryKey> {
+    let mut selected = std::collections::BTreeSet::new();
+    let passes = [
+        (PBR_DEFERRED_LIGHTING.name, "fs_main", 6_u32, false),
+        (PBR_GBUFFER.name, "fs_forward_main", 10_u32, false),
+        (PBR_GBUFFER.name, "fs_transmissive", 11_u32, true),
+    ];
+    for (set_name, entry_name, other_textures, transmissive) in passes {
+        for shadow_maps_supported in [false, true] {
+            for cookies_active in [false, true] {
+                for opaque_reflections in [false, true] {
+                    if transmissive && opaque_reflections {
+                        continue;
+                    }
+                    let variant = LightingVariant::choose(
+                        shadow_maps_supported,
+                        texture_limit,
+                        other_textures,
+                        opaque_reflections,
+                        cookies_active,
+                    );
+                    let shadowed = matches!(
+                        variant,
+                        LightingVariant::Shadowed
+                            | LightingVariant::ShadowedReflections
+                            | LightingVariant::ShadowedCookies
+                            | LightingVariant::ShadowedCookiesReflections
+                    );
+                    let cookies = matches!(
+                        variant,
+                        LightingVariant::UnshadowedCookies
+                            | LightingVariant::UnshadowedCookiesReflections
+                            | LightingVariant::ShadowedCookies
+                            | LightingVariant::ShadowedCookiesReflections
+                    );
+                    let reflections = matches!(
+                        variant,
+                        LightingVariant::UnshadowedReflections
+                            | LightingVariant::UnshadowedCookiesReflections
+                            | LightingVariant::ShadowedReflections
+                            | LightingVariant::ShadowedCookiesReflections
+                    );
+                    selected.insert((set_name, entry_name, shadowed, cookies, reflections));
+                }
+            }
+        }
+    }
+    selected
+}
+
+fn assert_cookie_high_limit_entries_unreachable_at_16(
+    selectable_16: &std::collections::BTreeSet<PbrEntryKey>,
+    selectable_32: &std::collections::BTreeSet<PbrEntryKey>,
+) {
+    let high_limit_cookie_entries = [
+        (PBR_DEFERRED_LIGHTING.name, "fs_main", true, true, true),
+        (PBR_GBUFFER.name, "fs_forward_main", false, true, true),
+        (PBR_GBUFFER.name, "fs_transmissive", false, true, false),
+    ];
+    for key in high_limit_cookie_entries {
+        assert!(
+            !selectable_16.contains(&key),
+            "17-image cookie entry must never be selectable at limit 16: {key:?}"
+        );
+        assert!(
+            selectable_32.contains(&key),
+            "17-image cookie entry must be selectable at limit 32: {key:?}"
+        );
+    }
+}
 
 /// The paths of the shading includes `set` registers.
 fn shading_includes(set: &ShaderVariantSet) -> Vec<&'static str> {
@@ -52,6 +129,9 @@ fn deferred_and_forward_pbr_shade_through_one_include() {
 
 #[test]
 fn thin_profile_fragment_resources_stay_within_limits() {
+    let selectable_16 = selectable_pbr_entries(16);
+    let selectable_32 = selectable_pbr_entries(32);
+    assert_cookie_high_limit_entries_unreachable_at_16(&selectable_16, &selectable_32);
     let mut profile_entries = 0;
     let mut footprints = std::collections::BTreeMap::new();
     for set in [&PBR_GBUFFER, &PBR_DEFERRED_LIGHTING] {
@@ -64,6 +144,8 @@ fn thin_profile_fragment_resources_stay_within_limits() {
             let mut layout = naga::proc::Layouter::default();
             layout.update(module.to_ctx()).unwrap();
             let shadowed = variant.defines.iter().any(|d| d == "HAS_SHADOWS");
+            let cookies = variant.defines.iter().any(|d| d == "HAS_COOKIES");
+            let reflections = variant.defines.iter().any(|d| d == "HAS_SSR");
             for (index, entry) in module.entry_points.iter().enumerate() {
                 if entry.stage != naga::ShaderStage::Fragment {
                     continue;
@@ -109,18 +191,40 @@ fn thin_profile_fragment_resources_stay_within_limits() {
                     variant.defines,
                     entry.name
                 );
-                let image_limit = if !shadowed || set.name == PBR_DEFERRED_LIGHTING.name {
-                    16
+                if !cookies {
+                    let image_limit = if !shadowed || set.name == PBR_DEFERRED_LIGHTING.name {
+                        16
+                    } else {
+                        32
+                    };
+                    assert!(
+                        counts[0] <= image_limit,
+                        "{} {:?} {} sampled images{counts:?}",
+                        set.name,
+                        variant.defines,
+                        entry.name
+                    );
                 } else {
-                    32
-                };
-                assert!(
-                    counts[0] <= image_limit,
-                    "{} {:?} {} sampled images{counts:?}",
-                    set.name,
-                    variant.defines,
-                    entry.name
-                );
+                    let key = (set.name, entry.name.as_str(), shadowed, true, reflections);
+                    let gbuffer_non_lit =
+                        set.name == PBR_GBUFFER.name && matches!(entry.name.as_str(), "fs_main" | "fs_depth_normal");
+                    let image_limit = if gbuffer_non_lit || selectable_16.contains(&key) {
+                        16
+                    } else {
+                        assert!(
+                            selectable_32.contains(&key),
+                            "cookie entry not selectable at 16 or 32: {key:?}"
+                        );
+                        32
+                    };
+                    assert!(
+                        counts[0] <= image_limit,
+                        "{} {:?} {} sampled images{counts:?}",
+                        set.name,
+                        variant.defines,
+                        entry.name
+                    );
+                }
                 if uses_profiles {
                     profile_entries += 1;
                     footprints
@@ -160,6 +264,9 @@ fn thin_profile_fragment_resources_stay_within_limits() {
 
 #[test]
 fn pbr_selected_entries_fit_their_lighting_variant_budget() {
+    let selectable_16 = selectable_pbr_entries(16);
+    let selectable_32 = selectable_pbr_entries(32);
+    assert_cookie_high_limit_entries_unreachable_at_16(&selectable_16, &selectable_32);
     let mut entries = 0;
     for (set, names) in [
         (&PBR_GBUFFER, &["fs_forward_main", "fs_transmissive"][..]),
@@ -237,7 +344,8 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     .1;
                 assert_eq!(params.space, naga::AddressSpace::Uniform);
                 let shadowed = variant.defines.contains("HAS_SHADOWS");
-                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(reflections);
+                let cookies = variant.defines.contains("HAS_COOKIES");
+                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(cookies) + u32::from(reflections);
                 let other_images = if set.name == PBR_GBUFFER.name {
                     10 + u32::from(*name == "fs_transmissive")
                 } else {
@@ -254,8 +362,27 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     lighting[0] <= lighting_images,
                     "reached lighting images exceed their actual layout"
                 );
-                if !shadowed {
-                    assert!(layout_budget <= 16);
+                if !cookies {
+                    if !shadowed {
+                        assert!(layout_budget <= 16);
+                    }
+                } else {
+                    let key = (set.name, *name, shadowed, true, reflections);
+                    if selectable_16.contains(&key) {
+                        assert!(
+                            layout_budget <= 16,
+                            "{} {:?} {name}: selectable at 16 with layout_budget={layout_budget}",
+                            set.name,
+                            variant.defines
+                        );
+                    } else {
+                        assert!(
+                            selectable_32.contains(&key),
+                            "{} {:?} {name}: cookie entry unreachable at both 16 and 32",
+                            set.name,
+                            variant.defines
+                        );
+                    }
                 }
                 println!(
                     "LI28 budget {} {:?} {name}: selected [images,samplers,storage,uniform]={counts:?}, group1={lighting:?}, reached lighting images={lighting_images_used:?}, layout image budget={layout_budget}",
@@ -280,6 +407,9 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
 
 #[test]
 fn canonical_lookup_preserves_portable_pbr_binding_budget() {
+    let selectable_16 = selectable_pbr_entries(16);
+    let selectable_32 = selectable_pbr_entries(32);
+    assert_cookie_high_limit_entries_unreachable_at_16(&selectable_16, &selectable_32);
     for set in [&PBR_GBUFFER, &PBR_DEFERRED_LIGHTING] {
         for variant in validate_variant_set(set).unwrap_or_else(|error| panic!("{error}")) {
             let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
@@ -305,13 +435,14 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                     _ => {}
                 }
             }
+            let cookies = u32::from(variant.defines.contains("HAS_COOKIES"));
             let reflections = u32::from(variant.defines.contains("HAS_SSR"));
             assert_eq!(
                 declared,
                 if shadowed {
-                    (9 + reflections, 4)
+                    (9 + cookies + reflections, 4)
                 } else {
-                    (5 + reflections, 2)
+                    (5 + cookies + reflections, 2)
                 }
             );
             for (index, entry) in module.entry_points.iter().enumerate() {
@@ -338,14 +469,37 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                         _ => {}
                     }
                 }
-                if !shadowed {
-                    assert!(
-                        sampled <= 16 && samplers <= 16,
-                        "{} {:?} {}: {sampled} images/{samplers} samplers",
-                        set.name,
-                        variant.defines,
-                        entry.name
-                    );
+                if cookies == 0 {
+                    if !shadowed {
+                        assert!(
+                            sampled <= 16 && samplers <= 16,
+                            "{} {:?} {}: {sampled} images/{samplers} samplers",
+                            set.name,
+                            variant.defines,
+                            entry.name
+                        );
+                    }
+                } else {
+                    let key = (set.name, entry.name.as_str(), shadowed, true, reflections > 0);
+                    let gbuffer_non_lit =
+                        set.name == PBR_GBUFFER.name && matches!(entry.name.as_str(), "fs_main" | "fs_depth_normal");
+                    if gbuffer_non_lit || selectable_16.contains(&key) {
+                        assert!(
+                            sampled <= 16 && samplers <= 16,
+                            "{} {:?} {}: {sampled} images/{samplers} samplers",
+                            set.name,
+                            variant.defines,
+                            entry.name
+                        );
+                    } else {
+                        assert!(
+                            selectable_32.contains(&key) && sampled <= 32 && samplers <= 16,
+                            "{} {:?} {}: {sampled} images/{samplers} samplers",
+                            set.name,
+                            variant.defines,
+                            entry.name
+                        );
+                    }
                 }
                 println!(
                     "lookup-budget {} {:?} {}: {sampled} images/{samplers} samplers; lighting declarations {declared:?}",

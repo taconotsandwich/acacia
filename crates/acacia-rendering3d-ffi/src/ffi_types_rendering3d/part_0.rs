@@ -183,11 +183,13 @@ impl FfiLight3DError {
     pub const COLOR_TEMPERATURE_OUT_OF_RANGE: Self = Self(16);
     pub const VOLUMETRIC_INTENSITY_OUT_OF_RANGE: Self = Self(17);
     pub const SHADOW_BIAS_OUT_OF_RANGE: Self = Self(18);
+    pub const COOKIE_SIZE_OUT_OF_RANGE: Self = Self(19);
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiDirectionalLight3D {
+    pub cookie: FfiTextureRef,
     pub color_r: f32,
     pub color_g: f32,
     pub color_b: f32,
@@ -198,6 +200,8 @@ pub struct FfiDirectionalLight3D {
     pub shadow_bias_depth: f32,
     pub shadow_bias_slope: f32,
     pub shadow_bias_normal: f32,
+    pub cookie_size_x: f32,
+    pub cookie_size_y: f32,
     pub shadow_resolution: u32,
     pub layer_mask: u32,
     pub casts_shadows: u8,
@@ -208,30 +212,35 @@ pub struct FfiDirectionalLight3D {
     pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiDirectionalLight3D>() == 56);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_r) == 0);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_g) == 4);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_b) == 8);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, intensity) == 12);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, angular_diameter) == 16);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_temperature) == 20);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, volumetric_intensity) == 24);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_bias_depth) == 28);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_bias_slope) == 32);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_bias_normal) == 36);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_resolution) == 40);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, layer_mask) == 44);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, casts_shadows) == 48);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, contact_shadows) == 49);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, atmosphere_light) == 50);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, use_color_temperature) == 51);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, has_shadow_bias) == 52);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, bake_mode) == 53);
+    assert!(core::mem::size_of::<FfiDirectionalLight3D>() == 96);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, cookie) == 0);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_r) == 32);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_g) == 36);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_b) == 40);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, intensity) == 44);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, angular_diameter) == 48);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_temperature) == 52);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, volumetric_intensity) == 56);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_bias_depth) == 60);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_bias_slope) == 64);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_bias_normal) == 68);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, cookie_size_x) == 72);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, cookie_size_y) == 76);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_resolution) == 80);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, layer_mask) == 84);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, casts_shadows) == 88);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, contact_shadows) == 89);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, atmosphere_light) == 90);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, use_color_temperature) == 91);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, has_shadow_bias) == 92);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, bake_mode) == 93);
 };
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiPointLight3D {
+    pub cookie: FfiTextureRef,
+    pub ies_profile: FfiTextureRef,
     pub color_r: f32,
     pub color_g: f32,
     pub color_b: f32,
@@ -252,30 +261,34 @@ pub struct FfiPointLight3D {
     pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiPointLight3D>() == 60);
-    assert!(core::mem::offset_of!(FfiPointLight3D, color_r) == 0);
-    assert!(core::mem::offset_of!(FfiPointLight3D, color_g) == 4);
-    assert!(core::mem::offset_of!(FfiPointLight3D, color_b) == 8);
-    assert!(core::mem::offset_of!(FfiPointLight3D, intensity) == 12);
-    assert!(core::mem::offset_of!(FfiPointLight3D, range) == 16);
-    assert!(core::mem::offset_of!(FfiPointLight3D, source_radius) == 20);
-    assert!(core::mem::offset_of!(FfiPointLight3D, color_temperature) == 24);
-    assert!(core::mem::offset_of!(FfiPointLight3D, volumetric_intensity) == 28);
-    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_bias_depth) == 32);
-    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_bias_slope) == 36);
-    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_bias_normal) == 40);
-    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_resolution) == 44);
-    assert!(core::mem::offset_of!(FfiPointLight3D, layer_mask) == 48);
-    assert!(core::mem::offset_of!(FfiPointLight3D, casts_shadows) == 52);
-    assert!(core::mem::offset_of!(FfiPointLight3D, contact_shadows) == 53);
-    assert!(core::mem::offset_of!(FfiPointLight3D, use_color_temperature) == 54);
-    assert!(core::mem::offset_of!(FfiPointLight3D, has_shadow_bias) == 55);
-    assert!(core::mem::offset_of!(FfiPointLight3D, bake_mode) == 56);
+    assert!(core::mem::size_of::<FfiPointLight3D>() == 128);
+    assert!(core::mem::offset_of!(FfiPointLight3D, cookie) == 0);
+    assert!(core::mem::offset_of!(FfiPointLight3D, ies_profile) == 32);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_r) == 64);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_g) == 68);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_b) == 72);
+    assert!(core::mem::offset_of!(FfiPointLight3D, intensity) == 76);
+    assert!(core::mem::offset_of!(FfiPointLight3D, range) == 80);
+    assert!(core::mem::offset_of!(FfiPointLight3D, source_radius) == 84);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_temperature) == 88);
+    assert!(core::mem::offset_of!(FfiPointLight3D, volumetric_intensity) == 92);
+    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_bias_depth) == 96);
+    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_bias_slope) == 100);
+    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_bias_normal) == 104);
+    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_resolution) == 108);
+    assert!(core::mem::offset_of!(FfiPointLight3D, layer_mask) == 112);
+    assert!(core::mem::offset_of!(FfiPointLight3D, casts_shadows) == 116);
+    assert!(core::mem::offset_of!(FfiPointLight3D, contact_shadows) == 117);
+    assert!(core::mem::offset_of!(FfiPointLight3D, use_color_temperature) == 118);
+    assert!(core::mem::offset_of!(FfiPointLight3D, has_shadow_bias) == 119);
+    assert!(core::mem::offset_of!(FfiPointLight3D, bake_mode) == 120);
 };
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiSpotLight3D {
+    pub cookie: FfiTextureRef,
+    pub ies_profile: FfiTextureRef,
     pub color_r: f32,
     pub color_g: f32,
     pub color_b: f32,
@@ -298,32 +311,35 @@ pub struct FfiSpotLight3D {
     pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiSpotLight3D>() == 68);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, color_r) == 0);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, color_g) == 4);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, color_b) == 8);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, intensity) == 12);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, range) == 16);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, inner_angle) == 20);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, outer_angle) == 24);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, source_radius) == 28);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, color_temperature) == 32);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, volumetric_intensity) == 36);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_bias_depth) == 40);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_bias_slope) == 44);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_bias_normal) == 48);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_resolution) == 52);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, layer_mask) == 56);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, casts_shadows) == 60);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, contact_shadows) == 61);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, use_color_temperature) == 62);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, has_shadow_bias) == 63);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, bake_mode) == 64);
+    assert!(core::mem::size_of::<FfiSpotLight3D>() == 136);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, cookie) == 0);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, ies_profile) == 32);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_r) == 64);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_g) == 68);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_b) == 72);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, intensity) == 76);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, range) == 80);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, inner_angle) == 84);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, outer_angle) == 88);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, source_radius) == 92);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_temperature) == 96);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, volumetric_intensity) == 100);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_bias_depth) == 104);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_bias_slope) == 108);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_bias_normal) == 112);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_resolution) == 116);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, layer_mask) == 120);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, casts_shadows) == 124);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, contact_shadows) == 125);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, use_color_temperature) == 126);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, has_shadow_bias) == 127);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, bake_mode) == 128);
 };
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiRectLight {
+    pub cookie: FfiTextureRef,
     pub color_r: f32,
     pub color_g: f32,
     pub color_b: f32,
@@ -343,24 +359,25 @@ pub struct FfiRectLight {
     pub bake_mode: FfiLightBakeMode,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiRectLight>() == 56);
-    assert!(core::mem::offset_of!(FfiRectLight, color_r) == 0);
-    assert!(core::mem::offset_of!(FfiRectLight, color_g) == 4);
-    assert!(core::mem::offset_of!(FfiRectLight, color_b) == 8);
-    assert!(core::mem::offset_of!(FfiRectLight, intensity) == 12);
-    assert!(core::mem::offset_of!(FfiRectLight, size_x) == 16);
-    assert!(core::mem::offset_of!(FfiRectLight, size_y) == 20);
-    assert!(core::mem::offset_of!(FfiRectLight, color_temperature) == 24);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_depth) == 28);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_slope) == 32);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_normal) == 36);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_resolution) == 40);
-    assert!(core::mem::offset_of!(FfiRectLight, layer_mask) == 44);
-    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 48);
-    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 49);
-    assert!(core::mem::offset_of!(FfiRectLight, use_color_temperature) == 50);
-    assert!(core::mem::offset_of!(FfiRectLight, has_shadow_bias) == 51);
-    assert!(core::mem::offset_of!(FfiRectLight, bake_mode) == 52);
+    assert!(core::mem::size_of::<FfiRectLight>() == 88);
+    assert!(core::mem::offset_of!(FfiRectLight, cookie) == 0);
+    assert!(core::mem::offset_of!(FfiRectLight, color_r) == 32);
+    assert!(core::mem::offset_of!(FfiRectLight, color_g) == 36);
+    assert!(core::mem::offset_of!(FfiRectLight, color_b) == 40);
+    assert!(core::mem::offset_of!(FfiRectLight, intensity) == 44);
+    assert!(core::mem::offset_of!(FfiRectLight, size_x) == 48);
+    assert!(core::mem::offset_of!(FfiRectLight, size_y) == 52);
+    assert!(core::mem::offset_of!(FfiRectLight, color_temperature) == 56);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_depth) == 60);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_slope) == 64);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_normal) == 68);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_resolution) == 72);
+    assert!(core::mem::offset_of!(FfiRectLight, layer_mask) == 76);
+    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 80);
+    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 81);
+    assert!(core::mem::offset_of!(FfiRectLight, use_color_temperature) == 82);
+    assert!(core::mem::offset_of!(FfiRectLight, has_shadow_bias) == 83);
+    assert!(core::mem::offset_of!(FfiRectLight, bake_mode) == 84);
 };
 
 #[repr(C)]
@@ -597,41 +614,4 @@ pub struct FfiProbeVolumeMode(pub u8);
 
 impl FfiProbeVolumeMode {
     pub const BAKED: Self = Self(0);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiProbeVolume {
-    pub mode: FfiProbeVolumeMode,
-    pub size_x: f32,
-    pub size_y: f32,
-    pub size_z: f32,
-    pub spacing: f32,
-    pub blend_distance: f32,
-    pub priority: i32,
-    pub count_x: u32,
-    pub count_y: u32,
-    pub count_z: u32,
-}
-const _: () = {
-    assert!(core::mem::size_of::<FfiProbeVolume>() == 40);
-    assert!(core::mem::offset_of!(FfiProbeVolume, mode) == 0);
-    assert!(core::mem::offset_of!(FfiProbeVolume, size_x) == 4);
-    assert!(core::mem::offset_of!(FfiProbeVolume, size_y) == 8);
-    assert!(core::mem::offset_of!(FfiProbeVolume, size_z) == 12);
-    assert!(core::mem::offset_of!(FfiProbeVolume, spacing) == 16);
-    assert!(core::mem::offset_of!(FfiProbeVolume, blend_distance) == 20);
-    assert!(core::mem::offset_of!(FfiProbeVolume, priority) == 24);
-    assert!(core::mem::offset_of!(FfiProbeVolume, count_x) == 28);
-    assert!(core::mem::offset_of!(FfiProbeVolume, count_y) == 32);
-    assert!(core::mem::offset_of!(FfiProbeVolume, count_z) == 36);
-};
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiReflectionProbeMode(pub u8);
-
-impl FfiReflectionProbeMode {
-    pub const BAKED: Self = Self(0);
-    pub const REALTIME: Self = Self(1);
 }

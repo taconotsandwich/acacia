@@ -23,8 +23,11 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
     let entity = world.spawn();
     world.add_component(entity, RectLight::default());
     enter_world(&mut world, |scope| {
+        use acacia_core::engine::{TextureRefParts, asset_id_from_bytes, texture_ref_from_parts};
         let power = 600.0 * std::f32::consts::PI;
+        let cookie_asset = texture_ref_from_parts(TextureRefParts::Asset(asset_id_from_bytes([11; 16])));
         let data = FfiRectLight {
+            cookie: FfiTextureRef::from(cookie_asset),
             color_r: 1.0,
             color_g: 0.8,
             color_b: 0.6,
@@ -118,6 +121,7 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
             let live = world.get_component::<RectLight>(entity).unwrap();
             assert_eq!(live.intensity(), 0.0);
+            assert_eq!(live.cookie(), cookie_asset);
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b0011));
         });
     })

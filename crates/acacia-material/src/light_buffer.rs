@@ -13,6 +13,8 @@ pub const SHADOW_SLOT_DISABLED: f32 = -1.0;
 pub const LIGHT_FLAG_CASTS_SHADOWS: u32 = 1 << 0;
 /// `GpuLight3D::params[0]` bit: the light is authored to cast contact shadows.
 pub const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 1 << 1;
+/// `GpuLight3D::params[0]` bit: the directional light owns the cloud-shadow volume.
+pub const LIGHT_FLAG_CLOUD_SHADOW: u32 = 1 << 2;
 /// `GpuLight3D::params[1]` (contact mask bit), `extra[1]` (cookie) and
 /// `extra[2]` (IES) when the light has none.
 pub const LIGHT_PARAM_NONE: u32 = u32::MAX;

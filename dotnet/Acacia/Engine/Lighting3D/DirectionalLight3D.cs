@@ -242,6 +242,39 @@ public sealed partial class DirectionalLight3D : Component3D
         }
     }
 
+    /// <summary>
+    /// Projected cookie texture tiled across the light's plane; <see cref="TextureRef.Empty"/> means no cookie.
+    /// Reads unmirrored as seen from the light looking along local +Z with local +Y up
+    /// (texture top at +Y, right at -X).
+    /// </summary>
+    public TextureRef Cookie
+    {
+        get => TextureRef.FromFfi(ReadData().Cookie);
+        set
+        {
+            var data = ReadData();
+            data.Cookie = value.ToFfi();
+            WriteData(data);
+        }
+    }
+
+    /// <summary>World-space tile size of <see cref="Cookie"/> in metres along local X and Y.</summary>
+    public System.Numerics.Vector2 CookieSize
+    {
+        get
+        {
+            var data = ReadData();
+            return new(data.CookieSizeX, data.CookieSizeY);
+        }
+        set
+        {
+            var data = ReadData();
+            data.CookieSizeX = value.X;
+            data.CookieSizeY = value.Y;
+            WriteData(data);
+        }
+    }
+
     /// <summary>How this light splits direct and indirect lighting between runtime and baked GI.</summary>
     public LightBakeMode BakeMode => ReadData().BakeMode;
 

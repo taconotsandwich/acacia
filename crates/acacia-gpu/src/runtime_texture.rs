@@ -140,6 +140,7 @@ impl RuntimeTextureRegistry {
                 cpu_buffer,
                 gpu_dirty: false,
                 gpu_texture: None,
+                revision: 1,
             },
         };
         Ok(self.textures.insert(tex))
@@ -189,6 +190,11 @@ impl RuntimeTextureRegistry {
         self.textures.get_mut(handle).ok()
     }
 
+    /// Monotonic revision stamp bumped whenever CPU pixels are written.
+    pub fn revision(&self, handle: Handle<RuntimeTextureEntry>) -> Option<u64> {
+        self.textures.get(handle).ok().map(|entry| entry.state.revision)
+    }
+
     /// Set a single pixel in the CPU buffer. Coordinates are clamped to texture
     /// bounds. Color components are `[0.0, 1.0]` for 8-bit formats and raw
     /// float values for float formats.
@@ -216,6 +222,7 @@ impl RuntimeTextureRegistry {
             return false;
         }
         tex.state.gpu_dirty = true;
+        tex.state.revision = tex.state.revision.wrapping_add(1);
         true
     }
 
@@ -244,6 +251,7 @@ impl RuntimeTextureRegistry {
         }
         tex.state.cpu_buffer.copy_from_slice(data);
         tex.state.gpu_dirty = true;
+        tex.state.revision = tex.state.revision.wrapping_add(1);
         true
     }
 

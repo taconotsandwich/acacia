@@ -129,12 +129,17 @@ pub(crate) fn warm_pass(
                     continue;
                 }
                 if let Some(pipelines) = world.get_resource::<PbrPipelineRes>() {
+                    let cookies_active = crate::light_cookies::has_any_cookie_light(world);
                     for crossfade in crossfades {
-                        pipelines.lookup(PbrVariantKey {
+                        let key = PbrVariantKey {
                             pass,
                             crossfade,
                             double_sided: material.double_sided(),
-                        })?;
+                        };
+                        pipelines.lookup(key)?;
+                        if cookies_active {
+                            pipelines.lookup_for(key, true)?;
+                        }
                     }
                 }
             }

@@ -43,4 +43,6 @@ pub enum Light3DError {
     VolumetricIntensityOutOfRange,
     #[error("light shadow bias values must be finite and non-negative")]
     ShadowBiasOutOfRange,
+    #[error("light cookie size axes must be finite and positive")]
+    CookieSizeOutOfRange,
 }

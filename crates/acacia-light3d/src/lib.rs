@@ -19,6 +19,7 @@ mod environment_lighting;
 mod error;
 pub mod ibl_filter;
 pub mod ibl_prefilter;
+mod ies_encoding;
 pub mod lighting_lookup;
 mod lightmap_atlas;
 mod lightmap_data;
@@ -29,6 +30,7 @@ mod probe_volume_data;
 mod reflection;
 mod reflection_data;
 mod scene_light_buffer;
+mod serde_texture_ref;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
@@ -37,7 +39,7 @@ pub mod units;
 
 pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
 pub use bake_profile::LightingBakeProfile;
-pub use cloud_shadow::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, CloudShadowView, GpuCloudShadow};
+pub use cloud_shadow::{CloudShadowSun, CloudShadowView, GpuCloudShadow};
 pub use components::{AtmosphereLight, DirectionalLight3D, LightBakeMode, PointLight3D, SpotLight3D};
 #[cfg(any(feature = "authoring", test))]
 pub use data_source::LightingDataSourceError;

@@ -105,7 +105,15 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                         tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
                         return;
                     };
-                    let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.opaque_lighting) else {
+                    let cookies_active = world
+                        .get_resource::<crate::light_cookies::LightCookies3D>()
+                        .is_some_and(|cookies| cookies.is_active());
+                    let variant = pipeline_res.lighting_for(PbrPass::ForwardOpaque, cookies_active);
+                    if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
+                    {
+                        group.log_cookie_budget_drops(res.gpu, true, variant);
+                    }
+                    let Some(lighting_bg) = lighting.bind(world, res, variant) else {
                         return;
                     };
 
@@ -126,7 +134,7 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                         world,
                         res,
                         &pipeline_res,
-                        PbrPass::ForwardOpaque,
+                        super::PbrBucketPass::new(PbrPass::ForwardOpaque, cookies_active),
                         batch_buffers,
                         buckets,
                     )
@@ -138,11 +146,14 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
                             .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
                         draw_pbr(pass, world, res, draws, |cmd| {
-                            pipeline_res.lookup(PbrVariantKey {
-                                pass: PbrPass::ForwardOpaque,
-                                crossfade: cmd.crossfade && cmd.instances.is_none(),
-                                double_sided: cmd.double_sided,
-                            })
+                            pipeline_res.lookup_for(
+                                PbrVariantKey {
+                                    pass: PbrPass::ForwardOpaque,
+                                    crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                    double_sided: cmd.double_sided,
+                                },
+                                cookies_active,
+                            )
                         })
                     });
                     if encoded && let Some(attempt) = &ssr_attempt {

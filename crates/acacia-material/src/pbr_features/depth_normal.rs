@@ -104,7 +104,7 @@ impl AcaciaRenderFeature for AcaciaDepthNormalPrepassFeature {
                         world,
                         res,
                         &pipeline_res,
-                        PbrPass::DepthNormal,
+                        super::PbrBucketPass::without_cookies(PbrPass::DepthNormal),
                         batch_buffers,
                         &[crate::OpaqueBucket::GBuffer, crate::OpaqueBucket::ForwardPbr],
                     )

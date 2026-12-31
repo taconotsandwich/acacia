@@ -12,14 +12,11 @@ use crate::components::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use crate::{DiscLight, RectLight};
 
 pub(crate) fn register_rect_light_descriptor(registry: &mut NodeComponentRegistry) {
+    let mut fields = area_fields(field("size", "Size (m)", desc::FieldType::Vec2));
+    fields.push(cookie_texture_field());
     registry.register_with_default_component_descriptor::<RectLight>(
         "RectLight",
-        render_descriptor(
-            "RectLight",
-            "Rect Light",
-            desc::EditorIcons::LIGHT_BULB,
-            area_fields(field("size", "Size (m)", desc::FieldType::Vec2)),
-        ),
+        render_descriptor("RectLight", "Rect Light", desc::EditorIcons::LIGHT_BULB, fields),
     );
 }
 
@@ -76,6 +73,8 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
                 layer_mask_field(),
                 bake_mode_field(),
                 field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
+                cookie_texture_field(),
+                field("cookie_size", "Cookie Size (m)", desc::FieldType::Vec2),
             ],
         ),
     );
@@ -102,6 +101,8 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
                 layer_mask_field(),
                 bake_mode_field(),
                 field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
+                cookie_texture_field(),
+                texture_asset_field("ies_profile", "IES Profile"),
             ],
         ),
     );
@@ -130,6 +131,8 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
                 layer_mask_field(),
                 bake_mode_field(),
                 field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
+                cookie_texture_field(),
+                texture_asset_field("ies_profile", "IES Profile"),
             ],
         ),
     );
@@ -168,6 +171,42 @@ fn dimensioned_component_display_name(name: &'static str, display_name: &'static
 
 fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn cookie_texture_field() -> desc::FieldDescriptor {
+    let kind_field = field(
+        "kind",
+        "Kind",
+        desc::enum_field_type!(vec!["Asset".into(), "RenderAsset".into()]),
+    );
+    #[cfg(feature = "authoring")]
+    let kind_field = {
+        let mut kind_field = kind_field;
+        kind_field.default_value = Some(desc::DescriptorValue::new("Asset"));
+        kind_field
+    };
+    field(
+        "cookie",
+        "Cookie",
+        desc::FieldType::Table {
+            fields: vec![
+                kind_field,
+                field("id", "Asset", desc::FieldType::AssetRef { asset_type: None }),
+            ],
+        },
+    )
+}
+
+fn texture_asset_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
+    field(
+        name,
+        display_name,
+        desc::FieldType::AssetRef {
+            asset_type: Some(desc::DescriptorRef::new(
+                desc::DescriptorKey::new("acacia.image.texture").unwrap(),
+            )),
+        },
+    )
 }
 
 fn bake_mode_field() -> desc::FieldDescriptor {

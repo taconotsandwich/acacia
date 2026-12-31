@@ -122,6 +122,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     ("crates/acacia-material/src/tests/lit_plugin/mod.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs", &["gpu.material-light-upload"]),
+    ("crates/acacia-material/src/tests/lit_plugin/cookies.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/pbr_features/mod.rs", &["gpu.material-lod-mesh"]),
     ("crates/acacia-material/src/tests/reflections/prepare.rs", &["gpu.material-reflection-table"]),
     ("crates/acacia-material/src/tests/skybox_load/gpu.rs", &["gpu.material-sky-cubemap"]),
@@ -260,6 +261,13 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         concat!(
             "crates/acacia-render-integration/tests/integration/",
             "shader_scenes/mixed_camera_jobs/rendering_path/light_bake_mode.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/rendering_path/light_cookies.rs",
         ),
         &["gpu.render-integration"],
     ),

@@ -19,11 +19,18 @@
 //! - 21, shadowed PBR: nearest depth sampler for PCSS blocker search
 //! - 22, every PBR variant: per-light contact-shadow mask
 //! - 23, every PBR variant: the shared diffusion-profile table
+//! - 24, reflections variants: screen-space reflections
+//! - 25, every PBR variant: probe volume atlas
+//! - 26-27, cookie variants: shared `light_cookie_atlas` (reusing sampler 19)
+//!   and `LightCookieTable` uniform buffer
 //!
 //! What the frame lacks is bound to placeholders the shaders never sample
 //! or that change nothing: zeroed shadow uniforms see every light
 //! unshadowed, a missing sky contributes zero irradiance, and
 //! an occlusion of 1 leaves the indirect light whole.
+
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_ecs::Resource;
 use acacia_gpu::api::{BindGroup, BindGroupEntry, BindingResource, Buffer, Sampler, Texture, TextureView};
@@ -50,6 +57,10 @@ const PBR_TEXTURES: u32 = 3;
 /// The single BRDF/LTC lookup.
 const LOOKUP_TEXTURES: u32 = 1;
 const CLOUD_SHADOW_TEXTURES: u32 = 1;
+/// The shared 2D cookie & IES atlas texture (reuses sampler 19).
+const COOKIE_TEXTURES: u32 = 1;
+/// The screen-space reflection texture.
+const REFLECTION_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
 const CLUSTER_BUFFERS: [&str; 2] = ["light_cluster_params", "light_clusters"];
 
@@ -59,47 +70,98 @@ pub enum LightingVariant {
     /// The lights and their clusters, for the Blinn-Phong, stylized and
     /// authored materials.
     Lights,
-    /// The lights, clusters and environment, for PBR where shadow maps do
-    /// not fit.
+    /// The lights, clusters and environment, for PBR without shadows, cookies
+    /// or SSR.
     Unshadowed,
-    /// Everything, shadow maps included.
-    Shadowed,
-    /// Opaque lighting with a current, depth-matched SSR input.
+    /// Unshadowed PBR with screen-space reflections (no cookies).
     UnshadowedReflections,
+    /// Unshadowed PBR with light cookies & IES profiles (no SSR).
+    UnshadowedCookies,
+    /// Unshadowed PBR with light cookies & IES profiles and SSR.
+    UnshadowedCookiesReflections,
+    /// Shadowed PBR without cookies or SSR.
+    Shadowed,
+    /// Shadowed PBR with screen-space reflections (no cookies).
     ShadowedReflections,
+    /// Shadowed PBR with light cookies & IES profiles (no SSR).
+    ShadowedCookies,
+    /// Shadowed PBR with light cookies & IES profiles and SSR.
+    ShadowedCookiesReflections,
 }
 
 impl LightingVariant {
     /// The PBR variant for a pipeline that samples `other_textures` besides
-    /// its lighting: shadowed when the device samples shadow maps and the
-    /// shadow maps and ambient light fit in `texture_limit` with them.
+    /// its lighting.
+    ///
+    /// When `cookies_active` is `false`, scenes select their exact non-cookie
+    /// variant (preserving SSR on 16-texture adapters and binding no cookie
+    /// resources). When `cookies_active` is `true` and `texture_limit` is
+    /// tight, optional features drop in the order SSR -> cookies -> shadows.
     pub fn choose(
         shadow_maps_supported: bool,
         texture_limit: u32,
         other_textures: u32,
         opaque_reflections: bool,
+        cookies_active: bool,
     ) -> Self {
-        let shadowed = other_textures + SHADOW_TEXTURES + PBR_TEXTURES + LOOKUP_TEXTURES + CLOUD_SHADOW_TEXTURES;
-        let shadows = shadow_maps_supported && shadowed <= texture_limit;
-        let images = other_textures
-            + PBR_TEXTURES
-            + LOOKUP_TEXTURES
-            + CLOUD_SHADOW_TEXTURES
-            + if shadows { SHADOW_TEXTURES } else { 0 };
-        match (shadows, opaque_reflections && images < texture_limit) {
-            (true, true) => Self::ShadowedReflections,
-            (false, true) => Self::UnshadowedReflections,
-            (true, false) => Self::Shadowed,
-            (false, false) => Self::Unshadowed,
+        let base = other_textures + PBR_TEXTURES + LOOKUP_TEXTURES + CLOUD_SHADOW_TEXTURES;
+        let shadows = shadow_maps_supported && base + SHADOW_TEXTURES <= texture_limit;
+        let after_shadows = base + if shadows { SHADOW_TEXTURES } else { 0 };
+        let cookies = cookies_active && after_shadows + COOKIE_TEXTURES <= texture_limit;
+        let after_cookies = after_shadows + if cookies { COOKIE_TEXTURES } else { 0 };
+        let reflections =
+            opaque_reflections && (!cookies_active || cookies) && after_cookies + REFLECTION_TEXTURES <= texture_limit;
+        match (shadows, cookies, reflections) {
+            (true, true, true) => Self::ShadowedCookiesReflections,
+            (true, true, false) => Self::ShadowedCookies,
+            (true, false, true) => Self::ShadowedReflections,
+            (true, false, false) => Self::Shadowed,
+            (false, true, true) => Self::UnshadowedCookiesReflections,
+            (false, true, false) => Self::UnshadowedCookies,
+            (false, false, true) => Self::UnshadowedReflections,
+            (false, false, false) => Self::Unshadowed,
         }
     }
 
     pub(crate) fn shadowed(self) -> bool {
-        matches!(self, Self::Shadowed | Self::ShadowedReflections)
+        matches!(
+            self,
+            Self::Shadowed | Self::ShadowedReflections | Self::ShadowedCookies | Self::ShadowedCookiesReflections
+        )
+    }
+
+    pub(crate) fn cookies(self) -> bool {
+        matches!(
+            self,
+            Self::UnshadowedCookies
+                | Self::UnshadowedCookiesReflections
+                | Self::ShadowedCookies
+                | Self::ShadowedCookiesReflections
+        )
     }
 
     pub(crate) fn reflections(self) -> bool {
-        matches!(self, Self::UnshadowedReflections | Self::ShadowedReflections)
+        matches!(
+            self,
+            Self::UnshadowedReflections
+                | Self::UnshadowedCookiesReflections
+                | Self::ShadowedReflections
+                | Self::ShadowedCookiesReflections
+        )
+    }
+
+    pub(crate) fn shader_defines(self) -> Vec<&'static str> {
+        let mut defines = Vec::new();
+        if self.shadowed() {
+            defines.push("HAS_SHADOWS");
+        }
+        if self.cookies() {
+            defines.push("HAS_COOKIES");
+        }
+        if self.reflections() {
+            defines.push("HAS_SSR");
+        }
+        defines
     }
 
     fn lit_by_environment(self) -> bool {
@@ -112,10 +174,14 @@ impl LightingVariant {
 pub struct LightingLayouts {
     pub lights: GpuBindGroupLayoutId,
     pub unshadowed: GpuBindGroupLayoutId,
+    pub unshadowed_reflections: GpuBindGroupLayoutId,
+    pub unshadowed_cookies: GpuBindGroupLayoutId,
+    pub unshadowed_cookies_reflections: GpuBindGroupLayoutId,
     /// `None` when the device lacks cube arrays or comparison samplers.
     pub shadowed: Option<GpuBindGroupLayoutId>,
-    pub unshadowed_reflections: GpuBindGroupLayoutId,
     pub shadowed_reflections: Option<GpuBindGroupLayoutId>,
+    pub shadowed_cookies: Option<GpuBindGroupLayoutId>,
+    pub shadowed_cookies_reflections: Option<GpuBindGroupLayoutId>,
 }
 
 impl LightingLayouts {
@@ -126,6 +192,7 @@ impl LightingLayouts {
                 &acacia_rhi::BindGroupLayoutDescriptor::new(layout_entries(variant).to_vec()).with_label(label),
             )
         };
+        let shadows = gpu.supports_cube_array_shadows();
         Self {
             lights: create("lighting_lights", LightingVariant::Lights),
             unshadowed: create("lighting_unshadowed", LightingVariant::Unshadowed),
@@ -133,12 +200,21 @@ impl LightingLayouts {
                 "lighting_unshadowed_reflections",
                 LightingVariant::UnshadowedReflections,
             ),
-            shadowed_reflections: gpu
-                .supports_cube_array_shadows()
+            unshadowed_cookies: create("lighting_unshadowed_cookies", LightingVariant::UnshadowedCookies),
+            unshadowed_cookies_reflections: create(
+                "lighting_unshadowed_cookies_reflections",
+                LightingVariant::UnshadowedCookiesReflections,
+            ),
+            shadowed: shadows.then(|| create("lighting_shadowed", LightingVariant::Shadowed)),
+            shadowed_reflections: shadows
                 .then(|| create("lighting_shadowed_reflections", LightingVariant::ShadowedReflections)),
-            shadowed: gpu
-                .supports_cube_array_shadows()
-                .then(|| create("lighting_shadowed", LightingVariant::Shadowed)),
+            shadowed_cookies: shadows.then(|| create("lighting_shadowed_cookies", LightingVariant::ShadowedCookies)),
+            shadowed_cookies_reflections: shadows.then(|| {
+                create(
+                    "lighting_shadowed_cookies_reflections",
+                    LightingVariant::ShadowedCookiesReflections,
+                )
+            }),
         }
     }
 
@@ -147,23 +223,38 @@ impl LightingLayouts {
             LightingVariant::Lights => self.lights,
             LightingVariant::Unshadowed => self.unshadowed,
             LightingVariant::UnshadowedReflections => self.unshadowed_reflections,
+            LightingVariant::UnshadowedCookies => self.unshadowed_cookies,
+            LightingVariant::UnshadowedCookiesReflections => self.unshadowed_cookies_reflections,
+            LightingVariant::Shadowed => self
+                .shadowed
+                .expect("the shadowed lighting variant needs shadow map support"),
             LightingVariant::ShadowedReflections => self
                 .shadowed_reflections
                 .expect("the shadowed lighting variant needs shadow map support"),
-            LightingVariant::Shadowed => self
-                .shadowed
+            LightingVariant::ShadowedCookies => self
+                .shadowed_cookies
+                .expect("the shadowed lighting variant needs shadow map support"),
+            LightingVariant::ShadowedCookiesReflections => self
+                .shadowed_cookies_reflections
                 .expect("the shadowed lighting variant needs shadow map support"),
         }
     }
 
     /// The PBR variant for a pipeline on `gpu` that samples `other_textures`
     /// besides its lighting.
-    pub fn variant(&self, gpu: &GpuDevice, other_textures: u32, opaque_reflections: bool) -> LightingVariant {
+    pub fn variant(
+        &self,
+        gpu: &GpuDevice,
+        other_textures: u32,
+        opaque_reflections: bool,
+        cookies_active: bool,
+    ) -> LightingVariant {
         LightingVariant::choose(
             self.shadowed.is_some(),
             gpu.limits().max_sampled_textures_per_shader_stage,
             other_textures,
             opaque_reflections,
+            cookies_active,
         )
     }
 }
@@ -246,6 +337,10 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     if variant.lit_by_environment() {
         entries.push(entry(25, storage));
     }
+    if variant.cookies() {
+        entries.push(entry(26, color(true, TextureViewDimension::D2)));
+        entries.push(entry(27, buffer(BufferBindingType::Uniform)));
+    }
     entries
 }
 
@@ -292,6 +387,8 @@ pub struct LightingSources<'a> {
     pub screen_reflections: Option<&'a TextureView>,
     pub probe_volumes: Option<&'a Buffer>,
     pub cloud_shadow: Option<&'a CloudShadowView>,
+    pub cookie_atlas: Option<&'a TextureView>,
+    pub cookie_table: Option<&'a Buffer>,
 }
 
 struct ShadowPlaceholders {
@@ -309,6 +406,65 @@ struct EnvironmentPlaceholders {
     cube: TextureView,
     zero_confidence: TextureView,
     sampler: Sampler,
+}
+
+struct CookiePlaceholders {
+    _white: Texture,
+    white: TextureView,
+    table: Buffer,
+}
+
+impl CookiePlaceholders {
+    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
+        let white_f16 = half::f16::from_f32(1.0).to_bits();
+        let white_tex = constant_texture(
+            gpu,
+            "lighting_cookie_white_placeholder",
+            acacia_rhi::TextureFormat::Rgba16Float,
+            acacia_rhi::TextureDimension::D2,
+            bytemuck::bytes_of(&[white_f16; 4]),
+        )?;
+        let table = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("lighting_cookie_table_placeholder"),
+            contents: &vec![0u8; std::mem::size_of::<crate::light_cookies::LightCookieTable>()],
+            usage: acacia_rhi::BufferUsages::UNIFORM,
+        })?;
+        Ok(Self {
+            white: view(&white_tex, TextureViewDimension::D2),
+            _white: white_tex,
+            table,
+        })
+    }
+}
+
+#[derive(Default)]
+struct CookieDropWarnState {
+    ssr: AtomicBool,
+    cookies: AtomicBool,
+    shadows: AtomicBool,
+}
+
+impl CookieDropWarnState {
+    fn log_drops(&self, limit: u32, shadows_supported: bool, opaque_reflections: bool, variant: LightingVariant) {
+        if opaque_reflections && !variant.reflections() && !self.ssr.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                limit,
+                "screen-space reflections dropped while light cookies are active to stay within sampled-texture limit"
+            );
+        }
+        if !variant.cookies() && !self.cookies.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                limit,
+                "light cookies dropped to preserve shadow maps within sampled-texture limit"
+            );
+        }
+        if shadows_supported && !variant.shadowed() && !self.shadows.swap(true, Ordering::Relaxed) {
+            tracing::warn!(
+                limit,
+                "shadow maps dropped while light cookies are active to stay within sampled-texture limit"
+            );
+        }
+    }
 }
 
 /// The lighting layouts, the shared lookup, and the placeholders bound where a
@@ -332,6 +488,8 @@ pub struct LightingGroup {
     _cloud_identity: Texture,
     cloud_identity: TextureView,
     cloud_parameters: Buffer,
+    cookie_placeholders: OnceLock<CookiePlaceholders>,
+    cookie_drop_warns: CookieDropWarnState,
 }
 
 impl Resource for LightingGroup {}
@@ -427,7 +585,20 @@ impl LightingGroup {
             cloud_identity: view(&cloud_identity, TextureViewDimension::D3),
             _cloud_identity: cloud_identity,
             cloud_parameters,
+            cookie_placeholders: OnceLock::new(),
+            cookie_drop_warns: CookieDropWarnState::default(),
         })
+    }
+
+    /// Log once per cause when an active-cookie pass dropped SSR, cookies, or
+    /// shadow maps to stay within `gpu`'s sampled-texture stage limit.
+    pub fn log_cookie_budget_drops(&self, gpu: &GpuDevice, opaque_reflections: bool, variant: LightingVariant) {
+        self.cookie_drop_warns.log_drops(
+            gpu.limits().max_sampled_textures_per_shader_stage,
+            self.layouts.shadowed.is_some(),
+            opaque_reflections,
+            variant,
+        );
     }
 
     pub fn lookup(&self) -> &LightingLookup {
@@ -539,6 +710,29 @@ impl LightingGroup {
                 24,
                 sources.screen_reflections.unwrap_or(&self.environment.zero_confidence),
             ));
+        }
+        if variant.cookies() {
+            let (atlas_view, table_buf) = match (sources.cookie_atlas, sources.cookie_table) {
+                (Some(atlas), Some(table)) => (atlas, table),
+                (atlas, table) => {
+                    let placeholders = match self.cookie_placeholders.get() {
+                        Some(existing) => existing,
+                        None => {
+                            let built = CookiePlaceholders::new(gpu)?;
+                            let _ = self.cookie_placeholders.set(built);
+                            self.cookie_placeholders
+                                .get()
+                                .expect("cookie placeholders just initialized")
+                        }
+                    };
+                    (
+                        atlas.unwrap_or(&placeholders.white),
+                        table.unwrap_or(&placeholders.table),
+                    )
+                }
+            };
+            entries.push(view_entry(26, atlas_view));
+            entries.push(buffer_entry(27, table_buf));
         }
 
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {

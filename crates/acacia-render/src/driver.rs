@@ -552,7 +552,14 @@ impl RenderFrame<'_> {
         let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.execute");
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),
-            Ok(()) => {}
+            Ok(()) => {
+                if let Some(handle_bits) = output.target_texture
+                    && let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(handle_bits)
+                    && let Some(mut targets) = world.get_resource_mut::<RenderTextureRegistry>()
+                {
+                    targets.mark_written(handle);
+                }
+            }
             Err(error) => {
                 succeeded = false;
                 tracing::error!("render graph execution failed: {error}");

@@ -19,6 +19,7 @@ pub mod features;
 pub mod gpu_init;
 pub mod light_buffer;
 pub mod light_clusters;
+pub mod light_cookies;
 pub mod lighting_group;
 pub mod lit;
 pub mod lit_plugin;
@@ -68,8 +69,11 @@ pub use draw::{
 };
 pub use features::{AcaciaOpaqueFeature, AcaciaTransparentFeature};
 pub use gpu_init::{GpuPipelineConfig, GpuPipelineInit, init_gpu_pipeline_resources};
-pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
+pub use light_buffer::{GpuLight3D, LIGHT_FLAG_CLOUD_SHADOW, LightBuffer3D, MAX_LIGHTS_3D};
 pub use light_clusters::{AcaciaLightClustersFeature, LightClusterGpu, LightClusterParamsGpu, LightClustersConfig};
+pub use light_cookies::{
+    GpuLightCookie, LightCookieTable, LightCookies3D, MAX_LIGHT_COOKIE_SLOTS, prepare_light_cookies,
+};
 pub use lighting_group::{
     Environment, LightingGroup, LightingInputs, LightingLayouts, LightingSources, LightingVariant, ShadowMaps,
 };

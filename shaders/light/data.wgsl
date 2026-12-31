@@ -2,7 +2,9 @@
 
 const LIGHT_FLAG_CASTS_SHADOWS: u32 = 1u;
 const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 2u;
+const LIGHT_FLAG_CLOUD_SHADOW: u32 = 4u;
 const LIGHT_PARAM_NONE: u32 = 0xffffffffu;
+const MAX_LIGHT_COOKIE_SLOTS: u32 = 256u;
 
 // Lighting ABI (112 bytes). Types: 0 directional, 1 point,
 // 2 spot, 3 rect, 4 disc. Rect and disc lights face direction_type.xyz,
@@ -37,4 +39,26 @@ struct LightBuffer3D {
     _pad1: u32,
     _pad2: u32,
     lights: array<GpuLight3D, 256>,
+};
+
+// 64-byte cookie or IES profile projection record stored in `LightCookieTable`.
+// - Directional cookie: row0 = (right/size.x, -dot(origin, right/size.x)+0.5),
+//   row1 = (-up/size.y, dot(origin, up/size.y)+0.5), row2 = 0.
+// - Spot cookie: row0 = (right*s, -dot(origin, right*s)),
+//   row1 = (-up*s, dot(origin, up*s)), row2 = (forward, -dot(origin, forward))
+//   with s = 0.5 / tan(outer_angle).
+// - Point cookie: row0.xyz = right, row1.xyz = up, row2.xyz = forward.
+// - Rect cookie: same planar mapping as directional, clamped to [0, 1]^2.
+// - IES profile (Point/Spot): row0 = (right, theta_min_rad),
+//   row1 = (up, theta_max_rad), row2 = (forward, 0.0).
+// - uv_rect: [u_min, v_min, u_size, v_size] in `light_cookie_atlas`.
+struct GpuLightCookie {
+    row0: vec4<f32>,
+    row1: vec4<f32>,
+    row2: vec4<f32>,
+    uv_rect: vec4<f32>,
+};
+
+struct LightCookieTable {
+    slots: array<GpuLightCookie, 256>,
 };

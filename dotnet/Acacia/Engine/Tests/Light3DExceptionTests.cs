@@ -3,6 +3,7 @@ using Acacia.Editor.Testing;
 using Acacia.Engine.Lighting3D;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Serialization;
 using Acacia.Testing;
 using Xunit;
 
@@ -25,9 +26,12 @@ public sealed class Light3DExceptionTests
             Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 20001f);
             Refuses(Light3DError.VolumetricIntensityOutOfRange, () => light.VolumetricIntensity = -0.1f);
             Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(-0.01f, 1.5f, 0.02f));
+            Refuses(Light3DError.CookieSizeOutOfRange, () => light.CookieSize = Vector2.Zero);
+            Refuses(Light3DError.CookieSizeOutOfRange, () => light.CookieSize = new Vector2(1f, float.NaN));
             Assert.Equal(1024u, light.ShadowResolution);
             Assert.Equal(6500f, light.ColorTemperature);
             Assert.Equal(1f, light.VolumetricIntensity);
+            Assert.Equal(new Vector2(10f, 10f), light.CookieSize);
             Assert.Null(light.ShadowBias);
         });
         WithComponent<PointLight3D>(light =>
@@ -255,6 +259,63 @@ public sealed class Light3DExceptionTests
             Assert.Equal(5500f, light.ColorTemperature);
             Assert.Equal(customBias, light.ShadowBias);
             Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 500f);
+        });
+    }
+
+    [Fact]
+    public void LightsRoundTripCookieAndIesProfile()
+    {
+        var cookieAsset = TextureRef.From(
+            new AssetRef<TextureAsset>(new AssetId(Guid.Parse("11111111-2222-3333-4444-555555555555")))
+        );
+        var iesAsset = TextureRef.From(
+            new AssetRef<TextureAsset>(new AssetId(Guid.Parse("66666666-7777-8888-9999-aaaaaaaaaaaa")))
+        );
+
+        WithComponent<DirectionalLight3D>(light =>
+        {
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+            Assert.Equal(new Vector2(10f, 10f), light.CookieSize);
+            light.Cookie = cookieAsset;
+            light.CookieSize = new Vector2(16f, 8f);
+            Assert.Equal(cookieAsset, light.Cookie);
+            Assert.Equal(new Vector2(16f, 8f), light.CookieSize);
+            light.Cookie = TextureRef.Empty;
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+        });
+        WithComponent<PointLight3D>(light =>
+        {
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+            Assert.Equal(TextureRef.Empty, light.IesProfile);
+            light.Cookie = cookieAsset;
+            light.IesProfile = iesAsset;
+            Assert.Equal(cookieAsset, light.Cookie);
+            Assert.Equal(iesAsset, light.IesProfile);
+            light.Cookie = TextureRef.Empty;
+            light.IesProfile = TextureRef.Empty;
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+            Assert.Equal(TextureRef.Empty, light.IesProfile);
+        });
+        WithComponent<SpotLight3D>(light =>
+        {
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+            Assert.Equal(TextureRef.Empty, light.IesProfile);
+            light.Cookie = cookieAsset;
+            light.IesProfile = iesAsset;
+            Assert.Equal(cookieAsset, light.Cookie);
+            Assert.Equal(iesAsset, light.IesProfile);
+            light.Cookie = TextureRef.Empty;
+            light.IesProfile = TextureRef.Empty;
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+            Assert.Equal(TextureRef.Empty, light.IesProfile);
+        });
+        WithComponent<RectLight>(light =>
+        {
+            Assert.Equal(TextureRef.Empty, light.Cookie);
+            light.Cookie = cookieAsset;
+            Assert.Equal(cookieAsset, light.Cookie);
+            light.Cookie = TextureRef.Empty;
+            Assert.Equal(TextureRef.Empty, light.Cookie);
         });
     }
 

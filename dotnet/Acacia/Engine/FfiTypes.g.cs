@@ -1980,6 +1980,7 @@ internal struct FfiJoint2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiDirectionalLight3D
 {
+    public FfiTextureRef Cookie;
     public float ColorR;
     public float ColorG;
     public float ColorB;
@@ -1990,6 +1991,8 @@ internal struct FfiDirectionalLight3D
     public float ShadowBiasDepth;
     public float ShadowBiasSlope;
     public float ShadowBiasNormal;
+    public float CookieSizeX;
+    public float CookieSizeY;
     public uint ShadowResolution;
     public uint LayerMask;
     public byte CastsShadows;
@@ -2005,6 +2008,8 @@ internal struct FfiDirectionalLight3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiPointLight3D
 {
+    public FfiTextureRef Cookie;
+    public FfiTextureRef IesProfile;
     public float ColorR;
     public float ColorG;
     public float ColorB;
@@ -2030,6 +2035,8 @@ internal struct FfiPointLight3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiSpotLight3D
 {
+    public FfiTextureRef Cookie;
+    public FfiTextureRef IesProfile;
     public float ColorR;
     public float ColorG;
     public float ColorB;
@@ -2057,6 +2064,7 @@ internal struct FfiSpotLight3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRectLight
 {
+    public FfiTextureRef Cookie;
     public float ColorR;
     public float ColorG;
     public float ColorB;

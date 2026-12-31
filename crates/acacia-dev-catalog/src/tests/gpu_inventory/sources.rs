@@ -75,6 +75,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-material/src/tests/draw/material_bind_groups/texture_lifetime.rs",
     "crates/acacia-material/src/tests/lit_plugin/mod.rs",
     "crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs",
+    "crates/acacia-material/src/tests/lit_plugin/cookies.rs",
     "crates/acacia-material/src/tests/pbr_features/mod.rs",
     "crates/acacia-material/src/tests/reflections/prepare.rs",
     "crates/acacia-material/src/tests/skybox_load/gpu.rs",
@@ -125,6 +126,10 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     concat!(
         "crates/acacia-render-integration/tests/integration/",
         "shader_scenes/mixed_camera_jobs/rendering_path/light_bake_mode.rs",
+    ),
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/rendering_path/light_cookies.rs",
     ),
     concat!(
         "crates/acacia-render-integration/tests/integration/",

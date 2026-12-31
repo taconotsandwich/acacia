@@ -28,8 +28,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors, color temperature, optional `ShadowBias`, radian `angular_diameter`, `layer_mask`, read-only `bake_mode: LightBakeMode`, plus volumetric intensity on directional, point and spot lights); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
-| `engine`, `error` | Decode, capture request, `shadow_depth_bias_state`, black-body `color_temperature_to_linear_rgb` / `linear_light_color`, and the `check_set_*` / `apply_set_*` pair of each field a light, reflection probe or probe volume can refuse; `Light3DError`, one variant per rule |
+| `components`, `area`, `units`, `serde_texture_ref` | Directional, point, spot, rect and disc lights (private fields with accessors, color temperature, optional `ShadowBias`, radian `angular_diameter`, `layer_mask`, read-only `bake_mode: LightBakeMode`, `cookie` and `cookie_size`/`ies_profile` texture refs, plus volumetric intensity on directional, point and spot lights); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
+| `engine`, `error`, `ies_encoding` | Decode, capture request, `shadow_depth_bias_state`, black-body `color_temperature_to_linear_rgb` / `linear_light_color`, shared 16-bit RGBA8 IES table codec (`encode_ies_rgba8`, `decode_ies_rgba8`, `IesTable`), and the `check_set_*` / `apply_set_*` pair of each field a light, reflection probe or probe volume can refuse; `Light3DError`, one variant per rule |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowBias`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
 | `shadows` | `Shadows` (`ShadowsError`), the runtime shadow quality, atlas size, cascade count and filter a game sets over its renderer's; `acacia-material` lays them over the renderer's shadow settings |

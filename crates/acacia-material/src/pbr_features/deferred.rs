@@ -86,7 +86,15 @@ impl AcaciaRenderFeature for AcaciaDeferredLightingFeature {
                         tracing::warn!("deferred_lighting: camera bind group lookup failed");
                         return;
                     };
-                    let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.variant) else {
+                    let cookies_active = world
+                        .get_resource::<crate::light_cookies::LightCookies3D>()
+                        .is_some_and(|cookies| cookies.is_active());
+                    let variant = pipeline_res.lighting_variant(cookies_active);
+                    if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
+                    {
+                        group.log_cookie_budget_drops(res.gpu, true, variant);
+                    }
+                    let Some(lighting_bg) = lighting.bind(world, res, variant) else {
                         return;
                     };
 
@@ -96,13 +104,13 @@ impl AcaciaRenderFeature for AcaciaDeferredLightingFeature {
                         tracing::warn!("deferred_lighting: G-buffer binding failed");
                         return;
                     };
+                    let Ok(pipeline) = pipeline_res.pipeline_for(split, cookies_active) else {
+                        tracing::warn!("deferred_lighting: pipeline lookup failed");
+                        return;
+                    };
 
                     let pass = ctx.pass();
-                    pass.set_pipeline(if split {
-                        &pipeline_res.split_pipeline
-                    } else {
-                        &pipeline_res.pipeline
-                    });
+                    pass.set_pipeline(&pipeline);
                     pass.set_bind_group(0, camera_bg, &[]);
                     pass.set_bind_group(1, &lighting_bg, &[]);
                     pass.set_bind_group(2, &gbuffer_bg, &[]);

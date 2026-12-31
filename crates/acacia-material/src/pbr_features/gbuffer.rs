@@ -98,7 +98,7 @@ impl AcaciaRenderFeature for AcaciaGBufferFeature {
                         world,
                         res,
                         &pipeline_res,
-                        PbrPass::GBuffer,
+                        super::PbrBucketPass::without_cookies(PbrPass::GBuffer),
                         batch_buffers,
                         &[crate::OpaqueBucket::GBuffer],
                     )

@@ -48,6 +48,7 @@ variants = [
     "ColorTemperatureOutOfRange",
     "VolumetricIntensityOutOfRange",
     "ShadowBiasOutOfRange",
+    "CookieSizeOutOfRange",
 ]
 
 [[types]]
@@ -58,6 +59,7 @@ rust_module = "rendering3d"
 csharp_name = "FfiDirectionalLight3D"
 package = "acacia-rendering3d"
 fields = [
+    { name = "cookie", type = "TextureRef" },
     { name = "color_r", type = "f32" },
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
@@ -68,6 +70,8 @@ fields = [
     { name = "shadow_bias_depth", type = "f32" },
     { name = "shadow_bias_slope", type = "f32" },
     { name = "shadow_bias_normal", type = "f32" },
+    { name = "cookie_size_x", type = "f32" },
+    { name = "cookie_size_y", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
     { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
@@ -86,6 +90,8 @@ rust_module = "rendering3d"
 csharp_name = "FfiPointLight3D"
 package = "acacia-rendering3d"
 fields = [
+    { name = "cookie", type = "TextureRef" },
+    { name = "ies_profile", type = "TextureRef" },
     { name = "color_r", type = "f32" },
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
@@ -114,6 +120,8 @@ rust_module = "rendering3d"
 csharp_name = "FfiSpotLight3D"
 package = "acacia-rendering3d"
 fields = [
+    { name = "cookie", type = "TextureRef" },
+    { name = "ies_profile", type = "TextureRef" },
     { name = "color_r", type = "f32" },
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
@@ -144,6 +152,7 @@ rust_module = "rendering3d"
 csharp_name = "FfiRectLight"
 package = "acacia-rendering3d"
 fields = [
+    { name = "cookie", type = "TextureRef" },
     { name = "color_r", type = "f32" },
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },

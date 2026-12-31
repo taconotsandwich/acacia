@@ -14,11 +14,11 @@
 //! - `unlit/pipeline.rs` (`UnlitPipelineRes::new`): baseline,
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
 //! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,
-//!   and the forward variants with shadow maps, `HAS_SHADOWS` and
-//!   `HAS_SHADOWS`+`LOD_CROSSFADE`; each also with `ALPHA_TO_COVERAGE`,
-//!   which a multisampled target builds.
-//! - `pbr/deferred.rs` (`DeferredLightingPipelineRes::new`): baseline, and
-//!   `HAS_SHADOWS` when the device samples shadow maps.
+//!   `HAS_SHADOWS`, `ALPHA_TO_COVERAGE`, and the lighting tiers with
+//!   `HAS_SSR`, `HAS_COOKIES`, and `HAS_COOKIES`+`HAS_SSR`.
+//! - `pbr/deferred.rs` (`DeferredLightingPipelineRes::new`): baseline,
+//!   `HAS_SHADOWS`, `HAS_SSS_SPLIT`, and the lighting tiers with
+//!   `HAS_SSR`, `HAS_COOKIES`, and `HAS_COOKIES`+`HAS_SSR`.
 //! - `stylized/pipeline.rs` (`StylizedPipelineRes::new`): baseline,
 //!   `LOD_CROSSFADE`.
 //! - Everything else is a static single-variant module (`includes: &[]`
@@ -128,6 +128,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/area.wgsl"),
         include_pair!("shaders/pbr/shading/lookup.wgsl"),
         include_pair!("shaders/pbr/shading/cloud_shadow.wgsl"),
+        include_pair!("shaders/pbr/shading/cookies.wgsl"),
         include_pair!("shaders/light/cloud_shadow_types.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/pbr/shading/reflections.wgsl"),
@@ -159,6 +160,28 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_COOKIES"],
+        &["HAS_COOKIES", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "HAS_SHADOWS"],
+        &["HAS_COOKIES", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "ALPHA_TO_COVERAGE"],
+        &["HAS_COOKIES", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &["HAS_COOKIES", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "HAS_SSR"],
+        &["HAS_COOKIES", "HAS_SSR", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_COOKIES", "HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "HAS_SSR", "ALPHA_TO_COVERAGE"],
+        &["HAS_COOKIES", "HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
+        &["HAS_COOKIES", "HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
+        &[
+            "HAS_COOKIES",
+            "HAS_SSR",
+            "ALPHA_TO_COVERAGE",
+            "HAS_SHADOWS",
+            "LOD_CROSSFADE",
+        ],
     ],
 };
 
@@ -197,6 +220,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/area.wgsl"),
         include_pair!("shaders/pbr/shading/lookup.wgsl"),
         include_pair!("shaders/pbr/shading/cloud_shadow.wgsl"),
+        include_pair!("shaders/pbr/shading/cookies.wgsl"),
         include_pair!("shaders/light/cloud_shadow_types.wgsl"),
         include_pair!("shaders/pbr/shading/indirect.wgsl"),
         include_pair!("shaders/pbr/shading/reflections.wgsl"),
@@ -216,6 +240,14 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SSR", "HAS_SHADOWS"],
         &["HAS_SSR", "HAS_SSS_SPLIT"],
         &["HAS_SSR", "HAS_SHADOWS", "HAS_SSS_SPLIT"],
+        &["HAS_COOKIES"],
+        &["HAS_COOKIES", "HAS_SHADOWS"],
+        &["HAS_COOKIES", "HAS_SSS_SPLIT"],
+        &["HAS_COOKIES", "HAS_SHADOWS", "HAS_SSS_SPLIT"],
+        &["HAS_COOKIES", "HAS_SSR"],
+        &["HAS_COOKIES", "HAS_SSR", "HAS_SHADOWS"],
+        &["HAS_COOKIES", "HAS_SSR", "HAS_SSS_SPLIT"],
+        &["HAS_COOKIES", "HAS_SSR", "HAS_SHADOWS", "HAS_SSS_SPLIT"],
     ],
 };
 

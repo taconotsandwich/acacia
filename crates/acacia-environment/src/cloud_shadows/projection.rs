@@ -1,6 +1,6 @@
 use acacia_core::Aabb3D;
 use acacia_gpu::GpuError;
-use acacia_light3d::{CLOUD_SHADOW_COOKIE_SLOT, GpuCloudShadow};
+use acacia_light3d::GpuCloudShadow;
 use glam::Vec3;
 
 #[derive(Clone, Copy, Debug)]
@@ -89,7 +89,7 @@ pub(super) fn receiver_metadata(bounds: Aabb3D, packing: Packing, field: usize) 
                 world_min: minimum.extend(0.0).to_array(),
                 world_scale: scale.extend(0.0).to_array(),
                 tile: [origin[0], origin[1], origin[2], packing.samples],
-                state: [1, CLOUD_SHADOW_COOKIE_SLOT, packing.side, 0],
+                state: [1, 0, packing.side, 0],
             });
         }
         step *= 2.0;

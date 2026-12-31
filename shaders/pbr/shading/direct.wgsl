@@ -6,6 +6,7 @@
 #import "punctual.wgsl"
 #import "area.wgsl"
 #import "cloud_shadow.wgsl"
+#import "cookies.wgsl"
 
 @group(1) @binding(23) var<uniform> diffusion_profiles: array<DiffusionProfile, 16>;
 
@@ -48,7 +49,14 @@ fn shade_direct(
             continue;
         }
         if (light.direction_type.w > 2.5) {
-            let area = shade_area_light(surface, light, world_pos, view_dir, profile, &area_surface, &area_surface_ready);
+            var area_light = light;
+            if (light.direction_type.w < 3.5) {
+                area_light.color_intensity = vec4<f32>(
+                    light.color_intensity.rgb * sample_light_cookie(light, world_pos),
+                    light.color_intensity.w,
+                );
+            }
+            let area = shade_area_light(surface, area_light, world_pos, view_dir, profile, &area_surface, &area_surface_ready);
             var shadow = 1.0;
             if (surface.receive_shadows != 0u) {
                 shadow = shadow_visibility(light, world_pos, view_depth, surface.normal);
@@ -59,7 +67,13 @@ fn shade_direct(
             if (light.direction_type.w == 0.0) {
                 punctual_light.color_intensity = vec4<f32>(light.color_intensity.rgb
                     * atmosphere_light_transmittance(light.direction_type.w, light.params.z)
-                    * cloud_shadow_visibility(light.extra.y, world_pos),
+                    * cloud_shadow_visibility(light.params.x, world_pos)
+                    * sample_light_cookie(light, world_pos),
+                    light.color_intensity.w);
+            } else {
+                punctual_light.color_intensity = vec4<f32>(light.color_intensity.rgb
+                    * sample_light_cookie(light, world_pos)
+                    * sample_light_ies(light, world_pos),
                     light.color_intensity.w);
             }
             let punctual = shade_light(surface, punctual_light, world_pos, view_depth, view_dir, profile);

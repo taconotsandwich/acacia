@@ -73,10 +73,17 @@ pub(super) fn draw_transparent_plan(
     let lit_pipeline = world.get_resource::<LitPipelineRes>();
     let pbr_pipeline = world.get_resource::<PbrPipelineRes>();
     let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
+    let cookies_active = world
+        .get_resource::<crate::light_cookies::LightCookies3D>()
+        .is_some_and(|cookies| cookies.is_active());
     let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
-    let pbr_light_bg = pbr_pipeline
-        .as_deref()
-        .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
+    let pbr_light_bg = pbr_pipeline.as_deref().and_then(|pipeline| {
+        let variant = pipeline.lighting_for(PbrPass::Transparent, cookies_active);
+        if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>() {
+            group.log_cookie_budget_drops(res.gpu, false, variant);
+        }
+        lighting.bind(world, res, variant)
+    });
 
     let override_buf = object_override_buffer(world, res, compacted_buf);
     let whole_model_bg = match res.gpu.create_bind_group(&BindGroupDescriptor {
@@ -111,6 +118,7 @@ pub(super) fn draw_transparent_plan(
         authored_camera,
         lit_light_bg: lit_light_bg.as_ref(),
         pbr_light_bg: pbr_light_bg.as_ref(),
+        cookies_active,
         multi_draw_indirect: res.gpu.supports_multi_draw_indirect(),
         indirect_args_buf,
     };
@@ -190,6 +198,7 @@ struct DrawCtx<'a> {
     authored_camera: Option<&'a BindGroup>,
     lit_light_bg: Option<&'a BindGroup>,
     pbr_light_bg: Option<&'a BindGroup>,
+    cookies_active: bool,
     multi_draw_indirect: bool,
     indirect_args_buf: &'a Buffer,
 }
@@ -211,11 +220,14 @@ fn resolve_builtin_pipeline(ctx: &DrawCtx<'_>, spec: &BatchPipelineSpec) -> Opti
             crossfade,
             double_sided,
         } => (
-            ctx.pbr_pipeline?.lookup(PbrVariantKey {
-                pass: PbrPass::Transparent,
-                crossfade: *crossfade,
-                double_sided: *double_sided,
-            }),
+            ctx.pbr_pipeline?.lookup_for(
+                PbrVariantKey {
+                    pass: PbrPass::Transparent,
+                    crossfade: *crossfade,
+                    double_sided: *double_sided,
+                },
+                ctx.cookies_active,
+            ),
             "pbr",
             SceneBindingKind::Pbr,
         ),
