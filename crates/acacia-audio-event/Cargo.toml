@@ -68,6 +68,10 @@ dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimensio
 # The state the acacia-audio-ffi exports read beyond the default build.
 script-bridge = ["acacia-audio-device/script-bridge", "acacia-audio-pcm/script-bridge",
 ]
+# The `AudioEventInstance` and `AudioEventScriptExt` calls of Rust scripts,
+# which reach `AudioEvents` through `ScriptCtx`. The `script` feature of
+# `acacia` turns it on.
+native-scripts = ["dep:acacia-script-host"]
 # AudioWorklet output consumes prepared PCM on the browser's audio thread.
 # Without this feature, a main-thread timer schedules Web Audio buffers.
 # The hosting side must build wasm with
@@ -109,6 +113,7 @@ acacia-inspection = { path = "../acacia-inspection" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }
 acacia-node   = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
 acacia-zone   = { path = "../acacia-zone", default-features = false }
 glam.workspace              = true
 serde.workspace             = true
@@ -182,6 +187,7 @@ web-sys = { workspace = true, features = [
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
+acacia-audio-event = { path = ".", features = ["native-scripts"] }
 acacia-audio-io = { path = "../acacia-audio-io", features = ["test-support"] }
 acacia-audio-midi = { path = "../acacia-audio-midi", features = ["test-support"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
@@ -193,6 +199,8 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "assets"] }
+acacia-script-rs = { path = "../acacia-script-rs" }
 proptest.workspace = true
 insta.workspace    = true
 hound.workspace    = true

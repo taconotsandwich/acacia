@@ -234,7 +234,7 @@ pub trait AudioStateInternal: Sized {
         paused: bool,
         fade: AudioFade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::AudioTransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<
@@ -553,7 +553,7 @@ impl AudioStateInternal for AudioState {
         paused: bool,
         fade: AudioFade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::AudioTransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<

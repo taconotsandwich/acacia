@@ -14,7 +14,7 @@ pub mod state;
 mod state;
 pub use combination::ModulationCombination;
 pub use combination::evaluate;
-pub use control::{AudioModulation, ModulatorAction, ModulatorOwner};
+pub use control::{AudioModulation, AudioModulatorOwner, ModulatorAction};
 pub use state::RecordedModulator;
 
 pub const MAX_MODULATORS: usize = 8;

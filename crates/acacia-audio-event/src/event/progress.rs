@@ -2,7 +2,7 @@ use super::AudioEvents;
 use super::{instance::EventInstance, instance::EventState};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 mod layered;
@@ -211,7 +211,7 @@ impl AudioEvents {
                             instance.timeline_actions.push(action, marker.dsp_sample);
                         }
                     } else {
-                        self.notices.push(PendingNotice::Marker(AudioMarker {
+                        self.notices.push(PendingNotice::Marker(AudioMarkerNotice {
                             event: id,
                             index: marker.index,
                             dsp_sample: marker.dsp_sample,

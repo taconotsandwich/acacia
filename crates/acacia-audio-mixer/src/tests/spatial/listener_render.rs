@@ -3,9 +3,9 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::AudioListener;
+use acacia_audio_spatial::AudioListenerBlend;
+use acacia_audio_spatial::AudioListenerSelection;
 use acacia_audio_spatial::HrtfSpatializer;
-use acacia_audio_spatial::ListenerBlend;
-use acacia_audio_spatial::ListenerSelection;
 use acacia_audio_spatial::ListenerState;
 use acacia_audio_spatial::PanningSpatializer;
 use acacia_audio_spatial::PreparedSpatializers;
@@ -37,8 +37,8 @@ fn listener(x: f32, weight: f32) -> AudioListener {
     }
 }
 
-fn selection(mask: u8, blend: ListenerBlend) -> ListenerSelection {
-    ListenerSelection { mask, blend }
+fn selection(mask: u8, blend: AudioListenerBlend) -> AudioListenerSelection {
+    AudioListenerSelection { mask, blend }
 }
 
 fn set_listener(engine: &mut MixerEngine, index: usize, listener: Option<AudioListener>) {
@@ -99,7 +99,7 @@ fn batched_source_controls_switch_the_rendered_listener_without_resetting_time()
             .apply_command(AudioCommand::UpdateVoice {
                 source_rotation: None,
                 voice_id: AudioVoiceId(1),
-                listeners: selection(mask, ListenerBlend::Nearest),
+                listeners: selection(mask, AudioListenerBlend::Nearest),
                 volume: 0.5,
                 playback_rate: 1.0,
                 pan: 0.0,
@@ -121,7 +121,7 @@ fn weighted_output_keeps_listener_orientation_and_advances_the_voice_once() {
         1,
         &[1.0; 32],
         VoiceStart {
-            listeners: selection(0x81, ListenerBlend::Weighted),
+            listeners: selection(0x81, AudioListenerBlend::Weighted),
             ..Default::default()
         },
     );
@@ -148,7 +148,7 @@ fn nearest_masks_and_empty_selections_change_output_without_stopping_playback() 
         engine
             .apply_command(AudioCommand::SetVoiceListeners {
                 voice_id: AudioVoiceId(1),
-                selection: selection(mask, ListenerBlend::Nearest),
+                selection: selection(mask, AudioListenerBlend::Nearest),
             })
             .unwrap();
         close(&render::<2>(&mut engine), &expected);
@@ -207,7 +207,7 @@ fn weighted_spatializers_have_independent_histories_and_preserve_tails() {
         1,
         &[1.0],
         VoiceStart {
-            listeners: selection(3, ListenerBlend::Weighted),
+            listeners: selection(3, AudioListenerBlend::Weighted),
             spatializer: Some(echoes()),
             ..Default::default()
         },
@@ -228,7 +228,7 @@ fn removing_and_reusing_a_listener_discards_only_its_history() {
         1,
         &[1.0, 0.0, 0.0],
         VoiceStart {
-            listeners: selection(3, ListenerBlend::Weighted),
+            listeners: selection(3, AudioListenerBlend::Weighted),
             spatializer: Some(echoes()),
             ..Default::default()
         },
@@ -249,7 +249,7 @@ fn excluding_a_listener_does_not_replay_its_old_history_when_reselected() {
         1,
         &[1.0, 0.0, 0.0, 0.0],
         VoiceStart {
-            listeners: selection(1, ListenerBlend::Nearest),
+            listeners: selection(1, AudioListenerBlend::Nearest),
             spatializer: Some(echoes()),
             ..Default::default()
         },
@@ -259,7 +259,7 @@ fn excluding_a_listener_does_not_replay_its_old_history_when_reselected() {
         engine
             .apply_command(AudioCommand::SetVoiceListeners {
                 voice_id: AudioVoiceId(1),
-                selection: selection(mask, ListenerBlend::Nearest),
+                selection: selection(mask, AudioListenerBlend::Nearest),
             })
             .unwrap();
         close(&render::<2>(&mut engine), &[0.0; 2]);
@@ -281,7 +281,7 @@ fn doppler_uses_the_dominant_audible_listener_instead_of_averaging_velocities() 
         1,
         &[1.0; 128],
         VoiceStart {
-            listeners: selection(3, ListenerBlend::Weighted),
+            listeners: selection(3, AudioListenerBlend::Weighted),
             ..Default::default()
         },
     );
@@ -290,7 +290,7 @@ fn doppler_uses_the_dominant_audible_listener_instead_of_averaging_velocities() 
         1,
         &[1.0; 128],
         VoiceStart {
-            listeners: selection(2, ListenerBlend::Nearest),
+            listeners: selection(2, AudioListenerBlend::Nearest),
             ..Default::default()
         },
     );
@@ -310,7 +310,7 @@ fn physical_voice_selection_uses_each_voices_listener_mask() {
         1,
         &[1.0; 32],
         VoiceStart {
-            listeners: selection(1, ListenerBlend::Nearest),
+            listeners: selection(1, AudioListenerBlend::Nearest),
             ..Default::default()
         },
     );
@@ -319,7 +319,7 @@ fn physical_voice_selection_uses_each_voices_listener_mask() {
         2,
         &[1.0; 32],
         VoiceStart {
-            listeners: selection(2, ListenerBlend::Nearest),
+            listeners: selection(2, AudioListenerBlend::Nearest),
             ..Default::default()
         },
     );
@@ -363,7 +363,7 @@ fn weighted_fades_advance_once_per_source_frame() {
             &[1.0; 64],
             VoiceStart {
                 fade_in: AudioFade::linear(0.001),
-                listeners: selection(mask, ListenerBlend::Weighted),
+                listeners: selection(mask, AudioListenerBlend::Weighted),
                 ..Default::default()
             },
         );
@@ -395,7 +395,7 @@ fn weighted_hrtf_matches_independently_rendered_listener_impulses() {
             1,
             &[1.0],
             VoiceStart {
-                listeners: selection(mask, ListenerBlend::Weighted),
+                listeners: selection(mask, AudioListenerBlend::Weighted),
                 ..Default::default()
             },
         );

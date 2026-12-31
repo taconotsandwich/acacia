@@ -89,8 +89,8 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "ListenerBlend".into(),
             Value::String(
                 match value.listeners.blend {
-                    acacia_audio_spatial::spatial::listeners::ListenerBlend::Nearest => "Nearest",
-                    acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted => "Weighted",
+                    acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Nearest => "Nearest",
+                    acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted => "Weighted",
                 }
                 .into(),
             ),
@@ -114,9 +114,9 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "TimeStretchQuality".into(),
             Value::String(
                 match value.time_stretch.quality {
-                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency => "LowLatency",
-                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced => "Balanced",
-                    acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality => "HighQuality",
+                    acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency => "LowLatency",
+                    acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::Balanced => "Balanced",
+                    acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::HighQuality => "HighQuality",
                 }
                 .into(),
             ),
@@ -191,17 +191,17 @@ fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -
 fn listener_selection(
     component: &str,
     table: &Table,
-) -> Result<acacia_audio_spatial::spatial::listeners::ListenerSelection, NodeError> {
+) -> Result<acacia_audio_spatial::spatial::listeners::AudioListenerSelection, NodeError> {
     let mask = u8::try_from(u32_field(component, table, "ListenerMask", 255)?)
         .map_err(|_| component_error(component, "ListenerMask must be in 0..=255"))?;
     let blend = match string_field(component, table, "ListenerBlend", "Nearest")? {
-        "Nearest" => acacia_audio_spatial::spatial::listeners::ListenerBlend::Nearest,
-        "Weighted" => acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
+        "Nearest" => acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Nearest,
+        "Weighted" => acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
         _ => {
             return Err(component_error(component, "ListenerBlend must be Nearest or Weighted"));
         }
     };
-    Ok(acacia_audio_spatial::spatial::listeners::ListenerSelection { mask, blend })
+    Ok(acacia_audio_spatial::spatial::listeners::AudioListenerSelection { mask, blend })
 }
 
 fn time_stretch_field(
@@ -209,9 +209,9 @@ fn time_stretch_field(
     table: &Table,
 ) -> Result<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions, NodeError> {
     let quality = match string_field(component, table, "TimeStretchQuality", "Balanced")? {
-        "LowLatency" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
-        "Balanced" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::Balanced,
-        "HighQuality" => acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality,
+        "LowLatency" => acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
+        "Balanced" => acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::Balanced,
+        "HighQuality" => acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::HighQuality,
         other => {
             return Err(component_error(
                 component,

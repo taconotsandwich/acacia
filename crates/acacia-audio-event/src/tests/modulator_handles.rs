@@ -3,7 +3,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::preset::PresetPlayOptions;
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorOwner, voice::modulation::ModulatorSource,
+    voice::modulation::AudioModulatorOwner, voice::modulation::Modulator, voice::modulation::ModulatorSource,
     voice::preset::AudioPreset,
 };
 use std::sync::Arc;
@@ -46,8 +46,8 @@ fn modulator_handles_reject_presets_and_retired_voices() {
         )
         .unwrap();
     let first = audio.modulator_handle(voice, 0).unwrap().unwrap();
-    assert_eq!(first.owner, ModulatorOwner::Voice(voice));
-    assert_eq!(first.slot, 0);
+    assert_eq!((first.owner(), first.owner_id()), (AudioModulatorOwner::Voice, voice.0));
+    assert_eq!(first.slot(), 0);
     assert_eq!(audio.modulator(first).unwrap(), definition());
     assert!(
         crate::AudioEvents::new(&audio, 512, 0x6163_6163_6961)
@@ -136,7 +136,7 @@ fn modulator_handles_do_not_alias_after_runtime_recreation() {
     };
     let (_, _, stale) = make();
     let (mut audio, _receiver, current) = make();
-    assert_eq!(stale.owner, current.owner);
+    assert_eq!(stale.owner(), current.owner());
     assert_ne!(stale, current);
     assert!(audio.modulator(stale).is_err());
     assert!(audio.restart_modulator(stale).is_err());

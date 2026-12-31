@@ -5,8 +5,8 @@ use acacia_audio_core::{
 };
 
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::occlusion::AudioOcclusion,
+    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 
 #[cfg(feature = "dimension-3d")]
@@ -73,10 +73,10 @@ fn listeners(audio: &AudioState, soundfield: bool) {
     }
 }
 
-fn selection() -> ListenerSelection {
-    ListenerSelection {
+fn selection() -> AudioListenerSelection {
+    AudioListenerSelection {
         mask: 0x81,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     }
 }
 

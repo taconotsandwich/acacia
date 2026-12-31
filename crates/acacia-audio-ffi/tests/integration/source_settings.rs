@@ -164,9 +164,9 @@ fn deferred_source3d_set_reads_through_and_flushes() {
             assert_eq!(flushed.volume, 0.8);
             assert_eq!(
                 flushed.listeners,
-                acacia_audio::ListenerSelection {
+                acacia_audio::AudioListenerSelection {
                     mask: 129,
-                    blend: acacia_audio::ListenerBlend::Weighted
+                    blend: acacia_audio::AudioListenerBlend::Weighted
                 }
             );
             assert_eq!(flushed.instances, vec![AudioVoiceId(3)]);

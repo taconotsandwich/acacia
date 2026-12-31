@@ -29,7 +29,7 @@ use acacia_audio_source_graph::{AudioSourceGraph, GraphReplacementState, GraphVa
 use acacia_audio_spatial::geometry::{AudioGeometryOcclusion, GeometryOcclusionState};
 use acacia_audio_spatial::schema::{AudioDiffractionSettings, AudioReflectSettings};
 use acacia_audio_spatial::spatial::cone::AudioCone;
-use acacia_audio_spatial::spatial::listeners::{AudioListener, ListenerSelection, ListenerSet};
+use acacia_audio_spatial::spatial::listeners::{AudioListener, AudioListenerSelection, ListenerSet};
 use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 use acacia_audio_spatial::{AmbisonicOptions, ListenerZoneFilter};
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
@@ -232,11 +232,15 @@ impl Audio {
         self.state.set_listener_zone_filter(index, filter)
     }
 
-    pub fn voice_listeners(&self, voice: AudioVoiceId) -> Result<ListenerSelection, AudioError> {
+    pub fn voice_listeners(&self, voice: AudioVoiceId) -> Result<AudioListenerSelection, AudioError> {
         self.state.voice_listeners(voice)
     }
 
-    pub fn set_voice_listeners(&self, voice_id: AudioVoiceId, selection: ListenerSelection) -> Result<(), AudioError> {
+    pub fn set_voice_listeners(
+        &self,
+        voice_id: AudioVoiceId,
+        selection: AudioListenerSelection,
+    ) -> Result<(), AudioError> {
         self.state.set_voice_listeners(voice_id, selection)
     }
 

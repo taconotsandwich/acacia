@@ -7,7 +7,7 @@ use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
@@ -154,7 +154,7 @@ fn transition_retirement_storage_is_ready_before_playback_acceptance() {
         automatic: false,
         quantization: Quantization::Immediate,
         fade: AudioFade::linear(0.05),
-        late_policy: TransitionLatePolicy::WaitForReady,
+        late_policy: AudioTransitionLatePolicy::WaitForReady,
     });
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();

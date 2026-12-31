@@ -1,5 +1,5 @@
 use super::*;
-use crate::voice::time_stretch::{TimeStretchQuality, mapping::StreamFrame};
+use crate::voice::time_stretch::{AudioTimeStretchQuality, mapping::StreamFrame};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn save(source: &PreparedTimeStretch) -> Vec<u8> {
@@ -49,9 +49,9 @@ fn fill(source: &mut PreparedTimeStretch, frames: usize, available: u64, looping
 #[test]
 fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
     for quality in [
-        TimeStretchQuality::LowLatency,
-        TimeStretchQuality::Balanced,
-        TimeStretchQuality::HighQuality,
+        AudioTimeStretchQuality::LowLatency,
+        AudioTimeStretchQuality::Balanced,
+        AudioTimeStretchQuality::HighQuality,
     ] {
         for channels in [1, 2, 8] {
             for warmup in [0, 1, 300] {
@@ -154,7 +154,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
         let mut saved: State = postcard::from_bytes(&bytes).unwrap();
         match fault {
             0 => saved.options.tempo = f32::NAN,
-            1 => saved.options.quality = TimeStretchQuality::LowLatency,
+            1 => saved.options.quality = AudioTimeStretchQuality::LowLatency,
             2 => saved.channels = 1,
             3 => saved.sample_rate += 1,
             4 => saved.emitted_position = f64::INFINITY,
@@ -198,7 +198,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
 #[test]
 fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mapping() {
     let options = AudioTimeStretchOptions {
-        quality: TimeStretchQuality::LowLatency,
+        quality: AudioTimeStretchQuality::LowLatency,
         ..Default::default()
     };
     let mut source = PreparedTimeStretch::new(options, 2, 48000, &acacia_audio_core::AudioMemory::default()).unwrap();

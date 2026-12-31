@@ -281,7 +281,7 @@ impl AudioState {
                 mix_channels: time_stretch_format.1,
                 mix_matrix: None,
                 listeners: std::sync::atomic::AtomicU16::new(
-                    acacia_audio_spatial::spatial::listeners::ListenerSelection::default().bits(),
+                    acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default().bits(),
                 ),
                 ducking_sent: ducking.envelope.target,
                 ducking,

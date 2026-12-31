@@ -1,7 +1,9 @@
 use super::*;
 use crate::spatial::paths::{VoicePath, VoicePaths, VoicePathsInternal};
 use crate::spatial::rooms::{AudioDiffractionSettings, RoomGraph3D};
-use crate::{AudioListener, AudioOcclusion, AudioPortal, AudioRoom, ListenerSelection, ListenerSet, ListenerState};
+use crate::{
+    AudioListener, AudioListenerSelection, AudioOcclusion, AudioPortal, AudioRoom, ListenerSet, ListenerState,
+};
 use acacia_audio_effects::CurveShape;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
@@ -378,7 +380,7 @@ fn nearest_selection_measures_along_the_route() {
     let mut listeners = ListenerSet::default();
     listeners.set(0, Some(at(other_side))).unwrap();
     listeners.set(1, Some(at(same_room))).unwrap();
-    let selection = ListenerSelection::default();
+    let selection = AudioListenerSelection::default();
     let paths = graph.paths(source, &listeners, selection, &AudioDiffractionSettings::default());
     let chosen: Vec<_> = paths
         .listeners(&listeners)

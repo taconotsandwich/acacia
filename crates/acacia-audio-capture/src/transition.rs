@@ -2,7 +2,7 @@ use super::{RecordedDecision, RecordedPreparedVoice, transition_voice::BorrowedP
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 
 use acacia_audio_mixer::{
-    AudioCommand, TransitionLatePolicy,
+    AudioCommand, AudioTransitionLatePolicy,
     command::{TransitionBridge, VoiceTransition},
     event::transition_status::TransitionProgress,
 };
@@ -27,7 +27,7 @@ pub struct RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<AudioVoice
     pub old: O,
     pub at: u64,
     pub fade: AudioFade,
-    pub late_policy: TransitionLatePolicy,
+    pub late_policy: AudioTransitionLatePolicy,
     pub overlap: bool,
     pub bridge: Option<RecordedTransitionBridge>,
     pub sample_rate: u32,

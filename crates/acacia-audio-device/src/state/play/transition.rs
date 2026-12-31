@@ -18,7 +18,7 @@ impl AudioState {
         paused: bool,
         fade: AudioFade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::AudioTransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<
@@ -151,9 +151,9 @@ impl AudioState {
     ) -> Result<bool, AudioError> {
         if !matches!(
             progress.read().0,
-            acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing
-                | acacia_audio_mixer::event::transition_status::TransitionPhase::WaitingForData
-                | acacia_audio_mixer::event::transition_status::TransitionPhase::Scheduled
+            acacia_audio_mixer::event::transition_status::AudioTransitionPhase::Preparing
+                | acacia_audio_mixer::event::transition_status::AudioTransitionPhase::WaitingForData
+                | acacia_audio_mixer::event::transition_status::AudioTransitionPhase::Scheduled
         ) {
             return Ok(false);
         }
@@ -232,7 +232,7 @@ impl AudioState {
         paused: bool,
         fade: AudioFade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::AudioTransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<

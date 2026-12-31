@@ -14,7 +14,7 @@ use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_event_model::schema::SequenceMode;
 use acacia_audio_event_model::schema::SequenceSettings;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
@@ -305,7 +305,7 @@ fn a_transition_keeps_each_voice_on_its_layer() {
         automatic: false,
         quantization: Quantization::NextBeat,
         fade: AudioFade::NONE,
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }];
     let id = begin(&mut h, event);
     h.tick();

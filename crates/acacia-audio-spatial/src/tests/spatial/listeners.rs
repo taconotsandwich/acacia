@@ -13,9 +13,9 @@ fn at(x: f32, weight: f32) -> AudioListener {
     }
 }
 
-fn weighted() -> ListenerSelection {
-    ListenerSelection {
-        blend: ListenerBlend::Weighted,
+fn weighted() -> AudioListenerSelection {
+    AudioListenerSelection {
+        blend: AudioListenerBlend::Weighted,
         ..Default::default()
     }
 }
@@ -25,7 +25,7 @@ fn nearest_obeys_masks_enablement_and_zero_weight_without_falling_back() {
     let mut listeners = ListenerSet::default();
     listeners.set(7, Some(at(8.0, 1.0))).unwrap();
     listeners.set(2, Some(at(2.0, 1.0))).unwrap();
-    let selection = ListenerSelection::default();
+    let selection = AudioListenerSelection::default();
     let spatial: SpatialParams = SpatialParams {
         position: Vec3::X * 7.0,
         ..Default::default()
@@ -36,7 +36,7 @@ fn nearest_obeys_masks_enablement_and_zero_weight_without_falling_back() {
     assert_eq!(mix.iter().count(), 1);
 
     let mix = listeners.select(
-        ListenerSelection {
+        AudioListenerSelection {
             mask: 0b101,
             ..selection
         },
@@ -73,7 +73,7 @@ fn nearest_obeys_masks_enablement_and_zero_weight_without_falling_back() {
     listeners.set(0, Some(at(0.0, 1.0))).unwrap();
     assert_eq!(
         listeners
-            .select(ListenerSelection { mask: 0, ..selection }, Vec3::ZERO)
+            .select(AudioListenerSelection { mask: 0, ..selection }, Vec3::ZERO)
             .iter()
             .count(),
         0
@@ -152,7 +152,7 @@ fn selection_ties_are_stable_and_nearest_does_not_follow_listener_volume() {
     listeners.set(6, Some(at(-1.0, 1.0))).unwrap();
     listeners.set(3, Some(at(1.0, 1.0))).unwrap();
     let spatial: SpatialParams = SpatialParams::default();
-    for selection in [ListenerSelection::default(), weighted()] {
+    for selection in [AudioListenerSelection::default(), weighted()] {
         assert_eq!(listeners.select(selection, Vec3::ZERO).dominant(&spatial).unwrap().0, 3);
     }
     listeners
@@ -164,7 +164,7 @@ fn selection_ties_are_stable_and_nearest_does_not_follow_listener_volume() {
             }),
         )
         .unwrap();
-    let mix = listeners.select(ListenerSelection::default(), Vec3::ZERO);
+    let mix = listeners.select(AudioListenerSelection::default(), Vec3::ZERO);
     assert_eq!(mix.dominant(&spatial).unwrap().0, 3);
     assert_eq!(mix.gain(&spatial), 0.0);
     assert_eq!(
@@ -188,7 +188,7 @@ fn finite_extreme_coordinates_and_weights_do_not_overflow_selection() {
     assert_eq!(mix.dominant(&spatial).unwrap().0, 1);
     assert_eq!(
         listeners
-            .select(ListenerSelection::default(), spatial.position)
+            .select(AudioListenerSelection::default(), spatial.position)
             .distance(),
         0.0
     );
@@ -281,7 +281,7 @@ fn eight_listener_selection_and_gain_evaluation_allocate_nothing() {
     let spatial: SpatialParams = SpatialParams::default();
     let mut observed = 0.0;
     let operations = measure_memory_operations(|| {
-        for selection in [ListenerSelection::default(), weighted()] {
+        for selection in [AudioListenerSelection::default(), weighted()] {
             let mix = listeners.select(selection, Vec3::ZERO);
             observed += mix.distance() + mix.gain(&spatial);
             assert!(mix.dominant(&spatial).is_some());

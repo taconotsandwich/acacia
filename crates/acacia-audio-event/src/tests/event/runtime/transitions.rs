@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
@@ -9,7 +9,7 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TransitionCondition;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -77,7 +77,7 @@ fn with_transition(layered: bool) -> AudioEvent {
         automatic: false,
         quantization: Quantization::NextBeat,
         fade: AudioFade::linear(0.002),
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }];
     definition
 }
@@ -115,7 +115,7 @@ fn named_quantized_jump_preserves_the_old_timeline_and_both_marker_sequences() {
             .events
             .drain_notices()
             .filter_map(|notice| match notice {
-                PendingNotice::Marker(AudioMarker {
+                PendingNotice::Marker(AudioMarkerNotice {
                     index: marker,
                     dsp_sample,
                     ..

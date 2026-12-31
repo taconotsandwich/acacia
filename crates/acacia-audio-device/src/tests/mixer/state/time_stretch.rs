@@ -10,7 +10,7 @@ use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
     voice::monitor::AudioVoiceMonitor, voice::time_stretch::AudioTimeStretchOptions,
-    voice::time_stretch::TimeStretchQuality,
+    voice::time_stretch::AudioTimeStretchQuality,
 };
 
 #[path = "time_stretch_cost.rs"]
@@ -23,7 +23,7 @@ fn options(tempo: f32, transpose: f32) -> AudioTimeStretchOptions {
     AudioTimeStretchOptions {
         tempo,
         transpose_semitones: transpose,
-        quality: TimeStretchQuality::LowLatency,
+        quality: AudioTimeStretchQuality::LowLatency,
     }
 }
 

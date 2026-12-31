@@ -1,20 +1,20 @@
 use super::{AudioEvents, EventInstance};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_spatial::{spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet};
+use acacia_audio_spatial::{spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet};
 
 impl EventInstance {
     /// Local selection copied from the definition when the event is created.
     /// None leaves selection to the parent, or the default for a root event.
-    pub fn listeners(&self) -> Option<ListenerSelection> {
+    pub fn listeners(&self) -> Option<AudioListenerSelection> {
         self.listeners
     }
 
-    pub fn effective_listeners(&self) -> ListenerSelection {
+    pub fn effective_listeners(&self) -> AudioListenerSelection {
         self.listener_override().unwrap_or_default()
     }
 
-    pub(super) fn listener_override(&self) -> Option<ListenerSelection> {
+    pub(super) fn listener_override(&self) -> Option<AudioListenerSelection> {
         self.inherited.listeners.or(self.listeners)
     }
 
@@ -46,7 +46,11 @@ impl EventInstance {
 impl AudioEvents {
     /// Change desired listener assignment. Existing, scheduled and retiring
     /// voices retry the change during update when the command queue is full.
-    pub fn set_listeners(&mut self, id: AudioEventId, selection: Option<ListenerSelection>) -> Result<(), AudioError> {
+    pub fn set_listeners(
+        &mut self,
+        id: AudioEventId,
+        selection: Option<AudioListenerSelection>,
+    ) -> Result<(), AudioError> {
         let listeners = self.concurrency.lock().listeners;
         let instance = self.instance_mut(id)?;
         instance.listeners = selection;

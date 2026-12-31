@@ -3,7 +3,7 @@ use crate::instrument::InstrumentInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::BuiltinParameter;
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +83,7 @@ pub struct EventTransition {
     /// Source fade-out and destination fade-in run together from the boundary.
     pub fade: AudioFade,
     #[serde(default)]
-    pub late_policy: TransitionLatePolicy,
+    pub late_policy: AudioTransitionLatePolicy,
 }
 
 fn immediate() -> Quantization {

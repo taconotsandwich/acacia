@@ -110,7 +110,7 @@ impl AudioEvents {
             // The cursor names the next frame; the interval is half-open so a
             // boundary marker cannot precede its first rendered sample.
             if position >= start && position - start < frames {
-                self.notices.push(PendingNotice::Marker(AudioMarker {
+                self.notices.push(PendingNotice::Marker(AudioMarkerNotice {
                     event: id,
                     index: index as u32,
                     dsp_sample: sample.saturating_add(position - start),

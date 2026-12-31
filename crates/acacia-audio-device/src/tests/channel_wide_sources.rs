@@ -9,7 +9,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
 use super::*;
 #[cfg(test)]
@@ -86,7 +86,7 @@ fn wide_clip_channels_match_independent_mono_resampling_and_time_stretch() {
                 playback_rate: 1.137,
                 time_stretch: AudioTimeStretchOptions {
                     tempo,
-                    quality: TimeStretchQuality::LowLatency,
+                    quality: AudioTimeStretchQuality::LowLatency,
                     ..Default::default()
                 },
                 ..Default::default()

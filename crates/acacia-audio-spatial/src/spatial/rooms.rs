@@ -16,7 +16,7 @@ use super::paths::{VoicePath, VoicePaths, accumulate};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::reverb_snapshot::MAX_PARRY_STACK_DEPTH;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::{AudioDiffractionSettings, AudioOcclusion, AudioPortal, AudioRoom, ListenerSelection, ListenerSet};
+use crate::{AudioDiffractionSettings, AudioListenerSelection, AudioOcclusion, AudioPortal, AudioRoom, ListenerSet};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod descriptors;
@@ -520,7 +520,7 @@ impl<S: RoomSpace> RoomGraph<S> {
         &self,
         source: S::Point,
         listeners: &ListenerSet,
-        selection: ListenerSelection,
+        selection: AudioListenerSelection,
         settings: &AudioDiffractionSettings,
     ) -> VoicePaths {
         let mut paths = VoicePaths::default();

@@ -555,6 +555,7 @@ scripting-rs = [
     "acacia-scripting-core/assets",
     "acacia-node/scripting",
     "acacia-net?/native-script-replication",
+    "acacia-audio?/native-scripts",
 ]
 acacia-graph = [
     "acacia-ui",

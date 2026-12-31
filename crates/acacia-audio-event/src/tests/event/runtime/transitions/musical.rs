@@ -3,9 +3,9 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_clock::AudioScheduledTime {
@@ -24,7 +24,7 @@ fn boundary(h: &Harness, id: AudioEventId) -> acacia_audio_clock::AudioScheduled
 pub(super) fn marker(h: &mut Harness, id: AudioEventId, sample: u64) {
     h.tick();
     assert!(h.events.drain_notices().any(|notice| notice
-        == PendingNotice::Marker(AudioMarker {
+        == PendingNotice::Marker(AudioMarkerNotice {
             event: id,
             index: 1,
             dsp_sample: sample,
@@ -169,7 +169,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
             false,
             AudioFade::linear(0.002),
             Default::default(),
-            TransitionLatePolicy::default(),
+            AudioTransitionLatePolicy::default(),
             false,
             None,
         )

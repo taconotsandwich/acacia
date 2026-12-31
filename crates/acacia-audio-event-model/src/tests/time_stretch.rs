@@ -2,7 +2,7 @@ use super::*;
 use crate::{EventCommand, SwitchCase, SwitchContainer};
 use acacia_audio_clock::AudioFade;
 
-fn options(tempo: f32, quality: TimeStretchQuality) -> AudioTimeStretchOptions {
+fn options(tempo: f32, quality: AudioTimeStretchQuality) -> AudioTimeStretchOptions {
     AudioTimeStretchOptions {
         tempo,
         quality,
@@ -56,8 +56,8 @@ fn command() -> Instrument {
 
 #[test]
 fn a_leaf_instrument_takes_any_valid_stretch() {
-    validate(&single(), options(2.0, TimeStretchQuality::HighQuality)).expect("a leaf picks its quality");
-    let error = validate(&single(), options(8.0, TimeStretchQuality::Balanced)).unwrap_err();
+    validate(&single(), options(2.0, AudioTimeStretchQuality::HighQuality)).expect("a leaf picks its quality");
+    let error = validate(&single(), options(8.0, AudioTimeStretchQuality::Balanced)).unwrap_err();
     assert!(
         matches!(
             error,
@@ -70,8 +70,8 @@ fn a_leaf_instrument_takes_any_valid_stretch() {
 #[test]
 fn a_nesting_instrument_leaves_quality_to_its_leaf_events() {
     for instrument in [nested(), switch()] {
-        validate(&instrument, options(2.0, TimeStretchQuality::Balanced)).expect("tempo composes into the child");
-        let error = validate(&instrument, options(1.0, TimeStretchQuality::LowLatency)).unwrap_err();
+        validate(&instrument, options(2.0, AudioTimeStretchQuality::Balanced)).expect("tempo composes into the child");
+        let error = validate(&instrument, options(1.0, AudioTimeStretchQuality::LowLatency)).unwrap_err();
         assert!(error.to_string().contains("belongs to its leaf events"), "{error}");
     }
 }
@@ -80,7 +80,7 @@ fn a_nesting_instrument_leaves_quality_to_its_leaf_events() {
 fn an_instrument_without_audio_takes_no_stretch() {
     for instrument in [snapshot(), command()] {
         validate(&instrument, AudioTimeStretchOptions::default()).expect("the default stretches nothing");
-        let error = validate(&instrument, options(2.0, TimeStretchQuality::Balanced)).unwrap_err();
+        let error = validate(&instrument, options(2.0, AudioTimeStretchQuality::Balanced)).unwrap_err();
         assert!(error.to_string().contains("no audio to time stretch"), "{error}");
     }
 }

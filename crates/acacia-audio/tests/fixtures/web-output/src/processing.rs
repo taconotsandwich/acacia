@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use acacia_audio::{
     Audio, AudioClip, AudioEffect, AudioEffectConfig, AudioFade, AudioPlayOptions, AudioTimeStretchOptions,
-    AudioVoiceId, TimeStretchQuality, engine::AudioState,
+    AudioVoiceId, AudioTimeStretchQuality, engine::AudioState,
 };
 use wasm_bindgen::prelude::*;
 
@@ -42,7 +42,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
             })
             .collect();
         let clip = AudioClip::buffered(samples, 44_100, 1, 44_100 * 4, 1.0);
-        let quality = TimeStretchQuality::try_from(quality).map_err(error)?;
+        let quality = AudioTimeStretchQuality::try_from(quality).map_err(error)?;
         let voice = state
             .play(
                 &clip,

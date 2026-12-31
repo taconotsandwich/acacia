@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 fn retargetable(layered: bool) -> AudioEvent {
     let mut data = with_transition(layered);
@@ -27,7 +27,7 @@ fn markers(h: &mut Harness) -> Vec<(u32, u64)> {
     h.events
         .drain_notices()
         .filter_map(|notice| match notice {
-            PendingNotice::Marker(AudioMarker {
+            PendingNotice::Marker(AudioMarkerNotice {
                 index: marker,
                 dsp_sample,
                 ..
@@ -92,7 +92,7 @@ fn retargeting_before_the_renderer_decides_preserves_whichever_source_really_sta
             assert_eq!(h.audio.voice_pool.virtual_count(), expected_voices);
             assert_eq!(
                 h.events.transition_status(id).unwrap().unwrap().phase,
-                TransitionPhase::Cancelled
+                AudioTransitionPhase::Cancelled
             );
             let output = h.render(48);
             h.tick();
@@ -153,7 +153,7 @@ fn repeated_requests_coalesce_while_the_renderer_is_stalled() {
         h.tick();
         assert_eq!(
             h.events.transition_status(id).unwrap().unwrap().phase,
-            TransitionPhase::Cancelled
+            AudioTransitionPhase::Cancelled
         );
         assert_eq!(h.audio.voice_pool.virtual_count(), if layered { 2 } else { 1 });
     }
@@ -177,7 +177,7 @@ fn cancelling_an_unprepared_retarget_preserves_a_rendered_future_predecessor() {
     h.tick();
     assert_eq!(
         h.events.transition_status(id).unwrap().unwrap().phase,
-        TransitionPhase::Cancelled
+        AudioTransitionPhase::Cancelled
     );
     assert!((h.events.timeline_position(id) - 16.0 / 48_000.0).abs() < 1e-8);
     h.engine.advance_clock(24_100);

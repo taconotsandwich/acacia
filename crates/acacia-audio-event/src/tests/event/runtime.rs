@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioFade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_device::notices::{AudioEventStopped, AudioMarker, AudioProgrammerRequest, PendingNotice};
+use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioMarkerNotice, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{AudioEvent, Instrument, Marker, SelectionMode, StealingMode};
@@ -219,12 +219,12 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
     h.tick();
     assert!(h.events.instance(id).is_none());
     let notices: Vec<_> = h.events.drain_notices().collect();
-    assert!(notices.contains(&PendingNotice::Marker(AudioMarker {
+    assert!(notices.contains(&PendingNotice::Marker(AudioMarkerNotice {
         event: id,
         index: 0,
         dsp_sample: 0
     })));
-    assert!(notices.contains(&PendingNotice::Marker(AudioMarker {
+    assert!(notices.contains(&PendingNotice::Marker(AudioMarkerNotice {
         event: id,
         index: 1,
         dsp_sample: 240
@@ -232,12 +232,12 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
     assert!(
         !notices
             .iter()
-            .any(|notice| matches!(notice, PendingNotice::Marker(AudioMarker { index: 2, .. })))
+            .any(|notice| matches!(notice, PendingNotice::Marker(AudioMarkerNotice { index: 2, .. })))
     );
     assert_eq!(
         notices
             .iter()
-            .filter(|notice| **notice == PendingNotice::EventStopped(AudioEventStopped { event: id }))
+            .filter(|notice| **notice == PendingNotice::EventStopped(AudioEventStoppedNotice { event: id }))
             .count(),
         1
     );
@@ -245,7 +245,7 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
     let expected_published = notices
         .iter()
         .filter(|notice| match notice {
-            PendingNotice::Marker(AudioMarker {
+            PendingNotice::Marker(AudioMarkerNotice {
                 event, index: marker, ..
             }) => h.events.marker(*event, *marker).is_some(),
             PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. }) => {

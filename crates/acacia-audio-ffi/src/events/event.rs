@@ -148,8 +148,8 @@ pub unsafe extern "C" fn acacia_audio_event_trigger_transition(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let late_policy = match late_policy {
-            0 => Some(acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady),
-            1 => Some(acacia_audio_mixer::event::TransitionLatePolicy::KeepDeadline),
+            0 => Some(acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady),
+            1 => Some(acacia_audio_mixer::event::AudioTransitionLatePolicy::KeepDeadline),
             u8::MAX => None,
             _ => return value::invalid("unknown transition late policy"),
         };

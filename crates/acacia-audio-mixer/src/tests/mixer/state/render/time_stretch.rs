@@ -7,7 +7,7 @@ use acacia_audio_voice::voice::monitor::delivery::{DeliveryQueue, PlaybackBatch}
 use acacia_audio_voice::voice::monitor::{AudioVoiceMonitor, AudioVoiceMonitorInternal};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, PreparedTimeStretch, TimeStretchQuality};
+use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, AudioTimeStretchQuality, PreparedTimeStretch};
 use std::sync::Arc;
 
 const FRAMES: usize = 256;
@@ -27,7 +27,7 @@ fn a_steady_stretched_block_publishes_its_progress_as_one_span() {
     let options = AudioTimeStretchOptions {
         tempo: 1.0,
         transpose_semitones: 0.0,
-        quality: TimeStretchQuality::LowLatency,
+        quality: AudioTimeStretchQuality::LowLatency,
     };
     engine
         .apply_command(AudioCommand::PlayVoice {

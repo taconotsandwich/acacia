@@ -9,7 +9,7 @@ use acacia_audio_analysis::{
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 struct Measurements {
@@ -245,7 +245,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
             },
         )
         .unwrap();
-    let (mut transition, ready, _) = transitions::waiting(old, 193, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 193, true, AudioTransitionLatePolicy::WaitForReady);
     let options = EnvelopeOptions {
         hop_size: 13,
         ..Default::default()

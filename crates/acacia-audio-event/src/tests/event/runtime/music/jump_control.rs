@@ -6,7 +6,7 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::stinger::MusicSync;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 /// A source that hands over at bar 1 with its destination held, past the point
 /// where the hold has started.
@@ -65,7 +65,7 @@ fn cancelling_before_the_source_stop_is_sent_leaves_it_playing() {
     let (mut h, id) = not_ready();
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
-    assert_eq!(status(&h, id).phase, TransitionPhase::Cancelled);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Cancelled);
     settle(&mut h);
     assert_eq!(h.events.instances.len(), 1);
     assert_eq!(h.events.state(id), EventState::Playing);
@@ -76,13 +76,13 @@ fn cancelling_before_the_source_stop_is_sent_leaves_it_playing() {
 #[test]
 fn a_scheduled_source_stop_cannot_be_cancelled_or_superseded() {
     let (mut h, id) = held(480);
-    assert_eq!(status(&h, id).phase, TransitionPhase::Scheduled);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Scheduled);
     assert!(!h.events.cancel_transition(id).unwrap());
     assert!(h.events.trigger_transition(id, "jump", None).is_err());
     let lead = h.beat.clock_sample() as usize;
     let output = render_to(&mut h, 97_000, 480);
     assert_lands(&output, lead, 96_000, 0.0, "not cancelled");
-    assert_eq!(status(&h, id).phase, TransitionPhase::Started);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Started);
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn a_layered_source_hands_over_at_the_same_sample() {
         assert_eq!(status(&h, id).start_sample, Some(24_000), "{what}");
         let output = render_to(&mut h, 25_000, block);
         assert_lands(&output, lead, 24_000, 0.0, &what);
-        assert_eq!(status(&h, id).phase, TransitionPhase::Started, "{what}");
+        assert_eq!(status(&h, id).phase, AudioTransitionPhase::Started, "{what}");
         assert_eq!(h.events.state(id), EventState::Playing, "{what}");
     }
 }

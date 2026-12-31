@@ -7,7 +7,7 @@ use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::stinger::MusicSync;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 fn chain_event(clip: &str, next: &str) -> AudioEvent {
     let mut data = definition(Instrument::Single { clip: clip.into() });
@@ -38,7 +38,7 @@ fn hop(h: &mut Harness, root: AudioEventId, block: usize) -> u64 {
         worst = worst.max(measured.allocations);
     }
     let settled = status(h, root);
-    assert_eq!(settled.phase, TransitionPhase::Started);
+    assert_eq!(settled.phase, AudioTransitionPhase::Started);
     assert_eq!(settled.start_sample, Some(boundary));
     worst
 }

@@ -233,7 +233,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
     use crate::{EventCommand, EventTransition, TransitionDestination};
     use acacia_audio_clock::AudioFade;
     use acacia_audio_clock::Quantization;
-    use acacia_audio_mixer::event::TransitionLatePolicy;
+    use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 
     let clips = || vec!["first".to_string(), "second".to_string()];
     let layer = |clip: &str| EventLayer {
@@ -263,7 +263,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         automatic: false,
         quantization: Quantization::Immediate,
         fade: AudioFade::NONE,
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     };
     let cases = [
         (

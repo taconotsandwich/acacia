@@ -117,7 +117,7 @@ PlayVoice {
             None,
         ],
         spatializer: None,
-        listeners: ListenerSelection {
+        listeners: AudioListenerSelection {
             mask: 255,
             blend: Nearest,
         },

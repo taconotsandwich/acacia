@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventTransition;
@@ -10,7 +10,7 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TimelineAction;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -101,7 +101,7 @@ fn rendered_actions_are_ordered_once_and_do_not_leak_as_marker_notices() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            PendingNotice::Marker(AudioMarker {
+            PendingNotice::Marker(AudioMarkerNotice {
                 event,
                 index: marker,
                 dsp_sample,
@@ -274,7 +274,7 @@ fn transitioning_tail_cannot_dispatch_commands_after_the_jump() {
         automatic: false,
         quantization: Quantization::NextBeat,
         fade: AudioFade::linear(0.1),
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     });
     let id = begin(&mut h, data);
     h.render(1);

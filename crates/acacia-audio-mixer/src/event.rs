@@ -8,7 +8,7 @@ pub use concurrency::{
     AudioConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid, validate_group, validate_name,
 };
 pub use ducking::{ConcurrencyDucking, DuckingMode};
-pub use late::TransitionLatePolicy;
+pub use late::AudioTransitionLatePolicy;
 pub use snapshot::{
     ActiveSnapshot, AudioSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, blend,
 };

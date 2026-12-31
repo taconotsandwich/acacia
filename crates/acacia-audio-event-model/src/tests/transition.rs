@@ -54,7 +54,7 @@ fn jump(destination: TransitionDestination) -> EventTransition {
         automatic: false,
         quantization: Quantization::Immediate,
         fade: AudioFade::NONE,
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }
 }
 

@@ -1,9 +1,7 @@
 use crate::ffi_types::FfiAudioModulatorHandle;
-use acacia_audio_core::AudioBusId;
-use acacia_audio_core::AudioEventId;
-use acacia_audio_core::AudioVoiceId;
 use acacia_audio_voice::voice::modulation::AudioModulation;
-use acacia_audio_voice::voice::modulation::ModulatorOwner;
+use acacia_audio_voice::voice::modulation::AudioModulatorOwner;
+use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::{
     StatusCode,
@@ -24,16 +22,16 @@ pub fn encode(handle: Option<AudioModulation>) -> FfiAudioModulatorHandle {
             slot: 0,
         };
     };
-    let (kind, owner) = match handle.owner {
-        ModulatorOwner::Voice(voice) => (0, voice.0),
-        ModulatorOwner::Event(event) => (1, event.0),
-        ModulatorOwner::Bus(bus) => (2, bus.0),
+    let kind = match handle.owner() {
+        AudioModulatorOwner::Voice => 0,
+        AudioModulatorOwner::Event => 1,
+        AudioModulatorOwner::Bus => 2,
     };
     FfiAudioModulatorHandle {
-        id: handle.id,
-        owner,
+        id: handle.id(),
+        owner: handle.owner_id(),
         kind,
-        slot: handle.slot as u8,
+        slot: handle.slot() as u8,
     }
 }
 
@@ -44,14 +42,16 @@ pub fn resolve(handle: In<'_, FfiAudioModulatorHandle>) -> Result<AudioModulatio
     if handle.id == 0 || usize::from(handle.slot) >= acacia_audio_voice::voice::modulation::MAX_MODULATORS {
         return Err(invalid("invalid modulator handle"));
     }
-    Ok(AudioModulation {
-        id: handle.id,
-        slot: usize::from(handle.slot),
-        owner: match handle.kind {
-            0 => ModulatorOwner::Voice(AudioVoiceId(handle.owner)),
-            1 => ModulatorOwner::Event(AudioEventId(handle.owner)),
-            2 => ModulatorOwner::Bus(AudioBusId(handle.owner)),
-            _ => return Err(invalid("invalid modulator owner kind")),
-        },
-    })
+    let owner = match handle.kind {
+        0 => AudioModulatorOwner::Voice,
+        1 => AudioModulatorOwner::Event,
+        2 => AudioModulatorOwner::Bus,
+        _ => return Err(invalid("invalid modulator owner kind")),
+    };
+    Ok(AudioModulation::from_parts(
+        handle.id,
+        owner,
+        handle.owner,
+        usize::from(handle.slot),
+    ))
 }

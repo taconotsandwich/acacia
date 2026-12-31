@@ -9,7 +9,7 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, stat
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
     voice::oscillator::AudioOscillatorOptions, voice::preset::AudioPreset,
-    voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+    voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality,
 };
 use std::sync::Arc;
 
@@ -64,7 +64,7 @@ impl Fixture {
                     options: AudioPlayOptions {
                         start_at: Some((ORIGIN + start).into()),
                         time_stretch: AudioTimeStretchOptions {
-                            quality: TimeStretchQuality::LowLatency,
+                            quality: AudioTimeStretchQuality::LowLatency,
                             ..Default::default()
                         },
                         ..Default::default()

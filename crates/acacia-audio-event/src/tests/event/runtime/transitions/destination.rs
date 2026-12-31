@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
@@ -82,7 +82,7 @@ fn marker_and_region_offsets_seek_pcm_and_rearm_only_destination_markers() {
                 .events
                 .drain_notices()
                 .filter_map(|notice| match notice {
-                    PendingNotice::Marker(AudioMarker {
+                    PendingNotice::Marker(AudioMarkerNotice {
                         index: marker,
                         dsp_sample,
                         ..
@@ -161,7 +161,7 @@ fn a_region_offset_preserves_the_clip_loop_and_rearms_its_markers() {
             h.events.timeline_position(id)
         );
         assert!(h.events.drain_notices().any(|notice| notice
-            == PendingNotice::Marker(AudioMarker {
+            == PendingNotice::Marker(AudioMarkerNotice {
                 event: id,
                 index: 4,
                 dsp_sample: 6016,

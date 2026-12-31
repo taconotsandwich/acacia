@@ -4,7 +4,7 @@ use acacia_audio_core::AudioClip;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -64,7 +64,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             acacia_audio_voice_get_time_stretch_lookahead(voice.0, Out::from(&mut lookahead)),
             StatusCode::Ok
         );
-        assert_eq!(lookahead, TimeStretchQuality::LowLatency.max_lookahead_frames());
+        assert_eq!(lookahead, AudioTimeStretchQuality::LowLatency.max_lookahead_frames());
         assert_eq!(
             acacia_audio_voice_set_time_stretch(voice.0, 0.75, 7.0, 2),
             StatusCode::InvalidArgument
@@ -133,7 +133,7 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
         AudioTimeStretchOptions {
             tempo: 1.5,
             transpose_semitones: -7.0,
-            quality: TimeStretchQuality::HighQuality,
+            quality: AudioTimeStretchQuality::HighQuality,
         }
     );
     ffi.time_stretch_quality = 255;
@@ -148,7 +148,7 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
         time_stretch: AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
-            quality: TimeStretchQuality::LowLatency,
+            quality: AudioTimeStretchQuality::LowLatency,
         },
         ..Default::default()
     };

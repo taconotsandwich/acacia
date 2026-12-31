@@ -171,7 +171,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                         false,
                         acacia_audio_clock::AudioFade::NONE,
                         Default::default(),
-                        acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
+                        acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
                         false,
                         Some(64),
                     )

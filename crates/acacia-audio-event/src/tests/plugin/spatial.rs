@@ -14,9 +14,9 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
         .unwrap();
     let mut settings = AudioSourceSettings {
         instances: vec![voice],
-        listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {
+        listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
             mask: 0x80,
-            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
+            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
         },
         ..Default::default()
     };
@@ -36,7 +36,7 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
     update(&mut state, &settings);
     assert_eq!(
         state.voice_listeners(voice).unwrap(),
-        acacia_audio_spatial::spatial::listeners::ListenerSelection::default()
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
     );
     assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { .. }));
     update(&mut state, &settings);

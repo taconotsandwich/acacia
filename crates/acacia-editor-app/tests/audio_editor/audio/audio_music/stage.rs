@@ -6,7 +6,7 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use acacia_audio::{Audio, AudioEventId, AudioEvents, AudioMarker, BeatClock, engine::AudioState};
+use acacia_audio::{Audio, AudioEventId, AudioEvents, AudioMarkerNotice, BeatClock, engine::AudioState};
 
 use crate::audio_authoring::audio_event::stage::{Stage as Engine, wave};
 
@@ -70,7 +70,7 @@ impl Stage {
     /// Run a frame of the app, without rendering, and collect its notices.
     pub(in crate::audio_authoring) fn update(&mut self) {
         self.engine.app.update();
-        let Some(markers) = self.engine.app.world.read_events::<AudioMarker>() else {
+        let Some(markers) = self.engine.app.world.read_events::<AudioMarkerNotice>() else {
             return;
         };
         self.markers

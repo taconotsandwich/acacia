@@ -10,14 +10,14 @@ pub use processor::PreparedTimeStretch;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 #[serde(rename_all = "snake_case")]
-pub enum TimeStretchQuality {
+pub enum AudioTimeStretchQuality {
     LowLatency = 0,
     #[default]
     Balanced = 1,
     HighQuality = 2,
 }
 
-impl TimeStretchQuality {
+impl AudioTimeStretchQuality {
     /// Upper bound in native source frames across the supported tempo,
     /// transposition and playback-rate ranges.
     pub const fn max_lookahead_frames(self) -> u32 {
@@ -37,7 +37,7 @@ impl TimeStretchQuality {
     }
 }
 
-impl TryFrom<u8> for TimeStretchQuality {
+impl TryFrom<u8> for AudioTimeStretchQuality {
     type Error = acacia_audio_core::AudioError;
 
     fn try_from(value: u8) -> Result<Self, Self::Error> {
@@ -60,7 +60,7 @@ impl TryFrom<u8> for TimeStretchQuality {
 pub struct AudioTimeStretchOptions {
     pub tempo: f32,
     pub transpose_semitones: f32,
-    pub quality: TimeStretchQuality,
+    pub quality: AudioTimeStretchQuality,
 }
 
 impl Default for AudioTimeStretchOptions {
@@ -68,7 +68,7 @@ impl Default for AudioTimeStretchOptions {
         Self {
             tempo: 1.0,
             transpose_semitones: 0.0,
-            quality: TimeStretchQuality::Balanced,
+            quality: AudioTimeStretchQuality::Balanced,
         }
     }
 }

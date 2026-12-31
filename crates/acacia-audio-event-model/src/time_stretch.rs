@@ -1,7 +1,7 @@
 use super::Instrument;
 use super::parameter_value::invalid;
 use acacia_audio_core::AudioError;
-use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality};
+use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality};
 
 pub fn validate(instrument: &Instrument, options: AudioTimeStretchOptions) -> Result<(), AudioError> {
     options.validate()?;
@@ -11,7 +11,7 @@ pub fn validate(instrument: &Instrument, options: AudioTimeStretchOptions) -> Re
         | Instrument::Playlist(_)
         | Instrument::MusicSwitch(_)
         | Instrument::Dialogue(_)
-            if options.quality != TimeStretchQuality::Balanced =>
+            if options.quality != AudioTimeStretchQuality::Balanced =>
         {
             Err(invalid("nested event processing quality belongs to its leaf events"))
         }

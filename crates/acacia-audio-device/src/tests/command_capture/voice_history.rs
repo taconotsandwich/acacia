@@ -9,7 +9,7 @@ use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
 use super::*;
 use acacia_audio_capture::{analyzers::replay::AnalyzerReplayRegistry, stream::replay::StreamReplayRegistry};
@@ -98,7 +98,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                         AudioTimeStretchOptions {
                             tempo: 0.73,
                             transpose_semitones: 3.7,
-                            quality: TimeStretchQuality::LowLatency,
+                            quality: AudioTimeStretchQuality::LowLatency,
                         },
                         usize::from(channels),
                         44100,

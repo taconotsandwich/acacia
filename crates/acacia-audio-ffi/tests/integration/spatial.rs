@@ -301,9 +301,9 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             assert_eq!(start.volume, 0.25);
             assert_eq!(
                 start.listeners,
-                acacia_audio::ListenerSelection {
+                acacia_audio::AudioListenerSelection {
                     mask: 128,
-                    blend: acacia_audio::ListenerBlend::Weighted
+                    blend: acacia_audio::AudioListenerBlend::Weighted
                 }
             );
             let spatial = start.spatial.unwrap();

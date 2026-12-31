@@ -4,13 +4,13 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::transition_status::TransitionPhase::*;
-use acacia_audio_mixer::event::transition_status::TransitionStatus;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase::*;
+use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
-fn status(h: &Harness, id: AudioEventId) -> TransitionStatus {
+fn status(h: &Harness, id: AudioEventId) -> AudioTransitionStatus {
     h.events.transition_status(id).unwrap().unwrap()
 }
 
@@ -22,10 +22,10 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     assert_eq!(
         status(&h, id),
-        TransitionStatus {
+        AudioTransitionStatus {
             cancellation_requested: false,
             phase: Preparing,
-            late_policy: TransitionLatePolicy::WaitForReady,
+            late_policy: AudioTransitionLatePolicy::WaitForReady,
             destination_seconds: 0.75,
             start_sample: None,
         }
@@ -95,7 +95,10 @@ fn a_retrying_request_stays_preparing_and_stop_preserves_cancellation() {
 
 #[test]
 fn late_data_reports_waiting_or_a_committed_fade_then_the_actual_start() {
-    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
+    for policy in [
+        AudioTransitionLatePolicy::WaitForReady,
+        AudioTransitionLatePolicy::KeepDeadline,
+    ] {
         let mut h = Harness::new(16);
         let mut data = with_transition(true);
         data.timeline.transitions[0].quantization = Quantization::NextTick;
@@ -104,7 +107,7 @@ fn late_data_reports_waiting_or_a_committed_fade_then_the_actual_start() {
         h.tick();
         let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id, 1);
         h.render(256);
-        let phase = if policy == TransitionLatePolicy::WaitForReady {
+        let phase = if policy == AudioTransitionLatePolicy::WaitForReady {
             WaitingForData
         } else {
             Fading

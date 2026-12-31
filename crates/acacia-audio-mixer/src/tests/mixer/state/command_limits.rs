@@ -41,7 +41,7 @@ fn transition(old: usize) -> AudioCommand {
         fade_at: None,
         fade_ready: false,
         fade: AudioFade::NONE,
-        late_policy: crate::TransitionLatePolicy::WaitForReady,
+        late_policy: crate::AudioTransitionLatePolicy::WaitForReady,
         overlap: false,
         bridge: None,
         rate: 48_000,

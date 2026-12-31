@@ -2,16 +2,16 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
@@ -22,7 +22,7 @@ fn near(value: f32, expected: f32) {
     assert!((value - expected).abs() < 1e-6, "{value} != {expected}");
 }
 
-fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
+fn phase(h: &Harness, id: AudioEventId) -> AudioTransitionPhase {
     h.events.transition_status(id).unwrap().unwrap().phase
 }
 
@@ -47,7 +47,7 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         for value in h.render(24_000 - 16) {
             near(value, level);
         }
-        assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Scheduled);
         let mut output = [0.0; 96];
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             h.engine.render(&mut output, 48, 2, 48_000);
@@ -59,7 +59,7 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
             near(value, level);
         }
         h.tick();
-        assert_eq!(phase(&h, id), TransitionPhase::Started);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Started);
         assert_eq!(
             h.events.transition_status(id).unwrap().unwrap().start_sample,
             Some(24_000)
@@ -151,7 +151,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
     h.tick();
     h.render(200);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Started);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Started);
     assert!(!h.engine.active_voices.contains_key(&original));
     assert!(h.engine.active_voices.contains_key(&unrelated));
     assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(50));
@@ -175,14 +175,14 @@ fn crossfade_admission_counts_both_groups_against_virtual_capacity() {
     let id = begin(&mut h, with_transition(true));
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Preparing);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Preparing);
     assert_eq!(h.receiver.len(), 0);
     for value in h.render(128) {
         near(value, std::f32::consts::FRAC_1_SQRT_2);
     }
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
     assert_eq!(h.audio.voice_pool.virtual_count(), 2);
 }
 
@@ -210,7 +210,7 @@ fn cancelling_a_prepared_crossfade_keeps_owned_sources_and_releases_destination_
     assert_eq!(h.audio.voice_pool.virtual_count(), 4);
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
     assert_eq!(h.audio.voice_pool.virtual_count(), 2);
     assert_eq!(
         h.events
@@ -276,7 +276,7 @@ fn superseding_an_uncommitted_crossfade_reuses_its_capacity_and_starts_only_the_
     );
     assert!((h.events.timeline_position(id) - (f64::from(0.1_f32) + 0.002)).abs() < 1e-8);
     assert!(h.events.drain_notices().any(|notice| notice
-        == PendingNotice::Marker(AudioMarker {
+        == PendingNotice::Marker(AudioMarkerNotice {
             event: id,
             index: 0,
             dsp_sample: 16
@@ -318,7 +318,7 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
             .events
             .drain_notices()
             .filter_map(|notice| match notice {
-                PendingNotice::Marker(AudioMarker {
+                PendingNotice::Marker(AudioMarkerNotice {
                     index: marker,
                     dsp_sample,
                     ..
@@ -354,7 +354,7 @@ fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
             false,
             AudioFade::NONE,
             Default::default(),
-            TransitionLatePolicy::default(),
+            AudioTransitionLatePolicy::default(),
             false,
             None,
         )
@@ -363,7 +363,7 @@ fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
     h.tick();
     h.render(16);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Scheduled);
     assert_eq!(h.events.state(id), EventState::Playing);
     assert!(h.engine.active_voices.contains_key(&original));
     for value in h.render(128) {
@@ -371,7 +371,7 @@ fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
     }
     h.render(24_096 - 160);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Started);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Started);
     assert!(!h.engine.active_voices.contains_key(&original));
     assert_eq!(h.engine.active_voices.len(), 1);
 }

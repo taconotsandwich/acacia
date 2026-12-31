@@ -9,7 +9,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionProgress;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{
@@ -21,7 +21,7 @@ use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -50,7 +50,7 @@ pub(super) fn waiting(
     old: AudioVoiceId,
     at: u64,
     overlap: bool,
-    policy: TransitionLatePolicy,
+    policy: AudioTransitionLatePolicy,
 ) -> (Box<VoiceTransition>, Arc<AtomicBool>, Arc<TransitionProgress>) {
     let ready = Arc::new(AtomicBool::new(false));
     let start = Arc::new(
@@ -130,7 +130,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
                 time_stretch: AudioTimeStretchOptions {
                     tempo: 0.8,
                     transpose_semitones: 1.5,
-                    quality: TimeStretchQuality::LowLatency,
+                    quality: AudioTimeStretchQuality::LowLatency,
                 },
                 ..Default::default()
             },
@@ -165,7 +165,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
                     fade: AudioFade::linear(39.3 / 48000.0),
                     dsp_sample: 31,
                 },
-                TransitionLatePolicy::WaitForReady,
+                AudioTransitionLatePolicy::WaitForReady,
                 overlap,
                 None,
             )
@@ -187,7 +187,10 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
 
 #[test]
 fn command_capture_replay_observes_late_transition_readiness_even_when_the_clock_stalls() {
-    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
+    for policy in [
+        AudioTransitionLatePolicy::WaitForReady,
+        AudioTransitionLatePolicy::KeepDeadline,
+    ] {
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
@@ -213,7 +216,7 @@ fn command_capture_replay_cancels_queued_and_waiting_transitions_without_stoppin
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
-        let (transition, _, progress) = waiting(old, 300, false, TransitionLatePolicy::WaitForReady);
+        let (transition, _, progress) = waiting(old, 300, false, AudioTransitionLatePolicy::WaitForReady);
         run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         if installed {
             run.render(31);
@@ -234,7 +237,7 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = old_voice(&mut run);
-    let (mut transition, ready, _) = waiting(old, 11, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = waiting(old, 11, true, AudioTransitionLatePolicy::WaitForReady);
     let instrument_ready = Arc::new(AtomicBool::new(false));
     let instrument = Arc::new(
         GroupStart::new(
@@ -289,7 +292,7 @@ fn command_capture_replay_preserves_rejected_transition_source_stops() {
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
         run.render(16);
-        let (mut transition, _, _) = waiting(old, 16, overlap, TransitionLatePolicy::WaitForReady);
+        let (mut transition, _, _) = waiting(old, 16, overlap, AudioTransitionLatePolicy::WaitForReady);
         transition.rate = 44100;
         run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(16);
@@ -336,7 +339,7 @@ fn command_capture_transition_replay_rejects_missing_or_reversed_runtime_observa
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = old_voice(&mut run);
-    let (transition, ready, _) = waiting(old, 0, false, TransitionLatePolicy::WaitForReady);
+    let (transition, ready, _) = waiting(old, 0, false, AudioTransitionLatePolicy::WaitForReady);
     ready.store(true, Ordering::Release);
     run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(64);
@@ -385,7 +388,7 @@ fn command_capture_replay_retimes_paused_released_transition_voices() {
             true,
             AudioFade::linear(8.0 / 48000.0),
             Default::default(),
-            TransitionLatePolicy::WaitForReady,
+            AudioTransitionLatePolicy::WaitForReady,
             false,
             None,
         )
@@ -426,7 +429,7 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
             false,
             AudioFade::linear(0.001),
             Default::default(),
-            TransitionLatePolicy::WaitForReady,
+            AudioTransitionLatePolicy::WaitForReady,
             false,
             None,
         )
@@ -440,7 +443,7 @@ fn command_capture_replay_supersedes_pending_transition_without_replacing_its_or
             false,
             AudioFade::linear(0.001),
             Default::default(),
-            TransitionLatePolicy::WaitForReady,
+            AudioTransitionLatePolicy::WaitForReady,
             false,
             None,
         )
@@ -469,7 +472,7 @@ fn command_capture_replay_handles_empty_buffered_transition_destinations() {
             false,
             AudioFade::linear(8.0 / 48000.0),
             Default::default(),
-            TransitionLatePolicy::WaitForReady,
+            AudioTransitionLatePolicy::WaitForReady,
             false,
             None,
         )
@@ -488,7 +491,7 @@ fn command_capture_transition_outcomes_after_capture_stop_do_not_change_the_reco
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let old = old_voice(&mut run);
-        let (transition, ready, progress) = waiting(old, 0, false, TransitionLatePolicy::WaitForReady);
+        let (transition, ready, progress) = waiting(old, 0, false, AudioTransitionLatePolicy::WaitForReady);
         run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(64);
         capture.stop();

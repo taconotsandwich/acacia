@@ -50,7 +50,7 @@ pub struct Member {
     pub volume: f32,
     pub distance: f32,
     pub position: Option<glam::Vec3>,
-    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
+    pub listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection,
     pub protected: bool,
     pub monitor: Option<AudioVoiceMonitor>,
 }

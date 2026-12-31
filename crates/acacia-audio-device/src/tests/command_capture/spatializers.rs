@@ -8,8 +8,8 @@ use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::{self, AudioSpatializer};
 use acacia_audio_spatial::{
     SpatialParams, spatial::hrtf::PanningSpatializer, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::listeners::MAX_LISTENERS,
-    spatial::renderers::PreparedSpatializers,
+    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
+    spatial::listeners::MAX_LISTENERS, spatial::renderers::PreparedSpatializers,
 };
 
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -124,9 +124,9 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
         run.audio
             .set_voice_listeners(
                 voice,
-                ListenerSelection {
+                AudioListenerSelection {
                     mask: 255,
-                    blend: ListenerBlend::Weighted,
+                    blend: AudioListenerBlend::Weighted,
                 },
             )
             .unwrap();
@@ -143,9 +143,9 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
         run.audio
             .set_voice_listeners(
                 voice,
-                ListenerSelection {
+                AudioListenerSelection {
                     mask: 0b10100101,
-                    blend: ListenerBlend::Weighted,
+                    blend: AudioListenerBlend::Weighted,
                 },
             )
             .unwrap();
@@ -153,9 +153,9 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
         run.audio
             .set_voice_listeners(
                 voice,
-                ListenerSelection {
+                AudioListenerSelection {
                     mask: 255,
-                    blend: ListenerBlend::Nearest,
+                    blend: AudioListenerBlend::Nearest,
                 },
             )
             .unwrap();

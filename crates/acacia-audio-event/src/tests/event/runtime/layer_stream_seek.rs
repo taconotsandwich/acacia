@@ -1,7 +1,7 @@
 use acacia_audio_clock::Quantization;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 use acacia_audio_core::AudioCodec;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_voice::{voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency};
 
@@ -97,7 +97,7 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            PendingNotice::Marker(AudioMarker {
+            PendingNotice::Marker(AudioMarkerNotice {
                 index: marker,
                 dsp_sample,
                 ..

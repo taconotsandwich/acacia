@@ -64,7 +64,7 @@ Package: `acacia-audio`. Zone: runtime.
   `AudioSourceGraph`, or an `Arc` of either.
 - `Concurrency`: group limits, admissions, steals and the
   `AudioConcurrencyDecision` events. Each notice kind is its own ECS event
-  type (`AudioMarker`, `AudioBeatEvent` and the rest), registered by
+  type (`AudioMarkerNotice`, `AudioBeatEvent` and the rest), registered by
   `register_notice_events`; `Notices` queues the playback and clock kinds
   as `PendingNotice`; `EngineQueueNotice` publishes a kind to C#.
 - `AudioCommandReplay`: renders a captured log offline and reads back

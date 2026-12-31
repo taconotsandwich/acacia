@@ -5,7 +5,7 @@ use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -50,7 +50,7 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
         automatic: false,
         quantization: Quantization::Immediate,
         fade: AudioFade::NONE,
-        late_policy: TransitionLatePolicy::WaitForReady,
+        late_policy: AudioTransitionLatePolicy::WaitForReady,
     });
     let data = Arc::new(data);
     let memory = h.audio.memory();

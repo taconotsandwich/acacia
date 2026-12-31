@@ -33,11 +33,11 @@ mod output_mode;
 pub use backend::{AudioBackend, AudioBackendError, AudioBackendInfo};
 pub use event::{
     ActiveSnapshot, AudioBusBindings, AudioConcurrencyRule, AudioEventParameterFlags, AudioEventParameterInfo,
-    AudioSnapshot, AudioSnapshotLoader, Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix,
-    ConcurrencyDucking, ConcurrencySettings, DuckingMode, EffectParamMix, MAX_CONCURRENCY_GROUPS, ParameterKind,
-    TransitionLatePolicy, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings,
-    bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status, validate_group, validate_name,
-    virtual_behavior,
+    AudioSnapshot, AudioSnapshotLoader, AudioTransitionLatePolicy, Automation, AutomationTarget, BlendedMix,
+    BuiltinParameter, BusVolumeMix, ConcurrencyDucking, ConcurrencySettings, DuckingMode, EffectParamMix,
+    MAX_CONCURRENCY_GROUPS, ParameterKind, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation,
+    blend, bus_bindings, bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status,
+    validate_group, validate_name, virtual_behavior,
 };
 pub use mixer::BusCpuCost;
 pub use mixer::reverb_telemetry::{ReverbBusSlotTelemetry, ReverbSendTelemetry};
@@ -47,7 +47,7 @@ pub use processor::{
     AudioProcessors,
 };
 pub mod input;
-pub use event::transition_status::TransitionPhase;
+pub use event::transition_status::AudioTransitionPhase;
 pub mod channels;
 pub use channels::soundfield::PreparedAmbisonic;
 mod hdr_inspection;

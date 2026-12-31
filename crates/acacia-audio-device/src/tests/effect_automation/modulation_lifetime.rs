@@ -63,10 +63,10 @@ fn add_effect(h: &mut Harness, config: AudioEffectConfig) {
 fn assert_retired(h: &mut Harness, handle: AudioModulation) {
     assert!(definition(h, handle).is_err());
     let results = if h.target(0).is_bus() {
-        assert_eq!(h.mixer.modulator_handle(AudioBusId(0), handle.slot).unwrap(), None);
+        assert_eq!(h.mixer.modulator_handle(AudioBusId(0), handle.slot()).unwrap(), None);
         [h.mixer.restart_modulator(handle), h.mixer.release_modulator(handle)]
     } else {
-        assert_eq!(h.audio.modulator_handle(h.voice, handle.slot).unwrap(), None);
+        assert_eq!(h.audio.modulator_handle(h.voice, handle.slot()).unwrap(), None);
         [h.audio.restart_modulator(handle), h.audio.release_modulator(handle)]
     };
     assert!(results.into_iter().all(|result| result.is_err()));

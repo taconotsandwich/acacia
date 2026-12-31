@@ -14,13 +14,13 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::effects::chain::EffectChain;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 fn curve(first: f32, last: f32) -> AutomationCurve {
@@ -275,7 +275,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = transitions::old_voice(&mut run);
     run.render(31);
-    let (mut transition, ready, _) = transitions::waiting(old, 53, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 53, true, AudioTransitionLatePolicy::WaitForReady);
     ready.store(true, std::sync::atomic::Ordering::Release);
     let voice = transition.voices[0].as_mut().unwrap();
     voice.sample_source = acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(streams::pcm(2048, 1).into());
@@ -291,7 +291,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.time_stretch = Some(
         acacia_audio_voice::voice::time_stretch::PreparedTimeStretch::new(
             AudioTimeStretchOptions {
-                quality: TimeStretchQuality::LowLatency,
+                quality: AudioTimeStretchQuality::LowLatency,
                 ..Default::default()
             },
             1,

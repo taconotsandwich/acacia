@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_audio::{AudioTimeStretchOptions, TimeStretchQuality};
+use acacia_audio::{AudioTimeStretchOptions, AudioTimeStretchQuality};
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use super::controls::{on_click, on_field};
@@ -52,7 +52,7 @@ pub struct ClipAuditionWindow {
     rate: String,
     tempo: String,
     transpose: String,
-    quality: TimeStretchQuality,
+    quality: AudioTimeStretchQuality,
 }
 
 /// The text of every binding in the document.
@@ -262,9 +262,9 @@ impl ClipAuditionWindow {
 
     fn next_quality(&mut self) {
         self.quality = match self.quality {
-            TimeStretchQuality::LowLatency => TimeStretchQuality::Balanced,
-            TimeStretchQuality::Balanced => TimeStretchQuality::HighQuality,
-            TimeStretchQuality::HighQuality => TimeStretchQuality::LowLatency,
+            AudioTimeStretchQuality::LowLatency => AudioTimeStretchQuality::Balanced,
+            AudioTimeStretchQuality::Balanced => AudioTimeStretchQuality::HighQuality,
+            AudioTimeStretchQuality::HighQuality => AudioTimeStretchQuality::LowLatency,
         };
     }
 

@@ -14,7 +14,8 @@ use acacia_audio_event_model::{
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, event::AudioTransitionLatePolicy,
+    state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
@@ -188,7 +189,7 @@ fn with_transition(mut data: AudioEvent, sting: bool) -> AudioEvent {
         automatic: false,
         quantization: Quantization::NextTick,
         fade: AudioFade::linear(0.002),
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }];
     data
 }

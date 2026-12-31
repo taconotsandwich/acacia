@@ -94,9 +94,9 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.sound_id, Some(sound_id));
     assert_eq!(
         settings.listeners,
-        acacia_audio_spatial::spatial::listeners::ListenerSelection {
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
             mask: 129,
-            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted
+            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted
         }
     );
     assert_eq!(settings.sound.as_ref().map(|sound| sound.id()), Some(sound_id));
@@ -109,7 +109,7 @@ fn assert_full_round_trip<T>(
         acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
-            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
         }
     );
     assert_eq!(settings.pan, -0.5);
@@ -153,7 +153,7 @@ where
     );
     assert_eq!(
         settings.listeners,
-        acacia_audio_spatial::spatial::listeners::ListenerSelection::default()
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection::default()
     );
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);

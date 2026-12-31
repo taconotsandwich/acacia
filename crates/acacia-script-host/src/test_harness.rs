@@ -30,8 +30,8 @@ use acacia_binary::Table;
 use acacia_binary::binary_value::encode_table;
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{
-    Children, Component, DEFAULT_FIXED_DELTA_SECS, Entity, ExecutionPlacement, Parent, Phase, PhaseExecutor, Resource,
-    World, WorldAccess,
+    Children, Component, DEFAULT_FIXED_DELTA_SECS, Entity, Event, ExecutionPlacement, Parent, Phase, PhaseExecutor,
+    Resource, World, WorldAccess,
 };
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_time::schedule_sets::{
@@ -39,7 +39,7 @@ use acacia_script_time::schedule_sets::{
 };
 use acacia_scripting_core::{ScriptTypeId, script_commands};
 
-use crate::access::{ResourceAccessRegistry, resolve_script_access_of};
+use crate::access::{EventAccessRegistry, ResourceAccessRegistry, resolve_script_access_of};
 use crate::application::run_native_application_signal;
 use crate::attach::attach_pending_native_scripts;
 use crate::ctx::ScriptCtx;
@@ -198,6 +198,24 @@ impl ScriptHarness {
         resources.register::<R>();
         registry.set_resource_access(resources);
         self.world.insert_resource(resource);
+    }
+
+    /// Give the world a queue for `E` and expose it to scripts under its
+    /// name, as the host's allowlist exposes an engine event.
+    pub(crate) fn expose_event<E: Event>(&mut self) {
+        let mut harness_scripts = self.world.resource_mut::<HarnessScripts>();
+        let registry =
+            Arc::get_mut(&mut harness_scripts.0).expect("no pass holds the script registry between harness calls");
+        let mut events = EventAccessRegistry::clone(registry.event_access());
+        events.register::<E>();
+        registry.set_event_access(events);
+        self.world.register_event::<E>();
+    }
+
+    /// Make the events sent since the last swap the batch scripts read, as
+    /// the engine does at the top of a frame.
+    pub(crate) fn swap_events(&mut self) {
+        self.world.swap_events();
     }
 
     /// Attach `script` to `node` the way an authored node attaches it: its

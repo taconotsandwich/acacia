@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::notices::{AudioEventStopped, AudioProgrammerRequest, PendingNotice};
+use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
@@ -121,7 +121,7 @@ fn nested_chain_resolves_in_one_update_and_reports_completion_together() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            PendingNotice::EventStopped(AudioEventStopped { event }) => Some(event),
+            PendingNotice::EventStopped(AudioEventStoppedNotice { event }) => Some(event),
             _ => None,
         })
         .collect();

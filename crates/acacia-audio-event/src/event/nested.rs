@@ -81,7 +81,7 @@ pub(super) struct NestedState {
 }
 
 pub(super) struct InheritedControls {
-    pub listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
+    pub listeners: Option<acacia_audio_spatial::spatial::listeners::AudioListenerSelection>,
     pub ducking: acacia_audio_mixer::event::ducking::DuckEnvelope,
     pub volume: f32,
     pub playback_rate: f32,

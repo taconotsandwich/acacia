@@ -5,8 +5,9 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet, spatial::listeners::ListenerZoneFilter,
+    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet,
+    spatial::listeners::ListenerZoneFilter,
 };
 
 use acacia_audio_clock::AudioScheduledTime;
@@ -68,9 +69,9 @@ fn raw_invalid_listener_commands_do_not_change_controller_or_renderer() {
 fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &AudioMixerSettings::default());
-    let selection = ListenerSelection {
+    let selection = AudioListenerSelection {
         mask: 0x80,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     };
     let voice = state
         .play(
@@ -83,7 +84,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
         )
         .unwrap();
     assert_eq!(state.voice_listeners(voice).unwrap(), selection);
-    let silent = ListenerSelection {
+    let silent = AudioListenerSelection {
         mask: 0,
         ..Default::default()
     };
@@ -173,7 +174,7 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
     state
         .set_voice_listeners(
             retained,
-            ListenerSelection {
+            AudioListenerSelection {
                 mask: 1,
                 ..Default::default()
             },
@@ -221,9 +222,9 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     options.placement = Some(AudioPlacement::At3D(glam::Vec3::X));
     assert!(state.play(&clip(), &options).is_err());
     for mask in [0x80, 1] {
-        let selection = ListenerSelection {
+        let selection = AudioListenerSelection {
             mask,
-            blend: ListenerBlend::Nearest,
+            blend: AudioListenerBlend::Nearest,
         };
         state
             .try_send(AudioCommand::UpdateVoice {

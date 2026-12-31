@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
@@ -54,7 +54,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(
         h.events.transition_status(id).unwrap().unwrap().phase,
-        TransitionPhase::Cancelled
+        AudioTransitionPhase::Cancelled
     );
     assert_eq!(h.audio.voice_state(incoming), AudioPlaybackState::Playing);
     assert_eq!(h.engine.active_voices.len(), 1);
@@ -128,7 +128,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
             h.tick();
             let start = if bridge { 146 } else { 50 };
             let status = h.events.transition_status(id).unwrap().unwrap();
-            assert_eq!(status.phase, TransitionPhase::Started);
+            assert_eq!(status.phase, AudioTransitionPhase::Started);
             assert_eq!(status.start_sample, Some(start));
             assert!(old.iter().all(|voice| voice.read().state == AudioRenderState::Stopped));
             let voices = &h.events.instance(id).unwrap().voices;
@@ -144,7 +144,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .events
                 .drain_notices()
                 .filter_map(|notice| match notice {
-                    PendingNotice::Marker(AudioMarker {
+                    PendingNotice::Marker(AudioMarkerNotice {
                         index: marker,
                         dsp_sample,
                         ..

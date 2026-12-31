@@ -30,7 +30,7 @@ pub enum StealingMode {
 pub struct AudioEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[doc(hidden)]
-    pub listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
+    pub listeners: Option<acacia_audio_spatial::spatial::listeners::AudioListenerSelection>,
     /// Initial independent tempo and transposition; nested quality is selected
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]

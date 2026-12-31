@@ -23,6 +23,10 @@ mod reference;
 mod residency;
 mod routing;
 pub mod runtime;
+#[cfg(feature = "native-scripts")]
+pub(crate) mod script_audio;
+#[cfg(feature = "native-scripts")]
+mod script_instance;
 mod snapshot_runtime;
 pub(crate) mod systems;
 mod tick;
@@ -38,6 +42,10 @@ mod voice_options;
 pub use instance::{EventInstance, EventState};
 
 pub use runtime::{AudioEventPlayOptions, AudioEvents};
+#[cfg(feature = "native-scripts")]
+pub use script_audio::{AudioEventScriptExt, AudioEventStopped, AudioMarker, AudioModulationScriptExt};
+#[cfg(feature = "native-scripts")]
+pub use script_instance::AudioEventInstance;
 
 pub use music::AudioMusicTriggerStatus;
 

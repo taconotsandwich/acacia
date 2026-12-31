@@ -1,9 +1,9 @@
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
 use super::layer_seek::{begin, level};
 use super::*;
@@ -34,7 +34,7 @@ fn replace(
             false,
             fade,
             acacia_audio_mixer::command::DuckingRamp::default(),
-            TransitionLatePolicy::default(),
+            AudioTransitionLatePolicy::default(),
             false,
             None,
         )
@@ -140,7 +140,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
         .apply_command(AudioCommand::SetVoiceTimeStretch {
             voice_id: next[0],
             options: AudioTimeStretchOptions {
-                quality: TimeStretchQuality::HighQuality,
+                quality: AudioTimeStretchQuality::HighQuality,
                 ..options
             },
             prepared: None,

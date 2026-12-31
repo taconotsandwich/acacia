@@ -16,7 +16,7 @@ use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::ListenerSelection};
+use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 
@@ -53,7 +53,7 @@ fn invalid_ambisonic_source_rotations_reject_the_entire_voice_update() {
             .try_send(AudioCommand::UpdateVoice {
                 source_rotation: Some(rotation),
                 voice_id: voice,
-                listeners: ListenerSelection {
+                listeners: AudioListenerSelection {
                     mask: 0,
                     ..Default::default()
                 },
@@ -70,7 +70,7 @@ fn invalid_ambisonic_source_rotations_reject_the_entire_voice_update() {
         .try_send(AudioCommand::UpdateVoice {
             source_rotation: Some(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * 2.0),
             voice_id: voice,
-            listeners: ListenerSelection::default(),
+            listeners: AudioListenerSelection::default(),
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
@@ -130,7 +130,7 @@ fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
     audio
         .set_voice_listeners(
             voice,
-            ListenerSelection {
+            AudioListenerSelection {
                 mask: 0,
                 ..Default::default()
             },

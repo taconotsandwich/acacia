@@ -6,7 +6,8 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, event::AudioTransitionLatePolicy,
+    state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::preset::AudioPreset};
@@ -273,7 +274,7 @@ fn transitions_keep_the_outgoing_audio_until_destination_presets_are_ready() {
                 shape: FadeShape::Linear,
             },
             Default::default(),
-            TransitionLatePolicy::WaitForReady,
+            AudioTransitionLatePolicy::WaitForReady,
             true,
             None,
         )

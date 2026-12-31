@@ -7,7 +7,7 @@ use glam::{Quat, Vec3};
 
 use super::{RoomGraph, RoomSpace};
 use crate::spatial::paths::{VoicePath, VoicePaths, VoiceTap};
-use crate::{AudioDiffractionSettings, ListenerSelection, ListenerSet, MultiPositionEmitter, MultiPositionMode};
+use crate::{AudioDiffractionSettings, AudioListenerSelection, ListenerSet, MultiPositionEmitter, MultiPositionMode};
 use acacia_audio_core::AudioError;
 
 const EMITTER_TAP: u32 = 1 << 16;
@@ -92,7 +92,7 @@ pub trait RoomGraphInternal: Sized {
         voice: Vec3,
         emitter: &VoiceEmitter,
         listeners: &ListenerSet,
-        selection: ListenerSelection,
+        selection: AudioListenerSelection,
         settings: &AudioDiffractionSettings,
     ) -> VoicePaths;
 
@@ -113,7 +113,7 @@ impl<S: RoomSpace> RoomGraphInternal for RoomGraph<S> {
         voice: Vec3,
         emitter: &VoiceEmitter,
         listeners: &ListenerSet,
-        selection: ListenerSelection,
+        selection: AudioListenerSelection,
         settings: &AudioDiffractionSettings,
     ) -> VoicePaths {
         let mut paths = VoicePaths::default();

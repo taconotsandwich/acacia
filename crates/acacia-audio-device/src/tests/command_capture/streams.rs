@@ -7,7 +7,7 @@ use acacia_audio_capture_api::RecordedStreamReadStatus;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
@@ -212,7 +212,7 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
             AudioTimeStretchOptions {
                 tempo: 0.8,
                 transpose_semitones: 2.0,
-                quality: TimeStretchQuality::LowLatency,
+                quality: AudioTimeStretchQuality::LowLatency,
             },
             1,
             48000,

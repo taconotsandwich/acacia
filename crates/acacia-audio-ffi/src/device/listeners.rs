@@ -9,7 +9,8 @@ use crate::value::invalid;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection,
 };
 
 const EMPTY: FfiAudioListener = FfiAudioListener {
@@ -30,12 +31,12 @@ const EMPTY: FfiAudioListener = FfiAudioListener {
     enabled: 0,
 };
 
-pub fn selection(mask: u8, blend: u8) -> Result<ListenerSelection, AudioError> {
-    Ok(ListenerSelection {
+pub fn selection(mask: u8, blend: u8) -> Result<AudioListenerSelection, AudioError> {
+    Ok(AudioListenerSelection {
         mask,
         blend: match blend {
-            0 => ListenerBlend::Nearest,
-            1 => ListenerBlend::Weighted,
+            0 => AudioListenerBlend::Nearest,
+            1 => AudioListenerBlend::Weighted,
             _ => {
                 return Err(AudioError::InvalidParameter {
                     name: "listener blend",

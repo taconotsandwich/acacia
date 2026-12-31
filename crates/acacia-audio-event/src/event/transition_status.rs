@@ -1,13 +1,13 @@
 use super::AudioEvents;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_mixer::event::transition_status::TransitionStatus;
+use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 
 impl AudioEvents {
     /// Latest accepted transition or live seek, retained until restart or a new
     /// request. Renderer progress may lead the audible output clock. Nested
     /// parents expose their child's status, including its final outcome.
-    pub fn transition_status(&self, id: AudioEventId) -> Result<Option<TransitionStatus>, AudioError> {
+    pub fn transition_status(&self, id: AudioEventId) -> Result<Option<AudioTransitionStatus>, AudioError> {
         let instance = self
             .instance(id)
             .filter(|instance| !instance.released)

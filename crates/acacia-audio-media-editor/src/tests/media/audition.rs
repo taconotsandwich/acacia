@@ -473,7 +473,7 @@ fn rate_updates_preview_settings_and_rejects_invalid_rate() {
 
 #[test]
 fn stretch_updates_preview_settings_and_rejects_invalid_input() {
-    use acacia_audio::{AudioTimeStretchOptions, TimeStretchQuality};
+    use acacia_audio::{AudioTimeStretchOptions, AudioTimeStretchQuality};
 
     let mut harness = AuditionHarness::new();
     harness.write_wav("tone.wav", 48_000 * 2, 0);
@@ -490,7 +490,7 @@ fn stretch_updates_preview_settings_and_rejects_invalid_input() {
     let expected = AudioTimeStretchOptions {
         tempo: 1.25,
         transpose_semitones: -3.0,
-        quality: TimeStretchQuality::HighQuality,
+        quality: AudioTimeStretchQuality::HighQuality,
     };
     harness.wait_status("stretch updated", |status| status.settings.stretch == expected);
     harness.update();
@@ -513,7 +513,7 @@ fn stretch_updates_preview_settings_and_rejects_invalid_input() {
     let next = AudioTimeStretchOptions {
         tempo: 0.75,
         transpose_semitones: 2.0,
-        quality: TimeStretchQuality::HighQuality,
+        quality: AudioTimeStretchQuality::HighQuality,
     };
     harness.wait_status("stretch updated after error", |status| status.settings.stretch == next);
     harness.update();

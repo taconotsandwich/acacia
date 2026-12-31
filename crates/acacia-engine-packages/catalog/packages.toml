@@ -48,7 +48,7 @@ crates = []
 runtime_features = ["scripting-rs"]
 server_runtime_features = ["scripting-rs"]
 editor_features = []
-runtime_feature_entries = ["dep:acacia-script-host", "acacia-script-host/plugin", "acacia-script-host/assets", "dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-manifest", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/assets", "acacia-node/scripting", "acacia-net?/native-script-replication"]
+runtime_feature_entries = ["dep:acacia-script-host", "acacia-script-host/plugin", "acacia-script-host/assets", "dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-manifest", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/assets", "acacia-node/scripting", "acacia-net?/native-script-replication", "acacia-audio?/native-scripts"]
 
 [[packages]]
 id = "acacia-editor"

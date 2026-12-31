@@ -10,7 +10,7 @@ use acacia_audio_spatial::reverb_snapshot::RecordedAudioSendPayload;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSoftSend3D};
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_spatial::spatial::listeners::{AudioListener, ListenerBlend, ListenerSelection};
+use acacia_audio_spatial::spatial::listeners::{AudioListener, AudioListenerBlend, AudioListenerSelection};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::{GeometryDimension, spatial::listeners::ListenerZoneFilter};
 use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
@@ -228,9 +228,9 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
     h.audio
         .set_voice_listeners(
             h.voice,
-            ListenerSelection {
+            AudioListenerSelection {
                 mask: 0x81,
-                blend: ListenerBlend::Weighted,
+                blend: AudioListenerBlend::Weighted,
             },
         )
         .unwrap();
@@ -249,9 +249,9 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
     h.audio
         .set_voice_listeners(
             h.voice,
-            ListenerSelection {
+            AudioListenerSelection {
                 mask: 1,
-                blend: ListenerBlend::Nearest,
+                blend: AudioListenerBlend::Nearest,
             },
         )
         .unwrap();
@@ -259,9 +259,9 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
     h.audio
         .set_voice_listeners(
             h.voice,
-            ListenerSelection {
+            AudioListenerSelection {
                 mask: 0x80,
-                blend: ListenerBlend::Nearest,
+                blend: AudioListenerBlend::Nearest,
             },
         )
         .unwrap();
