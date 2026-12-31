@@ -225,7 +225,9 @@ fn set_blend_shape_weight_on_world(
     if let Err(status) = require_known_blend_shape(world, entity, name) {
         return status;
     }
-    blend_shapes::write_scripted_weight(world, entity, name, weight);
+    if let Some(mut weights) = world.get_component_mut::<ScriptedMorphWeights>(entity) {
+        weights.set_weight(name, weight);
+    }
     StatusCode::Ok
 }
 

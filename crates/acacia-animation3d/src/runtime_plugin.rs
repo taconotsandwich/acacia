@@ -80,7 +80,12 @@ impl Plugin for AnimationRuntimePlugin {
         app.world.register_component::<MorphWeights>("MorphWeights");
         app.world
             .register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-        app.world.register_component::<MorphTargetRef>("MorphTargetRef");
+        let morph_target_type = app.world.register_component::<MorphTargetRef>("MorphTargetRef");
+        assert!(app.world.component_registry_mut().add_required::<ScriptedMorphWeights>(
+            morph_target_type,
+            "ScriptedMorphWeights",
+            RemovalPolicy::Prevent,
+        ));
         let ragdoll_type = app.world.register_component::<RagdollMapping3D>("RagdollMapping3D");
         app.world
             .register_component::<crate::ragdoll::RagdollControl>("RagdollControl");

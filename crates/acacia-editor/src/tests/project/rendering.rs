@@ -154,6 +154,10 @@ fn data_kind_label_collapses_self_typed_registry_kind() {
         data_kind_label("acacia.asset.data", Some("WeaponStatsData")),
         "WeaponStatsData (acacia.asset.data)"
     );
+    assert_eq!(
+        data_kind_label("acacia.render.rendertexture", Some("acacia.render.rendertexture")),
+        "Render Texture (Data)"
+    );
     assert_eq!(data_kind_label("acacia.image.texture", None), "acacia.image.texture");
 }
 

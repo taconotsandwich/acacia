@@ -176,7 +176,9 @@ impl Default for MorphWeights {
 /// Animation owns `MorphWeights` and rewrites it whole every frame, so a
 /// script that wrote there would be erased on the next evaluation. This
 /// component is the script's own storage: render sync reads both and lets the
-/// scripted value win per target name.
+/// scripted value win per target name. `AnimationRuntimePlugin` requires it
+/// beside every [`MorphTargetRef`], so a script writes its first weight in
+/// place and reads it back in the same callback.
 ///
 /// It is deliberately runtime-only -- neither serialized nor a node component.
 /// Besides being live state, it doubles as the set-before-load buffer, holding

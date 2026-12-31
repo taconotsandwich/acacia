@@ -8,6 +8,16 @@ use super::{DataFieldDescriptor, DataTypeSchema};
 /// its `.acaciadata` files.
 pub(crate) const RENDER_TEXTURE_TYPE_NAME: &str = "acacia.render.rendertexture";
 
+/// The name the editor shows for the data type `type_name` heads files with.
+/// A project type is written under the name it is shown by; an engine type
+/// written under a catalog key has a readable name here.
+pub fn data_type_label(type_name: &str) -> &str {
+    match type_name {
+        RENDER_TEXTURE_TYPE_NAME => "Render Texture",
+        _ => type_name,
+    }
+}
+
 /// Resolve an engine-owned data schema.
 ///
 /// Built-ins are intentionally not merged into

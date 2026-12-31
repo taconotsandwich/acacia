@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_api_desc::{FieldType, ReferenceContract, ReferenceImplementer};
 
-use crate::data_fields::{DataAssetManifest, DataTypeSchema, builtin_engine_data_schema};
+use crate::data_fields::{DataAssetManifest, DataTypeSchema, builtin_engine_data_schema, data_type_label};
 use crate::material_fields::is_material_type;
 use crate::state::{
     InspectorField, asset_type_for_field, editor_kind_for_field, field_label, format_component_value,
@@ -20,8 +20,8 @@ use super::{is_animation_clip_data_type, is_timeline_type};
 /// their bare kind.
 pub(super) fn data_kind_label(kind: &str, data_type_name: Option<&str>) -> String {
     match data_type_name {
-        Some(type_name) if type_name == kind => format!("{type_name} (Data)"),
-        Some(type_name) => format!("{type_name} ({kind})"),
+        Some(type_name) if type_name == kind => format!("{} (Data)", data_type_label(type_name)),
+        Some(type_name) => format!("{} ({kind})", data_type_label(type_name)),
         None => kind.to_string(),
     }
 }

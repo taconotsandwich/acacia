@@ -69,9 +69,8 @@ impl BlendShapes {
     /// animation plays on it.
     ///
     /// Before the morph target asset has loaded, every name is taken; once
-    /// it has, a name the mesh lacks is refused. The first weight set on a
-    /// node lands with the commands of the running callback, and reads as
-    /// set from then on.
+    /// it has, a name the mesh lacks is refused. [`Self::weight`] reads the
+    /// weight back at once.
     pub fn set_weight(ctx: &mut ScriptCtx<'_>, entity: Entity, name: &str, weight: f32) -> Result<(), BlendShapeError> {
         let targets = Targets::of(ctx, entity)?;
         let weight = blend_shapes::check_weight(weight)?;
@@ -181,18 +180,12 @@ fn shape_at(ctx: &ScriptCtx<'_>, entity: Entity, index: u32) -> Result<String, B
     Targets::of(ctx, entity)?.read(|targets| blend_shapes::check_shape_index(targets, index).map(str::to_owned))?
 }
 
-/// Write a checked weight to the scripted layer of `entity`: in place when
-/// the node has the layer, else by a world command that adds it.
+/// Write a checked weight to the scripted layer of `entity`, which the engine
+/// keeps beside every morph target reference.
 fn store_weight(ctx: &mut ScriptCtx<'_>, entity: Entity, name: &str, weight: f32) {
     if let Some(weights) = ctx.get_on_mut::<ScriptedMorphWeights>(entity) {
         weights.set_weight(name, weight);
-        return;
     }
-    let name = name.to_owned();
-    acacia_script_host::engine::push_world_command(
-        ctx,
-        Box::new(move |world| blend_shapes::write_scripted_weight(world, entity, &name, weight)),
-    );
 }
 
 #[cfg(test)]
