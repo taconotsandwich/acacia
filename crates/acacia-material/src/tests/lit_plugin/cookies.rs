@@ -262,8 +262,14 @@ fn atlas_repack_recopies_earlier_active_lights_in_the_same_frame() {
         stats.copy_count, 6,
         "repack must copy both the newcomer and the moved survivor in the same frame"
     );
-    assert_ne!(world.resource::<LightCookies3D>().cookie_slot(survivor), LIGHT_PARAM_NONE);
-    assert_ne!(world.resource::<LightCookies3D>().cookie_slot(newcomer), LIGHT_PARAM_NONE);
+    assert_ne!(
+        world.resource::<LightCookies3D>().cookie_slot(survivor),
+        LIGHT_PARAM_NONE
+    );
+    assert_ne!(
+        world.resource::<LightCookies3D>().cookie_slot(newcomer),
+        LIGHT_PARAM_NONE
+    );
 
     // Frame 3 (idle): neither light re-copies.
     prepare_light_cookies(&mut world);
