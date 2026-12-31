@@ -36,7 +36,7 @@ public sealed partial class Terrain3D : Component3D
     /// the Rust <c>acacia_terrain::MAX_LAYERS</c> constant — the
     /// backing store is 4 splatmap chunks x 4 RGBA channels, so a
     /// layer index of 16 or higher can never resolve to a real splat
-    /// channel. <c>TerrainEditor.Paint</c> rejects out-of-range
+    /// channel. <c>Terrain3DEditor.Paint</c> rejects out-of-range
     /// indices up front so a multi-layer paint loop cannot silently
     /// no-op against a non-existent layer.
     /// </summary>

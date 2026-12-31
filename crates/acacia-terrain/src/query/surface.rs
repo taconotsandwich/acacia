@@ -7,7 +7,7 @@ use glam::{UVec2, Vec2, Vec3};
 
 use super::{
     TerrainRaycastHit, TileSampleData, TileSplatSample, is_hole_at_world_xz, raycast_terrain,
-    try_sample_normal_world_xz, try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
+    try_sample_normal_world_xz_multitile, try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
 };
 use crate::{MAX_LAYERS, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
 
@@ -65,7 +65,7 @@ impl TerrainSurface {
     /// [`height`](Self::height) has none.
     pub fn normal(&self, position: Vec3) -> Option<Vec3> {
         self.height(position)?;
-        try_sample_normal_world_xz(
+        try_sample_normal_world_xz_multitile(
             self.grid_size,
             self.tile_world_size,
             self.data.height_range,

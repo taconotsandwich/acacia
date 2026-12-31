@@ -96,7 +96,10 @@ use acacia_api_manifest::NATIVE_BEHAVIOR_MANIFEST_FILE;
 use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
 #[cfg(test)]
 use acacia_scripting_build::msbuild_property_arg;
-pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
+pub use asset_bytes::{
+    RewriteProjectAssetFile, project_asset_source_revision, read_project_asset_bytes, rewrite_project_assets_journaled,
+    write_project_asset_bytes_journaled,
+};
 pub(crate) use asset_bytes::{resolve_tilemap_data_path, unique_project_asset_path};
 pub use asset_create::{
     NewProjectAssetFile, create_data_asset, create_material_asset, create_project_asset,

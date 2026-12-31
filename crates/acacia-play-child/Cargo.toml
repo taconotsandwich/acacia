@@ -192,7 +192,6 @@ editor-package-acacia-terrain3d = [
     "acacia-runtime?/acacia-terrain3d",
     "acacia-editor-manifest?/editor-package-acacia-terrain3d",
     "acacia-editor-shaders?/acacia-terrain3d",
-    "acacia-runtime?/internal-terrain-authoring",
 ]
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",

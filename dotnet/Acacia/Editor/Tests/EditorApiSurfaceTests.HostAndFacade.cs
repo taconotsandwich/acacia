@@ -871,9 +871,6 @@ public sealed partial class EditorApiSurfaceTests
             // These draw only inside a [DrawGizmo] method, without the bridge;
             // EditorGizmos_DrawOnlyInsideADrawer covers the call outside one.
             || method.DeclaringType == typeof(EditorGizmos)
-            // This calls the terrain FFI without the bridge; its argument and
-            // edit-mode guards are covered by TerrainEditorTests.
-            || method.DeclaringType?.Namespace == "Acacia.Editor.Terrain3D"
             || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }

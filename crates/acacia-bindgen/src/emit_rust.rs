@@ -137,9 +137,6 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     if is_transform_2d_export(&function.name) {
         return FfiRetentionFeatures::Feature("dimension-2d".to_string());
     }
-    if function.name.starts_with("acacia_terrain3d_editor_") {
-        return FfiRetentionFeatures::Feature("internal-terrain-authoring".to_string());
-    }
     // The script harness drives C# script tests; only a build for those tests
     // links it, so a player carries none of its exports. Adding a component is
     // authoring, which lives only in the editor, so that export also needs the

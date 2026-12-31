@@ -3985,18 +3985,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain2d_test_world_attach();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_create_tile();
-        #[cfg(feature = "internal-terrain-authoring")]
-        fn acacia_terrain3d_editor_add_height();
-        #[cfg(feature = "internal-terrain-authoring")]
-        fn acacia_terrain3d_editor_flatten();
-        #[cfg(feature = "internal-terrain-authoring")]
-        fn acacia_terrain3d_editor_paint();
-        #[cfg(feature = "internal-terrain-authoring")]
-        fn acacia_terrain3d_editor_set_height();
-        #[cfg(feature = "internal-terrain-authoring")]
-        fn acacia_terrain3d_editor_set_hole();
-        #[cfg(feature = "internal-terrain-authoring")]
-        fn acacia_terrain3d_editor_smooth();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_get_grid_size();
         #[cfg(feature = "acacia-terrain3d")]
@@ -8959,18 +8947,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain2d_test_world_attach as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_create_tile as *const () as usize);
-    #[cfg(feature = "internal-terrain-authoring")]
-    black_box(acacia_terrain3d_editor_add_height as *const () as usize);
-    #[cfg(feature = "internal-terrain-authoring")]
-    black_box(acacia_terrain3d_editor_flatten as *const () as usize);
-    #[cfg(feature = "internal-terrain-authoring")]
-    black_box(acacia_terrain3d_editor_paint as *const () as usize);
-    #[cfg(feature = "internal-terrain-authoring")]
-    black_box(acacia_terrain3d_editor_set_height as *const () as usize);
-    #[cfg(feature = "internal-terrain-authoring")]
-    black_box(acacia_terrain3d_editor_set_hole as *const () as usize);
-    #[cfg(feature = "internal-terrain-authoring")]
-    black_box(acacia_terrain3d_editor_smooth as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_get_grid_size as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]

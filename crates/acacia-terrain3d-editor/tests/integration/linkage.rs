@@ -1,8 +1,11 @@
 //! Package catalog ownership, host linkage, and provider registration checks.
 
+use acacia_editor::host::package_routes::PackageRouteHandler;
 use acacia_editor::package::{NewAssetProvider, NewAssetTemplateProvider};
 use acacia_editor::session::{EditorCommandStatus, EditorSession};
 use acacia_editor_protocol::EditorRegistry;
+use acacia_editor_protocol::routes::PackageRouteGroup;
+use acacia_editor_protocol::routes::undoable::UndoableRoutes;
 use acacia_engine_packages::editor_crate_links::editor_crate_links_source;
 use acacia_engine_packages::{CargoFeatureContext, package_spec};
 use acacia_terrain3d_editor::create::create_terrain3d_asset;
@@ -52,6 +55,24 @@ fn register_adds_terrain3d_new_asset_and_template_providers() {
             && provider.kind == "terrain3d"
             && provider.folder == "terrains")
     );
+
+    let route_groups = registry.entries::<PackageRouteGroup>();
+    assert!(route_groups.iter().any(|group| {
+        group
+            .routes
+            .iter()
+            .any(|spec| spec.api == acacia_terrain3d_editor::routes::api::EDITOR_SESSION_TERRAIN3D_APPLY_BRUSH)
+    }));
+
+    let undoable = registry.entries::<UndoableRoutes>();
+    assert!(undoable.iter().any(|group| {
+        group
+            .0
+            .contains(&acacia_terrain3d_editor::routes::api::EDITOR_SESSION_TERRAIN3D_APPLY_BRUSH)
+    }));
+
+    let handlers = registry.entries::<PackageRouteHandler>();
+    assert!(handlers.iter().any(|handler| handler.package == PACKAGE));
 }
 
 #[test]

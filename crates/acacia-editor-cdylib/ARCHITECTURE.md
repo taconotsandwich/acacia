@@ -40,18 +40,19 @@ Package: `acacia-editor`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-ffi`, `acacia-editor-protocol`, `acacia-ffi-abi`; optional
-  `acacia-terrain2d-editor`, `acacia-tilemap-editor`,
-  `acacia-tilemap2d-editor` and `acacia-tilemap3d-editor` (with `host`).
+  `acacia-terrain2d-editor`, `acacia-terrain3d-editor`,
+  `acacia-tilemap-editor`, `acacia-tilemap2d-editor` and
+  `acacia-tilemap3d-editor` (with `host`).
 - No Rust dependents; `.config/just/managed-editor-ffi` stages it into
   `target/acacia-dev/managed-editor-ffi` for
   `dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj`.
 
 ## Features
 
-- `editor-package-acacia-terrain2d`, `editor-package-acacia-tilemap`,
-  `editor-package-acacia-tilemap3d`: link the terrain and tilemap package
-  editors and register their routes. `.config/just/managed-editor-ffi`
-  turns all three on.
+- `editor-package-acacia-terrain2d`, `editor-package-acacia-terrain3d`,
+  `editor-package-acacia-tilemap`, `editor-package-acacia-tilemap3d`: link
+  the terrain and tilemap package editors and register their routes.
+  `.config/just/managed-editor-ffi` turns all four on.
 - `import-worker-fixtures`: forwards
   `acacia-editor-ffi/import-worker-fixtures` so the managed editor test
   project can run against the fixture import worker.

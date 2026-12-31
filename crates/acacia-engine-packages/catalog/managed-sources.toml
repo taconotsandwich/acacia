@@ -2955,7 +2955,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-terrain3d"]]
 files = [
-  "Terrain3D/TerrainEditor.cs",
+  "Terrain3D/Terrain3DEditor.cs",
 ]
 
 [[projects.groups]]
@@ -4227,7 +4227,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-terrain3d"]]
 files = [
-  "TerrainEditorTests.cs",
+  "Terrain3DEditorTests.cs",
 ]
 
 [[projects.groups]]

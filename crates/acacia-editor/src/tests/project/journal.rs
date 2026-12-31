@@ -385,3 +385,100 @@ fn pure_rewrite_coalescing_guards_barriers_mismatches_and_roundtrips() {
     assert!(first.rewrites.is_empty());
     assert!(!first.has_effect());
 }
+
+#[test]
+fn rewrite_project_assets_journaled_commits_and_replays_multi_file_batch_atomically() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("multi-rewrite");
+    let mut state = crate::state::EditorState::default();
+    let (_, service) = crate::project::create_project_into_state(&mut state, &project_dir, None).unwrap();
+
+    crate::project::write_project_asset_bytes_journaled(&service, &mut state, "assets/a.txt", b"a0", "Create a")
+        .unwrap();
+    crate::project::write_project_asset_bytes_journaled(&service, &mut state, "assets/b.txt", b"b0", "Create b")
+        .unwrap();
+
+    // Missing sibling in batch must fail before writing any file.
+    let missing_err = crate::project::rewrite_project_assets_journaled(
+        &service,
+        &mut state,
+        "Edit with missing",
+        vec![
+            crate::project::RewriteProjectAssetFile {
+                path: "assets/a.txt".into(),
+                bytes: b"a1".to_vec(),
+            },
+            crate::project::RewriteProjectAssetFile {
+                path: "assets/missing.txt".into(),
+                bytes: b"x".to_vec(),
+            },
+        ],
+    )
+    .expect_err("missing sibling must fail batch");
+    assert!(matches!(missing_err, EditorProjectError::AssetNotFound(_)));
+    assert_eq!(std::fs::read(project_dir.join("assets/a.txt")).unwrap(), b"a0");
+
+    // Duplicate path must fail before writing any file.
+    let dup_err = crate::project::rewrite_project_assets_journaled(
+        &service,
+        &mut state,
+        "Edit duplicate",
+        vec![
+            crate::project::RewriteProjectAssetFile {
+                path: "assets/a.txt".into(),
+                bytes: b"a1".to_vec(),
+            },
+            crate::project::RewriteProjectAssetFile {
+                path: "assets/a.txt".into(),
+                bytes: b"a2".to_vec(),
+            },
+        ],
+    )
+    .expect_err("duplicate path must fail batch");
+    assert!(matches!(dup_err, EditorProjectError::InvalidAssetPath(_)));
+    assert_eq!(std::fs::read(project_dir.join("assets/a.txt")).unwrap(), b"a0");
+
+    // Unchanged bytes produce a no-op operation.
+    let noop = crate::project::rewrite_project_assets_journaled(
+        &service,
+        &mut state,
+        "Unchanged batch",
+        vec![crate::project::RewriteProjectAssetFile {
+            path: "assets/a.txt".into(),
+            bytes: b"a0".to_vec(),
+        }],
+    )
+    .unwrap();
+    assert!(!noop.has_effect());
+
+    // Valid multi-file rewrite writes both in one operation, undo restores both, redo reapplies both.
+    let op = crate::project::rewrite_project_assets_journaled(
+        &service,
+        &mut state,
+        "Edit both",
+        vec![
+            crate::project::RewriteProjectAssetFile {
+                path: "assets/a.txt".into(),
+                bytes: b"a1".to_vec(),
+            },
+            crate::project::RewriteProjectAssetFile {
+                path: "assets/b.txt".into(),
+                bytes: b"b1".to_vec(),
+            },
+        ],
+    )
+    .unwrap();
+    assert!(op.has_effect());
+    assert!(op.is_pure_rewrite());
+    assert_eq!(op.rewrites.len(), 2);
+    assert_eq!(std::fs::read(project_dir.join("assets/a.txt")).unwrap(), b"a1");
+    assert_eq!(std::fs::read(project_dir.join("assets/b.txt")).unwrap(), b"b1");
+
+    op.undo(&service).unwrap();
+    assert_eq!(std::fs::read(project_dir.join("assets/a.txt")).unwrap(), b"a0");
+    assert_eq!(std::fs::read(project_dir.join("assets/b.txt")).unwrap(), b"b0");
+
+    op.redo(&service).unwrap();
+    assert_eq!(std::fs::read(project_dir.join("assets/a.txt")).unwrap(), b"a1");
+    assert_eq!(std::fs::read(project_dir.join("assets/b.txt")).unwrap(), b"b1");
+}

@@ -6,7 +6,10 @@ use crate::MAX_RESOLUTION;
 use crate::data::TerrainTileData;
 use crate::hole_mask::HoleMask;
 
-use super::derived::{bake_normal_map, build_heightmap_mips, rebuild_derived_tile_data, required_heightmap_mip_count};
+use super::derived::{
+    NeighborHeightmaps, bake_normal_map, bake_normal_map_with_neighbors, build_heightmap_mips,
+    rebuild_derived_tile_data, rebuild_derived_tile_data_with_neighbors, required_heightmap_mip_count,
+};
 use super::loader::TerrainTileDataLoader;
 use super::mips::{downsample_heightmap_mip, mip_resolution};
 use super::payload::{

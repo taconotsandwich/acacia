@@ -33,23 +33,23 @@ use acacia_terrain::{
 use acacia_terrain3d_editor::create::{build_flat_tile_bytes, exact_default_flat_height, exact_stored_height};
 use glam::{UVec2, Vec3};
 
-const FOUND: i32 = 1;
-const SAME_AS_OF: i32 = 2;
-const SAMPLED: i32 = 4;
-const READ_CONFIG: i32 = 8;
+pub(crate) const FOUND: i32 = 1;
+pub(crate) const SAME_AS_OF: i32 = 2;
+pub(crate) const SAMPLED: i32 = 4;
+pub(crate) const READ_CONFIG: i32 = 8;
 
 type CreateProbeFn = extern "C" fn() -> u64;
 type ProbeResultFn = unsafe extern "C" fn(*mut f32, i32) -> i32;
 type ProbeErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
 
-struct ProbeExports {
+pub(crate) struct ProbeExports {
     create: CreateProbeFn,
     result: ProbeResultFn,
     error: ProbeErrorFn,
 }
 
 impl ProbeExports {
-    fn resolve(runtime: &CoreClrRuntime, assembly_dll: &Path) -> Self {
+    pub(crate) fn resolve(runtime: &CoreClrRuntime, assembly_dll: &Path) -> Self {
         let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
         // SAFETY: each export matches the `UnmanagedCallersOnly` signature in
         // `ScriptTestAssembly.TestHelper`, and the shared runtime stays loaded.
@@ -68,7 +68,7 @@ impl ProbeExports {
         }
     }
 
-    fn run_on(&self, world: &mut World, node: Entity) -> (i32, [f32; 11], String) {
+    pub(crate) fn run_on(&self, world: &mut World, node: Entity) -> (i32, [f32; 11], String) {
         let probe_type = managed_script_type_id("ScriptTestAssembly.TerrainProbe");
         let mask = CallbackMask(CallbackMask::CB_START);
         register_script_type(world, probe_type, "TerrainProbe", mask);
@@ -103,13 +103,13 @@ fn staged() -> &'static ScriptTestAssemblyPaths {
     })
 }
 
-fn coreclr_host() -> (&'static CoreClrTestHost, PathBuf) {
+pub(crate) fn coreclr_host() -> (&'static CoreClrTestHost, PathBuf) {
     let paths = staged();
     let host = CoreClrTestHost::shared(&paths.runtime_config).expect("CoreCLR host init");
     (host, paths.assembly_dll.clone())
 }
 
-fn wait_loaded<T: Asset>(app: &App, handle: &Handle<T>, label: &str) {
+pub(crate) fn wait_loaded<T: Asset>(app: &App, handle: &Handle<T>, label: &str) {
     let server = app.world.resource::<AssetServer>();
     let deadline = Instant::now() + Duration::from_secs(5);
     while handle.state() == AssetState::Loading {
@@ -120,7 +120,7 @@ fn wait_loaded<T: Asset>(app: &App, handle: &Handle<T>, label: &str) {
     assert_eq!(handle.state(), AssetState::Loaded, "{label} failed to load");
 }
 
-fn wait_tile_active(app: &mut App, terrain: Entity, coord: UVec2) {
+pub(crate) fn wait_tile_active(app: &mut App, terrain: Entity, coord: UVec2) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         app.run_once();
@@ -141,7 +141,7 @@ fn wait_tile_active(app: &mut App, terrain: Entity, coord: UVec2) {
     panic!("tile {coord:?} did not become active in time");
 }
 
-fn spawn_terrain_with_source(app: &mut App, terrain_handle: Handle<TerrainData>) -> Entity {
+pub(crate) fn spawn_terrain_with_source(app: &mut App, terrain_handle: Handle<TerrainData>) -> Entity {
     let terrain = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.add_component(
         terrain,

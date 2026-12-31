@@ -1,6 +1,7 @@
 //! Host and end-to-end integration tests for `acacia-terrain3d-editor`.
 
 mod authoring;
+mod brush_editing;
 mod csharp_proofs;
 mod linkage;
 

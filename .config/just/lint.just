@@ -419,7 +419,6 @@ _lint-runtime *args:
         --features acacia-terrain2d/authoring \
         --features acacia-terrain2d/shader-authoring \
         --features acacia-terrain2d-shader-aot/acacia-lighting2d \
-        --features acacia-terrain3d-ffi/authoring \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap2d-shader-aot/acacia-tilemap3d \

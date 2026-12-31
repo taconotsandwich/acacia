@@ -540,7 +540,6 @@ editor-package-acacia-terrain3d = [
     "acacia-editor-manifest/editor-package-acacia-terrain3d",
     "acacia-import/acacia-terrain3d",
     "acacia-editor-shaders/acacia-terrain3d",
-    "acacia-runtime/internal-terrain-authoring",
     "acacia-terrain3d-editor/host",
     "acacia-terrain3d-editor/shell",
     "dep:acacia-terrain3d-editor",
