@@ -38,6 +38,18 @@ internal static partial class ScriptDispatchPacket
                 return null;
             case ScriptDispatchControlKind.PumpEvents:
                 return InvokeManagedEntry(nameof(ScriptBridge.InvokeSwapEvents), 0, SwapEventsCallback);
+            case ScriptDispatchControlKind.FixedUpdateWaits:
+                return InvokeWaits(
+                    Phase.FixedUpdate,
+                    nameof(ScriptBridge.InvokeFixedUpdateWaits),
+                    FixedUpdateWaitsCallback
+                );
+            case ScriptDispatchControlKind.EndOfFrameWaits:
+                return InvokeWaits(
+                    Phase.EndOfFrame,
+                    nameof(ScriptBridge.InvokeEndOfFrameWaits),
+                    EndOfFrameWaitsCallback
+                );
             case ScriptDispatchControlKind.InputProviders:
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
                 return InvokeManagedEntry(nameof(ScriptBridge.InvokeInputProviders), 0, InputProvidersCallback);
@@ -243,6 +255,13 @@ internal static partial class ScriptDispatchPacket
         BeginOverlayScope();
         return ScriptBridge.GuardForDispatchPacket(operation, gcHandle, state, callback);
     }
+
+    /// <summary>
+    /// Resumes the scripts that wait for <paramref name="phase"/>. With none there is no
+    /// callback, so the outside writes a callback's end takes in stay for the next script.
+    /// </summary>
+    private static Exception? InvokeWaits(Phase phase, string name, Action callback) =>
+        ContinuationScheduler.HasWaits(phase) ? InvokeManagedEntry(name, 0, callback) : null;
 
     private static void ReleaseGCHandles(ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
     {

@@ -348,6 +348,8 @@ fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usi
                     | ScriptDispatchControl::PumpEvents
                     | ScriptDispatchControl::InputFixedStep
                     | ScriptDispatchControl::InputProviders
+                    | ScriptDispatchControl::FixedUpdateWaits
+                    | ScriptDispatchControl::EndOfFrameWaits
             ));
             (*kind, 0, 0, 0, 0, 0)
         }

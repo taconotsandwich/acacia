@@ -17,11 +17,20 @@ internal sealed class PendingContinuation
     public CancellationToken CancellationToken { get; }
     internal CancellationToken ScopeCancellationToken { get; set; }
 
-    public PendingContinuation(Func<bool> predicate, ulong entityBits = 0, CancellationToken ct = default)
+    /// <summary>The phase whose tick evaluates the predicate.</summary>
+    internal Phase Phase { get; }
+
+    public PendingContinuation(
+        Func<bool> predicate,
+        ulong entityBits = 0,
+        CancellationToken ct = default,
+        Phase phase = Phase.EarlyUpdate
+    )
     {
         _predicate = predicate;
         EntityBits = entityBits;
         CancellationToken = ct;
+        Phase = phase;
     }
 
     public bool IsReady() => _predicate();

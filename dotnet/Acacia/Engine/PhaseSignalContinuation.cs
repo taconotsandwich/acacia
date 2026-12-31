@@ -1,36 +1,24 @@
 namespace Acacia.Engine;
 
+/// <summary>A wait that ends the next time the engine reaches a phase.</summary>
 internal sealed class PhaseSignalContinuation : IContinuation
 {
     private readonly Phase _targetPhase;
-    private bool _armed;
     private PendingContinuation? _pending;
 
     internal PhaseSignalContinuation(Phase targetPhase)
     {
         EnumGuards.ThrowIfUndefined(targetPhase, nameof(targetPhase));
         _targetPhase = targetPhase;
-        _armed = false;
     }
 
     internal PendingContinuation CreatePending(CancellationToken ct)
     {
-        _pending = new PendingContinuation(
-            () =>
-            {
-                if (!_armed)
-                {
-                    _armed = true;
-                    return false;
-                }
-                return Acacia.CurrentPhase == _targetPhase;
-            },
-            ct: ct
-        );
+        _pending = new PendingContinuation(() => IsCompleted = true, ct: ct, phase: _targetPhase);
         return _pending;
     }
 
-    public bool IsCompleted => _armed && Acacia.CurrentPhase == _targetPhase;
+    public bool IsCompleted { get; private set; }
 
     public void Register(Action continuation) => _pending?.Register(continuation);
 }

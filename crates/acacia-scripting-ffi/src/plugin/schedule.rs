@@ -1,11 +1,16 @@
 use acacia_app::app::App;
 use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{Phase, Resource, World};
+use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET;
 use acacia_script_time::time::install_script_time;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
+use crate::systems::sequential::script_end_of_frame_waits;
 use crate::systems::{script_active_transitions, script_application_signal, script_swap_events};
+
+const APPLICATION_SIGNALS: &str = "script_application_signals";
+const END_OF_FRAME_WAITS: &str = "script_end_of_frame_waits";
 
 #[derive(Default)]
 struct ManagedApplicationCursor(ApplicationSignalCursor);
@@ -38,6 +43,7 @@ pub(super) fn install_script_schedule(app: &mut App) {
     }
 
     install_application_signals(app);
+    install_end_of_frame_waits(app);
 
     for hook in crate::package_hooks::schedule_hooks() {
         if let Some(install) = hook.after_signals {
@@ -70,7 +76,23 @@ fn install_application_signals(app: &mut App) {
         app.world.insert_resource(ManagedApplicationCursor::default());
     }
     app.schedule
-        .add_frame_end_system_to_set("script_application_signals", dispatch_managed_application_signals);
+        .add_frame_end_system_to_set(APPLICATION_SIGNALS, dispatch_managed_application_signals);
+}
+
+/// Install the end of `await Acacia.EndOfFrame()` as a frame-end system, so it
+/// comes in a frame that is not drawn as well. It runs before the native
+/// scripts' frame-end sets, the `EndOfFrame` behaviors among them, as managed
+/// scripts do in every phase.
+fn install_end_of_frame_waits(app: &mut App) {
+    app.schedule
+        .add_frame_end_system_to_set(END_OF_FRAME_WAITS, script_end_of_frame_waits);
+    app.schedule
+        .configure_set_order(Phase::PostRender, APPLICATION_SIGNALS, END_OF_FRAME_WAITS);
+    app.schedule.configure_set_order(
+        Phase::PostRender,
+        END_OF_FRAME_WAITS,
+        NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET,
+    );
 }
 
 fn dispatch_managed_application_signals(world: &mut World) {

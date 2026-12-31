@@ -15,7 +15,6 @@ public class AsyncTests : IDisposable
     {
         ContinuationScheduler.Clear();
         Time.DeltaTime = 0.016f;
-        Acacia.CurrentPhase = Phase.Update;
     }
 
     [Fact]
@@ -138,53 +137,71 @@ public class AsyncTests : IDisposable
         Assert.Equal(2, step);
     }
 
-    [Fact]
-    public void NextFixedUpdate_Resumes_When_Phase_Is_FixedUpdate()
+    [Theory]
+    [InlineData((int)Phase.FixedUpdate)]
+    [InlineData((int)Phase.EndOfFrame)]
+    public void A_Phase_Wait_Resumes_Once_In_Each_Tick_Of_Its_Own_Phase(int value)
     {
-        bool resumed = false;
-        Acacia.CurrentPhase = Phase.Update;
-        var awaitable = global::Acacia.Engine.Acacia.NextFixedUpdate(TestContext.Current.CancellationToken);
-        var awaiter = awaitable.GetAwaiter();
-        awaiter.OnCompleted(() => resumed = true);
+        var phase = (Phase)value;
+        int resumed = 0;
+        RunAsync(async () =>
+        {
+            while (true)
+            {
+                await (
+                    phase == Phase.FixedUpdate
+                        ? global::Acacia.Engine.Acacia.NextFixedUpdate()
+                        : global::Acacia.Engine.Acacia.EndOfFrame()
+                );
+                resumed++;
+            }
+        });
 
-        // First tick: arms the continuation (should not fire)
-        Acacia.CurrentPhase = Phase.FixedUpdate;
-        ContinuationScheduler.Tick();
-        Assert.False(resumed);
-
-        // Second tick with wrong phase: should not fire
-        Acacia.CurrentPhase = Phase.Update;
-        ContinuationScheduler.Tick();
-        Assert.False(resumed);
-
-        // Third tick with correct phase: should fire
-        Acacia.CurrentPhase = Phase.FixedUpdate;
-        ContinuationScheduler.Tick();
-        Assert.True(resumed);
-
-        ContinuationScheduler.Clear();
+        for (int tick = 1; tick <= 2; tick++)
+        {
+            foreach (Phase other in Enum.GetValues<Phase>())
+            {
+                if (other != phase)
+                    ContinuationScheduler.Tick(other);
+            }
+            Assert.Equal(tick - 1, resumed);
+            ContinuationScheduler.Tick(phase);
+            Assert.Equal(tick, resumed);
+        }
     }
 
-    [Fact]
-    public void EndOfFrame_Resumes_When_Phase_Is_PostRender()
+    [Theory]
+    [InlineData((int)Phase.EarlyUpdate)]
+    [InlineData((int)Phase.FixedUpdate)]
+    [InlineData((int)Phase.EndOfFrame)]
+    public void Clear_And_PurgeEntity_Reach_The_Waits_Of_Every_Phase(int value)
     {
-        bool resumed = false;
-        Acacia.CurrentPhase = Phase.Update;
-        var awaitable = global::Acacia.Engine.Acacia.EndOfFrame(TestContext.Current.CancellationToken);
-        var awaiter = awaitable.GetAwaiter();
-        awaiter.OnCompleted(() => resumed = true);
+        var phase = (Phase)value;
+        const ulong entity = 0x4b01;
+        int invoked = 0;
+        PendingContinuation Wait(ulong entityBits)
+        {
+            var pending = new PendingContinuation(() => true, entityBits, phase: phase);
+            pending.Register(() => invoked++);
+            return pending;
+        }
 
-        // First tick: arms the continuation
-        Acacia.CurrentPhase = Phase.PostRender;
-        ContinuationScheduler.Tick();
-        Assert.False(resumed);
+        Assert.False(ContinuationScheduler.HasWaits(phase));
+        ContinuationScheduler.Add(Wait(entity));
+        Assert.True(ContinuationScheduler.HasWaits(phase));
+        ContinuationScheduler.PurgeEntity(entity);
+        ContinuationScheduler.Tick(phase);
+        Assert.Equal(0, invoked);
 
-        // Second tick with correct phase: should fire
-        Acacia.CurrentPhase = Phase.PostRender;
-        ContinuationScheduler.Tick();
-        Assert.True(resumed);
-
+        ContinuationScheduler.Add(Wait(0));
         ContinuationScheduler.Clear();
+        ContinuationScheduler.Tick(phase);
+        Assert.Equal(0, invoked);
+
+        ContinuationScheduler.Add(Wait(entity));
+        ContinuationScheduler.Tick(phase);
+        Assert.Equal(1, invoked);
+        Assert.False(ContinuationScheduler.HasWaits(phase));
     }
 
     [Fact]
@@ -286,7 +303,7 @@ public class AsyncTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => Time.DeltaTime = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => Time.DeltaTime = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => Time.FixedDeltaTime = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Acacia.CurrentPhase = (Phase)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PhaseSignalContinuation((Phase)255));
     }
 
     [Fact]

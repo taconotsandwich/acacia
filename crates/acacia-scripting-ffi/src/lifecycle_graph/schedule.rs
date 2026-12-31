@@ -26,6 +26,7 @@ const START_CHECKPOINT: &str = "acacia::managed::update::start-checkpoint";
 const FINISH_UPDATE: &str = "acacia::managed::update::finish";
 const PREPARE_FIXED: &str = "acacia::managed::fixed::prepare";
 const INPUT_FIXED: &str = "acacia::managed::fixed::input";
+const FIXED_WAITS: &str = "acacia::managed::fixed::waits";
 const FINISH_FIXED: &str = "acacia::managed::fixed::finish";
 const PREPARE_LATE: &str = "acacia::managed::late::prepare";
 const FINISH_LATE: &str = "acacia::managed::late::finish";
@@ -98,22 +99,17 @@ pub(crate) fn reconcile_lifecycle_graph(world: &mut World, target: &mut impl Lif
     install_base_nodes(target, &mut state);
     let groups = install_type_nodes(target, &mut state, desired);
     configure_update_order(target, &groups);
-    target.order(
-        Phase::FixedUpdate,
-        acacia_script_time::time::SCRIPT_FIXED_TIME_SET,
-        PREPARE_FIXED,
-    );
-    // The input step reads the fixed tick the script clock has just advanced,
-    // and runs before the frame's fixed updates are prepared, so a script its
-    // handlers destroy or disable is not dispatched on this step.
+    // The input step and the waits for the next fixed step read the fixed tick
+    // the script clock has just advanced, and run before the frame's fixed
+    // updates are prepared, so a script they destroy or disable is not
+    // dispatched on this step.
+    let mut before_fixed_waits = acacia_script_time::time::SCRIPT_FIXED_TIME_SET;
     if crate::systems::sequential::has_fixed_step_hooks() {
-        for (before, after) in [
-            (acacia_script_time::time::SCRIPT_FIXED_TIME_SET, INPUT_FIXED),
-            (INPUT_FIXED, PREPARE_FIXED),
-        ] {
-            target.order(Phase::FixedUpdate, before, after);
-        }
+        target.order(Phase::FixedUpdate, before_fixed_waits, INPUT_FIXED);
+        before_fixed_waits = INPUT_FIXED;
     }
+    target.order(Phase::FixedUpdate, before_fixed_waits, FIXED_WAITS);
+    target.order(Phase::FixedUpdate, FIXED_WAITS, PREPARE_FIXED);
     configure_tick_order(
         target,
         Phase::FixedUpdate,
@@ -219,6 +215,12 @@ fn install_base_nodes(target: &mut impl LifecycleGraphTarget, state: &mut Manage
         (Phase::FixedUpdate, 5, FINISH_FIXED, finish_lifecycle_phase),
         (Phase::LateUpdate, 6, PREPARE_LATE, prepare_late_update),
         (Phase::LateUpdate, 7, FINISH_LATE, finish_lifecycle_phase),
+        (
+            Phase::FixedUpdate,
+            9,
+            FIXED_WAITS,
+            crate::systems::sequential::script_fixed_update_waits,
+        ),
     ];
     for (phase, value, label, system) in base {
         let key = ScheduleNodeKey::new(BASE_NODE_NAMESPACE, value);
