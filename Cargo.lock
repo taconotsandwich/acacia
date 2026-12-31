@@ -5306,6 +5306,7 @@ dependencies = [
  "acacia-core",
  "acacia-image",
  "acacia-import-core",
+ "acacia-import-support",
  "acacia-import-test-support",
  "acacia-light3d",
  "acacia-loader",

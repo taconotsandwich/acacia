@@ -10,7 +10,7 @@ use tempfile::tempdir;
 
 use super::*;
 
-fn import_ies_source(contents: &str) -> Result<acacia_image::Texture, acacia_asset::AssetRegistryError> {
+fn import_ies_bytes(contents: &[u8]) -> Result<acacia_image::Texture, acacia_asset::AssetRegistryError> {
     let dir = tempdir().unwrap();
     let source_path = dir.path().join("fixture.ies");
     fs::write(&source_path, contents).unwrap();
@@ -30,6 +30,10 @@ fn import_ies_source(contents: &str) -> Result<acacia_image::Texture, acacia_ass
     let mut load_ctx = LoadContext::new(asset_id);
     let texture = ImageLoader.load(&bytes, &mut load_ctx).unwrap();
     Ok(texture)
+}
+
+fn import_ies_source(contents: &str) -> Result<acacia_image::Texture, acacia_asset::AssetRegistryError> {
+    import_ies_bytes(contents.as_bytes())
 }
 
 #[test]
@@ -142,4 +146,66 @@ TILT=NONE
 100 50
 ";
     assert!(import_ies_source(bad_angles).is_err());
+}
+
+#[test]
+fn crafted_huge_header_counts_are_rejected_without_huge_allocation() {
+    // Header claims 1,000,000 x 1,000,000 candela entries with no body tokens.
+    let huge_counts = "\
+IESNA:LM-63-2002
+TILT=NONE
+1 1000 1.0 1000000 1000000 1 2 0 0 0
+1.0 1.0 10.0
+";
+    assert!(import_ies_source(huge_counts).is_err());
+
+    // Header counts within angle cap (4000 x 4000 = 16,000,000) still exceed
+    // both the product cap and remaining token count.
+    let huge_product = "\
+IESNA:LM-63-2002
+TILT=NONE
+1 1000 1.0 4000 4000 1 2 0 0 0
+1.0 1.0 10.0
+";
+    assert!(import_ies_source(huge_product).is_err());
+
+    // Header claims 1000 x 1000 (within product cap) but file is truncated.
+    let truncated = "\
+IESNA:LM-63-2002
+TILT=NONE
+1 1000 1.0 1000 1000 1 2 0 0 0
+1.0 1.0 10.0
+0 90
+";
+    assert!(import_ies_source(truncated).is_err());
+}
+
+#[test]
+fn latin1_keyword_lines_import_while_non_ascii_numeric_data_is_rejected() {
+    let mut valid_latin1 = Vec::new();
+    valid_latin1.extend_from_slice(b"IESNA:LM-63-2002\r\n");
+    // Latin-1 bytes: 0xE1 ('á') and 0xB0 ('°') in luminaire keyword lines.
+    valid_latin1.extend_from_slice(b"[MANUFAC] Lumin\xe1ria 60\xb0\r\n");
+    valid_latin1.extend_from_slice(b"TILT=NONE\r\n");
+    valid_latin1.extend_from_slice(b"1 1000 1.0 3 1 1 2 0.2 0.2 0.1\r\n");
+    valid_latin1.extend_from_slice(b"1.0 1.0 10.0\r\n");
+    valid_latin1.extend_from_slice(b"0 45 90\r\n");
+    valid_latin1.extend_from_slice(b"0\r\n");
+    valid_latin1.extend_from_slice(b"200 100 0\r\n");
+
+    let texture = import_ies_bytes(&valid_latin1).unwrap();
+    let decoded = decode_ies_rgba8(
+        texture.width(),
+        texture.height(),
+        acacia_image::engine::texture_data(&texture),
+    )
+    .unwrap();
+    assert_eq!(decoded.symmetry, IesSymmetry::Axial);
+    assert!((decoded.values[0] - 1.0).abs() < 1e-4);
+
+    // Non-ASCII byte inside the numeric photometry section is rejected.
+    let mut bad_numeric = Vec::new();
+    bad_numeric.extend_from_slice(b"IESNA:LM-63-2002\nTILT=NONE\n");
+    bad_numeric.extend_from_slice(b"1 1000 1.0 2 1 1 2 0 0 0\n1.0 1.0 10.0\n0 90\n0\n100 \xb0\n");
+    assert!(import_ies_bytes(&bad_numeric).is_err());
 }

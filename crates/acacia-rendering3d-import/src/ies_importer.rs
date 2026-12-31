@@ -8,13 +8,19 @@ use std::fs;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
-    ImporterMetadata, ImporterSettingsSchema,
+    ImporterMetadata, ImporterSettingsSchema, TextureFormatOverride,
 };
-use acacia_core::Asset;
-use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, Texture};
+use acacia_core::{Asset, TextureColorSpace};
+use acacia_image::Texture;
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_light3d::engine::{IES_ASYMMETRIC_PHI_SAMPLES, IES_THETA_SAMPLES, IesSymmetry, IesTable, encode_ies_rgba8};
 
 const IES_IMPORTER_ALGORITHM: &str = "ies-lm63-type-c-atex-rgba8-linear";
+
+/// Maximum number of vertical or horizontal angles accepted in one LM-63 file.
+const MAX_IES_ANGLE_COUNT: usize = 4_096;
+/// Maximum total candela samples (`num_horizontal * num_vertical`) accepted.
+const MAX_IES_CANDELA_COUNT: usize = 1_048_576;
 
 /// Imports ANSI/IES LM-63 (`.ies`) photometric files as linear RGBA8
 /// `acacia.image.texture` ATEX payloads.
@@ -38,9 +44,9 @@ impl Importer for IesImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = fs::read_to_string(ctx.source_path())
+        let bytes = fs::read(ctx.source_path())
             .map_err(|error| AssetRegistryError::Import(format!("failed to read IES file: {error}")))?;
-        let table = parse_ies_lm63(&source)?;
+        let table = parse_ies_lm63(&bytes)?;
         let atex = encode_ies_atex(&table)?;
 
         let dependencies: Vec<acacia_core::AssetId> = ctx
@@ -61,36 +67,48 @@ impl Importer for IesImporter {
 }
 
 /// Encode `table` into a single-mip, uncompressed linear `ImageFormat::Rgba8`
-/// ATEX container so consumers read exact data bytes with no sRGB decode.
+/// ATEX container through [`bake_atex_texture`] so consumers read exact data
+/// bytes with no sRGB decode.
 pub(crate) fn encode_ies_atex(table: &IesTable) -> Result<Vec<u8>, AssetRegistryError> {
     let (width, height, rgba) =
         encode_ies_rgba8(table).map_err(|error| AssetRegistryError::Import(format!("IES encode failed: {error}")))?;
-
-    let mut atex = Vec::with_capacity(28 + rgba.len());
-    atex.extend_from_slice(ATEX_MAGIC);
-    atex.extend_from_slice(&ATEX_VERSION.to_le_bytes());
-    atex.extend_from_slice(&width.to_le_bytes());
-    atex.extend_from_slice(&height.to_le_bytes());
-    atex.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
-    atex.extend_from_slice(&1u32.to_le_bytes());
-    atex.extend_from_slice(&(rgba.len() as u32).to_le_bytes());
-    atex.extend_from_slice(&rgba);
-    Ok(atex)
+    let baked = bake_atex_texture(
+        rgba,
+        width,
+        height,
+        AtexBakeOptions {
+            max_size: width.max(height),
+            generate_mips: false,
+            format: TextureFormatOverride::Original,
+            premultiply: false,
+            input_space: TextureColorSpace::Linear,
+        },
+    )
+    .map_err(|error| AssetRegistryError::Import(format!("IES ATEX bake failed: {error}")))?;
+    Ok(baked.atex)
 }
 
 fn import_err(message: impl Into<String>) -> AssetRegistryError {
     AssetRegistryError::Import(message.into())
 }
 
-/// Parse an ANSI/IES LM-63 ASCII photometric file into a resampled, normalized
+/// Parse an ANSI/IES LM-63 photometric file into a resampled, normalized
 /// [`IesTable`].
-pub(crate) fn parse_ies_lm63(text: &str) -> Result<IesTable, AssetRegistryError> {
-    let mut lines = text.lines().peekable();
+///
+/// Keyword header lines preceding `TILT=` are decoded lossily so Latin-1
+/// luminaire metadata is accepted; numeric photometry data after `TILT=` is
+/// parsed strictly from ASCII.
+pub(crate) fn parse_ies_lm63(bytes: &[u8]) -> Result<IesTable, AssetRegistryError> {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let mut lines = bytes
+        .split(|&b| b == b'\n')
+        .map(|line| line.strip_suffix(b"\r").unwrap_or(line));
     let mut found_tilt = false;
     let mut tilt_include = false;
 
-    for line in lines.by_ref() {
-        let trimmed = line.trim();
+    for raw_line in lines.by_ref() {
+        let decoded = String::from_utf8_lossy(raw_line);
+        let trimmed = decoded.trim();
         if let Some(rest) = trimmed.strip_prefix("TILT=") {
             found_tilt = true;
             let value = rest.trim();
@@ -107,9 +125,15 @@ pub(crate) fn parse_ies_lm63(text: &str) -> Result<IesTable, AssetRegistryError>
         return Err(import_err("IES file is missing a TILT= header line"));
     }
 
-    // Collect remaining numeric tokens (comma or whitespace separated per LM-63).
+    // Collect remaining numeric tokens strictly from ASCII (comma or whitespace
+    // separated per LM-63).
     let mut tokens: Vec<f64> = Vec::new();
-    for line in lines {
+    for raw_line in lines {
+        if !raw_line.is_ascii() {
+            return Err(import_err("IES numeric data contains non-ASCII bytes"));
+        }
+        let line =
+            std::str::from_utf8(raw_line).map_err(|_| import_err("IES numeric data contains non-ASCII bytes"))?;
         for raw in line.split(|c: char| c.is_ascii_whitespace() || c == ',') {
             if raw.is_empty() {
                 continue;
@@ -134,7 +158,7 @@ pub(crate) fn parse_ies_lm63(text: &str) -> Result<IesTable, AssetRegistryError>
     };
     let next_usize = |cursor: &mut usize, label: &str| -> Result<usize, AssetRegistryError> {
         let raw = next_f64(cursor, label)?;
-        if raw < 0.0 || raw.fract() != 0.0 || raw > 1_000_000.0 {
+        if raw < 0.0 || raw.fract() != 0.0 || raw > MAX_IES_CANDELA_COUNT as f64 {
             return Err(import_err(format!("invalid integer {label} value {raw}")));
         }
         Ok(raw as usize)
@@ -143,12 +167,20 @@ pub(crate) fn parse_ies_lm63(text: &str) -> Result<IesTable, AssetRegistryError>
     if tilt_include {
         let _lamp_geom = next_f64(&mut cursor, "tilt lamp-to-luminaire geometry")?;
         let tilt_pairs = next_usize(&mut cursor, "tilt angle-multiplier pair count")?;
-        for _ in 0..tilt_pairs {
-            let _ = next_f64(&mut cursor, "tilt angle")?;
+        if tilt_pairs > MAX_IES_ANGLE_COUNT {
+            return Err(import_err(format!(
+                "IES tilt pair count {tilt_pairs} exceeds limit {MAX_IES_ANGLE_COUNT}"
+            )));
         }
-        for _ in 0..tilt_pairs {
-            let _ = next_f64(&mut cursor, "tilt multiplier")?;
+        let tilt_tokens = tilt_pairs
+            .checked_mul(2)
+            .ok_or_else(|| import_err("IES tilt table size overflows"))?;
+        if tokens.len().saturating_sub(cursor) < tilt_tokens {
+            return Err(import_err(
+                "IES file truncated while reading tilt angle-multiplier table",
+            ));
         }
+        cursor += tilt_tokens;
     }
 
     // Standard LM-63 header line 1 (10 fields):
@@ -180,8 +212,32 @@ pub(crate) fn parse_ies_lm63(text: &str) -> Result<IesTable, AssetRegistryError>
             "IES profile requires at least 2 vertical angles and 1 horizontal angle",
         ));
     }
+    if num_vertical > MAX_IES_ANGLE_COUNT || num_horizontal > MAX_IES_ANGLE_COUNT {
+        return Err(import_err(format!(
+            "IES angle counts ({num_vertical} vertical, {num_horizontal} horizontal) exceed limit {MAX_IES_ANGLE_COUNT}"
+        )));
+    }
     if candela_multiplier < 0.0 || ballast_factor < 0.0 || future_factor < 0.0 {
         return Err(import_err("IES photometric multipliers must be non-negative"));
+    }
+
+    let total_candela = num_horizontal
+        .checked_mul(num_vertical)
+        .ok_or_else(|| import_err("IES candela table size overflows"))?;
+    if total_candela > MAX_IES_CANDELA_COUNT {
+        return Err(import_err(format!(
+            "IES candela count {total_candela} exceeds limit {MAX_IES_CANDELA_COUNT}"
+        )));
+    }
+    let required_tokens = num_vertical
+        .checked_add(num_horizontal)
+        .and_then(|sum| sum.checked_add(total_candela))
+        .ok_or_else(|| import_err("IES table token count overflows"))?;
+    let remaining_tokens = tokens.len().saturating_sub(cursor);
+    if remaining_tokens < required_tokens {
+        return Err(import_err(format!(
+            "IES file truncated: header requires {required_tokens} values, only {remaining_tokens} remain"
+        )));
     }
 
     let mut vertical_angles = Vec::with_capacity(num_vertical);
@@ -197,9 +253,6 @@ pub(crate) fn parse_ies_lm63(text: &str) -> Result<IesTable, AssetRegistryError>
     validate_angles(&horizontal_angles, 0.0, 360.0, "horizontal")?;
 
     let scale = candela_multiplier * ballast_factor * future_factor;
-    let total_candela = num_horizontal
-        .checked_mul(num_vertical)
-        .ok_or_else(|| import_err("IES candela table size overflows"))?;
     let mut candela = Vec::with_capacity(total_candela);
     let mut peak = 0.0_f64;
     for _ in 0..total_candela {

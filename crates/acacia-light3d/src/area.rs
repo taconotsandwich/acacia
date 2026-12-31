@@ -38,6 +38,10 @@ pub struct RectLight {
     /// How this light participates in lighting bakes and runtime shading.
     pub(crate) bake_mode: LightBakeMode,
     /// Optional 2D cookie masking the emitting face.
+    ///
+    /// Reads unmirrored as seen from the light looking along its emitting
+    /// forward axis (local `+Z`) with local `+Y` up (texture top at `+Y`,
+    /// texture right at `-X`).
     #[serde(
         default,
         with = "serde_texture_ref",
@@ -236,14 +240,19 @@ impl RectLight {
         self
     }
 
+    /// Cookie masking the emitting face, reading unmirrored as seen from the
+    /// light looking along local `+Z` with local `+Y` up (texture top at `+Y`,
+    /// texture right at `-X`).
     pub fn cookie(&self) -> TextureRef {
         self.cookie
     }
 
+    /// Set the emitter-face cookie texture (`TextureRef::nil()` clears it).
     pub fn set_cookie(&mut self, cookie: TextureRef) {
         engine::apply_set_rect_light_cookie(self, cookie);
     }
 
+    /// This rect light with the given emitter-face cookie texture.
     #[must_use]
     pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
         self.set_cookie(cookie);

@@ -24,7 +24,7 @@
 
 /// Four-byte magic stored in header pixel `(0, 0)`.
 pub const IES_TEXTURE_MAGIC: [u8; 4] = *b"AIES";
-/// Encoded IES texture layout version (kept at 0).
+/// Encoded IES texture layout version.
 pub const IES_TEXTURE_VERSION: u8 = 0;
 /// Minimum texture width needed to hold the 6 fixed header pixels.
 pub const IES_MIN_HEADER_WIDTH: u32 = 6;

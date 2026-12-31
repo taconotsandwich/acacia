@@ -297,7 +297,11 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
-    /// <summary>Projected cone cookie texture; <see cref="TextureRef.Empty"/> means no cookie.</summary>
+    /// <summary>
+    /// Projected cone cookie texture; <see cref="TextureRef.Empty"/> means no cookie.
+    /// Reads unmirrored as seen from the light looking along local +Z with local +Y up
+    /// (texture top at +Y, right at -X).
+    /// </summary>
     public TextureRef Cookie
     {
         get => TextureRef.FromFfi(ReadData().Cookie);

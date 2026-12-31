@@ -256,7 +256,11 @@ public sealed partial class PointLight3D : Component3D
         }
     }
 
-    /// <summary>Projected equirectangular cookie texture; <see cref="TextureRef.Empty"/> means no cookie.</summary>
+    /// <summary>
+    /// Projected equirectangular cookie texture; <see cref="TextureRef.Empty"/> means no cookie.
+    /// Mapped in light-local space with <c>u = fract(atan2(z, x) / (2 * pi))</c> and <c>v = acos(y) / pi</c>
+    /// (+Y at top, -Y at bottom, unmirrored as seen from inside the light looking outward).
+    /// </summary>
     public TextureRef Cookie
     {
         get => TextureRef.FromFfi(ReadData().Cookie);

@@ -168,42 +168,75 @@ fn cookie_and_ies_profile_round_trip_in_components_and_serde() {
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 
     let cookie_id = AssetId::from_uuid(uuid::Uuid::from_u128(0x1111_2222_3333_4444_5555_6666_7777_8888));
+    let render_asset_id = AssetId::from_uuid(uuid::Uuid::from_u128(0x2222_3333_4444_5555_6666_7777_8888_9999));
     let ies_id = AssetId::from_uuid(uuid::Uuid::from_u128(0xAAAA_BBBB_CCCC_DDDD_EEEE_FFFF_0000_1111));
-    let cookie = texture_ref_from_parts(TextureRefParts::Asset(cookie_id));
+    let asset_cookie = texture_ref_from_parts(TextureRefParts::Asset(cookie_id));
+    let render_asset_cookie = texture_ref_from_parts(TextureRefParts::RenderAsset(render_asset_id));
     let ies = texture_ref_from_parts(TextureRefParts::Asset(ies_id));
     let runtime = texture_ref_from_parts(TextureRefParts::Runtime(42));
+    let render_tex = texture_ref_from_parts(TextureRefParts::Render(99));
 
-    let dir = DirectionalLight3D::default()
-        .with_cookie(cookie)
-        .with_cookie_size(Vec2::new(2.0, 3.0))
-        .unwrap();
-    assert_eq!(dir.cookie(), cookie);
-    let encoded = acacia_binary::to_value(&dir).unwrap();
-    let decoded: DirectionalLight3D = acacia_binary::from_value(encoded).unwrap();
-    assert_eq!(decoded.cookie(), cookie);
-    assert_eq!(decoded.cookie_size(), Vec2::new(2.0, 3.0));
+    // All 5 TextureRefParts kinds round-trip or omit cleanly on cookie fields.
+    for (input, expected, expected_present) in [
+        (TextureRef::nil(), TextureRef::nil(), false),
+        (asset_cookie, asset_cookie, true),
+        (render_asset_cookie, render_asset_cookie, true),
+        (runtime, TextureRef::nil(), false),
+        (render_tex, TextureRef::nil(), false),
+    ] {
+        let dir = DirectionalLight3D::default()
+            .with_cookie(input)
+            .with_cookie_size(Vec2::new(2.0, 3.0))
+            .unwrap();
+        assert_eq!(dir.cookie(), input);
+        let encoded = acacia_binary::to_value(&dir).unwrap();
+        assert_eq!(
+            encoded.as_table().unwrap().get("cookie").is_some(),
+            expected_present,
+            "cookie presence for {input:?}"
+        );
+        let decoded: DirectionalLight3D = acacia_binary::from_value(encoded).unwrap();
+        assert_eq!(decoded.cookie(), expected, "cookie round-trip for {input:?}");
+        assert_eq!(decoded.cookie_size(), Vec2::new(2.0, 3.0));
+    }
 
-    // Ephemeral runtime handles omit when serialized and decode back to nil.
-    let dir_runtime = DirectionalLight3D::default().with_cookie(runtime);
-    assert_eq!(dir_runtime.cookie(), runtime);
-    let encoded_runtime = acacia_binary::to_value(&dir_runtime).unwrap();
-    assert!(encoded_runtime.as_table().unwrap().get("cookie").is_none());
-    let decoded_runtime: DirectionalLight3D = acacia_binary::from_value(encoded_runtime).unwrap();
-    assert!(decoded_runtime.cookie().is_nil());
+    // All 5 TextureRefParts kinds on ies_profile (only Asset persists; others omit).
+    for (input, expected, expected_present) in [
+        (TextureRef::nil(), TextureRef::nil(), false),
+        (ies, ies, true),
+        (render_asset_cookie, TextureRef::nil(), false),
+        (runtime, TextureRef::nil(), false),
+        (render_tex, TextureRef::nil(), false),
+    ] {
+        let point = PointLight3D::default().with_ies_profile(input);
+        let encoded = acacia_binary::to_value(&point).unwrap();
+        assert_eq!(
+            encoded.as_table().unwrap().get("ies_profile").is_some(),
+            expected_present,
+            "ies_profile presence for {input:?}"
+        );
+        let decoded: PointLight3D = acacia_binary::from_value(encoded).unwrap();
+        assert_eq!(decoded.ies_profile(), expected, "ies_profile round-trip for {input:?}");
+    }
 
-    let point = PointLight3D::default().with_cookie(cookie).with_ies_profile(ies);
+    // RenderAsset cookies survive save/load on PointLight3D, SpotLight3D, and RectLight.
+    let point = PointLight3D::default()
+        .with_cookie(render_asset_cookie)
+        .with_ies_profile(ies);
     let point_rt: PointLight3D = acacia_binary::from_value(acacia_binary::to_value(&point).unwrap()).unwrap();
-    assert_eq!(point_rt.cookie(), cookie);
+    assert_eq!(point_rt.cookie(), render_asset_cookie);
     assert_eq!(point_rt.ies_profile(), ies);
 
-    let spot = SpotLight3D::default().with_cookie(cookie).with_ies_profile(ies);
+    let spot = SpotLight3D::default()
+        .with_cookie(render_asset_cookie)
+        .with_ies_profile(ies);
     let spot_rt: SpotLight3D = acacia_binary::from_value(acacia_binary::to_value(&spot).unwrap()).unwrap();
-    assert_eq!(spot_rt.cookie(), cookie);
+    assert_eq!(spot_rt.cookie(), render_asset_cookie);
     assert_eq!(spot_rt.ies_profile(), ies);
 
-    let rect = RectLight::default().with_cookie(cookie);
+    let rect = RectLight::default().with_cookie(render_asset_cookie);
     let rect_rt: RectLight = acacia_binary::from_value(acacia_binary::to_value(&rect).unwrap()).unwrap();
-    assert_eq!(rect_rt.cookie(), cookie);
+    assert_eq!(rect_rt.cookie(), render_asset_cookie);
 }
 
 #[test]

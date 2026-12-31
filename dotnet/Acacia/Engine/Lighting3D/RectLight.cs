@@ -252,7 +252,11 @@ public sealed partial class RectLight : Component3D
         }
     }
 
-    /// <summary>Emitter-face cookie texture; <see cref="TextureRef.Empty"/> means no cookie.</summary>
+    /// <summary>
+    /// Emitter-face cookie texture; <see cref="TextureRef.Empty"/> means no cookie.
+    /// Reads unmirrored as seen from the light looking along local +Z with local +Y up
+    /// (texture top at +Y, right at -X).
+    /// </summary>
     public TextureRef Cookie
     {
         get => TextureRef.FromFfi(ReadData().Cookie);

@@ -20,7 +20,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `ies_importer` | `IesImporter`, parses LM-63 Type C `.ies` files and writes linear RGBA8 ATEX textures via `acacia_light3d::engine::encode_ies_rgba8` |
+| `ies_importer` | `IesImporter`, parses LM-63 Type C `.ies` files (lossy Latin-1 headers, strict ASCII numeric data, bounded counts) and bakes linear RGBA8 ATEX textures via `acacia_light3d::engine::encode_ies_rgba8` and `acacia_import_support::compression::bake_atex_texture` |
 | `lighting` | `LightingDataImporter`, one `TypedDataImporter` per name in `LIGHTING_DATA_TYPE_NAMES` (`acacia.light3d.reflectionprobedata`, `acacia.light3d.probevolumedata`, `acacia.light3d.lightmapdata`) |
 | `mesh_importer` | `MeshImporter`, the `mesh` source importer |
 
@@ -48,7 +48,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Dependencies
 
 - `acacia-light3d` (`authoring`) for the lighting types and IES layout,
-  `acacia-image` for ATEX constants and format ids,
+  `acacia-import-support` (`texture`) for `bake_atex_texture`,
+  `acacia-image` for `Texture::TYPE_NAME`,
   `acacia-import-core` for the registry and typed-data seam,
   `acacia-asset` (`authoring`), `acacia-core`.
 - Dependent: `acacia-import`, behind its `acacia-rendering3d` feature.
