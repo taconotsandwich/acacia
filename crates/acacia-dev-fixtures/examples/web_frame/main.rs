@@ -109,14 +109,15 @@ fn run(destination: &Path) -> Result<(), String> {
     for case in &CASES {
         let evidence = evidence.join(case.id);
         fs::create_dir_all(&evidence).map_err(|error| format!("create {}: {error}", evidence.display()))?;
-        let frames = play(&chrome, &site(destination, case), &evidence);
-        report(case, &frames);
+        play(&chrome, case, &site(destination, case), &evidence);
     }
     Ok(())
 }
 
-/// Plays the game at `site` until its page has timed every frame.
-fn play(chrome: &Path, site: &Path, evidence: &Path) -> Frames {
+/// Plays `case`'s game at `site` until its page has timed every frame, and
+/// reports them. The browser is open until the frames are judged, so a failure
+/// leaves what the page wrote to its console in `evidence`.
+fn play(chrome: &Path, case: &Case, site: &Path, evidence: &Path) {
     let server = WebBundleServer::start(site, WebBundleServerOptions::default())
         .unwrap_or_else(|error| panic!("serve {}: {error}", site.display()));
     let mut browser = Browser::launch(
@@ -138,7 +139,9 @@ fn play(chrome: &Path, site: &Path, evidence: &Path) -> Frames {
     assert!(error.is_null(), "the game failed: {error}");
     assert_eq!(browser.errors(), Vec::<String>::new(), "the page reported errors");
     let frames = browser.evaluate("globalThis.webFrame");
-    serde_json::from_value(frames.clone()).unwrap_or_else(|error| panic!("read the frames {frames}: {error}"))
+    let frames =
+        serde_json::from_value(frames.clone()).unwrap_or_else(|error| panic!("read the frames {frames}: {error}"));
+    report(case, &frames);
 }
 
 fn report(case: &Case, frames: &Frames) {
