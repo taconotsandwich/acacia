@@ -49,7 +49,11 @@ impl Prepared {
         let (writer, order) = match created {
             Ok(value) => value,
             Err(error) => {
-                drop(journal);
+                // Windows removes a file only once it is closed. A scope
+                // closes it on every target; on wasm32 a file has no `Drop`.
+                {
+                    let _closed = journal;
+                }
                 let _ = std::fs::remove_file(timing_path);
                 return Err(error);
             }
