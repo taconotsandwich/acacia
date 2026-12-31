@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(
         {
             let _ = (handle, tile_dir, name_pattern);
             set_last_error("filesystem tile sources are not available on web");
-            return false;
+            false
         }
 
         #[cfg(not(target_arch = "wasm32"))]

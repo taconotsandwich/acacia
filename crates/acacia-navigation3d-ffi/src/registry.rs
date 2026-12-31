@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_ffi_abi::SyncHandleTable;
 use acacia_navigation3d::tiled::format::NavMeshTile;
 use acacia_navigation3d::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
-use acacia_navigation3d::{TileCoord, TileSource, TileStreamingPolicy};
+use acacia_navigation3d::{TileCoord, TileStreamingPolicy};
 
 static TILED_REGISTRY: SyncHandleTable<Arc<TiledNavMesh>> = SyncHandleTable::new();
 static TILED_QUERY_REGISTRY: SyncHandleTable<TiledNavMeshQuery> = SyncHandleTable::new();
@@ -71,7 +71,8 @@ pub(super) fn set_streaming_policy(handle: u64, policy: TileStreamingPolicy) -> 
     true
 }
 
-pub(super) fn set_streaming_source(handle: u64, source: Arc<dyn TileSource>) -> bool {
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn set_streaming_source(handle: u64, source: Arc<dyn acacia_navigation3d::TileSource>) -> bool {
     let Some(tiled) = tiled(handle) else {
         return false;
     };
