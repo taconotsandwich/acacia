@@ -45,19 +45,12 @@ pub fn remove(world: &mut World, entity: Entity, script_type: ScriptTypeId) {
     }
 }
 
-pub fn is_enabled(world: &World, entity: Entity, script_type: ScriptTypeId) -> bool {
-    component_id(world, script_type).is_some_and(|component| is_component_enabled(world, entity, component))
-}
-
-/// Whether `entity` carries the script attachment `component` and it is
-/// enabled. `component` is what [`component_id`] gave for the script type; a
-/// caller that asks for many scripts of one type resolves it once.
 #[expect(
     clippy::disallowed_methods,
     reason = "managed scripts keep their enable state in this component"
 )]
-pub fn is_component_enabled(world: &World, entity: Entity, component: ComponentTypeId) -> bool {
-    world.is_instance_enabled_by_id(entity, component, 0)
+pub fn is_enabled(world: &World, entity: Entity, script_type: ScriptTypeId) -> bool {
+    component_id(world, script_type).is_some_and(|component| world.is_instance_enabled_by_id(entity, component, 0))
 }
 
 #[expect(
