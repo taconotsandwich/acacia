@@ -86,6 +86,47 @@ public sealed class Light3DExceptionTests
     }
 
     [Fact]
+    public void ARefusedValueSaysItsRuleInTheMessage()
+    {
+        WithComponent<DirectionalLight3D>(light =>
+        {
+            SaysRule("light intensity must be finite and non-negative", () => light.Intensity = float.NaN);
+            SaysRule("light angular diameter must be finite and in 0..=PI radians", () =>
+                light.AngularDiameter = MathF.PI + 0.1f
+            );
+            SaysRule("light shadow resolution must be greater than zero", () => light.ShadowResolution = 0);
+            SaysRule("light color temperature must be finite and in 1000..=20000 K", () =>
+                light.ColorTemperature = 999f
+            );
+        });
+        WithComponent<PointLight3D>(light =>
+        {
+            SaysRule("light range must be finite and positive", () => light.Range = 0f);
+            SaysRule("light source radius must be finite and non-negative", () => light.SourceRadius = -1f);
+        });
+        WithComponent<SpotLight3D>(light =>
+        {
+            light.InnerAngle = 0.25f;
+            light.OuterAngle = 0.5f;
+            SaysRule("spot light angles must be finite and in 0..=PI radians", () => light.OuterAngle = -0.01f);
+            SaysRule("spot light inner angle must not exceed its outer angle", () => light.InnerAngle = 0.6f);
+        });
+        WithComponent<RectLight>(light =>
+            SaysRule("every side of a light's or probe's size must be finite and positive", () =>
+                light.Size = Vector2.Zero
+            )
+        );
+        WithComponent<ReflectionProbe>(probe =>
+        {
+            SaysRule("reflection probe center must be finite", () => probe.Center = new Vector3(float.NaN, 0, 0));
+            SaysRule("only realtime reflection probes can request a capture", () => probe.RequestCapture());
+        });
+        WithComponent<ProbeVolume>(volume =>
+            SaysRule("probe blend distance must be finite and non-negative", () => volume.BlendDistance = -1)
+        );
+    }
+
+    [Fact]
     public void AColorKeepsItsChannelsAndDropsItsAlpha()
     {
         WithComponent<PointLight3D>(light =>
@@ -294,6 +335,9 @@ public sealed class Light3DExceptionTests
 
     private static void Refuses(Light3DError error, Action write) =>
         Assert.Equal(error, Assert.Throws<Light3DException>(write).Error);
+
+    private static void SaysRule(string rule, Action write) =>
+        Assert.Contains(rule, Assert.Throws<Light3DException>(write).Message, StringComparison.Ordinal);
 
     private static void WithComponent<T>(Action<T> test)
         where T : Component

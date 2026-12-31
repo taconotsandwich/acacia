@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Editor.Testing;
 using Acacia.Engine.Lighting2D;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Testing;
 using Xunit;
@@ -85,6 +86,90 @@ public sealed class Light2DExceptionTests
         Assert.Equal(shape, caster.Shape);
         caster.Clear();
         Assert.Empty(caster.Shape);
+    }
+
+    [Fact]
+    public unsafe void LightsRefuseAColorAndADirectionWithTheirErrorsAndKeepTheirOwn()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "2D light refused values",
+                "acacia_script_harness_install",
+                "acacia_script_harness_add_component",
+                "acacia_point_light2d_get",
+                "acacia_point_light2d_set",
+                "acacia_directional_light2d_get",
+                "acacia_directional_light2d_set",
+                "acacia_light2d_last_error"
+            )
+        )
+            return;
+        using var harness = new ScriptHarness();
+        Node node = World.CreateNode(NodeDimension.D2);
+        PointLight2D point = harness.AddComponent<PointLight2D>(node);
+        DirectionalLight2D directional = harness.AddComponent<DirectionalLight2D>(node);
+
+        var color = new Color(0.25f, 0.5f, 0.75f);
+        point.Color = color;
+        point.Intensity = 2f;
+        point.Radius = 3f;
+        point.Falloff = 1.5f;
+
+        // A Color holds no channel outside 0..=1, so only a record of the C ABI can carry one.
+        FfiPointLight2D record;
+        Assert.Equal(StatusCode.Ok, NativeMethods.acacia_point_light2d_get(node.Entity, (nint)(&record)));
+        foreach (float bad in new[] { -0.1f, 1.1f, float.NaN, float.PositiveInfinity })
+        {
+            FfiPointLight2D refused = record;
+            refused.ColorG = bad;
+            StatusCode status = NativeMethods.acacia_point_light2d_set(node.Entity, (nint)(&refused));
+            Assert.Equal(StatusCode.InvalidArgument, status);
+            Light2DException colorEx = Assert.Throws<Light2DException>(() =>
+                Light2DException.ThrowIfFailed(status, "set")
+            );
+            Assert.Equal(Light2DError.ColorOutOfRange, colorEx.Error);
+            Assert.Contains(
+                "2D light color channels must be finite and in 0..=1",
+                colorEx.Message,
+                StringComparison.Ordinal
+            );
+            Assert.Equal(color, point.Color);
+        }
+
+        Refuses(Light2DError.IntensityOutOfRange, "2D light intensity must be finite and non-negative", () =>
+            point.Intensity = -1f
+        );
+        Refuses(Light2DError.RadiusOutOfRange, "2D point light radius must be finite and positive", () =>
+            point.Radius = 0f
+        );
+        Refuses(Light2DError.FalloffOutOfRange, "2D point light falloff must be finite and positive", () =>
+            point.Falloff = float.NaN
+        );
+        Assert.Equal((2f, 3f, 1.5f), (point.Intensity, point.Radius, point.Falloff));
+
+        var direction = new Vector2(3f, -4f);
+        directional.Direction = direction;
+        foreach (
+            Vector2 bad in new[] { Vector2.Zero, new Vector2(float.NaN, 1f), new Vector2(1f, float.NegativeInfinity) }
+        )
+        {
+            Refuses(
+                Light2DError.DirectionOutOfRange,
+                "2D directional light direction must be finite and not zero",
+                () => directional.Direction = bad
+            );
+            Assert.Equal(direction, directional.Direction);
+        }
+        Refuses(Light2DError.IntensityOutOfRange, "2D light intensity must be finite and non-negative", () =>
+            directional.Intensity = float.PositiveInfinity
+        );
+    }
+
+    private static void Refuses(Light2DError error, string rule, Action write)
+    {
+        Light2DException refused = Assert.Throws<Light2DException>(write);
+        Assert.Equal(error, refused.Error);
+        Assert.Contains(rule, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
