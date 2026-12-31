@@ -5,7 +5,8 @@ use acacia_script_host::reference::NodeId;
 #[cfg(feature = "native")]
 use acacia_test::native;
 use acacia_test::{
-    FailureKind, Measurement, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus,
+    FailureKind, Measurement, TestCommand, TestDescriptor, TestFailure, TestInstanceEvent, TestLanguage, TestProgress,
+    TestResult, TestStatus,
     engine::{Heap, MeasurementWindow},
 };
 
@@ -65,6 +66,8 @@ pub struct TestSession {
     measurement_probes: MeasurementProbes,
     evidence: Evidence,
     aliases: BTreeMap<String, NodeId>,
+    /// What the test asked of the games beside it since the last progress.
+    for_runner: Vec<TestCommand>,
 }
 
 impl TestSession {
@@ -81,6 +84,7 @@ impl TestSession {
             measurement_probes: MeasurementProbes::default(),
             evidence,
             aliases,
+            for_runner: Vec::new(),
         }
     }
 
@@ -118,8 +122,52 @@ impl TestSession {
             frames: self.frames,
             fixed_ticks: self.fixed_ticks,
             failures: self.failures.clone(),
-            commands: Vec::new(),
+            commands: std::mem::take(&mut self.for_runner),
             logs: self.evidence.drain_logs(),
+        }
+    }
+
+    /// Give the test what its runner told of the games beside it, then
+    /// [`advance`](Self::advance). The time limit of the test does not count
+    /// `paused`, which the runner spent on what the test asked of it.
+    pub async fn advance_instances(
+        &mut self,
+        host: &mut dyn Host,
+        events: Vec<TestInstanceEvent>,
+        paused: Duration,
+    ) -> TestProgress {
+        if let Some(started) = &mut self.started {
+            *started += paused;
+        }
+        if self.status == TestStatus::Running
+            && let Err(failure) = self.deliver_instances(host, events).await
+        {
+            self.fail(failure);
+        }
+        self.advance(host).await
+    }
+
+    async fn deliver_instances(
+        &mut self,
+        host: &mut dyn Host,
+        events: Vec<TestInstanceEvent>,
+    ) -> Result<(), TestFailure> {
+        if events.is_empty() {
+            return Ok(());
+        }
+        match self.descriptor.language {
+            #[cfg(feature = "native")]
+            TestLanguage::Rust => {
+                native::deliver_instances(events);
+                Ok(())
+            }
+            #[cfg(not(feature = "native"))]
+            TestLanguage::Rust => Ok(()),
+            TestLanguage::Csharp => {
+                let progress = managed::deliver_instances(host, &events, self.frames, self.fixed_ticks)
+                    .map_err(|error| TestFailure::new(FailureKind::Script, error.to_string()))?;
+                self.accept(host, progress).await
+            }
         }
     }
 
@@ -216,7 +264,8 @@ impl TestSession {
                     ));
                 }
             }
-            for command in native::drain_commands() {
+            let commands = native::drain_commands();
+            for command in commands.into_iter().filter(|command| !command.is_for_runner()) {
                 if let Err(error) = self.evidence.accept(command, self.frames, self.fixed_ticks) {
                     self.fail(TestFailure::new(FailureKind::Teardown, error.to_string()));
                 }
@@ -352,7 +401,9 @@ impl TestSession {
             self.fail(failure);
         }
         for command in progress.commands {
-            if let acacia_test::TestCommand::CaptureFrame { name, compare, source } = command {
+            if command.is_for_runner() {
+                self.for_runner.push(command);
+            } else if let acacia_test::TestCommand::CaptureFrame { name, compare, source } = command {
                 let outcome = host
                     .capture_frame()
                     .await

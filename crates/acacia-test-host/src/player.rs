@@ -139,6 +139,13 @@ impl ProjectTestWorker for PlayerWorker {
                     state: pollster::block_on(session.advance(&mut self.host)),
                 })
             }
+            TestSessionRequest::AdvanceInstances { events, paused_ms } => {
+                let session = self.session.as_mut().ok_or_else(|| setup("no active Player test"))?;
+                let paused = std::time::Duration::from_millis(paused_ms);
+                Ok(TestSessionResponse::Progress {
+                    state: pollster::block_on(session.advance_instances(&mut self.host, events, paused)),
+                })
+            }
             TestSessionRequest::Finish { cancel } => {
                 let session = self.session.take().ok_or_else(|| setup("no active Player test"))?;
                 Ok(TestSessionResponse::Finished {

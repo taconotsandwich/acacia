@@ -5,7 +5,8 @@ use std::{
 
 use acacia_script_host::reference::NodeId;
 use acacia_test::{
-    TestCommand, TestDescriptor, TestDescriptorError, TestFailure, TestLanguage, TestProgress, TestStatus,
+    TestCommand, TestDescriptor, TestDescriptorError, TestFailure, TestInstanceEvent, TestLanguage, TestProgress,
+    TestStatus,
 };
 use serde::Deserialize;
 
@@ -89,6 +90,20 @@ pub fn poll(backend: &mut dyn Host, frame: u64, fixed_tick: u64) -> Result<TestP
     let response = dispatch(
         backend,
         serde_json::json!({"op":"poll", "frame":frame, "fixed_tick":fixed_tick}),
+    )?;
+    progress(&response, frame, fixed_tick)
+}
+
+/// Give the running test what its runner told of the games beside it.
+pub fn deliver_instances(
+    backend: &mut dyn Host,
+    events: &[TestInstanceEvent],
+    frame: u64,
+    fixed_tick: u64,
+) -> Result<TestProgress, ManagedTestError> {
+    let response = dispatch(
+        backend,
+        serde_json::json!({"op":"instances", "events":events, "frame":frame, "fixed_tick":fixed_tick}),
     )?;
     progress(&response, frame, fixed_tick)
 }
