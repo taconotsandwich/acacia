@@ -180,7 +180,7 @@ public sealed class AudioDocumentsWindow : EditorWindow
         var doc = gui!.Document;
         void Show(string id, string value)
         {
-            if (doc.GetElementById(id) is { } element) element.TextContent = value;
+            if (doc.GetElementById(id) is { } element) element.SetTextContent(value);
         }
         if (withText) Show("audio-source-text", draft ?? saved);
         Show("audio-doc-status", asset is null ? "" : conflict ? "Conflict" : draft is not null ? "Unsaved changes" : "Saved");
