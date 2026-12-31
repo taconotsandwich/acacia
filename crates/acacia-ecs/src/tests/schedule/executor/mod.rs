@@ -114,8 +114,8 @@ fn initialize_rebuilds_the_graph_only_after_a_change() {
     executor.add_system_to_set("second", Box::new(LoggingSystem::new("second", log.clone())));
     executor.configure_set_order("first", "second");
     executor.initialize(&mut world);
-    // The first node's dependents list is a fresh allocation in every build,
-    // made while the previous graph is still alive.
+    // The first node's dependents list is a fresh allocation in every build. A
+    // graph that is still held keeps its address from being used again.
     let graph_build = |executor: &PhaseExecutor| {
         let graph = executor.graph.as_ref().expect("initialized executor has a graph");
         graph.dependents(0).as_ptr()
@@ -126,12 +126,13 @@ fn initialize_rebuilds_the_graph_only_after_a_change() {
     assert_eq!(graph_build(&executor), built);
 
     executor.configure_set_order("first", "second");
+    assert!(executor.graph.is_some());
     executor.initialize(&mut world);
     assert_eq!(graph_build(&executor), built);
 
     executor.add_system(Box::new(LoggingSystem::new("third", log)));
+    assert!(executor.graph.is_none());
     executor.initialize(&mut world);
-    assert_ne!(graph_build(&executor), built);
     assert_eq!(executor.graph.as_ref().map(SystemGraph::len), Some(3));
 }
 
