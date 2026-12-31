@@ -9,6 +9,7 @@ mod gpu;
 pub(crate) mod pixel_grid;
 mod prepare;
 mod scene_assets;
+mod shapes;
 
 pub use component::TextRenderer;
 pub use descriptor::register_text_renderer_descriptor;
