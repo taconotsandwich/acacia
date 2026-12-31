@@ -207,8 +207,8 @@ impl<D> LayoutTreeView<'_, D>
 where
     D: InlineLayoutDelegate + ?Sized,
 {
-    fn flex_basis_parent_size(&self, node_id: taffy::NodeId, parent_size: Size<Option<f32>>) -> Option<f32> {
-        let Some(parent_id) = self.tree.node(node_id).parent else {
+    fn flex_basis_parent_size(&self, parent: Option<taffy::NodeId>, parent_size: Size<Option<f32>>) -> Option<f32> {
+        let Some(parent_id) = parent else {
             return parent_size.width;
         };
         let parent_style = &self.tree.node(parent_id).style;
@@ -228,10 +228,11 @@ where
         parent_size: Size<Option<f32>>,
         available_space: Size<AvailableSpace>,
     ) {
-        if self.tree.node(node_id).calc.is_none() {
+        let entry = self.tree.node(node_id);
+        if entry.calc.is_none() {
             return;
         }
-        let flex_basis_parent = self.flex_basis_parent_size(node_id, parent_size);
+        let flex_basis_parent = self.flex_basis_parent_size(entry.parent, parent_size);
         let (has_intrinsic, limits) = {
             let entry = self.tree.node_mut(node_id);
             let Some(calc) = entry.calc.as_deref() else {
@@ -451,8 +452,8 @@ where
     }
 
     fn resolve_container_and_children(&mut self, node_id: taffy::NodeId, inputs: LayoutInput) {
-        let inner_size = compute_node_inner_size(&self.tree.node(node_id).style, inputs);
         let entry = self.tree.node_mut(node_id);
+        let inner_size = compute_node_inner_size(&entry.style, inputs);
         if let Some(calc) = entry.calc.as_deref() {
             calc.resolve_container(&mut entry.style, inner_size);
         }
@@ -505,22 +506,19 @@ where
         inputs: LayoutInput,
         block_ctx: Option<&mut BlockContext<'_>>,
     ) -> LayoutOutput {
-        let display_mode = self.tree.node(node_id).style.display;
-        let has_children = self.child_count(node_id) > 0;
+        let entry = self.tree.node(node_id);
+        let display_mode = entry.style.display;
+        let has_children = !entry.children.is_empty();
+        let inline_context = entry.inline_context;
+        let table = entry.table.as_deref().and_then(|slot| match slot.part.role {
+            TableRole::Table(format) => Some(format),
+            _ => None,
+        });
         if has_children && display_mode != taffy::Display::None {
             self.resolve_container_and_children(node_id, inputs);
         }
 
-        let table = self
-            .tree
-            .node(node_id)
-            .table
-            .as_deref()
-            .and_then(|slot| match slot.part.role {
-                TableRole::Table(format) => Some(format),
-                _ => None,
-            });
-        let mut output = if display_mode != taffy::Display::None && self.tree.node(node_id).inline_context {
+        let mut output = if display_mode != taffy::Display::None && inline_context {
             compute_inline_layout(self, node_id, inputs, block_ctx)
         } else if display_mode != taffy::Display::None
             && let Some(format) = table
@@ -605,7 +603,7 @@ where
         // floats reach, which the inputs do not record, so it is laid out
         // again each time rather than read back from the cache.
         let beside_floats =
-            self.tree.node(node_id).inline_context && block_ctx.as_deref().is_some_and(BlockContext::has_floats);
+            block_ctx.as_deref().is_some_and(BlockContext::has_floats) && self.tree.node(node_id).inline_context;
         let output = if beside_floats {
             self.compute_node_uncached(node_id, inputs, block_ctx)
         } else {

@@ -294,6 +294,23 @@ pub fn hit_test_canvas_at(world: &World, state: &MountedUIInstance, canvas_posit
     hovered_node
 }
 
+/// The box `canvas_position` hits where the boxes of the canvas stack as
+/// `plans` say.
+pub(crate) fn top_box_at(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    plans: &CanvasPlans,
+    canvas_position: [f32; 2],
+) -> Option<Entity> {
+    let mut hovered_node = None;
+    walk_planned_boxes_at(view, state, plans, canvas_position, |idx, hittable| {
+        if hittable {
+            hovered_node = Some(idx);
+        }
+    });
+    hovered_node
+}
+
 pub fn on_open_popup(world: &World, state: &MountedUIInstance, canvas_position: [f32; 2]) -> bool {
     let views = UIWorldViews::new(world);
     let view = views.tree(state);
@@ -349,14 +366,76 @@ pub fn on_popup_box(world: &World, state: &MountedUIInstance, popup: Entity, can
     hit_box
 }
 
+/// How the boxes of a canvas stack: its document, then each open popup, in the
+/// order a point is walked through them.
+#[derive(Debug)]
+pub(crate) struct CanvasPlans {
+    document: Option<StackingContextPlan>,
+    popups: Vec<(Entity, Option<StackingContextPlan>)>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread planned how the boxes of a canvas stack.
+    pub(crate) static PLANNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl CanvasPlans {
+    /// The plans of the canvas `state` as its tree, styles and boxes stand.
+    pub(crate) fn of(view: UITreeView<'_, '_>, state: &MountedUIInstance) -> Self {
+        #[cfg(test)]
+        PLANNED.with(|planned| planned.set(planned.get() + 1));
+        let plan = |root: Entity| {
+            let sources = StackingSources {
+                tree: view,
+                layout_tree: &state.layout_tree,
+                inline_layout: &state.inline_layout,
+                generated: Some(&state.generated),
+            };
+            collect_stacking_context(sources, root, crate::systems::coordinates::ChildSpace::root(), true)
+        };
+        Self {
+            document: plan(state.root()),
+            popups: state
+                .popups
+                .iter()
+                .map(|popup| {
+                    (
+                        popup.node,
+                        view.is_displayed(popup.node).then(|| plan(popup.node)).flatten(),
+                    )
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether the plans were made for the popups `state` has open now.
+    pub(crate) fn stand_for(&self, state: &MountedUIInstance) -> bool {
+        self.popups
+            .iter()
+            .map(|(node, _)| *node)
+            .eq(state.popups.iter().map(|popup| popup.node))
+    }
+}
+
 pub fn walk_boxes_at(
     world: &World,
     state: &MountedUIInstance,
     canvas_position: [f32; 2],
-    mut reach: impl FnMut(Entity, bool),
+    reach: impl FnMut(Entity, bool),
 ) {
     let views = UIWorldViews::new(world);
     let view = views.tree(state);
+    walk_planned_boxes_at(view, state, &CanvasPlans::of(view, state), canvas_position, reach);
+}
+
+fn walk_planned_boxes_at(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    plans: &CanvasPlans,
+    canvas_position: [f32; 2],
+    mut reach: impl FnMut(Entity, bool),
+) {
     let mut hit = |node: Entity, reachable: bool| reach(node, reachable && !is_inert(view, node));
     let context = HitTestContext {
         tree: view,
@@ -367,38 +446,22 @@ pub fn walk_boxes_at(
         point: canvas_position,
     };
     let mut clips = ClipTree::new();
-    let sources = || StackingSources {
-        tree: context.tree,
-        layout_tree: context.layout_tree,
-        inline_layout: context.inline_layout,
-        generated: Some(&state.generated),
-    };
-    if let Some(plan) = collect_stacking_context(
-        sources(),
-        state.root(),
-        crate::systems::coordinates::ChildSpace::root(),
-        true,
-    ) {
-        hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, &plan, &mut hit);
+    if let Some(plan) = &plans.document {
+        hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, plan, &mut hit);
     }
     let viewport = HitTestRect::of(state.popup_viewport());
-    for popup in state.popups.iter() {
-        if !context.tree.is_displayed(popup.node) {
+    for (popup, plan) in &plans.popups {
+        if !context.tree.is_displayed(*popup) {
             continue;
         }
-        if crate::popup::authored::has_modal_backdrop(context.tree, popup.node)
+        if crate::popup::authored::has_modal_backdrop(context.tree, *popup)
             && viewport.contains(canvas_position)
-            && backdrop_is_hittable(context.tree, popup.node)
+            && backdrop_is_hittable(context.tree, *popup)
         {
-            hit(popup.node, true);
+            hit(*popup, true);
         }
-        if let Some(plan) = collect_stacking_context(
-            sources(),
-            popup.node,
-            crate::systems::coordinates::ChildSpace::root(),
-            true,
-        ) {
-            hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, &plan, &mut hit);
+        if let Some(plan) = plan {
+            hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, plan, &mut hit);
         }
     }
 }

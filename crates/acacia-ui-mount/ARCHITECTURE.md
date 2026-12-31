@@ -70,8 +70,8 @@ Package: `acacia-ui`. Zone: runtime.
    Scroll glide, fling, and smooth scroll motion run through `UIMotionPort`.
 7. Input and presentation share one hit test: a box is hit where it is
    drawn, inside every clip above it, on the canvas `window_hit` names.
-   `window_hit/landing.rs` keeps what a point landed on while no element
-   carries a mark or a compositor opacity and the placement mark stands.
+   `window_hit/landing.rs` keeps what a point landed on and the stacking plan
+   while no element has a mark or compositor opacity and the placement mark stands.
 8. Container queries, then `anchor()` insets, settle by repeated layout passes;
    what never settles is reported, not cut off by an iteration cap.
 9. Semantics share paint/hit-test `display` and `visibility` gating
