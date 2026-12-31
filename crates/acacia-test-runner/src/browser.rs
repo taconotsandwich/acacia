@@ -40,11 +40,16 @@ impl BrowserLease {
 
     pub(crate) fn close(&mut self) -> Result<(), String> {
         let browser = self.browser.close().map_err(error);
-        let server = self.server.close();
-        match (browser, server) {
-            (Err(browser), Err(server)) => Err(format!("{browser}; {server}")),
-            (browser, server) => browser.and(server),
-        }
+        both_ends(browser, self.server.close())
+    }
+}
+
+/// How a lease ended, from how its browser and its session did: what failed
+/// of each, the browser's first.
+fn both_ends(browser: Result<(), String>, session: Result<(), String>) -> Result<(), String> {
+    match (browser, session) {
+        (Err(browser), Err(session)) => Err(format!("{browser}; {session}")),
+        (browser, session) => browser.and(session),
     }
 }
 

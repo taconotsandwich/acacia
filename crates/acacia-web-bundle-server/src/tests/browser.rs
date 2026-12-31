@@ -66,49 +66,50 @@ fn every_failure_of_an_end_is_told() {
     assert_eq!(error.to_string(), "one; two");
 }
 
-/// A browser in place of Chrome, and a process of its group that is gone only
-/// after `reaped_after`, as one the container's init has yet to reap.
+/// A browser in place of Chrome: `process` in `containment`, with `ended` as
+/// how it ended if it did so by itself.
 #[cfg(unix)]
-fn browser_with_a_late_helper(reaped_after: Duration) -> (HeadlessBrowser, thread::JoinHandle<()>) {
-    use std::os::unix::process::CommandExt;
+fn browser(process: Child, containment: ProcessContainment, ended: Option<ExitStatus>) -> HeadlessBrowser {
+    HeadlessBrowser {
+        process,
+        containment,
+        ended,
+        closed: false,
+        _profile: tempfile::tempdir().unwrap(),
+    }
+}
+
+/// The kill reaches a helper whose parent has yet to collect its exit. It runs
+/// nothing and holds nothing, so the close neither waits for that parent nor
+/// fails for it.
+#[cfg(unix)]
+#[test]
+fn a_helper_that_waits_to_be_reaped_does_not_hold_the_close() {
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
 
     let (process, containment) = ProcessContainment::spawn(Command::new("sleep").arg("30")).unwrap();
-    // A helper the kill reaches with the browser, whose exit its new parent
-    // collects only later, as the container's init does.
     let mut helper = Command::new("sleep")
         .arg("30")
         .process_group(i32::try_from(process.id()).unwrap())
         .spawn()
         .unwrap();
-    let reaper = thread::spawn(move || {
-        thread::sleep(reaped_after);
-        helper.wait().unwrap();
-    });
-    let browser = HeadlessBrowser {
-        process,
-        containment,
-        ended: None,
-        closed: false,
-        _profile: tempfile::tempdir().unwrap(),
-    };
-    (browser, reaper)
+    let mut browser = browser(process, containment, None);
+    browser.close().unwrap();
+    // Its parent is this test, which collects it only here.
+    assert_eq!(helper.wait().unwrap().signal(), Some(9));
 }
 
-#[cfg(unix)]
-#[test]
-fn closing_waits_for_the_containment_to_drain() {
-    let (mut browser, reaper) = browser_with_a_late_helper(Duration::from_millis(300));
-    let closed = browser.close();
-    reaper.join().unwrap();
-    closed.unwrap();
-}
-
+/// The kill of a close ends every process of the group at once, so none that
+/// it reached still runs afterwards. The one that stays here is a helper of a
+/// browser that ended by itself, which nothing has ended.
 #[cfg(unix)]
 #[test]
 fn a_process_that_stays_fails_the_close_and_only_the_first_one() {
-    let (mut browser, reaper) = browser_with_a_late_helper(CLOSE_LIMIT + Duration::from_secs(1));
+    let (mut process, containment) = ProcessContainment::spawn(Command::new("sh").args(["-c", "sleep 30 &"])).unwrap();
+    let ended = process.wait().unwrap();
+    let mut browser = browser(process, containment, Some(ended));
     let error = browser.close().unwrap_err();
     assert_eq!(error.to_string(), "browser process containment remained populated");
     browser.close().unwrap();
-    reaper.join().unwrap();
+    browser.containment.terminate().unwrap();
 }
