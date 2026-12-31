@@ -248,7 +248,9 @@ impl Animator3D {
             if let Some(sample) = advance_instance(instance, dt, &montage) {
                 push_sample(samples, slot, sample);
             }
-            if instance.has_ended() {
+            if montage.sections.get(instance.current_section as usize).is_none() {
+                ended.push((slot.clone(), PlaybackResult::TargetLost));
+            } else if instance.has_ended() {
                 ended.push((slot.clone(), PlaybackResult::Completed));
             }
         }

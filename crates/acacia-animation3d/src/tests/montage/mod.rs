@@ -263,3 +263,16 @@ fn section_requests_report_whether_the_section_exists() {
     assert!(!inst.set_next_section(&montage, "Recover", "Missing"));
     assert!(!inst.set_next_section(&montage, "Missing", "WindUp"));
 }
+
+#[test]
+fn a_link_to_a_section_the_montage_lost_ends_it_in_both_directions() {
+    let full = test_montage(0.0, 0.5);
+    let mut shrunk = full.clone();
+    shrunk.sections.truncate(1);
+    for speed in [1.0, -1.0] {
+        let mut inst = MontageInstance::new(&full, handle_from_raw(1), montage_id(), speed);
+        assert_eq!(inst.tick(1.1, &shrunk), None);
+        assert!(inst.is_finished());
+        assert_eq!(inst.blend_weight, 0.0);
+    }
+}
