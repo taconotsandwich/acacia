@@ -107,7 +107,8 @@ gate that passes has compared something.
    (`counted::width`); probed-device and timed targets one case at a time.
 8. Cargo targets in crates whose `CargoFeatureContext` generates a
    `default` build with `--no-default-features` and `scoped_cargo_features`
-   of the `--engine-profile` packages, or of `DEFAULT_ENGINE_PROFILE`
+   of the `--engine-profile` packages, else those a check exports in
+   `ACACIA_ENGINE_PROFILE`, else of `DEFAULT_ENGINE_PROFILE`
    (`core`) when none is passed, and record their enabled package list in
    the artifact fingerprint so `compare` rejects cross-profile baselines.
    A target whose `required-features` closure needs a package the profile

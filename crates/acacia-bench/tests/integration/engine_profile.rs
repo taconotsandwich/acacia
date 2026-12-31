@@ -168,6 +168,38 @@ metric = "count"
     assert!(stdout.contains("INCONCLUSIVE play.pacing"), "{stdout}");
     assert!(stdout.contains("tool.play-pacing.engine-packages"), "{stdout}");
 
+    let run_under_check = |enabled: &str, args: &[&str]| {
+        super::command_help::benchmark_command()
+            .current_dir(root)
+            .env("ACACIA_BENCH_HOME", home)
+            .env("ACACIA_ENGINE_PROFILE", enabled)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let compare = || invoke(root, home, &["compare", "play-pacing", "--baseline", "local"]);
+    let named_profile = ["run", "play-pacing", "--engine-profile", "core", "--repeat=1"];
+    assert_eq!(
+        run_under_check("acacia-core,acacia-audio", &named_profile)
+            .status
+            .code(),
+        Some(0)
+    );
+    assert_eq!(compare().status.code(), Some(0));
+    let checked_profile = ["run", "play-pacing", "--repeat=1"];
+    assert_eq!(run_under_check("acacia-core", &checked_profile).status.code(), Some(0));
+    assert_eq!(compare().status.code(), Some(0));
+    assert_eq!(
+        run_under_check("acacia-core,acacia-audio", &checked_profile)
+            .status
+            .code(),
+        Some(0)
+    );
+    let compare_check = compare();
+    assert_eq!(compare_check.status.code(), Some(3));
+    let stdout = String::from_utf8_lossy(&compare_check.stdout);
+    assert!(stdout.contains("tool.play-pacing.engine-packages"), "{stdout}");
+
     let bad_profile = invoke(root, home, &["build", "play-pacing", "--engine-profile", "unknown"]);
     assert_eq!(bad_profile.status.code(), Some(1));
 }

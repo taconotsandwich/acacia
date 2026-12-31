@@ -1,6 +1,7 @@
 #[path = "bench/capabilities.rs"]
 mod capabilities;
 use acacia_dev_support::DEFAULT_ENGINE_PROFILE;
+use acacia_engine_packages::REQUIRED_ENGINE_PACKAGE;
 use std::env;
 #[path = "bench/command_status.rs"]
 pub(super) mod command_status;
@@ -110,6 +111,11 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, Failure> 
     }
     let selection = registry.select(&options.set).map_err(|error| error.to_string())?;
     if matches!(action, "build" | "smoke" | "run" | "record" | "gate") {
+        if options.engine_profile.is_none() {
+            options.engine_profile = env::var("ACACIA_ENGINE_PROFILE")
+                .ok()
+                .and_then(|ids| checked_profile(&ids));
+        }
         let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
         let _reservation = storage::retention::reserve(&home)?;
         storage::retention::prune_current_targets(&home, &registry.targets.keys().cloned().collect())?;
@@ -176,6 +182,18 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, Failure> 
     Ok(false)
 }
 
+/// The selector of the packages a check runs at. A check names every enabled
+/// package, the required one too, which a selector leaves out: alone it is the
+/// default profile.
+fn checked_profile(enabled: &str) -> Option<String> {
+    let optional: Vec<_> = enabled
+        .split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty() && *id != REQUIRED_ENGINE_PACKAGE)
+        .collect();
+    (!optional.is_empty()).then(|| optional.join(","))
+}
+
 fn print_help() {
     println!("Usage: just bench COMMAND [SET|TARGET] [OPTIONS]");
     println!("Build, measure and compare workloads declared in benchmarks.toml.");
@@ -203,7 +221,10 @@ fn print_help() {
     println!();
     println!("Build, smoke, run, record and gate options:");
     println!("  --engine-profile SEL Scope host crates to a bundled profile, package list, or .toml file;");
-    println!("                       defaults to {DEFAULT_ENGINE_PROFILE}; name the packages a target needs.");
+    println!(
+        "                       defaults to ACACIA_ENGINE_PROFILE, else {DEFAULT_ENGINE_PROFILE}; name the packages"
+    );
+    println!("                       a target needs.");
     println!();
     println!("Run, record and gate options:");
     println!("  --repeat N           Independent repeats, 1..30 (default 5).");
