@@ -1,6 +1,8 @@
 //! Engine-facing GPU helpers and state accessors that sit outside the game
 //! script API.
 
+use std::sync::atomic::AtomicU64;
+
 use acacia_rhi::TextureFormat as RhiTextureFormat;
 
 #[cfg(feature = "compute")]
@@ -17,7 +19,7 @@ pub struct RenderTextureState {
     pub color_texture: Option<GpuTextureId>,
     pub(crate) depth_texture: Option<GpuTextureId>,
     pub(crate) gpu_backing: Option<(crate::device::GpuDevice, crate::api::Texture)>,
-    pub revision: u64,
+    pub(crate) revision: AtomicU64,
 }
 
 impl RenderTextureState {

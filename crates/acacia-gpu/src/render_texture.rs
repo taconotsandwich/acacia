@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use acacia_ecs::Resource;
 
 use acacia_rhi::{
@@ -151,7 +153,7 @@ impl RenderTextureRegistry {
                 color_texture: None,
                 depth_texture: None,
                 gpu_backing: None,
-                revision: 1,
+                revision: AtomicU64::new(1),
             },
         };
         Ok(self.targets.insert(rt))
@@ -283,18 +285,28 @@ impl RenderTextureRegistry {
         self.targets.get_mut(handle).ok()
     }
 
-    /// Monotonic revision stamp bumped whenever a pass or blit writes to this
-    /// render texture.
+    /// Monotonic revision stamp bumped whenever a pass, blit, or compute
+    /// storage write updates this render texture.
     pub fn revision(&self, handle: Handle<RenderTextureEntry>) -> Option<u64> {
-        self.targets.get(handle).ok().map(|entry| entry.state.revision)
+        self.targets
+            .get(handle)
+            .ok()
+            .map(|entry| entry.state.revision.load(Ordering::Relaxed))
     }
 
     /// Record that the render texture's contents changed.
     pub fn mark_written(&mut self, handle: Handle<RenderTextureEntry>) -> bool {
-        let Ok(entry) = self.targets.get_mut(handle) else {
+        self.mark_written_shared(handle)
+    }
+
+    /// Record a write through a shared registry reference (used by render-graph
+    /// compute dispatches writing directly to a bound render texture).
+    #[cfg_attr(not(feature = "compute"), allow(dead_code))]
+    pub(crate) fn mark_written_shared(&self, handle: Handle<RenderTextureEntry>) -> bool {
+        let Ok(entry) = self.targets.get(handle) else {
             return false;
         };
-        entry.state.revision = entry.state.revision.wrapping_add(1);
+        entry.state.revision.fetch_add(1, Ordering::Relaxed);
         true
     }
 }

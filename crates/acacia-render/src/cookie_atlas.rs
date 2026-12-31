@@ -3,9 +3,16 @@
 //! Used by 3D lighting (`acacia-material`) and reusable by 2D lighting
 //! (`acacia-light2d`) so there is one atlas implementation across dimensions:
 //!
-//! - Atlas dimensions are controlled by [`LIGHT_COOKIE_ATLAS_SIZE`]; any cookie
-//!   exceeding [`LIGHT_COOKIE_MAX_SLOT_SIZE`] is scaled down aspect-preservingly.
-//! - A full atlas evicts entries unused in the current frame; if still full,
+//! - Atlas dimensions are controlled by [`LIGHT_COOKIE_ATLAS_SIZE`] (2048); any
+//!   cookie exceeding [`LIGHT_COOKIE_MAX_SLOT_SIZE`] (512) is scaled down
+//!   aspect-preservingly. With [`LIGHT_COOKIE_ATLAS_PADDING`] (1 px) between
+//!   entries, three 512x512 cookies occupy `3 * 512 + 2 = 1538` texels while
+//!   four need `4 * 512 + 3 = 2051 > 2048`, so the atlas holds up to 9
+//!   full-size 512x512 cookies (a 3x3 grid) plus leftover strips for smaller
+//!   cookies and IES lookup tables.
+//! - A full atlas transactionally attempts to evict entries unused in the
+//!   current frame and repack active entries in deterministic key order; if the
+//!   new entry still does not fit, no existing entry is evicted or moved and
 //!   [`CookieAtlasError::AtlasFull`] is returned so the caller draws the light
 //!   without its cookie rather than failing the frame.
 //! - Change stamps track asset reloads (`Arc::ptr_eq`), runtime texture pixel
@@ -13,9 +20,6 @@
 //!   on the frame they changed and perform zero copies on idle frames.
 //! - Loading assets return [`CookieAtlasError::NotReady`] without blocking or
 //!   flashing white.
-
-use std::collections::HashMap;
-use std::sync::Arc;
 
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetId, TextureColorSpace, TextureRef};
@@ -28,8 +32,7 @@ use acacia_gpu::{
     GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
     TextureStore,
 };
-use acacia_image::Texture;
-use acacia_loader::{AssetServer, Handle as AssetHandle};
+use acacia_loader::AssetServer;
 use acacia_rhi::{
     AttachmentOps, BufferDataLayout, Extent3d, Handle, LoadOp, Origin3d, StoreOp, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat as RhiTextureFormat, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
@@ -40,376 +43,17 @@ use half::f16;
 use crate::context::RenderPassContext;
 use crate::filters::{ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterRegion, FilterUniformSlot};
 use crate::render_texture_asset::{AssetTargets, resolve_camera_target};
-use crate::texture_resolve::{TextureResolveError, resolve_rgba8_pixels, resolve_sampled, texture_asset_handle};
+use crate::texture_resolve::{
+    ResolvedTexturePixels, TextureResolveError, resolve_rgba8_pixels, resolve_sampled, texture_asset_handle,
+};
 
-/// Width and height in texels of the shared light cookie atlas.
-pub const LIGHT_COOKIE_ATLAS_SIZE: u32 = 2048;
+mod packer;
 
-/// Maximum texel width or height granted to a single cookie in the atlas.
-/// Cookies larger than this share are scaled down aspect-preservingly.
-pub const LIGHT_COOKIE_MAX_SLOT_SIZE: u32 = 512;
-
-/// One-texel gutter separating adjacent shelf entries to avoid bleed.
-pub const LIGHT_COOKIE_ATLAS_PADDING: u32 = 1;
-
-/// Distinct entry kinds that can occupy shelves in [`CookieAtlas`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CookieKey {
-    /// A 2D projection cookie sampled in linear RGB*A.
-    Cookie(TextureRef),
-    /// A decoded 3D IES photometric lookup table sampled in linear R.
-    IesProfile(TextureRef),
-}
-
-/// Allocated texel rectangle inside the atlas.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AtlasRect {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
-}
-
-impl AtlasRect {
-    /// Normalized `[u_min, v_min, u_size, v_size]` inset by half a texel on
-    /// every side so bilinear sampling stays inside this entry.
-    pub fn uv_rect(self, atlas_size: u32) -> [f32; 4] {
-        let inv = 1.0 / (atlas_size.max(1) as f32);
-        let u_min = (self.x as f32 + 0.5) * inv;
-        let v_min = (self.y as f32 + 0.5) * inv;
-        let u_size = (self.width.saturating_sub(1) as f32) * inv;
-        let v_size = (self.height.saturating_sub(1) as f32) * inv;
-        [u_min, v_min, u_size, v_size]
-    }
-}
-
-/// Scale `(width, height)` down aspect-preservingly so neither side exceeds
-/// `max_side`, clamping both sides to `1..=max_side`.
-pub fn clamped_cookie_extent(width: u32, height: u32, max_side: u32) -> (u32, u32) {
-    let max_side = max_side.max(1);
-    let w = width.max(1);
-    let h = height.max(1);
-    if w <= max_side && h <= max_side {
-        return (w, h);
-    }
-    let scale = (max_side as f64) / (w.max(h) as f64);
-    (
-        ((w as f64 * scale).round() as u32).clamp(1, max_side),
-        ((h as f64 * scale).round() as u32).clamp(1, max_side),
-    )
-}
-
-/// Why a cookie or IES profile could not be placed in [`CookieAtlas`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum CookieAtlasError {
-    #[error("cookie texture asset is not loaded yet")]
-    NotReady,
-    #[error("cookie atlas is full for this frame")]
-    AtlasFull,
-    #[error("cookie texture format or contents are not supported")]
-    Unsupported,
-    #[error("GPU resources are unavailable for cookie atlas upload")]
-    GpuUnavailable,
-}
-
-/// Diagnostic counters for tests and profiling.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CookieAtlasStats {
-    /// Total GPU copies/uploads performed across all frames.
-    pub copy_count: u64,
-    /// Number of shelf repacks triggered to reclaim stale entries.
-    pub repack_count: u64,
-    /// Number of entries currently resident in the atlas.
-    pub resident_count: usize,
-}
-
-/// Change stamp identifying one concrete revision of a cookie source.
-#[derive(Clone, Debug)]
-pub enum CookieStamp {
-    /// Imported texture asset: keeps the asset handle resident and compares
-    /// loaded `Arc<Texture>` identity with `Arc::ptr_eq`.
-    Asset {
-        _handle: AssetHandle<Texture>,
-        image: Arc<Texture>,
-    },
-    /// Runtime texture revision bumped on `set_pixel` / `set_pixels`.
-    Runtime { handle_bits: u64, revision: u64 },
-    /// Render texture (or resolved render texture asset) revision bumped on
-    /// render-pass or blit writes.
-    Render { handle_bits: u64, revision: u64 },
-    /// Synthetic revision for pure-CPU packer tests.
-    Manual(u64),
-}
-
-impl PartialEq for CookieStamp {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Asset { image: a, .. }, Self::Asset { image: b, .. }) => Arc::ptr_eq(a, b),
-            (
-                Self::Runtime {
-                    handle_bits: ha,
-                    revision: ra,
-                },
-                Self::Runtime {
-                    handle_bits: hb,
-                    revision: rb,
-                },
-            ) => ha == hb && ra == rb,
-            (
-                Self::Render {
-                    handle_bits: ha,
-                    revision: ra,
-                },
-                Self::Render {
-                    handle_bits: hb,
-                    revision: rb,
-                },
-            ) => ha == hb && ra == rb,
-            (Self::Manual(a), Self::Manual(b)) => a == b,
-            _ => false,
-        }
-    }
-}
-
-impl Eq for CookieStamp {}
-
-#[derive(Clone, Copy, Debug)]
-struct Shelf {
-    y: u32,
-    height: u32,
-    cursor_x: u32,
-}
-
-#[derive(Clone, Debug)]
-struct EntryRecord {
-    rect: AtlasRect,
-    stamp: CookieStamp,
-    last_used_frame: u64,
-}
-
-/// Result of querying or placing an entry in [`CookieAtlasPacker`].
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Placement {
-    pub rect: AtlasRect,
-    pub uv_rect: [f32; 4],
-    /// `true` when the caller must copy pixels into `rect` this frame.
-    pub needs_copy: bool,
-    /// `true` when stale entries were evicted and the shelves repacked,
-    /// invalidating any earlier placements from previous frames.
-    pub repacked: bool,
-}
-
-/// Pure-CPU shelf packer and change-stamp cache backing [`CookieAtlas`].
-pub struct CookieAtlasPacker {
-    atlas_size: u32,
-    max_slot_size: u32,
-    frame_index: u64,
-    next_y: u32,
-    shelves: Vec<Shelf>,
-    entries: HashMap<CookieKey, EntryRecord>,
-    stats: CookieAtlasStats,
-}
-
-impl CookieAtlasPacker {
-    pub fn new(atlas_size: u32, max_slot_size: u32) -> Self {
-        let atlas_size = atlas_size.max(1);
-        let max_slot_size = max_slot_size.clamp(1, atlas_size);
-        Self {
-            atlas_size,
-            max_slot_size,
-            frame_index: 0,
-            next_y: 0,
-            shelves: Vec::new(),
-            entries: HashMap::new(),
-            stats: CookieAtlasStats::default(),
-        }
-    }
-
-    pub fn atlas_size(&self) -> u32 {
-        self.atlas_size
-    }
-
-    pub fn max_slot_size(&self) -> u32 {
-        self.max_slot_size
-    }
-
-    pub fn begin_frame(&mut self) {
-        self.frame_index = self.frame_index.wrapping_add(1);
-    }
-
-    pub fn stats(&self) -> CookieAtlasStats {
-        CookieAtlasStats {
-            resident_count: self.entries.len(),
-            ..self.stats
-        }
-    }
-
-    /// Check whether `key` is already resident with an unchanged `stamp` and
-    /// touch its frame timestamp. Returns its UV rect when no upload is needed.
-    pub fn touch_if_unchanged(&mut self, key: CookieKey, stamp: &CookieStamp) -> Option<[f32; 4]> {
-        let entry = self.entries.get_mut(&key)?;
-        if &entry.stamp != stamp {
-            return None;
-        }
-        entry.last_used_frame = self.frame_index;
-        Some(entry.rect.uv_rect(self.atlas_size))
-    }
-
-    /// Record that a GPU copy occurred for an entry.
-    pub fn record_copy(&mut self) {
-        self.stats.copy_count += 1;
-    }
-
-    /// Ensure `key` has a slot for `(raw_width, raw_height)` (clamped to
-    /// `max_slot_size`) and `stamp`.
-    ///
-    /// If the atlas has no room for a new entry, entries unused in the current
-    /// frame are evicted and shelves are repacked once. If still full, returns
-    /// [`CookieAtlasError::AtlasFull`].
-    pub fn place(
-        &mut self,
-        key: CookieKey,
-        raw_width: u32,
-        raw_height: u32,
-        stamp: CookieStamp,
-    ) -> Result<Placement, CookieAtlasError> {
-        let (width, height) = clamped_cookie_extent(raw_width, raw_height, self.max_slot_size);
-        if let Some(entry) = self.entries.get_mut(&key)
-            && entry.rect.width == width
-            && entry.rect.height == height
-        {
-            entry.last_used_frame = self.frame_index;
-            let needs_copy = entry.stamp != stamp;
-            if needs_copy {
-                entry.stamp = stamp;
-            }
-            return Ok(Placement {
-                rect: entry.rect,
-                uv_rect: entry.rect.uv_rect(self.atlas_size),
-                needs_copy,
-                repacked: false,
-            });
-        }
-
-        // Remove stale sizing for this key if its dimensions changed.
-        let existed = self.entries.remove(&key).is_some();
-        if let Some(rect) = self.allocate_rect(width, height) {
-            self.entries.insert(
-                key,
-                EntryRecord {
-                    rect,
-                    stamp,
-                    last_used_frame: self.frame_index,
-                },
-            );
-            return Ok(Placement {
-                rect,
-                uv_rect: rect.uv_rect(self.atlas_size),
-                needs_copy: true,
-                repacked: false,
-            });
-        }
-
-        // Try reclaiming entries unused in this frame (or old space from resize).
-        let has_reclaimable = existed
-            || self
-                .entries
-                .values()
-                .any(|entry| entry.last_used_frame != self.frame_index);
-        if !has_reclaimable {
-            return Err(CookieAtlasError::AtlasFull);
-        }
-
-        let current_frame = self.frame_index;
-        let active: Vec<(CookieKey, AtlasRect, CookieStamp)> = self
-            .entries
-            .drain()
-            .filter(|(_, entry)| entry.last_used_frame == current_frame)
-            .map(|(k, entry)| (k, entry.rect, entry.stamp))
-            .collect();
-
-        self.shelves.clear();
-        self.next_y = 0;
-        self.stats.repack_count += 1;
-
-        for (active_key, old_rect, active_stamp) in active {
-            if let Some(new_rect) = self.allocate_rect(old_rect.width, old_rect.height) {
-                self.entries.insert(
-                    active_key,
-                    EntryRecord {
-                        rect: new_rect,
-                        stamp: active_stamp,
-                        last_used_frame: current_frame,
-                    },
-                );
-            }
-        }
-
-        let Some(rect) = self.allocate_rect(width, height) else {
-            return Err(CookieAtlasError::AtlasFull);
-        };
-        self.entries.insert(
-            key,
-            EntryRecord {
-                rect,
-                stamp,
-                last_used_frame: current_frame,
-            },
-        );
-        Ok(Placement {
-            rect,
-            uv_rect: rect.uv_rect(self.atlas_size),
-            needs_copy: true,
-            repacked: true,
-        })
-    }
-
-    /// Force every entry currently resident to be re-copied on its next
-    /// placement (used after a shelf repack).
-    pub fn invalidate_stamps_for_repack(&mut self) {
-        for entry in self.entries.values_mut() {
-            entry.stamp = CookieStamp::Manual(u64::MAX);
-        }
-    }
-
-    fn allocate_rect(&mut self, width: u32, height: u32) -> Option<AtlasRect> {
-        let padded_w = width.checked_add(LIGHT_COOKIE_ATLAS_PADDING)?;
-        let padded_h = height.checked_add(LIGHT_COOKIE_ATLAS_PADDING)?;
-        if width > self.atlas_size || height > self.atlas_size {
-            return None;
-        }
-
-        // First-fit shelf whose height accommodates `height` (within 2x to keep
-        // packing tight).
-        for shelf in &mut self.shelves {
-            if shelf.height >= height
-                && shelf.height <= height.saturating_mul(2).max(height)
-                && shelf.cursor_x.saturating_add(width) <= self.atlas_size
-            {
-                let rect = AtlasRect {
-                    x: shelf.cursor_x,
-                    y: shelf.y,
-                    width,
-                    height,
-                };
-                shelf.cursor_x = shelf.cursor_x.saturating_add(padded_w);
-                return Some(rect);
-            }
-        }
-
-        if self.next_y.saturating_add(height) > self.atlas_size {
-            return None;
-        }
-        let y = self.next_y;
-        self.next_y = self.next_y.saturating_add(padded_h);
-        self.shelves.push(Shelf {
-            y,
-            height,
-            cursor_x: padded_w,
-        });
-        Some(AtlasRect { x: 0, y, width, height })
-    }
-}
+pub use packer::{
+    AtlasRect, COOKIE_ATLAS_IDLE_EVICT_FRAMES, CookieAtlasError, CookieAtlasPacker, CookieAtlasStats, CookieKey,
+    CookieStamp, LIGHT_COOKIE_ATLAS_PADDING, LIGHT_COOKIE_ATLAS_SIZE, LIGHT_COOKIE_MAX_SLOT_SIZE, Placement,
+    clamped_cookie_extent,
+};
 
 /// GPU-backed shared 2D cookie & IES atlas.
 ///
@@ -444,6 +88,29 @@ impl CookieAtlas {
 
     pub fn begin_frame(&mut self) {
         self.packer.begin_frame();
+    }
+
+    pub fn mark_active(&mut self, key: CookieKey) {
+        self.packer.mark_active(key);
+    }
+
+    pub fn contains_key(&self, key: CookieKey) -> bool {
+        self.packer.contains_key(key)
+    }
+
+    pub fn evict_idle(&mut self, max_idle_frames: u64) -> usize {
+        let evicted = self.packer.evict_idle(max_idle_frames);
+        if self.packer.is_empty() {
+            self.texture = None;
+            self.view = None;
+        }
+        evicted
+    }
+
+    pub fn clear_and_release_gpu(&mut self) {
+        self.packer.clear();
+        self.texture = None;
+        self.view = None;
     }
 
     pub fn atlas_size(&self) -> u32 {
@@ -504,23 +171,32 @@ impl CookieAtlas {
             .get_resource::<GpuDevice>()
             .ok_or(CookieAtlasError::GpuUnavailable)?
             .clone();
-        self.ensure_gpu_texture(&gpu)?;
 
-        let placement = self.packer.place(key, raw_w, raw_h, stamp)?;
-        if placement.repacked {
-            // Re-uploaded entries on later calls in this or the next frame will
-            // refresh into their new rects; this key is copied right now.
-            self.packer.invalidate_stamps_for_repack();
-            // Restore current key's stamp so it does not re-copy next frame.
-            let (fresh_stamp, _, _) = inspect_cookie_source(world, texture)?;
-            let _ = self.packer.place(key, raw_w, raw_h, fresh_stamp);
-        }
+        // Prepare and validate the copy source before allocating or repacking
+        // an atlas slot so unsupported sources never mutate packer state or
+        // get registered as unchanged on a later frame.
+        let copy_source = prepare_cookie_copy_source(world, &gpu, texture)?;
+        let existed_before = self.packer.contains_key(key);
 
-        if placement.needs_copy {
-            self.copy_cookie_to_rect(world, &gpu, texture, placement.rect)?;
-            self.packer.record_copy();
-        }
-        Ok(placement.uv_rect)
+        let result = (|| -> Result<[f32; 4], CookieAtlasError> {
+            self.ensure_gpu_texture(&gpu)?;
+            let placement = self.packer.place(key, raw_w, raw_h, stamp)?;
+            if placement.needs_copy {
+                if let Err(err) = self.execute_cookie_copy(world, &gpu, &copy_source, placement.rect) {
+                    if existed_before {
+                        self.packer.mark_needs_recopy(key);
+                    } else {
+                        self.packer.remove_entry(key);
+                    }
+                    return Err(err);
+                }
+                self.packer.record_copy();
+            }
+            Ok(placement.uv_rect)
+        })();
+
+        copy_source.cleanup(world);
+        result
     }
 
     /// Resolve a linear CPU-decoded RGBA8 data texture (such as an IES profile)
@@ -554,12 +230,8 @@ impl CookieAtlas {
             .clone();
         self.ensure_gpu_texture(&gpu)?;
 
+        let existed_before = self.packer.contains_key(key);
         let placement = self.packer.place(key, lut_w, lut_h, stamp)?;
-        if placement.repacked {
-            self.packer.invalidate_stamps_for_repack();
-            let (fresh_stamp, _, _) = inspect_cookie_source(world, texture)?;
-            let _ = self.packer.place(key, lut_w, lut_h, fresh_stamp);
-        }
 
         if placement.needs_copy {
             let sampled = if placement.rect.width == lut_w && placement.rect.height == lut_h {
@@ -567,7 +239,14 @@ impl CookieAtlas {
             } else {
                 resample_scalar_grid(&values, lut_w, lut_h, placement.rect.width, placement.rect.height)
             };
-            self.write_scalar_f16_to_rect(&gpu, placement.rect, &sampled)?;
+            if let Err(err) = self.write_scalar_f16_to_rect(&gpu, placement.rect, &sampled) {
+                if existed_before {
+                    self.packer.mark_needs_recopy(key);
+                } else {
+                    self.packer.remove_entry(key);
+                }
+                return Err(err);
+            }
             self.packer.record_copy();
         }
         Ok((placement.uv_rect, Some(meta)))
@@ -613,31 +292,26 @@ impl CookieAtlas {
         .map_err(|_| CookieAtlasError::GpuUnavailable)
     }
 
-    fn copy_cookie_to_rect(
+    fn execute_cookie_copy(
         &self,
-        world: &mut World,
+        world: &World,
         gpu: &GpuDevice,
-        texture: TextureRef,
+        source: &PreparedCookieCopy,
         rect: AtlasRect,
     ) -> Result<(), CookieAtlasError> {
-        if let Some(filters) = try_resolve_filter_gpu(world, gpu) {
-            let src_gpu = resolve_sampled(world, texture, TextureColorSpace::Srgb).map_err(map_resolve_err)?;
-            let destroy_temp = matches!(texture_ref_parts(texture), TextureRefParts::Asset(_));
-            let result = self.blit_gpu_texture_to_rect(world, gpu, &filters, src_gpu, rect);
-            if destroy_temp && let Some(mut textures) = world.get_resource_mut::<TextureStore>() {
-                let _ = textures.destroy(src_gpu);
+        match source {
+            PreparedCookieCopy::GpuBlit { filters, src_gpu, .. } => {
+                self.blit_gpu_texture_to_rect(world, gpu, filters, *src_gpu, rect)
             }
-            return result;
+            PreparedCookieCopy::CpuFallback { pixels } => {
+                self.write_rgba8_srgb_to_rect(gpu, rect, pixels.width, pixels.height, &pixels.rgba)
+            }
         }
-
-        // Minimal headless/test fallback without FilterGpu: upload RGBA8 pixels directly.
-        let pixels = resolve_rgba8_pixels(world, texture, 16_384).map_err(map_resolve_err)?;
-        self.write_rgba8_srgb_to_rect(gpu, rect, pixels.width, pixels.height, &pixels.rgba)
     }
 
     fn blit_gpu_texture_to_rect(
         &self,
-        world: &mut World,
+        world: &World,
         gpu: &GpuDevice,
         filters: &FilterGpu,
         src_gpu: GpuTextureId,
@@ -647,21 +321,6 @@ impl CookieAtlas {
         let textures = world
             .get_resource::<TextureStore>()
             .ok_or(CookieAtlasError::GpuUnavailable)?;
-        if textures
-            .sample_count(src_gpu)
-            .map_err(|_| CookieAtlasError::GpuUnavailable)?
-            != 1
-        {
-            return Err(CookieAtlasError::Unsupported);
-        }
-        let src_format = textures.format(src_gpu).map_err(|_| CookieAtlasError::GpuUnavailable)?;
-        let filterable = gpu.texture_format_capabilities(src_format).is_some_and(|caps| {
-            caps.allowed_usages.contains(TextureUsages::TEXTURE_BINDING)
-                && caps.features.contains(TextureFormatFeatures::FILTERABLE)
-        });
-        if !filterable {
-            return Err(CookieAtlasError::Unsupported);
-        }
         let source_view = textures.view(src_gpu).map_err(|_| CookieAtlasError::GpuUnavailable)?;
 
         let region = FilterRegion::full()
@@ -770,6 +429,84 @@ impl CookieAtlas {
         .map(|_| ())
         .map_err(|_| CookieAtlasError::GpuUnavailable)
     }
+}
+
+enum PreparedCookieCopy {
+    GpuBlit {
+        filters: FilterGpu,
+        src_gpu: GpuTextureId,
+        destroy_temp: bool,
+    },
+    CpuFallback {
+        pixels: ResolvedTexturePixels,
+    },
+}
+
+impl PreparedCookieCopy {
+    fn cleanup(&self, world: &mut World) {
+        if let Self::GpuBlit {
+            src_gpu,
+            destroy_temp: true,
+            ..
+        } = *self
+            && let Some(mut textures) = world.get_resource_mut::<TextureStore>()
+        {
+            let _ = textures.destroy(src_gpu);
+        }
+    }
+}
+
+fn prepare_cookie_copy_source(
+    world: &mut World,
+    gpu: &GpuDevice,
+    texture: TextureRef,
+) -> Result<PreparedCookieCopy, CookieAtlasError> {
+    if let Some(filters) = try_resolve_filter_gpu(world, gpu) {
+        let src_gpu = resolve_sampled(world, texture, TextureColorSpace::Srgb).map_err(map_resolve_err)?;
+        let destroy_temp = matches!(texture_ref_parts(texture), TextureRefParts::Asset(_));
+        let valid = validate_sampled_cookie_source(world, gpu, src_gpu);
+        if let Err(err) = valid {
+            if destroy_temp && let Some(mut textures) = world.get_resource_mut::<TextureStore>() {
+                let _ = textures.destroy(src_gpu);
+            }
+            return Err(err);
+        }
+        return Ok(PreparedCookieCopy::GpuBlit {
+            filters,
+            src_gpu,
+            destroy_temp,
+        });
+    }
+
+    // Minimal headless/test fallback without FilterGpu: upload RGBA8 pixels directly.
+    let pixels = resolve_rgba8_pixels(world, texture, 16_384).map_err(map_resolve_err)?;
+    Ok(PreparedCookieCopy::CpuFallback { pixels })
+}
+
+fn validate_sampled_cookie_source(
+    world: &World,
+    gpu: &GpuDevice,
+    src_gpu: GpuTextureId,
+) -> Result<(), CookieAtlasError> {
+    let textures = world
+        .get_resource::<TextureStore>()
+        .ok_or(CookieAtlasError::GpuUnavailable)?;
+    if textures
+        .sample_count(src_gpu)
+        .map_err(|_| CookieAtlasError::GpuUnavailable)?
+        != 1
+    {
+        return Err(CookieAtlasError::Unsupported);
+    }
+    let src_format = textures.format(src_gpu).map_err(|_| CookieAtlasError::GpuUnavailable)?;
+    let filterable = gpu.texture_format_capabilities(src_format).is_some_and(|caps| {
+        caps.allowed_usages.contains(TextureUsages::TEXTURE_BINDING)
+            && caps.features.contains(TextureFormatFeatures::FILTERABLE)
+    });
+    if !filterable {
+        return Err(CookieAtlasError::Unsupported);
+    }
+    Ok(())
 }
 
 fn try_resolve_filter_gpu(world: &mut World, gpu: &GpuDevice) -> Option<FilterGpu> {

@@ -267,6 +267,12 @@ pub(crate) fn execute_single_dispatch(
         Ok(())
     })();
 
+    if result.is_ok() {
+        for storage in &plan.storage_textures {
+            context.render_textures.mark_written(storage.render_texture);
+        }
+    }
+
     if let Some(bind_group) = bind_group {
         let _ = context.bind_groups.destroy_group(bind_group);
     }
@@ -327,6 +333,7 @@ struct ResolvedStorageTexture {
     binding: u32,
     format: RhiTextureFormat,
     texture: GpuTextureId,
+    render_texture: Handle<RenderTextureEntry>,
 }
 
 fn build_dispatch_plan(
@@ -480,6 +487,7 @@ fn build_dispatch_plan(
             binding: layout.binding,
             format: texture_format_to_rhi(layout.format),
             texture: target.color_texture,
+            render_texture: handle,
         });
     }
 

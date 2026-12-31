@@ -229,6 +229,7 @@ pub fn record_compute_dispatch_into_pass(
     }
     // Resolve storage textures (graph write named after the binding -> RenderTextureRegistry).
     let mut resolved_storage_textures: Vec<(u32, &crate::api::TextureView)> = Vec::new();
+    let mut written_render_textures: Vec<Handle<RenderTextureEntry>> = Vec::new();
     for layout in entry
         .storage_texture_layouts
         .iter()
@@ -253,6 +254,7 @@ pub fn record_compute_dispatch_into_pass(
                     .ok_or_else(invalid)?;
                 check_storage_render_texture(layout, texture)?;
                 let color_texture = RenderTextureState::of(texture).color_texture.ok_or_else(invalid)?;
+                written_render_textures.push(handle);
                 texture_store.view(color_texture).map_err(|_| invalid())?
             }
         };
@@ -344,5 +346,10 @@ pub fn record_compute_dispatch_into_pass(
         pass.set_bind_group(0, bg, &[]);
     }
     pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
+    if let Some(render_textures) = render_textures {
+        for handle in written_render_textures {
+            render_textures.mark_written_shared(handle);
+        }
+    }
     Ok(())
 }

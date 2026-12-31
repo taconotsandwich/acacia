@@ -84,8 +84,9 @@ pub use config::{
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use cookie_atlas::{
-    AtlasRect, CookieAtlas, CookieAtlasError, CookieAtlasPacker, CookieAtlasStats, CookieKey, CookieStamp,
-    LIGHT_COOKIE_ATLAS_PADDING, LIGHT_COOKIE_ATLAS_SIZE, LIGHT_COOKIE_MAX_SLOT_SIZE, clamped_cookie_extent,
+    AtlasRect, COOKIE_ATLAS_IDLE_EVICT_FRAMES, CookieAtlas, CookieAtlasError, CookieAtlasPacker, CookieAtlasStats,
+    CookieKey, CookieStamp, LIGHT_COOKIE_ATLAS_PADDING, LIGHT_COOKIE_ATLAS_SIZE, LIGHT_COOKIE_MAX_SLOT_SIZE,
+    clamped_cookie_extent,
 };
 pub use culling::{CullingParams, CullingResults, KindCuller};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
