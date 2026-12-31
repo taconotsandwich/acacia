@@ -97,7 +97,7 @@ impl DescriptorFieldGroup for LightDirectionKeys {
 ///
 /// An empty list (all sort layers lit) leaves the key out of the authored
 /// table so existing scenes and default component tables stay unchanged.
-pub struct TargetSortLayersField;
+pub(crate) struct TargetSortLayersField;
 
 impl DescriptorFieldGroup for TargetSortLayersField {
     type Value = Vec<SortLayer>;
@@ -116,10 +116,7 @@ impl DescriptorFieldGroup for TargetSortLayersField {
         if value.is_empty() {
             return;
         }
-        let mut normalized = value.clone();
-        normalized.sort_unstable_by_key(|layer| layer.index());
-        normalized.dedup();
-        let encoded = normalized
+        let encoded = crate::engine::normalize_sort_layers(value.clone())
             .into_iter()
             .map(|layer| Value::Integer(i64::from(layer.index())))
             .collect();
@@ -142,9 +139,7 @@ impl DescriptorFieldGroup for TargetSortLayersField {
                 .map_err(|_| field_error(component, &format!("{field}[{index}]"), "must be an integer in 0..=255"))?;
             layers.push(SortLayer::new(byte));
         }
-        layers.sort_unstable_by_key(|layer| layer.index());
-        layers.dedup();
-        Ok(layers)
+        Ok(crate::engine::normalize_sort_layers(layers))
     }
 }
 

@@ -5,7 +5,7 @@ use acacia_ecs::Resource;
 /// Marker resource inserted by `LightPlugin2D`.
 ///
 /// The sprite render feature reads for this resource in its own `build()` to
-/// decide whether to enable the normal-map MRT second attachment (Phase 3).
+/// decide whether to enable the normal-map MRT second attachment.
 /// If the resource is absent the sprite pass writes a single color target as
 /// normal and the `light2d` render pass is never added to the graph.
 #[derive(Debug, Default)]

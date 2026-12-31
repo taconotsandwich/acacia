@@ -55,7 +55,7 @@ fn check_spot_angle(angle: f32) -> Result<f32, Light2DError> {
     }
 }
 
-fn normalize_sort_layers(mut layers: Vec<SortLayer>) -> Vec<SortLayer> {
+pub(crate) fn normalize_sort_layers(mut layers: Vec<SortLayer>) -> Vec<SortLayer> {
     layers.sort_unstable_by_key(|layer| layer.index());
     layers.dedup();
     layers

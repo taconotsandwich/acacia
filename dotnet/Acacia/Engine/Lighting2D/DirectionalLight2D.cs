@@ -87,22 +87,22 @@ public sealed partial class DirectionalLight2D : Component2D
     /// <summary>
     /// Sort layers this light affects, stored sorted by ascending index and deduplicated.
     /// An empty list lights every sort layer.
-    /// Custom sprite shaders only output colour without the lit normal/layer attachment,
-    /// so their pixels count as sort layer 0 and a light targeting only other layers does
-    /// not light them.
+    /// Custom sprite shaders mask the lit normal/layer attachment, so their pixels keep the
+    /// sort layer of any lit pixel drawn beneath them and fall back to sort layer 0 only over
+    /// empty background.
     /// </summary>
     public unsafe IReadOnlyList<SortLayer> TargetSortLayers
     {
         get
         {
             FfiDirectionalLight2D data = ReadData();
-            return Light2DException.ReadTargetSortLayers(data.TargetSortLayers);
+            return TargetSortLayerMask.Read(data.TargetSortLayers);
         }
         set
         {
             ArgumentNullException.ThrowIfNull(value);
             FfiDirectionalLight2D data = ReadData();
-            Light2DException.WriteTargetSortLayers(data.TargetSortLayers, value);
+            TargetSortLayerMask.Write(data.TargetSortLayers, value);
             WriteData(data);
         }
     }
