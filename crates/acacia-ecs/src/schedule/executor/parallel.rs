@@ -1,11 +1,19 @@
 use alloc::vec::Vec;
+use core::time::Duration;
 
 use crate::world::World;
 use crate::world_access::WorldAccess;
 
 use super::super::ready::{ReadyExecutor, ReadyRoute, maximum_frontier_width};
 use super::run::{flush_commands_range, run_native_node, run_world_node};
-use super::{AccessMode, ExecutionNode, ExecutionPlacement, FrameOrigin, NodeTiming, PhaseExecutor, SystemGraph};
+use super::{
+    AccessMode, ExecutionNode, ExecutionPlacement, FrameOrigin, Instant, NodeTiming, PhaseExecutor, SystemGraph,
+};
+
+/// What handing one system to the pool and waiting for it costs the schedule
+/// thread. A segment whose systems ran for less than this each, on average,
+/// is over sooner on the schedule thread, whatever the number of workers.
+pub(super) const SYSTEM_HAND_OFF: Duration = Duration::from_micros(3);
 
 /// Profiler samples (spans, dropped counts, counters, gauges) a worker recorded
 /// while running a system, carried back to the schedule thread.
@@ -16,6 +24,8 @@ type WorkerSamples = ();
 
 struct CompletedNode {
     timing: Option<NodeTiming>,
+    /// How long the system ran, when the run timed each one.
+    work: Duration,
     samples: Option<WorkerSamples>,
     #[cfg(test)]
     worker_route: Option<ReadyRoute>,
@@ -29,6 +39,14 @@ struct SegmentPlan {
     initial_dependencies: Vec<u32>,
     dependents: Vec<Vec<usize>>,
     max_frontier_width: usize,
+    /// Whether two of the segment's nodes can run at once: some are ready
+    /// together, and one of them may run on a worker.
+    can_overlap: bool,
+    /// What handing the segment's systems to the pool costs.
+    hand_off: Duration,
+    /// How long the segment's systems ran together in the last run of this
+    /// plan: none before the first.
+    last_work: Option<Duration>,
 }
 
 impl SegmentPlan {
@@ -108,6 +126,20 @@ impl SegmentPlan {
         }
 
         self.max_frontier_width = maximum_frontier_width(&self.initial_dependencies, &self.dependents);
+        self.can_overlap = self.max_frontier_width > 1
+            && nodes[start..end]
+                .iter()
+                .any(|node| node.placement == ExecutionPlacement::AnyWorker);
+        self.hand_off = SYSTEM_HAND_OFF * u32::try_from(len).expect("segment node count fits in u32");
+        self.last_work = None;
+    }
+
+    /// Whether the segment runs on the schedule thread alone: when no two of
+    /// its nodes can overlap, or when its systems last ran for less than the
+    /// pool costs. A segment that has not run goes to the pool, which
+    /// measures it.
+    fn stays_on_schedule_thread(&self) -> bool {
+        !self.can_overlap || self.last_work.is_some_and(|work| work < self.hand_off)
     }
 }
 
@@ -173,6 +205,11 @@ impl ParallelExecutionScratch {
     pub(super) fn last_worker_run_counts(&self) -> (usize, usize) {
         (self.last_local_worker_runs, self.last_dispatched_worker_runs)
     }
+
+    #[cfg(test)]
+    pub(super) fn last_work(&mut self, segment: usize) -> &mut Option<Duration> {
+        &mut self.segments[segment].last_work
+    }
 }
 
 struct PanicResetGuard<'a> {
@@ -237,8 +274,10 @@ impl ParallelExecutionScratch {
         collect_spans: bool,
         timings: &mut Vec<NodeTiming>,
     ) {
-        let segment = &self.segments[segment_index];
+        let segment = &mut self.segments[segment_index];
         if segment.start < segment.end {
+            let pooled = !segment.stays_on_schedule_thread();
+            let frontier_width = if pooled { segment.max_frontier_width } else { 1 };
             self.ready_executor
                 .prepare(segment.start..segment.end, &segment.initial_dependencies);
             let mut guard = PanicResetGuard {
@@ -246,17 +285,28 @@ impl ParallelExecutionScratch {
                 completed: false,
             };
 
+            // A pooled run times each system, since they overlap; a run on
+            // the schedule thread times the segment once, and only when its
+            // length decides the next run.
+            let segment_started = (!pooled && segment.can_overlap).then(Instant::now);
             {
                 let cell = WorldAccess::from_world(&mut *world);
+                let start = segment.start;
                 guard.executor.execute(
                     &segment.dependents,
-                    segment.max_frontier_width,
-                    |local_index| node_route(&nodes[segment.start + local_index]),
+                    frontier_width,
+                    |local_index| node_route(&nodes[start + local_index]),
                     |node_index, route| {
-                        execute_segment_node::<PROFILED>(&nodes[node_index], cell, origin, collect_spans, route)
+                        let node = &nodes[node_index];
+                        execute_segment_node::<PROFILED>(node, cell, origin, collect_spans, route, pooled)
                     },
                 );
             }
+            let mut work = if pooled {
+                Some(Duration::ZERO)
+            } else {
+                segment_started.map(|started| started.elapsed())
+            };
 
             for completed in guard.executor.take_results() {
                 #[cfg(test)]
@@ -265,12 +315,14 @@ impl ParallelExecutionScratch {
                     Some(ReadyRoute::Worker) => self.last_dispatched_worker_runs += 1,
                     None => {}
                 }
+                work = work.map(|work| work + completed.work);
                 timings.extend(completed.timing);
                 if let Some(samples) = completed.samples {
                     absorb_worker_samples(samples, collect_spans);
                 }
             }
             guard.completed = true;
+            segment.last_work = work;
             flush_commands_range(nodes, world, segment.start, segment.end);
         }
 
@@ -295,13 +347,16 @@ fn execute_segment_node<const PROFILED: bool>(
     origin: FrameOrigin,
     collect_spans: bool,
     route: ReadyRoute,
+    timed: bool,
 ) -> CompletedNode {
+    let started = timed.then(Instant::now);
     let (timing, samples) = match route {
         ReadyRoute::Worker => run_worker_node::<PROFILED>(node, cell, origin, collect_spans),
         ReadyRoute::Caller => (run_native_node::<PROFILED>(node, cell, origin), None),
     };
     CompletedNode {
         timing,
+        work: started.map_or(Duration::ZERO, |started| started.elapsed()),
         samples,
         #[cfg(test)]
         worker_route: (node.placement == ExecutionPlacement::AnyWorker).then_some(route),

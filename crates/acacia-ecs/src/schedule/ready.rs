@@ -68,7 +68,10 @@ impl<J, O> ReadyExecutor<J, O> {
             assert!(result_slot.is_none(), "previous result was not consumed");
             self.remaining[index].store(initial_dependencies[index], Ordering::Relaxed);
         }
+        // Room for every job, so a run that follows a run of the other kind
+        // finds its frontier buffer allocated.
         self.ready.clear();
+        self.ready.reserve(count);
     }
 
     /// Execute all reachable jobs in dependency order and store outputs by job index.
