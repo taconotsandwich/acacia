@@ -66,6 +66,8 @@ fn an_app_with_every_provider_owning_plugin_serves_every_inspection_domain() {
         acacia_animation3d::inspection::ANIMATION3D_INSPECTION_DOMAIN,
         #[cfg(feature = "acacia-animation2d")]
         acacia_animation_core::engine::SPRITE_PLAYBACK_INSPECTION_DOMAIN,
+        #[cfg(feature = "acacia-animation2d")]
+        acacia_animation2d::inspection::skeletal::ANIMATION2D_SKELETAL_INSPECTION_DOMAIN,
         #[cfg(feature = "acacia-behavior")]
         acacia_behavior::inspection::BEHAVIOR_INSPECTION_DOMAIN,
         #[cfg(feature = "acacia-ui")]
