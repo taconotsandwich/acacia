@@ -94,14 +94,14 @@ Package: `acacia-ui`. Zone: runtime.
 10. `appearance` is `none` initially, as on the web; the UA sheet sets
     `auto` on form controls and `acacia-split-view`. A winning `none`
     drops the replaceable UA control defaults. `base-select` keeps what
-    `auto` keeps plus `::checkmark` and a `1.8em` `select` minimum.
+    `auto` keeps plus `::checkmark` and a `1.5rem` `select` minimum.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
 12. Font-relative units follow CSS Values 4 § 6.1.1: font and line height resolve first, so `em`, `ch`, `ex`, `lh`
     measure the element's own (the parent's in `font-size`, `lh` in `line-height`). `StyleContext::fonts` gives
     `ch`/`ex` (else half an em) and `normal` (else 1.2em; `LineHeight::resolve_on_device_pixels` snaps metrics).
-    The root, `font-size: initial`, and built-in tooltip/picker boxes start at 16px times `MediaEnvironment::text_scale`:
-    `rem`, `em`, percentages and UA control sizes follow it; `px` and an `em` in a condition do not.
+    The root and `font-size: initial` start at 16px times `MediaEnvironment::text_scale`: `rem`, `em` and percentages
+    follow it; `px` and an `em` in a condition do not. A `rem` in a UA sheet is that size, never the page's root's.
 13. Math functions are typed per CSS Values 4 § 10.9. A
     `<length-percentage>` tree that needs its basis or an anchor stays an
     interned `LengthCalc`; the rest folds where it is parsed. Insets read

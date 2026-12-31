@@ -151,6 +151,25 @@ impl MatchedDeclaration<'_> {
             self.source_order,
         )
     }
+
+    /// What this declaration's units are worth on an element where the page's
+    /// are worth `page`. A `rem` in a user-agent sheet is the initial font
+    /// size, never the root's: a browser sizes its own controls from its
+    /// default font size, whatever size the page gives its root.
+    fn unit_context<'c>(&self, page: &'c units::Context, media: MediaEnvironment) -> Cow<'c, units::Context> {
+        let root_font_size = match self.origin {
+            CascadeOrigin::UserAgent => media.initial_font_size(),
+            CascadeOrigin::Author => page.root_font_size,
+        };
+        if root_font_size == page.root_font_size {
+            Cow::Borrowed(page)
+        } else {
+            Cow::Owned(units::Context {
+                root_font_size,
+                ..*page
+            })
+        }
+    }
 }
 
 impl StyleResolver {
@@ -640,7 +659,7 @@ fn cascade_with_container(
         apply_declaration(
             matched[index].value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,
@@ -668,7 +687,7 @@ fn cascade_with_container(
         apply_declaration(
             matched[index].value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,
@@ -699,7 +718,7 @@ fn cascade_with_container(
         apply_declaration(
             matched[index].value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,
@@ -720,7 +739,7 @@ fn cascade_with_container(
         apply_declaration(
             matched[index].value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,
@@ -734,7 +753,7 @@ fn cascade_with_container(
         apply_declaration(
             matched[index].value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,
@@ -752,7 +771,7 @@ fn cascade_with_container(
         apply_declaration(
             matched[index].value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,
@@ -783,7 +802,7 @@ fn cascade_with_container(
         apply_declaration(
             value,
             &environment,
-            &context,
+            &matched[index].unit_context(&context, scope.media),
             &mut style,
             parent_style,
             &mut dependencies,

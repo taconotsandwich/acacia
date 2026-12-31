@@ -96,12 +96,12 @@ input { touch-action: none; }
 input, select, button, textarea { font: 0.8333333rem system-ui; }
 input[type="checkbox" i], input[type="radio" i] {
     box-sizing: border-box;
-    width: 0.975em;
-    height: 0.975em;
-    margin: 0.22500001em 0.22500001em 0.22500001em 0.3em;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    margin: 0.1875rem 0.1875rem 0.1875rem 0.25rem;
 }
-input[type="radio" i] { margin: 0.22500001em 0.22500001em 0 0.375em; }
-input[type="range" i] { width: 9.675em; height: 1.2em; margin: 0.15em; }
+input[type="radio" i] { margin: 0.1875rem 0.1875rem 0 0.3125rem; }
+input[type="range" i] { width: 8.0625rem; height: 1rem; margin: 0.125rem; }
 input[type="search" i] { box-sizing: border-box; }
 progress { box-sizing: border-box; width: 10em; height: 1em; vertical-align: -0.2em; }
 meter { box-sizing: border-box; width: 5em; height: 1em; vertical-align: -0.2em; }
@@ -149,15 +149,15 @@ input[type="checkbox" i], input[type="radio" i], input[type="range" i] {
 }
 input[type="color" i] {
     box-sizing: border-box;
-    width: 3.75em;
-    height: 2.025em;
+    width: 3.125rem;
+    height: 1.6875rem;
     padding: 1px 2px;
     background-color: #efefef;
     cursor: default;
 }
 input[type="date" i], input[type="month" i], input[type="week" i], input[type="time" i],
 input[type="datetime-local" i] {
-    padding-right: 1.65em;
+    padding-right: 1.375rem;
     white-space: pre;
     cursor: default;
 }
@@ -184,7 +184,7 @@ pub(super) static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLoc
 });
 
 const UA_BASE_SELECT_CSS: &str = r#"
-select { min-width: 1.8000001em; min-height: 1.8000001em; }
+select { min-width: 1.5rem; min-height: 1.5rem; }
 "#;
 
 pub(super) static UA_BASE_SELECT_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
@@ -247,8 +247,8 @@ pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =
 /// unless a rule says otherwise, as a browser's are.
 const UA_FILE_SELECTOR_BUTTON_CSS: &str = r#"
 *::file-selector-button {
-    margin-right: 0.3em;
-    padding: 0.15em 0.525em;
+    margin-right: 0.25rem;
+    padding: 0.125rem 0.4375rem;
     background-color: #efefef;
     border-width: 1px;
     border-style: solid;

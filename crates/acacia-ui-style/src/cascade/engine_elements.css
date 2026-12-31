@@ -4,8 +4,8 @@ acacia-split-view {
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    row-gap: 0.375em !important;
-    column-gap: 0.375em !important;
+    row-gap: 0.375rem !important;
+    column-gap: 0.375rem !important;
     appearance: auto;
 }
 acacia-split-view[aria-orientation="vertical"] { flex-direction: column !important; }
