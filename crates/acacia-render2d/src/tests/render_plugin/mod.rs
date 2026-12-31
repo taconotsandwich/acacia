@@ -126,6 +126,34 @@ fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
     assert!(produces("acacia::sprites").contains(&PipelineSlot::Color("ldr".to_string())));
 }
 
+/// A 3D camera's renderer may draw sprites and no mesh. The 2D layer added to
+/// it draws only a `Camera2D`'s view, never the 3D camera's sprites again.
+#[test]
+fn a_3d_chain_of_world_sprites_alone_gets_the_camera2d_layer() {
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
+    for id in ["acacia::tonemap", "acacia::composite"] {
+        pipeline.add_feature(Box::new(TestFeature { id }));
+    }
+
+    ensure_sprites_features(&mut pipeline);
+    let inserted = sprites_target(&pipeline);
+    ensure_sprites_features(&mut pipeline);
+
+    let ldr = PipelineSlot::Color("ldr".to_string());
+    assert_eq!(inserted, ldr, "the inserted layer draws over the tone-mapped image");
+    assert_eq!(sprites_target(&pipeline), ldr, "reconciling keeps it there");
+}
+
+fn sprites_target(pipeline: &AcaciaRenderer) -> PipelineSlot {
+    let sprites = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == "acacia::sprites")
+        .expect("sprite feature should be registered");
+    sprites.produces[0].clone()
+}
+
 #[test]
 fn plugin_targets_sprite_color_when_light2d_active() {
     let mut pipeline = AcaciaRenderer::new();
