@@ -7,7 +7,8 @@ use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
 use glam::{Mat4, Vec3};
 
 use crate::material::MaterialPassMask;
-use crate::{AcaciaGBufferFeature, AlphaMode, DiffusionProfile, DrawCommand, MaterialPassBindGroups};
+use crate::{AcaciaGBufferFeature, DiffusionProfile, DrawCommand, MaterialPassBindGroups};
+use acacia_core::AlphaMode;
 
 fn graph(world: &World, scatter: bool, samples: u32) -> RhiRenderGraph {
     let mut pipeline = AcaciaRenderer::new();
@@ -65,6 +66,7 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         moving: false,
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Pbr,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::GBUFFER,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: crate::sort_key::SortKey::default(),
@@ -203,6 +205,7 @@ fn gpu_culled_view_excludes_subsurface_draws_outside_layer_mask_or_frustum() {
         moving: false,
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Pbr,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::GBUFFER,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: crate::sort_key::SortKey::default(),

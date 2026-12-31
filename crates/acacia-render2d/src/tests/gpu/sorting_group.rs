@@ -326,6 +326,7 @@ fn compile_sprite_material_fixture(gpu: &GpuDevice) -> SpriteMaterialFixture {
         other => panic!("unsupported backend {other:?}"),
     };
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://palette_outline_sprite".to_string(),
         virtual_path: "assets/shaders/palette_outline_sprite.wgsl".to_string(),
         source: PALETTE_OUTLINE_WGSL.to_string(),
@@ -354,6 +355,7 @@ fn compile_sprite_material_fixture(gpu: &GpuDevice) -> SpriteMaterialFixture {
         mip: FilterMode::Nearest,
     };
     let shader_asset = MaterialShader {
+        schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(wgsl_id),
         abi_digest: [1; 32],
         interface_digest: [2; 32],
@@ -396,17 +398,19 @@ fn compile_sprite_material_fixture(gpu: &GpuDevice) -> SpriteMaterialFixture {
             visibility: ShaderStages::FRAGMENT,
             state: nearest_sampler,
         }],
-        passes: vec![MaterialPass {
-            name: "sprite".to_string(),
-            tag: MaterialPassTag::SPRITE,
-            vertex_entry: "vs_sprite".to_string(),
-            fragment_entry: Some("fs_sprite".to_string()),
-            cull: MaterialCullMode::None,
-            front_face: Default::default(),
-            depth_compare: CompareFunction::LessEqual,
-            depth_write: false,
-            blend: MaterialBlendMode::Alpha,
-        }],
+        render: acacia_render::material::MaterialShaderRender::Passes {
+            passes: vec![MaterialPass {
+                name: "sprite".to_string(),
+                tag: MaterialPassTag::SPRITE,
+                vertex_entry: "vs_sprite".to_string(),
+                fragment_entry: Some("fs_sprite".to_string()),
+                cull: MaterialCullMode::None,
+                front_face: Default::default(),
+                depth_compare: CompareFunction::LessEqual,
+                depth_write: false,
+                blend: MaterialBlendMode::Alpha,
+            }],
+        },
     };
     // 2x2 palette LUT:
     // row 0 (v=0.25): [blue, green]
@@ -471,6 +475,7 @@ fn populate_sprite_material_server(
 
     for &(id, outline, palette_row, use_outline) in instances {
         let inst = material_instance_from_data(MaterialInstanceData {
+            surface: None,
             shader: AssetRef::new(fixture.shader_id),
             shader_descriptor_digest: fixture.shader_asset.descriptor_digest,
             value_digest: [7; 32],

@@ -93,6 +93,7 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         &fixture
             .init
             .pbr_pipeline
+            .builtin()
             .lookup(PbrVariantKey {
                 pass: PbrPass::Transparent,
                 crossfade: false,
@@ -130,6 +131,7 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         &fixture
             .init
             .pbr_pipeline
+            .builtin()
             .lookup(PbrVariantKey {
                 pass: PbrPass::ForwardTransmissive,
                 crossfade: false,
@@ -208,6 +210,7 @@ fn shade(fixture: &Fixture, groups: [GpuBindGroupId; 2], sources: &LightingSourc
     let forward = draw_pbr(
         fixture,
         &pipelines
+            .builtin()
             .lookup(PbrVariantKey {
                 pass: PbrPass::ForwardOpaque,
                 crossfade: false,

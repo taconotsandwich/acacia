@@ -19,6 +19,12 @@ impl AssetLoader for MaterialShaderLoader {
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Self::Asset, AssetError> {
         let shader: MaterialShader = decode_material_definition(bytes)?;
+        if shader.schema != super::MATERIAL_SHADER_SCHEMA {
+            return Err(AssetError::Deserialize("unsupported material shader version".into()));
+        }
+        shader
+            .validate_uniform_layout()
+            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
         if shader.shader.is_nil() {
             return Err(AssetError::Deserialize(
                 "material shader contains a nil WGSL asset reference".to_string(),
@@ -54,6 +60,12 @@ impl AssetLoader for MaterialInstanceLoader {
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Self::Asset, AssetError> {
         let instance: MaterialInstance = decode_material_definition(bytes)?;
+        if instance.schema != super::MATERIAL_INSTANCE_SCHEMA {
+            return Err(AssetError::Deserialize("unsupported material instance version".into()));
+        }
+        if let Some(state) = instance.surface {
+            state.validate().map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        }
         if instance.shader.is_nil() {
             return Err(AssetError::Deserialize(
                 "material instance contains a nil material shader reference".to_string(),

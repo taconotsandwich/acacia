@@ -28,10 +28,10 @@ Package: `acacia-graph`. Zone: tooling.
 | `geometry` | `GraphViewport`, `GraphNodeBoxMetrics`: pan/zoom clamping and node port anchor layout (crate-private) |
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphSessionSummary`, `GraphContextActionExecution`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError` |
 | `session` | `GraphEditing` and `GraphSession` on `EditorSession`: concurrent `GraphSessionId` sessions, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, variables, clipboard, context actions, search entries, node previews, live inspection capture and per-session debug targets; `session::schemas` holds declared domains, hooks and providers |
-| `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
+| `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled`; `create_shader_graph_material_asset`, an instance of the material shader a Shader Graph publishes at `#graph/material.acaciadata` |
 | `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows, `apply_live_state` live overlay attachment, and `apply_node_preview_errors` failed-preview attachment |
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle` (evaluating panel previews outside the session borrow only on initial show, revision change, or provider replacement, deferred while dragging); `GraphPanelSnapshot` |
-| `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) and live route handler releasing the session borrow across `NodePreviews` provider calls |
+| `routes`, `host` | `ROUTES` (`GraphRoute`); the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) and live route handler releasing the session borrow across `NodePreviews` provider calls |
 | `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions after validating each schema with `acacia-graph`, reporting unreadable project packages once without compiler refusals, and refusing domains without a compiler from `acacia_import::compiled_graph_domains`, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS`; `shell::live` drives the toolbar debug-target picker and per-frame live overlay capture |
@@ -115,7 +115,7 @@ Package: `acacia-graph`. Zone: tooling.
 - `routes`: the route declarations. `host`: the session, projection,
   route handler and extension hooks; implies `routes`.
 - `inspector`: exposes `inspector_lines` for domain inspector windows.
-- `animation2d`, `animation3d`, `audio`, `behavior`, `rendering`: optional
+- `animation2d`, `animation3d`, `audio`, `behavior`, `rendering3d`: optional
   `acacia-import?/acacia-*` passthroughs enabled by domain graph editors so
   any host linking `host` compiles those domains' graph compilers.
 - `shell`: the Graph panel and the graph items of the asset create menu.

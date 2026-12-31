@@ -19,7 +19,7 @@ pub struct GraphCompilerPackages {
     pub animation3d: bool,
     pub audio: bool,
     pub behavior: bool,
-    pub rendering: bool,
+    pub rendering3d: bool,
 }
 
 /// Registers the authored Graph typed-data importer and the compilers whose
@@ -56,9 +56,9 @@ fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerReg
         #[cfg(feature = "import-worker-fixtures")]
         fixture_compilers::register(&mut compilers);
         #[cfg(feature = "rendering")]
-        if packages.rendering {
+        if packages.rendering3d {
             compilers
-                .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
+                .register(Arc::new(acacia_material::ShaderGraphCompiler::new()))
                 .expect("the built-in Shader Graph compiler domain is unique and valid");
         }
         #[cfg(feature = "animation2d")]

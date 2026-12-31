@@ -88,7 +88,7 @@ fn compiled_domains_matches_built_in_graph_compilers() {
         animation3d: true,
         audio: true,
         behavior: true,
-        rendering: true,
+        rendering3d: true,
     };
     assert_eq!(compiled_domains(all), built_in_graph_compilers(all).domains());
     assert_eq!(

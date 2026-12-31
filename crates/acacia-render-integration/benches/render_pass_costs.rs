@@ -156,7 +156,7 @@ fn benchmark_suite(c: &mut Criterion) {
     }
     // Maps of an indie, an AA and an AAA 2D game: cells a side and layers.
     let tilemap = |side, layers, iso| {
-        let mut app = scenes::tilemap_scene(&gpu, side, layers, iso);
+        let mut app = scenes::effects::tilemap_scene(&gpu, side, layers, iso);
         scenes::start_timing(&mut app, &gpu);
         app
     };
@@ -198,21 +198,21 @@ fn benchmark_suite(c: &mut Criterion) {
     }
     // Indie, AA and AAA counts of 64-point lines.
     {
-        let mut app = scenes::line_scene(&gpu, 50);
+        let mut app = scenes::effects::line_scene(&gpu, 50);
         scenes::start_timing(&mut app, &gpu);
         criterion_case!(group, "render-pass.lines.indie", |b| {
             time_passes(b, &mut app, &gpu, is_line_ribbons);
         });
     }
     {
-        let mut app = scenes::line_scene(&gpu, 500);
+        let mut app = scenes::effects::line_scene(&gpu, 500);
         scenes::start_timing(&mut app, &gpu);
         criterion_case!(group, "render-pass.lines.aa", |b| {
             time_passes(b, &mut app, &gpu, is_line_ribbons);
         });
     }
     {
-        let mut app = scenes::line_scene(&gpu, 5000);
+        let mut app = scenes::effects::line_scene(&gpu, 5000);
         scenes::start_timing(&mut app, &gpu);
         criterion_case!(group, "render-pass.lines.aaa", |b| {
             time_passes(b, &mut app, &gpu, is_line_ribbons);
@@ -304,49 +304,49 @@ fn benchmark_suite(c: &mut Criterion) {
         });
     }
     let particles = |scale, trail| {
-        let mut app = scenes::particle_scene(&gpu, scale, trail);
+        let mut app = scenes::effects::particle_scene(&gpu, scale, trail);
         scenes::start_timing(&mut app, &gpu);
         app
     };
     {
-        let mut app = particles(scenes::PARTICLES_INDIE, false);
+        let mut app = particles(scenes::effects::PARTICLES_INDIE, false);
         criterion_case!(group, "render-pass.particles.billboard.indie", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     {
-        let mut app = particles(scenes::PARTICLES_AA, false);
+        let mut app = particles(scenes::effects::PARTICLES_AA, false);
         criterion_case!(group, "render-pass.particles.billboard.aa", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     {
-        let mut app = particles(scenes::PARTICLES_AAA, false);
+        let mut app = particles(scenes::effects::PARTICLES_AAA, false);
         criterion_case!(group, "render-pass.particles.billboard.aaa", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     {
-        let mut app = particles(scenes::PARTICLES_INDIE, true);
+        let mut app = particles(scenes::effects::PARTICLES_INDIE, true);
         criterion_case!(group, "render-pass.particles.trail.indie", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     {
-        let mut app = particles(scenes::PARTICLES_AA, true);
+        let mut app = particles(scenes::effects::PARTICLES_AA, true);
         criterion_case!(group, "render-pass.particles.trail.aa", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     {
-        let mut app = particles(scenes::PARTICLES_AAA, true);
+        let mut app = particles(scenes::effects::PARTICLES_AAA, true);
         criterion_case!(group, "render-pass.particles.trail.aaa", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     // 2D sprites across indie, AA and AAA counts and atlas counts.
     let sprites = |count, atlases| {
-        let mut app = scenes::sprite_scene(&gpu, count, atlases);
+        let mut app = scenes::effects::sprite_scene(&gpu, count, atlases);
         scenes::start_timing(&mut app, &gpu);
         app
     };

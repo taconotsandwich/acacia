@@ -20,6 +20,12 @@ pub(super) fn is_default_opaque_list(desc: &RendererListDesc) -> bool {
         && desc.projection_matrix().is_none()
 }
 
+/// The pass a script names by index. A surface material has none: the engine
+/// composes its passes.
+pub(super) fn authored_pass(asset: &AuthoredMaterialAsset, index: u32) -> Option<&MaterialPass> {
+    asset.shader.render.explicit_passes()?.get(index as usize)
+}
+
 pub(super) fn resolve_target_formats(
     world: &World,
     res: &RenderResources<'_>,
@@ -64,6 +70,7 @@ pub(super) fn matches_default_hdr_target(world: &World, target: TargetFormats) -
 pub(super) fn try_default_builtin_pipeline(
     world: &World,
     kind: MaterialPipelineKind,
+    shader: &crate::draw::DrawShader,
     alpha_mode: AlphaMode,
     double_sided: bool,
     target: TargetFormats,
@@ -74,7 +81,7 @@ pub(super) fn try_default_builtin_pipeline(
     match kind {
         MaterialPipelineKind::Unlit => world
             .get_resource::<UnlitPipelineRes>()
-            .and_then(|res| res.pipeline_for(alpha_mode, double_sided).ok()),
+            .and_then(|res| res.family(shader).ok()?.pipeline_for(alpha_mode, double_sided).ok()),
         MaterialPipelineKind::Lit => world
             .get_resource::<LitPipelineRes>()
             .and_then(|res| res.pipeline_for(alpha_mode).ok()),
@@ -530,6 +537,7 @@ pub(super) fn resolve_override_instance_binding<'a>(
     Some(OverrideInstanceBinding::Stripped { bind_group, ranges })
 }
 
+/// The bind group a built-in pipeline draws `material` with.
 pub(super) fn resolve_builtin_bind_group(
     world: &World,
     res: &RenderResources<'_>,

@@ -1,23 +1,10 @@
+use acacia_editor_protocol::routes::RouteRequirement;
+
 const TRANSACTION_NOTE: &str = "Authored changes are validated and committed through one editor Graph transaction; this route accepts neither raw Graph documents nor source bytes.";
 
 acacia_editor_protocol::route_group! {
     pub enum GraphRoute in "acacia-graph";
     pub static ROUTES;
-    EDITOR_SESSION_SHADER_GRAPH_COMPILE => ShaderGraphCompile {
-        api: "Acacia.Editor.Session.ShaderGraph.Compile",
-        kind: Query,
-        scope: Session,
-        agent: true,
-        description: "Compile a shader node graph to a WGSL fragment shader. Each node evaluates to a vec4; the graph is the data model behind a visual shader editor and this is its codegen. Returns the generated WGSL source.",
-        arguments: [
-            ("nodes", "list<object>", true, "Graph nodes, each { id: u32, kind, ... }. kinds: 'color' {value:[r,g,b,a]}, 'scalar' {value}, 'uv', 'add'/'multiply' {a,b}, 'mix' {a,b,t} (a/b/t are node ids)."),
-            ("output", "u32", true, "Id of the node whose value the shader returns."),
-        ],
-        result: "string: the generated WGSL fragment shader",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-rendering")],
-        refresh: [],
-        notes: ["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
-    }
     EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE => CreateFromTemplate {
         api: "Acacia.Editor.Session.Graph.CreateFromTemplate",
         kind: CommandValue,
@@ -507,21 +494,31 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: ["Returns Unavailable payloads when no preview provider is registered."],
     }
+    EDITOR_SESSION_ASSETS_CREATE_SHADER_GRAPH_MATERIAL => CreateShaderGraphMaterial {
+        api: "Acacia.Editor.Session.Assets.CreateShaderGraphMaterial",
+        kind: CommandValue,
+        scope: Session,
+        agent: true,
+        description: "Create an instance of the material an authored Shader Graph publishes \
+                      and import it as a loadable Material.",
+        arguments: [
+            ("name", "string", true, "Asset file stem; written to assets/materials/<name>.acaciadata."),
+            ("graphAsset", "string AssetId", true, "Authored Shader Graph asset whose material the instance draws."),
+        ],
+        result: "string AssetId",
+        requirements: [RouteRequirement::OpenProject, RouteRequirement::EnginePackage("acacia-rendering3d")],
+        refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
+        notes: ["The instance names the material shader the graph publishes at \
+                 #graph/material.acaciadata, opaque and one-sided until edited."],
+    }
 }
-
-const SHADER_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
-    acacia_editor_protocol::routes::PackageRouteGroup {
-        order: 20,
-        routes: ROUTES.split_at(1).0,
-    };
 
 const PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =
     acacia_editor_protocol::routes::PackageRouteGroup {
         order: 130,
-        routes: ROUTES.split_at(1).1,
+        routes: ROUTES,
     };
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    registry.add(SHADER_ROUTES);
     registry.add(PACKAGE_ROUTES);
 }

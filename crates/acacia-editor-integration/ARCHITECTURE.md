@@ -85,7 +85,8 @@ None.
 
 - Package features match the catalog package identifiers and forward to
   `acacia-runtime`, `acacia-editor-manifest`, `acacia-editor-shaders`,
-  optional domain and editor dependencies, and `acacia-graph-editor?/animation2d`.
+  optional domain and editor dependencies, `acacia-graph-editor?/animation2d`
+  and `acacia-graph-editor?/rendering3d`.
 - `package-parity`, `project-tests`, `inspection-test-support`,
   `import-worker-fixtures`, and `editor-shell`: enable editor test-support,
   manifest, host, shell UI/app plugins, and capture capabilities needed by

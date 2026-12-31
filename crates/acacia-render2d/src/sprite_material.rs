@@ -384,7 +384,9 @@ impl SpriteMaterialGpuState {
         shader: &MaterialShader,
     ) -> Result<ShaderCacheKey, String> {
         let sprite_passes: Vec<MaterialPass> = shader
-            .passes
+            .render
+            .explicit_passes()
+            .unwrap_or(&[])
             .iter()
             .filter(|pass| pass.tag == MaterialPassTag::SPRITE)
             .cloned()

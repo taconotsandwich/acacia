@@ -6,11 +6,11 @@ use acacia_render3d::InstanceTable;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{DrawCommand, DrawLists};
-use crate::lighting_group::LightingInputs;
+use crate::lighting_group::{LightingGroups, LightingInputs, LightingVariant};
 use crate::material::MaterialPassMask;
 use crate::opaque_batches::draw::{CompactBufferIds, ResolvedPipelines, try_draw_opaque_buckets};
 use crate::opaque_batches::{BatchPipelineSpec, OpaqueBucket};
-use crate::pbr::{DeferredLightingPipelineRes, PbrPass, PbrPipelineRes, PbrVariantKey};
+use crate::pbr::{DeferredLightingPipelineRes, PbrPass, PbrPipelineRes, PbrSelection, PbrVariantKey};
 use crate::scene_color::{SCENE_COLOR_READY, SceneColorTarget};
 
 mod deferred;
@@ -49,17 +49,20 @@ impl PbrBucketPass {
     }
 }
 
-/// Draw each of `draws` that its material draws in its pass, with the
-/// material's bind group for that pass, through the pipeline `pipeline_for`
-/// picks for it, once the groups before the model's are bound. The pipeline
-/// is rebound only where the pick changes: across a crossfade or cull-mode
-/// boundary.
+/// Draw the batches of `buckets` in `bucket_pass`, once group 0 is bound. A
+/// program lit in the pass binds its lighting group from `lighting` at group
+/// 1. `None` when the frame has no batches.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a pass's encoder, resources and batches are separate borrows"
+)]
 pub(crate) fn draw_pbr_opaque_buckets(
     pass: &mut RenderPass<'_>,
     world: &World,
     res: &RenderResources<'_>,
     pipeline_res: &PbrPipelineRes,
     bucket_pass: PbrBucketPass,
+    lighting: &mut LightingGroups<'_>,
     buffers: Option<CompactBufferIds>,
     buckets: &[OpaqueBucket],
 ) -> Option<bool> {
@@ -67,39 +70,72 @@ pub(crate) fn draw_pbr_opaque_buckets(
         BatchPipelineSpec::Pbr {
             crossfade,
             double_sided,
-        } => pipeline_res
-            .lookup_for(
+            shader,
+        } => {
+            let PbrSelection {
+                pipeline,
+                lighting: variant,
+            } = pipeline_res.lookup_for(
+                shader,
                 PbrVariantKey {
                     pass: bucket_pass.pass,
                     crossfade: *crossfade,
                     double_sided: *double_sided,
                 },
                 bucket_pass.cookies_active,
-            )
-            .map(ResolvedPipelines::One),
+            )?;
+            let Some(variant) = variant else {
+                return Ok(ResolvedPipelines::One(pipeline));
+            };
+            if bucket_pass.cookies_active
+                && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
+            {
+                group.log_cookie_budget_drops(res.gpu, bucket_pass.pass == PbrPass::ForwardOpaque, variant);
+            }
+            let group = lighting
+                .get(world, res, variant)
+                .cloned()
+                .ok_or_else(|| acacia_gpu::GpuError::Command("lighting group unavailable".into()))?;
+            Ok(ResolvedPipelines::Lit {
+                pipeline,
+                variant,
+                group,
+            })
+        }
         _ => Err(acacia_gpu::GpuError::Command("unexpected non-PBR batch spec".into())),
     })
 }
 
+/// Draw each of `draws` that its material draws in its pass, with the
+/// material's bind group for that pass, through the pipeline `select` picks
+/// for it, once group 0 is bound. The pipeline is rebound only where the pick
+/// changes: across a program, crossfade or cull-mode boundary. A pick that
+/// names a lighting variant binds that variant's group from `lighting` at
+/// group 1; a pick without one draws over the group 1 the caller bound.
 fn draw_pbr<'a>(
     pass: &mut RenderPass<'_>,
     world: &World,
     res: &RenderResources<'_>,
     draws: impl Iterator<Item = (&'a DrawCommand, MaterialPassMask)>,
-    pipeline_for: impl Fn(&DrawCommand) -> Result<RenderPipeline, acacia_gpu::GpuError>,
+    lighting: &mut LightingGroups<'_>,
+    select: impl Fn(&DrawCommand) -> Result<PbrSelection, acacia_gpu::GpuError>,
 ) -> bool {
     let Some(table_bg) = instance_table_group(world, res) else {
         return false;
     };
     let mut encoded = true;
     let mut current_pipeline: Option<RenderPipeline> = None;
+    let mut current_lighting: Option<LightingVariant> = None;
     for (cmd, pass_mask) in draws {
         if !cmd.material_passes.contains(pass_mask) {
             continue;
         }
 
-        let pipeline = match pipeline_for(cmd) {
-            Ok(pipeline) => pipeline,
+        let PbrSelection {
+            pipeline,
+            lighting: variant,
+        } = match select(cmd) {
+            Ok(selection) => selection,
             Err(acacia_gpu::GpuError::PipelineNotReady) => {
                 encoded = false;
                 continue;
@@ -110,6 +146,16 @@ fn draw_pbr<'a>(
                 continue;
             }
         };
+        if let Some(variant) = variant
+            && current_lighting != Some(variant)
+        {
+            let Some(group) = lighting.get(world, res, variant) else {
+                encoded = false;
+                continue;
+            };
+            pass.set_bind_group(1, group, &[]);
+            current_lighting = Some(variant);
+        }
         if current_pipeline.as_ref() != Some(&pipeline) {
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(2, table_bg, &[]);

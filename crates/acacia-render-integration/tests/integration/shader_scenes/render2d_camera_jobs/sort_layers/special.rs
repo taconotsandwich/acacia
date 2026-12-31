@@ -11,8 +11,8 @@ use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetServer, DevelopmentCatalog, Handle};
 use acacia_render::engine::{MaterialInstanceData, material_instance_from_data};
 use acacia_render::material::{
-    MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialInstanceLoader, MaterialPass, MaterialPassTag,
-    MaterialShader, MaterialShaderLoader,
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialInstanceLoader,
+    MaterialPass, MaterialPassTag, MaterialShader, MaterialShaderLoader, MaterialShaderRender,
 };
 use acacia_render2d::{SpriteAlphaEncoding, SpriteDrawMode, SpriteMesh, SpriteRenderer};
 use acacia_rhi::{ShaderStages, TextureFormat};
@@ -44,6 +44,7 @@ fn install_custom_sprite_material(app: &mut App, gpu: &GpuDevice) -> Handle<Mate
         library_key: "project://custom_sort_layer_sprite".to_string(),
         virtual_path: "assets/shaders/custom_sort_layer_sprite.wgsl".to_string(),
         source: CUSTOM_PASSTHROUGH_SPRITE_WGSL.to_string(),
+        surface: None,
     };
     let (project_lib, built) = build_player_shader_library(
         &[],
@@ -73,6 +74,7 @@ fn install_custom_sprite_material(app: &mut App, gpu: &GpuDevice) -> Handle<Mate
     let instance_id = AssetId::new();
 
     let material_shader = MaterialShader {
+        schema: MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(wgsl_id),
         abi_digest: [1; 32],
         interface_digest: [2; 32],
@@ -81,17 +83,19 @@ fn install_custom_sprite_material(app: &mut App, gpu: &GpuDevice) -> Handle<Mate
         uniform_visibility: ShaderStages::FRAGMENT,
         properties: Vec::new(),
         samplers: Vec::new(),
-        passes: vec![MaterialPass {
-            name: "sprite".to_string(),
-            tag: MaterialPassTag::SPRITE,
-            vertex_entry: "vs_sprite".to_string(),
-            fragment_entry: Some("fs_sprite".to_string()),
-            cull: MaterialCullMode::None,
-            front_face: Default::default(),
-            depth_compare: CompareFunction::LessEqual,
-            depth_write: false,
-            blend: MaterialBlendMode::Alpha,
-        }],
+        render: MaterialShaderRender::Passes {
+            passes: vec![MaterialPass {
+                name: "sprite".to_string(),
+                tag: MaterialPassTag::SPRITE,
+                vertex_entry: "vs_sprite".to_string(),
+                fragment_entry: Some("fs_sprite".to_string()),
+                cull: MaterialCullMode::None,
+                front_face: Default::default(),
+                depth_compare: CompareFunction::LessEqual,
+                depth_write: false,
+                blend: MaterialBlendMode::Alpha,
+            }],
+        },
     };
     let instance = material_instance_from_data(MaterialInstanceData {
         shader: AssetRef::new(shader_id),
@@ -99,6 +103,7 @@ fn install_custom_sprite_material(app: &mut App, gpu: &GpuDevice) -> Handle<Mate
         value_digest: [7; 32],
         uniform_words: Vec::new(),
         textures: Vec::new(),
+        surface: None,
     });
 
     let mut server = app.world.resource_mut::<AssetServer>();

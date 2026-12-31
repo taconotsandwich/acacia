@@ -186,6 +186,7 @@ impl MaterialRenderGraphExecutor {
         world: &World,
         res: &RenderResources<'_>,
         kind: MaterialPipelineKind,
+        shader: &crate::draw::DrawShader,
         alpha_mode: AlphaMode,
         double_sided: bool,
         target: TargetFormats,
@@ -199,9 +200,15 @@ impl MaterialRenderGraphExecutor {
         if !has_override
             && topology == PrimitiveTopology::TriangleList
             && let Some(pipeline) =
-                try_default_builtin_pipeline(world, kind, alpha_mode, effective_double_sided, target)
+                try_default_builtin_pipeline(world, kind, shader, alpha_mode, effective_double_sided, target)
         {
             return Some(pipeline);
+        }
+        // An authored surface's program is built for the scene target alone, so
+        // another target or a state override draws nothing rather than the
+        // built-in shader over the wrong material layout.
+        if *shader != crate::draw::DrawShader::Builtin {
+            return None;
         }
 
         let key = BuiltinPipelineKey {

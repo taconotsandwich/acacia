@@ -16,6 +16,7 @@ pub mod diffusion_profile;
 pub mod draw;
 pub mod engine;
 pub mod features;
+mod gbuffer_contract;
 pub mod gpu_init;
 pub mod light_buffer;
 pub mod light_clusters;
@@ -42,14 +43,19 @@ pub use reflections::{
 pub mod scene_color;
 mod subsurface;
 pub use subsurface::AcaciaSubsurfaceFeature;
+#[cfg(feature = "graph-authoring")]
+pub mod shader_graph_compiler;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
+#[cfg(feature = "graph-authoring")]
+pub mod shader_subgraph;
 pub mod shadow_feature;
 pub mod sky_feature;
 pub mod skybox_load;
 pub mod sort_key;
 pub mod stylized;
+mod surface_programs;
 pub mod systems;
 pub mod unlit;
 mod vertex_media;
@@ -64,7 +70,7 @@ pub use diffusion_profile::{
     GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
 };
 pub use draw::{
-    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
+    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, DrawShader, MaterialBindGroupStore,
     MaterialPassBindGroups, upload_image_texture,
 };
 pub use features::{AcaciaOpaqueFeature, AcaciaTransparentFeature};
@@ -81,14 +87,15 @@ pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{LitPlugin, prepare_lights};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
-    AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
+    MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
     MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore,
 };
 pub use opaque_batches::{AcaciaOpaqueCompactionFeature, OpaqueBatches, OpaqueBucket};
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
-    PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,
+    PbrPipelineRes, PbrProgramPipelines, PbrSelection, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular,
+    Subsurface, Transmission,
 };
 pub use pbr_features::{
     AcaciaDeferredLightingFeature, AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature,
@@ -104,17 +111,27 @@ pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
     AcaciaSceneColorCopyFeature, SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorTarget, prepare_scene_color_target,
 };
+#[cfg(feature = "graph-authoring")]
+pub use shader_graph_compiler::ShaderGraphCompiler;
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
+#[cfg(feature = "graph-authoring")]
+pub use shader_subgraph::{
+    SHADER_SUBGRAPH_SCHEMA, ShaderSubgraph, ShaderSubgraphDecodeError, ShaderSubgraphPortDefault,
+    ShaderSubgraphPortDescriptor, ShaderSubgraphValueType,
+};
 pub use shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes, point_cube_resolution, spot_array_resolution};
 pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms};
-pub use unlit::{UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture};
+pub use unlit::{
+    UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, UnlitProgramPipelines, create_white_fallback_texture,
+};
 
 mod warmup;
 pub use warmup::{ScenePipelineWarmup, SceneWarmupError, warm_scene};
 
 pub mod script;
+pub mod surface_variants;

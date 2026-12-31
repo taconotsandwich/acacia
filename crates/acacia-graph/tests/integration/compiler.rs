@@ -72,3 +72,66 @@ fn compile_context_collects_resolved_dependencies_outside_runtime() {
     assert_eq!(dependencies.len(), 1);
     assert!(diagnostics.is_empty());
 }
+
+struct SourceResolver {
+    asset: AssetId,
+    source: acacia_graph::GraphDocument,
+}
+
+impl GraphAssetResolver for SourceResolver {
+    fn resolve(
+        &mut self,
+        asset: AssetId,
+        _expected: Option<&acacia_graph::DescriptorRef>,
+    ) -> Result<AssetId, GraphAssetResolveError> {
+        Ok(asset)
+    }
+
+    fn graph(&mut self, asset: AssetId) -> Result<acacia_graph::GraphDocument, GraphAssetResolveError> {
+        if asset == self.asset {
+            Ok(self.source.clone())
+        } else {
+            Err(GraphAssetResolveError::Unresolved {
+                asset,
+                message: "unknown".to_string(),
+            })
+        }
+    }
+}
+
+#[test]
+fn compile_context_reads_graph_sources_and_records_them_as_dependencies() {
+    let source = GraphSourceDocument::parse(MINIMAL).unwrap().into_graph();
+    let asset = AssetId::from_stable_name("asset://test/subgraph");
+    let missing = AssetId::from_stable_name("asset://test/missing");
+    let mut resolver = SourceResolver {
+        asset,
+        source: source.clone(),
+    };
+    let target = GraphTargetProfile::default();
+    let mut context = GraphCompileContext::new(&target, &mut resolver);
+
+    assert_eq!(context.graph(asset).unwrap(), source);
+    assert!(matches!(
+        context.graph(missing),
+        Err(GraphAssetResolveError::Unresolved { asset, .. }) if asset == missing
+    ));
+    let (dependencies, diagnostics) = context.finish();
+
+    assert_eq!(dependencies, vec![asset]);
+    assert!(diagnostics.is_empty());
+}
+
+#[test]
+fn a_resolver_without_graph_sources_refuses_them_and_records_nothing() {
+    let asset = AssetId::from_stable_name("asset://test/subgraph");
+    let mut resolver = Resolver;
+    let target = GraphTargetProfile::default();
+    let mut context = GraphCompileContext::new(&target, &mut resolver);
+
+    assert!(matches!(
+        context.graph(asset),
+        Err(GraphAssetResolveError::Unresolved { asset: refused, .. }) if refused == asset
+    ));
+    assert!(context.finish().0.is_empty());
+}

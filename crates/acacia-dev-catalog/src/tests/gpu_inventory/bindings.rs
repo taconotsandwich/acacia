@@ -121,6 +121,11 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-material/src/tests/draw/material_bind_groups/texture_lifetime.rs",
         &["gpu.material-texture-lifetime"],
     ),
+    (
+        "crates/acacia-material/src/tests/draw/material_bind_groups/authored_color_space.rs",
+        &["gpu.material-texture-lifetime"],
+    ),
+    ("crates/acacia-material/src/tests/surface_programs/mod.rs", &["gpu.material-texture-lifetime"]),
     ("crates/acacia-material/src/tests/lit_plugin/mod.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/lit_plugin/cookies.rs", &["gpu.material-light-upload"]),
@@ -332,6 +337,56 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         concat!(
             "crates/acacia-render-integration/tests/integration/",
             "shader_scenes/mixed_camera_jobs/rendering_path/terrain_shadows.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/authored_surface.rs",
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/authored_surface/composition.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/shader_graph.rs",
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/lobes.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/normals.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/parameters.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/sampling.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/screen_position.rs",
         ),
         &["gpu.render-integration"],
     ),
@@ -581,6 +636,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_blur.rs", &["gpu.motion-blur"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors.rs", &["gpu.motion-vectors"]),
+    (
+        "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/shader_graph.rs",
+        &["gpu.motion-vectors-graph"],
+    ),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/cut.rs", &["gpu.motion-vectors"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/skinned.rs", &["gpu.motion-vectors"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/table.rs", &["gpu.motion-vectors"]),
@@ -673,6 +732,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-water/src/tests/gpu_cascades.rs", &["gpu.water-cascades"]),
     ("crates/acacia-winit/src/tests/capture/mod.rs", &["gpu.window-frame-capture"]),
     ("crates/acacia-rendering-editor/src/tests/present.rs", &["gpu.host-play-cpu"]),
+    (
+        "crates/acacia-rendering-editor/src/tests/authored_material_gpu_tests/surfaces.rs",
+        &["gpu.host-play-cpu"],
+    ),
     ("crates/acacia-rendering-editor/src/tests/presented_game_view.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-rendering-editor/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs", &["gpu.host-play-child"]),

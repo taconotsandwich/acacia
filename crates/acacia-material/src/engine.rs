@@ -5,7 +5,7 @@ pub mod builtin_fields;
 
 use std::any::Any;
 
-use acacia_core::MaterialPipelineKind;
+use acacia_core::{AlphaMode, MaterialPipelineKind};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
     GpuTextureId, SamplerCache, TextureStore,
@@ -15,9 +15,8 @@ use glam::{Vec2, Vec3};
 use crate::diffusion_profile::{DiffusionProfile, InvalidDiffusionProfile};
 use crate::lit::{LitMaterial, LitMaterialUniforms};
 use crate::material::{
-    AlphaMode, LitTextureSources, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
-    MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, StylizedTextureSources,
-    UnlitTextureSources,
+    LitTextureSources, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources,
+    MaterialUniforms, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, StylizedTextureSources, UnlitTextureSources,
 };
 use crate::pbr::{PbrMaterial, PbrMaterialUniforms};
 use crate::stylized::{StylizedMaterial, StylizedMaterialUniforms};

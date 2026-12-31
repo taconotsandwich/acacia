@@ -7,14 +7,14 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_core::{AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace, TextureColorSpace};
+use acacia_core::{AlphaMode, AssetId, AssetRef, Color, CompareFunction, Entity, FrontFace, TextureColorSpace};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, RuntimeTextureRegistry, TextureFormat};
 use acacia_light3d::DirectionalLight3D;
 use acacia_line::LineRenderer;
 use acacia_material::{
-    AlphaMode, AuthoredMaterialAsset, AuthoredMaterialStore, LitMaterial, Material, MaterialStore, OpaqueBatches,
-    OpaqueBucket, PbrMaterial, StylizedMaterial, UnlitMaterial,
+    AuthoredMaterialAsset, AuthoredMaterialStore, LitMaterial, Material, MaterialStore, OpaqueBatches, OpaqueBucket,
+    PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_render::material::{
     MaterialBlendMode, MaterialCullMode, MaterialInstanceTexture, MaterialPass, MaterialPassTag, MaterialProperty,
@@ -503,6 +503,7 @@ fn tinted_material(tag: MaterialPassTag, tint: [f32; 4], gain: f32) -> AuthoredM
     };
     let kind = MaterialPropertyKind::Color;
     let shader = MaterialShader {
+        schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(id),
         abi_digest: [0; 32],
         interface_digest: [0; 32],
@@ -520,24 +521,27 @@ fn tinted_material(tag: MaterialPassTag, tint: [f32; 4], gain: f32) -> AuthoredM
             visibility: map.visibility,
             state: Default::default(),
         }],
-        passes: [
-            ("tinted", tag, "vs_main"),
-            ("blit", MaterialPassTag::new("test_blit"), "vs_blit"),
-        ]
-        .map(|(name, tag, vertex_entry)| MaterialPass {
-            name: name.to_string(),
-            tag,
-            vertex_entry: vertex_entry.to_string(),
-            fragment_entry: Some("fs_main".to_string()),
-            cull: MaterialCullMode::Back,
-            front_face: FrontFace::Ccw,
-            depth_compare: CompareFunction::LessEqual,
-            depth_write: true,
-            blend: MaterialBlendMode::Opaque,
-        })
-        .to_vec(),
+        render: acacia_render::material::MaterialShaderRender::Passes {
+            passes: [
+                ("tinted", tag, "vs_main"),
+                ("blit", MaterialPassTag::new("test_blit"), "vs_blit"),
+            ]
+            .map(|(name, tag, vertex_entry)| MaterialPass {
+                name: name.to_string(),
+                tag,
+                vertex_entry: vertex_entry.to_string(),
+                fragment_entry: Some("fs_main".to_string()),
+                cull: MaterialCullMode::Back,
+                front_face: FrontFace::Ccw,
+                depth_compare: CompareFunction::LessEqual,
+                depth_write: true,
+                blend: MaterialBlendMode::Opaque,
+            })
+            .to_vec(),
+        },
     };
     let instance = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
+        surface: None,
         shader: AssetRef::new(id),
         shader_descriptor_digest: shader.descriptor_digest,
         value_digest: [6; 32],

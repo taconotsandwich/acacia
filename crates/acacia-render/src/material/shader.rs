@@ -8,7 +8,17 @@ use serde::{Deserialize, Serialize};
 
 use super::{MaterialPassTag, TextureSampler};
 
+mod render;
+pub use render::{
+    MATERIAL_ALPHA_CUTOFF_FIELD, MATERIAL_DOUBLE_SIDED_FIELD, MaterialPbrLobes, MaterialShaderRender,
+    MaterialShaderRenderDescriptor, MaterialSurfaceError, MaterialSurfaceState, MaterialSystemUniforms,
+};
+
 pub const MATERIAL_SHADER_SCHEMA: u32 = 0;
+
+fn material_shader_schema() -> u32 {
+    MATERIAL_SHADER_SCHEMA
+}
 
 /// The key of the material property `name`: the xxh64 hash of its name.
 pub fn material_property_key(name: &str) -> u64 {
@@ -40,7 +50,8 @@ pub struct MaterialShaderDescriptor {
     pub properties: Vec<MaterialPropertyDescriptor>,
     #[serde(default)]
     pub samplers: Vec<MaterialSamplerDescriptor>,
-    pub passes: Vec<MaterialPassDescriptor>,
+    #[serde(flatten)]
+    pub render: MaterialShaderRenderDescriptor,
 }
 
 /// Error validating or packing a material property [`Value`] against its [`MaterialPropertyKind`].
@@ -257,6 +268,8 @@ impl MaterialPropertyKind {
 #[serde(deny_unknown_fields)]
 pub struct MaterialPropertyDescriptor {
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shader_name: Option<String>,
     pub kind: MaterialPropertyKind,
     #[serde(default)]
     pub default: Option<Value>,
@@ -271,6 +284,10 @@ fn default_depth_compare() -> CompareFunction {
 }
 
 impl MaterialPropertyDescriptor {
+    pub fn shader_name(&self) -> &str {
+        self.shader_name.as_deref().unwrap_or(&self.name)
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -332,6 +349,8 @@ pub enum MaterialBlendMode {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialShader {
+    #[serde(default = "material_shader_schema")]
+    pub schema: u32,
     pub shader: AssetRef<Shader>,
     pub abi_digest: [u8; 32],
     pub interface_digest: [u8; 32],
@@ -340,7 +359,8 @@ pub struct MaterialShader {
     pub uniform_visibility: ShaderStages,
     pub properties: Vec<MaterialProperty>,
     pub samplers: Vec<MaterialSampler>,
-    pub passes: Vec<MaterialPass>,
+    #[serde(flatten)]
+    pub render: MaterialShaderRender,
 }
 
 impl MaterialShader {
@@ -380,6 +400,8 @@ pub struct MaterialTextureBinding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialProperty {
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shader_name: Option<String>,
     pub kind: MaterialPropertyKind,
     pub default: Value,
     #[serde(default)]
@@ -389,10 +411,15 @@ pub struct MaterialProperty {
 }
 
 impl MaterialProperty {
+    pub fn shader_name(&self) -> &str {
+        self.shader_name.as_deref().unwrap_or(&self.name)
+    }
+
     /// Builds a compiled uniform property entry.
     pub fn uniform(name: impl Into<String>, kind: MaterialPropertyKind, offset: u32, default: Value) -> Self {
         Self {
             name: name.into(),
+            shader_name: None,
             kind,
             default,
             offset,
@@ -404,6 +431,7 @@ impl MaterialProperty {
     pub fn texture_binding(name: impl Into<String>, default: AssetId, texture: MaterialTextureBinding) -> Self {
         Self {
             name: name.into(),
+            shader_name: None,
             kind: MaterialPropertyKind::Texture,
             default: Value::Asset(default),
             offset: 0,
@@ -417,6 +445,11 @@ impl MaterialProperty {
 
     pub fn kind_name(&self) -> &'static str {
         self.kind.as_str()
+    }
+
+    pub fn uniform_range(&self) -> Option<std::ops::Range<u32>> {
+        let size = self.kind.uniform_word_count()? as u32 * 4;
+        Some(self.offset..self.offset.saturating_add(size))
     }
 
     pub fn texture_default(&self) -> Option<AssetId> {

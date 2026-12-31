@@ -21,6 +21,7 @@ use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_tilemap::TilemapRenderPlugin2D;
 use glam::{Quat, Vec2, Vec3};
 
+mod authored_surface;
 mod camera_effects;
 mod decals;
 mod depth_precision;
@@ -34,11 +35,15 @@ mod material_colors;
 mod multisampling;
 mod output_preparation;
 mod pixels;
+mod project_material;
 #[cfg(feature = "acacia-particles3d")]
 mod vfx_depth;
 mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;
+#[cfg(feature = "test-shader-graphs")]
+mod shader_graph;
+mod surface_lighting;
 mod target_settings;
 #[cfg(feature = "acacia-terrain3d")]
 pub(super) mod terrain;

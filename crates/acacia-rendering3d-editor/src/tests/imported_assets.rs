@@ -144,6 +144,7 @@ fn authored_material_asset() -> AuthoredMaterialAsset {
         .load(&minimal_material_shader_bytes(shader_asset_id), &mut ctx)
         .expect("minimal MaterialShader decodes");
     let instance = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
+        surface: None,
         shader: AssetRef::new(material_shader_id),
         shader_descriptor_digest: [3; 32],
         value_digest: [4; 32],

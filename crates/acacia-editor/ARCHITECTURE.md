@@ -133,7 +133,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `test-support`: panel snapshot counting, comparable responses, the Play fixtures and the create-step
   proof (`assert_creation_is_one_undo_step`) the package editors and `acacia-play-child` test against.
-- `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`; `import-worker-fixtures`: forwarded to `acacia-import`.
+- `dimension-2d`, `dimension-3d` (`acacia-ecs`); `import-worker-fixtures`, `rendering3d-fixtures` (`acacia-import`).
 
 ## Testing
 

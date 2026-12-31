@@ -96,6 +96,7 @@ acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features 
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-inspection = { path = "../acacia-inspection", features = ["profiler"] }
+acacia-shader = { path = "../acacia-shader" }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }

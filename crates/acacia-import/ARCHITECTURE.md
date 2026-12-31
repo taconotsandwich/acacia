@@ -56,7 +56,7 @@ record or executes in a worker; its source is then analyzed again and its
 outputs validated. A failed step that read cache entries holds back its
 dependents; the batch plans again with those sources imported from source. Before commit, Stage 2 compiles project `.wgsl`, `MaterialShader`
 and `MaterialInstance` via `acacia-rendering-shader-aot` (skipping on a
-matching stamp), or marks them `BuildOnly` for server targets and projects
+matching stamp; a project with `acacia-rendering3d` gives it the PBR and unlit pass contracts of `acacia-material` for its authored surfaces), or marks them `BuildOnly` for server targets and projects
 without `acacia-rendering`, and emits root `CompiledAssetDiagnostic`s.
 Commit writes one generation and morph bindings; the batch reports it and its base.
 
@@ -115,7 +115,7 @@ Commit writes one generation and morph bindings; the batch reports it and its ba
   3D packages enable that `acacia-audio` dimension and its descriptors;
   `import-worker` adds `acacia-engine-packages`,
   `acacia-script-cs`, `acacia-node/node-references`; `shader-compiler` adds
-  `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot`.
+  `acacia-rendering-shader-aot`, `acacia-shader`, `acacia-shader-aot` and, with `acacia-rendering3d`, `acacia-material` (`shader-authoring`).
 - Dependents: `acacia-editor`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-build`, `acacia-import-cli`,
   `acacia-test-runner`, `acacia-dev-fixtures`, domain editors.

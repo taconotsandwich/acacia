@@ -80,6 +80,8 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/unlit/unlit.wgsl"),
     includes: &[
         include_pair!("shaders/common/material.wgsl"),
+        include_pair!("shaders/unlit/unlit_material.wgsl"),
+        include_pair!("shaders/unlit/passes.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
@@ -87,9 +89,10 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/aerial.wgsl"),
         include_pair!("shaders/common/froxel.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/common/color.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
-    define_sets: &[&[], &["GPU_DRIVEN_INSTANCING"], &["GPU_DRIVEN_INSTANCING", "BINDLESS"]],
+    define_sets: crate::surface_variants::UNLIT_DEFINE_SETS,
 };
 
 /// PBR gbuffer geometry shader, compiled by `PbrPipelineRes::new`.
@@ -107,6 +110,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/aerial.wgsl"),
         include_pair!("shaders/common/froxel.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/common/color.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
@@ -114,6 +118,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/material.wgsl"),
         include_pair!("shaders/common/gbuffer_output.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
+        include_pair!("shaders/pbr/passes.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/light/shadow_types.wgsl"),
@@ -143,46 +148,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/cluster_types.wgsl"),
         include_pair!("shaders/light/reflection_types.wgsl"),
     ],
-    define_sets: &[
-        &[],
-        &["LOD_CROSSFADE"],
-        &["HAS_SHADOWS"],
-        &["HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["ALPHA_TO_COVERAGE"],
-        &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
-        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
-        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_SSR"],
-        &["HAS_SSR", "LOD_CROSSFADE"],
-        &["HAS_SSR", "HAS_SHADOWS"],
-        &["HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_SSR", "ALPHA_TO_COVERAGE"],
-        &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
-        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
-        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_COOKIES"],
-        &["HAS_COOKIES", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "HAS_SHADOWS"],
-        &["HAS_COOKIES", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "ALPHA_TO_COVERAGE"],
-        &["HAS_COOKIES", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
-        &["HAS_COOKIES", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "HAS_SSR"],
-        &["HAS_COOKIES", "HAS_SSR", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "HAS_SSR", "HAS_SHADOWS"],
-        &["HAS_COOKIES", "HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "HAS_SSR", "ALPHA_TO_COVERAGE"],
-        &["HAS_COOKIES", "HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
-        &["HAS_COOKIES", "HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
-        &[
-            "HAS_COOKIES",
-            "HAS_SSR",
-            "ALPHA_TO_COVERAGE",
-            "HAS_SHADOWS",
-            "LOD_CROSSFADE",
-        ],
-    ],
+    define_sets: crate::surface_variants::PBR_DEFINE_SETS,
 };
 
 /// Deferred lighting fullscreen shader, compiled by
@@ -532,6 +498,42 @@ pub(crate) fn compose(set: &ShaderVariantSet, defines: &BTreeSet<String>) -> Str
     preprocess(set.root_path, set.root_source, defines, &provider)
         .unwrap_or_else(|e| panic!("{}: shader preprocessing failed: {e}", set.name))
         .wgsl
+}
+
+/// How a project surface shader of `kind` composes with the engine's passes.
+pub fn surface_shader_contract(
+    kind: crate::surface_variants::SurfaceShaderKind,
+) -> acacia_shader::SurfaceShaderContract {
+    use crate::surface_variants::SurfaceShaderKind;
+    let (trusted, root_imports, pass_import) = match kind {
+        SurfaceShaderKind::Pbr => (
+            PBR_GBUFFER,
+            &[
+                "shaders/common/vertex.wgsl",
+                "shaders/common/color.wgsl",
+                "shaders/common/screen_uv.wgsl",
+                "shaders/common/material.wgsl",
+                "shaders/pbr/shading/surface.wgsl",
+            ][..],
+            "shaders/pbr/passes.wgsl",
+        ),
+        SurfaceShaderKind::Unlit => (
+            UNLIT_FORWARD,
+            &[
+                "shaders/common/vertex.wgsl",
+                "shaders/common/color.wgsl",
+                "shaders/common/screen_uv.wgsl",
+            ][..],
+            "shaders/unlit/passes.wgsl",
+        ),
+    };
+    acacia_shader::SurfaceShaderContract {
+        trusted,
+        root_imports,
+        pass_import,
+        define_sets: kind.define_sets(),
+        reserved_variants: &[PBR_GBUFFER, UNLIT_FORWARD],
+    }
 }
 
 #[cfg(test)]

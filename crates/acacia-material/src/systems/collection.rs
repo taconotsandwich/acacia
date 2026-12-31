@@ -172,8 +172,8 @@ pub(super) fn emit_prepared_draw(emit: PreparedDrawEmit<'_>) {
 }
 
 /// Whether `prepared` draws through a pipeline whose `LOD_CROSSFADE` variant
-/// dithers: the lit, stylized and PBR shaders do; unlit and authored ones
-/// draw every pixel.
+/// dithers: the lit, stylized and PBR shaders do, authored PBR surfaces
+/// included; unlit shaders and explicit authored passes draw every pixel.
 fn dithers_lod(prepared: &PreparedRendererMaterial) -> bool {
     matches!(
         prepared,
@@ -215,6 +215,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     moving: emit.moving,
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
+                    shader: prepared.shader.clone(),
                     material_passes: prepared.material_passes,
                     shadow_casting_mode: emit.meta.shadow_casting_mode,
                     sort_key,
@@ -332,6 +333,7 @@ pub(super) fn collect_mesh_entity(
         table.clear_crossfade(input.entity);
         return;
     };
+    res.live_materials.insert(input.renderer.material());
 
     // A vertex override holds deformed vertices of the primary mesh (static
     // morphs, cloth), so an entity with one draws the primary mesh's indices
@@ -386,7 +388,6 @@ pub(super) fn collect_mesh_entity(
         input.transform.position(),
     );
     let moving = table.is_moving(slot);
-    res.live_materials.insert(input.renderer.material());
     let incoming = if input.visible && !is_runtime && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
         incoming_lod(res, input.mesh_filter, input.transform, lod).and_then(|incoming| {
             table
@@ -454,6 +455,7 @@ pub(super) fn collect_skinned_entity(
     ) else {
         return;
     };
+    res.live_materials.insert(input.renderer.material());
 
     let runtime_handle = acacia_render3d::engine::mesh_filter_runtime_handle(input.mesh_filter);
     let Some(base) = acacia_render3d::engine::mesh_filter_resolve_mesh(input.mesh_filter, res.runtime_meshes) else {
@@ -508,7 +510,6 @@ pub(super) fn collect_skinned_entity(
     );
     let previous_vertex_buffer = skinned_gpu_store.previous_vertices(input.entity);
     let moving = skinned_moving(table.is_moving(slot), previous_vertex_buffer.is_some());
-    res.live_materials.insert(input.renderer.material());
 
     emit_prepared_draw(PreparedDrawEmit {
         entity: input.entity,
@@ -562,6 +563,7 @@ pub(super) fn collect_billboard_entity(
     ) else {
         return;
     };
+    res.live_materials.insert(renderer.material());
     let Some(gpu_mesh) = billboard_quad.get_or_upload(res.gpu, res.buffers).cloned() else {
         return;
     };
@@ -569,7 +571,6 @@ pub(super) fn collect_billboard_entity(
     let model_matrix = Mat4::from_cols_array_2d(&record.model_matrix);
     let radius = record.bounds_radius;
     let moving = table.is_moving(slot);
-    res.live_materials.insert(renderer.material());
 
     emit_prepared_draw(PreparedDrawEmit {
         entity,

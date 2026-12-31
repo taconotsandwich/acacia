@@ -25,14 +25,20 @@ fn queue() -> &'static mpsc::Sender<Job> {
 }
 
 pub(crate) struct Compilation<T> {
-    result: Mutex<Option<Result<T, String>>>,
+    result: Mutex<CompilationState<T>>,
     finished: Condvar,
+}
+
+enum CompilationState<T> {
+    Pending,
+    Ready(Result<T, String>),
+    Invalidated,
 }
 
 impl<T: Clone + Send + 'static> Compilation<T> {
     pub fn new() -> Self {
         Self {
-            result: Mutex::new(None),
+            result: Mutex::new(CompilationState::Pending),
             finished: Condvar::new(),
         }
     }
@@ -43,7 +49,10 @@ impl<T: Clone + Send + 'static> Compilation<T> {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(compile))
                 .map_err(|_| "pipeline compiler panicked".to_string())
                 .and_then(|result| result.map_err(|error| error.to_string()));
-            *entry.result.lock().expect("pipeline result poisoned") = Some(result);
+            let mut state = entry.result.lock().expect("pipeline result poisoned");
+            if matches!(*state, CompilationState::Pending) {
+                *state = CompilationState::Ready(result);
+            }
             entry.finished.notify_all();
         });
         #[cfg(not(target_arch = "wasm32"))]
@@ -54,17 +63,24 @@ impl<T: Clone + Send + 'static> Compilation<T> {
 }
 
 impl<T: Clone> Compilation<T> {
+    pub fn invalidate(&self) {
+        *self.result.lock().expect("pipeline result poisoned") = CompilationState::Invalidated;
+        self.finished.notify_all();
+    }
+
     pub fn get(&self, wait: bool) -> Result<T, GpuError> {
         let mut result = self.result.lock().expect("pipeline result poisoned");
-        while wait && result.is_none() {
+        while wait && matches!(*result, CompilationState::Pending) {
             result = self.finished.wait(result).expect("pipeline result poisoned");
         }
-        result
-            .as_ref()
-            .ok_or(GpuError::PipelineNotReady)?
-            .as_ref()
-            .cloned()
-            .map_err(|error| GpuError::ShaderCompilation(error.clone()))
+        match &*result {
+            CompilationState::Pending => Err(GpuError::PipelineNotReady),
+            CompilationState::Ready(result) => result
+                .as_ref()
+                .cloned()
+                .map_err(|error| GpuError::ShaderCompilation(error.clone())),
+            CompilationState::Invalidated => Err(GpuError::PipelineNotReady),
+        }
     }
 }
 

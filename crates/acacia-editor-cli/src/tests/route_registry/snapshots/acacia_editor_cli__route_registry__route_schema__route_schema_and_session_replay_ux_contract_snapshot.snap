@@ -510,28 +510,6 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.ShaderGraph.Compile",
-      "arguments": [
-        {
-          "name": "nodes",
-          "required": true,
-          "type": "list<object>"
-        },
-        {
-          "name": "output",
-          "required": true,
-          "type": "u32"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [
-        "acacia-rendering"
-      ],
-      "result": "string: the generated WGSL fragment shader",
-      "scope": "session"
-    },
-    {
       "api": "Acacia.Editor.Session.Terrain2D.ComputeOutline",
       "arguments": [
         {
@@ -5393,6 +5371,31 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<object>: GraphNodePreviewAnswer entries",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Assets.CreateShaderGraphMaterial",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "graphAsset",
+          "required": true,
+          "type": "string AssetId"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-rendering3d"
+      ],
+      "result": "string AssetId",
       "scope": "session"
     },
     {

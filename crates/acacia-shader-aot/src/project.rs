@@ -3,10 +3,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_shader::{
-    ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError, content_key, preprocess,
-    validate_composed_wgsl,
+    ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError, VariantValidationError, content_key,
+    preprocess, validate_composed_wgsl,
 };
 use sha2::{Digest, Sha256};
+
+mod surface;
+
+pub use surface::validate_surface_material_layout;
 
 /// Why preprocessing, composing, or validating a project WGSL shader failed.
 #[derive(Debug, thiserror::Error)]
@@ -33,6 +37,25 @@ pub enum ProjectShaderError {
     },
     #[error("shader '{shader}':\n{diagnostic}")]
     WgslValidation { shader: String, diagnostic: String },
+    /// The provider's file name cannot be written in an `#import` directive.
+    #[error("shader '{path}': surface shader path cannot be quoted in a composition root")]
+    UnquotableSurfacePath { path: String },
+    #[error("shader '{shader}': unsupported authored surface variant {defines:?}")]
+    UnsupportedSurfaceVariant { shader: String, defines: BTreeSet<String> },
+    /// The engine side of a surface contract does not compose.
+    #[error("surface contract: {source}")]
+    SurfaceEngineSource {
+        #[source]
+        source: Box<VariantValidationError>,
+    },
+    #[error("shader '{shader}': surface provider declares reserved binding @group({group}) @binding({binding})")]
+    ReservedSurfaceBinding { shader: String, group: u32, binding: u32 },
+    #[error("shader '{shader}': surface providers cannot declare pass entry '{entry}'")]
+    ReservedSurfaceEntry { shader: String, entry: String },
+    #[error("surface provider '{path}' cannot define engine variant flag '{name}'")]
+    ReservedSurfaceDefine { path: String, name: String },
+    #[error("shader '{shader}': surface variants must keep one group 3 material layout; {defines:?} changes it")]
+    SurfaceLayoutMismatch { shader: String, defines: BTreeSet<String> },
 }
 
 pub const PUBLIC_SHADER_IMPORT_PREFIX: &str = "@acacia/";
@@ -76,17 +99,29 @@ const PUBLIC_SHADER_IMPORTS: &[(&str, &str)] = &[
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectShaderSource {
+    /// Surface providers compose with engine-owned passes; None keeps explicit entries.
+    pub surface: Option<acacia_shader::SurfaceShaderContract>,
     pub library_key: String,
     pub virtual_path: String,
     pub source: String,
 }
 
-/// Expand `#import` directives and preprocessor conditionals for one project
-/// `.wgsl` source against `imports` and the public `@acacia/` shader ABI
-/// modules, without running naga validation.
+impl ProjectShaderSource {
+    /// Every define set the shader is compiled with, the plain set first.
+    pub fn define_sets(&self) -> &'static [&'static [&'static str]] {
+        self.surface.map_or(&[&[]], |contract| contract.define_sets)
+    }
+}
+
+/// Expand `#import` directives and preprocessor conditionals for the variant
+/// `defines` selects of one project `.wgsl` source, against `imports` and the
+/// public `@acacia/` shader ABI modules, without running naga validation.
+///
+/// A surface provider expands between the engine modules its contract names.
 pub fn preprocess_project_shader(
     shader: &ProjectShaderSource,
     imports: &BTreeMap<String, String>,
+    defines: &BTreeSet<String>,
 ) -> Result<PreprocessOutput, ProjectShaderError> {
     if shader.virtual_path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
         return Err(ProjectShaderError::ReservedShaderPath {
@@ -104,8 +139,11 @@ pub fn preprocess_project_shader(
         }
         provider.insert(path.clone(), text.clone());
     }
-    let defines = BTreeSet::new();
-    preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| match error {
+    let (root_path, root_source) = match shader.surface {
+        Some(contract) => surface::composition_root(shader, contract, &mut provider)?,
+        None => (shader.virtual_path.clone(), shader.source.clone()),
+    };
+    let mut output = preprocess(&root_path, &root_source, defines, &provider).map_err(|error| match error {
         ShaderError::ImportNotFound { path } => {
             if path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
                 ProjectShaderError::MissingPublicImport {
@@ -123,23 +161,40 @@ pub fn preprocess_project_shader(
             shader: shader.virtual_path.clone(),
             source,
         },
-    })
+    })?;
+    if let Some(contract) = shader.surface {
+        output.dependencies.remove(&root_path);
+        surface::validate_defines(shader, contract, imports, &output.dependencies)?;
+    }
+    Ok(output)
 }
 
 pub fn compose_project_shader(
     shader: &ProjectShaderSource,
     imports: &BTreeMap<String, String>,
 ) -> Result<ComposedVariant, ProjectShaderError> {
-    let output = preprocess_project_shader(shader, imports)?;
+    compose_project_shader_variant(shader, imports, &BTreeSet::new())
+}
+
+/// Compose and validate the variant `defines` selects, holding a surface
+/// provider to its contract.
+pub fn compose_project_shader_variant(
+    shader: &ProjectShaderSource,
+    imports: &BTreeMap<String, String>,
+    defines: &BTreeSet<String>,
+) -> Result<ComposedVariant, ProjectShaderError> {
+    let output = preprocess_project_shader(shader, imports, defines)?;
     validate_composed_wgsl(&output.wgsl).map_err(|error| ProjectShaderError::WgslValidation {
         shader: shader.virtual_path.clone(),
         diagnostic: output.source_map.rewrite_error(error.diagnostic()),
     })?;
-    let defines = BTreeSet::new();
+    if let Some(contract) = shader.surface {
+        surface::validate_composition(shader, contract, &output.wgsl, defines)?;
+    }
     Ok(ComposedVariant {
         set_name: shader.library_key.clone(),
-        content_key: content_key(&output.wgsl, &defines),
-        defines,
+        content_key: content_key(&output.wgsl, defines),
+        defines: defines.clone(),
         wgsl: output.wgsl,
     })
 }
@@ -183,6 +238,7 @@ pub fn validate_wgsl_source(
 ) -> Result<(), ProjectShaderError> {
     compose_project_shader(
         &ProjectShaderSource {
+            surface: None,
             library_key: virtual_path.to_string(),
             virtual_path: virtual_path.to_string(),
             source: source.to_string(),

@@ -36,3 +36,9 @@ fn element_id_display_formats_kind_and_uuid() {
     assert_eq!(GraphElementId::Group(group).to_string(), format!("group {group}"));
     assert_eq!(GraphElementId::Note(note).to_string(), format!("note {note}"));
 }
+
+#[test]
+fn an_id_made_from_its_bits_is_the_same_id() {
+    let id = EdgeId::new();
+    assert_eq!(EdgeId::from_u128(id.value().as_u128()), id);
+}

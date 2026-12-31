@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 
-use acacia_core::MaterialPipelineKind;
+use acacia_core::{AlphaMode, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuBindGroupLayoutId, GpuSamplerId, GpuTextureId};
 use acacia_image::Texture;
 use acacia_loader::Handle;
+use acacia_render::material::{MaterialShaderRender, MaterialSurfaceState};
 use acacia_render3d::MaterialId;
 
 use crate::lighting_group::LightingLayouts;
@@ -31,14 +32,6 @@ pub struct ForwardPipelineLayouts {
     pub camera_bg_layout: GpuBindGroupLayoutId,
     pub lighting: LightingLayouts,
     pub model_bg_layout: GpuBindGroupLayoutId,
-}
-
-/// Alpha blending/cutoff mode.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum AlphaMode {
-    Opaque,
-    Cutoff(f32),
-    Blend,
 }
 
 pub const PBR_TEXTURE_BASE_COLOR: u32 = 1 << 0;
@@ -136,6 +129,25 @@ pub struct MaterialPassInfo {
 }
 
 impl MaterialPassInfo {
+    pub fn for_authored(render: &MaterialShaderRender, state: MaterialSurfaceState) -> Option<MaterialPassInfo> {
+        match render {
+            MaterialShaderRender::Passes { .. } => None,
+            MaterialShaderRender::Unlit { .. } => Some(MaterialPassInfo::for_builtin(
+                MaterialPipelineKind::Unlit,
+                state.alpha_mode,
+            )),
+            MaterialShaderRender::Pbr { lobes, .. } => {
+                let slab_lobes = u32::from(lobes.clearcoat) + u32::from(lobes.sheen) + u32::from(lobes.anisotropy);
+                Some(MaterialPassInfo::for_builtin_with_lobes(
+                    MaterialPipelineKind::Pbr,
+                    state.alpha_mode,
+                    lobes.specular || slab_lobes > 1,
+                    lobes.transmission,
+                ))
+            }
+        }
+    }
+
     pub fn for_builtin(pipeline: MaterialPipelineKind, alpha_mode: AlphaMode) -> Self {
         Self::for_builtin_with_lobes(pipeline, alpha_mode, false, false)
     }

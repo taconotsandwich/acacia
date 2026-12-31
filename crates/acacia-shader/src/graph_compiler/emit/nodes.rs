@@ -1,7 +1,8 @@
-use super::{EmitCtx, EmittedExpr, validate_mask, vec4_literal, wgsl_f32};
+use super::{EmitCtx, EmittedExpr, vec4_literal, wgsl_f32};
 use crate::graph_compiler::CompileError;
 use crate::graph_compiler::ir::{NodeIR, NodeKind, PortType};
 use crate::graph_compiler::types::unify;
+use crate::graph_compiler::validate::validate_mask;
 
 use PortType::*;
 
@@ -23,6 +24,9 @@ impl<'g> EmitCtx<'g> {
             )),
             NodeKind::ConstVec4(v) => Some((vec4_literal(v), Vec4)),
             NodeKind::ConstColor(v) => Some((vec4_literal(v), Color)),
+            NodeKind::ConstInt(v) => Some((format!("i32({v})"), Int)),
+            NodeKind::ConstUInt(v) => Some((format!("{v}u"), UInt)),
+            NodeKind::ConstBool(v) => Some((format!("{}u", u32::from(*v)), Bool)),
 
             // -- binary math --
             NodeKind::Add => Some(self.bin_op(id, "+")?),
@@ -58,6 +62,8 @@ impl<'g> EmitCtx<'g> {
             // -- ternary math --
             NodeKind::Clamp => Some(self.ternary_call(id, "clamp")?),
             NodeKind::SmoothStep => Some(self.ternary_call(id, "smoothstep")?),
+            NodeKind::Branch => Some(self.branch(id)?),
+            NodeKind::Convert(to) => Some((self.req_coerced(id, 0, *to)?, *to)),
             NodeKind::Lerp => {
                 let (a, at) = self.req(id, 0)?;
                 let (b, bt) = self.req(id, 1)?;
@@ -106,6 +112,30 @@ impl<'g> EmitCtx<'g> {
                 Some((format!("reflect({i}, {n})"), t))
             }
 
+            NodeKind::NormalUnpack | NodeKind::NormalStrength => {
+                let normal = self.req_coerced(id, 0, Vec3)?;
+                let strength = self.req_coerced(id, 1, Float)?;
+                let normal = if matches!(node.kind, NodeKind::NormalUnpack) {
+                    let decoded = format!("n{id}_decoded");
+                    self.push_let(&decoded, &format!("({normal}) * 2.0 - 1.0"));
+                    decoded
+                } else {
+                    normal
+                };
+                Some((format!("vec3<f32>(({normal}).xy * {strength}, ({normal}).z)"), Vec3))
+            }
+            NodeKind::NormalBlend => {
+                self.helpers.insert("sg_normal_blend");
+                let base = self.req_coerced(id, 0, Vec3)?;
+                let detail = self.req_coerced(id, 1, Vec3)?;
+                Some((format!("sg_normal_blend({base}, {detail})"), Vec3))
+            }
+            NodeKind::TangentToWorld => {
+                self.helpers.insert("sg_tangent_to_world");
+                let normal = self.req_coerced(id, 0, Vec3)?;
+                Some((format!("sg_tangent_to_world(in, {normal})"), Vec3))
+            }
+
             // -- channel --
             NodeKind::Combine => {
                 let r = self.opt_coerced(id, 0, Float, "0.0")?;
@@ -141,6 +171,16 @@ impl<'g> EmitCtx<'g> {
             }
 
             // -- input (world/camera), all nullary --
+            NodeKind::ScreenPosition => {
+                // Fragment builtin(position) holds raster coordinates, not clip
+                // coordinates. Reproject the interpolated world position.
+                self.helpers.insert("ndc_to_uv");
+                let clip = format!("n{id}_clip");
+                let ndc = format!("n{id}_ndc");
+                self.push_let(&clip, "camera.view_proj * vec4<f32>(in.world_position, 1.0)");
+                self.push_let(&ndc, &format!("{clip}.xy / max({clip}.w, 1e-6)"));
+                Some((format!("ndc_to_uv({ndc})"), Vec2))
+            }
             NodeKind::CameraPosition => Some(("camera.camera_position".to_string(), Vec3)),
             NodeKind::WorldPosition => Some(("in.world_position".to_string(), Vec3)),
             NodeKind::ViewDirection => Some((
@@ -196,144 +236,30 @@ impl<'g> EmitCtx<'g> {
                     }
                 }
             }
-            NodeKind::Sample2D => {
-                let (tex, tex_ty) = self.req(id, 0)?;
-                if tex_ty != Texture2D {
-                    return Err(CompileError::IncompatibleTypes {
-                        from: tex_ty,
-                        to: Texture2D,
-                    });
-                }
-                let (uv, uv_ty) = self.req(id, 1)?;
-                let uv = self.coerce(&uv, uv_ty, Vec2)?;
-                Some((format!("textureSample({tex}_texture, {tex}_sampler, {uv})"), Vec4))
-            }
-            NodeKind::SampleCube => {
-                let (tex, tex_ty) = self.req(id, 0)?;
-                if tex_ty != TextureCube {
-                    return Err(CompileError::IncompatibleTypes {
-                        from: tex_ty,
-                        to: TextureCube,
-                    });
-                }
-                let dir = self.req_coerced(id, 1, Vec3)?;
-                Some((format!("textureSample({tex}_texture, {tex}_sampler, {dir})"), Vec4))
-            }
-            NodeKind::SampleArray => {
-                let (tex, tex_ty) = self.req(id, 0)?;
-                if tex_ty != Texture2DArray {
-                    return Err(CompileError::IncompatibleTypes {
-                        from: tex_ty,
-                        to: Texture2DArray,
-                    });
-                }
-                let uv = self.req_coerced(id, 1, Vec2)?;
-                let layer = self.req_coerced(id, 2, Float)?;
-                Some((
-                    format!("textureSample({tex}_texture, {tex}_sampler, {uv}, i32({layer}))"),
-                    Vec4,
-                ))
-            }
+            kind @ (NodeKind::Sample2D
+            | NodeKind::Sample2DLod
+            | NodeKind::Sample2DGradient
+            | NodeKind::Sample2DBias
+            | NodeKind::SampleCube
+            | NodeKind::SampleArray
+            | NodeKind::SampleRamp
+            | NodeKind::TextureSize) => Some(self.emit_texture(id, kind)?),
 
-            // -- UV --
-            NodeKind::TilingOffset => {
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let tiling = self.req_coerced(id, 1, Vec2)?;
-                let offset = self.req_coerced(id, 2, Vec2)?;
-                Some((format!("(({uv}) * ({tiling}) + ({offset}))"), Vec2))
-            }
-            NodeKind::Rotate => {
-                self.helpers.insert("sg_rotate_uv");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let center = self.req_coerced(id, 1, Vec2)?;
-                let angle = self.req_coerced(id, 2, Float)?;
-                Some((format!("sg_rotate_uv({uv}, {center}, {angle})"), Vec2))
-            }
-
-            // -- Procedural --
-            NodeKind::NoisePerlin => {
-                self.helpers.insert("perlin_noise");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let scale = self.req_coerced(id, 1, Float)?;
-                Some((format!("perlin_noise(({uv}) * ({scale}))"), Float))
-            }
-            NodeKind::Checkerboard => {
-                self.helpers.insert("sg_checker");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let scale = self.req_coerced(id, 1, Float)?;
-                Some((format!("sg_checker({uv}, {scale})"), Float))
-            }
-            NodeKind::NoiseSimplex => {
-                self.helpers.insert("simplex_noise");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let scale = self.req_coerced(id, 1, Float)?;
-                Some((format!("simplex_noise(({uv}) * ({scale}))"), Float))
-            }
-            NodeKind::NoiseValue => {
-                self.helpers.insert("value_noise");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let scale = self.req_coerced(id, 1, Float)?;
-                Some((format!("value_noise(({uv}) * ({scale}))"), Float))
-            }
-            NodeKind::NoiseVoronoi => {
-                self.helpers.insert("voronoi_noise");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let scale = self.req_coerced(id, 1, Float)?;
-                Some((format!("voronoi_noise(({uv}) * ({scale}))"), Float))
-            }
-
-            // -- signed-distance shapes --
-            NodeKind::ShapeCircle => {
-                self.helpers.insert("sg_sd_circle");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let center = self.req_coerced(id, 1, Vec2)?;
-                let radius = self.req_coerced(id, 2, Float)?;
-                Some((format!("sg_sd_circle({uv}, {center}, {radius})"), Float))
-            }
-            NodeKind::ShapeRect => {
-                self.helpers.insert("sg_sd_rect");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let center = self.req_coerced(id, 1, Vec2)?;
-                let size = self.req_coerced(id, 2, Vec2)?;
-                Some((format!("sg_sd_rect({uv}, {center}, {size})"), Float))
-            }
-            NodeKind::ShapeRoundedRect => {
-                self.helpers.insert("sg_sd_rounded_rect");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let center = self.req_coerced(id, 1, Vec2)?;
-                let size = self.req_coerced(id, 2, Vec2)?;
-                let radius = self.req_coerced(id, 3, Float)?;
-                Some((format!("sg_sd_rounded_rect({uv}, {center}, {size}, {radius})"), Float))
-            }
-            NodeKind::ShapePolygon => {
-                self.helpers.insert("sg_sd_polygon");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let center = self.req_coerced(id, 1, Vec2)?;
-                let radius = self.req_coerced(id, 2, Float)?;
-                let sides = self.req_coerced(id, 3, Float)?;
-                Some((format!("sg_sd_polygon({uv}, {center}, {radius}, {sides})"), Float))
-            }
-
-            // -- transform / UV --
-            NodeKind::Polar => {
-                self.helpers.insert("sg_polar");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                Some((format!("sg_polar({uv})"), Vec2))
-            }
-            NodeKind::Spherize => {
-                self.helpers.insert("sg_spherize");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let strength = self.req_coerced(id, 1, Float)?;
-                Some((format!("sg_spherize({uv}, {strength})"), Vec2))
-            }
-            NodeKind::Flipbook => {
-                self.helpers.insert("sg_flipbook");
-                let uv = self.req_coerced(id, 0, Vec2)?;
-                let frame = self.req_coerced(id, 1, Float)?;
-                let cols = self.req_coerced(id, 2, Float)?;
-                let rows = self.req_coerced(id, 3, Float)?;
-                Some((format!("sg_flipbook({uv}, {frame}, {cols}, {rows})"), Vec2))
-            }
+            // -- UV, procedural and shapes --
+            kind @ (NodeKind::TilingOffset
+            | NodeKind::Rotate
+            | NodeKind::Polar
+            | NodeKind::Spherize
+            | NodeKind::Flipbook
+            | NodeKind::NoisePerlin
+            | NodeKind::NoiseSimplex
+            | NodeKind::NoiseValue
+            | NodeKind::NoiseVoronoi
+            | NodeKind::Checkerboard
+            | NodeKind::ShapeCircle
+            | NodeKind::ShapeRect
+            | NodeKind::ShapeRoundedRect
+            | NodeKind::ShapePolygon) => Some(self.emit_uv_procedural(id, kind)?),
 
             // -- math / range --
             NodeKind::Remap => {
@@ -373,32 +299,6 @@ impl<'g> EmitCtx<'g> {
                 self.helpers.insert(func);
                 let c = self.req_coerced(id, 0, Vec3)?;
                 Some((format!("{func}({c})"), Vec3))
-            }
-
-            // -- texture info --
-            NodeKind::Gradient => {
-                let (tex, tex_ty) = self.req(id, 0)?;
-                if tex_ty != Texture2D {
-                    return Err(CompileError::IncompatibleTypes {
-                        from: tex_ty,
-                        to: Texture2D,
-                    });
-                }
-                let t = self.req_coerced(id, 1, Float)?;
-                Some((
-                    format!("textureSample({tex}_texture, {tex}_sampler, vec2<f32>({t}, 0.5))"),
-                    Vec4,
-                ))
-            }
-            NodeKind::TextureSize => {
-                let (tex, tex_ty) = self.req(id, 0)?;
-                if tex_ty != Texture2D {
-                    return Err(CompileError::IncompatibleTypes {
-                        from: tex_ty,
-                        to: Texture2D,
-                    });
-                }
-                Some((format!("vec2<f32>(textureDimensions({tex}_texture))"), Vec2))
             }
 
             // -- Custom function --

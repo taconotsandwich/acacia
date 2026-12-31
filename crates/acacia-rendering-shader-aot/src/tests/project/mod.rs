@@ -1,5 +1,6 @@
 mod failures;
 mod fixtures;
+mod surfaces;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -57,6 +58,7 @@ fn end_to_end_compile_populates_cache_and_second_call_compiles_nothing() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -106,6 +108,7 @@ fn end_to_end_compile_populates_cache_and_second_call_compiles_nothing() {
     let direct_prepared = prepare_variant(
         compose_project_shader(
             &ProjectShaderSource {
+                surface: None,
                 library_key: format!("project://{surface_id}"),
                 virtual_path: "assets/shaders/surface.wgsl".to_string(),
                 source: shaders[1].source.clone(),
@@ -167,7 +170,7 @@ fn end_to_end_compile_populates_cache_and_second_call_compiles_nothing() {
             material_instances[0].raw_sha256,
         ),
     ];
-    let expected_stamp = project_material_compiler_stamp(&backends, false, true, &stamp_inputs).unwrap();
+    let expected_stamp = project_material_compiler_stamp(&backends, false, true, None, &stamp_inputs).unwrap();
     assert_eq!(first.compilation_stamp, expected_stamp);
 
     // Second identical call hits disk cache with zero compiles.
@@ -240,6 +243,7 @@ fn editing_imported_wgsl_recompiles_only_importers_and_their_materials() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -260,6 +264,7 @@ fn editing_imported_wgsl_recompiles_only_importers_and_their_materials() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -315,6 +320,7 @@ fn editing_material_instance_compiles_only_that_instance() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -336,6 +342,7 @@ fn editing_material_instance_compiles_only_that_instance() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -386,6 +393,7 @@ fn backend_subset_reuses_shared_backend_cache_entries() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -402,6 +410,7 @@ fn backend_subset_reuses_shared_backend_cache_entries() {
         allow_compute: false,
         include_editor_only: false,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -460,6 +469,7 @@ fn metal_compile_caches_and_reuses_entries_across_backend_subsets() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -489,6 +499,7 @@ fn metal_compile_caches_and_reuses_entries_across_backend_subsets() {
         allow_compute: false,
         include_editor_only: false,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -543,6 +554,7 @@ fn corrupt_and_truncated_cache_files_are_discarded_and_rebuilt() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -621,6 +633,7 @@ fn server_empty_backends_marks_all_assets_build_only_and_stamp_is_order_independ
         allow_compute: false,
         include_editor_only: false,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -647,18 +660,32 @@ fn server_empty_backends_marks_all_assets_build_only_and_stamp_is_order_independ
         ),
     ];
     let inputs_b = [inputs_a[1], inputs_a[0]];
-    let stamp_1 =
-        project_material_compiler_stamp(&[ShaderBackend::Wgpu, ShaderBackend::Ash], false, false, &inputs_a).unwrap();
-    let stamp_2 =
-        project_material_compiler_stamp(&[ShaderBackend::Ash, ShaderBackend::Wgpu], false, false, &inputs_b).unwrap();
+    let stamp_1 = project_material_compiler_stamp(
+        &[ShaderBackend::Wgpu, ShaderBackend::Ash],
+        false,
+        false,
+        None,
+        &inputs_a,
+    )
+    .unwrap();
+    let stamp_2 = project_material_compiler_stamp(
+        &[ShaderBackend::Ash, ShaderBackend::Wgpu],
+        false,
+        false,
+        None,
+        &inputs_b,
+    )
+    .unwrap();
     assert_eq!(stamp_1, stamp_2);
     assert_ne!(
         stamp_1,
-        project_material_compiler_stamp(&[ShaderBackend::Ash, ShaderBackend::Wgpu], true, false, &inputs_a).unwrap()
+        project_material_compiler_stamp(&[ShaderBackend::Ash, ShaderBackend::Wgpu], true, false, None, &inputs_a)
+            .unwrap()
     );
     assert_ne!(
         stamp_1,
-        project_material_compiler_stamp(&[ShaderBackend::Ash, ShaderBackend::Wgpu], false, true, &inputs_a).unwrap()
+        project_material_compiler_stamp(&[ShaderBackend::Ash, ShaderBackend::Wgpu], false, true, None, &inputs_a)
+            .unwrap()
     );
 }
 
@@ -681,6 +708,7 @@ fn parallel_compilation_handles_multiple_dirty_shaders_deterministically() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &[],
         material_instances: &[],
@@ -739,6 +767,7 @@ fn multi_hop_import_chain_invalidates_root_and_downstream_materials() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,
@@ -768,6 +797,7 @@ fn multi_hop_import_chain_invalidates_root_and_downstream_materials() {
         allow_compute: false,
         include_editor_only: true,
         isolate_failures: false,
+        surface_contracts: None,
         shaders: &shaders,
         material_shaders: &material_shaders,
         material_instances: &material_instances,

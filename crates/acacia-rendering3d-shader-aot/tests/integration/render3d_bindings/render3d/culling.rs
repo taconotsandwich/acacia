@@ -74,7 +74,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
     let material = fixture.init.default_material_bg;
     let vertices = fixture.vertices;
     let indices = fixture.indices;
-    let supports_bindless = fixture.init.unlit_pipeline.supports_bindless();
+    let supports_bindless = fixture.init.unlit_pipeline.builtin().supports_bindless();
     if supports_bindless {
         let mut registry =
             BindlessTextures::new(gpu, fixture.init.unlit_pipeline.bindless_textures_bgl.as_ref().unwrap()).unwrap();
@@ -169,6 +169,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                 let (render_pipeline, material) = if bindless {
                     (
                         pipeline
+                            .builtin()
                             .bindless_pipeline()
                             .expect("bindless culling pipeline")
                             .expect("bindless pipeline is supported"),
@@ -176,7 +177,10 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                     )
                 } else {
                     (
-                        pipeline.gpu_driven_pipeline().expect("GPU-driven culling pipeline"),
+                        pipeline
+                            .builtin()
+                            .gpu_driven_pipeline()
+                            .expect("GPU-driven culling pipeline"),
                         res.bind_groups.get_group(material).unwrap(),
                     )
                 };

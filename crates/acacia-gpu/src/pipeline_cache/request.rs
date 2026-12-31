@@ -42,6 +42,12 @@ pub(super) struct RenderKey {
     descriptor: acacia_rhi::RenderPipelineDescriptor,
 }
 
+impl RenderKey {
+    pub(super) fn uses_shaders(&self, identities: &[ShaderIdentity]) -> bool {
+        identities.contains(&self.vertex) || self.fragment.is_some_and(|shader| identities.contains(&shader))
+    }
+}
+
 #[derive(Clone)]
 pub struct RenderPipelineRequest {
     pub(super) key: RenderKey,
@@ -122,6 +128,12 @@ pub(super) struct ComputeKey {
     shader: ShaderIdentity,
     constants: Vec<(u32, ConstantBits)>,
     descriptor: acacia_rhi::ComputePipelineDescriptor,
+}
+
+impl ComputeKey {
+    pub(super) fn uses_shaders(&self, identities: &[ShaderIdentity]) -> bool {
+        identities.contains(&self.shader)
+    }
 }
 
 pub(super) struct ComputeRequest {

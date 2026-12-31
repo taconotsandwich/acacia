@@ -11,6 +11,7 @@ fn shader() -> (AssetId, MaterialShader) {
     (
         id,
         MaterialShader {
+            schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
             shader: AssetRef::new(AssetId::new()),
             abi_digest: [1; 32],
             interface_digest: [2; 32],
@@ -34,7 +35,7 @@ fn shader() -> (AssetId, MaterialShader) {
                 ),
             ],
             samplers: Vec::new(),
-            passes: Vec::new(),
+            render: acacia_render::material::MaterialShaderRender::Passes { passes: Vec::new() },
         },
     )
 }
@@ -160,4 +161,135 @@ fn compiler_accepts_canonical_color_and_rejects_out_of_range_integers() {
         ),
         "{error:?}"
     );
+}
+
+#[test]
+fn surface_state_packs_engine_fields_and_changes_value_identity() {
+    use acacia_core::AlphaMode;
+    use acacia_render::material::{MaterialShaderRender, MaterialSurfaceState, MaterialSystemUniforms};
+    let (id, mut shader) = shader();
+    shader.uniform_size = 48;
+    shader.render = MaterialShaderRender::Unlit {
+        system_uniforms: MaterialSystemUniforms {
+            alpha_cutoff_offset: 32,
+            double_sided_offset: 36,
+        },
+    };
+    let base = compile_material_instance_descriptor(&descriptor(id), id, &shader).unwrap();
+    assert_eq!(
+        acacia_render::engine::material_instance_surface(&base),
+        Some(MaterialSurfaceState::default())
+    );
+    assert_eq!(
+        &acacia_render::engine::material_instance_uniform_words(&base)[8..],
+        &[0; 4]
+    );
+    let mut changed = descriptor(id);
+    changed.surface = Some(MaterialSurfaceState {
+        alpha_mode: AlphaMode::Cutoff(0.375),
+        double_sided: true,
+    });
+    let cutoff = compile_material_instance_descriptor(&changed, id, &shader).unwrap();
+    assert_eq!(
+        &acacia_render::engine::material_instance_uniform_words(&cutoff)[8..10],
+        &[0.375f32.to_bits(), 1]
+    );
+    assert_eq!(
+        acacia_render::engine::material_instance_shader_descriptor_digest(&cutoff),
+        acacia_render::engine::material_instance_shader_descriptor_digest(&base)
+    );
+    assert_ne!(
+        acacia_render::engine::material_instance_value_digest(&cutoff),
+        acacia_render::engine::material_instance_value_digest(&base)
+    );
+    changed.surface = Some(MaterialSurfaceState {
+        alpha_mode: AlphaMode::Blend,
+        double_sided: false,
+    });
+    let blend = compile_material_instance_descriptor(&changed, id, &shader).unwrap();
+    assert_eq!(
+        acacia_render::engine::material_instance_uniform_words(&blend),
+        acacia_render::engine::material_instance_uniform_words(&base)
+    );
+    assert_ne!(
+        acacia_render::engine::material_instance_value_digest(&blend),
+        acacia_render::engine::material_instance_value_digest(&base)
+    );
+    for value in [f32::NAN, f32::INFINITY] {
+        changed.surface.as_mut().unwrap().alpha_mode = AlphaMode::Cutoff(value);
+        assert!(matches!(
+            compile_material_instance_descriptor(&changed, id, &shader),
+            Err(crate::MaterialInstanceCompileError::Surface(
+                acacia_render::material::MaterialSurfaceError::NonFiniteAlphaCutoff
+            ))
+        ));
+        assert!(
+            compile_material_instance_descriptor(&changed, id, &shader)
+                .unwrap_err()
+                .to_string()
+                .contains("finite")
+        );
+    }
+    changed = descriptor(id);
+    changed
+        .properties
+        .insert("_acacia_alpha_cutoff".into(), Value::from_f32(0.5));
+    assert!(
+        compile_material_instance_descriptor(&changed, id, &shader)
+            .unwrap_err()
+            .to_string()
+            .contains("unknown property")
+    );
+}
+
+#[test]
+fn rejects_old_schema_state_on_explicit_passes_and_aliased_system_offsets() {
+    use acacia_render::material::{MaterialShaderRender, MaterialSurfaceState, MaterialSystemUniforms};
+    let (id, mut shader) = shader();
+    let mut instance = descriptor(id);
+    instance.surface = Some(MaterialSurfaceState::default());
+    assert!(matches!(
+        compile_material_instance_descriptor(&instance, id, &shader),
+        Err(crate::MaterialInstanceCompileError::SurfaceStateOnExplicitPasses)
+    ));
+    instance.surface = None;
+    instance.schema = 1;
+    assert!(
+        compile_material_instance_descriptor(&instance, id, &shader)
+            .unwrap_err()
+            .to_string()
+            .contains("unsupported version")
+    );
+    instance.schema = acacia_render::material::MATERIAL_INSTANCE_SCHEMA;
+    instance.surface = Some(MaterialSurfaceState::default());
+    assert!(
+        compile_material_instance_descriptor(&instance, id, &shader)
+            .unwrap_err()
+            .to_string()
+            .contains("explicit-pass")
+    );
+    instance.surface = None;
+    for fields in [
+        MaterialSystemUniforms {
+            alpha_cutoff_offset: 28,
+            double_sided_offset: 28,
+        },
+        MaterialSystemUniforms {
+            alpha_cutoff_offset: 29,
+            double_sided_offset: 24,
+        },
+        MaterialSystemUniforms {
+            alpha_cutoff_offset: 32,
+            double_sided_offset: 28,
+        },
+        MaterialSystemUniforms {
+            alpha_cutoff_offset: 0,
+            double_sided_offset: 28,
+        },
+    ] {
+        shader.render = MaterialShaderRender::Unlit {
+            system_uniforms: fields,
+        };
+        assert!(compile_material_instance_descriptor(&instance, id, &shader).is_err());
+    }
 }

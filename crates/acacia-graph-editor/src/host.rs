@@ -108,7 +108,6 @@ fn query(
 ) -> Option<EditorHostResponse> {
     match GraphRoute::from_operation(route.operation)? {
         GraphRoute::Snapshot => Some(graph_snapshot(snapshot, request)),
-        GraphRoute::ShaderGraphCompile => Some(crate::shader_compile::shader_graph_compile(request)),
         _ => None,
     }
 }
@@ -121,7 +120,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         );
     };
     match route {
-        GraphRoute::ShaderGraphCompile => crate::shader_compile::shader_graph_compile(request),
+        GraphRoute::CreateShaderGraphMaterial => session.create_shader_graph_material_route(request),
         GraphRoute::CreateFromTemplate => session.graph_create_from_template_route(request),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::OpenNew => session.graph_open_new_route(request),
@@ -156,6 +155,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
 }
 
 trait GraphRoutes {
+    fn create_shader_graph_material_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_create_from_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_open_new_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
@@ -203,6 +203,19 @@ trait GraphRoutes {
 }
 
 impl GraphRoutes for EditorSession {
+    fn create_shader_graph_material_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let graph_asset = match string_arg(request, "graphAsset") {
+            Ok(graph_asset) => graph_asset,
+            Err(response) => return response,
+        };
+        let (result, asset_id) = self.graphs_mut().create_shader_graph_material(&name, &graph_asset);
+        command_response(result, asset_id.map(EditorHostValue::String))
+    }
+
     fn graph_create_from_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let template = match string_arg(request, "template") {
             Ok(template) => template,

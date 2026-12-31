@@ -6,7 +6,9 @@
 //! has no registered compiler the import fails explicitly rather than copying
 //! the topology through.
 
-use std::collections::HashSet;
+mod resolver;
+
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,12 +17,13 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     ImportTarget,
 };
-use acacia_core::AssetId;
-use acacia_core::DiagnosticSeverity;
+use acacia_core::{AssetId, DiagnosticSeverity};
 use acacia_graph::{
-    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError, GraphCompileOutput,
-    GraphCompilerRegistry, GraphDiagnostics, GraphSourceDocument, GraphTargetProfile,
+    GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompilerRegistry, GraphDiagnostics,
+    GraphSourceDocument, GraphTargetProfile,
 };
+
+use resolver::ImportGraphAssetResolver;
 
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::{TypedDataImporter, import_analysis};
@@ -55,7 +58,11 @@ impl TypedDataImporter for GraphImporter {
         let graph = parse_graph_source(request.source_path(), source.text())?;
         let variant = graph_action_variant(&self.compilers, request.source_path(), &graph)?;
         let analysis = import_analysis(&format!("handler:{GRAPH_SOURCE_TYPE_NAME}:{variant}"))?;
-        Ok(analysis.with_asset_dependencies(analyze_graph_dependencies(request, &self.compilers, &graph)?)?)
+        let analyzed = analyze_graph_dependencies(request, &self.compilers, &graph)?;
+        Ok(analysis
+            .with_asset_dependencies(analyzed.dependencies)?
+            .with_source_inputs(analyzed.source_inputs)?
+            .with_resolved_asset_reference_map(analyzed.resolved_references)?)
     }
 
     fn execute(
@@ -94,44 +101,19 @@ fn parse_graph_source(source_path: &str, text: &str) -> Result<GraphSourceDocume
         .map_err(|error| AssetRegistryError::Import(format!("failed to parse Graph source '{source_path}': {error}")))
 }
 
-struct ImportGraphAssetResolver<'a> {
-    source_asset: AssetId,
-    known_assets: &'a HashSet<AssetId>,
-}
-
-impl GraphAssetResolver for ImportGraphAssetResolver<'_> {
-    fn resolve(
-        &mut self,
-        asset: AssetId,
-        _expected: Option<&acacia_graph::DescriptorRef>,
-    ) -> Result<AssetId, GraphAssetResolveError> {
-        if asset == AssetId::NIL {
-            return Err(GraphAssetResolveError::Unresolved {
-                asset,
-                message: "the nil asset id is not a valid dependency".to_owned(),
-            });
-        }
-        if asset == self.source_asset {
-            return Err(GraphAssetResolveError::Unresolved {
-                asset,
-                message: "a Graph cannot depend on its own authored source".to_owned(),
-            });
-        }
-        if !self.known_assets.contains(&asset) {
-            return Err(GraphAssetResolveError::Unresolved {
-                asset,
-                message: "the asset id is not present in the project registry".to_owned(),
-            });
-        }
-        Ok(asset)
-    }
+/// What a compile during analysis used: the assets it depends on, and the
+/// Graph sources it read, by path and by the key each resolved from.
+struct AnalyzedGraph {
+    dependencies: Vec<AssetId>,
+    source_inputs: Vec<PathBuf>,
+    resolved_references: BTreeMap<String, AssetId>,
 }
 
 fn analyze_graph_dependencies(
     request: &ImportAnalyzeRequest,
     compilers: &GraphCompilerRegistry,
     source: &GraphSourceDocument,
-) -> Result<Vec<AssetId>, AssetRegistryError> {
+) -> Result<AnalyzedGraph, AssetRegistryError> {
     let source_path = request.source_path();
     let domain = &source.graph().domain.key;
     let compiler = compilers.get(domain).ok_or_else(|| {
@@ -139,13 +121,9 @@ fn analyze_graph_dependencies(
             "Graph source '{source_path}' uses domain '{domain}' but no Graph compiler is registered"
         ))
     })?;
-    let known_assets = request.asset_ids_by_key().values().copied().collect::<HashSet<_>>();
-    let mut resolver = ImportGraphAssetResolver {
-        source_asset: request.asset_id(),
-        known_assets: &known_assets,
-    };
+    let mut resolver = ImportGraphAssetResolver::for_analysis(request);
     let target = graph_target(request.target());
-    let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
+    let mut compile_context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(request.asset_id());
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
     let (context_dependencies, context_diagnostics) = compile_context.finish();
     let output = compile_result
@@ -161,13 +139,21 @@ fn analyze_graph_dependencies(
     dependencies.sort_by_key(AssetId::value);
     dependencies.dedup();
     for dependency in &dependencies {
-        if !known_assets.contains(dependency) {
+        if !resolver.known_assets().contains(dependency) {
             return Err(AssetRegistryError::Import(format!(
                 "Graph source '{source_path}' emitted dependency {dependency} outside the project registry"
             )));
         }
     }
-    Ok(dependencies)
+    let sources_read = resolver.into_sources_read();
+    Ok(AnalyzedGraph {
+        dependencies,
+        source_inputs: sources_read.values().map(|read| read.path.clone()).collect(),
+        resolved_references: sources_read
+            .iter()
+            .map(|(key, read)| (key.to_string(), read.asset))
+            .collect(),
+    })
 }
 
 fn graph_target(target: &ImportTarget) -> GraphTargetProfile {
@@ -207,12 +193,8 @@ fn import_graph(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect::<Vec<_>>();
-    let known_assets = declared_dependencies.iter().copied().collect();
-    let mut resolver = ImportGraphAssetResolver {
-        source_asset: ctx.asset_id(),
-        known_assets: &known_assets,
-    };
-    let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
+    let mut resolver = ImportGraphAssetResolver::for_execution(ctx);
+    let mut compile_context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(ctx.asset_id());
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
     let (context_dependencies, context_diagnostics) = compile_context.finish();
 
@@ -245,6 +227,18 @@ fn import_graph(
     if executed_dependencies != declared_dependencies {
         return Err(AssetRegistryError::Import(format!(
             "Graph execution of '{}' used dependencies not matching its analysis",
+            ctx.source_path()
+        )));
+    }
+    let sources_read = resolver.into_sources_read().into_keys().collect::<Vec<_>>();
+    let declared_sources = ctx
+        .source_inputs()
+        .iter()
+        .map(|input| input.source_key().clone())
+        .collect::<Vec<_>>();
+    if sources_read != declared_sources {
+        return Err(AssetRegistryError::Import(format!(
+            "Graph execution of '{}' read Graph sources not matching its analysis",
             ctx.source_path()
         )));
     }

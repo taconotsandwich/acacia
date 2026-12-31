@@ -60,6 +60,7 @@ fn cull_world(gpu: &GpuDevice, frames: &mut Frames) -> World {
             pipeline: BatchPipelineSpec::Unlit {
                 alpha: AlphaVariant::Opaque,
                 double_sided: false,
+                shader: acacia_material::DrawShader::Builtin,
             },
             deformed: false,
             material_bind_group: GpuBindGroupId::PLACEHOLDER,

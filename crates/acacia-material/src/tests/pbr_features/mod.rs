@@ -73,8 +73,9 @@ fn gbuffer_command() -> DrawCommand {
         slot: 0,
         previous_vertex_buffer: None,
         moving: false,
-        alpha_mode: crate::AlphaMode::Opaque,
+        alpha_mode: acacia_core::AlphaMode::Opaque,
         pipeline_kind: acacia_core::MaterialPipelineKind::Pbr,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::GBUFFER,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: crate::sort_key::SortKey::default(),
@@ -124,11 +125,18 @@ fn draw_pbr_reports_whether_every_draw_was_encoded() {
         b.write_to("output");
         b.set_execute_with_world(move |ctx, world, res| {
             let pass = ctx.pass();
-            let nothing = draw_pbr(pass, world, res, std::iter::empty(), |_| {
-                unreachable!("no draw picks a pipeline")
-            });
+            let nothing = draw_pbr(
+                pass,
+                world,
+                res,
+                std::iter::empty(),
+                &mut LightingGroups::default(),
+                |_| unreachable!("no draw picks a pipeline"),
+            );
             let draws = std::iter::once((&command, MaterialPassMask::GBUFFER));
-            let not_ready = draw_pbr(pass, world, res, draws, |_| Err(acacia_gpu::GpuError::PipelineNotReady));
+            let not_ready = draw_pbr(pass, world, res, draws, &mut LightingGroups::default(), |_| {
+                Err(acacia_gpu::GpuError::PipelineNotReady)
+            });
             recorded.lock().unwrap().extend([nothing, not_ready]);
         });
     });

@@ -1,10 +1,10 @@
-use acacia_core::Color;
+use acacia_core::{AlphaMode, Color};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render::material::TextureSampler;
 
 use super::{Anisotropy, Clearcoat, Eye, Hair, PbrMaterial, ShadingModel, Sheen, Specular, Subsurface, Transmission};
-use crate::material::{AlphaMode, PBR_TEXTURE_SLOT_COUNT};
+use crate::material::PBR_TEXTURE_SLOT_COUNT;
 
 impl PbrMaterial {
     /// The surface color, in sRGB.

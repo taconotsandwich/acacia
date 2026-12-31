@@ -37,7 +37,7 @@ pub use shader::ShaderGraphSchema;
 #[path = "tests/shader.rs"]
 mod shader_tests;
 
-#[cfg(all(test, feature = "host", feature = "graph", feature = "test-support"))]
+#[cfg(all(test, feature = "host", feature = "graph", feature = "rendering3d-test-support"))]
 #[path = "tests/shader_extension_hooks.rs"]
 mod shader_extension_hooks_tests;
 

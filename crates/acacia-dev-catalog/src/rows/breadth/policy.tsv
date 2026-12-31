@@ -145,7 +145,7 @@ default	-	-	acacia-post	test|-p|acacia-post|--features|post3d	-	600	none	none
 default	-	-	acacia-process-supervisor	test|-p|acacia-process-supervisor|--features|trace	-	600	none	none
 default	-	-	acacia-project	-	-	300	none	none
 default	-	-	acacia-render	-	-	1200	none	gpu-adapter
-default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,host,test-support,test-control,rendering3d-test-support,ui-test-support,import-worker-fixtures	-	1200	import-worker	gpu-adapter
+default	-	-	acacia-rendering-editor	test|-p|acacia-rendering-editor|--features|runtime,host,graph,test-support,test-control,rendering3d-test-support,ui-test-support,import-worker-fixtures	-	1200	import-worker	gpu-adapter
 default	-	-	acacia-rendering2d-editor	test|-p|acacia-rendering2d-editor|--features|runtime,host,world-view,tweening	-	600	none	none
 default	-	-	acacia-runtime	-	-	600	none	dotnet-toolchain
 default	-	-	acacia-script-cs	test|-p|acacia-script-cs|--features|test-harness,dimension-2d,dimension-3d	-	1800	none	dotnet-toolchain

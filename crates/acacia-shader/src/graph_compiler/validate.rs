@@ -71,6 +71,21 @@ pub fn validate_structure(graph: &GraphIR) -> Vec<CompileError> {
     errors
 }
 
+/// Validate a swizzle mask: 1-4 chars, all from `xyzw` or all from `rgba`
+/// (WGSL forbids mixing the two sets).
+pub(crate) fn validate_mask(mask: &str) -> Result<(), CompileError> {
+    let len = mask.chars().count();
+    if len == 0 || len > 4 {
+        return Err(CompileError::InvalidSwizzle(mask.to_string()));
+    }
+    let all_xyzw = mask.chars().all(|c| matches!(c, 'w'..='z'));
+    let all_rgba = mask.chars().all(|c| matches!(c, 'r' | 'g' | 'b' | 'a'));
+    if !all_xyzw && !all_rgba {
+        return Err(CompileError::InvalidSwizzle(mask.to_string()));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "../tests/graph_compiler/validate/mod.rs"]
 mod tests;

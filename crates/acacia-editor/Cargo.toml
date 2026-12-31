@@ -13,6 +13,9 @@ path = "src/lib.rs"
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
 import-worker-fixtures = ["acacia-import/import-worker-fixtures"]
+# Compiles an open project's surface materials, as an editor built with
+# acacia-rendering3d does.
+rendering3d-fixtures = ["acacia-import/acacia-rendering3d"]
 # Lets tests count the panel snapshots a session builds and compare host
 # responses across machines and runs, and gives package editors a Play
 # fixture to test against.

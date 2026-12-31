@@ -355,6 +355,7 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
         other => panic!("unsupported backend {other:?}"),
     };
     let sources = [ProjectShaderSource {
+        surface: None,
         library_key: "project://recolor_sprite".to_string(),
         virtual_path: "assets/shaders/recolor_sprite.wgsl".to_string(),
         source: RECOLOR_SPRITE_WGSL.to_string(),
@@ -371,6 +372,7 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
         &acacia_shader::engine::encode_shader(&wgsl_asset).unwrap(),
     );
     let material_shader = MaterialShader {
+        schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(wgsl_id),
         abi_digest: [1; 32],
         interface_digest: [2; 32],
@@ -384,17 +386,19 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
             MaterialPropertyKind::Color.default_value(),
         )],
         samplers: Vec::new(),
-        passes: vec![MaterialPass {
-            name: "sprite".to_string(),
-            tag: MaterialPassTag::new("sprite"),
-            vertex_entry: "vs_sprite".to_string(),
-            fragment_entry: Some("fs_sprite".to_string()),
-            cull: MaterialCullMode::None,
-            front_face: Default::default(),
-            depth_compare: CompareFunction::LessEqual,
-            depth_write: false,
-            blend: MaterialBlendMode::Alpha,
-        }],
+        render: acacia_render::material::MaterialShaderRender::Passes {
+            passes: vec![MaterialPass {
+                name: "sprite".to_string(),
+                tag: MaterialPassTag::new("sprite"),
+                vertex_entry: "vs_sprite".to_string(),
+                fragment_entry: Some("fs_sprite".to_string()),
+                cull: MaterialCullMode::None,
+                front_face: Default::default(),
+                depth_compare: CompareFunction::LessEqual,
+                depth_write: false,
+                blend: MaterialBlendMode::Alpha,
+            }],
+        },
     };
     publish::<MaterialShader>(
         project.path(),

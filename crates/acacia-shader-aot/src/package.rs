@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 use acacia_shader_groups::CrateRegistry;
 
-use crate::{ProjectShaderSource, compose_project_shader};
+use crate::project::{ProjectShaderSource, compose_project_shader_variant, validate_surface_material_layout};
 
 pub use metadata::{EntryMetadata, PreparedVariant, VariantPrepareError, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
@@ -56,6 +56,7 @@ impl From<acacia_process_supervisor::ProcessRunError> for ShaderLibraryBuildErro
 #[derive(Debug, Clone)]
 pub struct BuiltProjectShader {
     pub library_key: String,
+    /// The plain variant's asset, or `None` for include-only WGSL.
     pub asset: Option<Shader>,
 }
 
@@ -123,6 +124,7 @@ const COMPILER_FINGERPRINT_SOURCES: &[(&str, &[u8])] = &[
     ("src/package/ash.rs", include_bytes!("package/ash.rs")),
     ("src/package/metal.rs", include_bytes!("package/metal.rs")),
     ("src/project.rs", include_bytes!("project.rs")),
+    ("src/project/surface.rs", include_bytes!("project/surface.rs")),
 ];
 
 fn compute_compiler_fingerprint(
@@ -183,22 +185,36 @@ pub fn build_player_shader_library(
         }
     }
 
-    let composed = project
-        .iter()
-        .map(|shader| compose_project_shader(shader, &imports))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
-    let project_variants = prepare_composed_variants(composed).map_err(ShaderLibraryBuildError::new)?;
-    let mut built_project = Vec::with_capacity(project_variants.len());
+    let mut built_project = Vec::with_capacity(project.len());
     let mut runtime_project = Vec::new();
-    for variant in project_variants {
-        let library_key = variant.key.shader.clone();
-        let asset =
-            shader_asset_for_variant(&variant).map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
-        if asset.is_some() {
-            runtime_project.push(variant);
+    for shader in project {
+        acacia_process_supervisor::check_cancellation("compose project shader", deadline, should_cancel)?;
+        let composed = shader
+            .define_sets()
+            .iter()
+            .map(|defines| {
+                let defines = defines.iter().map(|define| (*define).to_owned()).collect();
+                compose_project_shader_variant(shader, &imports, &defines)
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
+        let variants = prepare_composed_variants(composed).map_err(ShaderLibraryBuildError::new)?;
+        validate_surface_material_layout(shader, &variants)
+            .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
+        let mut asset = None;
+        for variant in variants {
+            if variant.key.defines.is_empty() {
+                asset = shader_asset_for_variant(&variant)
+                    .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
+            }
+            if !variant.entries.is_empty() {
+                runtime_project.push(variant);
+            }
         }
-        built_project.push(BuiltProjectShader { library_key, asset });
+        built_project.push(BuiltProjectShader {
+            library_key: shader.library_key.clone(),
+            asset,
+        });
     }
 
     let mut variants = prepare_variants(engine_registries).map_err(ShaderLibraryBuildError::new)?;

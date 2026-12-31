@@ -14,9 +14,10 @@ use acacia_shader::PipelineBatch;
 use glam::{Mat4, Vec3};
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::material::{AlphaMode, MaterialStore};
+use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
 use crate::unlit::UnlitMaterial;
+use acacia_core::AlphaMode;
 
 mod codec;
 mod gpu;

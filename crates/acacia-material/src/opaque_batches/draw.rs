@@ -2,8 +2,8 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, RenderPass,
-    RenderPipeline,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding,
+    RenderPass, RenderPipeline,
 };
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuError};
 use acacia_render::{PassBuilder, RenderResources, VirtualResourceId};
@@ -18,6 +18,7 @@ use super::{
     OpaqueBucket,
 };
 use crate::DefaultMaterialBindGroups;
+use crate::lighting_group::LightingVariant;
 
 const INSTANCE_DATA_BYTES: u64 = std::mem::size_of::<InstanceData>() as u64;
 
@@ -68,6 +69,12 @@ pub(crate) fn slice_binding_range(batch: &OpaqueBatch) -> (u64, u64) {
 /// Pipeline resolution target returned by pass-specific callbacks for one [`BatchPipelineSpec`].
 pub(crate) enum ResolvedPipelines {
     One(RenderPipeline),
+    /// A pipeline and the lighting group its layout binds at group 1.
+    Lit {
+        pipeline: RenderPipeline,
+        variant: LightingVariant,
+        group: BindGroup,
+    },
     Many(Vec<RenderPipeline>),
 }
 
@@ -187,6 +194,7 @@ struct RenderPassOpaqueTarget<'a, 'encoder, F> {
     override_buf: &'a Buffer,
     model_layout: &'a BindGroupLayout,
     multi_draw: bool,
+    bound_lighting: Option<LightingVariant>,
     resolve_pipeline: F,
 }
 
@@ -221,6 +229,17 @@ where
     fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Vec<Self::Pipeline>, GpuError> {
         match (self.resolve_pipeline)(spec)? {
             ResolvedPipelines::One(pipeline) => Ok(vec![pipeline]),
+            ResolvedPipelines::Lit {
+                pipeline,
+                variant,
+                group,
+            } => {
+                if self.bound_lighting != Some(variant) {
+                    self.pass.set_bind_group(1, &group, &[]);
+                    self.bound_lighting = Some(variant);
+                }
+                Ok(vec![pipeline])
+            }
             ResolvedPipelines::Many(list) => Ok(list),
         }
     }
@@ -344,6 +363,7 @@ where
 
     let override_buf = object_override_buffer(world, res, compacted_buf);
     let mut target = RenderPassOpaqueTarget {
+        bound_lighting: None,
         pass,
         res,
         indirect_buf,

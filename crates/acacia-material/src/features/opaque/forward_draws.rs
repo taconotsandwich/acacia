@@ -73,7 +73,9 @@ pub(super) fn draw_unlit_commands(
     instances: &BindGroup,
 ) -> bool {
     draw_builtin_commands(pass, res, commands, instances, |cmd| {
-        pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided)
+        pipeline_res
+            .family(&cmd.shader)?
+            .pipeline_for(cmd.alpha_mode, cmd.double_sided)
     })
 }
 

@@ -4,6 +4,8 @@
 //! that terminates in a single `Master` node. The compiler lowers it to WGSL.
 //! This module is pure data — no GPU, no `acacia-material` dependency.
 
+use acacia_core::AssetId;
+
 /// Node identifier.
 pub type NodeId = u32;
 
@@ -12,6 +14,16 @@ pub type NodeId = u32;
 pub enum MasterType {
     Pbr,
     Unlit,
+}
+
+impl MasterType {
+    /// The surface function the engine's passes call for this master.
+    pub fn surface_function(self) -> &'static str {
+        match self {
+            Self::Pbr => "sample_pbr_surface",
+            Self::Unlit => "sample_unlit_surface",
+        }
+    }
 }
 
 /// Port/value types that can flow through the graph.
@@ -62,6 +74,10 @@ pub enum NodeKind {
     ConstVec3([f32; 3]),
     ConstVec4([f32; 4]),
     ConstColor([f32; 4]),
+    ConstInt(i32),
+    ConstUInt(u32),
+    /// A Bool, held as a `u32` that is 0 or 1 like a Bool property.
+    ConstBool(bool),
 
     // -- Math: binary (polymorphic T) --
     Add,
@@ -91,6 +107,14 @@ pub enum NodeKind {
     Clamp,
     SmoothStep,
 
+    // -- Logic --
+    /// `cond: Bool, true: T, false: T -> T`; both branches are evaluated.
+    Branch,
+    /// Its one input converted to the given type, as an edge into a port of
+    /// that type converts it. Stands where an inlined subgraph's interface
+    /// was, so its ports keep their declared types.
+    Convert(PortType),
+
     // -- Vector ops --
     Dot,
     Cross,
@@ -98,6 +122,16 @@ pub enum NodeKind {
     Length,
     Distance,
     Reflect,
+
+    // -- Tangent-space normals --
+    /// Decode RGB in [0, 1], scaling tangent-space XY by strength.
+    NormalUnpack,
+    /// Scale tangent-space XY, preserving Z.
+    NormalStrength,
+    /// Reoriented normal mapping: rotate Detail onto Base.
+    NormalBlend,
+    /// Transform a tangent-space normal through the mesh tangent frame.
+    TangentToWorld,
 
     // -- Channel --
     Split,
@@ -110,6 +144,12 @@ pub enum NodeKind {
     Property(String),
     /// `textureSample(tex, sampler, uv)`. Inputs: 0 = texture, 1 = uv.
     Sample2D,
+    /// Explicit mip level. Inputs: 0 = texture, 1 = uv, 2 = LOD (Float).
+    Sample2DLod,
+    /// Explicit UV gradients. Inputs: 0 = texture, 1 = uv, 2 = ddx, 3 = ddy (Vec2).
+    Sample2DGradient,
+    /// Implicit mip selection plus bias. Inputs: 0 = texture, 1 = uv, 2 = bias (Float).
+    Sample2DBias,
     /// `textureSample(cube, sampler, dir)`. Inputs: 0 = TextureCube, 1 = direction (Vec3).
     SampleCube,
     /// `textureSample(arr, sampler, uv, layer)`. Inputs: 0 = Texture2DArray, 1 = uv (Vec2), 2 = layer (Float).
@@ -165,8 +205,8 @@ pub enum NodeKind {
     ColorSpaceConversion(String),
 
     // -- Texture info --
-    /// Sample a 1D gradient/ramp texture at `t`. Inputs: 0 = ramp (Texture2D), 1 = t (Float).
-    Gradient,
+    /// Sample a 1D ramp texture at `t`. Inputs: 0 = ramp (Texture2D), 1 = t (Float).
+    SampleRamp,
     /// Texture resolution in texels (Vec2). Inputs: 0 = texture (Texture2D).
     TextureSize,
 
@@ -175,6 +215,8 @@ pub enum NodeKind {
     CustomFunction(CustomFn),
 
     // -- Input (world/camera) --
+    /// Normalized viewport UV from homogeneous clip position, with y down.
+    ScreenPosition,
     CameraPosition,
     WorldPosition,
     ViewDirection,
@@ -200,6 +242,9 @@ impl NodeKind {
             ConstVec3(_) => "ConstVec3",
             ConstVec4(_) => "ConstVec4",
             ConstColor(_) => "ConstColor",
+            ConstInt(_) => "ConstInt",
+            ConstUInt(_) => "ConstUInt",
+            ConstBool(_) => "ConstBool",
             Add => "Add",
             Subtract => "Subtract",
             Multiply => "Multiply",
@@ -222,17 +267,26 @@ impl NodeKind {
             Lerp => "Lerp",
             Clamp => "Clamp",
             SmoothStep => "SmoothStep",
+            Branch => "Branch",
+            Convert(_) => "Convert",
             Dot => "Dot",
             Cross => "Cross",
             Normalize => "Normalize",
             Length => "Length",
             Distance => "Distance",
             Reflect => "Reflect",
+            NormalUnpack => "NormalUnpack",
+            NormalStrength => "NormalStrength",
+            NormalBlend => "NormalBlend",
+            TangentToWorld => "TangentToWorld",
             Split => "Split",
             Combine => "Combine",
             Swizzle(_) => "Swizzle",
             Property(_) => "Property",
             Sample2D => "Sample2D",
+            Sample2DLod => "Sample2DLod",
+            Sample2DGradient => "Sample2DGradient",
+            Sample2DBias => "Sample2DBias",
             SampleCube => "SampleCube",
             SampleArray => "SampleArray",
             TilingOffset => "TilingOffset",
@@ -252,9 +306,10 @@ impl NodeKind {
             Remap => "Remap",
             Refract => "Refract",
             ColorSpaceConversion(_) => "ColorSpaceConversion",
-            Gradient => "Gradient",
+            SampleRamp => "SampleRamp",
             TextureSize => "TextureSize",
             CustomFunction(_) => "CustomFunction",
+            ScreenPosition => "ScreenPosition",
             CameraPosition => "CameraPosition",
             WorldPosition => "WorldPosition",
             ViewDirection => "ViewDirection",
@@ -277,6 +332,36 @@ pub struct EdgeIR {
     pub target_port: u32,
 }
 
+/// A validated authored default for an exposed material property.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PropertyDefault {
+    Float(f32),
+    Vec2([f32; 2]),
+    Vec3([f32; 3]),
+    Vec4([f32; 4]),
+    Color([f32; 4]),
+    Int(i32),
+    UInt(u32),
+    Bool(bool),
+    Texture2D(AssetId),
+}
+
+impl PropertyDefault {
+    pub fn port_type(&self) -> PortType {
+        match self {
+            Self::Float(_) => PortType::Float,
+            Self::Vec2(_) => PortType::Vec2,
+            Self::Vec3(_) => PortType::Vec3,
+            Self::Vec4(_) => PortType::Vec4,
+            Self::Color(_) => PortType::Color,
+            Self::Int(_) => PortType::Int,
+            Self::UInt(_) => PortType::UInt,
+            Self::Bool(_) => PortType::Bool,
+            Self::Texture2D(_) => PortType::Texture2D,
+        }
+    }
+}
+
 /// An exposed material property (becomes a uniform field or texture binding).
 /// Layout computation consumes it to produce uniform-field or texture-binding
 /// metadata.
@@ -284,6 +369,9 @@ pub struct EdgeIR {
 pub struct PropertyIR {
     pub name: String,
     pub port_type: PortType,
+    pub default_value: Option<PropertyDefault>,
+    pub texture_color_space: acacia_core::TextureColorSpace,
+    pub texture_wrap_mode: acacia_core::TextureWrapMode,
 }
 
 /// The complete shader graph.

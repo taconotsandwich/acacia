@@ -37,6 +37,7 @@ fn command(entity_index: u32, slot: u32, passes: MaterialPassMask) -> DrawComman
         moving: false,
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Unlit,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: passes,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: SortKey::encode(0, 0, 0, entity_index),
@@ -138,6 +139,7 @@ fn authored_command(entity_index: u32, tag: MaterialPassTag) -> AuthoredDrawComm
 fn lod_command(entity_index: u32, slot: u32, lod_fade: f32, instances: Option<InstanceRange>) -> DrawCommand {
     DrawCommand {
         pipeline_kind: MaterialPipelineKind::Lit,
+        shader: crate::draw::DrawShader::Builtin,
         crossfade: lod_fade != 0.0,
         instances,
         lod_fade,

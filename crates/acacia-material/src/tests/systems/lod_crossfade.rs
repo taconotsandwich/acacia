@@ -29,6 +29,7 @@ fn builtin(pipeline_kind: MaterialPipelineKind) -> PreparedRendererMaterial {
         ),
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::FORWARD,
         list: DrawListKind::Lit,
         double_sided: false,
@@ -174,6 +175,10 @@ fn lod_world() -> Option<LodScene> {
     let mut textures = TextureStore::new();
     let uploads = FrameUploadBatch::new();
     let defaults = DefaultMaterialBindGroups {
+        empty: acacia_gpu::GpuBindGroupId::PLACEHOLDER,
+        camera_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
+        media_camera_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
+        empty_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
         unlit: GpuBindGroupId::PLACEHOLDER,
         lit: GpuBindGroupId::PLACEHOLDER,
         pbr: GpuBindGroupId::PLACEHOLDER,

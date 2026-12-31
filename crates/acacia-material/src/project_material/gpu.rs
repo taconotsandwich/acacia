@@ -20,6 +20,9 @@ use crate::LitPipelineRes;
 use super::pipeline::{create_material_layout, create_surface_pipeline, surface_passes};
 use super::{AuthoredMaterialAsset, AuthoredMaterialStore};
 
+mod surface;
+pub use surface::AuthoredSurfaceDraw;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuthoredMaterialPipelines {
     pub opaque: Arc<[GpuRenderPipelineId]>,
@@ -35,10 +38,14 @@ impl AuthoredMaterialPipelines {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct AuthoredMaterialGpu {
     pub bind_group: GpuBindGroupId,
+    /// The explicit passes' pipelines; empty for a surface material.
     pub pipelines: AuthoredMaterialPipelines,
+    /// How a surface material enters the engine's passes this frame; `None`
+    /// for explicit passes, and for a surface whose program is not ready.
+    pub surface: Option<AuthoredSurfaceDraw>,
 }
 
 #[derive(Clone)]
@@ -47,7 +54,9 @@ struct ShaderGpuEntry {
     /// The targets the pipelines are built for.
     target: PipelineTarget,
     layout: GpuBindGroupLayoutId,
-    module: GpuShaderModuleId,
+    /// The explicit passes' module. Surface programs belong to the engine's
+    /// pass resources, so a surface shader has none.
+    module: Option<GpuShaderModuleId>,
     pipelines: AuthoredMaterialPipelines,
     custom_tags: Arc<[MaterialPassTag]>,
 }
@@ -105,7 +114,7 @@ impl AuthoredMaterialGpuStore {
     pub(crate) fn shader_gpu_info(&self, material: MaterialId) -> Option<(GpuBindGroupLayoutId, GpuShaderModuleId)> {
         let entry = self.materials.get(&material)?;
         let shader = self.shaders.get(&entry.shader_id)?;
-        Some((shader.layout, shader.module))
+        Some((shader.layout, shader.module?))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -209,6 +218,7 @@ impl AuthoredMaterialGpuStore {
                 material: AuthoredMaterialGpu {
                     bind_group,
                     pipelines: shader_gpu.pipelines,
+                    surface: None,
                 },
             },
         );
@@ -232,7 +242,7 @@ impl AuthoredMaterialGpuStore {
         if let Some(entry) = self.shaders.get(&shader_id).cloned() {
             if entry.descriptor_digest == asset.shader.descriptor_digest
                 && entry.target == PipelineTarget::of(&target)
-                && shader_modules.get(entry.module).is_ok()
+                && entry.module.is_none_or(|module| shader_modules.get(module).is_ok())
                 && entry.pipelines.all_valid(pipelines)
             {
                 return Ok(entry);
@@ -240,6 +250,18 @@ impl AuthoredMaterialGpuStore {
             self.invalidate_shader_entry(shader_id, buffers, pipelines, bind_groups);
         }
 
+        if asset.shader.render.system_uniforms().is_some() {
+            let entry = ShaderGpuEntry {
+                descriptor_digest: asset.shader.descriptor_digest,
+                target: PipelineTarget::of(&target),
+                layout: create_material_layout(gpu, bind_groups, &asset.shader),
+                module: None,
+                pipelines: AuthoredMaterialPipelines::default(),
+                custom_tags: Arc::from([]),
+            };
+            self.shaders.insert(shader_id, entry.clone());
+            return Ok(entry);
+        }
         let module = shader_cache
             .get_or_create(
                 acacia_shader::engine::shader_key(&asset.shader_asset),
@@ -276,7 +298,7 @@ impl AuthoredMaterialGpuStore {
             }
         }
         let mut custom_tags: Vec<MaterialPassTag> = Vec::new();
-        for pass in &asset.shader.passes {
+        for pass in asset.shader.render.explicit_passes().into_iter().flatten() {
             if pass.tag != MaterialPassTag::OPAQUE
                 && pass.tag != MaterialPassTag::TRANSPARENT
                 && !custom_tags.contains(&pass.tag)
@@ -292,7 +314,7 @@ impl AuthoredMaterialGpuStore {
             descriptor_digest: asset.shader.descriptor_digest,
             target: PipelineTarget::of(&target),
             layout,
-            module,
+            module: Some(module),
             pipelines: AuthoredMaterialPipelines {
                 opaque: opaque.into(),
                 transparent: transparent.into(),
@@ -528,23 +550,36 @@ pub fn prepare_authored_material_gpu(world: &mut World) {
         .map(|(_, asset)| asset.shader_id())
         .collect::<HashSet<_>>();
 
+    let mut programs = surface::FramePrograms::default();
     for (material_id, asset) in &assets {
-        match authored_gpu.prepare(
-            *material_id,
-            asset,
-            &gpu,
-            &mut buffers,
-            &mut bind_groups,
-            &mut textures,
-            &mut material_textures,
-            &mut samplers,
-            &mut shader_cache,
-            &mut shader_modules,
-            &mut pipelines,
-            fixed_layouts,
-            target,
-            white_texture,
-        ) {
+        let prepared = authored_gpu
+            .prepare(
+                *material_id,
+                asset,
+                &gpu,
+                &mut buffers,
+                &mut bind_groups,
+                &mut textures,
+                &mut material_textures,
+                &mut samplers,
+                &mut shader_cache,
+                &mut shader_modules,
+                &mut pipelines,
+                fixed_layouts,
+                target,
+                white_texture,
+            )
+            .and_then(|()| {
+                authored_gpu.route_surface(
+                    world,
+                    &mut programs,
+                    *material_id,
+                    asset,
+                    shader_cache.library(),
+                    &bind_groups,
+                )
+            });
+        match prepared {
             Ok(()) => {
                 authored_gpu.reported_failures.remove(material_id);
             }

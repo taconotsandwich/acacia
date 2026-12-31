@@ -21,11 +21,22 @@ pub enum GraphAssetResolveError {
 
 pub trait GraphAssetResolver {
     fn resolve(&mut self, asset: AssetId, expected: Option<&DescriptorRef>) -> Result<AssetId, GraphAssetResolveError>;
+
+    /// The authored source of the Graph asset `asset`, for a compiler that
+    /// builds one graph out of another. A resolver with no access to Graph
+    /// sources refuses every asset.
+    fn graph(&mut self, asset: AssetId) -> Result<GraphDocument, GraphAssetResolveError> {
+        Err(GraphAssetResolveError::Unresolved {
+            asset,
+            message: "this resolver reads no Graph sources".to_string(),
+        })
+    }
 }
 
 pub struct GraphCompileContext<'a> {
     target: &'a GraphTargetProfile,
     resolver: &'a mut dyn GraphAssetResolver,
+    source_asset: Option<AssetId>,
     dependencies: HashSet<AssetId>,
     diagnostics: GraphDiagnostics,
 }
@@ -35,13 +46,26 @@ impl<'a> GraphCompileContext<'a> {
         Self {
             target,
             resolver,
+            source_asset: None,
             dependencies: HashSet::new(),
             diagnostics: GraphDiagnostics::new(),
         }
     }
 
+    /// Names the asset the graph compiles into, so a compiler can address
+    /// the subassets it publishes beside its primary output.
+    pub fn with_source_asset(mut self, asset: AssetId) -> Self {
+        self.source_asset = Some(asset);
+        self
+    }
+
     pub fn target(&self) -> &GraphTargetProfile {
         self.target
+    }
+
+    /// The asset the graph compiles into, when the caller named one.
+    pub fn source_asset(&self) -> Option<AssetId> {
+        self.source_asset
     }
 
     pub fn resolve_asset(
@@ -52,6 +76,15 @@ impl<'a> GraphCompileContext<'a> {
         let resolved = self.resolver.resolve(asset, expected)?;
         self.dependencies.insert(resolved);
         Ok(resolved)
+    }
+
+    /// Reads the authored source of the Graph asset `asset` and records the
+    /// asset as a dependency, so a change to that source recompiles this
+    /// graph.
+    pub fn graph(&mut self, asset: AssetId) -> Result<GraphDocument, GraphAssetResolveError> {
+        let graph = self.resolver.graph(asset)?;
+        self.dependencies.insert(asset);
+        Ok(graph)
     }
 
     pub fn record_dependency(&mut self, asset: AssetId) {

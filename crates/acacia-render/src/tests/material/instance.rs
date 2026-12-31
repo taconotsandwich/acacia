@@ -32,3 +32,23 @@ albedo_texture = { asset = "22222222-2222-2222-2222-222222222222" }
         Value::Asset("22222222-2222-2222-2222-222222222222".parse::<AssetId>().unwrap())
     );
 }
+
+#[test]
+fn surface_state_defaults_to_opaque_and_single_sided() {
+    let state: crate::material::MaterialSurfaceState = toml::from_str("").unwrap();
+    assert_eq!(state, crate::material::MaterialSurfaceState::default());
+    let state: crate::material::MaterialSurfaceState =
+        toml::from_str("double_sided = true\n[alpha_mode]\nkind = 'cutoff'\nvalue = 0.25").unwrap();
+    assert_eq!(state.alpha_mode, acacia_core::AlphaMode::Cutoff(0.25));
+    assert!(state.double_sided);
+    for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert!(
+            crate::material::MaterialSurfaceState {
+                alpha_mode: acacia_core::AlphaMode::Cutoff(value),
+                double_sided: false
+            }
+            .validate()
+            .is_err()
+        );
+    }
+}

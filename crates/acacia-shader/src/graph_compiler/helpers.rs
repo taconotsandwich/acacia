@@ -5,6 +5,8 @@
 //! before the fragment entry point so the functions are
 //! declared before use.
 
+mod normals;
+
 /// Value/gradient noise approximating Perlin noise, range ~[-1, 1].
 const PERLIN: &str = "fn _sg_hash12(p: vec2<f32>) -> f32 {\n\
     \x20   var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);\n\
@@ -187,6 +189,9 @@ const SRGB_TO_LINEAR: &str = "fn sg_srgb_to_linear(c: vec3<f32>) -> vec3<f32> { 
 /// WGSL body for a built-in helper id, if known.
 pub fn builtin_helper(id: &str) -> Option<&'static str> {
     match id {
+        "sg_normal_blend" => Some(normals::BLEND),
+        "sg_tangent_to_world" => Some(normals::TANGENT_TO_WORLD),
+        "sg_anisotropy_tangent" => Some(normals::ANISOTROPY_TANGENT),
         "perlin_noise" => Some(PERLIN),
         "sg_rotate_uv" => Some(ROTATE_UV),
         "sg_checker" => Some(CHECKER),

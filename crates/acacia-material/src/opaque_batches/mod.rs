@@ -9,7 +9,9 @@ use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_render3d::DrawIndexedIndirectArgs;
 use glam::Vec3;
 
-use crate::material::AlphaMode;
+use acacia_core::AlphaMode;
+
+use crate::draw::DrawShader;
 
 pub mod builder;
 pub mod compact;
@@ -90,11 +92,27 @@ impl OpaqueBucket {
 /// Pipeline identity key carried by one batch or multi-draw run.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum BatchPipelineSpec {
-    Pbr { crossfade: bool, double_sided: bool },
-    Unlit { alpha: AlphaVariant, double_sided: bool },
-    Lit { alpha: AlphaVariant, crossfade: bool },
-    Stylized { alpha: AlphaVariant, crossfade: bool },
-    Authored { pipelines: Arc<[GpuRenderPipelineId]> },
+    Pbr {
+        crossfade: bool,
+        double_sided: bool,
+        shader: DrawShader,
+    },
+    Unlit {
+        alpha: AlphaVariant,
+        double_sided: bool,
+        shader: DrawShader,
+    },
+    Lit {
+        alpha: AlphaVariant,
+        crossfade: bool,
+    },
+    Stylized {
+        alpha: AlphaVariant,
+        crossfade: bool,
+    },
+    Authored {
+        pipelines: Arc<[GpuRenderPipelineId]>,
+    },
 }
 
 impl BatchPipelineSpec {
@@ -110,8 +128,11 @@ impl BatchPipelineSpec {
             Self::Pbr {
                 crossfade,
                 double_sided,
+                ..
             } => (0, u8::from(*crossfade), u8::from(*double_sided)),
-            Self::Unlit { alpha, double_sided } => (1, *alpha as u8, u8::from(*double_sided)),
+            Self::Unlit {
+                alpha, double_sided, ..
+            } => (1, *alpha as u8, u8::from(*double_sided)),
             Self::Lit { alpha, crossfade } => (2, *alpha as u8, u8::from(*crossfade)),
             Self::Stylized { alpha, crossfade } => (3, *alpha as u8, u8::from(*crossfade)),
             Self::Authored { .. } => (4, 0, 0),
@@ -129,6 +150,8 @@ impl Ord for BatchPipelineSpec {
             (Self::Authored { pipelines: a }, Self::Authored { pipelines: b }) => {
                 a.iter().map(|h| h.value()).cmp(b.iter().map(|h| h.value()))
             }
+            (Self::Pbr { shader: a, .. }, Self::Pbr { shader: b, .. })
+            | (Self::Unlit { shader: a, .. }, Self::Unlit { shader: b, .. }) => a.cmp(b),
             _ => std::cmp::Ordering::Equal,
         }
     }

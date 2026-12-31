@@ -1,5 +1,7 @@
-#import "../common/gbuffer_output.wgsl"
 #import "../common/material.wgsl"
+#import "../common/uniforms.wgsl"
+#import "../common/vertex.wgsl"
+#import "brdf.wgsl"
 #import "shading/surface.wgsl"
 
 const PBR_TEXTURE_BASE_COLOR: u32 = 1u;
@@ -146,6 +148,46 @@ fn material_double_sided() -> bool {
     return has_texture_flag(material.texture_flags.y, MATERIAL_DOUBLE_SIDED);
 }
 
+fn material_alpha_cutoff(in: VertexOutput) -> f32 {
+    if (in.override_slot != 0u) {
+        return bitcast<f32>(object_material_uniforms[in.override_slot + 1u].z);
+    }
+    return material.alpha_cutoff;
+}
+
+fn material_has_clearcoat() -> bool {
+    return has_texture_flag(material.texture_flags.y, MATERIAL_CLEARCOAT);
+}
+
+fn material_has_sheen() -> bool {
+    return has_texture_flag(material.texture_flags.y, MATERIAL_SHEEN);
+}
+
+fn material_has_anisotropy() -> bool {
+    return has_texture_flag(material.texture_flags.y, MATERIAL_ANISOTROPY);
+}
+
+fn material_ior(in: VertexOutput) -> f32 {
+    if (in.override_slot != 0u) {
+        return bitcast<f32>(object_material_uniforms[in.override_slot + 10u].z);
+    }
+    return material.ior;
+}
+
+fn material_attenuation_color(in: VertexOutput) -> vec3<f32> {
+    if (in.override_slot != 0u) {
+        return bitcast<vec3<f32>>(object_material_uniforms[in.override_slot + 9u].xyz);
+    }
+    return material.attenuation_color;
+}
+
+fn material_attenuation_distance(in: VertexOutput) -> f32 {
+    if (in.override_slot != 0u) {
+        return bitcast<f32>(object_material_uniforms[in.override_slot + 9u].w);
+    }
+    return material.attenuation_distance;
+}
+
 fn surface_uv(in: VertexOutput, mat: PbrMaterialUniforms) -> vec2<f32> {
     return transform_uv(in.uv, mat.tiling, mat.offset, mat.uv_rotation);
 }
@@ -179,7 +221,8 @@ fn iris_offset(in: VertexOutput, normal: vec3<f32>, depth: f32, mat: PbrMaterial
     return depth * vec2<f32>(dot(refracted, basis.t), dot(refracted, basis.b)) / down;
 }
 
-fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface {
+fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
+    let mat = resolve_pbr_material(in.override_slot);
     let uv = surface_uv(in, mat);
 
     let geo_normal = normalize(in.world_normal);
@@ -240,7 +283,7 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
     var clearcoat = 0.0;
     var clearcoat_roughness = 0.0;
     var clearcoat_normal = normalize(in.world_normal);
-    if ((mat.texture_flags.y & MATERIAL_CLEARCOAT) != 0u) {
+    if (material_has_clearcoat()) {
         clearcoat = mat.clearcoat_factor;
         clearcoat_roughness = mat.clearcoat_roughness;
         if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
@@ -263,7 +306,7 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
     // the sheen roughness in the roughness texture's A channel.
     var sheen_color = vec3<f32>(0.0);
     var sheen_roughness = 0.0;
-    if ((mat.texture_flags.y & MATERIAL_SHEEN) != 0u) {
+    if (material_has_sheen()) {
         sheen_color = mat.sheen_color;
         sheen_roughness = mat.sheen_roughness;
         if (has_texture(PBR_TEXTURE_SHEEN_COLOR)) {
@@ -336,7 +379,7 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
     let hair = mat.shading_model == SHADING_MODEL_HAIR;
     var anisotropy = 0.0;
     var aniso_t = vec3<f32>(0.0);
-    if (hair || (mat.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
+    if (hair || material_has_anisotropy()) {
         var strength = mat.anisotropy_strength;
         var direction = vec2<f32>(1.0, 0.0);
         if (has_texture(PBR_TEXTURE_ANISOTROPY)) {
@@ -398,35 +441,4 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
         in.layer_mask,
         select(1u, 0u, (in.instance_flags & INSTANCE_FLAG_NO_RECEIVE_SHADOWS) != 0u),
     );
-}
-
-// The samples a surface covers: all of them, unless its material has an
-// alpha cutoff. A single-sampled surface under the cutoff is discarded.
-// Under ALPHA_TO_COVERAGE, a multisampled build, the alpha becomes coverage
-// instead: sharpened by its screen-space change so its edge spans about a
-// pixel, it covers sample i once it passes the radical inverse of i, which
-// is ceil(n * a) of n samples for every power-of-two n.
-fn alpha_coverage(surface: PbrSurface, mat: PbrMaterialUniforms) -> u32 {
-    let alpha = surface.base_color.a;
-    if (mat.alpha_cutoff <= 0.0) {
-        return 0xffffffffu;
-    }
-#ifdef ALPHA_TO_COVERAGE
-    let a = saturate((alpha - mat.alpha_cutoff) / max(fwidth(alpha), 1e-4) + 0.5);
-    var mask = 0u;
-    for (var i = 0u; i < 16u; i++) {
-        if (a > ldexp(f32(reverseBits(i)), -32)) {
-            mask |= 1u << i;
-        }
-    }
-    if (mask == 0u) {
-        discard;
-    }
-    return mask;
-#else
-    if (alpha < mat.alpha_cutoff) {
-        discard;
-    }
-    return 0xffffffffu;
-#endif
 }

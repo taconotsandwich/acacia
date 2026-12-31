@@ -4,13 +4,13 @@
 //! tables are generated from the `[[material_properties]]` table of
 //! `crates/acacia-bindgen/api/material.toml`.
 
-use acacia_core::{Color, MaterialPipelineKind};
+use acacia_core::{AlphaMode, Color, MaterialPipelineKind};
 use acacia_render3d::{
     MaterialPropertyKey, lit_material_keys, pbr_material_keys, stylized_material_keys, unlit_material_keys,
 };
 
 use crate::lit::LitMaterial;
-use crate::material::{AlphaMode, Material};
+use crate::material::Material;
 use crate::pbr::PbrMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;

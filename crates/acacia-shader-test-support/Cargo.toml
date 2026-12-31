@@ -5,12 +5,34 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+[features]
+material-authoring = [
+    "dep:acacia-app",
+    "dep:acacia-binary",
+    "dep:acacia-image",
+    "dep:acacia-material",
+    "dep:acacia-rendering-shader-aot",
+    "acacia-material/shader-authoring",
+]
+graph-authoring = [
+    "material-authoring",
+    "dep:acacia-graph",
+    "acacia-material/graph-authoring",
+    "acacia-shader/graph-authoring",
+]
+
 [dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
+acacia-material = { path = "../acacia-material", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-rhi-ash = { path = "../acacia-rhi-ash", features = ["authoring"] }

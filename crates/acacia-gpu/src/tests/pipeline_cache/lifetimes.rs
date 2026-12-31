@@ -7,6 +7,9 @@ use acacia_rhi::{
 };
 use std::collections::BTreeMap;
 
+#[path = "invalidation.rs"]
+mod invalidation;
+
 fn shader(fixture: &Fixture, index: u32, stage: ShaderStage) -> api::ShaderModule {
     api::ShaderModule::new(
         ShaderHandle::from_parts(index, 1).unwrap(),

@@ -19,10 +19,15 @@ pub fn emit(routes: impl IntoIterator<Item = (RouteId, Vec<&'static str>)>) -> S
             }
             open = Some(packages);
         }
-        output.push_str(&format!(
-            "    internal const string {} = \"{}\";\n",
-            route.constant, route.api
-        ));
+        let declaration = format!("    internal const string {} =", route.constant);
+        let value = format!("\"{}\";\n", route.api);
+        output.push_str(&declaration);
+        if declaration.len() + value.len() > 120 {
+            output.push_str("\n        ");
+        } else {
+            output.push(' ');
+        }
+        output.push_str(&value);
     }
     if open.is_some_and(|open| !open.is_empty()) {
         output.push_str("#endif\n");

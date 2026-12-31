@@ -59,7 +59,16 @@ gpu-msaa-depth:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-motion-vectors:
-    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-water --test integration --locked -- motion_vectors:: --skip motion_vectors::sprites::
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-water --test integration --locked -- motion_vectors:: --skip motion_vectors::sprites:: --skip motion_vectors::shader_graph::
+
+# Motion vectors written by baked Shader Graph surfaces
+[private, group("gpu")]
+[metadata("id=gpu.motion-vectors-graph", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-graph")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-motion-vectors-graph:
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features test-shader-graphs --test integration --locked -- motion_vectors::shader_graph::
 
 # Motion vectors written by 2D sprites in a composed 3D frame
 [private, group("gpu")]

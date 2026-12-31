@@ -19,8 +19,8 @@ Package: `acacia-rendering`. Zone: tooling.
 - `emit_registries`: MSL and SPIR-V for every variant with bind-layout
   reflection, for the per-package corpus tests.
 - Project shaders: `validate_wgsl_source`, `preprocess_project_shader`,
-  `compose_project_shader` and the public `@acacia/` import modules from
-  `shaders/public/`.
+  `compose_project_shader_variant`, the composition of an authored surface
+  with an engine pass, and the public `@acacia/` modules in `shaders/public/`.
 - A build tool: it must stay out of the shipped runtime graph (see
   Invariants).
 
@@ -37,7 +37,8 @@ Package: `acacia-rendering`. Zone: tooling.
 | `package` | `build_shader_library`, `build_player_shader_library`, `compile_prepared_variant`, `shader_asset_for_variant`, `compiler_fingerprint`, `metal_toolchain_fingerprint`, `ShaderLibraryBuildError`, `BuiltProjectShader` |
 | `src/package/metadata.rs` | `prepare_variant`, `PreparedVariant`, `EntryMetadata`, `VariantPrepareError`: entry points, interface digest and a project compute shader's reflected `ComputeShaderMetadata`, whose 2D storage textures must be write-only |
 | `src/package/ash.rs`, `src/package/metal.rs` | SPIR-V per variant; linked `.metallib`, `MetalEmitError`, and toolchain probe through `xcrun` |
-| `project` | `ProjectShaderSource`, `ProjectShaderError`, `preprocess_project_shader`, `compose_project_shader`, `validate_wgsl_source`, `project_shader_abi_digest`, `PUBLIC_SHADER_IMPORT_PREFIX` |
+| `project` | `ProjectShaderSource`, `ProjectShaderError`, `preprocess_project_shader`, `compose_project_shader`, `compose_project_shader_variant`, `validate_wgsl_source`, `project_shader_abi_digest`, `PUBLIC_SHADER_IMPORT_PREFIX` |
+| `src/project/surface.rs` | The composition root of a surface shader, its contract checks and `validate_surface_material_layout` |
 
 ## Key types
 
@@ -49,9 +50,9 @@ Package: `acacia-rendering`. Zone: tooling.
 - `EmitTarget`: `Msl` or `SpirV`. `EmissionReport` carries the
   `EmittedArtifact`s and `VariantReflection`s; `EmissionError` lists
   every failing variant and target pair.
-- `ProjectShaderSource`: a project shader's library key, virtual path
-  and source. `BuiltProjectShader` pairs the key with its `Shader`
-  asset, `None` when the shader has no entry points.
+- `ProjectShaderSource`: a project shader's key, path, source and optional
+  `SurfaceShaderContract`. `BuiltProjectShader` pairs the key with the plain
+  variant's `Shader` asset (`None` when the shader has no entry points).
 - `ShaderLibraryBuildError`: `Process` for a cancelled or failed tool
   run, `Other` for every build finding.
 
@@ -100,16 +101,17 @@ Package: `acacia-rendering`. Zone: tooling.
 8. A player library is consistent: project keys and paths are unique
    and non-empty, project paths never use the reserved `@acacia/`
    prefix, a content variant that repeats an engine variant must
-   compose to the same WGSL, and any duplicate `VariantKey` fails.
+   compose to the same WGSL, and any duplicate `VariantKey` fails. A surface
+   shader declares no engine binding, entry point or variant flag, and its
+   variants share one group 3 layout.
 9. `build_player_shader_library` and `compile_prepared_variant` check
    their deadline and `should_cancel`, and `xcrun` runs through
    `acacia-process-supervisor` under the same deadline. `compiler_fingerprint`
    and `metal_toolchain_fingerprint` cache SHA-256 digests per process.
-10. The crate stays out of the shipped runtime graph.
-    `absent_from_shipped_runtime_graph` reads `cargo metadata` and fails
-    if it, `acacia-shader-groups`, `acacia-shader-test-support` or any
-    `-shader-aot` crate is reachable from `acacia-runtime` or
-    `acacia-engine-packages` over normal edges.
+10. The crate stays out of the shipped runtime graph:
+    `absent_from_shipped_runtime_graph` fails if it, `acacia-shader-groups`,
+    `acacia-shader-test-support` or any `-shader-aot` crate is reachable from
+    `acacia-runtime` or `acacia-engine-packages` over normal edges.
 
 ## Dependencies
 
@@ -119,9 +121,8 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-process-supervisor`.
 - `naga`, `rspirv`, `spirv`, `sha2`, `serde_json`, `tempfile`, `thiserror`.
 - Dependents: `acacia-build`, `acacia-editor-shaders` (build), every
-  `-shader-aot` crate and `acacia-shader-test-support`;
-  dev-dependency of `acacia-light2d`, `acacia-environment`, `acacia-vfx`
-  and `acacia-water`.
+  `-shader-aot` crate and `acacia-shader-test-support`; dev-dependency of
+  `acacia-light2d`, `acacia-environment`, `acacia-vfx` and `acacia-water`.
 
 ## Features
 
@@ -142,9 +143,8 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Entry points
 
-- `validate_registries`, `player_shader_registries`,
-  `build_player_shader_library`, `build_shader_library`,
-  `compile_prepared_variant`, `shader_asset_for_variant`,
-  `compiler_fingerprint`, `metal_toolchain_fingerprint`, and
-  `preprocess_project_shader`.
+- `validate_registries`, `player_shader_registries`, `build_player_shader_library`,
+  `build_shader_library`, `compile_prepared_variant`, `shader_asset_for_variant`,
+  `compiler_fingerprint`, `metal_toolchain_fingerprint`, `preprocess_project_shader`,
+  `compose_project_shader_variant` and `validate_surface_material_layout`.
 - The `generate_compute_fixtures` example.

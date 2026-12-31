@@ -5,20 +5,29 @@
 use acacia_graph_editor::session::GraphEditing;
 use std::{path::Path, rc::Rc};
 
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_core::DiagnosticSeverity;
-use acacia_editor::session::{AssetCreation, EditorSession};
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_editor::session::AssetCreation;
+use acacia_editor::session::EditorSession;
 use acacia_graph::{GraphElementId, GraphNode};
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_graph_editor::graph_authoring::GraphImportState;
 
 use acacia_editor_host::editor_services::EditorServices;
-use acacia_editor_host::editor_services::fixture::{install_linked_editors, services_for_session};
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_editor_host::editor_services::fixture::install_linked_editors;
+use acacia_editor_host::editor_services::fixture::services_for_session;
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_editor_host::import_watcher::{build_import_watcher, fixture::rescan};
 
 #[cfg(feature = "acacia-animation3d")]
 pub(super) const ANIMATION_EDITOR: &str = "acacia_animation3d_editor";
 #[cfg(feature = "acacia-behavior")]
 pub(super) const BEHAVIOR_EDITOR: &str = "acacia_behavior_editor";
+#[cfg(feature = "acacia-rendering3d")]
 const RENDERING_EDITOR: &str = "acacia_rendering_editor";
+#[cfg(feature = "acacia-rendering3d")]
 const TEMPLATE: &str = "acacia.shader.template.unlit";
 
 /// A project that enables `packages`, opened after the edit so its importers
@@ -75,6 +84,7 @@ pub(super) fn port(node: &GraphNode, key: &str) -> String {
         .to_string()
 }
 
+#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn the_linked_rendering_editor_authors_shader_graphs() {
     let temp = tempfile::tempdir().unwrap();
@@ -107,7 +117,7 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
                 .graphs()
                 .graph_node_create_options()
                 .iter()
-                .any(|option| { option.kind == "acacia.shader.node.add" && option.label == "Add" })
+                .any(|option| { option.kind == "acacia.shader.node.math.add" && option.label == "Add" })
         );
 
         let unlit = snapshot
@@ -118,12 +128,12 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
             .unwrap()
             .clone();
         let vec3 = create(&mut session, "acacia.shader.node.constant.vec3");
-        let add = create(&mut session, "acacia.shader.node.add");
+        let add = create(&mut session, "acacia.shader.node.math.add");
         let uv = create(&mut session, "acacia.shader.node.vertex_uv");
-        let vec3_value = port(&vec3, "acacia.shader.port.constant.vec3.value");
+        let vec3_value = port(&vec3, "acacia.shader.port.output");
         let candidates = [
-            port(&add, "acacia.shader.port.arithmetic.a"),
-            port(&add, "acacia.shader.port.arithmetic.b"),
+            port(&add, "acacia.shader.port.input.0"),
+            port(&add, "acacia.shader.port.input.1"),
             port(&unlit, "acacia.shader.port.unlit.color"),
             port(&unlit, "acacia.shader.port.unlit.alpha"),
         ];
@@ -133,7 +143,7 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
         );
         let (connected, _) = session.graphs_mut().connect_graph_ports(&vec3_value, &candidates[0]);
         assert!(connected.is_success(), "{}", connected.message);
-        let uv_value = port(&uv, "acacia.shader.port.vertex_uv.value");
+        let uv_value = port(&uv, "acacia.shader.port.output");
         let (refused, _) = session.graphs_mut().connect_graph_ports(&uv_value, &candidates[3]);
         assert!(!refused.is_success());
 
@@ -150,6 +160,7 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
     services.shutdown_with_host();
 }
 
+#[cfg(feature = "acacia-rendering3d")]
 fn node_count(session: &EditorSession) -> usize {
     session.graphs().graph_snapshot().unwrap().document.nodes.len()
 }
@@ -157,6 +168,7 @@ fn node_count(session: &EditorSession) -> usize {
 /// A folder arriving under assets makes the watcher rescan the project, and
 /// that can land between an edit and its undo. Nobody asked for the rescan, so
 /// the edit stays undoable.
+#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
     let temp = tempfile::tempdir().unwrap();
@@ -173,7 +185,7 @@ fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
         let mut watcher = build_import_watcher(&session).unwrap();
         let nodes = node_count(&session);
 
-        create(&mut session, "acacia.shader.node.add");
+        create(&mut session, "acacia.shader.node.math.add");
         assert_eq!(node_count(&session), nodes + 1);
         rescan(&mut watcher, &mut session);
         assert_eq!(node_count(&session), nodes + 1);

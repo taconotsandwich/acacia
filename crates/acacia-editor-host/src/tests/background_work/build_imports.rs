@@ -215,6 +215,20 @@ fn player_build_waits_for_import_and_packs_its_published_content() {
         .queue_test_import("assets/during-build.txt");
     let jobs_before = fixture.session.borrow().jobs().len();
     fixture.tick();
+    // Long after the queue went quiet, the import still waits for the build.
+    fixture
+        .background
+        .state
+        .borrow_mut()
+        .as_mut()
+        .unwrap()
+        .import_watcher
+        .as_mut()
+        .unwrap()
+        .tick(
+            &mut fixture.session.borrow_mut(),
+            Instant::now() + Duration::from_secs(60),
+        );
     let imports_deferred = fixture.session.borrow().jobs().len() == jobs_before;
     let _ = release_build_tx.send(());
     fixture.until(|| !fixture.background.is_building());

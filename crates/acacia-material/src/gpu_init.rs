@@ -34,6 +34,8 @@ pub struct GpuPipelineInit {
     pub shadow_depth_pipeline: ShadowDepthPipelineRes,
     // Layout handles (for the editor's render cache)
     pub model_bg_layout: GpuBindGroupLayoutId,
+    pub empty_bg_layout: GpuBindGroupLayoutId,
+    pub empty_bg: GpuBindGroupId,
     pub material_bg_layout: GpuBindGroupLayoutId,
     pub lit_material_bg_layout: GpuBindGroupLayoutId,
     pub default_material_bg: GpuBindGroupId,
@@ -71,6 +73,14 @@ pub fn init_gpu_pipeline_resources(
 ) -> Result<GpuPipelineInit, ShaderError> {
     let camera_ub = CameraUniformBuffer::new(gpu, buffers, bind_groups);
     let model_bg_layout = acacia_render3d::create_instance_table_layout(gpu, bind_groups);
+    let empty_bg_layout = bind_groups.create_layout(
+        gpu,
+        &acacia_rhi::BindGroupLayoutDescriptor {
+            label: Some("shared_empty_bind_group_layout".to_owned()),
+            entries: Vec::new(),
+        },
+    );
+    let empty_bg = bind_groups.create_group(gpu, empty_bg_layout, &[], buffers, textures, samplers)?;
     let unlit_pipeline = UnlitPipelineRes::new(
         gpu,
         shaders,
@@ -190,6 +200,8 @@ pub fn init_gpu_pipeline_resources(
         deferred_lighting_pipeline,
         shadow_depth_pipeline,
         model_bg_layout,
+        empty_bg_layout,
+        empty_bg,
         material_bg_layout,
         lit_material_bg_layout,
         default_material_bg,

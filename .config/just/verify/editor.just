@@ -175,7 +175,7 @@ editor-integration-graph-animation3d: import-fixture-worker
 [metadata("id=editor.integration-package-windows", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
 [metadata("fixtures=import-worker")]
 editor-integration-package-windows: import-fixture-worker
-    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,inspection-test-support --test integration -- package_windows:: --skip animation_inspection::play::
+    cargo test --locked -p acacia-editor-integration --features import-worker-fixtures,acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,acacia-rendering3d,inspection-test-support --test integration -- package_windows:: --skip animation_inspection::play::
 
 # Timeline selection exclusion and scrub preview rules alongside 3D clips
 [private, group("editor")]

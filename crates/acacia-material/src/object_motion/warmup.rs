@@ -17,18 +17,12 @@ impl NeededMotionVariants {
     }
 }
 
-pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> NeededMotionVariants {
+pub(super) fn needed_variants(world: &World) -> NeededMotionVariants {
     let mut needed = NeededMotionVariants::default();
-    for usage in crate::warmup::usages(world, store) {
-        let Some(material) = store.material(usage.material) else {
-            continue;
-        };
-        let info = material.pass_info();
-        if matches!(info.alpha_mode, crate::AlphaMode::Blend) {
-            continue;
-        }
-        let side = usize::from(material.double_sided());
-        needed.rigid[side] = true;
+    let mut materials = crate::warmup::materials(world);
+    materials.retain(|material| !matches!(material.info.alpha_mode, acacia_core::AlphaMode::Blend));
+    for material in &materials {
+        needed.rigid[usize::from(material.double_sided)] = true;
     }
     world.query_each::<(
         &acacia_render3d::MeshRenderer,
@@ -37,15 +31,12 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
         if !acacia_core::engine::shadow_casting_mode_draws_in_scene(renderer.shadow_casting_mode()) {
             return;
         }
-        let Some(material) = store.material(renderer.material()) else {
-            return;
-        };
-        let info = material.pass_info();
-        if matches!(info.alpha_mode, crate::AlphaMode::Blend) {
-            return;
+        if let Some(material) = materials
+            .iter()
+            .find(|material| material.usage.material == renderer.material())
+        {
+            needed.deformed[usize::from(material.double_sided)] = true;
         }
-        let side = usize::from(material.double_sided());
-        needed.deformed[side] = true;
     });
     needed
 }
@@ -54,12 +45,11 @@ pub(super) fn warm(world: &World) -> Result<(), acacia_render::PipelineWarmupErr
     if !writes_motion(world) {
         return Ok(());
     }
-    let (Some(gpu), Some(shaders), Some(groups), Some(unlit), Some(store)) = (
+    let (Some(gpu), Some(shaders), Some(groups), Some(unlit)) = (
         world.get_resource::<GpuDevice>(),
         world.get_resource::<ShaderVariantCache>(),
         world.get_resource::<BindGroupStore>(),
         world.get_resource::<UnlitPipelineRes>(),
-        world.get_resource::<crate::MaterialStore>(),
     ) else {
         return Ok(());
     };
@@ -84,7 +74,7 @@ pub(super) fn warm(world: &World) -> Result<(), acacia_render::PipelineWarmupErr
         requests = motion.create_pipelines(key)?;
         &requests
     };
-    for (mode, double_sided, needed) in needed_variants(world, &store).entries() {
+    for (mode, double_sided, needed) in needed_variants(world).entries() {
         if needed {
             pipelines.request(mode, double_sided).resolve(&gpu)?;
         }

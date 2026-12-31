@@ -28,6 +28,7 @@ mod editing;
 mod lifecycle;
 mod lists;
 mod live;
+mod materials;
 mod nodes;
 mod references;
 mod regions;

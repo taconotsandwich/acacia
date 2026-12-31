@@ -8,6 +8,8 @@ publish = false
 [features]
 default = []
 shader-authoring = ["acacia-shader/authoring"]
+# The adapter that publishes compiled Shader Graphs.
+graph-authoring = ["acacia-shader/graph-authoring", "dep:acacia-graph"]
 # Emit per-pass GPU timestamps from the render graph into the profiler's
 # PendingGpuPassTimings (drained by acacia-app's profiler_finalize). Cascades the
 # timestamp wiring through acacia-render/acacia-app/acacia-profiler.
@@ -27,6 +29,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-light3d = { path = "../acacia-light3d" }
 acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-render = { path = "../acacia-render", features = ["immediate"] }
 acacia-render3d = { path = "../acacia-render3d" }
 acacia-mesh = { path = "../acacia-mesh" }
@@ -52,7 +55,7 @@ web-time = "=1.1.0"
 acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

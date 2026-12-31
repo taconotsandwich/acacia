@@ -105,6 +105,7 @@ impl AcaciaRenderFeature for AcaciaDepthNormalPrepassFeature {
                         res,
                         &pipeline_res,
                         super::PbrBucketPass::without_cookies(PbrPass::DepthNormal),
+                        &mut LightingGroups::default(),
                         batch_buffers,
                         &[crate::OpaqueBucket::GBuffer, crate::OpaqueBucket::ForwardPbr],
                     )
@@ -120,12 +121,15 @@ impl AcaciaRenderFeature for AcaciaDepthNormalPrepassFeature {
                                     .iter()
                                     .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
                             );
-                        draw_pbr(pass, world, res, draws, |cmd| {
-                            pipeline_res.lookup(PbrVariantKey {
-                                pass: PbrPass::DepthNormal,
-                                crossfade: cmd.crossfade && cmd.instances.is_none(),
-                                double_sided: cmd.double_sided,
-                            })
+                        draw_pbr(pass, world, res, draws, &mut LightingGroups::default(), |cmd| {
+                            pipeline_res.lookup(
+                                &cmd.shader,
+                                PbrVariantKey {
+                                    pass: PbrPass::DepthNormal,
+                                    crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                    double_sided: cmd.double_sided,
+                                },
+                            )
                         })
                     });
                     if encoded && let Some(attempt) = &ssr_attempt {

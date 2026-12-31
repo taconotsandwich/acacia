@@ -5,16 +5,17 @@ mod asset;
 mod byte_codec;
 pub mod engine;
 pub mod error;
-#[cfg(feature = "graph-authoring")]
-pub mod graph;
 mod library_codec;
-// Build-time adapter and private lowering IR. Both stay behind the explicit
-// authoring feature so runtime/default users do not depend on graph sources.
+// Build-time graph compiler, its private lowering IR and what it reflects.
+// All stay behind the explicit authoring feature so runtime/default users do
+// not depend on graph sources.
 #[cfg(feature = "graph-authoring")]
 mod graph_authoring;
 #[cfg(feature = "graph-authoring")]
 #[allow(dead_code)]
 mod graph_compiler;
+#[cfg(feature = "graph-authoring")]
+mod graph_reflection;
 #[cfg(feature = "authoring")]
 pub mod preprocessor;
 #[cfg(feature = "authoring")]
@@ -35,19 +36,25 @@ pub use asset::ComputePackageError;
 pub use asset::{Shader, ShaderCodecError, ShaderLoader};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
-pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};
-#[cfg(feature = "graph-authoring")]
 pub use graph_authoring::{
-    SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler,
-    ShaderGraphDescriptorKeys, shader_graph_domain,
+    CompiledShaderGraph, SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION,
+    ShaderGraphDescriptorKeys, ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortDefault,
+    ShaderSubgraphValueType, compile_shader_graph, compile_shader_subgraph, shader_graph_domain,
+    shader_graph_is_subgraph, shader_graph_node_is_polymorphic, shader_graph_node_kinds,
+    shader_graph_port_is_polymorphic, shader_subgraph_interface,
+};
+#[cfg(feature = "graph-authoring")]
+pub use graph_reflection::{
+    ShaderGraphMaster, ShaderGraphPbrLobes, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform,
+    ShaderGraphValue,
 };
 pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 #[cfg(feature = "authoring")]
 pub use preprocessor::{PreprocessOutput, preprocess};
 #[cfg(feature = "authoring")]
 pub use registry::{
-    ComposedVariant, ShaderVariantSet, VariantValidationError, WgslValidationError, compose_variant, content_key,
-    validate_composed_wgsl, validate_variant_set,
+    ComposedVariant, ShaderVariantSet, SurfaceShaderContract, VariantValidationError, WgslValidationError,
+    compose_variant, content_key, validate_composed_wgsl, validate_variant_set,
 };
 #[cfg(feature = "authoring")]
 pub use source_map::{SourceMap, SourceMapping};

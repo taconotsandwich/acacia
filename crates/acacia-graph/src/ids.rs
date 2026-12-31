@@ -21,6 +21,12 @@ macro_rules! graph_id {
                 Self(uuid)
             }
 
+            /// The id whose 128 bits are `value`, for ids a compiler
+            /// derives from others.
+            pub const fn from_u128(value: u128) -> Self {
+                Self(Uuid::from_u128(value))
+            }
+
             pub const fn value(self) -> Uuid {
                 self.0
             }

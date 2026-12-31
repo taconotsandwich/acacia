@@ -37,6 +37,7 @@ fn authored_gpu(has_opaque: bool, has_transparent: bool) -> AuthoredMaterialGpu 
     AuthoredMaterialGpu {
         bind_group: GpuBindGroupId::PLACEHOLDER,
         pipelines: AuthoredMaterialPipelines { opaque, transparent },
+        surface: None,
     }
 }
 

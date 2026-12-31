@@ -67,11 +67,14 @@ pub(super) fn collect_static_instance_draws(
         let material = resources
             .material_store
             .and_then(|store| store.material(batch.material));
-        let info = material.map(|material| material.pass_info());
         let authored = resources.authored_materials.and_then(|store| store.get(batch.material));
         let authored_has_custom = resources
             .authored_materials
             .is_some_and(|store| !store.custom_tags(batch.material).is_empty());
+        let info = match &authored {
+            Some(authored) => authored.surface.as_ref().map(|surface| surface.info),
+            None => material.map(|material| material.pass_info()),
+        };
         if !admit_static_material(
             batch.material,
             info,
@@ -144,6 +147,7 @@ pub(super) fn collect_static_instance_draws(
                     moving: batch.moving,
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
+                    shader: prepared.shader,
                     material_passes: prepared.material_passes,
                     shadow_casting_mode: batch.shadow_casting_mode,
                     sort_key,
@@ -198,7 +202,8 @@ pub(super) fn admit_static_material(
     let authored_has_transparent = authored.is_some_and(|material| !material.pipelines.transparent.is_empty());
     let supported_authored =
         authored.is_some_and(|material| !material.pipelines.opaque.is_empty() || authored_has_custom);
-    let supported_builtin = authored.is_none()
+    let has_engine_surface = authored.is_none_or(|material| material.surface.is_some());
+    let supported_builtin = has_engine_surface
         && info.is_some_and(|info| {
             matches!(
                 info.pipeline,
@@ -217,7 +222,12 @@ pub(super) fn admit_static_material(
         );
     }
     if !supported_authored && !supported_builtin {
-        let known = info.is_some() || authored.is_some();
+        // A surface whose program is not ready yet is skipped quietly.
+        let known = info.is_some()
+            || authored.is_some_and(|authored| {
+                !authored.pipelines.opaque.is_empty() || !authored.pipelines.transparent.is_empty()
+            })
+            || authored_has_custom;
         if known && materials.report_unsupported_static_material(material_id) {
             tracing::warn!(
                 material = ?material_id,

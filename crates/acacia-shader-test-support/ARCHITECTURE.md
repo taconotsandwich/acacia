@@ -16,11 +16,16 @@ Package: `acacia-rendering`. Zone: dev.
 
 ## Layout
 
+The `graph-authoring` feature exposes `src/graph_authoring.rs` for building,
+baking and installing graph materials in GPU scenes.
+
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `shared_library`, `portable_gpu`, `shader_backend`, `loaded`, `texture`, `ResolveFeature`, `set_names` |
 | `corpus` | `assert_registries_bake!`, `assert_registries_emit!`, `assert_wgpu_library`, `assert_ash_library`, `artifact_directory`, JSON round-trip asserts |
 | `emission` | `find_reflection!` and `binding_at!` over an emission report |
+| `graph_authoring` (`graph-authoring`) | Shader Graph fixtures (`graph_of`, `glowing_blue_graph`, `unlit_blue_graph`) and `bake_graph`, which compiles one through `acacia-material`'s `ShaderGraphCompiler` to a `BakedGraph` that loads its published material |
+| `material_authoring` (`material-authoring`) | `load_material`: compiles a material shader and an instance of it, bakes the shader as a project build does and loads them through the app's asset server; `surface` |
 | `light_layout` | `LIGHT_RECORD_SIZE` and `light_declaring_sets`: every declared `GpuLight3D` matches the uploaded layout |
 | `reachability` | `reached_functions` from a WGSL entry point, and `SHADING_FUNCTIONS` |
 | `src/fixtures/` | Lighting, readback, capture, sky and compute kernel fixtures; not modules of this crate |
@@ -51,7 +56,14 @@ Package: `acacia-rendering`. Zone: dev.
   `acacia-shader` (`authoring`), `acacia-gpu` (`editor-backend`),
   `acacia-gpu-test-support`, `acacia-rhi-wgpu`, `acacia-rhi-ash`,
   `acacia-render`, `acacia-loader` and `acacia-ecs` for GPU fixtures.
-- Dependents (dev only): every package's `-shader-aot` crate.
+- With `material-authoring`: `acacia-material` (`shader-authoring`),
+  `acacia-rendering-shader-aot` to compile material descriptors,
+  `acacia-binary`, `acacia-image` and `acacia-app`.
+- With `graph-authoring`, which adds `material-authoring`:
+  `acacia-material` and `acacia-shader` with their `graph-authoring`
+  features, and `acacia-graph`.
+- Dependents (dev only): `acacia-shader-aot`, `acacia-render-integration`
+  and every package's `-shader-aot` crate.
 
 ## Testing
 

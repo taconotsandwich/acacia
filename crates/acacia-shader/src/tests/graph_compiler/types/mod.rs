@@ -34,6 +34,19 @@ fn narrowing_to_scalar_warns() {
 }
 
 #[test]
+fn integers_and_bools_read_as_floats_without_loss() {
+    for from in [Int, UInt, Bool] {
+        assert_eq!(
+            coerce_expr("p", from, Float),
+            Some(("f32(p)".to_owned(), false)),
+            "{from:?}"
+        );
+    }
+    assert_eq!(coerce_expr("p", Bool, Int), None);
+    assert_eq!(coerce_expr("p", Float, Bool), None);
+}
+
+#[test]
 fn no_matrix_vector_conversion() {
     assert!(coerce_expr("m", Mat3, Vec3).is_none());
 }

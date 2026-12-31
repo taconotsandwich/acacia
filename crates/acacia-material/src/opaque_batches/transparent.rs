@@ -160,10 +160,12 @@ fn builtin_transparent_spec(cmd: &DrawCommand) -> BatchPipelineSpec {
         MaterialPipelineKind::Pbr => BatchPipelineSpec::Pbr {
             crossfade,
             double_sided: cmd.double_sided,
+            shader: cmd.shader.clone(),
         },
         MaterialPipelineKind::Unlit => BatchPipelineSpec::Unlit {
             alpha: AlphaVariant::Blend,
             double_sided: cmd.double_sided,
+            shader: cmd.shader.clone(),
         },
         MaterialPipelineKind::Lit => BatchPipelineSpec::Lit {
             alpha: AlphaVariant::Blend,
@@ -218,6 +220,10 @@ pub(crate) fn build_transparent_plan_unpooled(
     )
 }
 
+#[expect(
+    clippy::mutable_key_type,
+    reason = "a group key hashes its program by address, never by the pipelines behind it"
+)]
 fn build_transparent_plan_with_mesh_resolver(
     draw_lists: &DrawLists,
     gi_indices: Option<&HashMap<u32, u32>>,
@@ -301,6 +307,10 @@ fn build_transparent_plan_with_mesh_resolver(
     })
 }
 
+#[expect(
+    clippy::mutable_key_type,
+    reason = "a group key hashes its program by address, never by the pipelines behind it"
+)]
 fn partition_grouped_by_layer_order(raw_commands: &[RawTransparentCommand]) -> (Vec<TransparentGroupPlan>, Vec<u32>) {
     let mut keyed_indices: HashMap<(u32, TransparentGroupKey), usize> = HashMap::new();
     let mut unpermuted: Vec<(u32, TransparentGroupPlan)> = Vec::new();
@@ -420,6 +430,10 @@ fn collect_builtin_command(
     })
 }
 
+#[expect(
+    clippy::mutable_key_type,
+    reason = "a group key hashes its program by address, never by the pipelines behind it"
+)]
 fn push_group(
     indices: &mut HashMap<TransparentGroupKey, usize>,
     groups: &mut Vec<TransparentGroupPlan>,

@@ -10,6 +10,7 @@ pub(crate) const SIDE: u32 = 4;
 /// Bakes `source` as a project compute shader for `gpu`'s backend.
 pub(crate) fn compute_package(gpu: &GpuDevice, source: &str) -> ComputeShaderPackage {
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://storage_write".to_string(),
         virtual_path: "assets/shaders/storage_write.wgsl".to_string(),
         source: source.to_string(),

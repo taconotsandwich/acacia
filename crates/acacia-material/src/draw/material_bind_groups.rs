@@ -11,10 +11,14 @@ pub(crate) use object_materials::{AuthoredObjectValues, ObjectMaterialStore, pre
 
 /// Default material bind groups created during GPU pipeline initialization.
 pub struct DefaultMaterialBindGroups {
+    pub empty: GpuBindGroupId,
     pub unlit: GpuBindGroupId,
     pub lit: GpuBindGroupId,
     pub pbr: GpuBindGroupId,
     pub stylized: GpuBindGroupId,
+    pub camera_layout: GpuBindGroupLayoutId,
+    pub media_camera_layout: GpuBindGroupLayoutId,
+    pub empty_layout: GpuBindGroupLayoutId,
     pub unlit_layout: GpuBindGroupLayoutId,
     pub lit_layout: GpuBindGroupLayoutId,
     pub pbr_layout: GpuBindGroupLayoutId,
@@ -84,9 +88,9 @@ impl MaterialTextureKey {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct MaterialBindGroupEntry {
-    buffer: GpuBufferId,
+    buffer: Option<GpuBufferId>,
     bind_group: GpuBindGroupId,
     signature: MaterialGpuSignature,
     last_used_frame: u64,
@@ -152,8 +156,7 @@ impl MaterialBindGroupStore {
         }
 
         if let Some(entry) = self.entries.remove(&material_id) {
-            let _ = buffers.destroy(entry.buffer);
-            let _ = bind_groups.destroy_group(entry.bind_group);
+            Self::destroy_entry(entry, buffers, bind_groups);
         }
 
         let uniforms = material.gpu_uniforms(&texture_bindings, profiles)?;
@@ -163,7 +166,7 @@ impl MaterialBindGroupStore {
         self.entries.insert(
             material_id,
             MaterialBindGroupEntry {
-                buffer,
+                buffer: Some(buffer),
                 bind_group,
                 signature,
                 last_used_frame: self.frame,
@@ -209,8 +212,7 @@ impl MaterialBindGroupStore {
         let count = stale.len();
         for material in stale {
             if let Some(entry) = self.entries.remove(&material) {
-                let _ = buffers.destroy(entry.buffer);
-                let _ = bind_groups.destroy_group(entry.bind_group);
+                Self::destroy_entry(entry, buffers, bind_groups);
             }
         }
 
@@ -242,6 +244,13 @@ impl MaterialBindGroupStore {
         }
         let key = MaterialTextureKey::new(albedo.id(), TextureColorSpace::Srgb, &image);
         self.textures.get(&key).map(|entry| entry.texture)
+    }
+
+    fn destroy_entry(entry: MaterialBindGroupEntry, buffers: &mut BufferStore, bind_groups: &mut BindGroupStore) {
+        if let Some(buffer) = entry.buffer {
+            let _ = buffers.destroy(buffer);
+        }
+        let _ = bind_groups.destroy_group(entry.bind_group);
     }
 }
 

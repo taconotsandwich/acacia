@@ -1,9 +1,9 @@
 //! Source-independent shader graph compiler core.
 //!
-//! Lowers a [`GraphIR`] (a DAG of typed nodes) to naga-validated WGSL. This
-//! module is deliberately *pure*: it depends only on `acacia-shader`'s own
-//! preprocessor and `naga`, and emits a WGSL `String` plus plain layout
-//! metadata. It does **not** depend on `acacia-material`, so the render-side
+//! Lowers a [`GraphIR`] (a DAG of typed nodes) to a naga-validated WGSL
+//! surface provider. This module is deliberately *pure*: it depends only on
+//! `acacia-shader`'s own preprocessor and `naga`, and emits a WGSL `String`
+//! plus plain layout metadata. It does **not** depend on `acacia-material`, so the render-side
 //! integration can live there without a dependency cycle
 //! (`acacia-material -> acacia-shader`).
 //!
@@ -11,8 +11,9 @@
 //! graph dependency lives here. Those layers can adapt into this private IR
 //! without making its numeric node/port representation a source contract.
 //!
-//! Pipeline: validate -> topological sort -> emit WGSL ->
-//! `preprocess` (resolve `#import`) -> `naga` parse + validate.
+//! Pipeline: validate -> topological sort -> emit the provider ->
+//! `preprocess` it behind the engine sources its surface contract imports ->
+//! `naga` parse + validate.
 
 mod dce;
 mod emit;
@@ -21,17 +22,25 @@ mod ir;
 mod layout;
 mod sort;
 mod types;
-mod validate;
+pub(crate) mod validate;
 
 use std::collections::BTreeSet;
+
+use acacia_rhi::TextureViewDimension;
 
 use crate::preprocessor::preprocess;
 use crate::source_provider::InMemorySourceProvider;
 
-pub(crate) use ir::{EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyIR};
+use crate::{
+    ShaderGraphMaster, ShaderGraphPbrLobes, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform,
+    ShaderGraphValue,
+};
+pub(crate) use ir::{
+    CustomFn, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyDefault, PropertyIR,
+};
 use layout::GraphMaterialLayout;
 
-/// Canonical path for the generated root module. Chosen so that
+/// Canonical path for the module validation composes. Chosen so that
 /// `#import "../common/..."` resolves to `shaders/common/...`, exactly like the
 /// hand-written material shaders one directory over (`shaders/unlit/...`).
 const GENERATED_ROOT_PATH: &str = "shaders/__graph__/generated.wgsl";
@@ -39,16 +48,102 @@ const GENERATED_ROOT_PATH: &str = "shaders/__graph__/generated.wgsl";
 /// The output of compiling a shader graph.
 #[derive(Clone, Debug)]
 pub(crate) struct CompiledGraph {
-    /// Fully resolved, naga-validated WGSL (imports already expanded). Ready to
-    /// hand to the GPU shader-module store.
+    /// The surface provider: the material's bindings and the surface functions
+    /// its master's passes call, importing nothing. It validates behind the
+    /// engine sources its surface contract imports ([`Self::compose`]).
     pub wgsl: String,
     /// The master/lighting model this graph targets.
     pub master: MasterType,
-    /// Bind-group-3 layout (uniform fields + texture slots) for the render side
-    /// to build a matching bind group and resolve property names to offsets.
+    /// The extension lobes a PBR master's fed inputs turn on; none for an
+    /// unlit master.
+    pub lobes: ShaderGraphPbrLobes,
+    /// Bind-group-3 layout (uniform members + texture slots) naming each
+    /// property's WGSL identifiers.
     pub layout: GraphMaterialLayout,
     /// Non-fatal diagnostics (e.g. dead nodes eliminated).
     pub warnings: Vec<String>,
+}
+
+impl CompiledGraph {
+    pub(crate) fn reflection(&self) -> ShaderGraphReflection {
+        ShaderGraphReflection {
+            master: match self.master {
+                MasterType::Unlit => ShaderGraphMaster::Unlit,
+                MasterType::Pbr => ShaderGraphMaster::Pbr { lobes: self.lobes },
+            },
+            uniforms: self
+                .layout
+                .uniforms
+                .iter()
+                .map(|field| ShaderGraphUniform {
+                    name: field.name.clone(),
+                    shader_name: field.wgsl_name.clone(),
+                    default: reflected_value(field.ty, field.default.as_ref()),
+                })
+                .collect(),
+            textures: self
+                .layout
+                .textures
+                .iter()
+                .map(|slot| {
+                    assert_eq!(
+                        slot.dimension,
+                        TextureViewDimension::D2,
+                        "authored shader graphs only expose 2D textures"
+                    );
+                    ShaderGraphTexture {
+                        name: slot.name.clone(),
+                        shader_name: format!("{}_texture", slot.wgsl_name),
+                        sampler: format!("{}_sampler", slot.wgsl_name),
+                        color_space: slot.color_space,
+                        wrap_mode: slot.wrap_mode,
+                        default_asset: slot.default_asset,
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// The provider behind the engine sources its master's surface contract
+    /// imports before it, preprocessed into one module.
+    pub(crate) fn compose(&self, defines: &BTreeSet<String>) -> Result<String, CompileError> {
+        let mut root = String::from(concat!(
+            "#import \"../common/vertex.wgsl\"\n",
+            "#import \"../common/color.wgsl\"\n",
+            "#import \"../common/screen_uv.wgsl\"\n",
+        ));
+        if self.master == MasterType::Pbr {
+            root.push_str("#import \"../common/material.wgsl\"\n");
+            root.push_str("#import \"../pbr/shading/surface.wgsl\"\n");
+        }
+        root.push_str(&self.wgsl);
+        preprocess(GENERATED_ROOT_PATH, &root, defines, &common_provider())
+            .map(|output| output.wgsl)
+            .map_err(|e| CompileError::Preprocess(e.to_string()))
+    }
+}
+
+/// A uniform's authored default, or the zero of its type.
+fn reflected_value(ty: PortType, default: Option<&PropertyDefault>) -> ShaderGraphValue {
+    match (ty, default) {
+        (PortType::Float, Some(PropertyDefault::Float(value))) => ShaderGraphValue::Float(*value),
+        (PortType::Vec2, Some(PropertyDefault::Vec2(value))) => ShaderGraphValue::Vec2(*value),
+        (PortType::Vec3, Some(PropertyDefault::Vec3(value))) => ShaderGraphValue::Vec3(*value),
+        (PortType::Vec4, Some(PropertyDefault::Vec4(value))) => ShaderGraphValue::Vec4(*value),
+        (PortType::Color, Some(PropertyDefault::Color(value))) => ShaderGraphValue::Color(*value),
+        (PortType::Int, Some(PropertyDefault::Int(value))) => ShaderGraphValue::Int(*value),
+        (PortType::UInt, Some(PropertyDefault::UInt(value))) => ShaderGraphValue::UInt(*value),
+        (PortType::Bool, Some(PropertyDefault::Bool(value))) => ShaderGraphValue::Bool(*value),
+        (PortType::Float, None) => ShaderGraphValue::Float(0.0),
+        (PortType::Vec2, None) => ShaderGraphValue::Vec2([0.0; 2]),
+        (PortType::Vec3, None) => ShaderGraphValue::Vec3([0.0; 3]),
+        (PortType::Vec4, None) => ShaderGraphValue::Vec4([0.0; 4]),
+        (PortType::Color, None) => ShaderGraphValue::Color([0.0; 4]),
+        (PortType::Int, None) => ShaderGraphValue::Int(0),
+        (PortType::UInt, None) => ShaderGraphValue::UInt(0),
+        (PortType::Bool, None) => ShaderGraphValue::Bool(false),
+        _ => unreachable!("unsupported reflected uniform type"),
+    }
 }
 
 /// Errors produced while compiling a shader graph. Mirrors the shape of the
@@ -118,21 +213,18 @@ pub(crate) fn compile_graph(graph: &GraphIR, defines: &BTreeSet<String>) -> Resu
     }
     let live_order: Vec<NodeId> = order.into_iter().filter(|id| reachable.contains(id)).collect();
 
-    let (raw_wgsl, layout, emit_warnings) = emit::emit(graph, master_id, &live_order)?;
+    let (wgsl, lobes, layout, emit_warnings) = emit::emit(graph, master_id, &live_order)?;
     warnings.extend(emit_warnings);
 
-    let provider = common_provider();
-    let output = preprocess(GENERATED_ROOT_PATH, &raw_wgsl, defines, &provider)
-        .map_err(|e| CompileError::Preprocess(e.to_string()))?;
-
-    validate_wgsl(&output.wgsl)?;
-
-    Ok(CompiledGraph {
-        wgsl: output.wgsl,
+    let compiled = CompiledGraph {
+        wgsl,
         master: graph.master_type,
+        lobes,
         layout,
         warnings,
-    })
+    };
+    validate_wgsl(&compiled.compose(defines)?)?;
+    Ok(compiled)
 }
 
 /// Locate the single master node, erroring on zero or multiple.
@@ -149,8 +241,8 @@ fn find_master(graph: &GraphIR) -> Result<NodeId, CompileError> {
     found.ok_or(CompileError::NoMaster)
 }
 
-/// Provider seeded with the canonical common shader files, mirroring
-/// `UnlitMaterial::shader_source` in `acacia-material`.
+/// Provider seeded with the engine sources a surface contract imports before
+/// a provider, and what they import.
 fn common_provider() -> InMemorySourceProvider {
     let mut provider = InMemorySourceProvider::new();
     provider.insert(
@@ -184,6 +276,18 @@ fn common_provider() -> InMemorySourceProvider {
     provider.insert(
         "shaders/common/screen_uv.wgsl",
         include_str!("../../../../shaders/common/screen_uv.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/gbuffer_header.wgsl",
+        include_str!("../../../../shaders/common/gbuffer_header.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/material.wgsl",
+        include_str!("../../../../shaders/common/material.wgsl"),
+    );
+    provider.insert(
+        "shaders/pbr/shading/surface.wgsl",
+        include_str!("../../../../shaders/pbr/shading/surface.wgsl"),
     );
     // vertex.wgsl `#import`s instance.wgsl for the GPU-driven instancing model
     // matrix (added with advanced-rendering), so the graph preprocessor must be

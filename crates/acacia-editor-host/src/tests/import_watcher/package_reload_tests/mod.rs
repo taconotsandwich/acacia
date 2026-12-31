@@ -21,13 +21,16 @@ fn written_ago(path: &Path, ago: Duration) {
         .expect("backdate manifest");
 }
 
-/// Tick until no import or dependency index refresh is running, which skip
-/// the manifest check.
+/// Tick until no import is queued and no import or dependency index refresh
+/// is running, which skip the manifest check.
 fn settle(watcher: &mut ImportWatcher, session: &mut EditorSession) {
     let deadline = Instant::now() + Duration::from_secs(30);
-    while watcher.in_flight.is_some() || watcher.dependency_index_retry_in_flight {
+    while watcher.in_flight.is_some()
+        || watcher.dependency_index_retry_in_flight
+        || watcher.pending_imports.has_pending()
+    {
         assert!(Instant::now() < deadline, "the watcher never went idle");
-        watcher.tick(session);
+        watcher.tick(session, Instant::now());
         std::thread::sleep(Duration::from_millis(2));
     }
 }
@@ -37,7 +40,7 @@ fn reads_over_idle_ticks(watcher: &mut ImportWatcher, session: &mut EditorSessio
     settle(watcher, session);
     let reads = manifest_reads();
     for _ in 0..30 {
-        watcher.tick(session);
+        watcher.tick(session, Instant::now());
         assert!(
             watcher.in_flight.is_none(),
             "an import started while the ticks were counted"
@@ -97,7 +100,7 @@ fn a_manifest_that_fails_to_reload_tells_the_session_once() {
     written_ago(&manifest_path, Duration::from_secs(30));
     watcher.note_manifest_changed();
 
-    let update = watcher.tick(&mut session);
+    let update = watcher.tick(&mut session, Instant::now());
     assert!(
         update.refresh_hints.contains(&EditorRefreshHint::Assets),
         "the session lists the importers that went: {:?}",
@@ -109,7 +112,7 @@ fn a_manifest_that_fails_to_reload_tells_the_session_once() {
     assert_eq!(entry.level, ConsoleLevel::Error);
     assert!(entry.message.contains("assets.labels.walking"), "{entry:?}");
 
-    let update = watcher.tick(&mut session);
+    let update = watcher.tick(&mut session, Instant::now());
     assert!(
         !update.refresh_hints.contains(&EditorRefreshHint::Assets),
         "the same manifest reports nothing new"
@@ -218,7 +221,7 @@ fn a_manifest_change_during_an_import_reloads_after_the_import_with_no_timer_due
     written_ago(&manifest_path, Duration::from_secs(30));
     watcher.note_manifest_changed();
 
-    watcher.tick(&mut session);
+    watcher.tick(&mut session, Instant::now());
     assert!(
         session.snapshot().asset_importers.is_ok(),
         "manifest reload waits while an import batch is in flight"
@@ -228,7 +231,7 @@ fn a_manifest_change_during_an_import_reloads_after_the_import_with_no_timer_due
     let deadline = Instant::now() + Duration::from_secs(10);
     while watcher.due(Instant::now()).is_some() {
         assert!(Instant::now() < deadline, "watcher did not settle after import");
-        watcher.tick(&mut session);
+        watcher.tick(&mut session, Instant::now());
         std::thread::sleep(Duration::from_millis(2));
     }
 
@@ -257,7 +260,7 @@ fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
 
     std::fs::remove_file(&manifest_path).expect("simulate transient unreadable manifest mid-replace");
     watcher.note_manifest_changed();
-    watcher.tick_at(&mut session, start);
+    watcher.tick(&mut session, start);
 
     let retry = watcher
         .due(start)
@@ -271,7 +274,7 @@ fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
     .expect("finish replacing manifest");
     written_ago(&manifest_path, Duration::from_secs(30));
 
-    let update = watcher.tick_at(&mut session, retry);
+    let update = watcher.tick(&mut session, retry);
     assert!(update.refresh_hints.contains(&EditorRefreshHint::Assets));
     assert!(session.snapshot().asset_importers.is_err());
     assert_eq!(watcher.due(retry), None);
@@ -316,7 +319,7 @@ fn editing_acaciaignore_while_open_drops_newly_ignored_and_imports_newly_allowed
         watcher.note_ignore_changed();
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
-            watcher.tick(&mut session);
+            watcher.tick(&mut session, Instant::now());
             if watcher.due(Instant::now()).is_none() {
                 break;
             }
@@ -340,7 +343,7 @@ fn editing_acaciaignore_while_open_drops_newly_ignored_and_imports_newly_allowed
         watcher.note_ignore_changed();
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
-            watcher.tick(&mut session);
+            watcher.tick(&mut session, Instant::now());
             if watcher.due(Instant::now()).is_none() {
                 break;
             }

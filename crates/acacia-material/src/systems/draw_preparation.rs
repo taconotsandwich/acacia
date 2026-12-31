@@ -68,7 +68,7 @@ impl DrawListKind {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct PreparedMaterialDraw {
     pub(super) material_bind_groups: MaterialPassBindGroups,
     pub(super) alpha_mode: AlphaMode,
@@ -76,6 +76,35 @@ pub(super) struct PreparedMaterialDraw {
     pub(super) material_passes: MaterialPassMask,
     pub(super) list: DrawListKind,
     pub(super) double_sided: bool,
+    pub(super) shader: DrawShader,
+}
+
+/// Where a material's draws go: its opaque list and whether it also draws
+/// transparent. `None` when the material lacks the pass its list needs.
+#[derive(Clone, Copy)]
+struct MaterialRoute {
+    info: MaterialPassInfo,
+    list: DrawListKind,
+}
+
+impl MaterialRoute {
+    fn new(info: MaterialPassInfo) -> Option<Self> {
+        let list = DrawListKind::for_material(info.pipeline, info.passes);
+        let is_transparent = info.passes.contains(MaterialPassMask::TRANSPARENT);
+        (is_transparent || info.passes.contains(list.required_pass())).then_some(Self { info, list })
+    }
+
+    fn prepared(self, bind_group: GpuBindGroupId, double_sided: bool, shader: DrawShader) -> PreparedMaterialDraw {
+        PreparedMaterialDraw {
+            material_bind_groups: MaterialPassBindGroups::for_passes(self.info.passes, bind_group),
+            alpha_mode: self.info.alpha_mode,
+            pipeline_kind: self.info.pipeline,
+            material_passes: self.info.passes,
+            list: self.list,
+            double_sided,
+            shader,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -188,6 +217,16 @@ pub(super) fn prepare_material_draw(
     if let Some(store) = authored_materials
         && let Some(material) = store.get(material_id)
     {
+        // Surface materials draw through the engine's passes, routed like
+        // built-in materials; explicit passes keep their own pipelines.
+        if let Some(surface) = material.surface {
+            let route = MaterialRoute::new(surface.info)?;
+            return Some(PreparedRendererMaterial::Builtin(route.prepared(
+                object_bind_group.unwrap_or(material.bind_group),
+                surface.double_sided,
+                surface.shader,
+            )));
+        }
         return Some(PreparedRendererMaterial::Authored(PreparedAuthoredDraw {
             material_bind_group: object_bind_group.unwrap_or(material.bind_group),
             pipelines: material.pipelines,
@@ -204,11 +243,7 @@ pub(super) fn prepare_material_draw(
         return None;
     };
     let material_info = material.pass_info();
-    let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
-    let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
-    if !is_transparent && !material_info.passes.contains(list.required_pass()) {
-        return None;
-    }
+    let route = MaterialRoute::new(material_info)?;
 
     let Some(material_bind_group) = material_bind_groups.get_or_update(
         material_id,
@@ -230,17 +265,11 @@ pub(super) fn prepare_material_draw(
         return None;
     };
 
-    Some(PreparedRendererMaterial::Builtin(PreparedMaterialDraw {
-        material_bind_groups: MaterialPassBindGroups::for_passes(
-            material_info.passes,
-            object_bind_group.unwrap_or(material_bind_group),
-        ),
-        alpha_mode: material_info.alpha_mode,
-        pipeline_kind: material_info.pipeline,
-        material_passes: material_info.passes,
-        list,
-        double_sided: material.double_sided(),
-    }))
+    Some(PreparedRendererMaterial::Builtin(route.prepared(
+        object_bind_group.unwrap_or(material_bind_group),
+        material.double_sided(),
+        DrawShader::Builtin,
+    )))
 }
 
 /// Resolve the GPU mesh for `mesh_filter` at the selected LOD `level`,

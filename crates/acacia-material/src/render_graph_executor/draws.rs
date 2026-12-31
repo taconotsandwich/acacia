@@ -60,6 +60,7 @@ impl MaterialRenderGraphExecutor {
                 world,
                 res,
                 cmd.pipeline_kind,
+                &cmd.shader,
                 cmd.alpha_mode,
                 cmd.double_sided,
                 target,
@@ -191,7 +192,7 @@ impl MaterialRenderGraphExecutor {
             pass.set_bind_group(3, &mat_bg, &[]);
             pass.set_vertex_buffer(0, vb.slice(..));
             pass.set_index_buffer(ib.slice(..), IndexFormat::Uint32);
-            for (pass_index, pass_desc) in asset.shader.passes.iter().enumerate() {
+            for (pass_index, pass_desc) in asset.shader.render.explicit_passes().into_iter().flatten().enumerate() {
                 if pass_desc.tag != *pass_tag {
                     continue;
                 }
@@ -246,7 +247,7 @@ impl MaterialRenderGraphExecutor {
             let Some((material_layout_id, _)) = authored_gpu.shader_gpu_info(override_material) else {
                 return;
             };
-            let Some(pass_desc) = asset.shader.passes.get(pass_index as usize) else {
+            let Some(pass_desc) = authored_pass(asset, pass_index) else {
                 return;
             };
             let Some(pipeline) = self.resolve_authored_pipeline(
@@ -307,6 +308,7 @@ impl MaterialRenderGraphExecutor {
             world,
             res,
             pass_info.pipeline,
+            &crate::draw::DrawShader::Builtin,
             pass_info.alpha_mode,
             material.double_sided(),
             target,

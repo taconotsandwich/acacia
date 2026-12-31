@@ -1,6 +1,6 @@
 use super::*;
+use acacia_core::AlphaMode;
 use acacia_gpu::FrameUploadBatch;
-use acacia_material::AlphaMode;
 use acacia_render3d::{InstanceData, InstanceTable};
 use bytemuck::Zeroable;
 use glam::Mat4;

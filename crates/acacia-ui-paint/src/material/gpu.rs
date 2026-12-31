@@ -6,23 +6,23 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use acacia_core::{AssetId, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding,
-    FragmentState, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, ShaderModule, ShaderModuleDescriptor, Texture, TextureView, VertexState,
+    PipelineLayout, RenderPipeline, Sampler, ShaderModule, Texture, TextureView,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffers};
 use acacia_loader::AssetServer;
 use acacia_render::context::RenderPassContext;
-use acacia_render::material::{
-    MaterialBlendMode, MaterialPass, MaterialPassTag, MaterialPropertyKind, MaterialShader, TextureSampler,
-};
+use acacia_render::material::{MaterialPass, TextureSampler};
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
-    BlendState, BufferBindingType, BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites, MultisampleState,
-    PrimitiveState, SamplerBindingType, SamplerDescriptor, ShaderStages, TextureFormat, TextureSampleType,
-    TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    SamplerBindingType, SamplerDescriptor, ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
 };
-use acacia_shader::{Shader, ShaderVariantCache, VariantKey};
+use acacia_shader::{ShaderVariantCache, VariantKey};
 use acacia_value::Value;
+
+mod pipeline;
+mod uniforms;
+
+use uniforms::pack_material_uniforms;
 
 use crate::batch::UIDrawList;
 use crate::layer::{UILayerId, UILayerPlan, UILayerStep, UIMaterialRef, UIShaderEffect, ui_layer_plan};
@@ -476,65 +476,6 @@ impl UIMaterialGpuState {
         Ok(())
     }
 
-    fn ensure_shader(
-        &mut self,
-        gpu: &GpuDevice,
-        assets: &AssetServer,
-        shaders: &ShaderVariantCache,
-        shader: &MaterialShader,
-    ) -> Result<ShaderCacheKey, String> {
-        let ui_passes: Vec<MaterialPass> = shader
-            .passes
-            .iter()
-            .filter(|pass| pass.tag == MaterialPassTag::UI)
-            .cloned()
-            .collect();
-        if ui_passes.is_empty() {
-            return Err("material shader has no pass tagged 'ui'".to_string());
-        }
-        let shader_asset = assets
-            .load::<Shader>(shader.shader.id())
-            .get()
-            .ok_or_else(|| "material WGSL shader asset is not loaded yet".to_string())?;
-        let key = ShaderCacheKey {
-            descriptor_digest: shader.descriptor_digest,
-            wgsl_key: acacia_shader::engine::shader_key(&shader_asset).clone(),
-        };
-        if self.shaders.contains_key(&key) {
-            return Ok(key);
-        }
-        let package = shaders
-            .library()
-            .package(&key.wgsl_key)
-            .map_err(|error| format!("missing UI material shader variant '{}': {error}", key.wgsl_key.shader))?;
-        let module = gpu
-            .create_shader_module(&ShaderModuleDescriptor {
-                label: Some(&key.wgsl_key.shader),
-                package,
-            })
-            .map_err(|error| format!("create UI material shader module: {error}"))?;
-        let group1_layout = create_group1_layout(gpu, shader)?;
-        let group0_layout = &self.device.as_ref().expect("ensured").group0_layout;
-        let pipeline_layout = gpu
-            .create_pipeline_layout(&PipelineLayoutDescriptor {
-                label: Some("ui_material_pipeline_layout"),
-                bind_group_layouts: &[Some(group0_layout), Some(&group1_layout)],
-                immediate_size: 0,
-            })
-            .map_err(|error| format!("create UI material pipeline layout: {error}"))?;
-        self.shaders.insert(
-            key.clone(),
-            CachedShader {
-                module,
-                group1_layout,
-                pipeline_layout,
-                passes: ui_passes,
-                pipelines: HashMap::new(),
-            },
-        );
-        Ok(key)
-    }
-
     fn ensure_sampler(&mut self, gpu: &GpuDevice, key: [u8; 5], state: TextureSampler) -> Result<(), String> {
         if self.samplers.contains_key(&key) {
             return Ok(());
@@ -597,150 +538,6 @@ impl UIMaterialGpuState {
         }
         Ok(out)
     }
-
-    fn ensure_pipelines(
-        &mut self,
-        gpu: &GpuDevice,
-        _group0_layout: &BindGroupLayout,
-        key: &ShaderCacheKey,
-        format: TextureFormat,
-    ) -> Result<Vec<RenderPipeline>, UIMaterialPassError> {
-        let Some(shader) = self.shaders.get_mut(key) else {
-            return Ok(Vec::new());
-        };
-        if let Some(existing) = shader.pipelines.get(&format) {
-            return Ok(existing.clone());
-        }
-        let mut created = Vec::with_capacity(shader.passes.len());
-        for pass in &shader.passes {
-            let label = format!("ui_material_{}_{format:?}", pass.name);
-            let color_targets = [Some(ColorTargetState {
-                format,
-                blend: blend_state(pass.blend),
-                write_mask: ColorWrites::ALL,
-            })];
-            let pipeline = gpu
-                .create_render_pipeline(&RenderPipelineDescriptor {
-                    label: Some(&label),
-                    layout: Some(&shader.pipeline_layout),
-                    vertex: VertexState {
-                        module: &shader.module,
-                        entry_point: Some(&pass.vertex_entry),
-                        compilation_options: PipelineCompilationOptions::default(),
-                        buffers: &[],
-                    },
-                    primitive: PrimitiveState::default(),
-                    depth_stencil: None,
-                    multisample: MultisampleState::default(),
-                    fragment: pass.fragment_entry.as_deref().map(|entry| FragmentState {
-                        module: &shader.module,
-                        entry_point: Some(entry),
-                        compilation_options: PipelineCompilationOptions::default(),
-                        targets: &color_targets,
-                    }),
-                    multiview_mask: None,
-                    cache: None,
-                })
-                .map_err(|source| UIMaterialPassError::CreatePipeline { label, source })?;
-            created.push(pipeline);
-        }
-        shader.pipelines.insert(format, created.clone());
-        Ok(created)
-    }
-}
-
-fn create_group1_layout(gpu: &GpuDevice, shader: &MaterialShader) -> Result<BindGroupLayout, String> {
-    let mut entries = Vec::with_capacity(shader.properties.len() + shader.samplers.len() + 1);
-    if shader.uniform_size > 0 {
-        entries.push(BindGroupLayoutEntry {
-            binding: 0,
-            visibility: shader.uniform_visibility,
-            ty: BindingType::Buffer {
-                ty: BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: (u64::from(shader.uniform_size) > 0).then_some(u64::from(shader.uniform_size)),
-            },
-            count: None,
-        });
-    }
-    for prop in &shader.properties {
-        if let Some(texture) = prop.texture {
-            entries.push(BindGroupLayoutEntry {
-                binding: texture.binding,
-                visibility: texture.visibility,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Float { filterable: true },
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            });
-        }
-    }
-    for sampler in &shader.samplers {
-        entries.push(BindGroupLayoutEntry {
-            binding: sampler.binding,
-            visibility: sampler.visibility,
-            ty: BindingType::Sampler(SamplerBindingType::Filtering),
-            count: None,
-        });
-    }
-    entries.sort_by_key(|entry| entry.binding);
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries).with_label("ui_material_group1_bgl"))
-        .map_err(|error| format!("create UI material group(1) layout: {error}"))
-}
-
-fn pack_material_uniforms(
-    shader: &MaterialShader,
-    instance: Option<&acacia_render::material::MaterialInstance>,
-    overrides: &[(String, Value)],
-) -> Result<Vec<u8>, String> {
-    let size = shader.uniform_size as usize;
-    if size == 0 {
-        return Ok(Vec::new());
-    }
-    let word_len = size.div_ceil(4);
-    let mut words = vec![0u32; word_len];
-    if let Some(instance) = instance
-        && acacia_render::engine::material_instance_uniform_words(instance).len() == word_len
-    {
-        words.copy_from_slice(acacia_render::engine::material_instance_uniform_words(instance));
-    } else {
-        for prop in &shader.properties {
-            write_uniform_word_property(&mut words, prop, &prop.default)?;
-        }
-    }
-    for (name, value) in overrides {
-        if let Some(prop) = shader.properties.iter().find(|p| p.name == *name)
-            && prop.kind != MaterialPropertyKind::Texture
-        {
-            write_uniform_word_property(&mut words, prop, value)?;
-        }
-    }
-    let mut bytes = bytemuck::cast_slice(&shader.linear_uniform_words(&words)).to_vec();
-    bytes.truncate(size);
-    Ok(bytes)
-}
-
-fn write_uniform_word_property(
-    words: &mut [u32],
-    prop: &acacia_render::material::MaterialProperty,
-    value: &Value,
-) -> Result<(), String> {
-    if prop.kind == MaterialPropertyKind::Texture {
-        return Ok(());
-    }
-    if !prop.offset.is_multiple_of(4) {
-        return Ok(());
-    }
-    let word_offset = (prop.offset / 4) as usize;
-    let Ok((packed, count)) = prop.kind.pack_uniform_words(value) else {
-        return Ok(());
-    };
-    if word_offset + count <= words.len() {
-        words[word_offset..word_offset + count].copy_from_slice(&packed[..count]);
-    }
-    Ok(())
 }
 
 fn upload_material_texture(
@@ -759,26 +556,6 @@ fn upload_material_texture(
         _texture: texture,
         view,
     }))
-}
-
-fn blend_state(value: MaterialBlendMode) -> Option<BlendState> {
-    match value {
-        MaterialBlendMode::Opaque => None,
-        MaterialBlendMode::Alpha => Some(BlendState::ALPHA_BLENDING),
-        MaterialBlendMode::Premultiplied => Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-        MaterialBlendMode::Additive => Some(BlendState {
-            color: BlendComponent {
-                src_factor: BlendFactor::SrcAlpha,
-                dst_factor: BlendFactor::One,
-                operation: BlendOperation::Add,
-            },
-            alpha: BlendComponent {
-                src_factor: BlendFactor::One,
-                dst_factor: BlendFactor::One,
-                operation: BlendOperation::Add,
-            },
-        }),
-    }
 }
 
 fn sampler_key(state: TextureSampler) -> [u8; 5] {

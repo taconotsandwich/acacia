@@ -6,12 +6,12 @@ use acacia_render3d::{GpuMesh, MeshPool};
 
 use super::*;
 use crate::draw::DrawCommand;
-use crate::material::AlphaMode;
 use crate::opaque_batches::builder::{
     OpaqueSourceEntry, SHADOW_BATCH_BUCKET, SHADOW_BATCH_PIPELINE, SHADOW_BATCH_TWO_SIDED_PIPELINE,
     build_shadow_batch_plan, resolve_mesh_binding,
 };
 use crate::opaque_batches::{ALWAYS_VISIBLE_SENTINEL, KEEP_GI_SENTINEL, OpaqueBatches};
+use acacia_core::AlphaMode;
 
 /// Geometry eligible for light views, retained for the whole frame. Camera
 /// collection and its indirect argument buffers may change between outputs.
@@ -40,10 +40,10 @@ impl ShadowCasters {
     }
 
     pub(crate) fn capture(&mut self, command: &DrawCommand) {
-        // Forward and transmissive built-ins declare their depth policy with
-        // SHADOW. Alpha-blended surfaces do not cast opaque map shadows.
-        // Authored surface pipelines have no compiled light-view phase and
-        // never enter this built-in geometry path.
+        // Built-in and authored surface materials declare their depth policy
+        // with SHADOW; casters draw geometry only. Alpha-blended surfaces do
+        // not cast opaque map shadows. Explicit authored passes have no
+        // light-view phase and never enter this path.
         if !acacia_core::engine::shadow_casting_mode_casts_shadows(command.shadow_casting_mode)
             || !command.material_passes.contains(MaterialPassMask::SHADOW)
             || matches!(command.alpha_mode, AlphaMode::Blend)

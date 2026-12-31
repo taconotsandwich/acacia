@@ -16,8 +16,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `subsurface` | An independent diffusion kernel (`reference`), `check` for a filtered signal, a prepared fixture (`prepare`, `load`, `SubsurfaceFixtureError`) |
-| `src/tests/` | Corpus bakes and emission, the light record layout, PBR shading, project shader layouts |
-| `tests/integration/` | GPU scenes of the 3D passes (including `render3d_opaque_batches` parity, `render3d_view_cull` extra-camera, probe and shadow-caster GPU culling, `render3d_transparent` per-view GPU transparent culling and back-to-front `KeyedSort` draw-order readback, and two-phase Hi-Z occlusion in `render3d_bindings/render3d/culling`), vertex-shader billboard orientation against CPU reference maths (`render3d_billboards`) and the pipeline cache; the deformation and surface-frame kernels against the CPU maths, for the base mesh and a skinned LOD level, with static morph and cloth output lifetimes (`mesh_deform`, `cloth_output`); `render3d_bindings/render3d/line_ribbons` runs `shaders/line/ribbon.wgsl` in a compute root and reads it back against a CPU ribbon generator, its `oracle` |
+| `src/tests/` | Corpus bakes and emission, the light record layout, PBR shading, authored surface programs and materials on the real engine passes |
+| `tests/integration/` | GPU scenes of the 3D passes (including `render3d_opaque_batches` parity with its scene fixture, billboard probes and shadow culling helpers in their test submodules, `render3d_view_cull` extra-camera, probe and shadow-caster GPU culling, `render3d_transparent` per-view GPU transparent culling and back-to-front `KeyedSort` draw-order readback, and two-phase Hi-Z occlusion in `render3d_bindings/render3d/culling`), vertex-shader billboard orientation against CPU reference maths (`render3d_billboards`) and the pipeline cache; the deformation and surface-frame kernels against the CPU maths, for the base mesh and a skinned LOD level, with static morph and cloth output lifetimes (`mesh_deform`, `cloth_output`); `render3d_bindings/render3d/line_ribbons` runs `shaders/line/ribbon.wgsl` in a compute root and reads it back against a CPU ribbon generator, its `oracle` |
 | `benches/` | Pipeline warmup, subsurface oracle and transparent/billboard frame-prep benchmarks |
 
 ## Key types
@@ -59,7 +59,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Testing
 
 - Steps: `breadth.acacia-rendering3d-shader-aot`, `gpu.motion-vectors`,
-  `gpu.motion-vectors-sprites`, `gpu.temporal-aa`, `gpu.temporal-views`,
+  `gpu.motion-vectors-graph`, `gpu.motion-vectors-sprites`, `gpu.temporal-aa`, `gpu.temporal-views`,
   `gpu.auto-exposure`, `gpu.volumetric-fog`, `gpu.volumetric-fog-builds`,
   `gpu.motion-blur`, `gpu.static-instances`, `gpu.render3d-lights`,
   `gpu.pipeline-cache`, `gpu.animation-morph-target` (`mesh_deform`),

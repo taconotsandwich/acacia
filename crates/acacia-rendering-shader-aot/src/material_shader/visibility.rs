@@ -73,3 +73,26 @@ fn add_entry_binding_visibility(
         }
     }
 }
+
+pub(super) fn surface_binding_visibilities(
+    prepared: &PreparedVariant,
+    material_group: u32,
+) -> HashMap<u32, ShaderStages> {
+    let mut visibility = HashMap::new();
+    for entry in &prepared.entries {
+        let bits = match entry.stage {
+            ShaderStage::Vertex => ShaderStages::VERTEX,
+            ShaderStage::Fragment => ShaderStages::FRAGMENT,
+            ShaderStage::Compute => continue,
+        };
+        add_entry_binding_visibility(
+            prepared,
+            &entry.name,
+            entry.stage,
+            bits,
+            material_group,
+            &mut visibility,
+        );
+    }
+    visibility
+}

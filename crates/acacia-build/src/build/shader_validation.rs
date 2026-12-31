@@ -100,8 +100,14 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     #[cfg(feature = "acacia-rendering")]
     if ctx.engine_packages.contains("acacia-rendering") {
         let allow_compute = ctx.engine_packages.contains("acacia-compute");
-        let inputs = acacia_import::collect_project_material_inputs(output_index.store(), &target, &[], allow_compute)
-            .map_err(import_store_error)?;
+        let inputs = acacia_import::collect_project_material_inputs(
+            output_index.store(),
+            &target,
+            &[],
+            allow_compute,
+            has_surface_passes(ctx),
+        )
+        .map_err(import_store_error)?;
         if !inputs.manifest_up_to_date {
             return Err(missing_stage2_compilation_error(&target));
         }
@@ -114,6 +120,13 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         #[cfg(feature = "acacia-rendering")]
         material_pass_tags: BTreeMap::new(),
     })
+}
+
+/// Whether the project has the engine package whose passes draw authored
+/// surface materials.
+#[cfg(feature = "acacia-rendering")]
+fn has_surface_passes(ctx: &BuildContext) -> bool {
+    ctx.engine_packages.contains("acacia-rendering3d")
 }
 
 fn missing_stage2_compilation_error(target: &ImportTarget) -> BuildError {
@@ -135,8 +148,14 @@ fn bake_shader_library(
     // starts, so its library carries an artifact for each.
     let backends = ctx.target.linked_graphics_backends(ctx.manifest.project.kind);
     let allow_compute = ctx.engine_packages.contains("acacia-compute");
-    let inputs = acacia_import::collect_project_material_inputs(output_index.store(), target, &backends, allow_compute)
-        .map_err(import_store_error)?;
+    let inputs = acacia_import::collect_project_material_inputs(
+        output_index.store(),
+        target,
+        &backends,
+        allow_compute,
+        has_surface_passes(ctx),
+    )
+    .map_err(import_store_error)?;
     if !inputs.manifest_up_to_date {
         return Err(missing_stage2_compilation_error(target));
     }
@@ -224,8 +243,8 @@ fn material_pass_tags(
             .registry()
             .lookup(asset_id)
             .map_or("<unknown>", |entry| entry.key().path_without_scheme());
-        for pass in shader.passes {
-            tags.entry(pass.tag).or_default().insert(path.to_owned());
+        for pass in shader.render.explicit_passes().into_iter().flatten() {
+            tags.entry(pass.tag.clone()).or_default().insert(path.to_owned());
         }
     }
     Ok(tags)

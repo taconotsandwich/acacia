@@ -42,11 +42,7 @@ fn element_state_is_written_and_read_by_dom_accessors() {
             "a slider's valueAsNumber is its number"
         );
         assert_eq!(element_number(&volume), Ok(7.0));
-        assert_eq!(
-            field.value(),
-            "draft",
-            "a text field's value is the text it holds"
-        );
+        assert_eq!(field.value(), "draft", "a text field's value is the text it holds");
         assert!(caption.hidden());
     }
     frame(&mut world);
@@ -54,10 +50,7 @@ fn element_state_is_written_and_read_by_dom_accessors() {
     let doc = document_from_world(&mut world, canvas);
     assert_eq!(doc.get_element_by_id("caption").unwrap().text_content(), "new");
     assert!(doc.get_element_by_id("switch").unwrap().checked());
-    assert_eq!(
-        doc.get_element_by_id("volume").unwrap().value_as_number(),
-        Some(7.0)
-    );
+    assert_eq!(doc.get_element_by_id("volume").unwrap().value_as_number(), Some(7.0));
     assert_eq!(doc.get_element_by_id("field").unwrap().value(), "draft");
     assert!(doc.get_element_by_id("caption").unwrap().hidden());
 }
@@ -195,10 +188,7 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
             volume.set_value_as_number(Some(f64::NAN)),
             Err(UICommandError::WrongValueKind)
         );
-        assert_eq!(
-            caption.set_value("not-a-number"),
-            Err(UICommandError::WrongValueKind)
-        );
+        assert_eq!(caption.set_value("not-a-number"), Err(UICommandError::WrongValueKind));
         assert_eq!(
             caption.set_scroll_offset(Vec2::new(f32::INFINITY, 0.0)),
             Err(UICommandError::WrongValueKind)
@@ -261,6 +251,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
     wgsl_bytes.push(0);
 
     let shader = MaterialShader {
+        schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(wgsl_id),
         abi_digest: [1; 32],
         interface_digest: [2; 32],
@@ -283,9 +274,10 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
             ),
         ],
         samplers: Vec::new(),
-        passes: Vec::new(),
+        render: acacia_render::material::MaterialShaderRender::Passes { passes: Vec::new() },
     };
     let instance = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
+        surface: None,
         shader: AssetRef::new(shader_id),
         shader_descriptor_digest: [3; 32],
         value_digest: [4; 32],
@@ -351,7 +343,11 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
         std::thread::yield_now();
         std::thread::sleep(std::time::Duration::from_micros(200));
     }
-    assert!(inst_handle.get().is_some(), "instance error: {:?}", acacia_loader::engine::handle_error(&inst_handle));
+    assert!(
+        inst_handle.get().is_some(),
+        "instance error: {:?}",
+        acacia_loader::engine::handle_error(&inst_handle)
+    );
 
     let html = format!(
         concat!(
@@ -378,7 +374,10 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
         read_prop(&world, "tint"),
         Some(Value::Color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)))
     );
-    assert_eq!(read_prop(&world, "uv_scale"), Some(Value::Vec2(glam::Vec2::new(2.0, 3.0))));
+    assert_eq!(
+        read_prop(&world, "uv_scale"),
+        Some(Value::Vec2(glam::Vec2::new(2.0, 3.0)))
+    );
 
     assert_eq!(
         document_from_world(&mut world, canvas)

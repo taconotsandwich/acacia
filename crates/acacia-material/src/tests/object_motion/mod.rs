@@ -91,46 +91,40 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     let mut world = World::new();
     world.register_component::<MeshRenderer>("MeshRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    let mut store = crate::MaterialStore::new();
+    world.insert_resource(crate::MaterialStore::new());
 
-    fn add_mat(world: &mut World, store: &mut crate::MaterialStore, material: crate::UnlitMaterial) {
+    fn add_mat(world: &mut World, material: crate::UnlitMaterial) {
         let entity = world.spawn();
         let renderer = MeshRenderer::default();
-        store.insert(renderer.material(), material);
+        world
+            .resource_mut::<crate::MaterialStore>()
+            .insert(renderer.material(), material);
         world.add_component(entity, renderer);
         world.add_component(entity, WorldTransform3D::identity());
     }
 
-    assert_eq!(
-        warmup::needed_variants(&world, &store),
-        warmup::NeededMotionVariants::default()
-    );
+    assert_eq!(warmup::needed_variants(&world), warmup::NeededMotionVariants::default());
 
     // Blend materials never write motion.
     add_mat(
         &mut world,
-        &mut store,
         crate::UnlitMaterial {
-            alpha_mode: crate::AlphaMode::Blend,
+            alpha_mode: acacia_core::AlphaMode::Blend,
             ..Default::default()
         },
     );
-    assert_eq!(
-        warmup::needed_variants(&world, &store),
-        warmup::NeededMotionVariants::default()
-    );
+    assert_eq!(warmup::needed_variants(&world), warmup::NeededMotionVariants::default());
 
     // Double-sided rigid opaque selects only rigid double-sided pipeline.
     add_mat(
         &mut world,
-        &mut store,
         crate::UnlitMaterial {
             double_sided: true,
             ..Default::default()
         },
     );
     assert_eq!(
-        warmup::needed_variants(&world, &store),
+        warmup::needed_variants(&world),
         warmup::NeededMotionVariants {
             deformed: [false, false],
             rigid: [false, true],
@@ -138,9 +132,9 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     );
 
     // Single-sided rigid opaque selects both rigid sides; deformed stays off without skinned meshes.
-    add_mat(&mut world, &mut store, crate::UnlitMaterial::default());
+    add_mat(&mut world, crate::UnlitMaterial::default());
     assert_eq!(
-        warmup::needed_variants(&world, &store),
+        warmup::needed_variants(&world),
         warmup::NeededMotionVariants {
             deformed: [false, false],
             rigid: [true, true],
@@ -151,7 +145,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     world.register_component::<acacia_render3d::SkinnedMeshRenderer>("SkinnedMeshRenderer");
     let skinned = world.spawn();
     let skinned_renderer = MeshRenderer::default();
-    store.insert(
+    world.resource_mut::<crate::MaterialStore>().insert(
         skinned_renderer.material(),
         crate::UnlitMaterial {
             double_sided: true,
@@ -161,7 +155,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     world.add_component(skinned, skinned_renderer);
     world.add_component(skinned, acacia_render3d::SkinnedMeshRenderer::default());
     assert_eq!(
-        warmup::needed_variants(&world, &store),
+        warmup::needed_variants(&world),
         warmup::NeededMotionVariants {
             deformed: [false, true],
             rigid: [true, true],
@@ -169,13 +163,14 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     );
 
     // Lit materials select single-sided rigid pipeline.
-    let lit_world = World::new();
+    let mut lit_world = World::new();
     let mut lit_store = crate::MaterialStore::new();
     lit_store.insert(
         acacia_render3d::MaterialId(acacia_core::AssetId::new()),
         crate::LitMaterial::default(),
     );
-    let lit_needed = warmup::needed_variants(&lit_world, &lit_store);
+    lit_world.insert_resource(lit_store);
+    let lit_needed = warmup::needed_variants(&lit_world);
     assert_eq!(
         lit_needed,
         warmup::NeededMotionVariants {
@@ -207,6 +202,7 @@ fn object_motion_pass_reads_opaque_compaction_when_present() {
             pipeline: BatchPipelineSpec::Unlit {
                 alpha: AlphaVariant::Opaque,
                 double_sided: false,
+                shader: crate::draw::DrawShader::Builtin,
             },
             deformed: false,
             material_bind_group: GpuBindGroupId::PLACEHOLDER,
@@ -282,6 +278,7 @@ fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
             BatchPipelineSpec::Pbr {
                 crossfade: false,
                 double_sided: false,
+                shader: crate::draw::DrawShader::Builtin,
             },
             false,
             1,
@@ -294,6 +291,7 @@ fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
             BatchPipelineSpec::Unlit {
                 alpha: AlphaVariant::Opaque,
                 double_sided: false,
+                shader: crate::draw::DrawShader::Builtin,
             },
             false,
             2,
@@ -307,6 +305,7 @@ fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
             BatchPipelineSpec::Unlit {
                 alpha: AlphaVariant::Opaque,
                 double_sided: true,
+                shader: crate::draw::DrawShader::Builtin,
             },
             false,
             3,
@@ -320,6 +319,7 @@ fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
             BatchPipelineSpec::Pbr {
                 crossfade: false,
                 double_sided: false,
+                shader: crate::draw::DrawShader::Builtin,
             },
             true,
             5,
@@ -333,6 +333,7 @@ fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
             BatchPipelineSpec::Pbr {
                 crossfade: false,
                 double_sided: false,
+                shader: crate::draw::DrawShader::Builtin,
             },
             false,
             6,

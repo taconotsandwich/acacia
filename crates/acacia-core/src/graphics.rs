@@ -366,6 +366,15 @@ impl ShadowCastingMode {
     }
 }
 
+/// Alpha blending/cutoff mode.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum AlphaMode {
+    Opaque,
+    Cutoff(f32),
+    Blend,
+}
+
 #[cfg(test)]
 #[path = "tests/graphics.rs"]
 mod tests;

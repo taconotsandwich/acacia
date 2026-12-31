@@ -17,7 +17,11 @@ use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 
 pub mod corpus;
 pub mod emission;
+#[cfg(feature = "graph-authoring")]
+pub mod graph_authoring;
 pub mod light_layout;
+#[cfg(feature = "material-authoring")]
+pub mod material_authoring;
 pub mod reachability;
 
 type SharedLibraryKey = (ShaderBackend, Vec<(&'static str, usize, usize)>);

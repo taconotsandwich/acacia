@@ -2,7 +2,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use acacia_gpu::{GpuDevice, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
+use acacia_gpu::{
+    BindGroupStore, GpuDevice, GpuShaderModuleId, PipelineCache, ShaderArtifactPackage, ShaderEntryPoint,
+    ShaderModuleStore,
+};
 use acacia_gpu_test_support::GpuTestHarness;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
@@ -17,9 +20,10 @@ fn vs_main() -> @builtin(position) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
 }"#;
 
-fn wgpu_test_device() -> Option<GpuDevice> {
-    static GPU: GpuTestHarness = GpuTestHarness::new();
-    GPU.get_or_probe(|| {
+static GPU: GpuTestHarness = GpuTestHarness::new();
+
+fn wgpu_test_device(harness: &'static GpuTestHarness) -> Option<GpuDevice> {
+    harness.get_or_probe(|| {
         let device = GpuDevice::new_with_backend_factory(
             None,
             &acacia_gpu_test_support::gpu_test_graphics_config(),
@@ -32,6 +36,10 @@ fn wgpu_test_device() -> Option<GpuDevice> {
 
 fn package(namespace: u64) -> ShaderArtifactPackage {
     let id = ShaderEntryPointId::new(namespace, 1).unwrap();
+    let mut package_digest = [1; 32];
+    package_digest[..8].copy_from_slice(&namespace.to_le_bytes());
+    let mut artifact_digest = [2; 32];
+    artifact_digest[..8].copy_from_slice(&namespace.to_le_bytes());
     let interface_digest = [3; 32];
     let abi = WgpuBackendAbi {
         shader: ShaderAbi {
@@ -50,8 +58,8 @@ fn package(namespace: u64) -> ShaderArtifactPackage {
     ShaderArtifactPackage::new(
         vec![ShaderDescriptor {
             label: None,
-            package_digest: [1; 32],
-            artifact_digest: [2; 32],
+            package_digest,
+            artifact_digest,
             interface_digest,
             artifact: ShaderArtifact {
                 backend: BackendId::WGPU,
@@ -68,6 +76,40 @@ fn package(namespace: u64) -> ShaderArtifactPackage {
         Vec::new(),
     )
     .unwrap()
+}
+
+fn pipeline(
+    gpu: &GpuDevice,
+    modules: &ShaderModuleStore,
+    cache: &mut PipelineCache,
+    module: GpuShaderModuleId,
+) -> acacia_gpu::GpuRenderPipelineId {
+    cache
+        .get_or_create_render(
+            gpu,
+            modules,
+            &BindGroupStore::new(),
+            &acacia_gpu::CachedRenderPipelineDesc {
+                label: "replacement depth pass",
+                layout: &[],
+                vertex: acacia_gpu::CachedVertexState {
+                    shader: module,
+                    entry_point: "vs_main",
+                    buffers: &[],
+                },
+                fragment: None,
+                primitive: Default::default(),
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
+                    format: acacia_rhi::TextureFormat::Depth32Float,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(acacia_core::CompareFunction::Always),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+            },
+        )
+        .unwrap()
 }
 
 #[test]
@@ -105,20 +147,21 @@ fn baked_library_rejects_missing_and_duplicate_variants() {
 
 #[test]
 fn cache_reuses_baked_module_and_clear_releases_it() {
-    let Some(gpu) = wgpu_test_device() else {
+    let Some(gpu) = wgpu_test_device(&GPU) else {
         return;
     };
     let key = VariantKey::new("valid", BTreeSet::new());
     let library = ShaderLibrary::from_packages([(key.clone(), package(9))]).unwrap();
     let mut cache = ShaderVariantCache::new(Arc::new(library));
     let mut store = ShaderModuleStore::new();
+    let mut pipelines = PipelineCache::new();
 
     let first = cache.get_or_create(&key, &gpu, &mut store).unwrap();
     let second = cache.get_or_create(&key, &gpu, &mut store).unwrap();
     assert_eq!(first, second);
     assert_eq!(cache.len(), 1);
 
-    cache.clear(&mut store);
+    cache.clear(&mut store, &mut pipelines);
     assert!(cache.is_empty());
     assert!(store.get(first).is_err());
 
@@ -128,7 +171,7 @@ fn cache_reuses_baked_module_and_clear_releases_it() {
 
 #[test]
 fn different_baked_variants_create_different_modules() {
-    let Some(gpu) = wgpu_test_device() else {
+    let Some(gpu) = wgpu_test_device(&GPU) else {
         return;
     };
     let plain = VariantKey::new("variant", BTreeSet::new());
@@ -251,17 +294,17 @@ fn replace_library_updates_library_without_store() {
     let mut cache = ShaderVariantCache::new(Arc::clone(&initial));
     assert!(Arc::ptr_eq(cache.library(), &initial));
 
-    cache.replace_library(Arc::clone(&initial), None);
+    cache.replace_library(Arc::clone(&initial), None, None);
     assert!(Arc::ptr_eq(cache.library(), &initial));
 
-    cache.replace_library(Arc::clone(&updated), None);
+    cache.replace_library(Arc::clone(&updated), None, None);
     assert!(Arc::ptr_eq(cache.library(), &updated));
     assert!(cache.is_empty());
 }
 
 #[test]
 fn replace_library_keeps_unchanged_modules_and_invalidates_changed_or_removed_ones() {
-    let Some(gpu) = wgpu_test_device() else {
+    let Some(gpu) = wgpu_test_device(&GPU) else {
         return;
     };
     let unchanged_key = VariantKey::new("engine", BTreeSet::new());
@@ -290,7 +333,7 @@ fn replace_library_keeps_unchanged_modules_and_invalidates_changed_or_removed_on
         ])
         .unwrap(),
     );
-    cache.replace_library(Arc::clone(&updated), Some(&mut store));
+    cache.replace_library(Arc::clone(&updated), Some(&mut store), None);
 
     assert!(Arc::ptr_eq(cache.library(), &updated));
     assert!(store.get(unchanged_before).is_ok());
@@ -306,7 +349,7 @@ fn replace_library_keeps_unchanged_modules_and_invalidates_changed_or_removed_on
     assert!(cache.get_or_create(&removed_key, &gpu, &mut store).is_err());
     let added_handle = cache.get_or_create(&added_key, &gpu, &mut store).unwrap();
 
-    cache.replace_library(Arc::clone(&updated), Some(&mut store));
+    cache.replace_library(Arc::clone(&updated), Some(&mut store), None);
     assert_eq!(cache.len(), 3);
     assert!(store.get(unchanged_before).is_ok());
     assert!(store.get(changed_after).is_ok());
@@ -315,7 +358,7 @@ fn replace_library_keeps_unchanged_modules_and_invalidates_changed_or_removed_on
 
 #[test]
 fn replace_library_without_store_evicts_changed_entries_without_destroying_handles() {
-    let Some(gpu) = wgpu_test_device() else {
+    let Some(gpu) = wgpu_test_device(&GPU) else {
         return;
     };
     let unchanged_key = VariantKey::new("engine", BTreeSet::new());
@@ -338,7 +381,7 @@ fn replace_library_without_store_evicts_changed_entries_without_destroying_handl
     let updated =
         ShaderLibrary::from_packages([(unchanged_key.clone(), package(30)), (changed_key.clone(), package(33))])
             .unwrap();
-    cache.replace_library(Arc::new(updated), None);
+    cache.replace_library(Arc::new(updated), None, None);
 
     assert_eq!(cache.len(), 1);
     assert!(store.get(unchanged_before).is_ok());
@@ -351,4 +394,72 @@ fn replace_library_without_store_evicts_changed_entries_without_destroying_handl
     let changed_after = cache.get_or_create(&changed_key, &gpu, &mut store).unwrap();
     assert_ne!(changed_after, changed_before);
     assert!(cache.get_or_create(&removed_key, &gpu, &mut store).is_err());
+}
+
+#[test]
+fn replacement_preserves_equal_packages_and_invalidates_changed_and_removed_variants() {
+    static REPLACEMENT_GPU: GpuTestHarness = GpuTestHarness::new();
+    let Some(gpu) = wgpu_test_device(&REPLACEMENT_GPU) else {
+        return;
+    };
+    let gpu = gpu.with_pipeline_waiting(true);
+    let changed = VariantKey::new("project://shader", BTreeSet::new());
+    let unchanged = VariantKey::new("project://shader", ["FEATURE".to_string()].into());
+    let removed = VariantKey::new("project://removed", BTreeSet::new());
+    let added = VariantKey::new("project://added", BTreeSet::new());
+    let original = Arc::new(
+        ShaderLibrary::from_packages([
+            (changed.clone(), package(12)),
+            (unchanged.clone(), package(13)),
+            (removed.clone(), package(14)),
+        ])
+        .unwrap(),
+    );
+    let mut cache = ShaderVariantCache::new(original.clone());
+    let mut store = ShaderModuleStore::new();
+    let mut pipelines = gpu.pipeline_cache();
+    let old_changed = cache.get_or_create(&changed, &gpu, &mut store).unwrap();
+    let old_unchanged = cache.get_or_create(&unchanged, &gpu, &mut store).unwrap();
+    let old_removed = cache.get_or_create(&removed, &gpu, &mut store).unwrap();
+    let old_module = store.get(old_changed).unwrap().clone();
+    let old_pipeline = pipeline(&gpu, &store, &mut pipelines, old_changed);
+    let unchanged_pipeline = pipeline(&gpu, &store, &mut pipelines, old_unchanged);
+    let mut descriptors = package(15).artifacts().to_vec();
+    descriptors[0].package_digest = [15; 32];
+    descriptors[0].artifact_digest = [16; 32];
+    let updated = ShaderArtifactPackage::new(descriptors, package(15).entries().to_vec(), Vec::new()).unwrap();
+    let replacement = Arc::new(
+        ShaderLibrary::from_packages([
+            (changed.clone(), updated),
+            (unchanged.clone(), package(13)),
+            (added.clone(), package(16)),
+        ])
+        .unwrap(),
+    );
+
+    cache.replace_library(replacement.clone(), Some(&mut store), Some(&mut pipelines));
+    assert!(Arc::ptr_eq(cache.library(), &replacement));
+    assert!(original.package(&removed).is_ok());
+    assert_eq!(cache.len(), 1);
+    assert!(store.get(old_changed).is_err());
+    assert!(store.get(old_removed).is_err());
+    assert!(pipelines.get_render(old_pipeline).is_err());
+    assert!(pipelines.get_render(unchanged_pipeline).is_ok());
+    assert_eq!(
+        cache.get_or_create(&unchanged, &gpu, &mut store).unwrap(),
+        old_unchanged
+    );
+    let before = gpu.pipeline_cache().statistics().shader_builds;
+    let next = cache.get_or_create(&changed, &gpu, &mut store).unwrap();
+    assert_ne!(next, old_changed);
+    assert_eq!(gpu.pipeline_cache().statistics().shader_builds, before + 1);
+    let next_pipeline = pipeline(&gpu, &store, &mut pipelines, next);
+    assert_ne!(next_pipeline, old_pipeline);
+    assert!(pipelines.get_render(next_pipeline).is_ok());
+    drop(old_module);
+    assert!(cache.get_or_create(&removed, &gpu, &mut store).is_err());
+    assert!(cache.get_or_create(&added, &gpu, &mut store).is_ok());
+    let retained = cache.get_or_create(&changed, &gpu, &mut store).unwrap();
+    cache.replace_library(replacement, Some(&mut store), Some(&mut pipelines));
+    assert_eq!(cache.get_or_create(&changed, &gpu, &mut store).unwrap(), retained);
 }

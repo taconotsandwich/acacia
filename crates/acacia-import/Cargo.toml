@@ -79,13 +79,14 @@ shader-compiler = [
     "dep:acacia-rendering-shader-aot",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
+    "acacia-material?/shader-authoring",
 ]
 # Dev-only integration test features adding runtime/authoring inspection crates
 # used by cross-package worker integration tests.
 test-animation3d = ["acacia-animation3d", "dep:acacia-animation3d"]
 test-graph = [
     "acacia-graph",
-    "acacia-rendering",
+    "acacia-rendering3d",
     "shader-compiler",
     "dep:acacia-graph",
     "dep:acacia-shader",
@@ -205,7 +206,6 @@ acacia-rendering = [
     "dep:acacia-rendering-import",
     "dep:acacia-render",
     "acacia-render/authoring",
-    "acacia-graph-import?/rendering",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
@@ -218,9 +218,11 @@ acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
     "dep:acacia-rendering3d-import",
+    "dep:acacia-material",
     "dep:acacia-render3d",
     "dep:acacia-light3d",
     "dimension-3d",
+    "acacia-graph-import?/rendering",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
@@ -323,6 +325,7 @@ acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = tr
 acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }

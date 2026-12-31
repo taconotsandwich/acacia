@@ -5,19 +5,20 @@ mod cache;
 mod materials;
 mod shaders;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::time::Instant;
 
 use acacia_core::{AssetId, ShaderBackend};
 use acacia_gpu::ShaderArtifactPackage;
-use acacia_shader::ShaderLibrary;
+use acacia_shader::{ShaderLibrary, VariantKey};
 use acacia_shader_aot::{
     ShaderLibraryBuildError, compiler_fingerprint, metal_toolchain_fingerprint, project_shader_abi_digest,
     sha256_hash_field,
 };
 use sha2::{Digest, Sha256};
 
+use crate::surfaces::{SurfaceProviders, SurfaceShaderContracts};
 use cache::material_compiler_fingerprint;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +43,8 @@ pub struct PreviousCompiledShader {
     pub input_sha256: [u8; 32],
     pub interface_digest: [u8; 32],
     pub shader_bytes: Vec<u8>,
-    pub package: Option<ShaderArtifactPackage>,
+    /// Every variant of the shader in the previous library.
+    pub packages: BTreeMap<VariantKey, ShaderArtifactPackage>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +76,9 @@ pub struct ProjectMaterialCompileRequest<'a> {
     pub allow_compute: bool,
     pub include_editor_only: bool,
     pub isolate_failures: bool,
+    /// `None` when the project leaves out the engine package that owns the
+    /// surface passes; a surface material is then a failure.
+    pub surface_contracts: Option<SurfaceShaderContracts>,
     pub shaders: &'a [ProjectShaderInput],
     pub material_shaders: &'a [ProjectMaterialInput],
     pub material_instances: &'a [ProjectMaterialInput],
@@ -136,12 +141,13 @@ fn metal_fingerprint_for_host(
 
 /// Compute the deterministic stamp covering the compiler version, public ABI,
 /// backend selection, Metal toolchain fingerprint (when Metal is requested on
-/// macOS with non-empty inputs), capability/editor-only flags, and the sorted
-/// project shader and material input set.
+/// macOS with non-empty inputs), capability/editor-only flags, the surface
+/// contracts, and the sorted project shader and material input set.
 pub fn project_material_compiler_stamp(
     backends: &[ShaderBackend],
     allow_compute: bool,
     include_editor_only: bool,
+    surface_contracts: Option<&SurfaceShaderContracts>,
     inputs: &[(AssetId, &str, [u8; 32])],
 ) -> Result<[u8; 32], ShaderLibraryBuildError> {
     let sorted_backends = sorted_unique_backends(backends)?;
@@ -151,6 +157,7 @@ pub fn project_material_compiler_stamp(
         metal_fingerprint,
         allow_compute,
         include_editor_only,
+        surface_contracts,
         inputs,
     ))
 }
@@ -177,6 +184,7 @@ pub fn compile_project_materials(
         metal_fingerprint,
         request.allow_compute,
         request.include_editor_only,
+        request.surface_contracts.as_ref(),
         &all_inputs,
     );
 
@@ -208,9 +216,15 @@ pub fn compile_project_materials(
         });
     }
 
+    let descriptors = materials::decode_material_shader_descriptors(request.material_shaders);
+    let surfaces = SurfaceProviders::declared_by(
+        descriptors.values().filter_map(|descriptor| descriptor.as_ref().ok()),
+        request.surface_contracts,
+    );
     let mut failures = Vec::new();
     let shaders_stage = shaders::compile_project_shaders(
         request,
+        &surfaces,
         &sorted_backends,
         metal_fingerprint,
         &mut outputs,
@@ -218,7 +232,14 @@ pub fn compile_project_materials(
         &mut stats,
     )?;
 
-    materials::compile_project_material_assets(request, &shaders_stage, &mut outputs, &mut failures, &mut stats)?;
+    materials::compile_project_material_assets(
+        request,
+        &descriptors,
+        &shaders_stage,
+        &mut outputs,
+        &mut failures,
+        &mut stats,
+    )?;
 
     if !request.isolate_failures && !failures.is_empty() {
         return Err(ShaderLibraryBuildError::Build(format_aggregated_failures(&failures)));
@@ -302,6 +323,7 @@ fn compute_stamp(
     metal_fingerprint: Option<[u8; 32]>,
     allow_compute: bool,
     include_editor_only: bool,
+    surface_contracts: Option<&SurfaceShaderContracts>,
     inputs: &[(AssetId, &str, [u8; 32])],
 ) -> [u8; 32] {
     let mut sorted_inputs: Vec<(AssetId, &str, [u8; 32])> = inputs.to_vec();
@@ -329,6 +351,11 @@ fn compute_stamp(
     }
     sha256_hash_field(&mut hasher, &[u8::from(allow_compute)]);
     sha256_hash_field(&mut hasher, &[u8::from(include_editor_only)]);
+    if let Some(contracts) = surface_contracts {
+        sha256_hash_field(&mut hasher, &contracts.digest());
+    } else {
+        sha256_hash_field(&mut hasher, &[]);
+    }
     sha256_hash_field(&mut hasher, &(sorted_inputs.len() as u64).to_le_bytes());
     for (asset_id, virtual_path, sha256) in sorted_inputs {
         sha256_hash_field(&mut hasher, acacia_core::engine::asset_id_as_bytes(&asset_id));

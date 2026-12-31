@@ -15,10 +15,11 @@ use acacia_render::material::TextureSampler;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, AssetTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPassInfo,
+    AssetTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature, MaterialPassInfo,
     MaterialTextureBindings, MaterialTextureSources, MaterialUniforms, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
     PbrTextureSources,
 };
+use acacia_core::AlphaMode;
 
 mod accessors;
 mod bind_group;
@@ -36,7 +37,7 @@ mod subsurface;
 mod uniforms;
 
 pub use deferred::DeferredLightingPipelineRes;
-pub use pipeline::{PbrPass, PbrPipelineRes, PbrVariantKey};
+pub use pipeline::{PbrPass, PbrPipelineRes, PbrProgramPipelines, PbrSelection, PbrVariantKey};
 pub use uniforms::PbrMaterialUniforms;
 
 /// Physically based rendering material using metallic-roughness workflow.

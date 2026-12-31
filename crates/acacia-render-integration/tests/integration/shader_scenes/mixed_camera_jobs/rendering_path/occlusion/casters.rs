@@ -13,7 +13,8 @@ enum Caster {
 }
 
 fn add_caster(app: &mut acacia_app::App, kind: Caster) {
-    use acacia_material::{AlphaMode, Clearcoat, Sheen};
+    use acacia_core::AlphaMode;
+    use acacia_material::{Clearcoat, Sheen};
     use acacia_render3d::{
         InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
     };

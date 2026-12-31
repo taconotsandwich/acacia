@@ -25,8 +25,7 @@ fn build_fails_naming_target_when_stage2_compilation_is_missing() {
     let cleared_generation = cleared.generation_sha256().cloned();
     drop(cleared);
 
-    let err = step_build_shader_library(&ctx)
-        .expect_err("missing Stage 2 compilation must fail the build");
+    let err = step_build_shader_library(&ctx).expect_err("missing Stage 2 compilation must fail the build");
     assert!(
         matches!(
             err,
@@ -110,8 +109,7 @@ fn build_fails_naming_every_failed_non_editor_only_stage2_output() {
         .unwrap();
     write.commit().unwrap();
 
-    let err = step_build_shader_library(&ctx)
-        .expect_err("failed non-editor-only Stage 2 outputs must fail the build");
+    let err = step_build_shader_library(&ctx).expect_err("failed non-editor-only Stage 2 outputs must fail the build");
     let BuildError::Shaders(inner) = err else {
         panic!("expected Shaders error, got: {err:?}");
     };
@@ -245,9 +243,7 @@ fn build_rejects_duplicate_engine_and_project_shader_variant_on_merge() {
     let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
     let mut project_library =
         acacia_shader::ShaderLibrary::decode(&store.read_shader_library(&target).unwrap().unwrap()).unwrap();
-    project_library
-        .insert(engine_key.clone(), engine_pkg.clone())
-        .unwrap();
+    project_library.insert(engine_key.clone(), engine_pkg.clone()).unwrap();
     let manifest = store.manifest(&target).unwrap();
     let compiled_outputs: Vec<_> = manifest.compiled_outputs().cloned().collect();
     let mut compiled_library = manifest.shader_library().cloned().unwrap();
@@ -267,8 +263,8 @@ fn build_rejects_duplicate_engine_and_project_shader_variant_on_merge() {
         .unwrap();
     write.commit().unwrap();
 
-    let err = step_build_shader_library(&ctx)
-        .expect_err("duplicate engine and project variant key must fail the build");
+    let err =
+        step_build_shader_library(&ctx).expect_err("duplicate engine and project variant key must fail the build");
     assert!(
         matches!(
             err,
@@ -326,8 +322,7 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
         None,
     )
     .unwrap();
-    let stale_err = step_build_shader_library(&ctx)
-        .expect_err("stale allow_compute stamp must fail the build");
+    let stale_err = step_build_shader_library(&ctx).expect_err("stale allow_compute stamp must fail the build");
     assert!(
         matches!(
             stale_err,
@@ -348,6 +343,7 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
         &store,
         &target,
         &[acacia_core::ShaderBackend::Ash],
+        false,
         false,
     )
     .unwrap();
@@ -432,8 +428,7 @@ fn server_build_relies_on_stage2_build_only_outputs_without_writing_store() {
     let cleared_generation = cleared.generation_sha256().cloned();
     drop(cleared);
 
-    let err = step_build_shader_library(&ctx)
-        .expect_err("server target without Stage 2 outputs must fail the build");
+    let err = step_build_shader_library(&ctx).expect_err("server target without Stage 2 outputs must fail the build");
     assert!(
         matches!(
             err,

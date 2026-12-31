@@ -97,7 +97,7 @@ fn drive_queued_import(
     let deadline = Instant::now() + Duration::from_secs(60);
     let mut saw_in_flight = false;
     loop {
-        let update = watcher.tick(session);
+        let update = watcher.tick(session, Instant::now());
         accumulated.extend(update.changes);
         if watcher.in_flight.is_some() {
             saw_in_flight = true;
