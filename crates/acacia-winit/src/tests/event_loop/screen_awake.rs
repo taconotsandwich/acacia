@@ -196,7 +196,10 @@ fn keep_awake_requested_before_native_window_exists_is_applied_on_create() {
     let primary_state = WindowState::default();
     let mut windows = Windows::from_primary(primary_state.clone());
     let secondary = WindowId(1);
-    windows.insert(WindowState::from_descriptor_for(secondary, &WindowDescriptor::default()));
+    windows.insert(WindowState::from_descriptor_for(
+        secondary,
+        &WindowDescriptor::default(),
+    ));
     app.world.insert_resource(primary_state);
     app.world.insert_resource(windows);
 
@@ -268,7 +271,10 @@ fn window_close_path_releases_keep_screen_awake_only_when_last_window_closes() {
     let primary_state = WindowState::default();
     let mut windows = Windows::from_primary(primary_state.clone());
     let secondary = WindowId(1);
-    windows.insert(WindowState::from_descriptor_for(secondary, &WindowDescriptor::default()));
+    windows.insert(WindowState::from_descriptor_for(
+        secondary,
+        &WindowDescriptor::default(),
+    ));
     app.world.insert_resource(primary_state);
     app.world.insert_resource(windows);
 
