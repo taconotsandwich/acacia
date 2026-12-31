@@ -64,6 +64,23 @@ fn sample_point_shadow_2d(
     return select(1.0, vis_sum / weight_sum, weight_sum > 0.0);
 }
 
+// The light's cookie at `frag_world`, colour times alpha. The cookie spans
+// the light's radius square, its right edge along the light's +X and its top
+// edge along the light's +Y. The includer binds `cookie_atlas_2d` and
+// `cookie_sampler_2d`.
+fn sample_cookie_2d(light: GpuLight2D, frag_world: vec2<f32>) -> vec3<f32> {
+    let delta = frag_world - light.position_range.xy;
+    let axis = light.cookie_axis.xy;
+    let uv = clamp(
+        vec2<f32>(0.5 + dot(delta, axis), 0.5 + dot(delta, vec2<f32>(axis.y, -axis.x))),
+        vec2<f32>(0.0, 0.0),
+        vec2<f32>(1.0, 1.0),
+    );
+    let rect = light.cookie_uv_rect;
+    let texel = textureSampleLevel(cookie_atlas_2d, cookie_sampler_2d, rect.xy + uv * rect.zw, 0.0);
+    return texel.rgb * texel.a;
+}
+
 fn light_affects_sort_layer(light: GpuLight2D, sort_layer: u32) -> bool {
     let word = (sort_layer >> 5u) & 7u;
     let bit = 1u << (sort_layer & 31u);
@@ -161,7 +178,14 @@ fn evaluate_light_2d(
                         let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
                         let n_dot_l = max(dot(view_normal, l_dir_3d), 0.0);
 
-                        lit += surface_color * color * intensity * att * n_dot_l * visibility;
+                        // The cookie scales the light's colour after the bands,
+                        // so it never moves a band edge.
+                        var light_color = color;
+                        if (light.cookie_uv_rect.z > 0.0) {
+                            light_color = color * sample_cookie_2d(light, frag_world);
+                        }
+
+                        lit += surface_color * light_color * intensity * att * n_dot_l * visibility;
                     }
                 }
             }

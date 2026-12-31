@@ -124,3 +124,24 @@ fn light2d_populates_camera2d_kind_renderer_in_either_registration_order() {
     );
     assert_eq!(light2d_produces(first_kind), light2d_produces(second_kind));
 }
+
+#[test]
+fn light2d_plugin_prepares_cookies_in_every_render_frame() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(LightPlugin2D);
+    let stale = texture_ref_from_parts(TextureRefParts::Runtime(1));
+    app.world
+        .resource_mut::<crate::LightCookies2D>()
+        .resolved
+        .insert(stale, Ok([0.0, 0.0, 0.5, 0.5]));
+
+    app.update();
+    assert!(
+        app.world.resource::<crate::LightCookies2D>().resolved.is_empty(),
+        "a frame without a cookie light clears what the last one resolved"
+    );
+}

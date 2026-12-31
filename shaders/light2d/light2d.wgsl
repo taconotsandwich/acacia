@@ -8,6 +8,8 @@
 //   group(0) binding(1) — sprite_color sampler (shared with normal)
 //   group(0) binding(2) — sprite_normal texture (sampled)
 //   group(0) binding(3) — shadow_map_2d texture (256 × 16, R32Float, sampled via textureLoad)
+//   group(0) binding(4) — cookie_atlas_2d texture (Rgba16Float, `LightCookies2D`)
+//   group(0) binding(5) — cookie_sampler_2d (linear, clamped)
 //   group(1) binding(0) — LightBuffer2D storage buffer (read-only)
 //   group(2) binding(0) — LightViewUniform (cam_uniform, background, pixel_grid)
 //
@@ -36,6 +38,8 @@
 @group(0) @binding(1) var sprite_color_sampler: sampler;
 @group(0) @binding(2) var sprite_normal_texture: texture_2d<f32>;
 @group(0) @binding(3) var shadow_map_2d: texture_2d<f32>;
+@group(0) @binding(4) var cookie_atlas_2d: texture_2d<f32>;
+@group(0) @binding(5) var cookie_sampler_2d: sampler;
 
 @group(1) @binding(0) var<storage, read> light_buffer: LightBuffer2D;
 

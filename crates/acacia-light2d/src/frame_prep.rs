@@ -1,10 +1,11 @@
 use acacia_app::SortLayer;
-use acacia_core::{Color, Entity};
+use acacia_core::{Color, Entity, TextureRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use acacia_gpu::GpuDevice;
 
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, SpotLight2D};
+use crate::cookies::LightCookies2D;
 use crate::light_buffer::{
     GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LIGHT_2D_TYPE_SPOT,
     LightBuffer2D, MAX_LIGHTS_2D,
@@ -44,6 +45,8 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 shadow_cone: [0.0; 4],
                 target_layers_lo,
                 target_layers_hi,
+                cookie_axis: [0.0; 4],
+                cookie_uv_rect: [0.0; 4],
             });
         }
     });
@@ -59,10 +62,16 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 shadow_cone: [0.0; 4],
                 target_layers_lo,
                 target_layers_hi,
+                cookie_axis: [0.0; 4],
+                cookie_uv_rect: [0.0; 4],
             });
         }
     });
     let shadow = world.get_resource::<ShadowPreparedFrame>();
+    let cookies = world.get_resource::<LightCookies2D>();
+    let cookie = |transform: &WorldTransform2D, radius: f32, texture: TextureRef| {
+        cookie_fields(cookies.as_deref(), transform, radius, texture)
+    };
     world.query_each::<(Entity, &WorldTransform2D, &PointLight2D), Active, ()>(|(entity, transform, light)| {
         if lights.len() >= MAX_LIGHTS_2D {
             return;
@@ -81,6 +90,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             -1.0
         };
         let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
+        let (cookie_axis, cookie_uv_rect) = cookie(transform, light.radius, light.cookie());
         lights.push(GpuLight2D {
             position_range: [position.x, position.y, 0.0, light.radius],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
@@ -89,6 +99,8 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             shadow_cone: [light.shadow_strength, light.shadow_softness, 0.0, 0.0],
             target_layers_lo,
             target_layers_hi,
+            cookie_axis,
+            cookie_uv_rect,
         });
     });
     world.query_each::<(Entity, &WorldTransform2D, &SpotLight2D), Active, ()>(|(entity, transform, light)| {
@@ -110,6 +122,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             -1.0
         };
         let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
+        let (cookie_axis, cookie_uv_rect) = cookie(transform, light.radius, light.cookie());
         lights.push(GpuLight2D {
             position_range: [position.x, position.y, 0.0, light.radius],
             direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_SPOT],
@@ -123,9 +136,29 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             ],
             target_layers_lo,
             target_layers_hi,
+            cookie_axis,
+            cookie_uv_rect,
         });
     });
     lights
+}
+
+/// `GpuLight2D::cookie_axis` and `cookie_uv_rect` for a local light of
+/// `radius` with `texture` as its cookie: zero unless the texture is resident
+/// in the cookie atlas this frame.
+fn cookie_fields(
+    cookies: Option<&LightCookies2D>,
+    transform: &WorldTransform2D,
+    radius: f32,
+    texture: TextureRef,
+) -> ([f32; 4], [f32; 4]) {
+    match cookies.and_then(|cookies| cookies.uv_rect(texture)) {
+        Some(uv_rect) if radius > 0.0 => {
+            let axis = transform.right() / (2.0 * radius);
+            ([axis.x, axis.y, 0.0, 0.0], uv_rect)
+        }
+        _ => ([0.0; 4], [0.0; 4]),
+    }
 }
 
 /// Convert a light's target sort layer list into the GPU 256-bit mask.
