@@ -195,7 +195,20 @@ pub(super) fn render_source(
                 return SourceRenderResult::Finished;
             }
             let source_rates = rates.map_or(effective_src_rate.into(), resample::SourceRates::PerFrame);
-            let input_frames = source_rates.input_frames(source_frames, voice.resample_phase, shape.sample_rate);
+            // One output frame at the output's own rate, starting on a source
+            // frame, is that source frame: no filter runs and one frame is read.
+            let unity = source_frames == 1
+                && shape.render_samples
+                && shape.channels != 0
+                && voice.resample_phase == 0.0
+                && effective_src_rate > 0.0
+                && effective_src_rate == f64::from(shape.sample_rate)
+                && rates.is_none_or(|rates| !rates.is_empty());
+            let input_frames = if unity {
+                1
+            } else {
+                source_rates.input_frames(source_frames, voice.resample_phase, shape.sample_rate)
+            };
             copy_buffer_frames(
                 clip_data,
                 clip_channels,
@@ -208,27 +221,38 @@ pub(super) fn render_source(
                 scratch.clear();
                 return SourceRenderResult::Finished;
             }
-            let next_source_position = convert_source_format_into(
-                &scratch.decoded,
-                ResampleSpec {
-                    mix_matrix: voice
-                        .ambisonic
-                        .as_ref()
-                        .map(|value| value.matrix())
-                        .or(voice.mix_matrix.as_deref())
-                        .or(voice.default_mix_matrix.as_deref()),
-                    render_samples: shape.render_samples,
-                    history: voice.resample_history.samples(),
-                    input_channels: clip_channels,
-                    source_rate: source_rates,
-                    output_rate: shape.sample_rate,
-                    source_phase: voice.resample_phase,
-                    output_channels: shape.channels,
-                    max_output_frames: source_frames,
-                },
-                &mut scratch.channel_matched,
-                &mut scratch.resample,
-            );
+            let mix_matrix = voice
+                .ambisonic
+                .as_ref()
+                .map(|value| value.matrix())
+                .or(voice.mix_matrix.as_deref())
+                .or(voice.default_mix_matrix.as_deref());
+            let next_source_position = if unity {
+                scratch.channel_matched.resize(shape.channels, 0.0);
+                if let Some(matrix) = mix_matrix {
+                    matrix.process_frame(&scratch.decoded, &mut scratch.channel_matched);
+                } else {
+                    resample::remix_frame(&scratch.decoded, &mut scratch.channel_matched);
+                }
+                1.0
+            } else {
+                convert_source_format_into(
+                    &scratch.decoded,
+                    ResampleSpec {
+                        mix_matrix,
+                        render_samples: shape.render_samples,
+                        history: voice.resample_history.samples(),
+                        input_channels: clip_channels,
+                        source_rate: source_rates,
+                        output_rate: shape.sample_rate,
+                        source_phase: voice.resample_phase,
+                        output_channels: shape.channels,
+                        max_output_frames: source_frames,
+                    },
+                    &mut scratch.channel_matched,
+                    &mut scratch.resample,
+                )
+            };
             let decoded_frames = scratch.decoded.len() / clip_channels;
             let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
             voice

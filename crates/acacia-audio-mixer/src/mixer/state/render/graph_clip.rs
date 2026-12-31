@@ -215,3 +215,7 @@ pub fn instantiate(
 #[cfg(test)]
 #[path = "../../../tests/mixer/graph_clip_memory.rs"]
 mod memory_tests;
+
+#[cfg(test)]
+#[path = "../../../tests/mixer/graph_clip_unity.rs"]
+mod unity_tests;
