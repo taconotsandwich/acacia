@@ -111,6 +111,38 @@ pub enum TestCommand {
         #[serde(default)]
         managed_allocated_bytes: Option<u64>,
     },
+    /// Start a game beside the test's own. The runner does it before the next
+    /// frame.
+    SpawnInstance {
+        spec: crate::TestInstanceSpec,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
+    },
+    /// End the game `name` and wait until it is gone. The runner does it
+    /// before the next frame.
+    StopInstance {
+        name: String,
+    },
+    /// Wait until the game `name` has published the launch value `key`, for
+    /// `timeout_ms` at most. No frame runs until then.
+    AwaitLaunchValue {
+        name: String,
+        key: String,
+        timeout_ms: u64,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
+    },
+}
+
+impl TestCommand {
+    /// Whether the runner carries this command out, and not the host of the
+    /// test.
+    pub fn is_for_runner(&self) -> bool {
+        matches!(
+            self,
+            Self::SpawnInstance { .. } | Self::StopInstance { .. } | Self::AwaitLaunchValue { .. }
+        )
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

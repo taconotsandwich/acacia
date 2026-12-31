@@ -81,6 +81,8 @@ pub struct TestOptions {
     pub fixed_delta: Option<f32>,
     pub max_frames: u64,
     pub timeout_ms: u64,
+    /// How many games the test may have started and not stopped at one time.
+    pub max_instances: u64,
     pub tags: Vec<String>,
 }
 
@@ -98,6 +100,7 @@ impl Default for TestOptions {
             fixed_delta: None,
             max_frames: 600,
             timeout_ms: 30_000,
+            max_instances: 8,
             tags: Vec::new(),
         }
     }

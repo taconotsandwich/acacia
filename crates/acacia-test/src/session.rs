@@ -26,6 +26,14 @@ pub enum TestSessionRequest {
         import_worker: Option<PathBuf>,
     },
     Advance,
+    /// [`Advance`](Self::Advance), after the test took what happened to the
+    /// games beside it. `paused_ms` is how long the runner worked on what the
+    /// test asked for and its time limit does not count, such as a build.
+    AdvanceInstances {
+        events: Vec<crate::TestInstanceEvent>,
+        #[serde(default)]
+        paused_ms: u64,
+    },
     Finish {
         cancel: bool,
     },

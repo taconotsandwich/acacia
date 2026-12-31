@@ -9,6 +9,7 @@ mod failures;
 mod fixtures;
 mod images;
 mod input;
+mod instances;
 mod recordings;
 mod waits;
 use std::sync::atomic::{AtomicUsize, Ordering};

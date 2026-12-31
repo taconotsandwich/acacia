@@ -29,8 +29,16 @@ struct ActiveTest {
     owner: Option<Entity>,
     started: bool,
     torn_down: bool,
-    wait: Option<(TestPhase, u64)>,
+    wait: Option<Wait>,
     cancel_requested: bool,
+}
+
+/// What a case waits for before its body goes on.
+enum Wait {
+    /// The frame or the fixed tick with this number, in its phase.
+    Clock(TestPhase, u64),
+    /// The runner's answer about the games beside the test.
+    Instances,
 }
 
 thread_local! {
@@ -109,6 +117,15 @@ pub fn drain_commands() -> Vec<TestCommand> {
             .map(|test| test.context.drain_commands())
             .unwrap_or_default()
     })
+}
+
+/// Give the running case what its runner told of the games beside it.
+pub fn deliver_instances(events: Vec<crate::TestInstanceEvent>) {
+    ACTIVE.with(|active| {
+        if let Some(test) = active.borrow_mut().as_mut() {
+            test.context.deliver_instances(events);
+        }
+    });
 }
 
 pub fn cancel() {
@@ -258,26 +275,10 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         }
         match guarded(FailureKind::Script, || test.case.resume(cx, &mut test.context)) {
             Ok(TestStep::Complete) => test.finish(cx),
-            Ok(TestStep::WaitFrames(0) | TestStep::WaitFixedTicks(0)) => {
-                test.failures.push(TestFailure::new(
-                    FailureKind::Script,
-                    "wait count must be greater than zero",
-                ));
-                test.finish(cx);
-            }
-            Ok(step) => {
-                let (phase, current, count) = match step {
-                    TestStep::WaitFrames(count) => (TestPhase::Update, test.context.frame, count),
-                    TestStep::WaitFixedTicks(count) => (TestPhase::FixedUpdate, test.context.fixed_tick, count),
-                    TestStep::Complete => unreachable!(),
-                };
-                if let Some(target) = current.checked_add(count) {
-                    test.wait = Some((phase, target));
-                } else {
-                    test.failures
-                        .push(TestFailure::new(FailureKind::Script, "test wait clock overflow"));
-                    test.finish(cx);
-                }
+            Ok(TestStep::WaitInstance) => test.wait = Some(Wait::Instances),
+            Ok(TestStep::WaitFrames(count)) => test.wait_for(cx, TestPhase::Update, test.context.frame, count),
+            Ok(TestStep::WaitFixedTicks(count)) => {
+                test.wait_for(cx, TestPhase::FixedUpdate, test.context.fixed_tick, count);
             }
             Err(failure) => {
                 test.failures.push(failure);
@@ -290,11 +291,28 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
 impl ActiveTest {
     fn ready(&mut self, phase: TestPhase) -> bool {
         match self.wait {
-            Some((TestPhase::Update, target)) if phase == TestPhase::Update => self.context.frame >= target,
-            Some((TestPhase::FixedUpdate, target)) if phase == TestPhase::FixedUpdate => {
+            Some(Wait::Clock(TestPhase::Update, target)) if phase == TestPhase::Update => self.context.frame >= target,
+            Some(Wait::Clock(TestPhase::FixedUpdate, target)) if phase == TestPhase::FixedUpdate => {
                 self.context.fixed_tick >= target
             }
+            Some(Wait::Instances) => phase == TestPhase::Update && self.context.instances_settled(),
             _ => false,
+        }
+    }
+
+    /// Wait in `phase` until its clock, now at `current`, has gone on by
+    /// `count`.
+    fn wait_for(&mut self, cx: &mut ScriptCtx<'_>, phase: TestPhase, current: u64, count: u64) {
+        let target = match count {
+            0 => Err("wait count must be greater than zero"),
+            count => current.checked_add(count).ok_or("test wait clock overflow"),
+        };
+        match target {
+            Ok(target) => self.wait = Some(Wait::Clock(phase, target)),
+            Err(message) => {
+                self.failures.push(TestFailure::new(FailureKind::Script, message));
+                self.finish(cx);
+            }
         }
     }
 

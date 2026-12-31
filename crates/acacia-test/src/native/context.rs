@@ -1,6 +1,7 @@
 use super::TestInput;
 use super::TestPhase;
-use crate::{FailureKind, TestCommand, TestFailure};
+use super::instances::{InstanceStates, TestInstance};
+use crate::{FailureKind, TestCommand, TestFailure, TestInstanceEvent, TestInstanceSpec};
 use acacia_script_host::reference::NodeId;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
@@ -30,6 +31,7 @@ pub struct TestContext {
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
     commands: CommandQueue,
+    instances: InstanceStates,
     pub(crate) editor_host: Option<super::EditorRouteCallback>,
     event_probes: Vec<Box<dyn super::events::CaptureEvents>>,
 }
@@ -55,6 +57,7 @@ impl TestContext {
             fixed_tick: 0,
             phase: TestPhase::Update,
             commands,
+            instances: InstanceStates::default(),
             editor_host: None,
             event_probes: Vec::new(),
         }
@@ -207,6 +210,46 @@ impl TestContext {
         Ok(())
     }
 
+    /// Start a game of the project beside the test's own, as a process of its
+    /// own that ends with the test. The runner starts it before the next frame;
+    /// a server tells the address it bound through
+    /// [`TestInstance::wait_launch_value`]. A name that a running game of the
+    /// test has is refused here, and the runner fails a test that starts more
+    /// games at one time than `max_instances` of its options allows.
+    #[track_caller]
+    pub fn spawn_instance(&mut self, spec: TestInstanceSpec) -> Result<TestInstance, TestFailure> {
+        self.instances.start(&spec.name, spec.role)?;
+        let caller = std::panic::Location::caller();
+        let name = spec.name.clone();
+        self.commands.push(TestCommand::SpawnInstance {
+            spec,
+            source: Some(crate::SourceLocation {
+                file: caller.file().into(),
+                line: caller.line(),
+            }),
+        });
+        Ok(TestInstance::new(name, self.instances.clone(), self.commands.clone()))
+    }
+
+    /// The game `name` beside the test: one it started, or one of its Play
+    /// plan. `None` for a name the test has not heard of.
+    pub fn get_instance(&self, name: &str) -> Option<TestInstance> {
+        self.instances.role(name)?;
+        Some(TestInstance::new(
+            name.to_owned(),
+            self.instances.clone(),
+            self.commands.clone(),
+        ))
+    }
+
+    pub(crate) fn deliver_instances(&mut self, events: Vec<TestInstanceEvent>) {
+        self.instances.deliver(events);
+    }
+
+    pub(crate) fn instances_settled(&self) -> bool {
+        self.instances.settled()
+    }
+
     pub fn attach_file(&mut self, name: impl Into<String>, path: impl Into<String>) {
         self.commands.push(TestCommand::AttachFile {
             name: name.into(),
@@ -221,6 +264,7 @@ impl Default for TestContext {
     }
 }
 
+/// The commands of a test that its host has yet to take.
 #[derive(Clone, Default)]
 pub(super) struct CommandQueue(Rc<RefCell<Vec<TestCommand>>>);
 impl CommandQueue {
