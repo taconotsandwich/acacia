@@ -15,6 +15,7 @@ mod ease;
 mod extrapolation;
 mod sampling;
 mod segment;
+mod segment_hint;
 mod slope;
 mod weights;
 

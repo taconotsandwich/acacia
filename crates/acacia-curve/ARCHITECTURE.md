@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `ease` | `Ease`, `EaseDirection`, `StepPosition`, `EaseWire`; evaluation, names, built-in indices |
 | `ease::slope` | Each ease's slope: the derivative of its value with respect to progress |
 | `curve` | `Curve<T>`, `CurveKey`, `CurveKeyIter`, `CurveInterpolation`, `CurveExtrapolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, `bake`, serde |
-| `curve::sampling` | `CurveKeySource`, `sample_keys`, `sample_keys_derivative` and `wrap_time`: the one sampler of values and rates, inside the keys and past them |
+| `curve::sampling` | `CurveKeySource`, `CurveSegmentHint`, `sample_keys`, `sample_keys_derivative` and `wrap_time`: the one sampler of values and rates, inside the keys and past them |
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
 | `curve::value::dynamic` | `CurveValue` for `Value`, read as the typed shape its keys hold |
 | `segment` | `CubicSegment` and its `SegmentPoint` and `SegmentScalar` bounds: value, derivative, de Casteljau split, the time-to-parameter solver and turning points, and `catmull_rom_handle`; private, named through `engine` |
@@ -61,21 +61,23 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`sample` calls `sample_keys`. A time past the keys is first placed by
-the extrapolation on its side: a repeat maps it into the keyed range (and
-counts repeats for `LoopWithOffset`), and `Linear` keeps the distance
-from the end key. Inside the keys, `Step` takes the held key directly;
-otherwise `find_segment_by` binary-searches the segment and its fraction,
-the left key's `Ease` reshapes the fraction, and the interpolation mode
-blends the neighbouring keys. `Linear` and `CubicSpline` ask the
-`CurveKeySource` for values and the eases of the segment's two keys;
-`CubicHermite` and `segment_rate` ask for whole keys.
-`CubicSpline` and `CubicHermite` build a
+`sample` calls `sample_keys`. A time past the keys is first placed by the
+extrapolation on its side: a repeat maps it into the keyed range (and
+counts repeats for `LoopWithOffset`), and `Linear` keeps the distance from
+the end key. Inside the keys, `Step` takes the held key directly; otherwise
+`find_segment_by` binary-searches the segment and its fraction, the left
+key's `Ease` reshapes the fraction, and the interpolation mode blends the
+neighbouring keys. `Linear` and `CubicSpline` ask the `CurveKeySource` for
+values and the eases of the segment's two keys; `CubicHermite` and
+`segment_rate` ask for whole keys. `CubicSpline` and `CubicHermite` build a
 `CubicSegment` per `f32` lane in `f64` and read it at the fraction.
+`curve_sample_near` first checks the segment its `CurveSegmentHint` names
+and the ones beside it, and takes this path when none is the one a search
+finds, so its values have the bits of `sample`'s whatever the hint holds.
 `segment_rate` (through the ease's `slope`) and `advance` shift a repeat
 and follow a line. `sample_derivative` calls `sample_keys_derivative`,
-which places the time the same way and reads `segment_rate` there,
-negated in a backwards `PingPong` repeat.
+which places the time the same way and reads `segment_rate` there, negated
+in a backwards `PingPong` repeat.
 
 ## Invariants and decisions
 
@@ -138,10 +140,11 @@ negated in a backwards `PingPong` repeat.
   serde. `src/tests/weights.rs`: weighted handles, slopes, turns, serde.
   `src/tests/derivative.rs`: rates against finite differences, per
   extrapolation and value shape, and stepped color bands.
-  `src/tests/asset.rs`: `FloatCurve` documents read and refused.
+  `src/tests/asset.rs`: `FloatCurve` documents. `src/tests/segment_hint.rs`:
+  searches a hint saves, and its reads against fresh ones (`proptest`).
 - Step: `breadth.acacia-curve`.
 
 ## Entry points
 
 - `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveExtrapolation`, `CurveInterpolation`, `CurveKey`, `CurveKeyIter`, `Ease`, `EaseDirection`, `FloatCurve` and `StepPosition`.
-- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-spline`, `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, `catmull_rom_handle`, which `acacia-spline`'s `Auto` points take, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with; `read_float_curve`, which `acacia-loader`'s `FloatCurveLoader` reads with.
+- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-spline`, `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, `catmull_rom_handle`, which `acacia-spline`'s `Auto` points take, `curve_sample_near` and `CurveSegmentHint`, which `acacia-animation3d` samples playing clips with, and `sample_keys`, `sample_keys_derivative` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with; `read_float_curve`, which `acacia-loader`'s `FloatCurveLoader` reads with.

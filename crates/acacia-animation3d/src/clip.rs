@@ -23,6 +23,7 @@ pub use compression::{
     TransformErrorBounds,
 };
 pub use streaming::{ClipStreamError, ClipTrackStorage};
+pub(crate) use tracks::BoneSegments;
 pub use tracks::ClipTracks;
 
 /// The schema identifier of an authored 3D clip document.

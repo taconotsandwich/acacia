@@ -5,7 +5,7 @@ use acacia_loader::AssetServer;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::clip::AnimationClip3D;
+use crate::clip::{AnimationClip3D, BoneSegments};
 use crate::motion_matching::database::MotionDatabase;
 use crate::pose::PoseBuffer;
 use crate::retarget::{RetargetError, RetargetMap, RetargetScratch};
@@ -99,6 +99,8 @@ pub struct ClipSamplingScratch {
     /// automatically for graph evaluation.
     pub streams: ClipStreamCache,
     held: held::HeldPoses,
+    /// The curve segments of the sampler being read; `held` keeps each sampler's between frames.
+    segments: Vec<BoneSegments>,
     source_pose: Vec<crate::skeleton::BoneTransform>,
     retarget: RetargetScratch,
     /// Whether each map binds its source to a target skeleton.
@@ -207,13 +209,17 @@ impl LoadedClipSource<'_> {
             let mut source_pose = PoseBuffer {
                 transforms: std::mem::take(&mut scratch.source_pose),
             };
-            tracks.tracks().sample(time, source, &mut source_pose);
+            tracks
+                .tracks()
+                .sample_near(time, source, &mut source_pose, &mut scratch.segments, Some);
             let result = binding.apply(&source_pose, output, &mut scratch.retarget);
             scratch.source_pose = source_pose.transforms;
             result?;
         } else {
             output.transforms.clone_from(&target.rest_pose);
-            tracks.tracks().sample(time, target, output);
+            tracks
+                .tracks()
+                .sample_near(time, target, output, &mut scratch.segments, Some);
         }
         Ok(())
     }

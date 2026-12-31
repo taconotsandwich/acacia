@@ -1,7 +1,9 @@
 //! Sampling keys: the segment a time falls in, its interpolation and ease, and how the curve
 //! continues outside its keys.
 
-use super::{CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, find_segment_by};
+use core::cmp::Ordering;
+
+use super::{CurveExtrapolation, CurveInterpolation, CurveKey, CurveValue, find_segment_by, segment_fraction};
 use crate::Ease;
 
 /// The keys a curve samples, read by index: a [`super::Curve`]'s own storage, or keys a caller
@@ -37,6 +39,50 @@ pub trait CurveKeySource<T> {
     fn count_at_or_before(&self, time: f32) -> usize;
 }
 
+/// The segment a read of a curve found, for the next read at a time close by. It is checked
+/// against the keys before it is used, so one left by other keys costs a search and never
+/// changes a value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CurveSegmentHint(u32);
+
+impl CurveSegmentHint {
+    fn remember(&mut self, index: usize) {
+        // An index past `u32` is cut short, and the next read searches.
+        self.0 = index as u32;
+    }
+
+    /// The segment a search for `time` finds and the fraction `time` lies at in it, when that
+    /// is the remembered segment or one beside it. `None` where only a search tells: at or
+    /// before the first key, at or past the last, further away, or on a time keys share.
+    fn segment_at<T, K: CurveKeySource<T> + ?Sized>(&mut self, keys: &K, time: f32) -> Option<(usize, f32)> {
+        let last = keys.len().checked_sub(1)?;
+        let mut index = self.0 as usize;
+        if index >= last {
+            return None;
+        }
+        let (mut start, mut end) = (keys.time(index), keys.time(index + 1));
+        if time.total_cmp(&end).is_gt() {
+            index += 1;
+            if index == last {
+                return None;
+            }
+            (start, end) = (end, keys.time(index + 1));
+            self.remember(index);
+        } else if time.total_cmp(&start).is_le() {
+            index = index.checked_sub(1)?;
+            (start, end) = (keys.time(index), start);
+            self.remember(index);
+        }
+        let inside = time.total_cmp(&start).is_gt()
+            && match time.total_cmp(&end) {
+                Ordering::Less => true,
+                Ordering::Equal => index + 1 < last && keys.time(index + 2).total_cmp(&time).is_gt(),
+                Ordering::Greater => false,
+            };
+        inside.then(|| (index, segment_fraction(start, end, time)))
+    }
+}
+
 /// Sample `keys` at `time` the way a [`super::Curve`] with this interpolation and these
 /// extrapolations samples its own keys.
 ///
@@ -57,6 +103,38 @@ pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
     post: CurveExtrapolation,
     time: f32,
 ) -> Result<T, K::Error> {
+    sample_searching(keys, interpolation, pre, post, time, &mut CurveSegmentHint::default())
+}
+
+/// [`sample_keys`], without a search when `time` falls in the segment `hint` remembers or in
+/// one beside it. `hint` then remembers the segment this read found.
+pub(crate) fn sample_keys_near<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
+    keys: &K,
+    interpolation: CurveInterpolation,
+    pre: CurveExtrapolation,
+    post: CurveExtrapolation,
+    time: f32,
+    hint: &mut CurveSegmentHint,
+) -> Result<T, K::Error> {
+    let Some((index, alpha)) = hint.segment_at(keys, time) else {
+        return sample_searching(keys, interpolation, pre, post, time, hint);
+    };
+    if interpolation == CurveInterpolation::Step {
+        let reached = usize::from(keys.time(index + 1).total_cmp(&time).is_le());
+        return Ok(keys.value(index + reached));
+    }
+    sample_segment(keys, interpolation, index, alpha)
+}
+
+/// [`sample_keys`], leaving the segment it searched for in `found`.
+fn sample_searching<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
+    keys: &K,
+    interpolation: CurveInterpolation,
+    pre: CurveExtrapolation,
+    post: CurveExtrapolation,
+    time: f32,
+    found: &mut CurveSegmentHint,
+) -> Result<T, K::Error> {
     match keys.len() {
         0 => return Ok(T::zero()),
         1 => return Ok(keys.value(0)),
@@ -64,12 +142,12 @@ pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
     }
     let (first, last) = (keys.time(0), keys.time(keys.len() - 1));
     let Some((extrapolation, end)) = outside(first, last, pre, post, time) else {
-        return sample_inside(keys, interpolation, time);
+        return sample_inside(keys, interpolation, time, found);
     };
     match place_outside(first, last, extrapolation, end, time) {
-        Placement::Held { time } => sample_inside(keys, interpolation, time),
+        Placement::Held { time } => sample_inside(keys, interpolation, time, found),
         Placement::Keys { time, cycles, .. } => {
-            let value = sample_inside(keys, interpolation, time)?;
+            let value = sample_inside(keys, interpolation, time, found)?;
             if cycles == 0.0 {
                 return Ok(value);
             }
@@ -91,7 +169,7 @@ pub fn sample_keys<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
                 End::First => (0, 0.0, first),
                 End::Last => (keys.len() - 2, 1.0, last),
             };
-            let value = sample_inside(keys, interpolation, end_time)?;
+            let value = sample_inside(keys, interpolation, end_time, found)?;
             let rate = segment_rate(keys, interpolation, index, alpha, 1.0)?;
             Ok(T::advance(&value, &rate, distance))
         }
@@ -228,16 +306,31 @@ fn place_outside(first: f32, last: f32, extrapolation: CurveExtrapolation, end: 
     }
 }
 
-/// Sample the keys at `time`, clamped into the keyed range.
+/// Sample the keys at `time`, clamped into the keyed range, leaving the segment in `found`.
 fn sample_inside<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
     keys: &K,
     interpolation: CurveInterpolation,
     time: f32,
+    found: &mut CurveSegmentHint,
 ) -> Result<T, K::Error> {
     if interpolation == CurveInterpolation::Step {
-        return Ok(keys.value(keys.count_at_or_before(time).saturating_sub(1)));
+        let held = keys.count_at_or_before(time).saturating_sub(1);
+        found.remember(held);
+        return Ok(keys.value(held));
     }
     let (index, alpha) = find_segment_by(keys.len(), |i| keys.time(i), |t| keys.search_time(t), time);
+    found.remember(index);
+    sample_segment(keys, interpolation, index, alpha)
+}
+
+/// The value at the fraction `alpha` of segment `index`, through the ease of the key that
+/// starts it.
+fn sample_segment<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
+    keys: &K,
+    interpolation: CurveInterpolation,
+    index: usize,
+    alpha: f32,
+) -> Result<T, K::Error> {
     if interpolation == CurveInterpolation::CubicHermite {
         let k0 = keys.key(index)?;
         let k1 = keys.key(index + 1)?;
@@ -264,6 +357,7 @@ fn sample_inside<T: CurveValue, K: CurveKeySource<T> + ?Sized>(
 }
 
 /// The fraction of a segment `alpha` reads at through the ease of the key that starts it.
+#[inline]
 fn eased(ease: Option<Ease>, alpha: f32) -> f32 {
     match ease {
         Some(ease) => ease.evaluate(alpha),

@@ -38,7 +38,9 @@ impl LoadedClipSource<'_> {
             };
             tracks
                 .tracks()
-                .sample_mapped(time, source, &mut pose, |bone| cached.source_lod.index(bone));
+                .sample_near(time, source, &mut pose, &mut scratch.segments, |bone| {
+                    cached.source_lod.index(bone)
+                });
             let result =
                 cached
                     .projected
@@ -50,7 +52,9 @@ impl LoadedClipSource<'_> {
             output.transforms.clone_from(&target.skeleton().rest_pose);
             tracks
                 .tracks()
-                .sample_mapped(time, target.skeleton(), output, |bone| target.index(bone));
+                .sample_near(time, target.skeleton(), output, &mut scratch.segments, |bone| {
+                    target.index(bone)
+                });
         }
         Ok(())
     }

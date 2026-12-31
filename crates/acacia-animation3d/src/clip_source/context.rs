@@ -120,14 +120,21 @@ impl ClipSamplingContext {
         cursor: f32,
         output: &mut PoseBuffer,
     ) -> Option<RootMotionDelta> {
-        let (delta, error) = match self.sample_pose(source, server, skeleton, previous, cursor, output) {
+        {
+            let scratch = &mut *self.scratch.borrow_mut();
+            scratch.held.exchange_segments(sampler, &mut scratch.segments);
+        }
+        let sampled = self.sample_pose(source, server, skeleton, previous, cursor, output);
+        let scratch = &mut *self.scratch.borrow_mut();
+        let (delta, error) = match sampled {
             Ok(delta) => {
-                self.scratch.borrow_mut().held.store(sampler, skeleton, output);
+                scratch.held.store(sampler, skeleton, output, &mut scratch.segments);
                 return Some(delta);
             }
             Err(failure) => failure,
         };
-        let held = delta.is_some() && self.scratch.borrow_mut().held.restore(sampler, skeleton, output);
+        scratch.held.exchange_segments(sampler, &mut scratch.segments);
+        let held = delta.is_some() && scratch.held.restore(sampler, skeleton, output);
         if !held {
             output.transforms.clone_from(&skeleton.rest_pose);
         }
