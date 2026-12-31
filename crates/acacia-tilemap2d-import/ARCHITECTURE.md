@@ -27,6 +27,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 | `tiled_tileset_emit` | One Tiled tileset's texture, sprites, atlas and `Tileset2D`, for both importers |
 | `tiled_map_importer` | `TiledMapImporter`; `tilesets`, `tile_layers` and `validation` |
 | `tile_data_importer` | `TileDataImporter` |
+| `scene_tiles` | The scene and draw a tile names in a descriptor or a Tiled tile property, declared in analysis and stored on the tileset |
 
 ## Key types
 
@@ -81,6 +82,13 @@ Package: `acacia-tilemap`. Zone: tooling.
    and both set names.
 6. Explicit slicing needs `cell_size`, since sprite rectangles may be
    larger than the cell.
+7. A tile names its scene by `[[tile]] scene` (an asset id or key) or by
+   the Tiled tile property `acacia.scene` (a string reference, or a file
+   beside the tileset); `draw` and `acacia.draw` say whether it still
+   draws. Analysis resolves each scene into an import dependency. A scene
+   that names no asset fails the import with its tile id, and so does a
+   project `.acacia` file that does not hold exactly one root. What
+   another importer makes is judged when the tilemap spawns it.
 
 ## Dependencies
 
@@ -98,7 +106,8 @@ Package: `acacia-tilemap`. Zone: tooling.
   validation and the stagger fields, embedded, external and multiple
   tilesets, object layers, projection rows and stagger on both axes and
   indices, layer tint, also on a hexagonal map, companion normal-map
-  discovery and emission, reimport stability, tileset settings and slicing.
+  discovery and emission, reimport stability, tileset settings and slicing,
+  and scene tiles through both importers.
 - `tests/integration/tiled_full_pipeline.rs` imports a Tiled map and loads
   its node file with the `Tilemap2D` and `Collider2D` descriptors. It checks
   the emitted version against `acacia_node::NODE_FILE_FORMAT`.

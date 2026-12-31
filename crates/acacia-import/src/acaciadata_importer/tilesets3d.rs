@@ -1,6 +1,6 @@
 //! `acacia.tilemap.tileset3d` sources. Every part's mesh and material, a
-//! tile's collision mesh and its preview are import dependencies, and the
-//! baked asset names each of them by id.
+//! tile's collision mesh, its preview and its scene are import
+//! dependencies, and the baked asset names each of them by id.
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 
@@ -10,8 +10,9 @@ use acacia_import_core::typed;
 use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, field_error, resolved_reference};
 
 pub(super) const TILESET_3D_TYPE_NAME: &str = "acacia.tilemap.tileset3d";
-pub(super) const TILESET_3D_ACTION: &str = "resolved-mesh-material-and-preview-references";
-const TILE_REFERENCE_FIELDS: [&str; 2] = ["preview", "collision_mesh"];
+pub(super) const TILESET_3D_ACTION: &str = "resolved-mesh-material-preview-and-scene-references";
+const TILE_REFERENCE_FIELDS: [&str; 3] = ["preview", "collision_mesh", "scene"];
+
 const PART_REFERENCE_FIELDS: [&str; 2] = ["mesh", "material"];
 
 pub(super) struct Tileset3DImporter;
@@ -38,8 +39,8 @@ impl TypedDataImporter for Tileset3DImporter {
     }
 }
 
-/// Each preview and collision mesh a tile names, and each part's mesh and
-/// material.
+/// Each preview, collision mesh and scene a tile names, and each part's
+/// mesh and material.
 fn tileset3d_references(value: &acacia_binary::Value) -> Result<Vec<FieldReference>, AssetRegistryError> {
     let mut references = Vec::new();
     let Some(tiles) = value.get("tiles") else {

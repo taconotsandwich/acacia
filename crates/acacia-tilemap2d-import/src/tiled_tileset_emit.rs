@@ -15,6 +15,7 @@ use acacia_tilemap::tileset::{
 use acacia_tilemap_core::{DEFAULT_AUTO_TILE_WEIGHT, StoredAutoTile, StoredAutoTileSet, StoredAutoTileTerrain};
 use glam::Vec2;
 
+use crate::scene_tiles::{SceneTile, store_scene_tiles};
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{TileDef, TiledTileset, resolve_image_dimensions};
 use crate::tileset_importer::{emit_companion_normal_texture, find_companion_normal_image};
@@ -83,6 +84,7 @@ pub(crate) fn emit_tiled_tileset_assets(
     tileset: &TiledTileset,
     image_path: &Path,
     normal_image_override: Option<&Path>,
+    scene_tiles: &[SceneTile],
     scope: &TiledTilesetAssetScope,
     texture: TiledTilesetTextureSettings,
 ) -> Result<EmittedTiledTilesetAssets, AssetRegistryError> {
@@ -141,12 +143,9 @@ pub(crate) fn emit_tiled_tileset_assets(
         &common,
     )?;
 
-    let tileset_output = emit_tileset(
-        ctx,
-        &tileset,
-        &ids,
-        build_stored_tileset(&tileset, ids.atlas_id, normal_atlas_id),
-    )?;
+    let mut stored = build_stored_tileset(&tileset, ids.atlas_id, normal_atlas_id);
+    let scenes = store_scene_tiles(ctx, scene_tiles, 0..tileset.tile_count, &mut stored)?;
+    let tileset_output = emit_tileset(ctx, &tileset, &ids, stored, scenes)?;
 
     let mut outputs = Vec::with_capacity(sprite_outputs.len() + 2 + usize::from(normal_emitted.is_some()));
     outputs.push(texture_output);
@@ -240,6 +239,7 @@ fn emit_tileset(
     tileset: &TiledTileset,
     ids: &AssetIds,
     stored: StoredTileset2D,
+    scenes: Vec<AssetId>,
 ) -> Result<ImportOutput, AssetRegistryError> {
     let serialized = encode_stored(&stored).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize Tiled tileset '{}': {error}", tileset.name))
@@ -248,6 +248,7 @@ fn emit_tileset(
     if let Some(normal_id) = stored.normal_atlas {
         deps.push(normal_id);
     }
+    deps.extend(scenes);
     write_output(
         ctx,
         ids.tileset_id,

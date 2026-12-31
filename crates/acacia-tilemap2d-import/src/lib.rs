@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod scene_tiles;
 mod tile_data_importer;
 pub mod tiled_map;
 mod tiled_map_importer;

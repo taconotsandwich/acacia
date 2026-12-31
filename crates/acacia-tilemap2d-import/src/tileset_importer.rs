@@ -41,6 +41,7 @@ use acacia_asset::{
 use acacia_core::{AssetId, Rect};
 use glam::Vec2;
 
+use crate::scene_tiles::{SceneTile, declare_scene_tiles, descriptor_scene_tiles, store_scene_tiles, tiled_scene_tiles};
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
 use crate::tileset_settings::{GridParams, SlicingMode, TilesetTextureSettings, merge_with_defaults};
 use crate::tileset_slicing::{slice_grid, to_stored_tileset_with_normal};
@@ -75,7 +76,9 @@ impl Importer for TilesetImporter {
         let source = Path::new(request.source_path());
         let asset_root = Path::new(request.asset_root());
         let source_inputs = tileset_source_inputs(source, asset_root, request.target().platform())?;
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(source_inputs)?)
+        let scene_tiles = tileset_scene_tiles(source, asset_root, request.target().platform())?;
+        let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(source_inputs)?;
+        declare_scene_tiles(request, analysis, &scene_tiles)
     }
 
     fn execute(
@@ -244,13 +247,20 @@ impl Importer for TilesetImporter {
         let atlas_subasset_id = ctx.subasset_id("atlas.acaciadata")?;
         let tileset_subasset_id = ctx.subasset_id("tileset.acaciadata")?;
 
-        let stored_tileset = to_stored_tileset_with_normal(&sliced, atlas_subasset_id, normal_atlas_id, tile_size);
+        let mut stored_tileset = to_stored_tileset_with_normal(&sliced, atlas_subasset_id, normal_atlas_id, tile_size);
+        let scenes = store_scene_tiles(
+            ctx,
+            &descriptor_scene_tiles(&settings.tiles),
+            sliced.iter().map(|tile| u32::from(tile.id)),
+            &mut stored_tileset,
+        )?;
         let tileset_bytes = encode_stored(&stored_tileset)
             .map_err(|err| AssetRegistryError::Import(format!("failed to serialize StoredTileset2D: {err}")))?;
         let mut tileset_deps = vec![atlas_subasset_id];
         if let Some(normal_id) = normal_atlas_id {
             tileset_deps.push(normal_id);
         }
+        tileset_deps.extend(scenes);
         let tileset_output = acacia_import_core::typed::write_output(
             ctx,
             tileset_subasset_id,
@@ -300,6 +310,7 @@ fn import_tiled_metadata(
     })?;
     let metadata_dir = metadata_path.parent().unwrap_or(Path::new("."));
     let image_path = metadata_dir.join(&tileset.image.source);
+    let scene_tiles = tiled_scene_tiles(&tileset, metadata_dir, Path::new(ctx.asset_root()))?;
     let normal_override = validate_explicit_normal_path(descriptor_dir, texture_settings.normal_map.as_deref())?;
     let color_space = texture_settings.color_space.unwrap_or(TextureColorSpace::Srgb);
     let emitted = emit_tiled_tileset_assets(
@@ -307,6 +318,7 @@ fn import_tiled_metadata(
         &tileset,
         &image_path,
         normal_override.as_deref(),
+        &scene_tiles,
         &TiledTilesetAssetScope::standalone(),
         TiledTilesetTextureSettings {
             format: resolve_tileset_texture_format(ctx, texture_settings),
@@ -334,6 +346,37 @@ fn resolve_pixels_per_unit(texture: &TilesetTextureSettings) -> f32 {
     texture
         .pixels_per_unit
         .unwrap_or(acacia_render2d::DEFAULT_PIXELS_PER_UNIT)
+}
+
+/// The scene tiles the descriptor at `descriptor_path` names: those of its
+/// `[[tile]]` entries, or those of the Tiled tileset it points at. A Tiled
+/// tileset that does not read names none here; the import reports it.
+fn tileset_scene_tiles(
+    descriptor_path: &Path,
+    asset_root: &Path,
+    platform: &str,
+) -> Result<Vec<SceneTile>, AssetRegistryError> {
+    let descriptor_text = fs::read_to_string(descriptor_path)?;
+    let settings = merge_with_defaults(&descriptor_text, platform).map_err(|error| {
+        AssetRegistryError::Import(format!(
+            "failed to parse tileset descriptor '{}': {error}",
+            descriptor_path.display()
+        ))
+    })?;
+    match settings.tileset.mode {
+        Some(SlicingMode::TiledJson { source }) => {
+            let metadata_path = descriptor_path.parent().unwrap_or(Path::new(".")).join(source);
+            let Ok(metadata_text) = fs::read_to_string(&metadata_path) else {
+                return Ok(Vec::new());
+            };
+            let Ok(tileset) = crate::tiled_tileset::from_str(&metadata_text) else {
+                return Ok(Vec::new());
+            };
+            tiled_scene_tiles(&tileset, metadata_path.parent().unwrap_or(Path::new(".")), asset_root)
+        }
+        Some(SlicingMode::Grid { .. } | SlicingMode::Explicit { .. }) => Ok(descriptor_scene_tiles(&settings.tiles)),
+        None => Ok(Vec::new()),
+    }
 }
 
 fn tileset_source_inputs(
