@@ -6,7 +6,6 @@ use acacia_rhi::TextureFormat as RhiTextureFormat;
 #[cfg(feature = "compute")]
 use crate::compute_buffer::ComputeBufferType;
 use crate::handle::GpuTextureId;
-use crate::readback::GpuReadbackRequest;
 use crate::render_texture::RenderTextureEntry;
 use crate::runtime_texture::{RuntimeTextureEntry, TextureFilterMode};
 use crate::texture_format::TextureFormat;
@@ -27,14 +26,6 @@ impl RenderTextureState {
     pub fn of_mut(texture: &mut RenderTextureEntry) -> &mut Self {
         &mut texture.state
     }
-}
-
-/// Request an asynchronous GPU-to-CPU readback of `source`'s color texture,
-/// for the script `AsyncGpuReadback`. `None` when `source` has no GPU
-/// backing texture, has zero dimensions, uses MSAA (`sample_count != 1`), or
-/// cannot submit the copy.
-pub fn request_render_texture_readback(source: &RenderTextureEntry) -> Option<GpuReadbackRequest> {
-    GpuReadbackRequest::of_render_texture(source)
 }
 
 /// Engine-only CPU/GPU backing state for a [`RuntimeTextureEntry`].

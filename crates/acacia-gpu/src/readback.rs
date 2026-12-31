@@ -49,7 +49,7 @@ pub async fn read_texture_rgba8_into(
         .await
 }
 
-/// A copy of a buffer prefix in a mappable staging buffer, padded up to the
+/// A copy of a buffer range in a mappable staging buffer, padded up to the
 /// four-byte copy alignment. The copy is encoded and submitted when this is
 /// made, so later writes or buffer destruction come after it; reading waits
 /// for that submission.
@@ -60,16 +60,27 @@ pub(crate) struct BufferCopy {
 
 impl BufferCopy {
     /// Encode and submit a copy of the first `size` bytes of `source`.
+    #[cfg(feature = "compute")]
     pub(crate) fn submit(gpu: &GpuDevice, source: &Buffer, size: u64) -> Result<Self, GpuError> {
-        if size > source.size() {
+        Self::submit_range(gpu, source, 0..size, None)
+    }
+
+    /// Encode and submit a copy of `range` from `source`, optionally verifying
+    /// that `after` has been submitted on `gpu`.
+    pub(crate) fn submit_range(
+        gpu: &GpuDevice,
+        source: &Buffer,
+        range: std::ops::Range<u64>,
+        after: Option<SubmissionId>,
+    ) -> Result<Self, GpuError> {
+        if range.start > range.end || range.end > source.size() {
             return Err(GpuError::Command(format!(
-                "buffer readback size {size} exceeds the {}-byte buffer",
+                "buffer readback range {:?} exceeds the {}-byte buffer",
+                range,
                 source.size()
             )));
         }
-        let requested_size =
-            usize::try_from(size).map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?;
-        if size == 0 {
+        if range.is_empty() {
             return Ok(Self {
                 copy: None,
                 requested_size: 0,
@@ -77,14 +88,29 @@ impl BufferCopy {
         }
         if !source.usage().contains(BufferUsages::COPY_SRC) {
             return Err(GpuError::Command(
-                "buffer readback source lacks COPY_SRC usage".to_string(),
+                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency".to_string(),
             ));
         }
-        let copy_size = size
+        if !range.start.is_multiple_of(4) {
+            return Err(GpuError::Command(
+                "buffer readback offset must be four-byte aligned".to_string(),
+            ));
+        }
+        if let Some(required) = after {
+            gpu.check_submission_submitted(required)?;
+        }
+        let requested_len = range.end - range.start;
+        let requested_size = usize::try_from(requested_len)
+            .map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?;
+        let copy_size = requested_len
             .checked_add(3)
             .map(|aligned| aligned & !3)
             .ok_or_else(|| GpuError::Command("buffer readback size overflows".to_string()))?;
-        if copy_size > source.size() {
+        let copy_end = range
+            .start
+            .checked_add(copy_size)
+            .ok_or_else(|| GpuError::Command("buffer readback range overflows".to_string()))?;
+        if copy_end > source.size() {
             return Err(GpuError::Command(
                 "unaligned buffer tail cannot be copied for readback".to_string(),
             ));
@@ -97,7 +123,7 @@ impl BufferCopy {
         let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
             label: Some("buffer readback copy"),
         });
-        encoder.copy_buffer_to_buffer(source, 0, &staging, 0, copy_size);
+        encoder.copy_buffer_to_buffer(source, range.start, &staging, 0, copy_size);
         let submission = gpu.submit(encoder.finish())?;
         Ok(Self {
             copy: Some((staging, submission, copy_size)),
@@ -105,7 +131,7 @@ impl BufferCopy {
         })
     }
 
-    /// Wait for the copy submission and read the requested byte prefix.
+    /// Wait for the copy submission and read the requested byte slice.
     pub(crate) async fn read(&self, gpu: &GpuDevice) -> Result<Vec<u8>, GpuError> {
         let Some((staging, submission, copy_size)) = self.copy.as_ref() else {
             return Ok(Vec::new());

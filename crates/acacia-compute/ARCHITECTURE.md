@@ -20,9 +20,9 @@ Package: `acacia-compute`. Zone: runtime.
   `check_indirect_arguments`, then push it to `ComputeDispatchQueue`.
 - `ComputeBuffer::new` and `set_data` go to `ComputeBufferRegistry`.
 - `AsyncGpuReadback::request_buffer` queues a `ComputeBuffer` on
-  `BufferReadbackQueue` (`GpuComputePlugin` submits in `Phase::PostRender`);
+  `BufferReadbackQueue` (`GpuComputePlugin` submits at frame end);
   `request_texture` queues a `acacia-rendering-script` `RenderTexture` on
-  `TextureReadbackQueue` (`GpuPlugin` submits in `Phase::PostRender`). Both
+  `TextureReadbackQueue` (`GpuPlugin` submits at frame end). Both
   hand back `acacia-gpu`'s `GpuReadbackRequest`.
 - Each call type implements `CallAccess`, so a declared-access script
   names it in `call_read` or `call_write`.
@@ -55,15 +55,17 @@ Package: `acacia-compute`. Zone: runtime.
 2. Parameter and binding calls write the registry entry. A dispatch is
    queued, never run: `GpuComputePlugin` runs the queue in `PreRender`.
 3. Buffer and texture readbacks queue on `BufferReadbackQueue` and
-   `TextureReadbackQueue` and submit in `PostRender` before `ComputeRelease`
-   and `TextureRelease`, after this frame's dispatches and rendering (allocating
-   pending GPU buffers or targets when needed), so both read the current
-   frame's output. The script polls `GpuReadbackRequest::done` on later frames,
-   or waits in a `BehaviorStep::until`, then reads the bytes.
+   `TextureReadbackQueue` and submit at frame end (`PostRender` on rendered
+   frames or `end_unrendered_frame` on update-only frames) before
+   `ComputeRelease` and `TextureRelease`, after this frame's dispatches and
+   rendering (allocating pending GPU buffers or targets when needed), so
+   both read the current frame's output. The script polls
+   `GpuReadbackRequest::done` on later frames, or waits in a
+   `BehaviorStep::until`, then reads the bytes.
 4. Dropping a value pushes its handle onto the registry's dropped list.
    `GpuComputePlugin` destroys those entries and their GPU objects in
-   `ComputeRelease` (`PostRender`, after `BufferReadback` and `TextureReadback`),
-   so a dispatch or readback queued before the drop still runs.
+   `ComputeRelease` (frame end, after `BufferReadback`), so a dispatch or
+   readback queued before the drop still runs.
 
 ## Invariants and decisions
 
@@ -108,7 +110,7 @@ None.
   with the compute resources inserted, and declared scripts that name the
   call types. The shader tests register a package without a shader
   module, so they need no GPU; a buffer readback's GPU round trip is
-  `acacia-gpu`'s `request_readback` test.
+  `acacia-gpu`'s `queued_buffer_readback` test.
 - Steps: `breadth.acacia-compute`.
 
 ## Entry points

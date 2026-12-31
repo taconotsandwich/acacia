@@ -44,11 +44,8 @@ pub(crate) fn install_without_device(app: &mut App, config: &RuntimeConfig) {
     if app.world.get_resource::<acacia_gpu::RenderTextureRegistry>().is_none() {
         app.add_resource(acacia_gpu::RenderTextureRegistry::new());
     }
-    app.schedule.add_system_to_set(
-        acacia_ecs::Phase::PostRender,
-        "TextureRelease",
-        acacia_gpu::plugin::drain_dropped_textures_system,
-    );
+    app.schedule
+        .add_frame_end_system_to_set("TextureRelease", acacia_gpu::plugin::drain_dropped_textures_system);
     let _ = config;
     #[cfg(feature = "acacia-compute")]
     if config.has_package("acacia-compute") {
@@ -64,8 +61,7 @@ pub(crate) fn install_without_device(app: &mut App, config: &RuntimeConfig) {
         if app.world.get_resource::<acacia_gpu::ReadbackRegistry>().is_none() {
             app.add_resource(acacia_gpu::ReadbackRegistry::new());
         }
-        app.schedule.add_system_to_set(
-            acacia_ecs::Phase::PostRender,
+        app.schedule.add_frame_end_system_to_set(
             "ComputeRelease",
             acacia_gpu::plugin::drain_dropped_compute_objects_system,
         );

@@ -3,6 +3,7 @@ use super::*;
 use crate::readback::ReadbackRegistry;
 use crate::test_helpers::try_init_gpu;
 
+mod readback_schedule;
 mod release;
 
 // The plugin opens its own backend instance in the two tests that build it

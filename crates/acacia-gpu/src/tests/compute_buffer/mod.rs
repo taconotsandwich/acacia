@@ -138,7 +138,7 @@ fn dirty_gpu_upload_handles_unaligned_size() {
 }
 
 /// Poll `request` until it is done or failed, for at most 20 seconds.
-fn wait_for(request: &GpuReadbackRequest) {
+fn wait_for(request: &crate::GpuReadbackRequest) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -146,16 +146,20 @@ fn wait_for(request: &GpuReadbackRequest) {
 }
 
 #[test]
-fn request_readback_reads_the_bytes_the_gpu_buffer_holds() {
+fn queued_buffer_readback_reads_the_bytes_the_gpu_buffer_holds() {
+    use crate::readback::{BufferReadbackQueue, execute_buffer_readbacks};
+
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
     };
     let mut reg = ComputeBufferRegistry::new();
     let mut store = BufferStore::new();
+    let mut queue = BufferReadbackQueue::new();
     let h = reg.create(3, 1, ComputeBufferType::Raw).unwrap();
     assert!(reg.set_data(h, &[7, 8, 9]));
 
-    let request = reg.request_readback(h, &gpu, &mut store).unwrap();
+    let request = queue.enqueue(h);
+    execute_buffer_readbacks(&mut queue, &mut reg, None, &gpu, &mut store);
     wait_for(&request);
 
     assert!(request.done());
@@ -168,14 +172,20 @@ fn request_readback_reads_the_bytes_the_gpu_buffer_holds() {
 }
 
 #[test]
-fn request_readback_refuses_a_destroyed_buffer() {
+fn queued_buffer_readback_fails_for_a_destroyed_buffer() {
+    use crate::readback::{BufferReadbackQueue, execute_buffer_readbacks};
+
     let gpu = crate::test_helpers::backend::Fixture::new().gpu;
     let mut reg = ComputeBufferRegistry::new();
     let mut store = BufferStore::new();
+    let mut queue = BufferReadbackQueue::new();
     let h = reg.create(1, 4, ComputeBufferType::Default).unwrap();
     assert!(reg.destroy(h));
 
-    assert!(reg.request_readback(h, &gpu, &mut store).is_none());
+    let request = queue.enqueue(h);
+    execute_buffer_readbacks(&mut queue, &mut reg, None, &gpu, &mut store);
+    assert!(request.has_error());
+    assert!(!request.done());
 }
 
 #[test]

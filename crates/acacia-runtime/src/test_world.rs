@@ -168,19 +168,12 @@ pub extern "C" fn acacia_test_world_assemble_renderers(quality_levels: u32) -> a
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_drain_dropped_handles() -> acacia_scripting_core::StatusCode {
-    use acacia_ecs::{IntoSystem, System};
     use acacia_scripting_core::StatusCode;
     acacia_ffi_abi::guard(|| {
         let drained = acacia_scripting_core::ffi::access::write_world(|world| {
-            let mut textures = acacia_gpu::plugin::drain_dropped_textures_system.into_system();
-            textures.initialize(world);
-            textures.run(world);
+            acacia_gpu::plugin::drain_dropped_textures_system(world);
             #[cfg(feature = "acacia-compute")]
-            {
-                let mut compute = acacia_gpu::plugin::drain_dropped_compute_objects_system.into_system();
-                compute.initialize(world);
-                compute.run(world);
-            }
+            acacia_gpu::plugin::drain_dropped_compute_objects_system(world);
             acacia_render::engine::drain_dropped_readbacks_system(world);
             #[cfg(feature = "acacia-rendering3d")]
             acacia_render3d::engine::drain_dropped_runtime_meshes(world);

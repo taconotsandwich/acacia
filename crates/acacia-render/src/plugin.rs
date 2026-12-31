@@ -117,11 +117,8 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(crate::RenderPipelineEvents::default());
         }
         install_screen_capture(&mut app.world);
-        app.schedule.add_exclusive_system_to_set(
-            Phase::PostRender,
-            "ReadbackRelease",
-            crate::screen_capture::drain_dropped_readbacks_system,
-        );
+        app.schedule
+            .add_frame_end_system_to_set("ReadbackRelease", crate::screen_capture::drain_dropped_readbacks_system);
         app.world
             .register_component::<crate::world_text::TextRenderer>("TextRenderer");
         app.world

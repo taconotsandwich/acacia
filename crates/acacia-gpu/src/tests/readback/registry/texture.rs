@@ -117,85 +117,33 @@ fn a_texture_attaches_only_to_a_pending_request() {
 }
 
 #[test]
-fn request_gpu_texture_reads_rgba8_and_rgba16f_textures() {
-    let Some(gpu) = try_init_gpu() else { return };
-    let mut registry = ReadbackRegistry::new();
-
-    let rgba8_pixels = pixels();
-    let rgba8_tex = texture_with(&gpu, TextureFormat::Rgba8UnormSrgb, &rgba8_pixels);
-    let h8 = registry.request_gpu_texture(&gpu, &rgba8_tex, (WIDTH, HEIGHT), 4, false);
-    assert_eq!(poll_until_finished(&mut registry, &gpu, h8), ReadbackStatus::Done);
-    assert_eq!(registry.get_data(h8), Some(rgba8_pixels.as_slice()));
-
-    let size = Extent3d {
-        width: WIDTH,
-        height: HEIGHT,
-        depth_or_array_layers: 1,
-    };
-    let rgba16f_pixels: Vec<u8> = (0..WIDTH * HEIGHT * 8).map(|i| (i as u8).wrapping_mul(11)).collect();
-    let rgba16f_tex = gpu
-        .create_texture(
-            &TextureDescriptor::new(
-                size,
-                TextureDimension::D2,
-                TextureFormat::Rgba16Float,
-                TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-            )
-            .with_label("readback rgba16f source"),
-        )
-        .unwrap();
-    gpu.write_texture(
-        TexelCopyTextureInfo {
-            texture: &rgba16f_tex,
-            mip_level: 0,
-            origin: Origin3d::default(),
-            aspect: TextureAspect::All,
-        },
-        &rgba16f_pixels,
-        BufferDataLayout {
-            offset: 0,
-            bytes_per_row: Some(WIDTH * 8),
-            rows_per_image: Some(HEIGHT),
-        },
-        size,
-    )
-    .unwrap();
-    let h16 = registry.request_gpu_texture(&gpu, &rgba16f_tex, (WIDTH, HEIGHT), 8, false);
-    assert_eq!(poll_until_finished(&mut registry, &gpu, h16), ReadbackStatus::Done);
-    assert_eq!(registry.get_data(h16), Some(rgba16f_pixels.as_slice()));
-}
-
-#[test]
-fn render_texture_readback_reads_a_backed_render_texture_and_rejects_an_unbacked_one() {
-    use crate::engine::request_render_texture_readback;
+fn queued_render_texture_readback_reads_rgba8_and_rgba16f_textures() {
+    use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
     use crate::render_texture::RenderTextureRegistry;
     use crate::texture_format::TextureFormat as GpuTexFormat;
     use crate::texture_store::TextureStore;
 
-    let mut rt_registry = RenderTextureRegistry::new();
-    let unbacked_handle = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
-    assert!(
-        request_render_texture_readback(rt_registry.get(unbacked_handle).unwrap()).is_none(),
-        "render texture without GPU backing cannot submit readback"
-    );
-
     let Some(gpu) = try_init_gpu() else { return };
+    let mut registry = ReadbackRegistry::new();
+    let mut rt_registry = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
-    let handle = rt_registry
+    let mut queue = TextureReadbackQueue::new();
+
+    let rgba8_pixels = pixels();
+    let rt8 = rt_registry
         .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &gpu, &mut textures)
         .unwrap();
-    let rt = rt_registry.get(handle).unwrap();
-    let color_id = crate::engine::RenderTextureState::of(rt).color_texture.unwrap();
-    let color_tex = textures.texture(color_id).unwrap();
-    let expected = pixels();
+    let color8 = crate::engine::RenderTextureState::of(rt_registry.get(rt8).unwrap())
+        .color_texture
+        .unwrap();
     gpu.write_texture(
         TexelCopyTextureInfo {
-            texture: color_tex,
+            texture: textures.texture(color8).unwrap(),
             mip_level: 0,
             origin: Origin3d::default(),
             aspect: TextureAspect::All,
         },
-        &expected,
+        &rgba8_pixels,
         BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(WIDTH * 4),
@@ -208,21 +156,79 @@ fn render_texture_readback_reads_a_backed_render_texture_and_rejects_an_unbacked
         },
     )
     .unwrap();
+    let h8 = registry.request_pending();
+    queue.enqueue_registry(rt8, h8);
+    let script8 = queue.enqueue(rt8);
 
-    let request = request_render_texture_readback(rt).expect("GPU-backed render texture starts readback");
+    let rgba16f_pixels: Vec<u8> = (0..WIDTH * HEIGHT * 8).map(|i| (i as u8).wrapping_mul(11)).collect();
+    let rt16 = rt_registry
+        .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba16Float, &gpu, &mut textures)
+        .unwrap();
+    let color16 = crate::engine::RenderTextureState::of(rt_registry.get(rt16).unwrap())
+        .color_texture
+        .unwrap();
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture: textures.texture(color16).unwrap(),
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &rgba16f_pixels,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(WIDTH * 8),
+            rows_per_image: Some(HEIGHT),
+        },
+        Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    let h16 = registry.request_pending();
+    queue.enqueue_registry(rt16, h16);
+
+    execute_texture_readbacks(&mut queue, &mut rt_registry, Some(&mut registry), &gpu, &mut textures);
+    assert_eq!(poll_until_finished(&mut registry, &gpu, h8), ReadbackStatus::Done);
+    assert_eq!(registry.get_data(h8), Some(rgba8_pixels.as_slice()));
+    assert_eq!(poll_until_finished(&mut registry, &gpu, h16), ReadbackStatus::Done);
+    assert_eq!(registry.get_data(h16), Some(rgba16f_pixels.as_slice()));
+
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+    while !script8.done() && !script8.has_error() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
-    assert!(request.done());
-    assert!(!request.has_error());
+    assert!(script8.done());
+    assert!(!script8.has_error());
     assert_eq!(
-        request.get_data().map(Iterator::collect::<Vec<u8>>),
-        Some(expected.clone())
+        script8.get_data().map(Iterator::collect::<Vec<u8>>),
+        Some(rgba8_pixels.clone())
     );
     let mut out = vec![0xAB; 3];
-    assert!(request.get_data_into(&mut out));
-    assert_eq!(out, expected, "the bytes replace what the vector held");
+    assert!(script8.get_data_into(&mut out));
+    assert_eq!(out, rgba8_pixels, "the bytes replace what the vector held");
+}
+
+#[test]
+fn queued_render_texture_readback_fails_for_a_destroyed_render_texture() {
+    use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+    use crate::texture_store::TextureStore;
+
+    let gpu = crate::test_helpers::backend::Fixture::new().gpu;
+    let mut rt_registry = RenderTextureRegistry::new();
+    let mut textures = TextureStore::new();
+    let mut queue = TextureReadbackQueue::new();
+    let handle = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
+    assert!(rt_registry.destroy(handle));
+
+    let request = queue.enqueue(handle);
+    execute_texture_readbacks(&mut queue, &mut rt_registry, None, &gpu, &mut textures);
+    assert!(request.has_error());
+    assert!(!request.done());
 }
 
 #[test]
@@ -311,6 +317,7 @@ fn queued_readback_makes_no_gpu_submission_before_host_executes() {
     use crate::texture_store::TextureStore;
 
     let fixture = Fixture::with_resources();
+    fixture.raw.state().map_bytes = vec![0; (256 * HEIGHT) as usize];
     let mut rt_registry = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let handle = rt_registry
@@ -386,6 +393,7 @@ fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
     use crate::texture_store::TextureStore;
 
     let fixture = Fixture::with_resources();
+    fixture.raw.state().map_bytes = vec![0; (256 * HEIGHT) as usize];
     let mut rt_registry = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let dead = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
@@ -421,6 +429,7 @@ fn queued_registry_texture_readback_skips_released_handles_and_fails_dead_ones()
     use crate::texture_store::TextureStore;
 
     let fixture = Fixture::with_resources();
+    fixture.raw.state().map_bytes = vec![0; (256 * HEIGHT) as usize];
     let mut rt_registry = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let mut readbacks = ReadbackRegistry::new();
@@ -462,13 +471,14 @@ fn queued_registry_texture_readback_skips_released_handles_and_fails_dead_ones()
 
 #[cfg(feature = "compute")]
 #[test]
-fn queued_buffer_readbacks_submit_in_post_render_before_compute_release() {
+fn queued_buffer_readbacks_skip_dropped_and_released_handles_and_fail_dead_ones() {
     use crate::buffer_store::BufferStore;
     use crate::compute_buffer::{ComputeBufferRegistry, ComputeBufferType};
     use crate::readback::{BufferReadbackQueue, ReadbackRegistry, ReadbackStatus, execute_buffer_readbacks};
     use crate::test_helpers::backend::Fixture;
 
     let fixture = Fixture::with_resources();
+    fixture.raw.state().map_bytes = vec![1, 2, 3, 4];
     let mut compute_buffers = ComputeBufferRegistry::new();
     let mut buffers = BufferStore::new();
     let mut readbacks = ReadbackRegistry::new();

@@ -22,7 +22,7 @@ fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_st
     app.add_resource(RuntimeTextureRegistry::new());
     app.add_resource(RenderTextureRegistry::new());
     app.schedule
-        .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+        .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
     app.world.insert_resource(Changed([false; 2]));
     let mut reader = check_changed.into_system();
     reader.initialize(&mut app.world);
@@ -73,11 +73,8 @@ fn headless_compute_release_drains_dropped_shaders_buffers_and_readbacks() {
     app.add_resource(ComputeShaderRegistry::new());
     app.add_resource(ComputeBufferRegistry::new());
     app.add_resource(ReadbackRegistry::new());
-    app.schedule.add_system_to_set(
-        Phase::PostRender,
-        "ComputeRelease",
-        drain_dropped_compute_objects_system,
-    );
+    app.schedule
+        .add_frame_end_system_to_set("ComputeRelease", drain_dropped_compute_objects_system);
 
     let shader = ShaderArtifactPackage::new(
         vec![ShaderDescriptor {

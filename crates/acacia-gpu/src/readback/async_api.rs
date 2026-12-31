@@ -6,8 +6,6 @@ use acacia_ecs::Resource;
 use acacia_rhi::Handle;
 
 #[cfg(feature = "compute")]
-use crate::api::Buffer;
-#[cfg(feature = "compute")]
 use crate::buffer_store::BufferStore;
 #[cfg(feature = "compute")]
 use crate::compute_buffer::{ComputeBufferHandle, ComputeBufferRegistry};
@@ -30,21 +28,6 @@ pub struct GpuReadbackRequest {
 }
 
 impl GpuReadbackRequest {
-    /// A readback of the first `size` bytes of `source`, read on a worker
-    /// thread.
-    #[cfg(feature = "compute")]
-    pub(crate) fn of_buffer(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
-        Self::new(Some(gpu.clone()), ReadbackEntry::from_buffer_read(gpu, source, size))
-    }
-
-    /// A readback of `source`'s color texture, or `None` when `source` has
-    /// no GPU backing texture, has zero dimensions, uses MSAA
-    /// (`sample_count != 1`), or cannot submit the copy.
-    pub(crate) fn of_render_texture(source: &RenderTextureEntry) -> Option<Self> {
-        let (gpu, entry) = start_render_texture_copy(source)?;
-        Some(Self::new(Some(gpu), entry))
-    }
-
     fn queued() -> Self {
         Self::new(None, ReadbackEntry::pending())
     }
@@ -190,7 +173,9 @@ pub fn execute_texture_readbacks(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
 ) {
-    if let Some(readbacks) = readbacks.as_deref_mut() {
+    if let Some(readbacks) = readbacks.as_deref_mut()
+        && !readbacks.dropped_handles().is_empty()
+    {
         readbacks.drain_dropped();
     }
     for pending in queue.drain() {
@@ -309,7 +294,9 @@ pub fn execute_buffer_readbacks(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
 ) {
-    if let Some(readbacks) = readbacks.as_deref_mut() {
+    if let Some(readbacks) = readbacks.as_deref_mut()
+        && !readbacks.dropped_handles().is_empty()
+    {
         readbacks.drain_dropped();
     }
     for pending in queue.drain() {

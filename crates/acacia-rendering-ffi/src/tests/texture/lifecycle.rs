@@ -82,7 +82,6 @@ fn texture_creation_reports_why_a_size_is_refused() {
 #[test]
 fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     use acacia_app::App;
-    use acacia_ecs::Phase;
     use acacia_gpu::plugin::drain_dropped_textures_system;
 
     use crate::texture::acacia_render_texture_destroy;
@@ -92,14 +91,14 @@ fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
     app_a.add_resource(RenderTextureRegistry::new());
     app_a
         .schedule
-        .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+        .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
 
     let mut app_b = App::new();
     app_b.add_resource(RuntimeTextureRegistry::new());
     app_b.add_resource(RenderTextureRegistry::new());
     app_b
         .schedule
-        .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+        .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
 
     let (rt_a, target_a) = enter_world(&mut app_a.world, |_| {
         let mut rt = 0_u64;
