@@ -258,6 +258,30 @@ internal static partial class NativeTestFixtures
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int acacia_test_window_backend_serve_keep_screen_awake(byte supported);
 
+    /// <summary>
+    /// Report a screen for a window of the pinned test world as a phone's backend does: its safe area,
+    /// <paramref name="cutout_count"/> display cutouts, and how the screen is turned, 0 to 3 as
+    /// <c>acacia_window_get_orientation_by_id</c> writes it or 255 for a platform that does not say. Returns zero
+    /// on failure.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_window_backend_report_screen(
+        ulong window_id,
+        IntPtr safe_area,
+        IntPtr cutouts,
+        int cutout_count,
+        byte orientation
+    );
+
+    /// <summary>
+    /// Drain SetAllowedOrientations commands in the pinned test world and record the applied set: the one asked
+    /// for when <paramref name="supported"/> is not zero, every orientation otherwise.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_test_window_backend_serve_allowed_orientations(byte supported);
+
     /// <summary>Remove the WindowIcons resolver from the pinned test world.</summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

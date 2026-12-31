@@ -2272,13 +2272,17 @@
     <Compile Include="Window/Monitors.cs" />
     <Compile Include="Window/MonitorsChangedEvent.cs" />
     <Compile Include="Window/PresentMode.cs" />
+    <Compile Include="Window/ScreenOrientation.cs" />
+    <Compile Include="Window/ScreenOrientations.cs" />
     <Compile Include="Window/VideoMode.cs" />
     <Compile Include="Window/Window.cs" />
     <Compile Include="Window/Window.Clipboard.cs" />
     <Compile Include="Window/Window.FileDialog.cs" />
     <Compile Include="Window/Window.Monitor.cs" />
+    <Compile Include="Window/Window.Screen.cs" />
     <Compile Include="Window/WindowDescriptor.cs" />
     <Compile Include="Window/WindowId.cs" />
+    <Compile Include="Window/WindowSafeArea.cs" />
     <Compile Include="Window/WindowSize.cs" />
     <Compile Include="Window/WindowTheme.cs" />
   </ItemGroup>
