@@ -351,7 +351,7 @@ impl AcaciaApp {
                 }
                 WindowCommand::SetIcon { id, icon } => {
                     if let Some(window) = self.windows.get(&id).cloned()
-                        && self.apply_window_icon_support(id, window_icon_support(&window))
+                        && self.apply_window_icon_support(id, window_icon_unsupported(&window))
                     {
                         match icon {
                             Some(image) => {
@@ -377,12 +377,13 @@ impl AcaciaApp {
         self.update_window_state(id, |state| state.keep_screen_awake = applied);
     }
 
-    /// Return `true` if runtime window icons are supported on this backend, or
-    /// log one warning the first time an unsupported platform/backend is asked.
-    pub(super) fn apply_window_icon_support(&mut self, id: AcaciaWindowId, support: WindowIconSupport) -> bool {
-        match support {
-            WindowIconSupport::Supported => true,
-            WindowIconSupport::Unsupported(reason) => {
+    /// Return `true` if runtime window icons are supported on this backend:
+    /// `unsupported` is the reason they are not. Logs one warning the first
+    /// time an unsupported platform/backend is asked.
+    pub(super) fn apply_window_icon_support(&mut self, id: AcaciaWindowId, unsupported: Option<&'static str>) -> bool {
+        match unsupported {
+            None => true,
+            Some(reason) => {
                 if !self.warned_window_icon_unsupported {
                     self.warned_window_icon_unsupported = true;
                     tracing::warn!(
@@ -685,31 +686,25 @@ pub(super) fn winit_cursor_icon(icon: AcaciaCursorIcon) -> CursorIcon {
     }
 }
 
-/// Whether the active platform/display backend supports per-window runtime
-/// icons via `winit::window::Window::set_window_icon`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum WindowIconSupport {
-    Supported,
-    Unsupported(&'static str),
-}
-
-pub(super) fn window_icon_support(window: &winit::window::Window) -> WindowIconSupport {
+/// Why the active platform/display backend has no per-window runtime icons
+/// via `winit::window::Window::set_window_icon`, or `None` where it has them.
+pub(super) fn window_icon_unsupported(window: &winit::window::Window) -> Option<&'static str> {
     let _ = window;
     #[cfg(target_os = "windows")]
     {
-        WindowIconSupport::Supported
+        None
     }
     #[cfg(target_os = "macos")]
     {
-        WindowIconSupport::Unsupported("macOS uses the application bundle icon rather than per-window runtime icons")
+        Some("macOS uses the application bundle icon rather than per-window runtime icons")
     }
     #[cfg(target_arch = "wasm32")]
     {
-        WindowIconSupport::Unsupported("web browsers do not support per-window runtime icons")
+        Some("web browsers do not support per-window runtime icons")
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
-        WindowIconSupport::Unsupported("mobile platforms do not support runtime window icons")
+        Some("mobile platforms do not support runtime window icons")
     }
     #[cfg(target_os = "linux")]
     {
@@ -718,9 +713,9 @@ pub(super) fn window_icon_support(window: &winit::window::Window) -> WindowIconS
             .display_handle()
             .is_ok_and(|display| matches!(display.as_raw(), RawDisplayHandle::Wayland(_)))
         {
-            WindowIconSupport::Unsupported("Wayland does not support per-window runtime icons")
+            Some("Wayland does not support per-window runtime icons")
         } else {
-            WindowIconSupport::Supported
+            None
         }
     }
     #[cfg(not(any(
@@ -732,6 +727,6 @@ pub(super) fn window_icon_support(window: &winit::window::Window) -> WindowIconS
         target_arch = "wasm32",
     )))]
     {
-        WindowIconSupport::Unsupported("this platform does not support per-window runtime icons")
+        Some("this platform does not support per-window runtime icons")
     }
 }

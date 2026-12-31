@@ -337,20 +337,18 @@ fn unsupported_window_icon_warns_once() {
     use acacia_window::PRIMARY_WINDOW_ID;
 
     use super::super::AcaciaApp;
-    use super::super::frame::WindowIconSupport;
 
     let (backend, _) = MockBackend::new(false);
     let mut host = AcaciaApp::new_for_test(App::new(), backend);
 
-    let (supported, logs_ok) =
-        capture_warnings(|| host.apply_window_icon_support(PRIMARY_WINDOW_ID, WindowIconSupport::Supported));
+    let (supported, logs_ok) = capture_warnings(|| host.apply_window_icon_support(PRIMARY_WINDOW_ID, None));
     assert!(supported);
     assert!(logs_ok.is_empty());
 
     let (first, logs_first) = capture_warnings(|| {
         host.apply_window_icon_support(
             PRIMARY_WINDOW_ID,
-            WindowIconSupport::Unsupported("Wayland does not support per-window runtime icons"),
+            Some("Wayland does not support per-window runtime icons"),
         )
     });
     assert!(!first);
@@ -364,10 +362,7 @@ fn unsupported_window_icon_warns_once() {
     );
 
     let (second, logs_second) = capture_warnings(|| {
-        host.apply_window_icon_support(
-            WindowId(1),
-            WindowIconSupport::Unsupported("Wayland does not support per-window runtime icons"),
-        )
+        host.apply_window_icon_support(WindowId(1), Some("Wayland does not support per-window runtime icons"))
     });
     assert!(!second);
     assert_eq!(
