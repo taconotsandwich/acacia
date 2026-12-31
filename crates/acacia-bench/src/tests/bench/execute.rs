@@ -482,7 +482,7 @@ metric="bytes"
                 "allocations_per_frame": 2,
                 "allocated_bytes_per_frame": 256,
                 "managed_allocated_bytes_per_frame": 512,
-                "peak_rss_bytes": 4194304
+                "peak_rss_growth_bytes": 4194304
             }]
         }]
     });
@@ -502,17 +502,29 @@ metric="bytes"
         .map(|sample| (sample.id.as_str(), (sample.metric.as_str(), sample.values[0])))
         .collect();
     assert_eq!(
-        by_id["combat.steady-state.frame_ms_median"],
+        by_id["perf.steady_state.combat.steady-state.frame_ms_median"],
         ("nanoseconds", 4_250_000.0)
     );
-    assert_eq!(by_id["combat.steady-state.frame_ms_p95"], ("nanoseconds", 6_500_000.0));
-    assert_eq!(by_id["combat.steady-state.allocations_per_frame"], ("count", 2.0));
-    assert_eq!(by_id["combat.steady-state.allocated_bytes_per_frame"], ("bytes", 256.0));
     assert_eq!(
-        by_id["combat.steady-state.managed_allocated_bytes_per_frame"],
+        by_id["perf.steady_state.combat.steady-state.frame_ms_p95"],
+        ("nanoseconds", 6_500_000.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.allocations_per_frame"],
+        ("count", 2.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.allocated_bytes_per_frame"],
+        ("bytes", 256.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.managed_allocated_bytes_per_frame"],
         ("bytes", 512.0)
     );
-    assert_eq!(by_id["combat.steady-state.peak_rss_bytes"], ("bytes", 4_194_304.0));
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.peak_rss_growth_bytes"],
+        ("bytes", 4_194_304.0)
+    );
 
     let budget_msg = "allocation budget exceeded: measured 12 allocations/frame > limit 0 over 60 frames";
     let failed_report = serde_json::to_vec(&serde_json::json!({
@@ -539,4 +551,70 @@ metric="bytes"
     .unwrap();
     let error = project_test_measurements(&target, &empty_report, &mut Batch::default()).unwrap_err();
     assert!(error.contains("contained no measurements"), "{error}");
+}
+
+#[test]
+fn project_test_measurements_scope_identical_measurement_names_by_test_id() {
+    let target = crate::test_support::registry(
+        r#"
+sets=["perf"]
+[[targets]]
+id="scene-perf"
+sets=["perf"]
+runner="project-test"
+project="samples/sample-3d-minimal"
+cases=["perf.first.frame", "perf.second.frame"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("scene-perf")
+    .unwrap();
+    let report = serde_json::to_vec(&serde_json::json!({
+        "results": [
+            {
+                "descriptor": { "id": "perf::first" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 2.0,
+                    "p95_frame_ms": 3.0,
+                    "allocations_per_frame": 1,
+                    "allocated_bytes_per_frame": 64,
+                    "peak_rss_growth_bytes": 0
+                }]
+            },
+            {
+                "descriptor": { "id": "perf::second" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 4.0,
+                    "p95_frame_ms": 5.0,
+                    "allocations_per_frame": 7,
+                    "allocated_bytes_per_frame": 512,
+                    "peak_rss_growth_bytes": 4096
+                }]
+            }
+        ]
+    }))
+    .unwrap();
+    let mut batch = Batch::default();
+    project_test_measurements(&target, &report, &mut batch).unwrap();
+    let by_id: BTreeMap<_, _> = batch
+        .samples
+        .iter()
+        .map(|sample| (sample.id.as_str(), sample.values.clone()))
+        .collect();
+    assert_eq!(by_id.get("perf.first.frame.allocations_per_frame"), Some(&vec![1.0]));
+    assert_eq!(by_id.get("perf.second.frame.allocations_per_frame"), Some(&vec![7.0]));
+    assert_eq!(
+        by_id.get("perf.second.frame.peak_rss_growth_bytes"),
+        Some(&vec![4096.0])
+    );
 }

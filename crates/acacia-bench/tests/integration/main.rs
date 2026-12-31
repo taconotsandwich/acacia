@@ -5,7 +5,6 @@ mod command_help;
 mod baseline_all;
 mod engine_profile;
 mod gate;
-#[cfg(unix)]
 mod project_test;
 
 #[path = "../../src/tests/support.rs"]

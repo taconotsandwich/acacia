@@ -249,41 +249,14 @@ fn build_target(
             continue;
         }
         if target.runner == Runner::ProjectTest {
-            let destination = directory.join(&target.id);
-            let project_copy = destination.join("project");
-            let project_source = root.join(target.project.as_deref().ok_or("project-test project missing")?);
-            let project_source = super::provenance::command_source(root, &project_source)
-                .map_err(|error| format!("{}: {error}", target.id))?;
-            copy_fixture(&project_source, &project_copy, true)
-                .map_err(|error| format!("{}: copy project {}: {error}", target.id, project_source.display()))?;
-            let executable = resolve_project_test_binary(root, target, &destination, selected_profile)?;
-            let mut arguments = vec![
-                ProgramValue::from("test"),
-                ProgramValue::from("run"),
-                ProgramValue::from("--project"),
-                ProgramValue::path(&project_copy),
-                ProgramValue::from("--suite"),
-                ProgramValue::from("engine"),
-                ProgramValue::from("--format"),
-                ProgramValue::from("json"),
-            ];
-            if let Some(tag) = &target.test_tag {
-                arguments.push(ProgramValue::from("--tag"));
-                arguments.push(ProgramValue::from(tag.as_str()));
-            }
-            for id in &target.test_ids {
-                arguments.push(ProgramValue::from("--id"));
-                arguments.push(ProgramValue::from(id.as_str()));
-            }
-            let mut environment = sample_environment(target, &sample_root)?;
-            super::fixtures::prepare(root, target, &directory, &selection.fixtures, &mut environment)?;
-            programs.push(Program {
-                working_directory: destination,
-                target: target.id.clone(),
-                executable,
-                arguments,
-                environment,
-            });
+            programs.push(prepare_project_test_target(
+                root,
+                target,
+                &directory,
+                &sample_root,
+                selection,
+                selected_profile,
+            )?);
             continue;
         }
         if matches!(target.runner, Runner::DotnetCallgrind | Runner::DotnetExample) {
@@ -509,6 +482,11 @@ fn sample_environment(target: &BenchmarkTarget, sample_root: &Path) -> Result<BT
 }
 
 fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Result<(), String> {
+    let excluded: &[&str] = if exclude_builds { &["target", ".git"] } else { &[] };
+    copy_fixture_excluding(source, destination, excluded)
+}
+
+fn copy_fixture_excluding(source: &Path, destination: &Path, excluded: &[&str]) -> Result<(), String> {
     if source.is_file() {
         if let Some(parent) = destination.parent() {
             fs::create_dir_all(parent)
@@ -525,12 +503,7 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
     {
         let entry =
             entry.map_err(|e| format!("copy fixture {} to {}: {e}", source.display(), destination.display()))?;
-        if exclude_builds
-            && matches!(
-                entry.file_name().to_str(),
-                Some("target" | ".git" | "builds" | "caches")
-            )
-        {
+        if entry.file_name().to_str().is_some_and(|name| excluded.contains(&name)) {
             continue;
         }
         if entry
@@ -540,7 +513,7 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
         {
             return Err(format!("sample fixture contains a symlink: {}", entry.path().display()));
         }
-        copy_fixture(&entry.path(), &destination.join(entry.file_name()), exclude_builds)?;
+        copy_fixture_excluding(&entry.path(), &destination.join(entry.file_name()), excluded)?;
     }
     Ok(())
 }
@@ -597,6 +570,51 @@ fn managed_callgrind_artifact(message: Value) -> Option<String> {
 #[cfg(all(test, unix))]
 #[path = "../tests/bench/prepare/workloads.rs"]
 mod tests;
+
+fn prepare_project_test_target(
+    root: &Path,
+    target: &BenchmarkTarget,
+    directory: &Path,
+    sample_root: &Path,
+    selection: &BenchmarkSelection,
+    selected_profile: &profile::SelectedEngineProfile,
+) -> Result<Program, String> {
+    let destination = directory.join(&target.id);
+    let project_copy = destination.join("project");
+    let project_source = root.join(target.project.as_deref().ok_or("project-test project missing")?);
+    let project_source =
+        super::provenance::command_source(root, &project_source).map_err(|error| format!("{}: {error}", target.id))?;
+    copy_fixture_excluding(&project_source, &project_copy, &["target", ".git", "builds", "caches"])
+        .map_err(|error| format!("{}: copy project {}: {error}", target.id, project_source.display()))?;
+    let executable = resolve_project_test_binary(root, target, &destination, selected_profile)?;
+    let mut arguments = vec![
+        ProgramValue::from("test"),
+        ProgramValue::from("run"),
+        ProgramValue::from("--project"),
+        ProgramValue::path(&project_copy),
+        ProgramValue::from("--suite"),
+        ProgramValue::from("engine"),
+        ProgramValue::from("--format"),
+        ProgramValue::from("json"),
+    ];
+    if let Some(tag) = &target.test_tag {
+        arguments.push(ProgramValue::from("--tag"));
+        arguments.push(ProgramValue::from(tag.as_str()));
+    }
+    for id in &target.test_ids {
+        arguments.push(ProgramValue::from("--id"));
+        arguments.push(ProgramValue::from(id.as_str()));
+    }
+    let mut environment = sample_environment(target, sample_root)?;
+    super::fixtures::prepare(root, target, directory, &selection.fixtures, &mut environment)?;
+    Ok(Program {
+        working_directory: destination,
+        target: target.id.clone(),
+        executable,
+        arguments,
+        environment,
+    })
+}
 
 fn resolve_project_test_binary(
     root: &Path,

@@ -287,90 +287,22 @@ fn project_test_measurements(target: &BenchmarkTarget, data: &[u8], batch: &mut 
     let results = report["results"]
         .as_array()
         .ok_or("project-test results.json missing results array")?;
-    let time_metric = find_project_test_metric(target, "nanoseconds", |def| def.time());
-    let count_metric = find_project_test_metric(target, "count", |def| def.unit == "count");
-    let bytes_metric = find_project_test_metric(target, "bytes", |def| def.unit == "bytes");
+    let metrics = ProjectTestMetrics {
+        time: find_project_test_metric(target, "nanoseconds", |def| def.time()),
+        count: find_project_test_metric(target, "count", |def| def.unit == "count"),
+        bytes: find_project_test_metric(target, "bytes", |def| def.unit == "bytes"),
+    };
 
     let mut emitted = 0usize;
     for result in results {
         let test_id = result["descriptor"]["id"].as_str().unwrap_or("<unknown>");
-        let status = result["status"].as_str().unwrap_or("unknown");
-        let failures = result["failures"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-        if status != "passed" || !failures.is_empty() {
-            let messages = failures
-                .iter()
-                .filter_map(|failure| failure["message"].as_str())
-                .collect::<Vec<_>>()
-                .join("; ");
-            let detail = if messages.is_empty() {
-                format!("status {status}")
-            } else {
-                messages
-            };
-            return Err(format!("project test '{test_id}' failed: {detail}"));
-        }
+        check_project_test_result_status(test_id, result)?;
         let Some(measurements) = result["measurements"].as_array() else {
             continue;
         };
+        let test_prefix = normalize_project_test_id(test_id);
         for item in measurements {
-            let name = item["name"]
-                .as_str()
-                .filter(|value| !value.is_empty())
-                .ok_or("project-test measurement missing name")?;
-            if let Some(metric) = &time_metric {
-                let factor = if metric.unit() == Some("ms") { 1.0 } else { 1_000_000.0 };
-                let median_ms = item["median_frame_ms"]
-                    .as_f64()
-                    .ok_or_else(|| format!("measurement '{name}' missing median_frame_ms"))?;
-                let p95_ms = item["p95_frame_ms"]
-                    .as_f64()
-                    .ok_or_else(|| format!("measurement '{name}' missing p95_frame_ms"))?;
-                row(
-                    batch,
-                    format!("{name}.frame_ms_median"),
-                    metric.clone(),
-                    median_ms * factor,
-                )?;
-                row(batch, format!("{name}.frame_ms_p95"), metric.clone(), p95_ms * factor)?;
-                emitted += 2;
-            }
-            if let Some(metric) = &count_metric {
-                let allocs = item["allocations_per_frame"]
-                    .as_u64()
-                    .ok_or_else(|| format!("measurement '{name}' missing allocations_per_frame"))?;
-                row(
-                    batch,
-                    format!("{name}.allocations_per_frame"),
-                    metric.clone(),
-                    allocs as f64,
-                )?;
-                emitted += 1;
-            }
-            if let Some(metric) = &bytes_metric {
-                let alloc_bytes = item["allocated_bytes_per_frame"]
-                    .as_u64()
-                    .ok_or_else(|| format!("measurement '{name}' missing allocated_bytes_per_frame"))?;
-                let peak_rss = item["peak_rss_bytes"]
-                    .as_u64()
-                    .ok_or_else(|| format!("measurement '{name}' missing peak_rss_bytes"))?;
-                row(
-                    batch,
-                    format!("{name}.allocated_bytes_per_frame"),
-                    metric.clone(),
-                    alloc_bytes as f64,
-                )?;
-                row(batch, format!("{name}.peak_rss_bytes"), metric.clone(), peak_rss as f64)?;
-                emitted += 2;
-                if let Some(managed) = item["managed_allocated_bytes_per_frame"].as_u64() {
-                    row(
-                        batch,
-                        format!("{name}.managed_allocated_bytes_per_frame"),
-                        metric.clone(),
-                        managed as f64,
-                    )?;
-                    emitted += 1;
-                }
-            }
+            emitted += emit_project_test_measurement(&test_prefix, item, &metrics, batch)?;
         }
     }
     if emitted == 0 {
@@ -380,6 +312,118 @@ fn project_test_measurements(target: &BenchmarkTarget, data: &[u8], batch: &mut 
         ));
     }
     Ok(())
+}
+
+struct ProjectTestMetrics {
+    time: Option<Metric>,
+    count: Option<Metric>,
+    bytes: Option<Metric>,
+}
+
+fn check_project_test_result_status(test_id: &str, result: &Value) -> Result<(), String> {
+    let status = result["status"].as_str().unwrap_or("unknown");
+    let failures = result["failures"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    if status == "passed" && failures.is_empty() {
+        return Ok(());
+    }
+    let messages = failures
+        .iter()
+        .filter_map(|failure| failure["message"].as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
+    let detail = if messages.is_empty() {
+        format!("status {status}")
+    } else {
+        messages
+    };
+    Err(format!("project test '{test_id}' failed: {detail}"))
+}
+
+fn normalize_project_test_id(test_id: &str) -> String {
+    let mut normalized = String::with_capacity(test_id.len());
+    let mut last_dot = false;
+    for ch in test_id.replace("::", ".").chars() {
+        let lower = ch.to_ascii_lowercase();
+        let mapped = if lower.is_ascii_lowercase() || lower.is_ascii_digit() || matches!(lower, '.' | '_' | '-') {
+            lower
+        } else {
+            '-'
+        };
+        if mapped == '.' {
+            if !last_dot && !normalized.is_empty() {
+                normalized.push('.');
+                last_dot = true;
+            }
+        } else {
+            normalized.push(mapped);
+            last_dot = false;
+        }
+    }
+    normalized.trim_end_matches('.').to_owned()
+}
+
+fn emit_project_test_measurement(
+    test_prefix: &str,
+    item: &Value,
+    metrics: &ProjectTestMetrics,
+    batch: &mut Batch,
+) -> Result<usize, String> {
+    let name = item["name"]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .ok_or("project-test measurement missing name")?;
+    let case_prefix = if test_prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{test_prefix}.{name}")
+    };
+    let mut emitted = 0usize;
+    if let Some(metric) = &metrics.time {
+        let factor = if metric.unit() == Some("ms") { 1.0 } else { 1_000_000.0 };
+        let median_ms = item["median_frame_ms"]
+            .as_f64()
+            .ok_or_else(|| format!("measurement '{name}' missing median_frame_ms"))?;
+        let p95_ms = item["p95_frame_ms"]
+            .as_f64()
+            .ok_or_else(|| format!("measurement '{name}' missing p95_frame_ms"))?;
+        row(
+            batch,
+            format!("{case_prefix}.frame_ms_median"),
+            metric.clone(),
+            median_ms * factor,
+        )?;
+        row(
+            batch,
+            format!("{case_prefix}.frame_ms_p95"),
+            metric.clone(),
+            p95_ms * factor,
+        )?;
+        emitted += 2;
+    }
+    if let Some(metric) = &metrics.count
+        && let Some(allocs) = item["allocations_per_frame"].as_u64()
+    {
+        row(
+            batch,
+            format!("{case_prefix}.allocations_per_frame"),
+            metric.clone(),
+            allocs as f64,
+        )?;
+        emitted += 1;
+    }
+    if let Some(metric) = &metrics.bytes {
+        for field in [
+            "allocated_bytes_per_frame",
+            "peak_rss_growth_bytes",
+            "managed_allocated_bytes_per_frame",
+        ] {
+            if let Some(value) = item[field].as_u64() {
+                row(batch, format!("{case_prefix}.{field}"), metric.clone(), value as f64)?;
+                emitted += 1;
+            }
+        }
+    }
+    Ok(emitted)
 }
 
 fn find_project_test_metric(
