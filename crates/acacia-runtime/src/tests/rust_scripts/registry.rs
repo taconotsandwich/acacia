@@ -236,12 +236,9 @@ fn event_access_registry_resolves_all_registered_domains() {
     #[cfg(feature = "acacia-audio")]
     for name in [
         "AudioConcurrencyDecision",
-        "AudioMarkerCrossed",
         "AudioBeatEvent",
         "AudioBarEvent",
         "AudioSubdivisionEvent",
-        "AudioProgrammerRequest",
-        "AudioEventStopped",
         "AudioDeviceListChange",
         "AudioInputDeviceLost",
         "AudioInputPermissionChanged",

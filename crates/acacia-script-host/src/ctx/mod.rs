@@ -236,10 +236,24 @@ impl<'w> ScriptCtx<'w> {
     /// The type and the attachment identity of the instance this context
     /// dispatches into, if any.
     pub(crate) fn attachment(&self) -> Option<(ScriptTypeId, u64)> {
-        let column = self.self_cid?;
-        let identity = self.native_script_states()?.attachment_identity(self.entity, column)?;
-        let script = self.component_registry().get(column)?;
-        Some((ScriptTypeId::from_name(script.name), identity))
+        self.bound_instance()
+            .map(|instance| (instance.script, instance.identity))
+    }
+
+    /// The attachment this context dispatches into, as a bound callback
+    /// names it, if any.
+    pub(crate) fn bound_instance(&self) -> Option<crate::bound::BoundInstance> {
+        let component = self.self_cid?;
+        let identity = self
+            .native_script_states()?
+            .attachment_identity(self.entity, component)?;
+        let script = self.component_registry().get(component)?;
+        Some(crate::bound::BoundInstance {
+            entity: self.entity,
+            script: ScriptTypeId::from_name(script.name),
+            component,
+            identity,
+        })
     }
 
     /// Whether this context is declared-access and `component` is a host
@@ -251,20 +265,6 @@ impl<'w> ScriptCtx<'w> {
                 .find(|info| info.name == component)
                 .is_some_and(|info| !view.access().component_writes().contains(&info.type_id))
         })
-    }
-
-    #[cfg(feature = "ui")]
-    pub(crate) fn ui_listener_instance(&self) -> crate::ui::ListenerInstance {
-        let component = self.self_cid.expect("UI listeners require a running script instance");
-        let identity = self
-            .native_script_states()
-            .and_then(|states| states.attachment_identity(self.entity, component))
-            .expect("UI listeners require an attached script instance");
-        crate::ui::ListenerInstance {
-            entity: self.entity,
-            component,
-            identity,
-        }
     }
 
     /// Access the UI DOM document for `canvas`.

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, BeatClock, Quantization};
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
-use acacia_audio_device::notices::{AudioProgrammerRequest, PendingNotice};
+use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
 use acacia_audio_event_model::{
@@ -25,20 +25,19 @@ use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression};
 use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError as LoaderAssetError, AssetLoader, Handle, LoadContext};
-use acacia_script_host::ctx::{Assets, Events};
-use acacia_script_host::engine::{expose_harness_event, swap_harness_events};
+use acacia_script_host::ctx::Assets;
+use acacia_script_host::engine::run_harness_system;
 use acacia_script_host::test_harness::ScriptHarness;
 use acacia_script_rs::script::{ScriptCtx, Start, Update, script};
 
-use crate::engine::AudioMarkerCrossed;
-use crate::event::script_audio::ScriptNotice;
+use crate::event::script_callbacks::audio_script_callbacks;
 use crate::{
     AudioEventInstance, AudioEventPlayOptions, AudioEventScriptExt, AudioEventStopped, AudioEvents, AudioMarker,
-    AudioModulationScriptExt, EventState,
+    AudioModulationScriptExt, AudioSubscription, EventState,
 };
 
-#[path = "script_instance/notices.rs"]
-mod notices;
+#[path = "script_instance/callbacks.rs"]
+mod callbacks;
 #[path = "script_instance/scripts.rs"]
 mod scripts;
 
@@ -192,9 +191,6 @@ impl ScriptEventRig {
         harness.insert_resource(mixer);
         harness.insert_resource(events);
         harness.insert_resource(server);
-        expose_harness_event::<AudioMarkerCrossed>(&mut harness);
-        expose_harness_event::<AudioEventStopped>(&mut harness);
-        expose_harness_event::<AudioProgrammerRequest>(&mut harness);
         let node = harness.spawn();
 
         Self {
@@ -278,10 +274,30 @@ impl ScriptEventRig {
         self.snapshots_by_path.insert(key.to_owned(), handle);
     }
 
-    /// One audio update and `render_frames` of output, as a frame of the
-    /// audio plugin: what the update raised for scripts is theirs to read
-    /// until the next call.
+    /// The callbacks of what the last audio update raised, as the early
+    /// update of the next frame calls them.
+    fn deliver(&mut self) {
+        run_harness_system(&mut self.harness, audio_script_callbacks);
+    }
+
+    /// A frame of a game: the early update's callbacks, every script's
+    /// `Update`, then the audio update and `render_frames` of output.
+    fn frame(&mut self, render_frames: usize) {
+        self.deliver();
+        self.harness.update();
+        self.update_audio(render_frames);
+    }
+
+    /// A frame with no script `Update`.
     fn tick_audio(&mut self, render_frames: usize) {
+        self.deliver();
+        self.update_audio(render_frames);
+    }
+
+    /// One audio update and `render_frames` of output, as the audio plugin's
+    /// update runs it: the notices scripts registered for wait for
+    /// [`deliver`](Self::deliver).
+    fn update_audio(&mut self, render_frames: usize) {
         let clips = &self.clips_by_path;
         let defs = &self.events_by_path;
         let snaps = &self.snapshots_by_path;
@@ -316,20 +332,10 @@ impl ScriptEventRig {
                 },
             );
             let notices: Vec<PendingNotice> = events.drain_notices().collect();
-            let script_notices: Vec<Option<ScriptNotice>> =
-                notices.iter().map(|notice| events.script_notice(notice)).collect();
-            drop((events, audio, mixer));
-            for (notice, script_notice) in notices.into_iter().zip(script_notices) {
-                let sent = match (notice, script_notice) {
-                    (_, Some(ScriptNotice::Marker(crossed))) => Events::send(ctx, crossed),
-                    (_, Some(ScriptNotice::Stopped(stopped))) => Events::send(ctx, stopped),
-                    (PendingNotice::ProgrammerRequest(request), None) => Events::send(ctx, request),
-                    (_, None) => true,
-                };
-                assert!(sent, "the rig exposes every event the script API reads");
+            for notice in &notices {
+                events.queue_script_notice(notice);
             }
         });
-        swap_harness_events(&mut self.harness);
         while let Ok(command) = self.receiver.try_recv() {
             self.engine.apply_command(command).unwrap();
         }
@@ -356,6 +362,21 @@ fn engine_id(handle: AudioEventInstance) -> AudioEventId {
 
 fn is_released_error<T: std::fmt::Debug>(result: Result<T, AudioError>) -> bool {
     matches!(result, Err(AudioError::InvalidEvent(message)) if message == "unknown or released event")
+}
+
+/// The receiver of callbacks a refused registration never calls.
+struct NoScript;
+
+fn no_marker(_: &mut NoScript, _: &mut ScriptCtx<'_>, _: &AudioMarker) {
+    panic!("no marker");
+}
+
+fn no_stop(_: &mut NoScript, _: &mut ScriptCtx<'_>, _: &AudioEventStopped) {
+    panic!("no stop");
+}
+
+fn no_request(_: &mut NoScript, _: &mut ScriptCtx<'_>, _: AudioEventInstance) {
+    panic!("no request");
 }
 
 #[test]
@@ -392,7 +413,7 @@ fn missing_resource_and_unloaded_asset_return_errors() {
             Err(AudioError::InvalidEvent(_))
         ));
         assert!(matches!(
-            Audio::register_programmer_callback(ctx, &loaded, |_, _| panic!("no request without events")),
+            Audio::register_programmer_callback(ctx, &loaded, no_request),
             Err(AudioError::InvalidEvent(_))
         ));
         assert!(matches!(
@@ -431,8 +452,9 @@ fn the_default_handle_names_no_event() {
         assert!(is_released_error(none.start(ctx, Quantization::Immediate)));
         assert!(is_released_error(none.stop_default(ctx)));
         assert!(is_released_error(none.child(ctx)));
-        assert!(is_released_error(none.on_marker(ctx, |_, _| panic!("no marker"))));
-        assert!(is_released_error(none.on_stopped(ctx, |_, _| panic!("no stop"))));
+        assert!(is_released_error(none.on_marker(ctx, no_marker)));
+        assert!(is_released_error(none.on_stopped(ctx, no_stop)));
+        AudioSubscription::default().release(ctx).unwrap();
         none.release(ctx).unwrap();
         assert!(!live.is_released(ctx));
     });

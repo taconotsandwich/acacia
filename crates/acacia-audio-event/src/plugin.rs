@@ -330,7 +330,10 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
         acacia_audio_device::notices::register_notice_events(&mut app.world);
         #[cfg(feature = "native-scripts")]
-        crate::engine::register_script_events(&mut app.world);
+        app.add_exclusive_system(
+            acacia_ecs::Phase::EarlyUpdate,
+            crate::event::script_callbacks::audio_script_callbacks,
+        );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, crate::session::audio_session_watch);
         if app.world.get_resource::<acacia_audio_io::AudioDevices>().is_none() {
             app.add_resource(acacia_audio_io::AudioDevices::new());

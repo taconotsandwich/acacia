@@ -1,19 +1,18 @@
 //! The script entry points of authored audio events on `Audio`, the notices
-//! a script receives about an instance, and the script controls of an
-//! installed modulator.
+//! a script's callbacks receive about an instance, and the script controls
+//! of an installed modulator.
 
 use std::sync::Arc;
 
 use acacia_audio_core::AudioError;
-use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioMarkerNotice, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulatorOwner};
-use acacia_script_host::ctx::{AssetHandle, Events, ScriptCtx};
+use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 
+use super::script_callbacks::{AudioSubscription, bind};
 use super::script_instance::AudioEventInstance;
 use super::{AudioEventPlayOptions, AudioEvents};
-use crate::engine::AudioMarkerCrossed;
 
 pub(super) fn missing_events() -> AudioError {
     AudioError::InvalidEvent("AudioEvents resource is not installed".into())
@@ -23,14 +22,22 @@ pub(super) fn unknown_or_released() -> AudioError {
     AudioError::InvalidEvent("unknown or released event".into())
 }
 
+/// The loader's handle of `asset`, which answers what the asset holds now.
+fn loader_handle<T: acacia_core::Asset>(
+    asset: &AssetHandle<T>,
+    label: &str,
+) -> Result<acacia_loader::Handle<T>, AudioError> {
+    let mut handle = acacia_loader::Handle::<T>::new(asset.asset_ref().id());
+    acacia_script_host::engine::store_loader_handle(asset, &mut handle)
+        .map_err(|error| AudioError::InvalidEvent(format!("{label} handle is unavailable: {error}")))?;
+    Ok(handle)
+}
+
 pub(super) fn resolve_loaded_asset<T: acacia_core::Asset>(
     asset: &AssetHandle<T>,
     label: &str,
 ) -> Result<Arc<T>, AudioError> {
-    let mut handle = acacia_loader::Handle::<T>::new(asset.asset_ref().id());
-    acacia_script_host::engine::store_loader_handle(asset, &mut handle)
-        .map_err(|error| AudioError::InvalidEvent(format!("{label} handle is unavailable: {error}")))?;
-    handle
+    loader_handle(asset, label)?
         .get()
         .ok_or_else(|| AudioError::InvalidEvent(format!("{label} is not loaded")))
 }
@@ -45,48 +52,13 @@ pub struct AudioMarker {
     pub position: f64,
 }
 
-/// An event instance stopped and plays no more.
-/// [`AudioEventInstance::on_stopped`] hands it to a script, which also reads
-/// it as an engine event.
+/// An event instance stopped and plays no more, as
+/// [`AudioEventInstance::on_stopped`] hands it to a script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioEventStopped {
     /// The instance that stopped. When the engine released it with the stop,
     /// the handle names no live instance.
     pub event: AudioEventInstance,
-}
-
-impl acacia_ecs::Event for AudioEventStopped {}
-
-/// What a script is told of one [`PendingNotice`].
-pub(crate) enum ScriptNotice {
-    Marker(AudioMarkerCrossed),
-    Stopped(AudioEventStopped),
-}
-
-impl AudioEvents {
-    /// The script form of `notice`, resolved while the definition of a
-    /// released instance is still kept: none for a notice scripts read as it
-    /// is, and for a marker whose definition is gone.
-    pub(crate) fn script_notice(&self, notice: &PendingNotice) -> Option<ScriptNotice> {
-        match notice {
-            PendingNotice::Marker(AudioMarkerNotice { event, index, .. }) => {
-                let marker = self.marker(*event, *index)?;
-                Some(ScriptNotice::Marker(AudioMarkerCrossed {
-                    event: AudioEventInstance::of(self, *event),
-                    marker: AudioMarker {
-                        name: marker.name.clone(),
-                        position: f64::from(marker.position_seconds),
-                    },
-                }))
-            }
-            PendingNotice::EventStopped(AudioEventStoppedNotice { event }) => {
-                Some(ScriptNotice::Stopped(AudioEventStopped {
-                    event: AudioEventInstance::of(self, *event),
-                }))
-            }
-            _ => None,
-        }
-    }
 }
 
 /// Script-facing entry points on [`Audio`] for authored [`AudioEvent`]s: the
@@ -109,17 +81,18 @@ pub trait AudioEventScriptExt: crate::engine::Sealed {
         options: &AudioEventPlayOptions,
     ) -> Result<AudioEventInstance, AudioError>;
 
-    /// Runs `callback` for each instance of `asset` that reached a programmer
-    /// instrument with no clip, so the callback answers with
-    /// [`AudioEventInstance::set_programmer_clip`]. A script calls it every
-    /// frame from a callback it already has, as it reads any engine event: a
-    /// request is there for the one frame after the audio update that raised
-    /// it. Instances the engine owns are handed over as well.
-    fn register_programmer_callback(
+    /// Registers `callback`, a method of the calling script, for each
+    /// instance of `asset` that reaches a programmer instrument with no clip,
+    /// so the callback answers with
+    /// [`AudioEventInstance::set_programmer_clip`]. It is registered once and
+    /// called in the frame after the audio update that raised the request,
+    /// before any `Update`. Instances the engine owns are handed over as
+    /// well; one a script released is not.
+    fn register_programmer_callback<S: 'static>(
         ctx: &mut ScriptCtx<'_>,
         asset: &AssetHandle<AudioEvent>,
-        callback: impl FnMut(&mut ScriptCtx<'_>, AudioEventInstance),
-    ) -> Result<(), AudioError>;
+        callback: fn(&mut S, &mut ScriptCtx<'_>, AudioEventInstance),
+    ) -> Result<AudioSubscription, AudioError>;
 
     /// Set a global audio parameter shared across authored events.
     fn set_global_parameter(ctx: &mut ScriptCtx<'_>, parameter: &str, value: f32) -> Result<(), AudioError>;
@@ -150,28 +123,27 @@ impl AudioEventScriptExt for Audio {
         Ok(AudioEventInstance::of(&events, id))
     }
 
-    fn register_programmer_callback(
+    fn register_programmer_callback<S: 'static>(
         ctx: &mut ScriptCtx<'_>,
         asset: &AssetHandle<AudioEvent>,
-        mut callback: impl FnMut(&mut ScriptCtx<'_>, AudioEventInstance),
-    ) -> Result<(), AudioError> {
-        let definition = resolve_loaded_asset(asset, "audio event asset")?;
-        let requested: Vec<AudioEventInstance> = {
-            let events = ctx.resource::<AudioEvents>().ok_or_else(missing_events)?;
-            Events::read::<AudioProgrammerRequest>(ctx)
-                .iter()
-                .filter(|request| {
-                    events.instance(request.event).is_some_and(|instance| {
-                        !instance.is_released() && std::ptr::eq(instance.definition(), Arc::as_ptr(&definition))
-                    })
-                })
-                .map(|request| AudioEventInstance::of(&events, request.event))
-                .collect()
-        };
-        for instance in requested {
-            callback(ctx, instance);
+        callback: fn(&mut S, &mut ScriptCtx<'_>, AudioEventInstance),
+    ) -> Result<AudioSubscription, AudioError> {
+        let asset = loader_handle(asset, "audio event asset")?;
+        if asset.get().is_none() {
+            return Err(AudioError::InvalidEvent("audio event asset is not loaded".into()));
         }
-        Ok(())
+        if ctx.resource::<AudioEvents>().is_none() {
+            return Err(missing_events());
+        }
+        let callback = bind(
+            ctx,
+            "audio programmer callback",
+            move |script: &mut S, ctx: &mut ScriptCtx<'_>, instance: &mut AudioEventInstance| {
+                callback(script, ctx, *instance);
+            },
+        )?;
+        let mut events = ctx.resource_mut::<AudioEvents>().ok_or_else(missing_events)?;
+        Ok(events.subscribe_programmer(asset, callback))
     }
 
     fn set_global_parameter(ctx: &mut ScriptCtx<'_>, parameter: &str, value: f32) -> Result<(), AudioError> {

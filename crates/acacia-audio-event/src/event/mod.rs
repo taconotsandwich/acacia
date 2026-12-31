@@ -26,6 +26,8 @@ pub mod runtime;
 #[cfg(feature = "native-scripts")]
 pub(crate) mod script_audio;
 #[cfg(feature = "native-scripts")]
+pub(crate) mod script_callbacks;
+#[cfg(feature = "native-scripts")]
 mod script_instance;
 mod snapshot_runtime;
 pub(crate) mod systems;
@@ -44,6 +46,8 @@ pub use instance::{EventInstance, EventState};
 pub use runtime::{AudioEventPlayOptions, AudioEvents};
 #[cfg(feature = "native-scripts")]
 pub use script_audio::{AudioEventScriptExt, AudioEventStopped, AudioMarker, AudioModulationScriptExt};
+#[cfg(feature = "native-scripts")]
+pub use script_callbacks::AudioSubscription;
 #[cfg(feature = "native-scripts")]
 pub use script_instance::AudioEventInstance;
 

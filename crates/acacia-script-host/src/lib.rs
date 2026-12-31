@@ -52,6 +52,7 @@ pub mod access;
 pub mod application;
 pub mod attach;
 pub mod behavior;
+pub mod bound;
 pub mod callbacks;
 pub mod ctx;
 #[cfg(feature = "std")]

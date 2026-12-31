@@ -102,6 +102,8 @@ pub use acacia_audio_event::AudioMarker;
 #[cfg(feature = "native-scripts")]
 pub use acacia_audio_event::AudioModulationScriptExt;
 pub use acacia_audio_event::AudioSpawnOptions;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioSubscription;
 pub use acacia_audio_event::EventState;
 pub use acacia_audio_event_model::AudioEvent;
 pub use acacia_audio_event_model::schema::localization::AudioLanguageVariants;

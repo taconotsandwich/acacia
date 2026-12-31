@@ -132,3 +132,14 @@ pub fn expose_harness_event<E: acacia_ecs::Event>(harness: &mut crate::test_harn
 pub fn swap_harness_events(harness: &mut crate::test_harness::ScriptHarness) {
     harness.swap_events();
 }
+
+/// Runs `system`, an exclusive system of a package, over `harness`'s world as
+/// the engine's schedule runs it, then raises the faults of the script
+/// callbacks it called. Bound callbacks reach the harness's scripts.
+#[cfg(all(feature = "std", feature = "test-harness"))]
+pub fn run_harness_system<R>(
+    harness: &mut crate::test_harness::ScriptHarness,
+    system: impl FnOnce(&mut World) -> R,
+) -> R {
+    harness.run_system(system)
+}

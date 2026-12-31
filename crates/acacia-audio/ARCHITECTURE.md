@@ -37,8 +37,8 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The re-exports; nothing else |
-| `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioState`, `AudioEffectProcessor`, and `AudioMarkerCrossed` under `native-scripts`) |
-| `src/script.rs` | The script API: `AudioError`, clips, clock, effects (by kind and per-kind parameter enums), events (`AudioEventInstance`, `AudioEventScriptExt`, `AudioModulationScriptExt`, `AudioMarker` and `AudioEventStopped` under `native-scripts`), MIDI, mixer, spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), spectrum analysis (`analysis`) and stream decoding |
+| `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioState`, `AudioEffectProcessor`) |
+| `src/script.rs` | The script API: `AudioError`, clips, clock, effects (by kind and per-kind parameter enums), events (`AudioEventInstance`, `AudioEventScriptExt`, `AudioModulationScriptExt`, `AudioMarker`, `AudioEventStopped` and `AudioSubscription` under `native-scripts`), MIDI, mixer, spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), spectrum analysis (`analysis`) and stream decoding |
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
 | `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output`; `mobile_benchmark` (`mobile-benchmark.test.ts` Android SDK pin checks) |
 | `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/fixtures/jack/native_lifecycle.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests and plain-JACK lifecycle harness (`jack_native_lifecycle`), each behind its backend feature |

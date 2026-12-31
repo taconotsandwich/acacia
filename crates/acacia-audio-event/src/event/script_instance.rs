@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use acacia_audio_clock::{AudioFade, AudioSendTap, Quantization};
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::notices::AudioProgrammerRequest;
 use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
@@ -14,14 +13,12 @@ use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
 use acacia_audio_voice::voice::modulation::AudioModulation;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_script_host::access::{CallAccess, layout_claim};
-use acacia_script_host::ctx::{AssetHandle, Events, ScriptCtx};
-use acacia_script_host::registry::records::{
-    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim,
-};
+use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, LayoutClaim};
 
 use super::script_audio::{AudioEventStopped, AudioMarker, missing_events, resolve_loaded_asset, unknown_or_released};
+use super::script_callbacks::{AudioSubscription, bind};
 use super::{AudioEvents, EventInstance, EventState};
-use crate::engine::AudioMarkerCrossed;
 
 /// The scope of the next `AudioEvents`. Zero is the scope of no
 /// `AudioEvents`, the one a default handle carries.
@@ -42,7 +39,8 @@ pub(super) fn next_scope() -> u32 {
 /// answers the released error, and [`is_released`](Self::is_released) is true.
 ///
 /// Declared-access scripts declare `call_read(AudioEventInstance)` for reads
-/// and `call_write(AudioEventInstance)` for creation and writes.
+/// and `call_write(AudioEventInstance)` for creation, writes and registering
+/// or releasing a callback.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct AudioEventInstance {
     id: u32,
@@ -53,9 +51,6 @@ impl CallAccess for AudioEventInstance {
     const READ: &'static [LayoutClaim] = &[
         layout_claim::<AudioEvents>("AudioEvents", CLAIM_AXIS_RESOURCE_READ),
         layout_claim::<AudioMixer>("AudioMixer", CLAIM_AXIS_RESOURCE_READ),
-        layout_claim::<AudioMarkerCrossed>("AudioMarkerCrossed", CLAIM_AXIS_EVENT_READ),
-        layout_claim::<AudioEventStopped>("AudioEventStopped", CLAIM_AXIS_EVENT_READ),
-        layout_claim::<AudioProgrammerRequest>("AudioProgrammerRequest", CLAIM_AXIS_EVENT_READ),
     ];
     const WRITE: &'static [LayoutClaim] = &[layout_claim::<AudioEvents>("AudioEvents", CLAIM_AXIS_RESOURCE_WRITE)];
 }
@@ -86,13 +81,6 @@ impl AudioEventInstance {
             return Err(unknown_or_released());
         }
         Ok(id)
-    }
-
-    /// Whether this handle can have notices in the world of `ctx`: the
-    /// instance itself may be released since.
-    fn check_scope(&self, ctx: &ScriptCtx<'_>) -> Result<(), AudioError> {
-        let events = ctx.resource::<AudioEvents>().ok_or_else(missing_events)?;
-        self.id_in(&events).map(|_| ())
     }
 
     fn read_events<R>(
@@ -126,46 +114,50 @@ impl AudioEventInstance {
         write(&mut events, id)
     }
 
-    /// Runs `callback` for each marker this instance crossed, in the order
-    /// they were crossed. A script calls it every frame from a callback it
-    /// already has, as it reads any engine event: a crossing is there for the
-    /// one frame after the audio update that raised it. The markers of an
-    /// instance the engine released since are still delivered.
-    pub fn on_marker(
+    /// Registers `callback`, a method of the calling script, for each marker
+    /// this instance crosses, as C# `OnMarker` does. It is registered once
+    /// and called for every crossing, in the order they were crossed, in the
+    /// frame after the audio update that raised them and before any `Update`.
+    /// The markers of an instance the engine released since are still
+    /// delivered. The callback may call any audio API, release this instance
+    /// and register or release callbacks.
+    ///
+    /// The registration ends with [`AudioSubscription::release`], when a
+    /// script releases the instance, when the engine does, and when the
+    /// script instance that registered it is destroyed.
+    pub fn on_marker<S: 'static>(
         &self,
         ctx: &mut ScriptCtx<'_>,
-        mut callback: impl FnMut(&mut ScriptCtx<'_>, &AudioMarker),
-    ) -> Result<(), AudioError> {
-        self.check_scope(ctx)?;
-        let crossed: Vec<AudioMarker> = Events::read::<AudioMarkerCrossed>(ctx)
-            .iter()
-            .filter(|crossed| crossed.event == *self)
-            .map(|crossed| crossed.marker.clone())
-            .collect();
-        for marker in &crossed {
-            callback(ctx, marker);
-        }
-        Ok(())
+        callback: fn(&mut S, &mut ScriptCtx<'_>, &AudioMarker),
+    ) -> Result<AudioSubscription, AudioError> {
+        self.read_events(ctx, |_, _| Ok(()))?;
+        let callback = bind(
+            ctx,
+            "audio marker callback",
+            move |script: &mut S, ctx: &mut ScriptCtx<'_>, marker: &mut AudioMarker| callback(script, ctx, marker),
+        )?;
+        self.write_events(ctx, |events, id| Ok(events.subscribe_marker(id, callback)))
     }
 
-    /// Runs `callback` when this instance stopped and plays no more. Polled
-    /// every frame as [`on_marker`](Self::on_marker) is. When the engine also
-    /// released the instance, the callback still runs.
-    pub fn on_stopped(
+    /// Registers `callback`, a method of the calling script, for each time
+    /// this instance stops and plays no more, as C# `OnStopped` does:
+    /// registered, delivered and ended as [`on_marker`](Self::on_marker) is.
+    /// When the engine released the instance with the stop, the callback
+    /// still runs, and the registration ends after it.
+    pub fn on_stopped<S: 'static>(
         &self,
         ctx: &mut ScriptCtx<'_>,
-        mut callback: impl FnMut(&mut ScriptCtx<'_>, &AudioEventStopped),
-    ) -> Result<(), AudioError> {
-        self.check_scope(ctx)?;
-        let stopped: Vec<AudioEventStopped> = Events::read::<AudioEventStopped>(ctx)
-            .iter()
-            .filter(|stopped| stopped.event == *self)
-            .copied()
-            .collect();
-        for stopped in &stopped {
-            callback(ctx, stopped);
-        }
-        Ok(())
+        callback: fn(&mut S, &mut ScriptCtx<'_>, &AudioEventStopped),
+    ) -> Result<AudioSubscription, AudioError> {
+        self.read_events(ctx, |_, _| Ok(()))?;
+        let callback = bind(
+            ctx,
+            "audio stopped callback",
+            move |script: &mut S, ctx: &mut ScriptCtx<'_>, stopped: &mut AudioEventStopped| {
+                callback(script, ctx, stopped);
+            },
+        )?;
+        self.write_events(ctx, |events, id| Ok(events.subscribe_stopped(id, callback)))
     }
 
     /// The active nested child, or `None` when none is loaded. The engine
@@ -520,8 +512,9 @@ impl AudioEventInstance {
     }
 
     /// Give the instance back, as C# `Dispose` does: a playing instance plays
-    /// out and is then gone. Releasing a handle that names no live instance,
-    /// or an instance the engine owns, does nothing.
+    /// out and is then gone, and its callbacks are called no more. Releasing
+    /// a handle that names no live instance, or an instance the engine owns,
+    /// does nothing.
     pub fn release(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), AudioError> {
         let mut events = ctx.resource_mut::<AudioEvents>().ok_or_else(missing_events)?;
         let Ok(id) = self.live_id_in(&events) else {
@@ -530,7 +523,9 @@ impl AudioEventInstance {
         if events.instance(id).is_some_and(EventInstance::is_runtime_owned) {
             return Ok(());
         }
-        events.release(id)
+        events.release(id)?;
+        events.script_callbacks.forget_event(id);
+        Ok(())
     }
 }
 

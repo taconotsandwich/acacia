@@ -26,23 +26,6 @@ pub(crate) type NoticeWriters<'w> = (
     EventWriter<'w, AudioEventStoppedNotice>,
 );
 
-/// The writers of the events an `AudioEvents` update raises for scripts.
-#[cfg(feature = "native-scripts")]
-pub(crate) type ScriptNoticeWriters<'w> = (
-    EventWriter<'w, crate::engine::AudioMarkerCrossed>,
-    EventWriter<'w, crate::AudioEventStopped>,
-);
-
-/// Sends the script form of `notice`, when it has one.
-#[cfg(feature = "native-scripts")]
-pub(crate) fn send_script_notice(events: &AudioEvents, writers: &mut ScriptNoticeWriters<'_>, notice: &PendingNotice) {
-    match events.script_notice(notice) {
-        Some(super::script_audio::ScriptNotice::Marker(crossed)) => writers.0.send(crossed),
-        Some(super::script_audio::ScriptNotice::Stopped(stopped)) => writers.1.send(stopped),
-        None => {}
-    }
-}
-
 /// Sends `notice` as the event of its own type.
 pub(crate) fn send_notice(writers: &mut NoticeWriters<'_>, notice: PendingNotice) {
     let (decisions, markers, beats, bars, subdivisions, requests, stops) = writers;
@@ -78,7 +61,6 @@ pub(crate) fn audio_event_update(
     mut beat: ResMut<'_, BeatClock>,
     assets: Res<'_, AssetServer>,
     mut notices: NoticeWriters<'_>,
-    #[cfg(feature = "native-scripts")] mut script_notices: ScriptNoticeWriters<'_>,
     mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
     time: Option<Res<'_, acacia_app::Time>>,
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
@@ -126,7 +108,7 @@ pub(crate) fn audio_event_update(
             events.publish_notice_to_engine_queue(queue, &notice, sample_rate);
         }
         #[cfg(feature = "native-scripts")]
-        send_script_notice(&events, &mut script_notices, &notice);
+        events.queue_script_notice(&notice);
         send_notice(&mut notices, notice);
     }
 }

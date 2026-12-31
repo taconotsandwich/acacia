@@ -1418,6 +1418,7 @@ acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	bin_width_hz	self	script
 acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	centroid_hz	self	script
 acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	magnitude_at	self	script
 acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	peak	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSubscription	release	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioTimeStretchOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioTimeStretchQuality	max_lookahead_frames	self	script
 acacia-audio	Acacia.Engine	method	AudioTimeStretchQuality	window_frames	self	script
@@ -1516,6 +1517,7 @@ acacia-audio	Acacia.Engine	struct	AudioSpectrumOptions		pub_fields=window_size,w
 acacia-audio	Acacia.Engine	struct	AudioSpectrumSnapshot		pub_fields=magnitudes,phases,first_bin,sample_rate,window_size,dsp_sample,sequence,rms	script
 acacia-audio	Acacia.Engine	struct	AudioStreamBuffering		pub_fields=requested_frames,requested_latency_nanos,callback_frames,maximum_frames,target_frames,prebuffer_frames,minimum_request_frames,fragment_frames,device_latency_nanos	script
 acacia-audio	Acacia.Engine	struct	AudioSubdivisionEvent		pub_fields=quantization,index,bar,beat,dsp_sample	script
+acacia-audio	Acacia.Engine	struct	AudioSubscription			script
 acacia-audio	Acacia.Engine	struct	AudioSurfaceMaterial		pub_fields=name,transmission,absorption	script
 acacia-audio	Acacia.Engine	struct	AudioTimeStretchOptions		pub_fields=tempo,transpose_semitones,quality	script
 acacia-audio	Acacia.Engine	struct	AudioTransitionStatus		pub_fields=cancellation_requested,phase,late_policy,destination_seconds,start_sample	script

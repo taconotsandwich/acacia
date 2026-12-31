@@ -38,7 +38,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `plugin::mix`, `plugin::mixer_settings`, `plugin::sync`, `plugin::source_start`, `plugin::spawn` | Mix and settings systems; bus bindings; component sync; source starts; `AudioSpawnOptions`, `spawn_2d` and `spawn_3d` |
 | `plugin::spatial`, `plugin::spatial_systems`, `plugin::listener_sync`, `plugin::reflect`, `plugin::geometry` | Rooms, reverb zones and surfaces; source spatial updates; listeners; reflection settings; physics rays (`physics-2d`, `physics-3d`) |
 | `event::runtime`, `event::instance`, `event::tick`, `event::update` | `AudioEvents`, `AudioEventPlayOptions`; `EventInstance`, `EventState`; per-instrument ticks; update |
-| `event::script_instance`, `event::script_audio`, `engine` (`native-scripts`) | `AudioEventInstance`; `AudioEventScriptExt`, `AudioModulationScriptExt`, `AudioMarker`, `AudioEventStopped`; `Sealed`, `AudioMarkerCrossed`, `register_script_events` |
+| `event::script_instance`, `event::script_audio`, `event::script_callbacks`, `engine` (`native-scripts`) | `AudioEventInstance`; `AudioEventScriptExt`, `AudioModulationScriptExt`, `AudioMarker`, `AudioEventStopped`; `AudioSubscription`, the registrations and `audio_script_callbacks`; `Sealed` |
 | `event::parameters`, `event::globals`, `event::layers` | `GameSyncs`, owners, state groups, bus bindings and meters; global parameters; layer control |
 | `event::music`, `event::transition_runtime`, `event::nested`, `event::reference`, `event::residency` | Music cursors, jumps and switches; transitions; child events; cycle refusal; bank retention |
 | `event::snapshot_runtime`, `event::concurrency_runtime`, `event::ducking`, `event::routing`, `event::listeners` | Snapshot events; owners and concurrency; ducking; routes; listener selection |
@@ -48,9 +48,8 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Key types
 
-- `AudioPlugin`: shares one process-lifetime output runtime across app
-  rebuilds; `AudioPlugin::without_output` gives an application-owned
-  runtime in manual output mode.
+- `AudioPlugin`: shares one process-lifetime output runtime across app rebuilds;
+  `AudioPlugin::without_output` gives an application-owned manual-output runtime.
 - `AudioEvents`: built over one `AudioState` and sharing its concurrency
   state; `update` asserts it runs with that state and resolves clips,
   events and snapshots through the banks before the asset server.
@@ -60,22 +59,21 @@ Package: `acacia-audio`. Zone: runtime.
 - `AudioInspection`: an owned control-thread view; controls are the last
   accepted values, and meters and playheads are separate render-thread
   observations.
-- `ScopedAudioEdit`: an `AudioLiveEdit` guarded by an `audio_runtime_id`;
-  an edit aimed at a superseded runtime fails with
-  `STALE_AUDIO_RUNTIME_PREFIX`.
+- `ScopedAudioEdit`: an `AudioLiveEdit` guarded by an `audio_runtime_id`; an
+  edit aimed at a superseded runtime fails with `STALE_AUDIO_RUNTIME_PREFIX`.
 
 ## Flow
 
-Building the plugin registers the loaders (events, snapshots, source
-graphs, the event-model documents and each enabled codec), opens or
-reuses the output runtime through `acacia-audio-io`, builds `Audio`
-from it, then adds `AudioMixer`, `BeatClock` and `AudioEvents`. Early
-update watches sessions, devices and input, applies output switches and
-updates impulse responses and PCM reaping; update runs
-`audio_event_update` and forwards notices; late update flushes
-concurrency, updates snapshots and drains reclaims. The spatial systems
-build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
-`compile_audio_reverb_zones` and hand paths to the device.
+Building the plugin registers the loaders (events, snapshots, source graphs,
+the event-model documents and each enabled codec), opens or reuses the output
+runtime through `acacia-audio-io`, builds `Audio` from it, then adds
+`AudioMixer`, `BeatClock` and `AudioEvents`. Early update calls script
+callbacks (`native-scripts`), watches sessions, devices and input, applies
+output switches and updates impulse responses and PCM reaping; update runs
+`audio_event_update` and forwards notices; late update flushes concurrency,
+updates snapshots and drains reclaims. The spatial systems build `RoomGraph2D`
+or `RoomGraph3D`, compile reverb zones with `compile_audio_reverb_zones` and
+hand paths to the device.
 
 ## Invariants and decisions
 
@@ -97,9 +95,11 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 8. A cloned audio source starts without the original's voices.
 9. Only `AudioEventInstance::release` gives a script's instance back;
    a handle of another `AudioEvents`, told by its scope, names no event.
-10. Scripts poll notices as engine events: the update sends
-    `AudioMarkerCrossed` and `AudioEventStopped`, resolved while a
-    released instance's definition is kept.
+10. A script registers a method once per notice kind as a `BoundCallback`
+    that `AudioEvents` keeps; the next early update calls the queued notices
+    in the order raised, holding no borrow of `AudioEvents`. A release ends a
+    registration at once; an engine release and a destroyed script instance
+    end theirs after that early update's calls.
 
 ## Dependencies
 
