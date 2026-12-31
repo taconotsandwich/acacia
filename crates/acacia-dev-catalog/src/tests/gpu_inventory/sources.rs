@@ -335,6 +335,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/capture.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_rendering2d/first_frame.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_terrain2d/terrain2d.rs",
+    "crates/acacia-world-view-integration/tests/integration/world_view_rendering_terrain3d/terrain3d.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_tilemap3d/tilemap3d.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_rendering_ui/import_catalog.rs",
     "crates/acacia-world-view-integration/tests/integration/world_view_tilemap_rendering3d/capture.rs",

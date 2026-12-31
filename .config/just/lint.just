@@ -576,6 +576,7 @@ _lint-editor *args:
         --features acacia-world-view-integration/acacia-animation3d \
         --features acacia-world-view-integration/acacia-navigation3d \
         --features acacia-world-view-integration/acacia-terrain2d \
+        --features acacia-world-view-integration/acacia-terrain3d \
         --features acacia-world-view-integration/acacia-tilemap \
         --features acacia-world-view-integration/acacia-tilemap3d \
         -- -D warnings

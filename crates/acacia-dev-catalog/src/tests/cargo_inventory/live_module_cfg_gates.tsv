@@ -235,6 +235,7 @@ acacia-world-view-integration	integration	world_view_rendering_dimensions	all(+a
 acacia-world-view-integration	integration	world_view_rendering_navigation3d	all(+acacia-navigation3d,+acacia-rendering)
 acacia-world-view-integration	integration	world_view_rendering_rendering2d	all(+acacia-rendering,+acacia-rendering2d)
 acacia-world-view-integration	integration	world_view_rendering_terrain2d	all(+acacia-rendering,+acacia-terrain2d)
+acacia-world-view-integration	integration	world_view_rendering_terrain3d	all(+acacia-rendering,+acacia-terrain3d)
 acacia-world-view-integration	integration	world_view_rendering_tilemap	all(+acacia-rendering,+acacia-tilemap)
 acacia-world-view-integration	integration	world_view_rendering_tilemap3d	all(+acacia-rendering,+acacia-tilemap3d)
 acacia-world-view-integration	integration	world_view_rendering_ui	all(+acacia-rendering,+acacia-ui)

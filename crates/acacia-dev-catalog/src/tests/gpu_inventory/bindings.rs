@@ -707,6 +707,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.world-view-rendering-terrain2d"],
     ),
     (
+        "crates/acacia-world-view-integration/tests/integration/world_view_rendering_terrain3d/terrain3d.rs",
+        &["gpu.world-view-rendering-terrain3d"],
+    ),
+    (
         "crates/acacia-world-view-integration/tests/integration/world_view_rendering_tilemap3d/tilemap3d.rs",
         &["gpu.world-view-rendering-tilemap3d"],
     ),
