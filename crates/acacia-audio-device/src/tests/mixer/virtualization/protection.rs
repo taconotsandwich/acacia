@@ -1,7 +1,7 @@
 use super::*;
+use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
@@ -15,7 +15,7 @@ fn protected_tone(h: &mut Harness) -> AudioVoiceId {
             AudioOscillatorOptions::default(),
             &AudioPlayOptions {
                 priority: 0,
-                concurrency: ConcurrencyOptions {
+                concurrency: AudioConcurrencyOptions {
                     protected: true,
                     ..Default::default()
                 },
@@ -69,7 +69,7 @@ fn a_full_protected_pool_rejects_new_sources_until_an_explicit_stop() {
         Err(AudioError::NoVoiceSlot)
     ));
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
-    h.audio.stop(protected, AudioFade::NONE).unwrap();
+    h.audio.stop(protected, AudioFade::IMMEDIATE).unwrap();
     let incoming = h.tone(255);
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Stopped);
@@ -84,7 +84,7 @@ fn protected_pcm_monitoring_uses_the_same_capacity_policy_as_clip_voices() {
         .play_pcm_stream(AudioPcmStreamOptions {
             latency_ms: 1,
             priority: 0,
-            concurrency: ConcurrencyOptions {
+            concurrency: AudioConcurrencyOptions {
                 protected: true,
                 ..Default::default()
             },

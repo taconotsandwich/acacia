@@ -55,8 +55,8 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
         }
         let format = match format {
             -1 => None,
-            0 => Some(acacia_audio_core::AmbisonicFormat::Ambix),
-            1 => Some(acacia_audio_core::AmbisonicFormat::Fuma),
+            0 => Some(acacia_audio_core::AudioAmbisonicFormat::Ambix),
+            1 => Some(acacia_audio_core::AudioAmbisonicFormat::Fuma),
             _ => {
                 return value::invalid("ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)");
             }

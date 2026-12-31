@@ -6,16 +6,16 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::schema::hdr::HdrConfig;
-use acacia_audio_mixer::schema::hdr::HdrReleaseMode;
+use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
+use acacia_audio_mixer::schema::hdr::AudioHdrReleaseMode;
 
 /// A full-volume event sits 12 dB over this window, so it lowers the bus 9 dB.
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.05,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 
 /// The default project with the HDR window on its SFX bus.
@@ -72,7 +72,7 @@ fn an_hdr_window_lowers_the_quiet_ambience_under_an_explosion_and_lets_it_back()
 
     // Once the explosion ends, the window falls back on its release and the
     // wind returns to its own level.
-    h.events.stop(blast, AudioFade::NONE).unwrap();
+    h.events.stop(blast, AudioFade::IMMEDIATE).unwrap();
     frame(&mut h);
     let after = play(&mut h, 24_000, 256);
     let first = after[0];

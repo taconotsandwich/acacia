@@ -1,11 +1,11 @@
-use acacia_audio_core::{AmbisonicFormat, AudioError};
+use acacia_audio_core::{AudioAmbisonicFormat, AudioError};
 use glam::Quat;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum AmbisonicSpace {
+pub enum AudioAmbisonicSpace {
     #[default]
     World,
     Listener,
@@ -13,25 +13,25 @@ pub enum AmbisonicSpace {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct AmbisonicOptions {
-    pub format: AmbisonicFormat,
+pub struct AudioAmbisonicOptions {
+    pub format: AudioAmbisonicFormat,
     /// Source orientation in Acacia coordinates: +Z forward, +Y up, +X left.
     /// World playback composes an attached entity's orientation with this offset.
     pub rotation: Quat,
-    pub space: AmbisonicSpace,
+    pub space: AudioAmbisonicSpace,
 }
 
-impl Default for AmbisonicOptions {
+impl Default for AudioAmbisonicOptions {
     fn default() -> Self {
         Self {
-            format: AmbisonicFormat::Ambix,
+            format: AudioAmbisonicFormat::Ambix,
             rotation: Quat::IDENTITY,
-            space: AmbisonicSpace::World,
+            space: AudioAmbisonicSpace::World,
         }
     }
 }
 
-impl AmbisonicOptions {
+impl AudioAmbisonicOptions {
     pub fn validate(self) -> Result<Self, AudioError> {
         Ok(Self {
             rotation: acacia_audio_core::channels::ambisonics::normalize_rotation(self.rotation)?,

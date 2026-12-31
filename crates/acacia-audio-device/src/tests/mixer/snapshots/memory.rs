@@ -102,9 +102,16 @@ fn snapshot_active_definition_survives_registration_replacement_and_owner_fades(
     let data = Arc::new(snapshot("Room"));
     snapshots.register(&data).unwrap();
     let registry_bytes = memory.usage(None).reserved_bytes;
-    snapshots.activate("Room", 0, 1_000, AudioFade::NONE).unwrap();
+    snapshots.activate("Room", 0, 1_000, AudioFade::IMMEDIATE).unwrap();
     snapshots
-        .acquire(data.clone(), AudioEventId(9), 0.into(), 1_000, 0.5, AudioFade::NONE)
+        .acquire(
+            data.clone(),
+            AudioEventId(9),
+            0.into(),
+            1_000,
+            0.5,
+            AudioFade::IMMEDIATE,
+        )
         .unwrap();
     assert!(Arc::ptr_eq(&snapshots.active[0].data, &snapshots.definitions[0]));
     let old_definition = Arc::as_ptr(&snapshots.active[0].data);
@@ -115,7 +122,7 @@ fn snapshot_active_definition_survives_registration_replacement_and_owner_fades(
     assert_eq!(old_definition, Arc::as_ptr(&snapshots.active[0].data));
     assert_eq!(snapshots.definition("Room").unwrap().bus_volumes[0].1, -24.0);
     assert_eq!(snapshots.active[0].data.bus_volumes[0].1, -12.0);
-    assert!(snapshots.activate("Room", 0, 1_000, AudioFade::NONE).is_err());
+    assert!(snapshots.activate("Room", 0, 1_000, AudioFade::IMMEDIATE).is_err());
     assert_eq!(
         snapshots
             .release("Room", AudioEventId(9), 0, 1_000, AudioFade::linear(0.1))
@@ -131,7 +138,7 @@ fn snapshot_active_definition_survives_registration_replacement_and_owner_fades(
     assert_eq!(held - memory.usage(None).reserved_bytes, operations.deallocated_bytes);
     assert_eq!(memory.usage(None).reserved_bytes, registry_bytes);
     assert!(!snapshots.is_active("Room", 100));
-    snapshots.activate("Room", 100, 1_000, AudioFade::NONE).unwrap();
+    snapshots.activate("Room", 100, 1_000, AudioFade::IMMEDIATE).unwrap();
     assert_eq!(snapshots.active[0].data.bus_volumes[0].1, -24.0);
     drop(snapshots);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -146,7 +153,14 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
     let baseline = memory.usage(None).reserved_bytes;
     for id in [9, 1] {
         snapshots
-            .acquire(data.clone(), AudioEventId(id), 0.into(), 1_000, 0.5, AudioFade::NONE)
+            .acquire(
+                data.clone(),
+                AudioEventId(id),
+                0.into(),
+                1_000,
+                0.5,
+                AudioFade::IMMEDIATE,
+            )
             .unwrap();
     }
     assert_eq!(
@@ -163,7 +177,14 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
         memory.set_limit(category, retained).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                snapshots.acquire(data.clone(), AudioEventId(5), 0.into(), 1_000, 1.0, AudioFade::NONE),
+                snapshots.acquire(
+                    data.clone(),
+                    AudioEventId(5),
+                    0.into(),
+                    1_000,
+                    1.0,
+                    AudioFade::IMMEDIATE
+                ),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -177,7 +198,14 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| {
         snapshots
-            .acquire(data.clone(), AudioEventId(1), 0.into(), 1_000, 0.75, AudioFade::NONE)
+            .acquire(
+                data.clone(),
+                AudioEventId(1),
+                0.into(),
+                1_000,
+                0.75,
+                AudioFade::IMMEDIATE,
+            )
             .unwrap();
     });
     assert_eq!(operations, MemoryOperations::default());
@@ -185,7 +213,14 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
     memory.set_limit(None, u64::MAX).unwrap();
     let operations = measure_memory_operations(|| {
         snapshots
-            .acquire(data.clone(), AudioEventId(5), 0.into(), 1_000, 1.0, AudioFade::NONE)
+            .acquire(
+                data.clone(),
+                AudioEventId(5),
+                0.into(),
+                1_000,
+                1.0,
+                AudioFade::IMMEDIATE,
+            )
             .unwrap();
     });
     assert_eq!(
@@ -202,7 +237,7 @@ fn snapshot_owner_growth_refusal_preserves_claims_and_activation_order() {
     );
     for id in [1, 5, 9] {
         snapshots
-            .release("Room", AudioEventId(id), 0, 1_000, AudioFade::NONE)
+            .release("Room", AudioEventId(id), 0, 1_000, AudioFade::IMMEDIATE)
             .unwrap();
     }
     snapshots.retire_finished(0);
@@ -220,7 +255,14 @@ fn snapshot_new_activation_rolls_back_prepared_storage_when_owner_admission_fail
     memory.set_limit(None, baseline + active_storage).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            snapshots.acquire(data.clone(), AudioEventId(1), 0.into(), 1_000, 0.5, AudioFade::NONE),
+            snapshots.acquire(
+                data.clone(),
+                AudioEventId(1),
+                0.into(),
+                1_000,
+                0.5,
+                AudioFade::IMMEDIATE
+            ),
             Err(AudioError::MemoryBudget { .. })
         ));
     });
@@ -231,7 +273,7 @@ fn snapshot_new_activation_rolls_back_prepared_storage_when_owner_admission_fail
     assert!(snapshots.active.is_empty());
     memory.set_limit(None, u64::MAX).unwrap();
     snapshots
-        .acquire(data, AudioEventId(1), 0.into(), 1_000, 0.5, AudioFade::NONE)
+        .acquire(data, AudioEventId(1), 0.into(), 1_000, 0.5, AudioFade::IMMEDIATE)
         .unwrap();
     assert_eq!(snapshots.active[0].weight(0), 0.5);
     drop(snapshots);
@@ -246,7 +288,14 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            snapshots.acquire(data.clone(), AudioEventId(1), 0.into(), 1_000, 0.5, AudioFade::NONE),
+            snapshots.acquire(
+                data.clone(),
+                AudioEventId(1),
+                0.into(),
+                1_000,
+                0.5,
+                AudioFade::IMMEDIATE
+            ),
             Err(AudioError::MemoryBudget { .. })
         ));
     });
@@ -255,7 +304,14 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
     memory.set_limit(None, u64::MAX).unwrap();
     let operations = measure_memory_operations(|| {
         snapshots
-            .acquire(data.clone(), AudioEventId(1), 0.into(), 1_000, 0.5, AudioFade::NONE)
+            .acquire(
+                data.clone(),
+                AudioEventId(1),
+                0.into(),
+                1_000,
+                0.5,
+                AudioFade::IMMEDIATE,
+            )
             .unwrap();
     });
     let retained = memory.usage(None).reserved_bytes;
@@ -264,20 +320,27 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| {
         snapshots
-            .acquire(data.clone(), AudioEventId(2), 0.into(), 1_000, 1.0, AudioFade::NONE)
+            .acquire(
+                data.clone(),
+                AudioEventId(2),
+                0.into(),
+                1_000,
+                1.0,
+                AudioFade::IMMEDIATE,
+            )
             .unwrap();
     });
     assert_eq!(operations, MemoryOperations::default());
     assert_eq!(Arc::strong_count(&data), 1, "engine keeps its own admitted metadata");
     drop(data);
     snapshots
-        .release("Event-only", AudioEventId(1), 0, 1_000, AudioFade::NONE)
+        .release("Event-only", AudioEventId(1), 0, 1_000, AudioFade::IMMEDIATE)
         .unwrap();
     snapshots.retire_finished(0);
     assert!(snapshots.is_active("Event-only", 0));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     snapshots
-        .release("Event-only", AudioEventId(2), 0, 1_000, AudioFade::NONE)
+        .release("Event-only", AudioEventId(2), 0, 1_000, AudioFade::IMMEDIATE)
         .unwrap();
     snapshots.retire_finished(0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -294,7 +357,7 @@ fn mixer_snapshot_registration_reports_budget_failure_without_replacing_the_defi
     data.bus_volumes.truncate(1);
     data.effect_params.clear();
     mixer.register_snapshot(&data).unwrap();
-    mixer.activate_snapshot("Room", AudioFade::NONE).unwrap();
+    mixer.activate_snapshot("Room", AudioFade::IMMEDIATE).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let mut replacement = data.clone();

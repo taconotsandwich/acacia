@@ -1,7 +1,7 @@
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio::{
-    AmbisonicOrder, Audio, AudioBackend, AudioMixer, AudioMixerSettings, AudioObjectConfig, AudioSpatializer,
-    EnvelopeMode, EnvelopeOptions, engine::AudioState,
+    AmbisonicOrder, Audio, AudioBackend, AudioEnvelopeMode, AudioEnvelopeOptions, AudioMixer, AudioMixerSettings,
+    AudioObjectConfig, AudioSpatializer, engine::AudioState,
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
@@ -42,11 +42,11 @@ fn haptic(bus: &str, device: u32) -> HapticBusRow {
         device,
         low_gain: 0.5,
         high_gain: 1.5,
-        envelope: EnvelopeOptions {
+        envelope: AudioEnvelopeOptions {
             attack_ms: 5.0,
             release_ms: 50.0,
             hop_size: 128,
-            mode: EnvelopeMode::Rms,
+            mode: AudioEnvelopeMode::Rms,
         },
     }
 }

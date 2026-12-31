@@ -176,8 +176,8 @@ fn event(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 

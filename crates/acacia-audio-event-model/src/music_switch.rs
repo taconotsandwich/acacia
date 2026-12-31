@@ -205,7 +205,7 @@ impl MusicSwitchContainerInternal for MusicSwitchContainer {
     /// The fades of a move, out and in. The same pair crosses the playing segment
     /// into the bridge and the bridge into the destination.
     fn fades_of(&self, rule: Option<usize>) -> (AudioFade, AudioFade) {
-        rule.map_or((AudioFade::NONE, AudioFade::NONE), |rule| {
+        rule.map_or((AudioFade::IMMEDIATE, AudioFade::IMMEDIATE), |rule| {
             (self.rules[rule].fade_out, self.rules[rule].fade_in)
         })
     }

@@ -15,7 +15,7 @@ Package: `acacia-audio`. Zone: runtime.
   container inspection the importer runs.
 - Owns the memory admission of a streaming decoder (`PreparedDecoder`),
   the live read-size cap (`ReadLimit`), per-round I/O accounting
-  (`IOMeasure`) and the stream buffer policy (`StreamBufferOptions`).
+  (`IOMeasure`) and the stream buffer policy (`AudioStreamBufferOptions`).
 - Holds no ring buffers, decode workers, voices or mixing; the streaming
   rings and workers live in `acacia-audio-voice` and above.
 
@@ -27,7 +27,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `stream::decoder` | `AudioDecoder`, `codec_enabled`, `open_bytes`; `src/stream/decoder/storage.rs` holds `PreparedDecoder` and its `ReservedDecoder` wrapper |
 | `stream::source` | `StreamSource` (bytes or path), the crate-private `DecoderSource`, `ReadLimit` and its `LimitedReader` (`src/stream/source/limit.rs`) |
 | `stream::io` | `IOMeasure`, `IOCost`, `measured` and the `MeasuredReader` wrapper around files |
-| `stream::buffers`, `stream::buffered` | `StreamBufferOptions`, `StreamBufferStatus`, `threshold_frames`; `decode_buffered` and `scan_frames` over `DECODE_CHUNK_FRAMES` chunks |
+| `stream::buffers`, `stream::buffered` | `AudioStreamBufferOptions`, `AudioStreamBufferStatus`, `threshold_frames`; `decode_buffered` and `scan_frames` over `DECODE_CHUNK_FRAMES` chunks |
 | `stream::imported` | `parse_imported_audio`, `write_imported_audio_header`, `ImportedAudioBytes` |
 | `stream::probe` | `probe` and `AudioProbe`; Ogg page and Opus head parsing shared with the decoders |
 | `stream::wav`, `stream::vorbis`, `stream::opus`, `stream::qoa` | `WavDecoder` (`hound`), `VorbisDecoder` (`lewton`), `OpusDecoder` (`ogg` and `ropus`), `QoaDecoder` (in-crate), each with its loader |
@@ -44,7 +44,7 @@ Package: `acacia-audio`. Zone: runtime.
   the codec's buffers drop.
 - `StreamSource`: the encoded bytes in memory or a file path. A decoder's
   readers, including those reopened for seeks, share one `ReadLimit`.
-- `StreamBufferOptions`: ring length, decode chunk, read size, refill and
+- `AudioStreamBufferOptions`: ring length, decode chunk, read size, refill and
   prebuffer percentages for streamed clips; `validate` enforces the
   documented ranges. `StreamBufferOptionsInternal::capacity_frames` turns
   it into a ring size.

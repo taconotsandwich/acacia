@@ -19,7 +19,7 @@ Package: `acacia-audio`. Zone: runtime.
   ducking, additive solo, HDR windows, snapshots, automation, voice
   virtualization and latency compensation.
 - Owns `AudioMixerSettings` and `AudioBusConfig`, their table form and edit schema,
-  and the output schema (`HdrConfig`, `SecondaryOutputConfig`,
+  and the output schema (`AudioHdrConfig`, `SecondaryOutputConfig`,
   `AudioObjectConfig`, `AmbisonicOrder`).
 - Owns output backend selection (`AudioBackend`) over `cpal`, the ASIO
   host, the text form of device ids, `AudioOutputMode`, stream buffering
@@ -40,10 +40,10 @@ Package: `acacia-audio`. Zone: runtime.
 | `mixer::voice_table`, `mixer::reclaim`, `mixer::runtime_update`, `mixer::control`, `mixer::profile` | `VoiceTable`, `ScheduledTable`; `Reclaim`, `ReclaimSender`, `ReclaimReceiver`; `RuntimeUpdate`, `RuntimeMailbox`; `RenderResources`; `BusCpuCost` |
 | `mixer::capture` | `CaptureTap`, `AudioCaptureOptions`, `AudioCaptureStatus`: a bus captured to WAV by a writer thread (`wav`) |
 | `command`, `state` | `AudioCommand`, `VoiceStart`, `VoiceGroup`, `DuckingRamp`, `VoiceTransition`; `AudioCommandSender`, `RuntimeAudioCommand`, `CommandSink`, `AudioPlayOptions`, `AudioPlacement`, `PreparedLayout` |
-| `event` | Mix data events use: `AudioEventParameterInfo`, `AudioSnapshot`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `AudioTransitionPhase` |
+| `event` | Mix data events use: `AudioEventParameterInfo`, `AudioSnapshot`, `blend`, `Automation`, `AudioConcurrencySettings`, `AudioConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `AudioTransitionPhase` |
 | `effects::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
-| `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `AudioBusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
+| `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `AudioBusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `AudioHdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
 | `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `device_id` (`parse`, `format`), `phase` (`PhaseLoadError` on Apple), `asio` (Windows: `host`, `session` for the shared driver, `realtime` for its callback, `driver` over `azo`); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |

@@ -20,6 +20,13 @@ pub struct AudioVoiceStatus {
     pub dsp_sample: u64,
 }
 
+impl AudioVoiceStatus {
+    /// The voice has ended and plays no more.
+    pub fn is_terminal(&self) -> bool {
+        self.state.is_terminal()
+    }
+}
+
 /// What a voice last put into the mix.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct VoiceContribution {

@@ -3,15 +3,15 @@ use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::channels::AudioChannelMixMatrix;
+use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
@@ -23,7 +23,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 #[test]
 fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
     let source = AudioClip::buffered([0.2, 0.4].repeat(128).into(), 48_000, 2, 128, 0.0)
-        .with_speaker_layout(AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
+        .with_speaker_layout(AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap())
         .unwrap();
     let run = |inside_graph: bool| {
         let (mut audio, mut mixer, rx) = engine(8);
@@ -39,13 +39,13 @@ fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
                         autoplay: true,
                     },
                 )
-                .output("audio", GraphPin::new(1, "audio"));
+                .output("audio", AudioGraphPin::new(1, "audio"));
             let graph = definition
                 .prepare(
                     &acacia_audio_core::AudioMemory::default(),
                     None,
                     48_000,
-                    SourceGraphOptions::default(),
+                    AudioSourceGraphOptions::default(),
                     |_| Some(std::sync::Arc::new(source.clone())),
                 )
                 .unwrap();
@@ -106,7 +106,7 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
                 let (mut audio, mut mixer, rx) = engine(8);
                 let source = clip(2, rate)
                     .with_speaker_layout(if reordered {
-                        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()
+                        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap()
                     } else {
                         AudioSpeakerLayout::stereo()
                     })
@@ -185,13 +185,13 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
                             options: AudioOscillatorOptions::default(),
                         },
                     )
-                    .output("audio", GraphPin::new(1, "audio"));
+                    .output("audio", AudioGraphPin::new(1, "audio"));
                 let graph = definition
                     .prepare(
                         &acacia_audio_core::AudioMemory::default(),
                         None,
                         48_000,
-                        SourceGraphOptions::default(),
+                        AudioSourceGraphOptions::default(),
                         |_| None,
                     )
                     .unwrap();

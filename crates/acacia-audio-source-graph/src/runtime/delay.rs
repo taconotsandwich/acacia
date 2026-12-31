@@ -1,4 +1,4 @@
-use super::{GraphSignal, Sample};
+use super::{AudioGraphSignal, Sample};
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ pub(super) struct RecordedHistory<M = Vec<u32>> {
 }
 #[derive(Debug)]
 pub(super) struct History {
-    signal: GraphSignal,
+    signal: AudioGraphSignal,
     channels: usize,
     samples: DspBuffer<u32>,
     cursor: usize,
@@ -21,11 +21,11 @@ pub(super) struct History {
 impl History {
     fn signal_tag(&self) -> u8 {
         match self.signal {
-            GraphSignal::Audio { .. } => 0,
-            GraphSignal::Float => 1,
-            GraphSignal::Integer => 2,
-            GraphSignal::Boolean => 3,
-            GraphSignal::Trigger => 4,
+            AudioGraphSignal::Audio { .. } => 0,
+            AudioGraphSignal::Float => 1,
+            AudioGraphSignal::Integer => 2,
+            AudioGraphSignal::Boolean => 3,
+            AudioGraphSignal::Trigger => 4,
         }
     }
 
@@ -55,9 +55,9 @@ impl History {
         Ok(())
     }
 
-    pub(super) fn new(signal: GraphSignal, frames: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub(super) fn new(signal: AudioGraphSignal, frames: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = match signal {
-            GraphSignal::Audio { channels } => usize::from(channels),
+            AudioGraphSignal::Audio { channels } => usize::from(channels),
             _ => 1,
         };
         let count = (frames as usize)
@@ -80,7 +80,7 @@ impl History {
     pub(super) fn read_into(&self, target: &mut Sample) {
         let words = &self.samples[self.cursor..self.cursor + self.channels];
         match self.signal {
-            GraphSignal::Audio { .. } => {
+            AudioGraphSignal::Audio { .. } => {
                 if !matches!(target, Sample::Audio(_)) {
                     *target = Sample::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
                 }
@@ -90,10 +90,10 @@ impl History {
                     }
                 }
             }
-            GraphSignal::Float => *target = Sample::Float(f32::from_bits(words[0])),
-            GraphSignal::Integer => *target = Sample::Integer(words[0] as i32),
-            GraphSignal::Boolean => *target = Sample::Boolean(words[0] != 0),
-            GraphSignal::Trigger => *target = Sample::Trigger(words[0] != 0),
+            AudioGraphSignal::Float => *target = Sample::Float(f32::from_bits(words[0])),
+            AudioGraphSignal::Integer => *target = Sample::Integer(words[0] as i32),
+            AudioGraphSignal::Boolean => *target = Sample::Boolean(words[0] != 0),
+            AudioGraphSignal::Trigger => *target = Sample::Trigger(words[0] != 0),
         }
     }
     pub(super) fn push(&mut self, value: &Sample) {

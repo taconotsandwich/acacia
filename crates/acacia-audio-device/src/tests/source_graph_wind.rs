@@ -8,7 +8,8 @@ use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{
-    AudioSourceGraph, GraphPin, GraphReplacementState, GraphSignal, GraphValue, SourceGraphOptions,
+    AudioGraphPin, AudioGraphReplacementState, AudioGraphSignal, AudioGraphValue, AudioSourceGraph,
+    AudioSourceGraphOptions,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -39,13 +40,13 @@ fn calm() -> WindOptions {
 fn input(name: &str, value: f32) -> SourceGraphNodeKind {
     SourceGraphNodeKind::Input {
         name: name.into(),
-        signal: GraphSignal::Float,
-        default: Some(GraphValue::Float(value)),
+        signal: AudioGraphSignal::Float,
+        default: Some(AudioGraphValue::Float(value)),
     }
 }
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 
 /// Wind with both value pins driven by named inputs starting at these values.
@@ -67,7 +68,7 @@ fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourc
             &AudioMemory::default(),
             None,
             SAMPLE_RATE,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds,
                 control_capacity: 8,
             },
@@ -361,7 +362,7 @@ fn mixed_with_pin_moves(frames: usize, block: usize) -> Vec<f32> {
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio
-        .set_graph_value(voice, "speed", GraphValue::Float(0.9), frames as u64 / 2)
+        .set_graph_value(voice, "speed", AudioGraphValue::Float(0.9), frames as u64 / 2)
         .unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; frames];
@@ -450,7 +451,7 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
 
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
-    audio.replace_graph(voice, &new, 1_000, AudioFade::NONE).unwrap();
+    audio.replace_graph(voice, &new, 1_000, AudioFade::IMMEDIATE).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_000];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));
@@ -458,12 +459,12 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
 
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
-        GraphReplacementState::Complete
+        AudioGraphReplacementState::Complete
     );
     assert_eq!(&output[..1_000], &alone(&old)[..1_000]);
     assert_eq!(&output[1_000..], &alone(&new)[..3_000]);
     audio
-        .set_graph_value(voice, "speed", GraphValue::Float(0.9), 4_100)
+        .set_graph_value(voice, "speed", AudioGraphValue::Float(0.9), 4_100)
         .expect("the replacement's own pins answer");
 }
 
@@ -491,7 +492,7 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
     assert!(output[8_000..].iter().any(|sample| sample.abs() > 0.01));
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
-        GraphReplacementState::Complete
+        AudioGraphReplacementState::Complete
     );
 }
 

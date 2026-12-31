@@ -40,7 +40,7 @@ fn enqueue(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                 decode_frames: 1024,
                 ..Default::default()
             },
@@ -70,7 +70,7 @@ fn configured_stream(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                 decode_frames: decode_frames as u32,
                 ..Default::default()
             },

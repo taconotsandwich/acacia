@@ -184,7 +184,7 @@ impl EventInstance {
             initial_markers_sent: false,
             spawned: 0,
             next_spawn: 0.0,
-            stop_fade: AudioFade::NONE,
+            stop_fade: AudioFade::IMMEDIATE,
             programmer_clip: None,
             programmer_requested: false,
             error: None,

@@ -57,7 +57,7 @@ pub struct EffectControl {
     pub(crate) automation: Box<[AutomationTrack]>,
     pub generation: u64,
     pub latency_frames: usize,
-    pub load_state: EffectLoadState,
+    pub load_state: AudioEffectLoadState,
     pub kind: AudioEffectKind,
     pub bypass: bool,
     pub sidechain: Option<acacia_audio_core::AudioBusId>,
@@ -103,7 +103,7 @@ impl EffectControl {
             automation: (0..descriptors.len()).map(|_| Default::default()).collect(),
             generation: next_effect_generation(),
             latency_frames: effect.latency_frames(),
-            load_state: EffectLoadState::Ready,
+            load_state: AudioEffectLoadState::Ready,
             kind: effect.kind(),
             bypass: false,
             sidechain: effect.sidechain(),
@@ -116,7 +116,7 @@ impl EffectControl {
     }
 
     #[cfg(feature = "convolution")]
-    pub(crate) fn set_load_state(&mut self, state: EffectLoadState) {
+    pub(crate) fn set_load_state(&mut self, state: AudioEffectLoadState) {
         self.load_state = state;
         self._load_error_storage = None;
     }
@@ -128,7 +128,7 @@ impl EffectControl {
             &self._storage,
             "Effect loading failed; error detail exceeded the audio memory budget",
         );
-        self.load_state = EffectLoadState::Failed(text);
+        self.load_state = AudioEffectLoadState::Failed(text);
         self._load_error_storage = storage;
     }
 
@@ -159,7 +159,7 @@ fn next_effect_generation() -> u64 {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum EffectLoadState {
+pub enum AudioEffectLoadState {
     Ready,
     NeedsImpulse,
     Loading,
@@ -191,7 +191,7 @@ pub trait EffectControlInternal: Sized {
     fn automation_mut(&mut self) -> &mut [AutomationTrack];
 
     #[cfg(feature = "convolution")]
-    fn set_load_state(&mut self, state: EffectLoadState);
+    fn set_load_state(&mut self, state: AudioEffectLoadState);
 
     #[cfg(feature = "convolution")]
     fn set_load_error(&mut self, error: &AudioError);
@@ -230,7 +230,7 @@ impl EffectControlInternal for EffectControl {
     }
 
     #[cfg(feature = "convolution")]
-    fn set_load_state(&mut self, state: EffectLoadState) {
+    fn set_load_state(&mut self, state: AudioEffectLoadState) {
         EffectControl::set_load_state(self, state)
     }
 

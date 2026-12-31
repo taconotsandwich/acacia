@@ -86,16 +86,20 @@ fn effect_load_errors_admit_text_before_formatting_and_release_replaced_details(
     memory.set_limit(None, baseline + expected.len() as u64).unwrap();
     let operations = measure_memory_operations(|| control.set_load_error(&error));
     assert_eq!(operations.allocated_bytes, expected.len() as u64);
-    assert_eq!(control.load_state, EffectLoadState::Failed(expected.clone().into()));
+    assert_eq!(
+        control.load_state,
+        AudioEffectLoadState::Failed(expected.clone().into())
+    );
     assert_eq!(memory.usage(None).reserved_bytes, baseline + expected.len() as u64);
     let operations = measure_memory_operations(|| control.set_load_error(&error));
     assert_eq!(operations.allocations, 0);
-    assert!(
-        matches!(&control.load_state, EffectLoadState::Failed(Cow::Borrowed(text)) if text.contains("memory budget"))
-    );
+    let AudioEffectLoadState::Failed(Cow::Borrowed(text)) = &control.load_state else {
+        panic!("the failure is not borrowed: {:?}", control.load_state);
+    };
+    assert!(text.contains("memory budget"), "{text}");
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     control.set_load_error(&error);
-    control.set_load_state(EffectLoadState::Ready);
+    control.set_load_state(AudioEffectLoadState::Ready);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     drop(control);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

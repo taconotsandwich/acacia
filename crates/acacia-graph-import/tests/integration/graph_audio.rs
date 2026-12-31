@@ -5,7 +5,7 @@ use std::fs;
 use std::sync::Arc;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-use acacia_audio::{AudioSourceGraphDefinition, GraphPin, SourceGraphNodeKind};
+use acacia_audio::{AudioGraphPin, AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_device::source_graph::SourceGraphLoader;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::{Asset, AssetId};
@@ -163,7 +163,7 @@ fn authored_audio_graph_imports_as_the_programmatic_runtime_graph() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     assert_eq!(loaded, programmatic);
 }
 

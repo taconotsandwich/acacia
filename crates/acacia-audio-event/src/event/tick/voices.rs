@@ -123,7 +123,7 @@ impl AudioEvents {
                 voice.paused = paused;
             }
             if voice.volume != volume {
-                audio.set_volume(voice.id, volume, AudioFade::NONE)?;
+                audio.set_volume(voice.id, volume, AudioFade::IMMEDIATE)?;
                 voice.volume = volume;
             }
             if voice.playback_rate != playback_rate {

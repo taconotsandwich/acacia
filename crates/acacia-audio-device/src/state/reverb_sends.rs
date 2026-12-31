@@ -84,7 +84,7 @@ impl AudioState {
     }
 
     pub fn voice_reverb_level(&self, voice: AudioVoiceId) -> Result<f32, AudioError> {
-        if self.voice_state(voice) == AudioPlaybackState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Invalid {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self.tracked(voice)?.reverb_level)

@@ -6,7 +6,7 @@ fn constant_clip() -> AudioClip {
 
 #[test]
 fn grains_start_at_the_configured_density() {
-    let options = GranularOptions {
+    let options = AudioGranularOptions {
         grains_per_second: 25.0,
         grain_seconds: 1.0,
         ..Default::default()
@@ -24,7 +24,7 @@ fn grains_start_at_the_configured_density() {
 
 #[test]
 fn pan_spread_places_grains_on_both_sides_at_equal_power() {
-    let options = GranularOptions {
+    let options = AudioGranularOptions {
         max_grains: 1,
         grains_per_second: 25.0,
         grain_seconds: 0.03,
@@ -45,6 +45,6 @@ fn pan_spread_places_grains_on_both_sides_at_equal_power() {
 #[test]
 fn the_duration_is_the_clip_length_in_seconds() {
     let clip = AudioClip::buffered(vec![0.0; 146].into(), 24_000, 2, 73, 73.0 / 24_000.0);
-    let generator = Granulator::new(&clip, GranularOptions::default(), &AudioMemory::default()).unwrap();
+    let generator = Granulator::new(&clip, AudioGranularOptions::default(), &AudioMemory::default()).unwrap();
     assert_eq!(generator.duration(), 73.0 / 24_000.0);
 }

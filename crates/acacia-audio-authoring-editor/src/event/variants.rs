@@ -128,7 +128,7 @@ fn command_of_kind(current: &EventCommand, id: &str) -> EventCommand {
         },
         COMMAND_STOP => EventCommand::StopEvent {
             event,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         },
         COMMAND_SET => EventCommand::SetParameter {
             event,

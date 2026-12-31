@@ -9,11 +9,11 @@ use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 use super::*;
 
@@ -33,8 +33,8 @@ fn graph(memory: &AudioMemory, sample: f32) -> AudioSourceGraph {
             2,
             SourceGraphNodeKind::Input {
                 name: "gain".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
@@ -42,14 +42,14 @@ fn graph(memory: &AudioMemory, sample: f32) -> AudioSourceGraph {
             4,
             SourceGraphNodeKind::Input {
                 name: "play".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(3, "audio"))
-        .connect(GraphPin::new(2, "out"), GraphPin::new(3, "gain"))
-        .connect(GraphPin::new(4, "out"), GraphPin::new(1, "play"))
-        .output("audio", GraphPin::new(3, "audio"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(3, "audio"))
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(3, "gain"))
+        .connect(AudioGraphPin::new(4, "out"), AudioGraphPin::new(1, "play"))
+        .output("audio", AudioGraphPin::new(3, "audio"));
     let clip = std::sync::Arc::new(AudioClip::buffered(
         vec![sample; 16].into(),
         48_000,
@@ -62,7 +62,7 @@ fn graph(memory: &AudioMemory, sample: f32) -> AudioSourceGraph {
             memory,
             None,
             48_000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds: 0.0,
                 ..Default::default()
             },
@@ -91,7 +91,7 @@ fn set_gain(
         voice,
         graph_id,
         name: "gain".into(),
-        value: GraphValue::Float(gain),
+        value: AudioGraphValue::Float(gain),
         at: 0,
     }
     .apply(context)
@@ -121,12 +121,15 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     };
     let original = identity(&context, voice);
     assert!(matches!(
-        context.audio.replace_graph(voice, &new, 0, AudioFade::NONE),
+        context.audio.replace_graph(voice, &new, 0, AudioFade::IMMEDIATE),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(identity(&context, voice), original);
     renderer.apply_command(rx.recv().unwrap()).unwrap();
-    context.audio.replace_graph(voice, &new, 0, AudioFade::NONE).unwrap();
+    context
+        .audio
+        .replace_graph(voice, &new, 0, AudioFade::IMMEDIATE)
+        .unwrap();
     let replacement = identity(&context, voice);
     assert_ne!(replacement, original);
     assert!(set_gain(&mut context, voice, original, 0.0).is_err());
@@ -147,7 +150,10 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     renderer.advance_clock(4);
     assert_eq!(output, [0.25; 4]);
     assert_eq!(identity(&context, voice), replacement);
-    context.audio.replace_graph(voice, &old, 0, AudioFade::NONE).unwrap();
+    context
+        .audio
+        .replace_graph(voice, &old, 0, AudioFade::IMMEDIATE)
+        .unwrap();
     let refused = identity(&context, voice);
     assert_ne!(refused, replacement);
     let command = rx.recv().unwrap();
@@ -201,7 +207,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
@@ -217,12 +223,12 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
         voice,
         graph_id: original,
         definition: Box::new(definition.clone()),
-        options: SourceGraphOptions {
+        options: AudioSourceGraphOptions {
             tail_seconds: 0.0,
             ..Default::default()
         },
         at: 4,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
     };
     let retained = memory.usage(None).reserved_bytes;
     assert!(matches!(edit.apply(&mut context), Err(AudioError::CommandQueueFull)));

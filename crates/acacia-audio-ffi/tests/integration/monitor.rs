@@ -65,7 +65,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         assert_eq!(read(handle).position_seconds, 16.0 / 48_000.0);
         scope.with_mut(|world| {
             AudioState::of_mut(&mut world.resource_mut::<Audio>())
-                .stop(high, acacia_audio::AudioFade::NONE)
+                .stop(high, acacia_audio::AudioFade::IMMEDIATE)
                 .unwrap();
             AudioState::of(&world.resource::<Audio>()).render(16).unwrap();
         });

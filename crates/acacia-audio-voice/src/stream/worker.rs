@@ -35,7 +35,7 @@ pub struct StreamOpen {
     pub codec: AudioCodec,
     pub source_rate: u32,
     pub channels: u16,
-    pub buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+    pub buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -71,7 +71,7 @@ pub struct SharedDriver {
     storage: Arc<acacia_audio_core::memory::MemoryReservation>,
 }
 pub struct DriverState {
-    buffers: Option<acacia_audio_codec::stream::buffers::StreamBufferOptions>,
+    buffers: Option<acacia_audio_codec::stream::buffers::AudioStreamBufferOptions>,
     #[cfg(feature = "test-support")]
     pub receiver: Receiver<PreparedStreamRequest>,
     #[cfg(not(feature = "test-support"))]
@@ -232,7 +232,7 @@ impl StreamDriver {
 
     pub fn configure_buffers(
         &self,
-        options: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+        options: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
         let mut state = self.shared.state.lock().expect("audio stream configuration");

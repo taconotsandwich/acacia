@@ -50,10 +50,10 @@ fn command_capture_pending_graph_snapshot_validates_identity_order_type_and_capa
 
 #[test]
 fn command_capture_pending_graph_snapshot_restores_typed_values_and_control_credits() {
-    let pins = [crate::GraphInterfacePin {
+    let pins = [crate::AudioGraphInterfacePin {
         name: "gain".into(),
-        signal: GraphSignal::Float,
-        source: crate::GraphPin::new(1, "out"),
+        signal: AudioGraphSignal::Float,
+        source: crate::AudioGraphPin::new(1, "out"),
     }];
     let (mut pending, mut control) =
         PendingControls::new(4, &pins, &acacia_audio_core::AudioMemory::default()).unwrap();
@@ -77,12 +77,12 @@ fn command_capture_pending_graph_snapshot_restores_typed_values_and_control_cred
         )
         .unwrap();
     assert!(matches!(
-        control.send("gain", Some(GraphValue::Float(0.7)), 21),
+        control.send("gain", Some(AudioGraphValue::Float(0.7)), 21),
         Err(AudioError::CommandQueueFull)
     ));
     pending.apply(19, &mut values);
     assert_eq!(values[0].float().to_bits(), (-0.0f32).to_bits());
-    control.send("gain", Some(GraphValue::Float(0.7)), 21).unwrap();
+    control.send("gain", Some(AudioGraphValue::Float(0.7)), 21).unwrap();
     pending.apply(20, &mut values);
     assert_eq!(
         values[1..],

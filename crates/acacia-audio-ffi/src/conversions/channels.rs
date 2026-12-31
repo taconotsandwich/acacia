@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
 
 use crate::value::status_from_audio_error;
-use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeaker, AudioSpeakerLayout};
 
 /// Copies the mix matrix a script passed, or `None` for a null matrix.
 ///
@@ -33,7 +33,7 @@ impl FromFfi<FfiAudioSpeakerLayout> for AudioSpeakerLayout {
         if value.speaker_count == 0 {
             return Self::discrete(value.channels);
         }
-        if value.speaker_count != value.channels || usize::from(value.speaker_count) > Speaker::ALL.len() {
+        if value.speaker_count != value.channels || usize::from(value.speaker_count) > AudioSpeaker::ALL.len() {
             return Err(acacia_audio_core::channels::invalid(
                 "speaker count must equal channel count and be at most 18",
             ));
@@ -41,7 +41,7 @@ impl FromFfi<FfiAudioSpeakerLayout> for AudioSpeakerLayout {
         Self::new(
             value.speakers[..usize::from(value.speaker_count)]
                 .iter()
-                .map(|id| Speaker::from_id(*id))
+                .map(|id| AudioSpeaker::from_id(*id))
                 .collect::<Result<_, _>>()?,
         )
     }

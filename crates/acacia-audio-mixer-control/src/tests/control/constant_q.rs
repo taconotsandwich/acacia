@@ -15,7 +15,7 @@ fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioComman
 #[test]
 fn a_constant_q_tap_runs_from_its_start_until_its_stop() {
     let (mut mixer, receiver) = controls();
-    let options = ConstantQOptions {
+    let options = AudioConstantQOptions {
         min_hz: 440.0,
         bands: 12,
         ..Default::default()

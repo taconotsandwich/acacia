@@ -4,7 +4,7 @@
 //! it also does to the motion.
 
 use crate::{AudioMixer, AudioState};
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioBusId, AudioError};
 /// How long one update keeps a device moving. It outlives a normal frame, so
 /// motion is continuous, and a stalled mix (pause, a lost output) stops by itself.
@@ -26,7 +26,7 @@ struct HapticBus {
     device: u32,
     low_gain: f32,
     high_gain: f32,
-    envelope: EnvelopeOptions,
+    envelope: AudioEnvelopeOptions,
     started_envelope: bool,
     sequence: Option<u64>,
     level: f32,
@@ -63,7 +63,7 @@ impl AudioState {
         device: u32,
         low_gain: f32,
         high_gain: f32,
-        envelope: &EnvelopeOptions,
+        envelope: &AudioEnvelopeOptions,
     ) -> Result<(), AudioError> {
         validate_gain("low_gain", low_gain)?;
         validate_gain("high_gain", high_gain)?;
@@ -124,7 +124,7 @@ impl AudioState {
 
     /// The envelope settings a row was started with, so the row can be started
     /// again as it was. A meter that was already measuring the bus keeps its own.
-    pub fn haptic_bus_envelope(&self, bus: &str) -> Option<EnvelopeOptions> {
+    pub fn haptic_bus_envelope(&self, bus: &str) -> Option<AudioEnvelopeOptions> {
         let rows = &self.lanes.output.haptics.rows;
         Some(rows.iter().find(|row| row.name == bus)?.envelope)
     }

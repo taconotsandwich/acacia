@@ -35,7 +35,7 @@ fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
         .apply_command(AudioCommand::SetVoiceTapeSpeed {
             voice_id: AudioVoiceId(1),
             speed: 0.5,
-            ramp: AudioFade::NONE,
+            ramp: AudioFade::IMMEDIATE,
         })
         .unwrap();
     let mut output = [0.0; 2 * 64];

@@ -30,7 +30,7 @@ pub struct AudioVoiceInspection {
     pub sends: Vec<VoiceSend>,
     /// In processing order; the slot remains the handle's identity.
     pub effects: Vec<AudioEffectInspection>,
-    pub graph_inputs: Option<Vec<acacia_audio_source_graph::GraphInterfacePin>>,
+    pub graph_inputs: Option<Vec<acacia_audio_source_graph::AudioGraphInterfacePin>>,
     /// Identifies the graph accepting controls, including an accepted replacement.
     pub graph_id: Option<u64>,
 }
@@ -40,7 +40,7 @@ pub struct AudioEffectInspection {
     pub handle: AudioEffect,
     pub kind: AudioEffectKind,
     pub bypass: bool,
-    pub load_state: crate::control::EffectLoadState,
+    pub load_state: crate::control::AudioEffectLoadState,
     pub latency_frames: usize,
     pub cost: CpuCost,
     pub parameters: Vec<AudioEffectParameterInspection>,

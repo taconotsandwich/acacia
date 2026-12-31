@@ -1,6 +1,6 @@
 use super::HapticMotors;
 use crate::{AudioMixer, AudioState};
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[derive(Default)]
@@ -25,7 +25,7 @@ fn a_haptic_row_reports_its_device_and_gains_until_its_bus_stops_driving() {
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     audio
-        .start_haptic_bus(&mut mixer, "SFX", 7, 0.5, 2.0, &EnvelopeOptions::default())
+        .start_haptic_bus(&mut mixer, "SFX", 7, 0.5, 2.0, &AudioEnvelopeOptions::default())
         .unwrap();
 
     assert_eq!(audio.haptic_bus("SFX"), Some((7, 0.0, 0.5, 2.0)));

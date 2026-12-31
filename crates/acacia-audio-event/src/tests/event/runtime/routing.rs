@@ -82,7 +82,7 @@ fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
     h.tick();
     assert_eq!(h.receiver.len(), 1);
     assert_level(&h.render(8), 0.25);
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

@@ -6,7 +6,7 @@ use std::sync::{
 
 use super::{GraphRenderer, controls::GraphControl};
 
-use crate::GraphReplacementState;
+use crate::AudioGraphReplacementState;
 use acacia_audio_capture_api::FadeState;
 use acacia_audio_clock::AudioFade;
 
@@ -81,7 +81,7 @@ impl GraphReplacement {
     pub fn reject(&self) {
         self.status
             .value
-            .store(GraphReplacementState::Rejected as u8, Ordering::Release);
+            .store(AudioGraphReplacementState::Rejected as u8, Ordering::Release);
     }
 
     pub fn begin_tail(&mut self) {
@@ -91,9 +91,9 @@ impl GraphReplacement {
     pub fn restore_history(&mut self, fade: FadeState, started: bool, complete: bool) {
         self.status.value.store(
             if started {
-                GraphReplacementState::Active as u8
+                AudioGraphReplacementState::Active as u8
             } else {
-                GraphReplacementState::Pending as u8
+                AudioGraphReplacementState::Pending as u8
             },
             Ordering::Release,
         );
@@ -189,7 +189,7 @@ impl GraphVoice {
             replacement
                 .status
                 .value
-                .store(GraphReplacementState::Active as u8, Ordering::Release);
+                .store(AudioGraphReplacementState::Active as u8, Ordering::Release);
         }
         let weight = replacement.fade.advance();
         if !replacement.fade.active {
@@ -221,7 +221,7 @@ impl GraphVoice {
         retired
             .status
             .value
-            .store(GraphReplacementState::Complete as u8, Ordering::Release);
+            .store(AudioGraphReplacementState::Complete as u8, Ordering::Release);
         Some(retired)
     }
 }
@@ -267,7 +267,7 @@ impl GraphReplacementInternal for GraphReplacement {
             at,
             requested_fade: fade,
             status: Arc::new(ReplacementStatus {
-                value: AtomicU8::new(GraphReplacementState::Pending as u8),
+                value: AtomicU8::new(AudioGraphReplacementState::Pending as u8),
                 _storage: status_storage,
             }),
             fade: FadeState::new_fade_in(duration, fade.shape),

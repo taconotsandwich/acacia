@@ -92,18 +92,18 @@ pub enum AudioImportAmbisonic {
 }
 
 impl AudioImportAmbisonic {
-    fn resolve(self, source: &Path) -> Option<acacia_audio_core::channels::AmbisonicFormat> {
-        use acacia_audio_core::channels::AmbisonicFormat;
+    fn resolve(self, source: &Path) -> Option<acacia_audio_core::channels::AudioAmbisonicFormat> {
+        use acacia_audio_core::channels::AudioAmbisonicFormat;
         match self {
             Self::None => None,
-            Self::Ambix => Some(AmbisonicFormat::Ambix),
-            Self::Fuma => Some(AmbisonicFormat::Fuma),
+            Self::Ambix => Some(AudioAmbisonicFormat::Ambix),
+            Self::Fuma => Some(AudioAmbisonicFormat::Fuma),
             Self::Auto => {
                 let stem = source.file_stem()?.to_str()?.to_ascii_lowercase();
                 if stem.ends_with("_ambix") {
-                    Some(AmbisonicFormat::Ambix)
+                    Some(AudioAmbisonicFormat::Ambix)
                 } else if stem.ends_with("_fuma") {
-                    Some(AmbisonicFormat::Fuma)
+                    Some(AudioAmbisonicFormat::Fuma)
                 } else {
                     None
                 }

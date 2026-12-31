@@ -155,7 +155,7 @@ fn cancelling_a_scheduled_member_cancels_every_member_before_the_future_start() 
     engine
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(1),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     render(&mut engine, 1);
@@ -189,7 +189,7 @@ fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
     engine
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(1),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     let output = render(&mut engine, 32);

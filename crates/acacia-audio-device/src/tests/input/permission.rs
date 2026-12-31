@@ -118,7 +118,7 @@ fn the_permission_the_host_holds_is_reported() {
     input.request_permission().unwrap();
     assert_eq!(input.permission(), AudioInputPermission::Granted);
     assert_eq!(input.permission_host().requests(), 0);
-    assert_eq!(input.error(), None);
+    assert_eq!(input.permission_error(), None);
 }
 
 #[test]

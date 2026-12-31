@@ -2,7 +2,7 @@ use super::*;
 use crate::voice::stream::resize::PreparedStreamBuffer;
 use acacia_audio_codec::StreamBufferOptionsInternal;
 pub(crate) struct PreparedStreamPolicy {
-    buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+    buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     capacity_frames: usize,
     replacement: Option<PreparedStreamBuffer>,
     input: DecodeInput,
@@ -11,7 +11,7 @@ pub(crate) struct PreparedStreamPolicy {
 impl DecodedStream {
     pub(crate) fn prepare_policy(
         &self,
-        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     ) -> Result<PreparedStreamPolicy, AudioError> {
         let capacity_frames = buffers.capacity_frames(self.producer.sample_rate())?;
         let replacement = (capacity_frames != self.producer.capacity_frames())
@@ -67,7 +67,7 @@ impl DecodedStream {
         (self.refill_count, self.decoded_frames)
     }
 
-    pub(crate) fn add_buffer_status(&self, status: &mut acacia_audio_codec::stream::buffers::StreamBufferStatus) {
+    pub(crate) fn add_buffer_status(&self, status: &mut acacia_audio_codec::stream::buffers::AudioStreamBufferStatus) {
         if self.released() {
             return;
         }

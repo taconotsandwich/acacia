@@ -2,7 +2,7 @@ use crate::definition::AudioSourceGraphDefinition as ControlDefinition;
 use crate::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_clock::ports::ControlHost;
 
-use super::super::{GraphLayout, SourceGraphOptions};
+use super::super::{AudioGraphLayout, AudioSourceGraphOptions};
 use super::clip::GraphClip;
 use super::*;
 use acacia_audio_core::GraphErrorInternal;
@@ -24,9 +24,9 @@ struct PreparedNode {
 #[derive(Debug)]
 pub struct Program {
     pub(crate) definition: AudioSourceGraphDefinition,
-    pub(crate) layout: GraphLayout,
+    pub(crate) layout: AudioGraphLayout,
     pub(crate) rate: u32,
-    pub(crate) options: SourceGraphOptions,
+    pub(crate) options: AudioSourceGraphOptions,
     pub(crate) clips: BTreeMap<String, Arc<AudioClip>>,
     nodes: Box<[PreparedNode]>,
     effects: DspBuffer<Option<PresetParameters>>,
@@ -44,9 +44,9 @@ pub struct Program {
 impl Program {
     pub(crate) fn new<H: ControlHost>(
         definition: &ControlDefinition<H>,
-        layout: GraphLayout,
+        layout: AudioGraphLayout,
         rate: u32,
-        options: SourceGraphOptions,
+        options: AudioSourceGraphOptions,
         clips: BTreeMap<String, Arc<AudioClip>>,
         effects: DspBuffer<Option<PresetParameters>>,
         storage: acacia_audio_core::memory::MemoryReservation,
@@ -67,11 +67,11 @@ impl Program {
             .iter()
             .find(|pin| pin.name == "audio")
             .ok_or_else(|| GraphError::new(None, Some("audio"), "playback requires a named audio output"))?;
-        let GraphSignal::Audio { channels } = audio.signal else {
+        let AudioGraphSignal::Audio { channels } = audio.signal else {
             return Err(GraphError::new(None, Some("audio"), "playback output must carry audio"));
         };
         let completion = layout.outputs.iter().find(|pin| pin.name == "finished");
-        if completion.is_some_and(|pin| pin.signal != GraphSignal::Trigger) {
+        if completion.is_some_and(|pin| pin.signal != AudioGraphSignal::Trigger) {
             return Err(GraphError::new(
                 None,
                 Some("finished"),
@@ -99,7 +99,7 @@ impl Program {
         let mut delays = Vec::new();
         for (index, node) in definition.nodes.iter().enumerate() {
             if let SourceGraphNodeKind::Input { name, signal, default } = &node.kind {
-                if matches!(signal, GraphSignal::Audio { .. }) {
+                if matches!(signal, AudioGraphSignal::Audio { .. }) {
                     return Err(GraphError::new(
                         Some(node.id),
                         Some("out"),

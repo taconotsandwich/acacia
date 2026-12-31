@@ -1,7 +1,7 @@
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_core::AudioError;
-use acacia_audio_spatial::{AudioGeometryOcclusion, GeometryDimension};
+use acacia_audio_spatial::{AudioGeometryDimension, AudioGeometryOcclusion};
 
 impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
     fn into_ffi(self) -> FfiAudioGeometryOcclusionOptions {
@@ -20,8 +20,8 @@ impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
 impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
     fn from_ffi(value: FfiAudioGeometryOcclusionOptions) -> Result<Self, AudioError> {
         let dimension = match value.dimension {
-            2 => GeometryDimension::TwoD,
-            3 => GeometryDimension::ThreeD,
+            2 => AudioGeometryDimension::TwoD,
+            3 => AudioGeometryDimension::ThreeD,
             _ => {
                 return Err(acacia_audio_spatial::geometry::invalid(
                     "dimension must be two (2) or three (3)",

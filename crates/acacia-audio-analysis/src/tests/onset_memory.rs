@@ -4,7 +4,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn onset_rejection_is_allocation_free_and_failed_preparation_releases_its_charge() {
-    let options = OnsetOptions::default();
+    let options = AudioOnsetOptions::default();
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Analysis), 0).unwrap();
     let operations = measure_memory_operations(|| {
@@ -36,7 +36,7 @@ fn onset_rejection_is_allocation_free_and_failed_preparation_releases_its_charge
 #[test]
 fn retained_onset_events_remain_charged_after_the_detector_is_removed() {
     let memory = AudioMemory::default();
-    let options = OnsetOptions {
+    let options = AudioOnsetOptions {
         event_capacity: 1,
         ..Default::default()
     };

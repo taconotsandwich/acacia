@@ -1,8 +1,8 @@
 use acacia_audio_clock::AudioFade;
-use acacia_audio_core::ConcurrencyOptions;
+use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::{
-    event::concurrency::AudioConcurrencyRule, event::concurrency::ConcurrencySettings,
+    event::concurrency::AudioConcurrencyRule, event::concurrency::AudioConcurrencySettings,
     event::concurrency::MAX_CONCURRENCY_GROUPS, event::concurrency::invalid, event::concurrency::validate_group,
 };
 
@@ -36,7 +36,7 @@ pub enum AudioConcurrencyPlayback {
 pub enum MemberSource {
     Event(Arc<AudioEvent>),
     Voice {
-        options: ConcurrencyOptions,
+        options: AudioConcurrencyOptions,
         _storage: acacia_audio_core::memory::MemoryReservation,
     },
 }
@@ -179,7 +179,7 @@ impl Concurrency {
         }
     }
 
-    pub fn configure(&mut self, name: &str, settings: ConcurrencySettings) -> Result<(), AudioError> {
+    pub fn configure(&mut self, name: &str, settings: AudioConcurrencySettings) -> Result<(), AudioError> {
         validate_group(name, settings)?;
         self.prune_finished();
         if self.settings.get(name).map(|group| group.value) == Some(settings) {
@@ -221,7 +221,7 @@ impl Concurrency {
         Ok(())
     }
 
-    pub fn settings(&self, name: &str) -> Option<ConcurrencySettings> {
+    pub fn settings(&self, name: &str) -> Option<AudioConcurrencySettings> {
         self.settings.get(name).map(|group| group.value)
     }
 
@@ -331,7 +331,7 @@ impl Concurrency {
     }
 }
 
-fn retrigger_frames(settings: ConcurrencySettings, rate: u32) -> u64 {
+fn retrigger_frames(settings: AudioConcurrencySettings, rate: u32) -> u64 {
     (f64::from(settings.retrigger_seconds) * f64::from(rate)).ceil() as u64
 }
 

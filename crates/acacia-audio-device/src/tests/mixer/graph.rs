@@ -288,8 +288,8 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-    mixer.set_bus_volume(AudioBusId(1), 0.5, AudioFade::NONE).unwrap();
-    assert!(mixer.set_bus_volume(AudioBusId(1), 0.25, AudioFade::NONE).is_err());
+    mixer.set_bus_volume(AudioBusId(1), 0.5, AudioFade::IMMEDIATE).unwrap();
+    assert!(mixer.set_bus_volume(AudioBusId(1), 0.25, AudioFade::IMMEDIATE).is_err());
     assert!(
         mixer
             .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PostFader)
@@ -380,7 +380,7 @@ fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(1),
             volume: 0.0,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     engine

@@ -1,7 +1,7 @@
 use crate::AudioError;
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct ConcurrencyOptions {
+pub struct AudioConcurrencyOptions {
     pub groups: Vec<String>,
     pub owner: u64,
     /// Exclude this voice from group and engine-capacity stealing. It still
@@ -9,7 +9,7 @@ pub struct ConcurrencyOptions {
     pub protected: bool,
 }
 
-impl ConcurrencyOptions {
+impl AudioConcurrencyOptions {
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.groups.len() > 8 {
             return Err(AudioError::InvalidEvent(

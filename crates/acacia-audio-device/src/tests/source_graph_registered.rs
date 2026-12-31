@@ -3,8 +3,8 @@ use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::EffectDefinition};
 
 use super::*;
@@ -64,19 +64,19 @@ fn definition() -> AudioSourceGraphDefinition {
         .node(
             3,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Float(0.5),
+                value: AudioGraphValue::Float(0.5),
             },
         )
         .node(
             4,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Integer(3),
+                value: AudioGraphValue::Integer(3),
             },
         )
         .node(
             5,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Boolean(true),
+                value: AudioGraphValue::Boolean(true),
             },
         )
         .connect(pin(1, "audio"), pin(2, "audio"))
@@ -101,10 +101,10 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     assert_eq!(
         pins.iter().map(|pin| pin.signal).collect::<Vec<_>>(),
         [
-            GraphSignal::Audio { channels: 1 },
-            GraphSignal::Float,
-            GraphSignal::Integer,
-            GraphSignal::Boolean,
+            AudioGraphSignal::Audio { channels: 1 },
+            AudioGraphSignal::Float,
+            AudioGraphSignal::Integer,
+            AudioGraphSignal::Boolean,
         ]
     );
     assert!(pins.iter().all(|pin| pin.name != "param_3"));

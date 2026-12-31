@@ -23,7 +23,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             occlusion: 0.7,
             obstruction: 0.3,
         };
-        let attenuation = acacia_audio_spatial::spatial::attenuation::Attenuation {
+        let attenuation = acacia_audio_spatial::spatial::attenuation::AudioAttenuation {
             min_distance: 2.0,
             max_distance: 20.0,
             model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Custom {

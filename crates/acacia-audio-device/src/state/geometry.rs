@@ -6,11 +6,11 @@ use acacia_audio_spatial::GeometryOcclusionOptionsInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::geometry::{GeometryVoice, invalid};
 use acacia_audio_spatial::{
-    geometry::AudioGeometryOcclusion, geometry::GeometryOcclusionState, spatial::listeners::MAX_LISTENERS,
+    geometry::AudioGeometryOcclusion, geometry::AudioGeometryOcclusionState, spatial::listeners::MAX_LISTENERS,
     spatial::occlusion::AudioOcclusion,
 };
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-use acacia_audio_spatial::{geometry::GeometryOcclusionStatus, spatial::listeners::AudioListenerSelection};
+use acacia_audio_spatial::{geometry::AudioGeometryOcclusionStatus, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -54,8 +54,11 @@ pub(super) fn position_update(command: &AudioCommand) -> Option<(AudioVoiceId, O
 }
 
 impl AudioState {
-    pub fn voice_geometry_occlusion(&self, voice: AudioVoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
-        if self.voice_state(voice) == AudioPlaybackState::Inactive {
+    pub fn voice_geometry_occlusion(
+        &self,
+        voice: AudioVoiceId,
+    ) -> Result<Option<AudioGeometryOcclusionState>, AudioError> {
+        if self.voice_state(voice) == AudioPlaybackState::Invalid {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self.tracked(voice)?.geometry.as_ref().map(|value| value.state))
@@ -176,7 +179,7 @@ impl AudioState {
                 position.unwrap_or(Vec3::ZERO),
             );
             let mask = selected.iter().fold(0, |mask, (index, _, _)| mask | (1 << index));
-            if geometry.state.status == GeometryOcclusionStatus::Ready
+            if geometry.state.status == AudioGeometryOcclusionStatus::Ready
                 && geometry.state.checked_listeners == mask
                 && position.is_some()
                 && geometry.elapsed < f64::from(geometry.state.options.query_interval_seconds)
@@ -187,8 +190,8 @@ impl AudioState {
                 .tracked_audio_sources
                 .iter()
                 .find_map(|(source, voices)| voices.contains(&voice).then_some(source.entity));
-            let mut state = GeometryOcclusionState {
-                status: GeometryOcclusionStatus::Ready,
+            let mut state = AudioGeometryOcclusionState {
+                status: AudioGeometryOcclusionStatus::Ready,
                 checked_listeners: 0,
                 blocked_listeners: 0,
                 ..geometry.state
@@ -209,7 +212,7 @@ impl AudioState {
                         source_entity,
                         options: state.options,
                     }) else {
-                        state.status = GeometryOcclusionStatus::WorldUnavailable;
+                        state.status = AudioGeometryOcclusionStatus::WorldUnavailable;
                         state.checked_listeners = 0;
                         state.blocked_listeners = 0;
                         values.fill(None);
@@ -222,7 +225,7 @@ impl AudioState {
                     }
                 }
             } else {
-                state.status = GeometryOcclusionStatus::NoPosition;
+                state.status = AudioGeometryOcclusionStatus::NoPosition;
             }
             updates.push((voice, state, values));
         }

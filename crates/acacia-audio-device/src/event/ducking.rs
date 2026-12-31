@@ -30,9 +30,9 @@ impl Concurrency {
             }
             self.ducking_scratch.sort_unstable_by(|a, b| {
                 let rank = match settings.ducking.mode {
-                    acacia_audio_mixer::event::ducking::DuckingMode::Age => std::cmp::Ordering::Equal,
-                    acacia_audio_mixer::event::ducking::DuckingMode::Distance => a.distance.total_cmp(&b.distance),
-                    acacia_audio_mixer::event::ducking::DuckingMode::Priority => b.priority.cmp(&a.priority),
+                    acacia_audio_mixer::event::ducking::AudioDuckingMode::Age => std::cmp::Ordering::Equal,
+                    acacia_audio_mixer::event::ducking::AudioDuckingMode::Distance => a.distance.total_cmp(&b.distance),
+                    acacia_audio_mixer::event::ducking::AudioDuckingMode::Priority => b.priority.cmp(&a.priority),
                 };
                 a.owner
                     .cmp(&b.owner)

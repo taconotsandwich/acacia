@@ -274,7 +274,7 @@ fn a_lost_device_ends_the_capture_and_says_why() {
     assert!(!bench.microphone.is_open());
     let audio_audio = bench.rig.app().world.resource::<Audio>();
     let audio = AudioState::of(&audio_audio);
-    assert_eq!(audio.voice_state(voice), AudioPlaybackState::Inactive);
+    assert_eq!(audio.voice_state(voice), AudioPlaybackState::Invalid);
     drop(audio_audio);
 
     bench.start(AudioInputOptions::default());
@@ -307,7 +307,7 @@ fn monitoring_ends_apart_from_the_capture_and_with_it() {
 
     bench.rig.handle(InputCommand::StopMonitor);
     bench.rig.render(BLOCK);
-    assert_eq!(state(&mut bench), AudioPlaybackState::Inactive);
+    assert_eq!(state(&mut bench), AudioPlaybackState::Invalid);
     let capture = bench.rig.status().capture.unwrap();
     assert_eq!(capture.monitor, None);
     assert!(bench.microphone.is_open());

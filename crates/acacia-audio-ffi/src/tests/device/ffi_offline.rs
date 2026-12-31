@@ -142,7 +142,7 @@ fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
     };
     assert_eq!(acacia_audio_analysis_get_envelope(id, Out::from(&mut reading)), 1);
     assert_eq!(reading.level, 0.5);
-    let mut loudness = crate::device::analysis::ffi_loudness(acacia_audio_analysis::LoudnessSnapshot::default());
+    let mut loudness = crate::device::analysis::ffi_loudness(acacia_audio_analysis::AudioLoudnessSnapshot::default());
     let mut counts = [u64::MAX; 1002];
     assert_eq!(read_histogram(id, &mut loudness, &mut counts, 999), 1000);
     assert_eq!(counts, [u64::MAX; 1002]);

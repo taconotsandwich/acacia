@@ -3,8 +3,8 @@ use glam::Vec3;
 use super::*;
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
 use acacia_audio_mixer::{
-    backend::AudioBackend, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AmbisonicOrder,
-    schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
+    backend::AudioBackend, schema::hdr::AudioHdrConfig, schema::hdr::AudioHdrReleaseMode,
+    schema::output::AmbisonicOrder, schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
 };
 use acacia_audio_spatial::{
     schema::AudioDiffractionSettings, schema::AudioPortal, schema::AudioReflectSettings, schema::AudioRoom,
@@ -51,13 +51,13 @@ fn language_variants() -> AudioLanguageVariants {
 
 #[test]
 fn settings_round_trip() {
-    round_trip(&HdrConfig::default());
-    round_trip(&HdrConfig {
+    round_trip(&AudioHdrConfig::default());
+    round_trip(&AudioHdrConfig {
         threshold_db: -6.0,
         ratio: 2.0,
         attack_seconds: 0.01,
         release_seconds: 0.5,
-        release_mode: HdrReleaseMode::Linear,
+        release_mode: AudioHdrReleaseMode::Linear,
     });
     round_trip(&room());
     round_trip(&portal());
@@ -86,15 +86,15 @@ fn settings_round_trip() {
 
 #[test]
 fn hdr_rejects_invalid_data() {
-    HdrConfig::default().validate().unwrap();
-    let cases: Edits<HdrConfig, 4> = [
+    AudioHdrConfig::default().validate().unwrap();
+    let cases: Edits<AudioHdrConfig, 4> = [
         (|hdr| hdr.threshold_db = f32::NAN, "threshold_db"),
         (|hdr| hdr.ratio = 0.5, "ratio"),
         (|hdr| hdr.attack_seconds = -1.0, "attack_seconds"),
         (|hdr| hdr.release_seconds = f32::INFINITY, "release_seconds"),
     ];
     for (edit, expected) in cases {
-        let mut hdr = HdrConfig::default();
+        let mut hdr = AudioHdrConfig::default();
         edit(&mut hdr);
         assert_invalid(hdr.validate(), expected);
     }

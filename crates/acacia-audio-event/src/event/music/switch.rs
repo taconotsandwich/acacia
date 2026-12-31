@@ -234,7 +234,7 @@ impl AudioEvents {
         let request = ChildRequest {
             event,
             parameters: &on.switch.child.parameters,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
             at: None,
         };
         if !self.reselect_child(on.id, instance, tick, request)? {

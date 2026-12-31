@@ -29,8 +29,8 @@ fn setup(config: AudioMixerSettings) -> (acacia_ecs::World, crossbeam_channel::R
 #[test]
 fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
     let layout = acacia_audio_core::AudioSpeakerLayout::new(vec![
-        acacia_audio_core::Speaker::TopBackRight,
-        acacia_audio_core::Speaker::SideLeft,
+        acacia_audio_core::AudioSpeaker::TopBackRight,
+        acacia_audio_core::AudioSpeaker::SideLeft,
     ])
     .unwrap();
     let (mut world, receiver) = setup(AudioMixerSettings {

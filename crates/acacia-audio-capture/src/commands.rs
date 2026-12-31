@@ -204,7 +204,7 @@ value_commands! {
     ClearMidiMessages { voice_id: AudioVoiceId },
     SetMidiLooping { voice_id: AudioVoiceId, looping: bool },
     SetAmbisonicRotation { voice_id: AudioVoiceId, rotation: glam::Quat },
-    SetGranular { voice_id: AudioVoiceId, options: acacia_audio_voice::voice::granular::GranularOptions },
+    SetGranular { voice_id: AudioVoiceId, options: acacia_audio_voice::voice::granular::AudioGranularOptions },
     SeekGranular { voice_id: AudioVoiceId, seconds: f64, interpolation_seconds: f32 },
     SetOscillator { voice_id: AudioVoiceId, oscillator: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions },
     ResetOscillatorPhase { voice_id: AudioVoiceId, phase: f64 },

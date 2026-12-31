@@ -3,21 +3,21 @@ use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::AudioGraphPin;
+use super::AudioGraphSignal;
+use super::AudioGraphValue;
 use super::GraphConnection;
-use super::GraphPin;
-use super::GraphSignal;
-use super::GraphValue;
 use super::definition::{SourceGraphNode, SourceGraphNodeKind as Kind};
 use acacia_audio_core::GraphError;
 
 /// Default values applied to named value inputs before constructing a voice.
-pub type GraphPreset = BTreeMap<String, GraphValue>;
+pub type GraphPreset = BTreeMap<String, AudioGraphValue>;
 
 /// Pins and public input names belonging to one inserted subgraph. Outputs are
 /// available for further wiring; they do not become parent outputs implicitly.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GraphComposition {
-    pub outputs: BTreeMap<String, GraphPin>,
+    pub outputs: BTreeMap<String, AudioGraphPin>,
     pub inputs: BTreeMap<String, String>,
     pub nodes: BTreeMap<u32, u32>,
 }
@@ -39,7 +39,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
             let Kind::Input { signal, default, .. } = &mut node.kind else {
                 unreachable!("input node")
             };
-            if value.signal() != *signal || matches!(value, GraphValue::Float(value) if !value.is_finite()) {
+            if value.signal() != *signal || matches!(value, AudioGraphValue::Float(value) if !value.is_finite()) {
                 return Err(GraphError::new(
                     Some(node.id),
                     Some(name),
@@ -60,7 +60,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         &mut self,
         namespace: &str,
         subgraph: &Self,
-        bindings: &BTreeMap<String, GraphPin>,
+        bindings: &BTreeMap<String, AudioGraphPin>,
         preset: &GraphPreset,
     ) -> Result<GraphComposition, GraphError> {
         let fail = |pin: Option<&str>, message| GraphError::new(None, pin, message);
@@ -120,7 +120,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
             result.nodes.insert(node.id, next);
             let mut kind = node.kind.clone();
             if let Kind::Input { name, signal, .. } = &mut kind {
-                if matches!(signal, GraphSignal::Audio { .. }) {
+                if matches!(signal, AudioGraphSignal::Audio { .. }) {
                     return Err(fail(Some(name), "subgraph audio input requires a connection"));
                 }
                 let public = format!("{namespace}.{name}");
@@ -132,18 +132,18 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
             }
             nodes.push(SourceGraphNode { id: next, kind });
         }
-        let source = |pin: &GraphPin| {
+        let source = |pin: &AudioGraphPin| {
             bound
                 .get(&pin.node)
                 .cloned()
-                .unwrap_or_else(|| GraphPin::new(result.nodes[&pin.node], &pin.pin))
+                .unwrap_or_else(|| AudioGraphPin::new(result.nodes[&pin.node], &pin.pin))
         };
         let connections: Vec<_> = child
             .connections
             .iter()
             .map(|edge| GraphConnection {
                 from: source(&edge.from),
-                to: GraphPin::new(result.nodes[&edge.to.node], &edge.to.pin),
+                to: AudioGraphPin::new(result.nodes[&edge.to.node], &edge.to.pin),
             })
             .collect();
         result.outputs = child
@@ -161,7 +161,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         for node in self.nodes.iter().chain(&nodes) {
             if let Kind::Delay { signal, frames } = node.kind {
                 let channels = match signal {
-                    GraphSignal::Audio { channels } => channels,
+                    AudioGraphSignal::Audio { channels } => channels,
                     _ => 1,
                 };
                 delays = delays.saturating_add(u64::from(frames) * u64::from(channels));

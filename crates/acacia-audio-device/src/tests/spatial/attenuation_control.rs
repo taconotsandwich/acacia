@@ -42,7 +42,7 @@ fn playback_controller_and_queued_voice_share_one_prepared_attenuation() {
             &clip,
             &acacia_audio_mixer::state::options::AudioPlayOptions {
                 placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(glam::Vec3::Z)),
-                attenuation: Some(acacia_audio_spatial::spatial::attenuation::Attenuation {
+                attenuation: Some(acacia_audio_spatial::spatial::attenuation::AudioAttenuation {
                     model: model(),
                     ..Default::default()
                 }),

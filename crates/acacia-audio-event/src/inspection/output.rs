@@ -3,7 +3,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
@@ -21,7 +21,7 @@ pub struct HapticBusInspection {
     pub device: u32,
     pub low_gain: f32,
     pub high_gain: f32,
-    pub envelope: EnvelopeOptions,
+    pub envelope: AudioEnvelopeOptions,
     /// The envelope the last drive read.
     pub level: f32,
 }

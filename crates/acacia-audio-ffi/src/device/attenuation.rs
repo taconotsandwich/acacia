@@ -4,7 +4,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::AttenuationModelInternal;
-use acacia_audio_spatial::{spatial::attenuation::Attenuation, spatial::attenuation::AudioAttenuationMode};
+use acacia_audio_spatial::{spatial::attenuation::AudioAttenuation, spatial::attenuation::AudioAttenuationMode};
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -43,11 +43,11 @@ pub(crate) fn resolve(
     defaults: Option<&SourceDefaults<'_>>,
     force_spatial: bool,
     memory: &AudioMemory,
-) -> Result<(Option<Attenuation>, Option<MemoryReservation>), AudioError> {
+) -> Result<(Option<AudioAttenuation>, Option<MemoryReservation>), AudioError> {
     let Some(options) = options.filter(|options| options.flags & PLAY_OPT_ATTENUATION != 0) else {
         return match defaults {
             Some(defaults) => inherited(defaults, memory).map(|(value, storage)| (Some(value), storage)),
-            None => Ok((force_spatial.then(Attenuation::default), None)),
+            None => Ok((force_spatial.then(AudioAttenuation::default), None)),
         };
     };
     let (attenuation, storage) = explicit(
@@ -65,7 +65,7 @@ pub(crate) fn resolve(
 fn inherited(
     defaults: &SourceDefaults<'_>,
     memory: &AudioMemory,
-) -> Result<(Attenuation, Option<MemoryReservation>), AudioError> {
+) -> Result<(AudioAttenuation, Option<MemoryReservation>), AudioError> {
     let settings = defaults.settings;
     let mut min_distance = settings.min_distance;
     let mut max_distance = settings.max_distance;
@@ -89,7 +89,7 @@ fn inherited(
     }
     let storage = reserve(model.copy_storage_bytes(), memory)?;
     Ok((
-        Attenuation {
+        AudioAttenuation {
             min_distance,
             max_distance,
             model: model.into_owned(),
@@ -106,7 +106,7 @@ pub fn explicit(
     mode: u8,
     curve: &[FfiAudioAttenuationPoint],
     memory: &AudioMemory,
-) -> Result<(Attenuation, Option<MemoryReservation>), AudioError> {
+) -> Result<(AudioAttenuation, Option<MemoryReservation>), AudioError> {
     if !min_distance.is_finite() || min_distance <= 0.0 || !max_distance.is_finite() || max_distance <= min_distance {
         return Err(invalid("distances must be finite with 0 < min < max"));
     }
@@ -129,7 +129,7 @@ pub fn explicit(
         _ => return Err(invalid("model must be in 0..=4")),
     };
     Ok((
-        Attenuation {
+        AudioAttenuation {
             min_distance,
             max_distance,
             model,

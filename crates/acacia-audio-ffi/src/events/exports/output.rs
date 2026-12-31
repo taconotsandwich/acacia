@@ -6,7 +6,7 @@ use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::acces
 use crate::device::voice::with_audio_state_mut;
 use crate::events::status_from_audio_error;
 use crate::{conversions::channels, value};
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioChannelMixMatrix, AudioError};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
             Ok(bus) => bus,
             Err(status) => return status,
         };
-        let envelope = EnvelopeOptions {
+        let envelope = AudioEnvelopeOptions {
             attack_ms,
             release_ms,
             ..Default::default()

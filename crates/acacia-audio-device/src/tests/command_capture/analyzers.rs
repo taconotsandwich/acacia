@@ -14,8 +14,9 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 use acacia_audio_analysis::{
-    AudioAnalyzer, AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, ConstantQOptions,
-    ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, LoudnessHistogram, SpectrumAnalyzer,
+    AudioAnalyzer, AudioConstantQOptions, AudioConstantQSnapshot, AudioEnvelopeMode, AudioEnvelopeOptions,
+    AudioLoudnessHistogram, AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, EnvelopeAnalyzer,
+    SpectrumAnalyzer,
 };
 
 fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzerBlock {
@@ -66,9 +67,9 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     mixer
         .start_envelope(
             AudioBusId(0),
-            &EnvelopeOptions {
+            &AudioEnvelopeOptions {
                 hop_size: 17,
-                mode: EnvelopeMode::Rms,
+                mode: AudioEnvelopeMode::Rms,
                 ..Default::default()
             },
         )
@@ -89,7 +90,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     mixer
         .start_constant_q(
             AudioBusId(0),
-            &ConstantQOptions {
+            &AudioConstantQOptions {
                 min_hz: 800.0,
                 bands: 5,
                 bands_per_octave: 3,
@@ -152,13 +153,13 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     let replay = replay_finished(log.clone(), &run.samples);
     assert_eq!(replay.envelope(ids[0]), Some(envelope));
     assert_eq!(replay.loudness(ids[1]), Some(loudness));
-    let mut actual_histogram = LoudnessHistogram::default();
+    let mut actual_histogram = AudioLoudnessHistogram::default();
     assert!(replay.read_loudness_histogram(ids[1], &mut actual_histogram));
     assert_eq!(actual_histogram, histogram);
     let mut actual_spectrum = AudioSpectrumSnapshot::default();
     assert!(replay.read_spectrum(ids[2], &mut actual_spectrum));
     assert_eq!(actual_spectrum, spectrum);
-    let mut actual_q = ConstantQSnapshot::default();
+    let mut actual_q = AudioConstantQSnapshot::default();
     assert!(replay.read_constant_q(ids[3], &mut actual_q));
     assert_eq!(actual_q, constant_q);
     assert!(replay.envelope(ids[1]).is_none());
@@ -222,7 +223,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     )
     .unwrap();
     let analyzer = EnvelopeAnalyzer::new(
-        &EnvelopeOptions {
+        &AudioEnvelopeOptions {
             hop_size: 13,
             ..Default::default()
         },
@@ -300,7 +301,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
         })
         .unwrap();
     let analyzer = EnvelopeAnalyzer::new(
-        &EnvelopeOptions {
+        &AudioEnvelopeOptions {
             hop_size: 11,
             ..Default::default()
         },
@@ -338,7 +339,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
 fn command_capture_restores_prepared_analyzers_without_restarting_their_history() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let mut analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000, None).unwrap();
+    let mut analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default(), 48000, None).unwrap();
     analyzer.analyze(&[1.0; 512], 2, 48000, 0);
     let shared = analyzer.shared();
     run.audio
@@ -361,7 +362,7 @@ fn command_capture_restores_prepared_analyzers_without_restarting_their_history(
 fn command_capture_stopping_analyzer_capture_seals_reset_observations() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000, None).unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default(), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
@@ -396,7 +397,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let analyzer = EnvelopeAnalyzer::new(
-        &EnvelopeOptions {
+        &AudioEnvelopeOptions {
             hop_size: 7,
             ..Default::default()
         },
@@ -473,7 +474,7 @@ fn command_capture_command_budget_failure_detaches_analyzer_observations() {
     run.audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.7 })
         .unwrap();
-    let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000, None).unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default(), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {

@@ -36,7 +36,7 @@ impl AudioState {
     }
 
     pub fn voice_mix_matrix(&self, voice: AudioVoiceId) -> Result<Option<&AudioChannelMixMatrix>, AudioError> {
-        if self.voice_state(voice) == AudioPlaybackState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Invalid {
             return Err(AudioError::InvalidParameter {
                 name: "voice",
                 reason: "is not playing",

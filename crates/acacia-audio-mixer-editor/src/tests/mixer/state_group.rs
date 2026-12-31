@@ -110,15 +110,15 @@ fn a_name_that_would_dangle_is_refused() {
             "must not be empty",
         ),
         (
-            plan_set_transition(GROUP, "calm", "panic", AudioFade::NONE),
+            plan_set_transition(GROUP, "calm", "panic", AudioFade::IMMEDIATE),
             "unknown state 'panic'",
         ),
         (
-            plan_set_transition(GROUP, "panic", "calm", AudioFade::NONE),
+            plan_set_transition(GROUP, "panic", "calm", AudioFade::IMMEDIATE),
             "unknown state 'panic'",
         ),
         (
-            plan_set_transition(GROUP, "calm", "calm", AudioFade::NONE),
+            plan_set_transition(GROUP, "calm", "calm", AudioFade::IMMEDIATE),
             "must differ",
         ),
         (

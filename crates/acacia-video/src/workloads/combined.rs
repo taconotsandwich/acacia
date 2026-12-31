@@ -246,7 +246,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
         let mut audio = app.world.resource_mut::<Audio>();
         let state = AudioState::of_mut(&mut audio);
         for voice in voices {
-            state.stop(voice, AudioFade::NONE).unwrap();
+            state.stop(voice, AudioFade::IMMEDIATE).unwrap();
         }
         for _ in 0..3 {
             state.render_into(&mut output).unwrap();

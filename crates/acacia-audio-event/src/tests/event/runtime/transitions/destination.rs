@@ -52,7 +52,7 @@ fn with_destination(layered: bool, destination: TransitionDestination) -> AudioE
     let transition = &mut data.timeline.transitions[0];
     transition.destination = destination;
     transition.quantization = Quantization::Immediate;
-    transition.fade = AudioFade::NONE;
+    transition.fade = AudioFade::IMMEDIATE;
     data
 }
 

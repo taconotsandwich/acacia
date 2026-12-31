@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::topology::GraphRoutingInternal;
-use acacia_audio_clock::ClockAutomationTarget;
+use acacia_audio_clock::AudioAutomationTarget;
 
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
@@ -21,7 +21,7 @@ impl MixerEngine {
                 mut prepared,
             } => {
                 let slot = match target {
-                    ClockAutomationTarget::EffectParameter { effect, index } => {
+                    AudioAutomationTarget::EffectParameter { effect, index } => {
                         let chain = match effect.target_kind {
                             acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
                                 self.voice_mut(&voice).map(|voice| &mut voice.effects)
@@ -38,18 +38,18 @@ impl MixerEngine {
                         }
                         None
                     }
-                    ClockAutomationTarget::VoiceGain(id) => self.voice_mut(&id).map(|voice| &mut voice.gain_automation),
-                    ClockAutomationTarget::VoicePan(id) => self.voice_mut(&id).map(|voice| &mut voice.pan_automation),
-                    ClockAutomationTarget::VoiceTransposition(id) => self.voice_mut(&id).map(|voice| {
+                    AudioAutomationTarget::VoiceGain(id) => self.voice_mut(&id).map(|voice| &mut voice.gain_automation),
+                    AudioAutomationTarget::VoicePan(id) => self.voice_mut(&id).map(|voice| &mut voice.pan_automation),
+                    AudioAutomationTarget::VoiceTransposition(id) => self.voice_mut(&id).map(|voice| {
                         voice.install_time_stretch(&mut prepared);
                         &mut voice.transpose_automation
                     }),
-                    ClockAutomationTarget::BusGain(id) => self.find_bus_mut(id).map(|bus| &mut bus.gain_automation),
-                    ClockAutomationTarget::VoiceSend { voice, bus, tap } => self.voice_mut(&voice).and_then(|voice| {
+                    AudioAutomationTarget::BusGain(id) => self.find_bus_mut(id).map(|bus| &mut bus.gain_automation),
+                    AudioAutomationTarget::VoiceSend { voice, bus, tap } => self.voice_mut(&voice).and_then(|voice| {
                         acacia_audio_voice::voice::routing::send_slot(&voice.sends, bus, tap)
                             .map(|slot| &mut voice.send_automation[slot])
                     }),
-                    ClockAutomationTarget::BusSend {
+                    AudioAutomationTarget::BusSend {
                         source,
                         destination,
                         tap,

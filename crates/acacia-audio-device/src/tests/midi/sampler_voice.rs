@@ -158,7 +158,7 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         assert_eq!(monitor.read().messages, 1);
         assert_eq!(monitor.read().pending_messages, 0);
         assert_eq!(monitor.read().active_notes, 1);
-        audio.stop(voice, AudioFade::NONE).unwrap();
+        audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
         // The message follows the stop in the same command batch: its voice
         // has already gone, so the complete payload must be reclaimed later.
         send(&audio, voice, &[0x90, 65, 127], 0);

@@ -58,7 +58,7 @@ fn rejected_offline_preparation_does_not_admit_the_source_or_leak_analyzers() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(Some(AudioMemoryCategory::Samples), u64::MAX).unwrap();
     let invalid = AudioClipAnalysisOptions {
-        envelope: Some(crate::EnvelopeOptions {
+        envelope: Some(crate::AudioEnvelopeOptions {
             attack_ms: f32::NAN,
             ..Default::default()
         }),
@@ -79,7 +79,7 @@ fn offline_spectral_taps_share_the_job_budget_and_release_after_analysis() {
             window_size: 128,
             ..Default::default()
         }),
-        constant_q: Some(crate::ConstantQOptions {
+        constant_q: Some(crate::AudioConstantQOptions {
             min_hz: 1500.0,
             bands: 1,
             ..Default::default()

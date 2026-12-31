@@ -1,10 +1,10 @@
 use acacia_audio_analysis::{
-    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, LoudnessAnalyzer, LoudnessHistogram,
+    AudioAnalyzer, AudioEnvelopeMode, AudioEnvelopeOptions, AudioLoudnessHistogram, EnvelopeAnalyzer, LoudnessAnalyzer,
 };
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{
-    AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, ConstantQAnalyzer, ConstantQOptions,
-    ConstantQSnapshot, OnsetAnalyzer, OnsetOptions, SpectrumAnalyzer,
+    AudioConstantQOptions, AudioConstantQSnapshot, AudioOnsetOptions, AudioSpectrumOptions, AudioSpectrumSnapshot,
+    AudioSpectrumWindow, ConstantQAnalyzer, OnsetAnalyzer, SpectrumAnalyzer,
 };
 use acacia_audio_core::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
@@ -55,8 +55,8 @@ fn reject_corrupt(analyzer: &mut dyn AudioAnalyzer) {
 
 #[test]
 fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets() {
-    for mode in [EnvelopeMode::Peak, EnvelopeMode::Rms] {
-        let options = EnvelopeOptions {
+    for mode in [AudioEnvelopeMode::Peak, AudioEnvelopeMode::Rms] {
+        let options = AudioEnvelopeOptions {
             mode,
             hop_size: 37,
             ..Default::default()
@@ -81,7 +81,7 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
             }
             reject_corrupt(&mut restored);
             let mut wrong = EnvelopeAnalyzer::new(
-                &EnvelopeOptions {
+                &AudioEnvelopeOptions {
                     hop_size: 38,
                     ..options
                 },
@@ -117,8 +117,8 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
                 let input = signal(more, channels, 1000001);
                 original.analyze(&input, channels, rate, 1000001);
                 restored.analyze(&input, channels, rate, 1000001);
-                let mut expected = LoudnessHistogram::default();
-                let mut actual = LoudnessHistogram::default();
+                let mut expected = AudioLoudnessHistogram::default();
+                let mut actual = AudioLoudnessHistogram::default();
                 assert_eq!(
                     restored.shared().read_histogram(&mut actual),
                     original.shared().read_histogram(&mut expected)
@@ -207,7 +207,7 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
 #[cfg(feature = "analysis")]
 #[test]
 fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
-    let options = ConstantQOptions {
+    let options = AudioConstantQOptions {
         min_hz: 220.0,
         bands: 24,
         hop_size: 79,
@@ -227,8 +227,8 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
             let input = signal(frames, 2, 4001);
             original.analyze(&input, 2, 48000, 4001);
             restored.analyze(&input, 2, 48000, 4001);
-            let mut actual = ConstantQSnapshot::default();
-            let mut expected = ConstantQSnapshot::default();
+            let mut actual = AudioConstantQSnapshot::default();
+            let mut expected = AudioConstantQSnapshot::default();
             assert_eq!(
                 restored.shared().read_into(&mut actual),
                 original.shared().read_into(&mut expected)
@@ -238,7 +238,7 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
         }
         reject_corrupt(&mut restored);
         let mut wrong = ConstantQAnalyzer::new(
-            &ConstantQOptions {
+            &AudioConstantQOptions {
                 window: AudioSpectrumWindow::Hamming,
                 ..options.clone()
             },
@@ -256,7 +256,7 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
 #[cfg(feature = "analysis")]
 #[test]
 fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
-    let options = OnsetOptions {
+    let options = AudioOnsetOptions {
         window_size: 128,
         hop_size: 31,
         history_ms: 20.0,
@@ -294,7 +294,7 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
         }
         reject_corrupt(&mut restored);
         let mut wrong = OnsetAnalyzer::new(
-            &OnsetOptions {
+            &AudioOnsetOptions {
                 sensitivity: 2.7,
                 ..options.clone()
             },

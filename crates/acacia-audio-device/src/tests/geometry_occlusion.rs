@@ -3,8 +3,8 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
-    geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
-    geometry::GeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
+    geometry::AudioGeometryDimension, geometry::AudioGeometryOcclusion, geometry::AudioGeometryOcclusionState,
+    geometry::AudioGeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
     spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
     spatial::occlusion::AudioOcclusion,
 };
@@ -20,9 +20,9 @@ struct Harness {
 fn options() -> AudioGeometryOcclusion {
     AudioGeometryOcclusion {
         dimension: if cfg!(feature = "physics-3d") {
-            GeometryDimension::ThreeD
+            AudioGeometryDimension::ThreeD
         } else {
-            GeometryDimension::TwoD
+            AudioGeometryDimension::TwoD
         },
         query_interval_seconds: 0.5,
         ..Default::default()
@@ -84,7 +84,7 @@ impl Harness {
             voice,
         }
     }
-    fn state(&self) -> GeometryOcclusionState {
+    fn state(&self) -> AudioGeometryOcclusionState {
         self.audio.voice_geometry_occlusion(self.voice).unwrap().unwrap()
     }
     fn render(&mut self) -> [f32; 2] {
@@ -110,7 +110,7 @@ fn close(actual: [f32; 2], expected: [f32; 2]) {
 #[test]
 fn geometry_occlusion_queries_each_path_and_respects_the_update_interval() {
     let mut h = Harness::new(16);
-    assert_eq!(h.state().status, GeometryOcclusionStatus::Pending);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::Pending);
     let mut rays = 0;
     h.audio.update_geometry_occlusion(0.0, |ray| {
         rays += 1;
@@ -155,7 +155,7 @@ fn geometry_occlusion_retries_full_queues_without_publishing_partial_listener_re
         })
         .unwrap();
     h.audio.update_geometry_occlusion(0.0, |_| Some(true));
-    assert_eq!(h.state().status, GeometryOcclusionStatus::Pending);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::Pending);
     assert_eq!(h.audio.voice_listener_occlusion(h.voice, 0).unwrap(), None);
     assert_eq!(h.audio.voice_listener_occlusion(h.voice, 7).unwrap(), None);
     close(h.render(), [0.5, 0.5]);
@@ -196,10 +196,10 @@ fn geometry_occlusion_uses_accepted_positions_and_recovers_from_missing_worlds()
     h.audio.update_geometry_occlusion(0.0, |_| Some(true));
     h.render();
     h.audio.update_geometry_occlusion(0.5, |_| None);
-    assert_eq!(h.state().status, GeometryOcclusionStatus::WorldUnavailable);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::WorldUnavailable);
     close(h.render(), [0.5, 0.5]);
     h.audio.update_geometry_occlusion(0.0, |_| Some(false));
-    assert_eq!(h.state().status, GeometryOcclusionStatus::Ready);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::Ready);
     h.audio
         .try_send(AudioCommand::SetVoicePosition {
             voice_id: h.voice,
@@ -226,7 +226,7 @@ fn geometry_occlusion_uses_accepted_positions_and_recovers_from_missing_worlds()
     h.render();
     h.audio
         .update_geometry_occlusion(0.0, |_| panic!("nonspatial voice cannot issue a ray"));
-    assert_eq!(h.state().status, GeometryOcclusionStatus::NoPosition);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::NoPosition);
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn geometry_occlusion_validation_preserves_the_existing_configuration() {
         assert_eq!(h.state().options, options());
     }
     assert!(h.rx.is_empty());
-    h.audio.stop(h.voice, AudioFade::NONE).unwrap();
+    h.audio.stop(h.voice, AudioFade::IMMEDIATE).unwrap();
     assert!(h.audio.set_geometry_occlusion(h.voice, Some(options())).is_err());
     assert!(h.audio.voice_geometry_occlusion(h.voice).is_err());
 }

@@ -4,7 +4,7 @@
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::rc::Rc;
 
-use acacia_audio::HdrConfig;
+use acacia_audio::AudioHdrConfig;
 use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -79,7 +79,7 @@ impl HdrPanel {
 
     /// The bus's window with what is typed over it. A field left blank keeps
     /// what the file holds, or the runtime's default.
-    fn candidate(&self, text: &str) -> Result<HdrConfig, String> {
+    fn candidate(&self, text: &str) -> Result<AudioHdrConfig, String> {
         let mut window = window_of(&load_mixer(text).map_err(|error| error.to_string())?, self.bus())
             .map_err(|error| error.to_string())?
             .unwrap_or_default();

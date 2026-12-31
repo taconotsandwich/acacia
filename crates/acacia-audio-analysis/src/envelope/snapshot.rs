@@ -6,7 +6,7 @@ use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 struct State {
-    options: EnvelopeOptions,
+    options: AudioEnvelopeOptions,
     sample_rate: u32,
     attack: f64,
     release: f64,

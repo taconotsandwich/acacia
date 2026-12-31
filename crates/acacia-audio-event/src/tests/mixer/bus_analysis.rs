@@ -236,7 +236,7 @@ fn reset_forgets_what_was_heard_and_stop_removes_the_row() {
     assert!(heard.max_momentary_lufs.is_some());
 
     AudioState::of_mut(&mut game.world.resource_mut::<Audio>())
-        .stop(voice, AudioFade::NONE)
+        .stop(voice, AudioFade::IMMEDIATE)
         .unwrap();
     game.render(BLOCK);
     game.accept(json!({"operation": "reset_loudness", "bus": 0}));

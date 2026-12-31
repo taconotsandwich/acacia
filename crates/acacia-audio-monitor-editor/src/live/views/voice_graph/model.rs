@@ -4,7 +4,7 @@
 use std::num::ParseIntError;
 use std::sync::Arc;
 
-use acacia_audio::{AudioVoiceId, GeometryDimension};
+use acacia_audio::{AudioGeometryDimension, AudioVoiceId};
 use acacia_zone_editor::debugger::report::{ZoneDebugDimension, ZoneDebugQueryRequest};
 
 use super::show::{listeners_text, reverb_sends_text, voices_text, windows_text};
@@ -87,8 +87,8 @@ impl VoiceGraphView {
             };
             return Ok(ZoneDebugQueryRequest {
                 dimension: Some(match entry.dimension {
-                    GeometryDimension::TwoD => ZoneDebugDimension::TwoD,
-                    GeometryDimension::ThreeD => ZoneDebugDimension::ThreeD,
+                    AudioGeometryDimension::TwoD => ZoneDebugDimension::TwoD,
+                    AudioGeometryDimension::ThreeD => ZoneDebugDimension::ThreeD,
                 }),
                 point: Some(entry.position),
                 layers: Some(entry.zone_layers),

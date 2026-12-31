@@ -1,12 +1,12 @@
 use super::*;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer, LoudnessSnapshot,
+    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, AudioLoudnessSnapshot, LoudnessAnalyzer,
 };
-use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeaker, AudioSpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
-fn measure(layout: &AudioSpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
+fn measure(layout: &AudioSpeakerLayout, samples: &[f32]) -> AudioLoudnessSnapshot {
     let mut analyzer = LoudnessAnalyzer::new(RATE, layout, None).unwrap();
     feed(&mut analyzer, samples, layout.channels(), RATE, 0);
     read(&analyzer.shared())
@@ -15,11 +15,11 @@ fn measure(layout: &AudioSpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
 #[test]
 fn named_speakers_keep_their_weights_when_reordered() {
     let speakers = [
-        Speaker::TopBackRight,
-        Speaker::LowFrequency,
-        Speaker::SideLeft,
-        Speaker::BackRight,
-        Speaker::FrontLeft,
+        AudioSpeaker::TopBackRight,
+        AudioSpeaker::LowFrequency,
+        AudioSpeaker::SideLeft,
+        AudioSpeaker::BackRight,
+        AudioSpeaker::FrontLeft,
     ];
     for reverse in [false, true] {
         let mut order = speakers.to_vec();
@@ -32,8 +32,8 @@ fn named_speakers_keep_their_weights_when_reordered() {
             let snapshot = measure(&layout, &samples);
             assert_true_peak(snapshot.true_peak_dbtp, -23.0);
             let expected = match speaker {
-                Speaker::LowFrequency => f32::NEG_INFINITY,
-                Speaker::SideLeft => -26.0 + 10.0 * 1.41_f32.log10(),
+                AudioSpeaker::LowFrequency => f32::NEG_INFINITY,
+                AudioSpeaker::SideLeft => -26.0 + 10.0 * 1.41_f32.log10(),
                 _ => -26.0,
             };
             for value in [snapshot.momentary_lufs, snapshot.integrated_lufs] {
@@ -85,7 +85,7 @@ fn mismatched_callback_width_cannot_change_a_prepared_measurement() {
 #[test]
 fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
     let layouts = [
-        AudioSpeakerLayout::new(vec![Speaker::LowFrequency, Speaker::SideRight]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::LowFrequency, AudioSpeaker::SideRight]).unwrap(),
         AudioSpeakerLayout::surround_7_1_4(),
         AudioSpeakerLayout::discrete(64).unwrap(),
     ];

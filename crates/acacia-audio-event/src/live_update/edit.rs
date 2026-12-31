@@ -11,7 +11,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, VcaId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphValue;
 
 mod delivery;
 mod mix;
@@ -29,7 +29,7 @@ pub enum AudioLiveEdit {
         voice: AudioVoiceId,
         graph_id: u64,
         definition: Box<acacia_audio_device::source_graph::AudioSourceGraphDefinition>,
-        options: acacia_audio_source_graph::SourceGraphOptions,
+        options: acacia_audio_source_graph::AudioSourceGraphOptions,
         at: u64,
         fade: AudioFade,
     },
@@ -167,7 +167,7 @@ pub enum AudioLiveEdit {
         voice: AudioVoiceId,
         graph_id: u64,
         name: String,
-        value: GraphValue,
+        value: AudioGraphValue,
         at: u64,
     },
     GraphTrigger {

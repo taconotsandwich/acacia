@@ -8,7 +8,7 @@ use acacia_ecs::{Res, ResMut};
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioBusId, AudioClip};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 
@@ -86,8 +86,8 @@ fn dc(level: f32) -> AudioClip {
 }
 
 /// Follows the signal exactly, so a level is known at every block.
-fn instant() -> EnvelopeOptions {
-    EnvelopeOptions {
+fn instant() -> AudioEnvelopeOptions {
+    AudioEnvelopeOptions {
         attack_ms: 0.0,
         release_ms: 0.0,
         ..Default::default()
@@ -99,7 +99,7 @@ fn bus(app: &App, name: &str) -> AudioBusId {
     mixer.find_bus(name).unwrap()
 }
 
-fn start(app: &mut App, name: &str, device: u32, low: f32, high: f32, envelope: &EnvelopeOptions) {
+fn start(app: &mut App, name: &str, device: u32, low: f32, high: f32, envelope: &AudioEnvelopeOptions) {
     let resources = app.world.resources();
     let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
     let state = AudioState::of_mut(&mut state_audio);
@@ -346,7 +346,7 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
     assert!((row.level - 0.5 * CENTER).abs() < 1e-4, "{}", row.level);
     assert!(!provider.take().is_empty());
     // Undo: a row read back starts again exactly as it was, envelope included.
-    let saved = EnvelopeOptions {
+    let saved = AudioEnvelopeOptions {
         attack_ms: 0.0,
         release_ms: 0.0,
         hop_size: 256,

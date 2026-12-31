@@ -1,6 +1,6 @@
-use super::GraphLayout;
-use super::GraphNodePin;
-use super::GraphSignal;
+use super::AudioGraphLayout;
+use super::AudioGraphNodePin;
+use super::AudioGraphSignal;
 use super::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphError;
@@ -22,12 +22,12 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
             .find(|pin| pin.name == "audio")
             .map(|pin| pin.signal)
         {
-            Some(GraphSignal::Audio { channels }) => Ok(channels),
+            Some(AudioGraphSignal::Audio { channels }) => Ok(channels),
             _ => Err(GraphError::new(None, Some("audio"), "missing audio output")),
         }
     }
 
-    pub fn structure_layout(&self) -> Result<GraphLayout, GraphError> {
+    pub fn structure_layout(&self) -> Result<AudioGraphLayout, GraphError> {
         self.validate_layout(|node| {
             let SourceGraphNodeKind::Effect { effect, .. } = &node.kind else {
                 return Ok(node.kind.input_pins_with(&[]));
@@ -62,7 +62,10 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                     })
                     .map(|pin| pin.signal)
                     .ok_or_else(|| GraphError::new(Some(edge.from.node), Some(&edge.from.pin), "unknown output pin"))?;
-                if !matches!(signal, GraphSignal::Float | GraphSignal::Integer | GraphSignal::Boolean) {
+                if !matches!(
+                    signal,
+                    AudioGraphSignal::Float | AudioGraphSignal::Integer | AudioGraphSignal::Boolean
+                ) {
                     return Err(GraphError::new(
                         Some(node.id),
                         Some(&edge.to.pin),
@@ -71,7 +74,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 }
                 // This temporary layout checks topology only. It is never
                 // exposed as a resolved schema or used to prepare processors.
-                pins.push(GraphNodePin {
+                pins.push(AudioGraphNodePin {
                     name: edge.to.pin.clone(),
                     signal,
                     required: false,

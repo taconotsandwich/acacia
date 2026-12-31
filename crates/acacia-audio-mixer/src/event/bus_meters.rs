@@ -1,5 +1,5 @@
 use super::{AudioEventParameterInfo, ParameterKind};
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::{AudioError, validation::nested_field};
 use serde::{Deserialize, Serialize};
 /// Any nonzero rate: the table has none yet, and the option ranges do not use it.
@@ -17,7 +17,7 @@ pub struct AudioBusMeter {
     /// Ballistics of the envelope the meter starts. They advance per sample, so
     /// the reading does not depend on block size.
     #[serde(default)]
-    pub envelope: EnvelopeOptions,
+    pub envelope: AudioEnvelopeOptions,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

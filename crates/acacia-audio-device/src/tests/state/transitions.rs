@@ -22,7 +22,7 @@ fn cancelling_a_transition_refuses_while_the_pool_cannot_take_its_sources_back()
             &[(&clip, AudioPlayOptions::default())],
             false,
             false,
-            AudioFade::NONE,
+            AudioFade::IMMEDIATE,
             Default::default(),
             acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
             false,

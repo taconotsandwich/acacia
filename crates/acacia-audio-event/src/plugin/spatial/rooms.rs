@@ -23,7 +23,7 @@ use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_spatial::{
-    AudioPortal, AudioRoom, AudioSurface, AudioZoneBindings, GeometryDimension, MultiPositionEmitter,
+    AudioGeometryDimension, AudioPortal, AudioRoom, AudioSurface, AudioZoneBindings, MultiPositionEmitter,
     PreparedAudioReverbZonesInternal, compile_audio_reverb_zones,
 };
 use acacia_core::{AssetId, AssetState, Entity};
@@ -46,7 +46,7 @@ use crate::{AudioEvents, EventState};
 
 const TONE_FADE_OUT: AudioFade = AudioFade {
     seconds: 0.25,
-    ..AudioFade::NONE
+    ..AudioFade::IMMEDIATE
 };
 
 #[derive(Default)]
@@ -482,13 +482,13 @@ fn run_room_update(
     }
 
     if let (Some(tones), Some(events)) = (tones, events) {
-        let mut desired: HashMap<&str, (Vec3, GeometryDimension, f32)> = HashMap::new();
+        let mut desired: HashMap<&str, (Vec3, AudioGeometryDimension, f32)> = HashMap::new();
         let listeners = audio.listeners();
         for (slot, listener) in listeners.iter().filter(|(_, listener)| listener.enabled) {
             let position = listener.state.position;
             let dimension = listeners.zone_filter(slot).dimension;
             let room: Option<&AudioRoom> = match dimension {
-                GeometryDimension::TwoD => {
+                AudioGeometryDimension::TwoD => {
                     #[cfg(feature = "dimension-2d")]
                     {
                         graph_2d
@@ -500,7 +500,7 @@ fn run_room_update(
                         None
                     }
                 }
-                GeometryDimension::ThreeD => {
+                AudioGeometryDimension::ThreeD => {
                     #[cfg(feature = "dimension-3d")]
                     {
                         graph_3d.room_index_at(position).map(|idx| &placed_rooms_3d[idx].1)
@@ -582,7 +582,7 @@ struct RoomTone {
 impl RoomTones {
     fn update(
         &mut self,
-        desired: &HashMap<&str, (Vec3, GeometryDimension, f32)>,
+        desired: &HashMap<&str, (Vec3, AudioGeometryDimension, f32)>,
         audio: &AudioState,
         events: &mut AudioEvents,
         assets: Option<&AssetServer>,
@@ -628,7 +628,7 @@ impl RoomTone {
         &mut self,
         events: &mut AudioEvents,
         position: Vec3,
-        dimension: GeometryDimension,
+        dimension: AudioGeometryDimension,
         volume: f32,
     ) -> Result<(), AudioError> {
         if let Some(id) = self.event
@@ -671,14 +671,14 @@ impl RoomTone {
     }
 }
 
-fn tone_placement(position: Vec3, dimension: GeometryDimension) -> Option<AudioPlacement> {
+fn tone_placement(position: Vec3, dimension: AudioGeometryDimension) -> Option<AudioPlacement> {
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     let _ = position;
     match dimension {
         #[cfg(feature = "dimension-3d")]
-        GeometryDimension::ThreeD => Some(AudioPlacement::At3D(position)),
+        AudioGeometryDimension::ThreeD => Some(AudioPlacement::At3D(position)),
         #[cfg(feature = "dimension-2d")]
-        GeometryDimension::TwoD => Some(AudioPlacement::At2D(position.truncate())),
+        AudioGeometryDimension::TwoD => Some(AudioPlacement::At2D(position.truncate())),
         #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]
         _ => None,
     }

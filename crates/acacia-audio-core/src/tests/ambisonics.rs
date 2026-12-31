@@ -37,27 +37,33 @@ fn first_order_encoders_and_fuma_conversion_follow_known_basis_vectors() {
     ] {
         close(
             &apply::<4>(
-                &AmbisonicFormat::Ambix.encoding_matrix(direction * 13.0).unwrap(),
+                &AudioAmbisonicFormat::Ambix.encoding_matrix(direction * 13.0).unwrap(),
                 &[1.0],
             ),
             &ambix,
         );
         close(
-            &apply::<4>(&AmbisonicFormat::Fuma.encoding_matrix(direction).unwrap(), &[1.0]),
+            &apply::<4>(&AudioAmbisonicFormat::Fuma.encoding_matrix(direction).unwrap(), &[1.0]),
             &fuma,
         );
         close(
-            &apply::<4>(&AmbisonicFormat::Fuma.conversion_matrix(AmbisonicFormat::Ambix), &fuma),
+            &apply::<4>(
+                &AudioAmbisonicFormat::Fuma.conversion_matrix(AudioAmbisonicFormat::Ambix),
+                &fuma,
+            ),
             &ambix,
         );
         close(
-            &apply::<4>(&AmbisonicFormat::Ambix.conversion_matrix(AmbisonicFormat::Fuma), &ambix),
+            &apply::<4>(
+                &AudioAmbisonicFormat::Ambix.conversion_matrix(AudioAmbisonicFormat::Fuma),
+                &ambix,
+            ),
             &fuma,
         );
     }
     close(
         &apply::<4>(
-            &AmbisonicFormat::Fuma.conversion_matrix(AmbisonicFormat::Ambix),
+            &AudioAmbisonicFormat::Fuma.conversion_matrix(AudioAmbisonicFormat::Ambix),
             &[2.0, 3.0, 5.0, 7.0],
         ),
         &[2.0 * std::f32::consts::SQRT_2, 5.0, 7.0, 3.0],
@@ -68,7 +74,7 @@ fn first_order_encoders_and_fuma_conversion_follow_known_basis_vectors() {
 fn soundfield_rotation_preserves_omni_and_rotates_directional_energy() {
     let yaw = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     let arbitrary = Quat::from_euler(glam::EulerRot::ZYX, 0.72, -0.31, 0.43);
-    for format in [AmbisonicFormat::Ambix, AmbisonicFormat::Fuma] {
+    for format in [AudioAmbisonicFormat::Ambix, AudioAmbisonicFormat::Fuma] {
         let front = apply::<4>(&format.encoding_matrix(Vec3::X).unwrap(), &[0.75]);
         let left = apply::<4>(&format.encoding_matrix(Vec3::Y).unwrap(), &[0.75]);
         close(&apply::<4>(&format.rotation_matrix(yaw).unwrap(), &front), &left);
@@ -88,8 +94,8 @@ fn soundfield_rotation_preserves_omni_and_rotates_directional_energy() {
 
 #[test]
 fn ambisonic_decoding_preserves_stereo_order_and_silent_lfe() {
-    let swapped = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
-    for format in [AmbisonicFormat::Ambix, AmbisonicFormat::Fuma] {
+    let swapped = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap();
+    for format in [AudioAmbisonicFormat::Ambix, AudioAmbisonicFormat::Fuma] {
         let left = apply::<4>(&format.encoding_matrix(Vec3::Y).unwrap(), &[1.0]);
         close(
             &apply::<2>(&format.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap(), &left),
@@ -114,7 +120,7 @@ fn ambisonic_decoding_preserves_stereo_order_and_silent_lfe() {
                 assert!((sample - 1.0 / 11.0).abs() < 1e-6);
             }
         }
-        let output = AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::BackCenter]).unwrap();
+        let output = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontCenter, AudioSpeaker::BackCenter]).unwrap();
         let front = apply::<4>(&format.encoding_matrix(Vec3::X).unwrap(), &[1.0]);
         close(
             &apply::<2>(&format.decoding_matrix(&output).unwrap(), &front),
@@ -125,7 +131,7 @@ fn ambisonic_decoding_preserves_stereo_order_and_silent_lfe() {
 
 #[test]
 fn ambisonic_matrix_construction_rejects_invalid_directions_rotations_and_layouts() {
-    let format = AmbisonicFormat::Ambix;
+    let format = AudioAmbisonicFormat::Ambix;
     for direction in [Vec3::ZERO, Vec3::splat(f32::NAN), Vec3::splat(f32::INFINITY)] {
         assert!(format.encoding_matrix(direction).is_err());
     }
@@ -142,10 +148,10 @@ fn ambisonic_matrix_construction_rejects_invalid_directions_rotations_and_layout
     );
     assert!(
         format
-            .decoding_matrix(&AudioSpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap())
+            .decoding_matrix(&AudioSpeakerLayout::new(vec![AudioSpeaker::LowFrequency]).unwrap())
             .is_err()
     );
-    assert!(AmbisonicFormat::from_id(2).is_err());
+    assert!(AudioAmbisonicFormat::from_id(2).is_err());
     assert!(
         format
             .encoding_matrix(Vec3::splat(f32::MAX))

@@ -265,7 +265,7 @@ impl AudioEventInstance {
 
     /// Set the target snapshot weight in `0.0..=1.0` at once.
     pub fn set_snapshot_intensity(&self, ctx: &mut ScriptCtx<'_>, intensity: f32) -> Result<(), AudioError> {
-        self.set_snapshot_intensity_fade(ctx, intensity, AudioFade::NONE)
+        self.set_snapshot_intensity_fade(ctx, intensity, AudioFade::IMMEDIATE)
     }
 
     /// Set the target snapshot weight in `0.0..=1.0`, reached over `fade`.

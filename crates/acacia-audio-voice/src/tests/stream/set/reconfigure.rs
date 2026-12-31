@@ -1,7 +1,7 @@
 use super::*;
 
-fn options(ring_ms: u32) -> acacia_audio_codec::stream::buffers::StreamBufferOptions {
-    acacia_audio_codec::stream::buffers::StreamBufferOptions {
+fn options(ring_ms: u32) -> acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
+    acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
         ring_ms,
         decode_frames: 128,
         read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(),
@@ -129,7 +129,7 @@ fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
     set.pump_round(false);
     let before = diagnostics.stream_buffers();
     assert!(
-        set.configure_buffers(acacia_audio_codec::stream::buffers::StreamBufferOptions {
+        set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
             prebuffer_percent: 101,
             ..options(5)
         })
@@ -162,7 +162,7 @@ fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions::default(),
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions::default(),
             source: StreamSource::Path(file.path().into()),
             codec: AudioCodec::Wav,
             source_rate: 48_000,
@@ -179,7 +179,7 @@ fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
     let mut stream = consumer.claim();
     let mut position = 0;
     for cap in [256, 1024, 512] {
-        set.configure_buffers(acacia_audio_codec::stream::buffers::StreamBufferOptions {
+        set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
             read_chunk_bytes: cap,
             prebuffer_percent: 0,
             ..options(100)

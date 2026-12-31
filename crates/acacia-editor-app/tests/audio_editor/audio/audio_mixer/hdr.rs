@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{
-    Audio, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, HdrConfig, HdrReleaseMode, engine::AudioState,
+    Audio, AudioHdrConfig, AudioHdrReleaseMode, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin,
+    engine::AudioState,
 };
 use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -33,12 +34,12 @@ const CHECK: &str = "mixer-hdr-check";
 
 pub(super) const BARE: &str = "type = \"AudioMixerSettingsAsset\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.5,
-    release_mode: HdrReleaseMode::Linear,
+    release_mode: AudioHdrReleaseMode::Linear,
 };
 pub(super) const SHOWN: &str = "Music: threshold -12 dB, ratio 4, attack 0 s, release 0.5 s linear";
 /// At 0 dB, 12 dB over this window, it holds 9 dB.
@@ -63,7 +64,7 @@ pub(super) fn type_window(editor: &mut Documents, bus: &str) {
     editor.type_into(MODE, "linear");
 }
 
-fn window_on_disk(editor: &Documents, bus: usize) -> Option<HdrConfig> {
+fn window_on_disk(editor: &Documents, bus: usize) -> Option<AudioHdrConfig> {
     load_mixer(&editor.disk(MIXER_PATH)).unwrap().buses[bus].hdr
 }
 

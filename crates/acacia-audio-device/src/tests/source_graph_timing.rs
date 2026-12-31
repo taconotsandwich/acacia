@@ -1,9 +1,9 @@
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::GraphMath;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
 
 use super::*;
 
@@ -32,8 +32,8 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
             5,
             SourceGraphNodeKind::Input {
                 name: "enabled".into(),
-                signal: GraphSignal::Boolean,
-                default: Some(GraphValue::Boolean(true)),
+                signal: AudioGraphSignal::Boolean,
+                default: Some(AudioGraphValue::Boolean(true)),
             },
         )
         .node(6, SourceGraphNodeKind::TriggerGate)
@@ -41,14 +41,14 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
             7,
             SourceGraphNodeKind::Input {
                 name: "gain".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(
             8,
             SourceGraphNodeKind::SampleHold {
-                initial: GraphValue::Float(0.0),
+                initial: AudioGraphValue::Float(0.0),
             },
         )
         .node(9, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
@@ -73,9 +73,11 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&program, &AudioPlayOptions::default()).unwrap();
-    audio.set_graph_value(voice, "gain", GraphValue::Float(0.5), 3).unwrap();
     audio
-        .set_graph_value(voice, "enabled", GraphValue::Boolean(false), 5)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.5), 3)
+        .unwrap();
+    audio
+        .set_graph_value(voice, "enabled", AudioGraphValue::Boolean(false), 5)
         .unwrap();
     apply(&mut mixer, &rx);
     let mut output = [0.0; 12];
@@ -109,13 +111,13 @@ fn graph_math_comparison_and_select_keep_types_and_sanitize_overflow() {
             .node(
                 2,
                 SourceGraphNodeKind::Constant {
-                    value: GraphValue::Float(a),
+                    value: AudioGraphValue::Float(a),
                 },
             )
             .node(
                 3,
                 SourceGraphNodeKind::Constant {
-                    value: GraphValue::Float(b),
+                    value: AudioGraphValue::Float(b),
                 },
             )
             .node(4, SourceGraphNodeKind::Math { operation })
@@ -123,14 +125,14 @@ fn graph_math_comparison_and_select_keep_types_and_sanitize_overflow() {
             .node(
                 6,
                 SourceGraphNodeKind::Select {
-                    signal: GraphSignal::Float,
+                    signal: AudioGraphSignal::Float,
                 },
             )
             .node(7, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
             .node(
                 8,
                 SourceGraphNodeKind::Constant {
-                    value: GraphValue::Float(0.0),
+                    value: AudioGraphValue::Float(0.0),
                 },
             )
             .node(9, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })

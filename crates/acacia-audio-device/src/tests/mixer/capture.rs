@@ -21,12 +21,12 @@ mod manual;
 
 #[test]
 fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
-    use acacia_audio_core::{AudioClipMetadata, AudioSpeakerLayout, Speaker};
+    use acacia_audio_core::{AudioClipMetadata, AudioSpeaker, AudioSpeakerLayout};
     let file = Scratch::new("speaker-layout");
     let layouts = [
         AudioSpeakerLayout::mono(),
-        AudioSpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap(),
-        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
         AudioSpeakerLayout::surround_5_1(),
         AudioSpeakerLayout::surround_7_1_4(),
         AudioSpeakerLayout::discrete(64).unwrap(),

@@ -1,5 +1,5 @@
 use super::{PreparedPreset, invalid};
-use crate::control::EffectLoadState;
+use crate::control::AudioEffectLoadState;
 use crate::control::impulse_response::PendingImpulse;
 use acacia_audio_bank::AudioBanks;
 use acacia_audio_clock::ports::ControlHost;
@@ -79,7 +79,7 @@ impl PendingAssets {
                 }
             }
             control.latency_frames = effect.effect().latency_frames();
-            control.set_load_state(EffectLoadState::Ready);
+            control.set_load_state(AudioEffectLoadState::Ready);
             prepared.chain.install(slot, Some(effect));
             *impulse = None;
         }
@@ -87,7 +87,7 @@ impl PendingAssets {
     }
 }
 
-pub fn failure(error: &AudioError, memory: &AudioMemory) -> (EffectLoadState, Option<MemoryReservation>) {
+pub fn failure(error: &AudioError, memory: &AudioMemory) -> (AudioEffectLoadState, Option<MemoryReservation>) {
     let anchor = memory
         .reserve(AudioMemoryCategory::Dsp, 0)
         .expect("empty error anchor does not consume budget");
@@ -96,12 +96,12 @@ pub fn failure(error: &AudioError, memory: &AudioMemory) -> (EffectLoadState, Op
         &anchor,
         "Preset loading failed; error detail exceeded the audio memory budget",
     );
-    (EffectLoadState::Failed(message), storage)
+    (AudioEffectLoadState::Failed(message), storage)
 }
 
 /// Pending async preset asset preparation shared between bus and voice preset loaders.
 pub struct PendingPresetLoad<T> {
-    pub state: EffectLoadState,
+    pub state: AudioEffectLoadState,
     pending: Option<Box<Mutex<T>>>,
     storage: Option<MemoryReservation>,
     error_storage: Option<MemoryReservation>,
@@ -118,7 +118,7 @@ impl<T> std::fmt::Debug for PendingPresetLoad<T> {
 impl<T> Default for PendingPresetLoad<T> {
     fn default() -> Self {
         Self {
-            state: EffectLoadState::Ready,
+            state: AudioEffectLoadState::Ready,
             pending: None,
             storage: None,
             error_storage: None,
@@ -130,7 +130,7 @@ impl<T> PendingPresetLoad<T> {
     pub fn new(pending: T, memory: &AudioMemory) -> Result<Self, AudioError> {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Mutex<T>>() as u64)?;
         Ok(Self {
-            state: EffectLoadState::Loading,
+            state: AudioEffectLoadState::Loading,
             pending: Some(Box::new(Mutex::new(pending))),
             storage: Some(storage),
             error_storage: None,

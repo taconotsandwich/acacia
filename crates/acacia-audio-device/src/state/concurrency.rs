@@ -1,8 +1,8 @@
 use super::AudioState;
 use crate::event::concurrency::{AudioConcurrencyPlayback, Member, MemberSource, PlanError, Victims};
-use acacia_audio_core::{AudioError, AudioVoiceId, ConcurrencyOptions};
+use acacia_audio_core::{AudioConcurrencyOptions, AudioError, AudioVoiceId};
 use acacia_audio_mixer::event::ducking::DuckingState;
-use acacia_audio_mixer::{command::AudioCommand, event::concurrency::ConcurrencySettings};
+use acacia_audio_mixer::{command::AudioCommand, event::concurrency::AudioConcurrencySettings};
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
@@ -111,7 +111,7 @@ impl AudioState {
         &mut self,
         voice: AudioVoiceId,
         mut command: AudioCommand,
-        options: &ConcurrencyOptions,
+        options: &AudioConcurrencyOptions,
         retiring: Option<AudioVoiceId>,
     ) -> Result<DuckingState, AudioError> {
         options.validate()?;
@@ -161,7 +161,7 @@ impl AudioState {
             concurrency.plan_stop(
                 &mut victims,
                 AudioConcurrencyPlayback::Voice(retiring),
-                acacia_audio_clock::AudioFade::NONE,
+                acacia_audio_clock::AudioFade::IMMEDIATE,
                 None,
             )?;
         }
@@ -242,11 +242,11 @@ impl AudioState {
         }
     }
 
-    pub fn configure_concurrency(&mut self, name: &str, settings: ConcurrencySettings) -> Result<(), AudioError> {
+    pub fn configure_concurrency(&mut self, name: &str, settings: AudioConcurrencySettings) -> Result<(), AudioError> {
         self.concurrency.lock().configure(name, settings)
     }
 
-    pub fn get_concurrency(&self, name: &str) -> Option<ConcurrencySettings> {
+    pub fn get_concurrency(&self, name: &str) -> Option<AudioConcurrencySettings> {
         self.concurrency.lock().settings(name)
     }
 

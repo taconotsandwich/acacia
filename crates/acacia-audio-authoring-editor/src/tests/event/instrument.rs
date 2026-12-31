@@ -222,7 +222,7 @@ fn stopping_an_instance_ends_its_voice_in_the_engine() {
         .app
         .world
         .resource_mut::<AudioEvents>()
-        .stop(id, AudioFade::NONE)
+        .stop(id, AudioFade::IMMEDIATE)
         .unwrap();
     for _ in 0..8 {
         stage.pump(480);
@@ -320,7 +320,7 @@ fn a_field_that_does_not_read_leaves_the_event_as_it_was() {
 fn rows_show_what_they_read() {
     let fade = parse_fade("fade", "0.5 ease_in").unwrap();
     assert_eq!(fade_text(fade), "0.5 ease_in");
-    assert_eq!(parse_fade("fade", "").unwrap(), AudioFade::NONE);
+    assert_eq!(parse_fade("fade", "").unwrap(), AudioFade::IMMEDIATE);
     assert_eq!(fade_text(parse_fade("fade", "2").unwrap()), "2 linear");
 
     let mut event = parse(EVENT);

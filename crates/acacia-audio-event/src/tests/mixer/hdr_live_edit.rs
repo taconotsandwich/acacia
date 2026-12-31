@@ -1,6 +1,6 @@
 use acacia_audio_core::AudioBusId;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, schema::hdr::HdrConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, schema::hdr::AudioHdrConfig};
 
 const MUSIC: AudioBusId = AudioBusId(1);
 
@@ -36,10 +36,10 @@ fn hdr_live_edit_carries_the_window_on_the_wire() {
     assert_eq!(bus, MUSIC);
     assert_eq!(
         config,
-        Some(HdrConfig {
+        Some(AudioHdrConfig {
             threshold_db: -6.0,
             ratio: 2.0,
-            ..HdrConfig::default()
+            ..AudioHdrConfig::default()
         })
     );
 }

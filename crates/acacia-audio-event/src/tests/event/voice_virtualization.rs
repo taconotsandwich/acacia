@@ -142,8 +142,8 @@ fn definition(instrument: Instrument) -> AudioEvent {
             virtualization: SETTINGS,
             ..Timeline::default()
         },
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 

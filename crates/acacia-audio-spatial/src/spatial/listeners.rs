@@ -87,7 +87,7 @@ impl AudioListener {
 /// Per-listener zone evaluation dimension and layer filter stored alongside each listener slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListenerZoneFilter {
-    pub dimension: crate::GeometryDimension,
+    pub dimension: crate::AudioGeometryDimension,
     pub layers: u32,
 }
 
@@ -95,9 +95,9 @@ impl Default for ListenerZoneFilter {
     fn default() -> Self {
         Self {
             #[cfg(all(feature = "dimension-2d", not(feature = "dimension-3d")))]
-            dimension: crate::GeometryDimension::TwoD,
+            dimension: crate::AudioGeometryDimension::TwoD,
             #[cfg(not(all(feature = "dimension-2d", not(feature = "dimension-3d"))))]
-            dimension: crate::GeometryDimension::ThreeD,
+            dimension: crate::AudioGeometryDimension::ThreeD,
             layers: acacia_zone::ZoneLayerMask::ALL.value(),
         }
     }

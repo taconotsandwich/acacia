@@ -3,7 +3,7 @@ use crate::AudioMixer;
 use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
@@ -66,7 +66,7 @@ fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
     let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     if initial {
         control
-            .start_envelope(AudioBusId(0), &EnvelopeOptions::default())
+            .start_envelope(AudioBusId(0), &AudioEnvelopeOptions::default())
             .unwrap();
         run.render(64);
         run.samples.clear();
@@ -74,7 +74,7 @@ fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     if !initial {
         control
-            .start_envelope(AudioBusId(0), &EnvelopeOptions::default())
+            .start_envelope(AudioBusId(0), &AudioEnvelopeOptions::default())
             .unwrap();
     }
     run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();

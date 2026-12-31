@@ -79,7 +79,7 @@ impl AudioState {
         let mut ambisonic = self.prepare_ambisonic(
             options.ambisonic.or_else(|| {
                 source.clip().and_then(|clip| clip.ambisonic_format()).map(|format| {
-                    acacia_audio_spatial::AmbisonicOptions {
+                    acacia_audio_spatial::AudioAmbisonicOptions {
                         format,
                         ..Default::default()
                     }
@@ -150,7 +150,7 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
-        let default_attenuation = acacia_audio_spatial::spatial::attenuation::Attenuation::default();
+        let default_attenuation = acacia_audio_spatial::spatial::attenuation::AudioAttenuation::default();
         let attenuation = position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
         let (min_distance, max_distance, model) = attenuation
             .map(|attenuation| (attenuation.min_distance, attenuation.max_distance, &attenuation.model))

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::clip::AudioClip;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
@@ -23,7 +23,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 1,
             decode_frames: 128,
             ..Default::default()

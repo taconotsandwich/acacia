@@ -6,10 +6,10 @@ use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
 use acacia_audio_spatial::{
-    geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
-    geometry::GeometryOcclusionStatus, schema::AudioRoom, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
-    spatial::occlusion::AudioOcclusion,
+    geometry::AudioGeometryDimension, geometry::AudioGeometryOcclusion, geometry::AudioGeometryOcclusionState,
+    geometry::AudioGeometryOcclusionStatus, schema::AudioRoom, spatial::ListenerState,
+    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
@@ -37,9 +37,9 @@ struct Harness {
 fn options() -> AudioGeometryOcclusion {
     AudioGeometryOcclusion {
         dimension: if cfg!(feature = "physics-3d") {
-            GeometryDimension::ThreeD
+            AudioGeometryDimension::ThreeD
         } else {
-            GeometryDimension::TwoD
+            AudioGeometryDimension::TwoD
         },
         query_interval_seconds: 0.0,
         surface_materials: true,
@@ -104,7 +104,7 @@ impl Harness {
         }
     }
 
-    fn state(&self) -> GeometryOcclusionState {
+    fn state(&self) -> AudioGeometryOcclusionState {
         self.audio.voice_geometry_occlusion(self.voice).unwrap().unwrap()
     }
 
@@ -172,7 +172,7 @@ fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
     let mut h = Harness::new(dc());
     h.audio.update_geometry_transmission(0.0, |_| Some(Some(THIN)));
     h.audio.update_geometry_transmission(0.0, |_| Some(None));
-    assert_eq!(h.state().status, GeometryOcclusionStatus::Ready);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::Ready);
     assert_eq!(h.state().checked_listeners, 0x81);
     assert_eq!(h.state().blocked_listeners, 0);
     assert_eq!(h.occlusion(0), None);
@@ -180,7 +180,7 @@ fn a_clear_ray_clears_the_path_and_an_unavailable_world_is_reported() {
 
     h.audio.update_geometry_transmission(0.0, |_| Some(Some(THIN)));
     h.audio.update_geometry_transmission(0.0, |_| None);
-    assert_eq!(h.state().status, GeometryOcclusionStatus::WorldUnavailable);
+    assert_eq!(h.state().status, AudioGeometryOcclusionStatus::WorldUnavailable);
     assert_eq!(h.state().blocked_listeners, 0);
     assert_eq!(h.occlusion(0), None);
 }

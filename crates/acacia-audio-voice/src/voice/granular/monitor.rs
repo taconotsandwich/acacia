@@ -10,7 +10,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 /// The last rendered grain block. AudioVoiceMonitor reports the generator's elapsed
 /// time; this reports its independent source playhead and grain pool occupancy.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub struct GranularStatus {
+pub struct AudioGranularStatus {
     pub playhead_seconds: f64,
     pub active_grains: u32,
     pub dropped_grains: u64,
@@ -39,14 +39,14 @@ impl GranularMonitor {
         })))
     }
 
-    pub fn read(&self) -> GranularStatus {
+    pub fn read(&self) -> AudioGranularStatus {
         loop {
             let before = self.0.sequence.load(Ordering::Acquire);
             if before & 1 != 0 {
                 std::hint::spin_loop();
                 continue;
             }
-            let value = GranularStatus {
+            let value = AudioGranularStatus {
                 playhead_seconds: f64::from_bits(self.0.position.load(Ordering::Relaxed)),
                 active_grains: self.0.active.load(Ordering::Relaxed),
                 dropped_grains: self.0.dropped.load(Ordering::Relaxed),
@@ -58,7 +58,7 @@ impl GranularMonitor {
         }
     }
 
-    pub(super) fn publish(&self, status: GranularStatus) {
+    pub(super) fn publish(&self, status: AudioGranularStatus) {
         self.0.sequence.fetch_add(1, Ordering::AcqRel);
         self.0
             .position

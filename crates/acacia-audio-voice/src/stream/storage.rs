@@ -4,7 +4,7 @@ use super::set::StreamRequest;
 
 use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_codec::StreamBufferOptionsInternal;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 pub(crate) struct DecodeInput {
@@ -31,7 +31,7 @@ impl DecodeInput {
         })
     }
 
-    fn for_stream(buffers: StreamBufferOptions, producer: &StreamingVoiceProducer) -> Result<Self, AudioError> {
+    fn for_stream(buffers: AudioStreamBufferOptions, producer: &StreamingVoiceProducer) -> Result<Self, AudioError> {
         let samples = (buffers.decode_frames as usize)
             .checked_mul(usize::from(producer.channels()))
             .ok_or(AudioError::InvalidClipMetadata)?;
@@ -76,7 +76,7 @@ impl StreamRequest {
 }
 
 impl PreparedStreamRequest {
-    pub(crate) fn configure(&mut self, buffers: StreamBufferOptions) -> Result<(), AudioError> {
+    pub(crate) fn configure(&mut self, buffers: AudioStreamBufferOptions) -> Result<(), AudioError> {
         if buffers == self.request.buffers {
             return Ok(());
         }

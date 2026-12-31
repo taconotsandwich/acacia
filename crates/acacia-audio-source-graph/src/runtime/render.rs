@@ -15,7 +15,7 @@ impl GraphRenderer {
     pub fn sample_rate(&self) -> u32 {
         self.rate
     }
-    pub fn options(&self) -> crate::SourceGraphOptions {
+    pub fn options(&self) -> crate::AudioSourceGraphOptions {
         self.program.options
     }
     /// Writes the next frame into `output`, one sample per channel of the
@@ -58,7 +58,7 @@ impl GraphRenderer {
             }
         }
         for (value, signal) in self.input_values.iter_mut().zip(&self.input_signals) {
-            if *signal == GraphSignal::Trigger {
+            if *signal == AudioGraphSignal::Trigger {
                 *value = Sample::Trigger(false);
             }
         }

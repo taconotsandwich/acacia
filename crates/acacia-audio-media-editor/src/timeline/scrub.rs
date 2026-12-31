@@ -440,7 +440,7 @@ impl OpenSound {
         let (active, rate, played) = {
             let audio = self.app.world.resource::<Audio>();
             let state = AudioState::of(&audio);
-            let active = state.voice_state(voice) != AudioPlaybackState::Inactive;
+            let active = state.voice_state(voice) != AudioPlaybackState::Invalid;
             let rate = state.clock_handle().sample_rate();
             let played = state
                 .voice_monitor(voice)
@@ -504,7 +504,7 @@ impl OpenSound {
     #[cfg(test)]
     pub(super) fn voice_ended(&self) -> bool {
         self.voice.is_none_or(|voice| {
-            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(voice) == AudioPlaybackState::Inactive
+            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(voice) == AudioPlaybackState::Invalid
         })
     }
 

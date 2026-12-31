@@ -53,7 +53,7 @@ pub(super) fn largest_step(h: &mut Harness, samples: impl Iterator<Item = u64>) 
 
 /// Moves between two activations the way a state change does, over one fade.
 fn crossfade(h: &mut Harness, from: &AudioSnapshot, to: &AudioSnapshot) {
-    activate(h, from, AudioFade::NONE);
+    activate(h, from, AudioFade::IMMEDIATE);
     activate(h, to, AudioFade::linear(FADE_SECONDS));
     h.mixer
         .deactivate_snapshot(&from.name, AudioFade::linear(FADE_SECONDS))
@@ -63,7 +63,7 @@ fn crossfade(h: &mut Harness, from: &AudioSnapshot, to: &AudioSnapshot) {
 #[test]
 fn a_top_layer_starting_over_a_lower_one_has_no_step() {
     let mut h = Harness::new();
-    activate(&mut h, &snapshot("low", 1, -12.0), AudioFade::NONE);
+    activate(&mut h, &snapshot("low", 1, -12.0), AudioFade::IMMEDIATE);
     activate(&mut h, &snapshot("top", 2, -3.0), AudioFade::linear(FADE_SECONDS));
     // Nine dB over a second is about 0.0002 dB a sample. The old renderer jumped
     // to the top layer's scaled value, about 12 dB, on the first covered sample.
@@ -77,8 +77,8 @@ fn a_top_layer_starting_over_a_lower_one_has_no_step() {
 #[test]
 fn a_top_layer_releasing_over_a_lower_one_has_no_step() {
     let mut h = Harness::new();
-    activate(&mut h, &snapshot("low", 1, -12.0), AudioFade::NONE);
-    activate(&mut h, &snapshot("top", 2, -3.0), AudioFade::NONE);
+    activate(&mut h, &snapshot("low", 1, -12.0), AudioFade::IMMEDIATE);
+    activate(&mut h, &snapshot("top", 2, -3.0), AudioFade::IMMEDIATE);
     h.mixer
         .deactivate_snapshot("top", AudioFade::linear(FADE_SECONDS))
         .unwrap();
@@ -174,14 +174,14 @@ fn first_gain(h: &mut Harness) -> f32 {
 fn effect_values_blend_top_down_and_unset_layers_take_nothing() {
     let mut h = Harness::new();
     with_gain_effects(&mut h);
-    activate(&mut h, &effect_snapshot("low", 1, 0, -12.0), AudioFade::NONE);
+    activate(&mut h, &effect_snapshot("low", 1, 0, -12.0), AudioFade::IMMEDIATE);
     activate(
         &mut h,
         &effect_snapshot("top", 2, 0, -3.0),
         AudioFade::linear(FADE_SECONDS),
     );
     // Sets another effect, so at full weight it must not hide the two below.
-    activate(&mut h, &effect_snapshot("other", 3, 1, -6.0), AudioFade::NONE);
+    activate(&mut h, &effect_snapshot("other", 3, 1, -6.0), AudioFade::IMMEDIATE);
     h.render(FADE_FRAMES as usize / 4);
     let value = first_gain(&mut h);
     assert!((value + 9.75).abs() < 1e-3, "{value}");

@@ -1,10 +1,10 @@
 use super::AudioMixer;
 use acacia_audio_clock::clock::automation::AutomationCurveInternal;
 use acacia_audio_clock::clock::automation::AutomationTrack;
-use acacia_audio_clock::clock::automation::control::AutomationHandleInternal;
-use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
+use acacia_audio_clock::clock::automation::control::AudioAutomationInternal;
+use acacia_audio_clock::clock::automation::control::AudioAutomationValidationInternal;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
@@ -14,10 +14,10 @@ use std::ops::RangeInclusive;
 #[doc(hidden)]
 pub trait AutomationHost {
     fn automation_memory(&self) -> AudioMemory;
-    fn automation_track(&self, target: ClockAutomationTarget) -> Result<&AutomationTrack, AudioError>;
+    fn automation_track(&self, target: AudioAutomationTarget) -> Result<&AutomationTrack, AudioError>;
     fn install_automation(
         &mut self,
-        handle: AutomationHandle,
+        handle: AudioAutomation,
         curve: AutomationCurve,
         cancel: bool,
     ) -> Result<(), AudioError>;
@@ -25,7 +25,7 @@ pub trait AutomationHost {
 
 fn automation_curve<T: AutomationHost + ?Sized>(
     host: &T,
-    handle: AutomationHandle,
+    handle: AudioAutomation,
 ) -> Result<&AutomationCurve, AudioError> {
     host.automation_track(handle.target())?.get(handle)
 }
@@ -33,11 +33,11 @@ fn automation_curve<T: AutomationHost + ?Sized>(
 #[doc(hidden)]
 pub fn schedule<T: AutomationHost + ?Sized>(
     host: &mut T,
-    target: ClockAutomationTarget,
-    points: &[AutomationPoint],
-) -> Result<AutomationHandle, AudioError> {
+    target: AudioAutomationTarget,
+    points: &[AudioAutomationPoint],
+) -> Result<AudioAutomation, AudioError> {
     host.automation_track(target)?;
-    let handle = AutomationHandle::new(target);
+    let handle = AudioAutomation::new(target);
     let curve = AutomationCurve::new(points, &host.automation_memory())?;
     host.install_automation(handle, curve, false)?;
     Ok(handle)
@@ -46,16 +46,16 @@ pub fn schedule<T: AutomationHost + ?Sized>(
 #[doc(hidden)]
 pub fn points<T: AutomationHost + ?Sized>(
     host: &T,
-    handle: AutomationHandle,
-) -> Result<&[AutomationPoint], AudioError> {
+    handle: AudioAutomation,
+) -> Result<&[AudioAutomationPoint], AudioError> {
     Ok(automation_curve(host, handle)?.points())
 }
 
 #[doc(hidden)]
 pub fn replace<T: AutomationHost + ?Sized>(
     host: &mut T,
-    handle: AutomationHandle,
-    points: &[AutomationPoint],
+    handle: AudioAutomation,
+    points: &[AudioAutomationPoint],
 ) -> Result<(), AudioError> {
     automation_curve(host, handle)?;
     let curve = AutomationCurve::new(points, &host.automation_memory())?;
@@ -65,8 +65,8 @@ pub fn replace<T: AutomationHost + ?Sized>(
 #[doc(hidden)]
 pub fn add_point<T: AutomationHost + ?Sized>(
     host: &mut T,
-    handle: AutomationHandle,
-    point: AutomationPoint,
+    handle: AudioAutomation,
+    point: AudioAutomationPoint,
 ) -> Result<(), AudioError> {
     let curve = automation_curve(host, handle)?.with_point(point, &host.automation_memory())?;
     host.install_automation(handle, curve, false)
@@ -75,7 +75,7 @@ pub fn add_point<T: AutomationHost + ?Sized>(
 #[doc(hidden)]
 pub fn remove_points<T: AutomationHost + ?Sized>(
     host: &mut T,
-    handle: AutomationHandle,
+    handle: AudioAutomation,
     range: RangeInclusive<u64>,
 ) -> Result<(), AudioError> {
     let curve = automation_curve(host, handle)?.without_points(range, &host.automation_memory())?;
@@ -83,7 +83,7 @@ pub fn remove_points<T: AutomationHost + ?Sized>(
 }
 
 #[doc(hidden)]
-pub fn cancel<T: AutomationHost + ?Sized>(host: &mut T, handle: AutomationHandle) -> Result<(), AudioError> {
+pub fn cancel<T: AutomationHost + ?Sized>(host: &mut T, handle: AudioAutomation) -> Result<(), AudioError> {
     automation_curve(host, handle)?;
     host.install_automation(handle, AutomationCurve::default(), true)
 }
@@ -92,37 +92,41 @@ impl<H: ControlHost> AudioMixer<H> {
     /// Schedule a curve, replacing and invalidating any prior handle for this target.
     pub fn schedule_automation(
         &mut self,
-        target: ClockAutomationTarget,
-        points: &[AutomationPoint],
-    ) -> Result<AutomationHandle, AudioError> {
+        target: AudioAutomationTarget,
+        points: &[AudioAutomationPoint],
+    ) -> Result<AudioAutomation, AudioError> {
         schedule(self, target, points)
     }
 
-    pub fn automation_points(&self, handle: AutomationHandle) -> Result<&[AutomationPoint], AudioError> {
+    pub fn automation_points(&self, handle: AudioAutomation) -> Result<&[AudioAutomationPoint], AudioError> {
         points(self, handle)
     }
 
     pub fn replace_automation(
         &mut self,
-        handle: AutomationHandle,
-        points: &[AutomationPoint],
+        handle: AudioAutomation,
+        points: &[AudioAutomationPoint],
     ) -> Result<(), AudioError> {
         replace(self, handle, points)
     }
 
-    pub fn add_automation_point(&mut self, handle: AutomationHandle, point: AutomationPoint) -> Result<(), AudioError> {
+    pub fn add_automation_point(
+        &mut self,
+        handle: AudioAutomation,
+        point: AudioAutomationPoint,
+    ) -> Result<(), AudioError> {
         add_point(self, handle, point)
     }
 
     pub fn remove_automation_points(
         &mut self,
-        handle: AutomationHandle,
+        handle: AudioAutomation,
         range: RangeInclusive<u64>,
     ) -> Result<(), AudioError> {
         remove_points(self, handle, range)
     }
 
-    pub fn cancel_automation(&mut self, handle: AutomationHandle) -> Result<(), AudioError> {
+    pub fn cancel_automation(&mut self, handle: AudioAutomation) -> Result<(), AudioError> {
         cancel(self, handle)
     }
 }
@@ -132,22 +136,22 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
         self.memory.clone()
     }
 
-    fn automation_track(&self, target: ClockAutomationTarget) -> Result<&AutomationTrack, AudioError> {
+    fn automation_track(&self, target: AudioAutomationTarget) -> Result<&AutomationTrack, AudioError> {
         match target {
-            ClockAutomationTarget::EffectParameter { effect, index } => {
+            AudioAutomationTarget::EffectParameter { effect, index } => {
                 self.validate_effect_handle(effect)?;
                 let control = self.effect(effect).expect("validated effect");
                 control.automation_bounds(index)?;
                 Ok(&control.automation[index])
             }
-            ClockAutomationTarget::BusGain(bus) => Ok(&self
+            AudioAutomationTarget::BusGain(bus) => Ok(&self
                 .bus(bus)
                 .ok_or(AudioError::InvalidParameter {
                     name: "bus",
                     reason: "unknown bus",
                 })?
                 .automation),
-            ClockAutomationTarget::BusSend {
+            AudioAutomationTarget::BusSend {
                 source,
                 destination,
                 tap,
@@ -170,13 +174,13 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
 
     fn install_automation(
         &mut self,
-        handle: AutomationHandle,
+        handle: AudioAutomation,
         curve: AutomationCurve,
         cancel: bool,
     ) -> Result<(), AudioError> {
         handle.target().validate(&curve)?;
         self.automation_track(handle.target())?;
-        if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target() {
+        if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
             let (min, max) = self
                 .effect(effect)
                 .expect("validated effect")
@@ -193,7 +197,7 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
             curve,
         };
         match handle.target() {
-            ClockAutomationTarget::EffectParameter { effect, index } => {
+            AudioAutomationTarget::EffectParameter { effect, index } => {
                 let (bus, slot) = self.validate_effect_handle(effect).expect("validated effect");
                 let bus = self.bus_index(bus).expect("validated bus");
                 self.buses[bus].effects[slot]
@@ -201,14 +205,14 @@ impl<H: ControlHost> AutomationHost for AudioMixer<H> {
                     .expect("validated effect")
                     .automation[index] = track;
             }
-            ClockAutomationTarget::BusGain(bus) => {
+            AudioAutomationTarget::BusGain(bus) => {
                 self.buses
                     .iter_mut()
                     .find(|info| info.id == bus)
                     .expect("validated bus")
                     .automation = track
             }
-            ClockAutomationTarget::BusSend {
+            AudioAutomationTarget::BusSend {
                 source,
                 destination,
                 tap,

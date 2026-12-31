@@ -1,13 +1,13 @@
 use super::*;
-use crate::{GraphInterfacePin, GraphPin};
+use crate::{AudioGraphInterfacePin, AudioGraphPin};
 use acacia_audio_core::AudioMemory;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn pins() -> [GraphInterfacePin; 1] {
-    [GraphInterfacePin {
+fn pins() -> [AudioGraphInterfacePin; 1] {
+    [AudioGraphInterfacePin {
         name: "gain".into(),
-        signal: GraphSignal::Float,
-        source: GraphPin::new(1, "out"),
+        signal: AudioGraphSignal::Float,
+        source: AudioGraphPin::new(1, "out"),
     }]
 }
 
@@ -80,17 +80,17 @@ fn graph_controls_use_reserved_capacity_after_the_controller_is_dropped() {
     memory.set_limit(None, bytes).unwrap();
     let mut values = [Sample::Float(0.0)];
     let operations = measure_memory_operations(|| {
-        control.send("gain", Some(GraphValue::Float(0.8)), 8).unwrap();
-        control.send("gain", Some(GraphValue::Float(0.3)), 3).unwrap();
+        control.send("gain", Some(AudioGraphValue::Float(0.8)), 8).unwrap();
+        control.send("gain", Some(AudioGraphValue::Float(0.3)), 3).unwrap();
         assert!(matches!(
-            control.send("gain", Some(GraphValue::Float(0.1)), 1),
+            control.send("gain", Some(AudioGraphValue::Float(0.1)), 1),
             Err(AudioError::CommandQueueFull)
         ));
         pending.apply(2, &mut values);
         assert_eq!(values[0], Sample::Float(0.0));
         pending.apply(3, &mut values);
         assert_eq!(values[0], Sample::Float(0.3));
-        control.send("gain", Some(GraphValue::Float(0.9)), 8).unwrap();
+        control.send("gain", Some(AudioGraphValue::Float(0.9)), 8).unwrap();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);

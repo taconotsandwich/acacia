@@ -255,7 +255,7 @@ fn render_voice_to_scratch(
     spatial_state: Option<&mut SpatialVoiceState>,
 ) -> VoiceRenderResult {
     let listener = context.listener;
-    if voice.state == AudioPlaybackState::Paused || voice.state == AudioPlaybackState::Inactive {
+    if voice.state == AudioPlaybackState::Paused || voice.state == AudioPlaybackState::Invalid {
         return VoiceRenderResult::Skipped;
     }
     if let Some(ambisonic) = &mut voice.ambisonic {

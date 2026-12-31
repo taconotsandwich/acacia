@@ -204,7 +204,7 @@ impl InputRig {
             return;
         };
         let mut audio = self.app.world.resource_mut::<Audio>();
-        if let Err(error) = capture.stop_monitor(&mut *audio, AudioFade::NONE) {
+        if let Err(error) = capture.stop_monitor(&mut *audio, AudioFade::IMMEDIATE) {
             self.message = refusal(&error);
         }
         self.monitor = None;
@@ -337,7 +337,7 @@ impl Rig for InputRig {
         }
         let voice = self.monitor.map(|monitor| monitor.voice);
         if voice.is_some_and(|voice| {
-            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(voice) == AudioPlaybackState::Inactive
+            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(voice) == AudioPlaybackState::Invalid
         }) {
             self.monitor = None;
         }

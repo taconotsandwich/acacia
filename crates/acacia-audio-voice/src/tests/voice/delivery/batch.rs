@@ -44,3 +44,26 @@ fn an_unplayed_block_stops_only_the_voices_it_was_ending() {
         }
     );
 }
+
+#[test]
+fn a_voice_status_is_terminal_once_its_voice_has_ended() {
+    let status = |state| AudioVoiceStatus { state, dsp_sample: 0 };
+    for state in [
+        AudioRenderState::Finished,
+        AudioRenderState::Stopped,
+        AudioRenderState::Rejected,
+        AudioRenderState::Evicted,
+    ] {
+        assert!(status(state).is_terminal(), "{state:?}");
+    }
+    for state in [
+        AudioRenderState::Pending,
+        AudioRenderState::Scheduled,
+        AudioRenderState::Playing,
+        AudioRenderState::Paused,
+        AudioRenderState::Stopping,
+        AudioRenderState::Virtualized,
+    ] {
+        assert!(!status(state).is_terminal(), "{state:?}");
+    }
+}

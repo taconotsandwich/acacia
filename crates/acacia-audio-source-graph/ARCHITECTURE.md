@@ -10,16 +10,16 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the graph definition: `AudioSourceGraphDefinition`,
-  `SourceGraphNode`, `SourceGraphNodeKind`, `GraphSignal`, `GraphValue`,
-  `GraphPin`, `GraphConnection` and `GraphOutput`, generic over a
-  `ControlHost`.
+  `SourceGraphNode`, `SourceGraphNodeKind`, `AudioGraphSignal`,
+  `AudioGraphValue`, `AudioGraphPin`, `GraphConnection` and `GraphOutput`,
+  generic over a `ControlHost`.
 - Validates structure, pin types and limits (`MAX_GRAPH_NODES`,
   `MAX_GRAPH_CONNECTIONS`, `MAX_GRAPH_INTERFACE_PINS`,
-  `MAX_GRAPH_DELAY_SAMPLES`) and orders execution (`GraphLayout`).
+  `MAX_GRAPH_DELAY_SAMPLES`) and orders execution (`AudioGraphLayout`).
 - Prepares a `AudioSourceGraph` program for a sample rate and instantiates a
   `GraphRenderer` for each play.
 - Owns live controls (`GraphControl`), graph replacement
-  (`GraphReplacementState`) and control capture for replay
+  (`AudioGraphReplacementState`) and control capture for replay
   (`GraphInputCapture`, `ReplayGraphInputs`).
 - Owns composition of reusable subgraphs (`GraphComposition`,
   `GraphPreset`), the built-in `Wind` and `Modal` sources, effect presets
@@ -32,10 +32,10 @@ Package: `acacia-audio`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | Signals, values, pins, connections, outputs, the graph limits, `MixerHost`, `GraphTag` |
 | `definition` | `AudioSourceGraphDefinition`, `SourceGraphNode`, `SourceGraphNodeKind` (input, constant, oscillator, clip, granular, effect, gain, mix, math, greater, select, delay, triggers, sample-and-hold, wind, modal) |
-| `structure`, `validation`, `pins` | Serializable structure checks; pin schema checks against registered processors and execution order (`GraphLayout`, `GraphNodeLayout`, `GraphInterfacePin`); `GraphNodePin` |
-| `playback`, `assets` | `AudioSourceGraph`, `SourceGraphOptions`; clip resolution and `SourceGraphLoader` for `.acaciadata` definitions |
+| `structure`, `validation`, `pins` | Serializable structure checks; pin schema checks against registered processors and execution order (`AudioGraphLayout`, `AudioGraphNodeLayout`, `AudioGraphInterfacePin`); `AudioGraphNodePin` |
+| `playback`, `assets` | `AudioSourceGraph`, `AudioSourceGraphOptions`; clip resolution and `SourceGraphLoader` for `.acaciadata` definitions |
 | `runtime` | `GraphRenderer`; `prepare` (the immutable `Program`), `render`, `delay`, `clip`, `controls` (`GraphControl`), `replacement`, `replacement_control`, `recording`, `snapshot` |
-| `capture`, `replacement` | `GraphInputSender`, `GraphInputCapture`, `GraphInputReceipt`, `RecordedGraphInput`, `ReplayGraphInputs`; `GraphReplacementState` |
+| `capture`, `replacement` | `GraphInputSender`, `GraphInputCapture`, `GraphInputReceipt`, `RecordedGraphInput`, `ReplayGraphInputs`; `AudioGraphReplacementState` |
 | `composition`, `preset`, `impulse_response` | `GraphComposition`, `GraphPreset`; `PresetParameters`, `AudioEffectLookup`; impulse-response effect preparation |
 | `wind`, `modal` | `WindOptions` (band-passed noise that follows a speed pin); `ModalOptions`, `ModalMode`, `ModalMaterial`, `MAX_MODAL_MODES` |
 | `authoring` | `AudioGraphCompiler`, `lower`, `schema` (nodes, palette), `keys` (`graph-authoring`) |

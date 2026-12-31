@@ -296,7 +296,7 @@ pub fn status() -> String {
         );
         let processing = input.and_then(AudioInputSession::processing_status).map_or_else(|| "null".to_string(), |value| format!("{{\"echo\":{},\"noise\":{},\"gain\":{}}}", value.echo_cancellation as u8, value.noise_suppression as u8, value.automatic_gain_control as u8));
         let permission = session.app.world.resource::<AudioInput>().permission() as u8;
-        let permission_error = json_option(session.app.world.resource::<AudioInput>().error());
+        let permission_error = json_option(session.app.world.resource::<AudioInput>().permission_error());
         let devices = session.app.world.resource::<AudioDevices>();
         let device_names = devices.list().iter().map(|device| json_string(&device.name)).collect::<Vec<_>>().join(",");
         let device_generation = devices.generation();

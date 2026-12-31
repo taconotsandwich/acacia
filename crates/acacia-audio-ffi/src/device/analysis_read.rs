@@ -14,16 +14,16 @@ use acacia_scripting_core::error_buffer::report;
 
 use super::analysis::ffi_loudness;
 use crate::value;
-use acacia_audio_analysis::LoudnessHistogram;
+use acacia_audio_analysis::AudioLoudnessHistogram;
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::{AudioSpectrumSnapshot, ConstantQSnapshot};
+use acacia_audio_analysis::{AudioConstantQSnapshot, AudioSpectrumSnapshot};
 
 thread_local! {
-    static LOUDNESS: RefCell<LoudnessHistogram> = RefCell::new(LoudnessHistogram::default());
+    static LOUDNESS: RefCell<AudioLoudnessHistogram> = RefCell::new(AudioLoudnessHistogram::default());
     #[cfg(feature = "analysis")]
     static SPECTRUM: RefCell<AudioSpectrumSnapshot> = RefCell::new(AudioSpectrumSnapshot::default());
     #[cfg(feature = "analysis")]
-    static CONSTANT_Q: RefCell<ConstantQSnapshot> = RefCell::new(ConstantQSnapshot::default());
+    static CONSTANT_Q: RefCell<AudioConstantQSnapshot> = RefCell::new(AudioConstantQSnapshot::default());
 }
 
 type Buffer<'a, T> = &'a mut [MaybeUninit<T>];
@@ -36,7 +36,7 @@ pub(super) fn disabled() -> i32 {
     -1
 }
 
-pub(super) fn envelope(snapshot: acacia_audio_analysis::EnvelopeSnapshot) -> FfiAudioEnvelopeSnapshot {
+pub(super) fn envelope(snapshot: acacia_audio_analysis::AudioEnvelopeSnapshot) -> FfiAudioEnvelopeSnapshot {
     FfiAudioEnvelopeSnapshot {
         level: snapshot.level,
         sample_rate: snapshot.sample_rate,
@@ -46,7 +46,7 @@ pub(super) fn envelope(snapshot: acacia_audio_analysis::EnvelopeSnapshot) -> Ffi
 }
 
 #[cfg(feature = "analysis")]
-pub(super) fn onset(snapshot: acacia_audio_analysis::OnsetSnapshot) -> FfiAudioOnsetSnapshot {
+pub(super) fn onset(snapshot: acacia_audio_analysis::AudioOnsetSnapshot) -> FfiAudioOnsetSnapshot {
     FfiAudioOnsetSnapshot {
         flux: snapshot.flux,
         threshold: snapshot.threshold,
@@ -61,7 +61,7 @@ pub(super) fn onset(snapshot: acacia_audio_analysis::OnsetSnapshot) -> FfiAudioO
 }
 
 #[cfg(feature = "analysis")]
-pub(super) fn onset_event(event: acacia_audio_analysis::OnsetEvent) -> FfiAudioOnsetEvent {
+pub(super) fn onset_event(event: acacia_audio_analysis::AudioOnsetEvent) -> FfiAudioOnsetEvent {
     FfiAudioOnsetEvent {
         dsp_sample: event.dsp_sample,
         strength: event.strength,
@@ -89,7 +89,7 @@ pub(super) fn spectral_outputs<'a, T>(
 pub(super) fn histogram(
     out: Out<'_, FfiAudioLoudnessSnapshot>,
     counts: Result<Buffer<'_, u64>, ArgError>,
-    read: impl FnOnce(&mut LoudnessHistogram) -> Result<bool, StatusCode>,
+    read: impl FnOnce(&mut AudioLoudnessHistogram) -> Result<bool, StatusCode>,
 ) -> i32 {
     let Ok(out) = value::output(out) else {
         return -1;
@@ -165,7 +165,7 @@ pub(super) fn spectrum(
 #[cfg(feature = "analysis")]
 pub(super) fn constant_q(
     (out, magnitudes, phases): SpectralOutputs<'_, FfiAudioConstantQSnapshot>,
-    read: impl FnOnce(&mut ConstantQSnapshot) -> Result<bool, StatusCode>,
+    read: impl FnOnce(&mut AudioConstantQSnapshot) -> Result<bool, StatusCode>,
 ) -> i32 {
     CONSTANT_Q.with_borrow_mut(|snapshot| {
         read(snapshot)

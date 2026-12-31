@@ -1,6 +1,6 @@
 //! The voice graph window on a game under an HDR window.
 
-use acacia_audio::{AudioBusId, HdrConfig, HdrReleaseMode};
+use acacia_audio::{AudioBusId, AudioHdrConfig, AudioHdrReleaseMode};
 
 use super::game::{Game, editor};
 use crate::*;
@@ -21,12 +21,12 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
     let game = Game::start(editor.project.path());
     game.borrow_mut().set_bus_hdr(
         AudioBusId(0),
-        Some(HdrConfig {
+        Some(AudioHdrConfig {
             threshold_db: -12.0,
             ratio: 4.0,
             attack_seconds: 0.0,
             release_seconds: 0.0,
-            release_mode: HdrReleaseMode::Exponential,
+            release_mode: AudioHdrReleaseMode::Exponential,
         }),
     );
     let voice = game.borrow_mut().hold(0.5);

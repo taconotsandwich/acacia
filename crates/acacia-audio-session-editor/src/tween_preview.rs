@@ -44,7 +44,7 @@ fn bind_voice(
         .iter()
         .filter(|(key, _)| key.entity == entity)
         .flat_map(|(_, voices)| voices)
-        .filter(|voice| state.voice_state(**voice) != AudioPlaybackState::Inactive);
+        .filter(|voice| state.voice_state(**voice) != AudioPlaybackState::Invalid);
     let voice = *voices.next().ok_or(TweenError::MissingBinding)?;
     if voices.next().is_some() {
         return Err(TweenError::InvalidComposition);

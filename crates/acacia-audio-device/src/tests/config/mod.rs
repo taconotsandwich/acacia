@@ -16,8 +16,8 @@ fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
         acacia_audio_core::AudioSpeakerLayout::surround_7_1_4(),
         acacia_audio_core::AudioSpeakerLayout::discrete(64).unwrap(),
         acacia_audio_core::AudioSpeakerLayout::new(vec![
-            acacia_audio_core::Speaker::FrontRight,
-            acacia_audio_core::Speaker::FrontLeft,
+            acacia_audio_core::AudioSpeaker::FrontRight,
+            acacia_audio_core::AudioSpeaker::FrontLeft,
         ])
         .unwrap(),
     ] {

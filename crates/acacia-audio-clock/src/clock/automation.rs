@@ -1,7 +1,7 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 pub mod control;
 pub use control::AutomationTrack;
-pub use control::{AutomationHandle, ClockAutomationTarget};
+pub use control::{AudioAutomation, AudioAutomationTarget};
 
 use crate::FadeShape;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
@@ -11,7 +11,7 @@ use std::{ops::RangeInclusive, sync::Arc};
 /// A scalar value at an absolute DSP sample. The target defines its units and
 /// range; `shape` describes the transition to the following point.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct AutomationPoint {
+pub struct AudioAutomationPoint {
     pub dsp_sample: u64,
     pub value: f32,
     pub shape: FadeShape,
@@ -19,7 +19,7 @@ pub struct AutomationPoint {
 
 #[derive(Debug)]
 struct Points {
-    values: Box<[AutomationPoint]>,
+    values: Box<[AudioAutomationPoint]>,
     _storage: MemoryReservation,
 }
 
@@ -36,13 +36,13 @@ pub struct AutomationCurve {
 impl AutomationCurve {
     pub const MAX_POINTS: usize = 4096;
 
-    pub fn new(points: &[AutomationPoint], memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn new(points: &[AudioAutomationPoint], memory: &AudioMemory) -> Result<Self, AudioError> {
         Self::prepare(points.len(), points.iter().copied(), memory)
     }
 
     fn prepare(
         count: usize,
-        points: impl Iterator<Item = AutomationPoint> + Clone,
+        points: impl Iterator<Item = AudioAutomationPoint> + Clone,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let bounds = inspect(points.clone())?;
@@ -51,7 +51,7 @@ impl AutomationCurve {
         } else {
             let storage = memory.reserve(
                 AudioMemoryCategory::Dsp,
-                (arc_storage_bytes::<Points>() + count * size_of::<AutomationPoint>()) as u64,
+                (arc_storage_bytes::<Points>() + count * size_of::<AudioAutomationPoint>()) as u64,
             )?;
             let mut values = Vec::with_capacity(count);
             values.extend(points);
@@ -67,15 +67,15 @@ impl AutomationCurve {
             bounds,
         })
     }
-    pub fn validate_points(points: &[AutomationPoint]) -> Result<(), AudioError> {
+    pub fn validate_points(points: &[AudioAutomationPoint]) -> Result<(), AudioError> {
         inspect(points.iter().copied()).map(|_| ())
     }
 
-    pub fn validate_points_range(points: &[AutomationPoint], min: f32, max: f32) -> Result<(), AudioError> {
+    pub fn validate_points_range(points: &[AudioAutomationPoint], min: f32, max: f32) -> Result<(), AudioError> {
         validate_bounds(inspect(points.iter().copied())?, min, max)
     }
 
-    pub fn points(&self) -> &[AutomationPoint] {
+    pub fn points(&self) -> &[AudioAutomationPoint] {
         if self.enabled {
             self.points.as_ref().map_or(&[], |points| points.values.as_ref())
         } else {
@@ -90,7 +90,7 @@ impl AutomationCurve {
         self.enabled = false;
     }
 
-    pub fn with_point(&self, point: AutomationPoint, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn with_point(&self, point: AudioAutomationPoint, memory: &AudioMemory) -> Result<Self, AudioError> {
         let points = self.points();
         let (index, replaced) = match points.binary_search_by_key(&point.dsp_sample, |p| p.dsp_sample) {
             Ok(index) => (index, 1),
@@ -134,7 +134,7 @@ impl AutomationCurve {
     }
 }
 
-fn inspect(points: impl Iterator<Item = AutomationPoint>) -> Result<Option<(f32, f32)>, AudioError> {
+fn inspect(points: impl Iterator<Item = AudioAutomationPoint>) -> Result<Option<(f32, f32)>, AudioError> {
     let mut bounds: Option<(f32, f32)> = None;
     let mut previous = None;
     for (index, point) in points.enumerate() {

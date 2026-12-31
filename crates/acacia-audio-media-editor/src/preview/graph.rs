@@ -14,9 +14,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioClipLoadType, AudioFade, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioPlaybackState, AudioSourceGraph, AudioSourceGraphDefinition, AudioVoiceId, GraphError, GraphReplacementState,
-    SourceGraphOptions, engine::AudioState, switch_audio_output_mode,
+    Audio, AudioClip, AudioClipLoadType, AudioFade, AudioGraphReplacementState, AudioMixerSettings, AudioOutputMode,
+    AudioPlayOptions, AudioPlaybackState, AudioSourceGraph, AudioSourceGraphDefinition, AudioSourceGraphOptions,
+    AudioVoiceId, GraphError, engine::AudioState, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
@@ -139,7 +139,7 @@ impl AuditionEngine {
         }
         let graph = self.prepare(&program)?;
         let playing = self.voice.filter(|voice| {
-            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(*voice) != AudioPlaybackState::Inactive
+            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(*voice) != AudioPlaybackState::Invalid
         });
         let mut audio = self.app.world.resource_mut::<Audio>();
         let state = AudioState::of_mut(&mut audio);
@@ -186,7 +186,7 @@ impl AuditionEngine {
                     .ok()
                     .map(|processors| processors as &dyn acacia_audio_source_graph::AudioEffectLookup),
                 state.clock_handle().sample_rate(),
-                SourceGraphOptions::default(),
+                AudioSourceGraphOptions::default(),
                 |key| clips.get(key).cloned(),
             )
             .map_err(|error| error.to_string())
@@ -225,16 +225,16 @@ impl AuditionEngine {
         };
         let audio = self.app.world.resource::<Audio>();
         let state = AudioState::of(&audio);
-        if state.voice_state(voice) == AudioPlaybackState::Inactive {
+        if state.voice_state(voice) == AudioPlaybackState::Invalid {
             self.voice = None;
             self.replacing = false;
         } else if self.replacing {
             match state.graph_replacement_state(voice) {
-                Ok(GraphReplacementState::Complete) => {
+                Ok(AudioGraphReplacementState::Complete) => {
                     self.replacing = false;
                     self.version += 1;
                 }
-                Ok(GraphReplacementState::Rejected) => {
+                Ok(AudioGraphReplacementState::Rejected) => {
                     self.replacing = false;
                     self.kept = Some("the mixer refused the new version".to_owned());
                 }

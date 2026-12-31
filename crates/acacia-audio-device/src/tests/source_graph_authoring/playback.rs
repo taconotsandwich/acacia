@@ -3,8 +3,8 @@
 
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind as Kind;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use std::sync::Arc;
 
 use super::*;
@@ -12,7 +12,7 @@ use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 mod sources;
 
@@ -42,7 +42,7 @@ fn render(
             &AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds: 0.0,
                 control_capacity: 8,
             },
@@ -104,10 +104,10 @@ fn rendered_output_equals_the_programmatic_graph_through_named_inputs() {
     // select on, and bend the clip rate as it is sampled.
     let control = |audio: &mut AudioState, voice| {
         audio
-            .set_graph_value(voice, "boost", GraphValue::Float(4.0), 256)
+            .set_graph_value(voice, "boost", AudioGraphValue::Float(4.0), 256)
             .unwrap();
         audio
-            .set_graph_value(voice, "rate", GraphValue::Float(1.5), 128)
+            .set_graph_value(voice, "rate", AudioGraphValue::Float(1.5), 128)
             .unwrap();
     };
     let controlled = render(&authored, 4_800, control);
@@ -155,7 +155,7 @@ fn feedback_through_an_explicit_delay_recirculates_like_the_programmatic_graph()
         .node(
             3,
             Kind::Delay {
-                signal: GraphSignal::Audio { channels: 1 },
+                signal: AudioGraphSignal::Audio { channels: 1 },
                 frames: 48,
             },
         )
@@ -211,7 +211,7 @@ fn the_runtime_memory_budget_still_applies_to_an_authored_delay() {
         &memory,
         None,
         48_000,
-        SourceGraphOptions {
+        AudioSourceGraphOptions {
             tail_seconds: 0.0,
             control_capacity: 8,
         },

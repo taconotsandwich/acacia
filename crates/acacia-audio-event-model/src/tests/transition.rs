@@ -32,8 +32,8 @@ fn definition(instrument: Instrument, transition: EventTransition) -> AudioEvent
             transitions: vec![transition],
             ..Timeline::default()
         },
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 
@@ -53,7 +53,7 @@ fn jump(destination: TransitionDestination) -> EventTransition {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::Immediate,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: AudioTransitionLatePolicy::default(),
     }
 }

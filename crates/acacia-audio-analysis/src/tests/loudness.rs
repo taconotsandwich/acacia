@@ -73,7 +73,7 @@ fn the_range_spans_the_10th_to_95th_percentile_of_short_term_windows() {
     let mut analyzer = stereo();
     let end = feed(&mut analyzer, &tone(-20.0, 10.0, 2, RATE), 2, RATE, 0);
     feed(&mut analyzer, &tone(-30.0, 10.0, 2, RATE), 2, RATE, end);
-    let mut histogram = LoudnessHistogram::default();
+    let mut histogram = AudioLoudnessHistogram::default();
     assert!(analyzer.shared.read_histogram(&mut histogram));
     let snapshot = histogram.snapshot;
     // One short-term window per block once 3 s have arrived: 200 - 29.
@@ -91,7 +91,7 @@ fn a_reset_forgets_every_window_and_histogram() {
     let mut analyzer = stereo();
     let end = feed(&mut analyzer, &tone(-23.0, 5.0, 2, RATE), 2, RATE, 0);
     analyzer.reset();
-    let mut histogram = LoudnessHistogram::default();
+    let mut histogram = AudioLoudnessHistogram::default();
     assert!(analyzer.shared.read_histogram(&mut histogram));
     assert!(histogram.counts.iter().all(|count| *count == 0));
     assert_eq!(histogram.snapshot.integrated_lufs, f32::NEG_INFINITY);

@@ -26,7 +26,7 @@ impl Default for SnapshotState {
         Self {
             pending: None,
             name: None,
-            fade_out: AudioFade::NONE,
+            fade_out: AudioFade::IMMEDIATE,
             release_at: None,
             intensity: 1.0,
             pending_fade: None,

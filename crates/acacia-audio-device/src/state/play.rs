@@ -124,7 +124,7 @@ impl AudioState {
             voice.state = if fade.seconds > 0.0 {
                 AudioPlaybackState::Stopping
             } else {
-                AudioPlaybackState::Inactive
+                AudioPlaybackState::Invalid
             };
         }
         Ok(())
@@ -204,7 +204,7 @@ impl AudioState {
         if let Some(tracked) = self.tracked_voices.get(&voice_id) {
             let state = tracked.monitor.read().state;
             if state.is_terminal() {
-                return AudioPlaybackState::Inactive;
+                return AudioPlaybackState::Invalid;
             }
             if state == acacia_audio_core::AudioRenderState::Virtualized
                 && self
@@ -215,7 +215,7 @@ impl AudioState {
             }
         }
         self.find_voice(voice_id)
-            .map_or(AudioPlaybackState::Inactive, |voice| voice.state)
+            .map_or(AudioPlaybackState::Invalid, |voice| voice.state)
     }
 
     pub fn set_placement(&mut self, voice_id: AudioVoiceId, placement: AudioPlacement) -> Result<(), AudioError> {
@@ -269,7 +269,7 @@ impl AudioState {
 
     #[cfg(feature = "script-bridge")]
     pub fn has_voice(&self, voice_id: AudioVoiceId) -> bool {
-        self.voice_state(voice_id) != AudioPlaybackState::Inactive
+        self.voice_state(voice_id) != AudioPlaybackState::Invalid
     }
 
     pub fn voice_volume(&self, voice_id: AudioVoiceId) -> Option<f32> {

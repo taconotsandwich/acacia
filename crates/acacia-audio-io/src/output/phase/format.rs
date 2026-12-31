@@ -2,10 +2,10 @@ use objc2::{AllocAnyThread, rc::Retained};
 use objc2_avf_audio::{AVAudioChannelLayout, AVAudioFormat};
 use objc2_core_audio_types::*;
 
-use acacia_audio_core::{AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioSpeaker, AudioSpeakerLayout};
 
 fn layouts() -> [(AudioChannelLayoutTag, AudioSpeakerLayout); 6] {
-    use Speaker::*;
+    use AudioSpeaker::*;
     [
         (kAudioChannelLayoutTag_Mono, AudioSpeakerLayout::mono()),
         (kAudioChannelLayoutTag_Stereo, AudioSpeakerLayout::stereo()),

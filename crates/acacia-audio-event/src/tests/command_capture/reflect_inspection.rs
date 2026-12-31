@@ -10,7 +10,7 @@ use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
 use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom3D;
 use acacia_audio_spatial::{
-    schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState, spatial::attenuation::Attenuation,
+    schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState, spatial::attenuation::AudioAttenuation,
     spatial::attenuation::AudioAttenuationMode, spatial::listeners::AudioListener,
 };
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
@@ -170,7 +170,7 @@ impl Scene {
     }
 }
 
-const ATTENUATION: Attenuation = Attenuation {
+const ATTENUATION: AudioAttenuation = AudioAttenuation {
     min_distance: 1.0,
     max_distance: 1_000.0,
     model: AudioAttenuationMode::Inverse,

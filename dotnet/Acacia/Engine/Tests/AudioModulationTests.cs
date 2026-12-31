@@ -194,6 +194,33 @@ public class AudioModulationTests
     }
 
     [Fact]
+    public void EachTargetNamesItsKindAndCarriesItToNative()
+    {
+        foreach (
+            (AudioModulationTarget target, AudioModulationTargetKind kind, byte native) in new[]
+            {
+                (default(AudioModulationTarget), AudioModulationTargetKind.Volume, (byte)0),
+                (AudioModulationTarget.Volume, AudioModulationTargetKind.Volume, (byte)0),
+                (AudioModulationTarget.PlaybackRate, AudioModulationTargetKind.PlaybackRate, (byte)1),
+                (AudioModulationTarget.SendLevel(new AudioBusId(9)), AudioModulationTargetKind.SendLevel, (byte)2),
+                (
+                    AudioModulationTarget.EffectParameter(0, AudioEffectKind.Gain, 0, 1),
+                    AudioModulationTargetKind.EffectParameter,
+                    (byte)3
+                ),
+                (AudioModulationTarget.Pan, AudioModulationTargetKind.Pan, (byte)4),
+                (AudioModulationTarget.Transposition(), AudioModulationTargetKind.Transposition, (byte)5),
+            }
+        )
+        {
+            Assert.Equal(kind, target.Kind);
+            FfiAudioModulator value = new AudioRandomModulator(0, 1) { Target = target }.ToNative();
+            Assert.Equal(native, value.Target);
+            Assert.Equal(kind, AudioModulator.FromNative(value)!.Target.Kind);
+        }
+    }
+
+    [Fact]
     public void EffectModulationRejectsInvalidTargetsAndBipolarMultipliers()
     {
         foreach (int slot in new[] { -1, 8, int.MaxValue })

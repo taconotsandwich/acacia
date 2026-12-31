@@ -4,7 +4,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, RoomGraph3D};
 use acacia_audio_spatial::{
-    AudioListener2D, AudioListener3D, AudioReverbSend, AudioZoneBindings, GeometryDimension, MAX_REVERB_BUSES,
+    AudioGeometryDimension, AudioListener2D, AudioListener3D, AudioReverbSend, AudioZoneBindings, MAX_REVERB_BUSES,
     PreparedAudioReverbZonesInternal, ZoneLayerMask,
     schema::{AudioPortal, AudioRoom},
 };
@@ -241,7 +241,7 @@ fn set_listener_2d(app: &App, position: Vec2) {
         .set_listener_zone_filter(
             0,
             acacia_audio_spatial::spatial::listeners::ListenerZoneFilter {
-                dimension: GeometryDimension::TwoD,
+                dimension: AudioGeometryDimension::TwoD,
                 layers: ZoneLayerMask::ALL.value(),
             },
         )
@@ -578,8 +578,8 @@ fn tone(app: &App, name: &str, amplitude: f32) -> String {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     });
     banks
         .insert(bank, "tone", AudioBankAsset::try_from(&definition).unwrap())

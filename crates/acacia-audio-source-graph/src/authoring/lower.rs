@@ -15,8 +15,8 @@ use acacia_graph::{
 use super::compiler::diagnostic;
 use super::keys::AudioGraphDescriptorKeys as Keys;
 use crate::{
-    AudioSourceGraphDefinition, GraphConnection, GraphLayout, GraphOutput, GraphPin, GraphSignal, SourceGraphNode,
-    SourceGraphNodeKind,
+    AudioGraphLayout, AudioGraphPin, AudioGraphSignal, AudioSourceGraphDefinition, GraphConnection, GraphOutput,
+    SourceGraphNode, SourceGraphNodeKind,
 };
 /// The authored node each runtime node id came from.
 pub(super) type SourceNodes = HashMap<u32, NodeId>;
@@ -104,7 +104,7 @@ pub(super) fn lower(
         match lower_edge(edge, &ports) {
             Ok((from, NodeEnd::Runtime(node), pin)) => definition.connections.push(GraphConnection {
                 from,
-                to: GraphPin::new(node, pin),
+                to: AudioGraphPin::new(node, pin),
             }),
             Ok((from, NodeEnd::Output(index), _)) => output_sources[index].push(from),
             Err(diagnostic) => out.push(*diagnostic),
@@ -144,7 +144,7 @@ pub(super) fn lower(
 /// What a graph with no nodes plays: a source with its gain at nothing, because
 /// the runtime has no silent source of its own.
 fn silence() -> AudioSourceGraphDefinition {
-    let source = GraphPin::new(2, "audio");
+    let source = AudioGraphPin::new(2, "audio");
     AudioSourceGraphDefinition {
         nodes: vec![
             SourceGraphNode {
@@ -159,7 +159,7 @@ fn silence() -> AudioSourceGraphDefinition {
             },
         ],
         connections: vec![GraphConnection {
-            from: GraphPin::new(1, "audio"),
+            from: AudioGraphPin::new(1, "audio"),
             to: source.clone(),
         }],
         outputs: vec![GraphOutput {
@@ -338,7 +338,10 @@ fn tag_scalar(fields: &mut Table, field: &str) {
 }
 
 /// The source pin of `edge`, and the node end and pin it feeds.
-fn lower_edge<'a>(edge: &GraphEdge, ports: &HashMap<PortId, PortEnd<'a>>) -> LowerResult<(GraphPin, NodeEnd, &'a str)> {
+fn lower_edge<'a>(
+    edge: &GraphEdge,
+    ports: &HashMap<PortId, PortEnd<'a>>,
+) -> LowerResult<(AudioGraphPin, NodeEnd, &'a str)> {
     let on_edge = |code: &str, message: String| {
         Box::new(GraphDiagnostic::error(code, message).with_element(GraphElementId::Edge(edge.id)))
     };
@@ -379,7 +382,7 @@ fn lower_edge<'a>(edge: &GraphEdge, ports: &HashMap<PortId, PortEnd<'a>>) -> Low
             "an output node has no output port".to_string(),
         ));
     };
-    Ok((GraphPin::new(source, from.pin), to.node, to.pin))
+    Ok((AudioGraphPin::new(source, from.pin), to.node, to.pin))
 }
 /// The edge kind that joins ports of `data_type`.
 pub fn edge_kind_for(data_type: &str) -> Option<&'static str> {
@@ -391,7 +394,7 @@ pub fn edge_kind_for(data_type: &str) -> Option<&'static str> {
     }
 }
 
-fn lower_output(node: &GraphNode, sources: &mut Vec<GraphPin>) -> LowerResult<GraphOutput> {
+fn lower_output(node: &GraphNode, sources: &mut Vec<AudioGraphPin>) -> LowerResult<GraphOutput> {
     let name = match node
         .properties
         .iter()
@@ -422,7 +425,7 @@ fn lower_output(node: &GraphNode, sources: &mut Vec<GraphPin>) -> LowerResult<Gr
 /// Every declared port against the pin it names: an unconnected port the node
 /// does not have, or one whose type disagrees, would otherwise only surface
 /// once an editor connects it.
-fn check_port_types(ports: &HashMap<PortId, PortEnd<'_>>, layout: &GraphLayout, out: &mut GraphDiagnostics) {
+fn check_port_types(ports: &HashMap<PortId, PortEnd<'_>>, layout: &AudioGraphLayout, out: &mut GraphDiagnostics) {
     for end in ports.values() {
         let NodeEnd::Runtime(id) = end.node else {
             if end.pin != Keys::OUTPUT_PIN || end.port.direction != PortDirection::Input {
@@ -467,13 +470,13 @@ fn check_port_types(ports: &HashMap<PortId, PortEnd<'_>>, layout: &GraphLayout, 
     }
 }
 
-pub(super) fn signal_type(signal: GraphSignal) -> &'static str {
+pub(super) fn signal_type(signal: AudioGraphSignal) -> &'static str {
     match signal {
-        GraphSignal::Audio { .. } => Keys::TYPE_AUDIO,
-        GraphSignal::Float => Keys::TYPE_FLOAT,
-        GraphSignal::Integer => Keys::TYPE_INTEGER,
-        GraphSignal::Boolean => Keys::TYPE_BOOLEAN,
-        GraphSignal::Trigger => Keys::TYPE_TRIGGER,
+        AudioGraphSignal::Audio { .. } => Keys::TYPE_AUDIO,
+        AudioGraphSignal::Float => Keys::TYPE_FLOAT,
+        AudioGraphSignal::Integer => Keys::TYPE_INTEGER,
+        AudioGraphSignal::Boolean => Keys::TYPE_BOOLEAN,
+        AudioGraphSignal::Trigger => Keys::TYPE_TRIGGER,
     }
 }
 

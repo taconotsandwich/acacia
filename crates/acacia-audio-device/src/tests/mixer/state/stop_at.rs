@@ -50,7 +50,7 @@ fn a_scheduled_stop_cuts_the_voice_on_its_sample_inside_a_block() {
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
 
-    stop_at(&mut mixer, 300, AudioFade::NONE);
+    stop_at(&mut mixer, 300, AudioFade::IMMEDIATE);
     assert_eq!(pending_stop(&mixer), Some(300));
     let output = render_mono(&mut mixer, 512);
 
@@ -101,7 +101,7 @@ fn a_stop_already_due_applies_at_once() {
     assert_eq!(status.state, acacia_audio_core::AudioRenderState::Stopping);
     assert_eq!(status.dsp_sample, 256);
 
-    stop_at(&mut mixer, 256, AudioFade::NONE);
+    stop_at(&mut mixer, 256, AudioFade::IMMEDIATE);
     assert!(mixer.active_voices.is_empty());
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Stopped);
 }
@@ -130,7 +130,7 @@ fn a_stop_after_a_scheduled_start_lands_inside_the_starting_block() {
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
 
-    stop_at(&mut mixer, 1_010, AudioFade::NONE);
+    stop_at(&mut mixer, 1_010, AudioFade::IMMEDIATE);
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Scheduled);
     mixer.advance_clock(992);
     let output = render_mono(&mut mixer, 64);
@@ -153,8 +153,8 @@ fn a_later_stop_replaces_the_pending_one_and_an_immediate_stop_wins() {
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 256);
 
-    stop_at(&mut mixer, 300, AudioFade::NONE);
-    stop_at(&mut mixer, 400, AudioFade::NONE);
+    stop_at(&mut mixer, 300, AudioFade::IMMEDIATE);
+    stop_at(&mut mixer, 400, AudioFade::IMMEDIATE);
     assert_eq!(pending_stop(&mixer), Some(400));
 
     mixer

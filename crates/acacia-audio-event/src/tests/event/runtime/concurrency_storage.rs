@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
-use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
+use acacia_audio_mixer::event::ducking::AudioConcurrencyDucking;
 
 #[test]
 fn group_configuration_admits_names_and_slots_before_allocating() {
@@ -15,7 +15,8 @@ fn group_configuration_admits_names_and_slots_before_allocating() {
         memory.set_limit(None, baseline + available).unwrap();
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert!(matches!(
-                h.audio.configure_concurrency(&name, ConcurrencySettings::default()),
+                h.audio
+                    .configure_concurrency(&name, AudioConcurrencySettings::default()),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -26,7 +27,7 @@ fn group_configuration_admits_names_and_slots_before_allocating() {
     }
     memory.set_limit(None, u64::MAX).unwrap();
     h.audio
-        .configure_concurrency(&name, ConcurrencySettings::default())
+        .configure_concurrency(&name, AudioConcurrencySettings::default())
         .unwrap();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > baseline + name.len() as u64);
@@ -50,7 +51,7 @@ fn refused_admission_preserves_victims_history_and_memory_at_each_growth_step() 
         h.audio
             .configure_concurrency(
                 "shared",
-                ConcurrencySettings {
+                AudioConcurrencySettings {
                     retrigger_seconds: 1.0,
                     ..settings(AudioConcurrencyRule::StopOldest)
                 },
@@ -95,9 +96,9 @@ fn ducking_updates_reuse_admitted_rank_storage_for_all_eight_groups() {
         h.audio
             .configure_concurrency(
                 name,
-                ConcurrencySettings {
+                AudioConcurrencySettings {
                     max_count: 8,
-                    ducking: ConcurrencyDucking {
+                    ducking: AudioConcurrencyDucking {
                         volume_scale: 0.9,
                         ..Default::default()
                     },

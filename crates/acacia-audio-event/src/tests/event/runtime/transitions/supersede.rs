@@ -11,7 +11,7 @@ fn retargetable(layered: bool) -> AudioEvent {
     let first = &mut data.timeline.transitions[0];
     first.source_region = None;
     first.quantization = Quantization::Immediate;
-    first.fade = AudioFade::NONE;
+    first.fade = AudioFade::IMMEDIATE;
     let mut next = first.clone();
     next.name = "later".into();
     next.destination = TransitionDestination::Marker {

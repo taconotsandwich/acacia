@@ -2,7 +2,7 @@
 /// Counts include separately buffered loop outros and source-graph streams.
 /// External PCM writers and device input/output buffers are not included.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct StreamBufferStatus {
+pub struct AudioStreamBufferStatus {
     pub active_decoders: u32,
     /// Decoders waiting for unread PCM to drain or a handoff acknowledgement.
     pub pending_decoders: u32,

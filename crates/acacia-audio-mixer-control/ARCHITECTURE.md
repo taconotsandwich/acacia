@@ -16,7 +16,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Mirrors bus and VCA state (`BusInfo`, `VcaInfo`): volume, mute, solo,
   pause, sends, sidechains, effect slots and modulators.
 - Owns effect slot control: `EffectControl`, `EffectParameters`,
-  `EffectLoadState`, effect handles, ordering, bypass, custom and native
+  `AudioEffectLoadState`, effect handles, ordering, bypass, custom and native
   effects, and impulse-response loading for convolution reverbs.
 - Owns bus presets (`PreparedPreset`) and mix snapshots, including the
   snapshot events the event runtime drives.
@@ -30,7 +30,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `control` | `AudioMixer`, `MixerParts`, `BusInfo`, `VcaInfo`; bus and VCA volume, mute, solo and pause queries and setters |
-| `control::effect_control`, `control::handles`, `control::effects` | `EffectControl`, `EffectParameters`, `EffectLoadState`; add, move, remove, bypass and cost queries by `AudioEffect`; slot replacement |
+| `control::effect_control`, `control::handles`, `control::effects` | `EffectControl`, `EffectParameters`, `AudioEffectLoadState`; add, move, remove, bypass and cost queries by `AudioEffect`; slot replacement |
 | `control::impulse_response`, `control::preset` | `PendingImpulse` and `update_impulse_responses` (`convolution`); `apply_preset` and its asset `loading` |
 | `control::routing`, `control::modulation`, `control::automation` | Sends and `Sidechain` settings; bus modulators; `AutomationHost` and the curve scheduling it shares with device voice state |
 | `control::snapshots`, `control::compensation` | Snapshot registration, activation and `update_snapshots`; `set_latency_compensation` |

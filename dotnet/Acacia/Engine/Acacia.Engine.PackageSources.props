@@ -1048,6 +1048,7 @@
     <Compile Include="Audio/AudioLfoWaveform.cs" />
     <Compile Include="Audio/AudioModulationCombination.cs" />
     <Compile Include="Audio/AudioModulationTarget.cs" />
+    <Compile Include="Audio/AudioModulationTargetKind.cs" />
     <Compile Include="Audio/AudioModulator.cs" />
     <Compile Include="Audio/AudioRandomModulator.cs" />
     <Compile Include="Audio/AudioSidechainModulator.cs" />

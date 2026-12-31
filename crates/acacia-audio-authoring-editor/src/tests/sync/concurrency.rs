@@ -1,6 +1,6 @@
 //! Concurrency settings, their conflicts, and their round trip.
 
-use acacia_audio::{AudioEvent, AudioMixerSettings, ConcurrencySettings, EventCommand, Instrument, StealingMode};
+use acacia_audio::{AudioConcurrencySettings, AudioEvent, AudioMixerSettings, EventCommand, Instrument, StealingMode};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use super::concurrency::{ConcurrencyForm, concurrency_problems, known_groups};
@@ -28,7 +28,7 @@ fn applied(form: &ConcurrencyForm) -> Result<AudioEvent, acacia_audio_session_ed
 fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {
         name: name.to_string(),
-        settings: ConcurrencySettings {
+        settings: AudioConcurrencySettings {
             max_count,
             ..Default::default()
         },

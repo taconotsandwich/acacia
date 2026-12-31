@@ -63,8 +63,8 @@ fn unknown_codec_tag_keeps_exact_error_text() {
 fn imported_soundfield_formats_roundtrip_and_reject_invalid_widths_or_tags() {
     for format in [
         None,
-        Some(acacia_audio_core::AmbisonicFormat::Ambix),
-        Some(acacia_audio_core::AmbisonicFormat::Fuma),
+        Some(acacia_audio_core::AudioAmbisonicFormat::Ambix),
+        Some(acacia_audio_core::AudioAmbisonicFormat::Fuma),
     ] {
         let mut bytes = Vec::new();
         write_imported_audio_header(
@@ -98,7 +98,7 @@ fn imported_soundfield_formats_roundtrip_and_reject_invalid_widths_or_tags() {
             2,
             1,
             0,
-            Some(acacia_audio_core::AmbisonicFormat::Ambix),
+            Some(acacia_audio_core::AudioAmbisonicFormat::Ambix),
             &mut output
         )
         .is_err()

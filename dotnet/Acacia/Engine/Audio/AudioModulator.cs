@@ -22,9 +22,11 @@ public abstract record AudioModulator
         value.TargetEffect = (byte)Target.Effect;
         value.TargetParameter = (ushort)Target.Parameter;
         value.Amount = Target.Amount;
-        value.Target = Target.Kind;
+        value.Target = (byte)Target.Kind;
         value.TargetBus = Target.Bus.Value;
-        value.TargetPreFader = Target.Kind == 2 && Target.PreFader ? (byte)1 : (byte)0;
+        value.TargetPreFader = Target is { Kind: AudioModulationTargetKind.SendLevel, PreFader: true }
+            ? (byte)1
+            : (byte)0;
         return value;
     }
 
@@ -138,7 +140,12 @@ public abstract record AudioModulator
         Range(min, -16, 16);
         Range(max, min, 16);
         AudioGuards.RequireParameter(
-            min >= 0 || Target.Kind is 3 or 4 or 5 || Combination == AudioModulationCombination.Add,
+            min >= 0
+                || Target.Kind
+                    is AudioModulationTargetKind.EffectParameter
+                        or AudioModulationTargetKind.Pan
+                        or AudioModulationTargetKind.Transposition
+                || Combination == AudioModulationCombination.Add,
             "modulator",
             "volume, playback_rate and send replacement values or multipliers must be non-negative"
         );

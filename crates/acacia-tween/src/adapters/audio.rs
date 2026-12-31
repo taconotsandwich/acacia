@@ -41,7 +41,7 @@ impl AudioTarget {
     }
 
     fn validate(&self, state: &AudioState) -> Result<(), TweenOutcome> {
-        if state.voice_state(self.voice) == AudioPlaybackState::Inactive
+        if state.voice_state(self.voice) == AudioPlaybackState::Invalid
             || state.voice_monitor(self.voice).as_ref() != Some(&self.monitor)
         {
             Err(TweenOutcome::TargetDestroyed)

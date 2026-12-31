@@ -72,7 +72,7 @@ pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
         history: usize,
     },
     Granular {
-        options: acacia_audio_voice::voice::granular::GranularOptions,
+        options: acacia_audio_voice::voice::granular::AudioGranularOptions,
         playing: bool,
         history: usize,
     },

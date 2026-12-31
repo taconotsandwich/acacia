@@ -159,7 +159,7 @@ impl RecordedTransition {
             at: self.at,
             fade_at: None,
             fade_ready: false,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
             late_policy: self.late_policy,
             overlap: self.overlap,
             bridge: None,

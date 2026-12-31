@@ -216,7 +216,7 @@ fn dependencies_name_nested_events_command_targets_and_snapshots() {
         },
         EventCommand::StopEvent {
             event: "target".to_owned(),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         },
         EventCommand::SetParameter {
             event: "target".to_owned(),

@@ -94,8 +94,8 @@ fn wav_loader_reads_imported_streaming_metadata() {
 fn wav_import_retains_soundfield_format_for_buffered_and_encoded_streaming_clips() {
     for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
         for format in [
-            acacia_audio_core::AmbisonicFormat::Ambix,
-            acacia_audio_core::AmbisonicFormat::Fuma,
+            acacia_audio_core::AudioAmbisonicFormat::Ambix,
+            acacia_audio_core::AudioAmbisonicFormat::Fuma,
         ] {
             let source = generate_wav_bytes(48_000, 4, 128);
             let mut imported = Vec::new();

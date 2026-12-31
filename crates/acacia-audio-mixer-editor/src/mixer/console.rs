@@ -136,7 +136,7 @@ impl Strip {
                 .map(|bus| AudioLiveEdit::BusVolume {
                     bus: bus.id,
                     volume,
-                    fade: AudioFade::NONE,
+                    fade: AudioFade::IMMEDIATE,
                 }),
             Self::Vca(name) => mix
                 .vcas
@@ -145,7 +145,7 @@ impl Strip {
                 .map(|vca| AudioLiveEdit::VcaVolume {
                     vca: vca.id,
                     volume,
-                    fade: AudioFade::NONE,
+                    fade: AudioFade::IMMEDIATE,
                 }),
         }
     }

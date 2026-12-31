@@ -167,7 +167,7 @@ fn scheduled_and_paused_voices_hold_ramps_and_reversal_uses_current_speed() {
 fn invalid_transport_controls_do_not_change_target_or_fill_queue() {
     let mut h = Harness::new(false, None);
     for speed in [-1.0, 1.01, f32::NAN, f32::INFINITY] {
-        assert!(h.audio.set_tape_speed(h.voice, speed, AudioFade::NONE).is_err());
+        assert!(h.audio.set_tape_speed(h.voice, speed, AudioFade::IMMEDIATE).is_err());
     }
     assert!(h.audio.set_tape_speed(h.voice, 0.0, AudioFade::linear(-1.0)).is_err());
     assert_eq!(h.audio.tape_speed(h.voice).unwrap(), 1.0);
@@ -176,7 +176,7 @@ fn invalid_transport_controls_do_not_change_target_or_fill_queue() {
         .audio
         .play_oscillator(AudioOscillatorOptions::default(), &AudioPlayOptions::default())
         .unwrap();
-    assert!(h.audio.set_tape_speed(oscillator, 0.0, AudioFade::NONE).is_err());
+    assert!(h.audio.set_tape_speed(oscillator, 0.0, AudioFade::IMMEDIATE).is_err());
 }
 
 #[test]

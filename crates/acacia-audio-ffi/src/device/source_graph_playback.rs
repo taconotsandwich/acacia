@@ -12,7 +12,7 @@ use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_source_graph::{AudioSourceGraph, GraphValue, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioGraphValue, AudioSourceGraph, AudioSourceGraphOptions};
 
 const MAX_INPUT_NAME: u32 = 128;
 
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
                         .as_ref()
                         .map(|processors| processors as &dyn acacia_audio_source_graph::AudioEffectLookup),
                     sample_rate,
-                    SourceGraphOptions {
+                    AudioSourceGraphOptions {
                         tail_seconds,
                         control_capacity,
                     },
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
 /// # Safety
 ///
 /// `name` must be readable for `length` bytes.
-unsafe fn control(voice: u32, name: *const u8, length: u32, value: Option<GraphValue>, at: u64) -> StatusCode {
+unsafe fn control(voice: u32, name: *const u8, length: u32, value: Option<AudioGraphValue>, at: u64) -> StatusCode {
     if length == 0 || length > MAX_INPUT_NAME {
         return value::invalid("graph input name length is outside 1..=128");
     }
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_float(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: this export's contract is the contract of `control`.
-        unsafe { control(voice, name, length, Some(GraphValue::Float(value)), at) }
+        unsafe { control(voice, name, length, Some(AudioGraphValue::Float(value)), at) }
     })
 }
 
@@ -258,7 +258,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_integer(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: this export's contract is the contract of `control`.
-        unsafe { control(voice, name, length, Some(GraphValue::Integer(value)), at) }
+        unsafe { control(voice, name, length, Some(AudioGraphValue::Integer(value)), at) }
     })
 }
 
@@ -279,7 +279,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
             return value::invalid("graph boolean must be 0 or 1");
         }
         // SAFETY: this export's contract is the contract of `control`.
-        unsafe { control(voice, name, length, Some(GraphValue::Boolean(value != 0)), at) }
+        unsafe { control(voice, name, length, Some(AudioGraphValue::Boolean(value != 0)), at) }
     })
 }
 

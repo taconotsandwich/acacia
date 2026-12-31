@@ -1,5 +1,5 @@
 use acacia_audio_core::channels::SpeakerInternal;
-use acacia_audio_core::{AudioVoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip};
+use acacia_audio_core::{AudioVoiceId, channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip};
 
 use crate::AudioState;
 use acacia_audio_spatial::SpatialParams;
@@ -107,7 +107,7 @@ fn spatial_mono_reaches_front_side_rear_and_height_speakers_in_declared_order() 
         for named in [false, true] {
             let mut h = Harness::new(&layout, AudioSpatializer::Panning, named, vec![0.25; 512]);
             let speakers = layout.speakers().unwrap();
-            let has_rears = speakers.contains(&Speaker::BackLeft);
+            let has_rears = speakers.contains(&AudioSpeaker::BackLeft);
             for (channel, speaker) in speakers.iter().enumerate() {
                 let Some(direction) = speaker.position(has_rears) else {
                     continue;
@@ -153,21 +153,29 @@ fn wider_hrtf_outputs_match_stereo_ears_and_keep_the_complete_tail() {
     let stereo = AudioSpeakerLayout::stereo();
     let wide = AudioSpeakerLayout::surround_7_1_4();
     for layout in [
-        AudioSpeakerLayout::new(vec![Speaker::TopFrontRight, Speaker::TopFrontLeft]).unwrap(),
-        AudioSpeakerLayout::new(vec![Speaker::BackLeft, Speaker::BackRight]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::TopFrontRight, AudioSpeaker::TopFrontLeft]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::BackLeft, AudioSpeaker::BackRight]).unwrap(),
         AudioSpeakerLayout::surround_5_1(),
         wide.clone(),
         AudioSpeakerLayout::new(wide.speakers().unwrap().iter().copied().rev().collect()).unwrap(),
     ] {
         let speakers = layout.speakers().unwrap();
-        let left = [Speaker::FrontLeft, Speaker::TopFrontLeft, Speaker::BackLeft]
-            .into_iter()
-            .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
-            .unwrap();
-        let right = [Speaker::FrontRight, Speaker::TopFrontRight, Speaker::BackRight]
-            .into_iter()
-            .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
-            .unwrap();
+        let left = [
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::TopFrontLeft,
+            AudioSpeaker::BackLeft,
+        ]
+        .into_iter()
+        .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
+        .unwrap();
+        let right = [
+            AudioSpeaker::FrontRight,
+            AudioSpeaker::TopFrontRight,
+            AudioSpeaker::BackRight,
+        ]
+        .into_iter()
+        .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
+        .unwrap();
         let mut reference = Harness::new(&stereo, AudioSpatializer::Hrtf, false, vec![0.5]);
         let mut actual = Harness::new(&layout, AudioSpatializer::Hrtf, false, vec![0.5]);
         reference.point(Vec3::X);

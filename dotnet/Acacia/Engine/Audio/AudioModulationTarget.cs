@@ -3,7 +3,7 @@ namespace Acacia.Engine.Audio;
 public readonly record struct AudioModulationTarget
 {
     private AudioModulationTarget(
-        byte kind,
+        AudioModulationTargetKind kind,
         AudioBusId bus = default,
         bool preFader = false,
         int slot = 0,
@@ -13,7 +13,7 @@ public readonly record struct AudioModulationTarget
     ) =>
         (Kind, Bus, PreFader, Slot, Effect, Parameter, Amount) = (kind, bus, preFader, slot, effect, parameter, amount);
 
-    internal byte Kind { get; }
+    public AudioModulationTargetKind Kind { get; }
     public AudioBusId Bus { get; }
     public bool PreFader { get; }
     public int Slot { get; }
@@ -21,12 +21,12 @@ public readonly record struct AudioModulationTarget
     public int Parameter { get; }
     public float Amount { get; }
     public static AudioModulationTarget Volume => default;
-    public static AudioModulationTarget PlaybackRate => new(1);
+    public static AudioModulationTarget PlaybackRate => new(AudioModulationTargetKind.PlaybackRate);
 
     /// <summary>
     /// Stereo pan or spatial balance in -1..1. The signal advances on mono and multichannel output too.
     /// </summary>
-    public static AudioModulationTarget Pan => new(4);
+    public static AudioModulationTarget Pan => new(AudioModulationTargetKind.Pan);
 
     /// <summary>
     /// Scale the signal by Amount in semitones, combine after clock automation and clamp to -24..24. Requires a clip or
@@ -35,10 +35,11 @@ public readonly record struct AudioModulationTarget
     public static AudioModulationTarget Transposition(float amount = 1)
     {
         AudioGuards.RequireParameter(float.IsFinite(amount), "transposition modulator", "amount must be finite");
-        return new(5, amount: amount);
+        return new(AudioModulationTargetKind.Transposition, amount: amount);
     }
 
-    public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
+    public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) =>
+        new(AudioModulationTargetKind.SendLevel, bus, preFader);
 
     /// <summary>
     /// Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice
@@ -58,18 +59,27 @@ public readonly record struct AudioModulationTarget
             "requires slot 0..8, finite amount and a valid parameter index; "
                 + "latency-changing lookahead is not modulatable"
         );
-        return new(3, slot: slot, effect: effect, parameter: parameter, amount: amount);
+        return new(
+            AudioModulationTargetKind.EffectParameter,
+            slot: slot,
+            effect: effect,
+            parameter: parameter,
+            amount: amount
+        );
     }
 
     internal static AudioModulationTarget FromNative(FfiAudioModulator value) =>
-        value.Target switch
+        (AudioModulationTargetKind)value.Target switch
         {
-            0 => Volume,
-            1 => PlaybackRate,
-            4 => Pan,
-            5 => Transposition(value.Amount),
-            2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
-            3 => EffectParameter(
+            AudioModulationTargetKind.Volume => Volume,
+            AudioModulationTargetKind.PlaybackRate => PlaybackRate,
+            AudioModulationTargetKind.Pan => Pan,
+            AudioModulationTargetKind.Transposition => Transposition(value.Amount),
+            AudioModulationTargetKind.SendLevel when value.TargetPreFader <= 1 => SendLevel(
+                new AudioBusId(value.TargetBus),
+                value.TargetPreFader == 1
+            ),
+            AudioModulationTargetKind.EffectParameter => EffectParameter(
                 value.TargetSlot,
                 (AudioEffectKind)value.TargetEffect,
                 value.TargetParameter,

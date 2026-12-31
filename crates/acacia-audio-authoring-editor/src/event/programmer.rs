@@ -197,7 +197,7 @@ impl Audition {
     pub(super) fn stop(&mut self) -> Result<(), String> {
         let mut events = self.app.world.resource_mut::<AudioEvents>();
         events
-            .stop(self.event, AudioFade::NONE)
+            .stop(self.event, AudioFade::IMMEDIATE)
             .map_err(|error| error.to_string())?;
         events.release(self.event).map_err(|error| error.to_string())
     }

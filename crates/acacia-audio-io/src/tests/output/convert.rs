@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[test]
 fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversion() {
-    use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeakerLayout, Speaker};
+    use acacia_audio_core::{AudioChannelMixMatrix, AudioSpeaker, AudioSpeakerLayout};
     let half = std::f32::consts::FRAC_1_SQRT_2;
     let mut discrete = vec![0.0; 64];
     discrete[0] = 0.1;
@@ -22,7 +22,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
     discrete[63] = 0.9;
     for (layout, gains, expected) in [
         (
-            AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+            AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
             vec![0.2, 0.1],
             [0.1, 0.2],
         ),

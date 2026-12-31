@@ -23,7 +23,7 @@ fn insufficient_resize_headroom_preserves_all_decoders_and_release_tails() {
         set.open(
             StreamRequest {
                 restart: None,
-                buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+                buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                     ring_ms: 100,
                     decode_frames: 128,
                     prebuffer_percent: 0,
@@ -49,7 +49,7 @@ fn insufficient_resize_headroom_preserves_all_decoders_and_release_tails() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained + 2 * 200 * 4).unwrap();
     assert!(matches!(
-        set.configure_buffers(acacia_audio_codec::stream::buffers::StreamBufferOptions {
+        set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
             ring_ms: 200,
             decode_frames: 128,
             prebuffer_percent: 0,
@@ -84,7 +84,7 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let (producer, consumer) =
         crate::voice::stream::streaming_voice_with_capacity(1000, 1, 100, 100, None, Some(&memory)).unwrap();
-    let buffers = acacia_audio_codec::stream::buffers::StreamBufferOptions {
+    let buffers = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
         ring_ms: 100,
         decode_frames: 128,
         prebuffer_percent: 0,
@@ -112,7 +112,7 @@ fn replacing_only_decoder_scratch_reserves_overlap_and_keeps_the_old_policy_on_f
     let before = diagnostics.stream_buffers();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > 800 + 128 * 4);
-    let replacement = acacia_audio_codec::stream::buffers::StreamBufferOptions {
+    let replacement = acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
         decode_frames: 256,
         ..buffers
     };
@@ -189,7 +189,7 @@ fn stream_policy_table_rejection_precedes_decoder_preparation_and_preserves_pcm(
     memory.set_limit(None, retained + bytes - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            set.configure_buffers(acacia_audio_codec::stream::buffers::StreamBufferOptions {
+            set.configure_buffers(acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                 ring_ms: 200,
                 decode_frames: 128,
                 ..Default::default()

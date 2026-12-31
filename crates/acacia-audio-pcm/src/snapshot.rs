@@ -3,10 +3,10 @@ use super::*;
 use acacia_audio_analysis::snapshot;
 use acacia_audio_effects::AudioProcessorSnapshotError;
 
-use acacia_audio_core::Speaker;
+use acacia_audio_core::AudioSpeaker;
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
-enum Recipe<S = Vec<Speaker>> {
+enum Recipe<S = Vec<AudioSpeaker>> {
     Reader {
         format: AudioPcmFormat,
         options: AudioPcmOptions,
@@ -62,7 +62,7 @@ impl Recipe {
 }
 
 impl Tap {
-    fn snapshot(&self) -> Result<State<Recipe<&[Speaker]>>, AudioProcessorSnapshotError> {
+    fn snapshot(&self) -> Result<State<Recipe<&[AudioSpeaker]>>, AudioProcessorSnapshotError> {
         let recipe = match self.recording.definition() {
             RecordedPcmDefinition::Pcm { format, options } => Recipe::Reader {
                 format: *format,

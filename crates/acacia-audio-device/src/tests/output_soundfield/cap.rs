@@ -4,7 +4,7 @@
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 use super::*;
-use acacia_audio_core::{channels::AudioSpeakerLayout, channels::Speaker};
+use acacia_audio_core::{channels::AudioSpeaker, channels::AudioSpeakerLayout};
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 
@@ -15,15 +15,15 @@ fn front_left() -> (AudioSpeakerLayout, usize, Vec3) {
     let speakers = layout.speakers().unwrap();
     let left = speakers
         .iter()
-        .position(|speaker| *speaker == Speaker::FrontLeft)
+        .position(|speaker| *speaker == AudioSpeaker::FrontLeft)
         .unwrap();
     let direction = ambisonic_direction(
-        (Speaker::FrontLeft).position(
+        (AudioSpeaker::FrontLeft).position(
             (layout)
                 .speakers()
                 .unwrap()
                 .iter()
-                .any(|speaker| matches!(speaker, Speaker::BackLeft | Speaker::BackRight)),
+                .any(|speaker| matches!(speaker, AudioSpeaker::BackLeft | AudioSpeaker::BackRight)),
         ),
     )
     .unwrap();

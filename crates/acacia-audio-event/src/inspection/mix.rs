@@ -4,7 +4,7 @@ use acacia_audio_mixer::BusHdrInspection;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
-use acacia_audio_analysis::LoudnessSnapshot;
+use acacia_audio_analysis::AudioLoudnessSnapshot;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::spatial::paths::VoicePath;
@@ -38,7 +38,7 @@ pub struct BusAnalysisInspection {
     pub spectrum: Option<SpectrumInspection>,
 }
 
-/// A [`LoudnessSnapshot`] that JSON can hold: `None`, null on the wire, where
+/// A [`AudioLoudnessSnapshot`] that JSON can hold: `None`, null on the wire, where
 /// the snapshot reads minus infinity because nothing loud enough was heard.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LoudnessInspection {
@@ -56,8 +56,8 @@ pub struct LoudnessInspection {
     pub sequence: u64,
 }
 
-impl From<LoudnessSnapshot> for LoudnessInspection {
-    fn from(snapshot: LoudnessSnapshot) -> Self {
+impl From<AudioLoudnessSnapshot> for LoudnessInspection {
+    fn from(snapshot: AudioLoudnessSnapshot) -> Self {
         let measured = |value: f32| value.is_finite().then_some(value);
         Self {
             momentary_lufs: measured(snapshot.momentary_lufs),

@@ -16,7 +16,7 @@ use crate::{source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphN
 use acacia_audio_source_graph::authoring::keys::{AudioGraphDescriptorKeys as Keys, audio_graph_domain};
 use acacia_audio_source_graph::authoring::lower::edge_kind_for;
 use acacia_audio_source_graph::authoring::{AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphCompiler, AudioGraphSchema};
-use acacia_audio_source_graph::{GraphMath, GraphPin, GraphSignal, GraphValue};
+use acacia_audio_source_graph::{AudioGraphPin, AudioGraphSignal, AudioGraphValue, GraphMath};
 
 mod playback;
 mod rejected;
@@ -225,8 +225,8 @@ fn compiled(graph: &GraphDocument) -> AudioSourceGraphDefinition {
     AudioSourceGraphDefinition::from_runtime_bytes(&output.bytes).unwrap()
 }
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 
 /// Every connection kind: audio through a mix with delayed feedback, values
@@ -330,8 +330,8 @@ fn authored_tour(clip: AssetId) -> GraphDocument {
 fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
     let scalar = |name: &str, default: f32| Kind::Input {
         name: name.to_string(),
-        signal: GraphSignal::Float,
-        default: Some(GraphValue::Float(default)),
+        signal: AudioGraphSignal::Float,
+        default: Some(AudioGraphValue::Float(default)),
     };
     let mut graph = AudioSourceGraphDefinition::default();
     graph
@@ -341,7 +341,7 @@ fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
         .node(
             4,
             Kind::Constant {
-                value: GraphValue::Float(110.0),
+                value: AudioGraphValue::Float(110.0),
             },
         )
         .node(
@@ -362,7 +362,7 @@ fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
         .node(
             7,
             Kind::Constant {
-                value: GraphValue::Float(300.0),
+                value: AudioGraphValue::Float(300.0),
             },
         )
         .node(8, Kind::Greater)
@@ -372,7 +372,7 @@ fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
         .node(
             12,
             Kind::SampleHold {
-                initial: GraphValue::Float(1.0),
+                initial: AudioGraphValue::Float(1.0),
             },
         )
         .node(
@@ -387,14 +387,14 @@ fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
         .node(
             14,
             Kind::Select {
-                signal: GraphSignal::Float,
+                signal: AudioGraphSignal::Float,
             },
         )
         .node(15, Kind::Gain { channels: 1, gain: 0.5 })
         .node(
             16,
             Kind::Delay {
-                signal: GraphSignal::Audio { channels: 1 },
+                signal: AudioGraphSignal::Audio { channels: 1 },
                 frames: 32,
             },
         )
@@ -417,8 +417,8 @@ fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
             20,
             Kind::Input {
                 name: "count".to_string(),
-                signal: GraphSignal::Integer,
-                default: Some(GraphValue::Integer(3)),
+                signal: AudioGraphSignal::Integer,
+                default: Some(AudioGraphValue::Integer(3)),
             },
         )
         .connect(pin(4, "out"), pin(5, "a"))
@@ -488,9 +488,9 @@ fn named_inputs_and_outputs_keep_their_names_and_types() {
     assert_eq!(
         inputs,
         BTreeMap::from([
-            ("boost", GraphSignal::Float),
-            ("count", GraphSignal::Integer),
-            ("rate", GraphSignal::Float),
+            ("boost", AudioGraphSignal::Float),
+            ("count", AudioGraphSignal::Integer),
+            ("rate", AudioGraphSignal::Float),
         ])
     );
     let outputs = layout
@@ -501,9 +501,9 @@ fn named_inputs_and_outputs_keep_their_names_and_types() {
     assert_eq!(
         outputs,
         BTreeMap::from([
-            ("audio", GraphSignal::Audio { channels: 1 }),
-            ("count", GraphSignal::Integer),
-            ("finished", GraphSignal::Trigger),
+            ("audio", AudioGraphSignal::Audio { channels: 1 }),
+            ("count", AudioGraphSignal::Integer),
+            ("finished", AudioGraphSignal::Trigger),
         ])
     );
 }

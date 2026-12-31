@@ -1,9 +1,9 @@
 use super::AudioState;
 use acacia_audio_clock::clock::automation::control::{
-    ClockAutomationTargetInternal, ClockAutomationValidationInternal,
+    AudioAutomationTargetInternal, AudioAutomationValidationInternal,
 };
 use acacia_audio_clock::clock::automation::{AutomationCurveInternal as _, AutomationTrack};
-use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer_control::control::automation::{self, AutomationHost};
@@ -14,37 +14,41 @@ impl AudioState {
     /// Schedule a curve, replacing and invalidating any prior handle for this target.
     pub fn schedule_automation(
         &mut self,
-        target: ClockAutomationTarget,
-        points: &[AutomationPoint],
-    ) -> Result<AutomationHandle, AudioError> {
+        target: AudioAutomationTarget,
+        points: &[AudioAutomationPoint],
+    ) -> Result<AudioAutomation, AudioError> {
         automation::schedule(self, target, points)
     }
 
-    pub fn automation_points(&self, handle: AutomationHandle) -> Result<&[AutomationPoint], AudioError> {
+    pub fn automation_points(&self, handle: AudioAutomation) -> Result<&[AudioAutomationPoint], AudioError> {
         automation::points(self, handle)
     }
 
     pub fn replace_automation(
         &mut self,
-        handle: AutomationHandle,
-        points: &[AutomationPoint],
+        handle: AudioAutomation,
+        points: &[AudioAutomationPoint],
     ) -> Result<(), AudioError> {
         automation::replace(self, handle, points)
     }
 
-    pub fn add_automation_point(&mut self, handle: AutomationHandle, point: AutomationPoint) -> Result<(), AudioError> {
+    pub fn add_automation_point(
+        &mut self,
+        handle: AudioAutomation,
+        point: AudioAutomationPoint,
+    ) -> Result<(), AudioError> {
         automation::add_point(self, handle, point)
     }
 
     pub fn remove_automation_points(
         &mut self,
-        handle: AutomationHandle,
+        handle: AudioAutomation,
         range: RangeInclusive<u64>,
     ) -> Result<(), AudioError> {
         automation::remove_points(self, handle, range)
     }
 
-    pub fn cancel_automation(&mut self, handle: AutomationHandle) -> Result<(), AudioError> {
+    pub fn cancel_automation(&mut self, handle: AudioAutomation) -> Result<(), AudioError> {
         automation::cancel(self, handle)
     }
 }
@@ -54,8 +58,8 @@ impl AutomationHost for AudioState {
         self.memory()
     }
 
-    fn automation_track(&self, target: ClockAutomationTarget) -> Result<&AutomationTrack, AudioError> {
-        if let ClockAutomationTarget::EffectParameter { effect, index } = target {
+    fn automation_track(&self, target: AudioAutomationTarget) -> Result<&AutomationTrack, AudioError> {
+        if let AudioAutomationTarget::EffectParameter { effect, index } = target {
             let control = self.effect(effect).ok_or(AudioError::InvalidParameter {
                 name: "effect",
                 reason: "effect handle is stale or belongs to another target",
@@ -64,7 +68,7 @@ impl AutomationHost for AudioState {
             return Ok(&control.automation()[index]);
         }
         let tracked = self.tracked(target.voice()?)?;
-        if matches!(target, ClockAutomationTarget::VoiceTransposition(_)) {
+        if matches!(target, AudioAutomationTarget::VoiceTransposition(_)) {
             super::time_stretch::require_format(tracked)?;
             return Ok(&tracked.transpose_automation);
         }
@@ -74,14 +78,14 @@ impl AutomationHost for AudioState {
 
     fn install_automation(
         &mut self,
-        handle: AutomationHandle,
+        handle: AudioAutomation,
         curve: AutomationCurve,
         cancel: bool,
     ) -> Result<(), AudioError> {
         handle.target().validate(&curve)?;
         let voice = handle.target().voice()?;
         self.automation_track(handle.target())?;
-        if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target() {
+        if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
             let (min, max) = self
                 .effect(effect)
                 .expect("validated effect")
@@ -89,7 +93,7 @@ impl AutomationHost for AudioState {
             curve.validate_range(min, max)?;
         }
         let prepared =
-            if matches!(handle.target(), ClockAutomationTarget::VoiceTransposition(_)) && curve.bounds().is_some() {
+            if matches!(handle.target(), AudioAutomationTarget::VoiceTransposition(_)) && curve.bounds().is_some() {
                 self.prepare_transposition(voice)?
             } else {
                 None
@@ -105,10 +109,10 @@ impl AutomationHost for AudioState {
             curve,
         };
         let tracked = self.tracked_voices.get_mut(&voice).expect("validated voice");
-        if matches!(handle.target(), ClockAutomationTarget::VoiceTransposition(_)) {
+        if matches!(handle.target(), AudioAutomationTarget::VoiceTransposition(_)) {
             tracked.transpose_automation = track;
             tracked.time_stretch_prepared |= prepared_now;
-        } else if let ClockAutomationTarget::EffectParameter { effect, index } = handle.target() {
+        } else if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
             tracked.effects[effect.slot]
                 .as_mut()
                 .expect("validated effect")

@@ -17,7 +17,7 @@ use acacia_audio_mixer::{
     config::AudioMixerSettings, event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
     event::parameter::ParameterKind, state::options::AudioPlayOptions,
 };
-use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraphOptions};
 use std::sync::Arc;
 
 use crate::*;
@@ -66,7 +66,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let definition = Arc::new(definition);
     let lifetime = Arc::downgrade(&definition);
     audio
@@ -142,8 +142,8 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     };
     definition.parameters = vec![
         AudioEventParameterInfo {
@@ -238,12 +238,12 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
             1,
             SourceGraphNodeKind::Input {
                 name: "value".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(0.25)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(0.25)),
             },
         )
         .node(2, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
-        .connect(GraphPin::new(1, "out"), GraphPin::new(2, "gain"));
+        .connect(AudioGraphPin::new(1, "out"), AudioGraphPin::new(2, "gain"));
     graph
         .node(
             3,
@@ -254,8 +254,8 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
                 autoplay: true,
             },
         )
-        .connect(GraphPin::new(3, "audio"), GraphPin::new(2, "audio"))
-        .output("audio", GraphPin::new(2, "audio"));
+        .connect(AudioGraphPin::new(3, "audio"), AudioGraphPin::new(2, "audio"))
+        .output("audio", AudioGraphPin::new(2, "audio"));
     let clip = Arc::new(AudioClip::buffered(
         vec![0.5; 16].into(),
         48_000,
@@ -268,7 +268,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| Some(clip.clone()),
         )
         .unwrap();
@@ -285,7 +285,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
         .as_ref()
         .unwrap();
     assert_eq!(inputs[0].name, "value");
-    assert_eq!(inputs[0].signal, GraphSignal::Float);
-    assert_eq!(inputs[0].source, GraphPin::new(1, "out"));
+    assert_eq!(inputs[0].signal, AudioGraphSignal::Float);
+    assert_eq!(inputs[0].source, AudioGraphPin::new(1, "out"));
     export_fixture("audio-inspection-graph.json", &snapshot);
 }

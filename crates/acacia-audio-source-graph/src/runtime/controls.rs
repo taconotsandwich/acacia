@@ -41,7 +41,7 @@ struct EventSender<'a> {
     id: u64,
     at: u64,
     index: usize,
-    value: Option<GraphValue>,
+    value: Option<AudioGraphValue>,
 }
 
 impl GraphInputSender for EventSender<'_> {
@@ -70,7 +70,7 @@ pub struct GraphControl {
     producer: std::sync::Mutex<rtrb::Producer<Event>>,
     retired: std::sync::Mutex<rtrb::Consumer<Arc<GraphInputReceipt>>>,
     credits: Arc<Credits>,
-    inputs: Box<[super::super::GraphInterfacePin]>,
+    inputs: Box<[super::super::AudioGraphInterfacePin]>,
     capture: Option<(Arc<dyn GraphInputCapture>, Arc<acacia_audio_clock::DspClock>)>,
     _input_storage: MemoryReservation,
 }
@@ -103,11 +103,11 @@ impl GraphControl {
         self.capture = Some((capture, clock));
     }
 
-    pub(crate) fn inputs(&self) -> &[crate::GraphInterfacePin] {
+    pub(crate) fn inputs(&self) -> &[crate::AudioGraphInterfacePin] {
         &self.inputs
     }
-    pub fn send(&mut self, name: &str, value: Option<GraphValue>, at: u64) -> Result<(), AudioError> {
-        let signal = value.map_or(GraphSignal::Trigger, GraphValue::signal);
+    pub fn send(&mut self, name: &str, value: Option<AudioGraphValue>, at: u64) -> Result<(), AudioError> {
+        let signal = value.map_or(AudioGraphSignal::Trigger, AudioGraphValue::signal);
         let Some(index) = self
             .inputs
             .iter()
@@ -118,7 +118,7 @@ impl GraphControl {
                 reason: "unknown name or mismatched value type",
             });
         };
-        if matches!(value, Some(GraphValue::Float(value)) if !value.is_finite()) {
+        if matches!(value, Some(AudioGraphValue::Float(value)) if !value.is_finite()) {
             return Err(AudioError::InvalidParameter {
                 name: "graph input",
                 reason: "float must be finite",
@@ -175,7 +175,7 @@ impl PendingControls {
 
     pub(super) fn new(
         capacity: usize,
-        inputs: &[super::super::GraphInterfacePin],
+        inputs: &[super::super::AudioGraphInterfacePin],
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<(Self, GraphControl), AudioError> {
         let storage = Storage::new(capacity, inputs, memory)?;

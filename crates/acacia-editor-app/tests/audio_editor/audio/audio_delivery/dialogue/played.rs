@@ -69,7 +69,7 @@ fn say(stage: &mut Stage, root: AudioEventId, speaker: &str, mood: &str) -> Resu
     };
     let reference = events.instance(child).unwrap().asset_reference().to_owned();
     let output = stage.output(HEARD);
-    stage.events().stop(root, AudioFade::NONE).unwrap();
+    stage.events().stop(root, AudioFade::IMMEDIATE).unwrap();
     for _ in 0..STOP_ROUNDS {
         stage.output(HEARD);
     }

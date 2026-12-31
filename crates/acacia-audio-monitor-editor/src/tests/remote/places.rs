@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_audio::{
     AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent,
-    AudioEventInspection, AudioFade, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, HdrConfig,
+    AudioEventInspection, AudioFade, AudioHdrConfig, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId,
     ParameterKind,
 };
 use acacia_audio_mixer::config::db_to_linear;
@@ -55,7 +55,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
         .position(|parameter| parameter.descriptor.name == "gain_db")
         .unwrap();
     let group = mix.vcas.iter().find(|held| held.name == "Group").unwrap().id;
-    let window = HdrConfig {
+    let window = AudioHdrConfig {
         threshold_db: -20.0,
         ratio: 2.0,
         attack_seconds: 0.25,
@@ -75,7 +75,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::BusVolume {
                 bus: music.id,
                 volume: db_to_linear(-6.5),
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             },
             music_volume(),
             number(-6.5),
@@ -84,7 +84,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::BusVolume {
                 bus: bus(&mix, "Master"),
                 volume: db_to_linear(-1.0),
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             },
             RemoteTarget::BusVolume {
                 bus: "Master".to_owned(),
@@ -95,7 +95,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::VcaVolume {
                 vca: group,
                 volume: db_to_linear(-2.0),
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             },
             RemoteTarget::VcaVolume {
                 vca: "Group".to_owned(),
@@ -202,7 +202,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
         AudioLiveEdit::VoiceVolume {
             voice: AudioVoiceId(1),
             volume: 0.5,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         },
         AudioLiveEdit::EffectParameter {
             effect: on_voice,
@@ -216,7 +216,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
         AudioLiveEdit::BusVolume {
             bus: AudioBusId(4_000),
             volume: 0.5,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         },
         AudioLiveEdit::MasterVolume { volume: 0.5 },
     ];
@@ -359,7 +359,7 @@ fn each_place_reads_and_writes_through_the_plans() {
             })
     );
 
-    let window = HdrConfig {
+    let window = AudioHdrConfig {
         threshold_db: -20.0,
         ratio: 2.0,
         attack_seconds: 0.25,

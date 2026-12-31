@@ -5,12 +5,12 @@ use acacia_audio_clock::ports::ControlHost;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::GraphLayout;
+use super::AudioGraphLayout;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory};
 
 /// Construction limits for each graph voice.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct SourceGraphOptions {
+pub struct AudioSourceGraphOptions {
     /// Render this many seconds after `finished` or key-off. Audible generators
     /// stop, granular voices release, and DSP/delays continue. This explicit
     /// duration also bounds feedback loops that would otherwise never finish.
@@ -20,7 +20,7 @@ pub struct SourceGraphOptions {
     pub control_capacity: u32,
 }
 
-impl Default for SourceGraphOptions {
+impl Default for AudioSourceGraphOptions {
     fn default() -> Self {
         Self {
             tail_seconds: 2.0,
@@ -48,7 +48,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         memory: &AudioMemory,
         processors: Option<&dyn AudioEffectLookup>,
         sample_rate: u32,
-        options: SourceGraphOptions,
+        options: AudioSourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<AudioSourceGraph, AudioError> {
         let storage = super::runtime::prepare::storage::Storage::admit(self, memory)?;
@@ -87,10 +87,10 @@ impl AudioSourceGraph {
     pub fn sample_rate(&self) -> u32 {
         self.0.rate
     }
-    pub fn layout(&self) -> &GraphLayout {
+    pub fn layout(&self) -> &AudioGraphLayout {
         &self.0.layout
     }
-    pub fn options(&self) -> SourceGraphOptions {
+    pub fn options(&self) -> AudioSourceGraphOptions {
         self.0.options
     }
 

@@ -32,7 +32,7 @@ mod script_mixer {
             let music = mixer.find_bus("Music").expect("default Music bus");
             assert_eq!(music, AudioBusId::MUSIC);
             mixer
-                .set_bus_volume(music, 0.25, AudioFade::NONE)
+                .set_bus_volume(music, 0.25, AudioFade::IMMEDIATE)
                 .expect("set bus volume");
             assert_eq!(mixer.bus_volume(music), Some(0.25));
             mixer.set_bus_muted(music, true).expect("mute bus");

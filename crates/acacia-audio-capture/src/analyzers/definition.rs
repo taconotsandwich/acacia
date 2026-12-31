@@ -20,7 +20,7 @@ pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::AudioSpeakerLayout> {
         options: acacia_audio_pcm::AudioPcmOptions,
     },
     Envelope {
-        options: EnvelopeOptions,
+        options: AudioEnvelopeOptions,
         sample_rate: u32,
     },
     Loudness {
@@ -34,12 +34,12 @@ pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::AudioSpeakerLayout> {
     },
     #[cfg(feature = "analysis")]
     ConstantQ {
-        options: ConstantQOptions,
+        options: AudioConstantQOptions,
         sample_rate: u32,
     },
     #[cfg(feature = "analysis")]
     Onset {
-        options: OnsetOptions,
+        options: AudioOnsetOptions,
         sample_rate: u32,
     },
 }

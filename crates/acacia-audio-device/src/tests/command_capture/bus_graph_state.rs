@@ -3,9 +3,9 @@ use acacia_audio_capture::RecordedBusGraph;
 use acacia_audio_capture::analyzers::replay::AnalyzerReplayRegistry;
 use acacia_audio_capture::bus_graph::recorded::BorrowedBusGraph;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
-use acacia_audio_clock::AutomationPoint;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -150,12 +150,12 @@ fn graph() -> Box<BusGraph> {
 fn curve(from: f32, to: f32) -> AutomationCurve {
     AutomationCurve::new(
         &[
-            AutomationPoint {
+            AudioAutomationPoint {
                 dsp_sample: 0,
                 value: from,
                 shape: FadeShape::SCurve,
             },
-            AutomationPoint {
+            AudioAutomationPoint {
                 dsp_sample: 817,
                 value: to,
                 shape: FadeShape::Linear,

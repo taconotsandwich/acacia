@@ -29,7 +29,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.pending_impulses.remove(&(bus.0, slot));
         if let Some(config @ AudioEffectConfig::ConvolutionReverb { ir, .. }) = config {
             if ir.is_empty() {
-                self.set_effect_load_state(bus, slot, EffectLoadState::NeedsImpulse);
+                self.set_effect_load_state(bus, slot, AudioEffectLoadState::NeedsImpulse);
                 return;
             }
             let pending = match PendingImpulse::new(config, &self.banks) {
@@ -46,7 +46,7 @@ impl<H: ControlHost> AudioMixer<H> {
                 .find(|entry| entry.id == bus)
                 .and_then(|bus| bus.effects[slot].as_mut())
             {
-                effect.set_load_state(EffectLoadState::Loading);
+                effect.set_load_state(AudioEffectLoadState::Loading);
             }
         }
     }
@@ -73,7 +73,7 @@ impl<H: ControlHost> AudioMixer<H> {
             after = Some(key);
             let mut pending = self.pending_impulses.remove(&key).expect("pending impulse response");
             match self.prepare_impulse(AudioBusId(bus), slot, &mut pending, &mut resolve) {
-                Ok(true) => self.set_effect_load_state(AudioBusId(bus), slot, EffectLoadState::Ready),
+                Ok(true) => self.set_effect_load_state(AudioBusId(bus), slot, AudioEffectLoadState::Ready),
                 Ok(false) => {
                     self.pending_impulses.insert(key, pending);
                 }
@@ -126,7 +126,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.submit_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.pending_impulses.remove(&(bus.0, slot));
-        self.set_effect_load_state(bus, slot, EffectLoadState::Ready);
+        self.set_effect_load_state(bus, slot, AudioEffectLoadState::Ready);
         Ok(())
     }
 
@@ -168,7 +168,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    fn set_effect_load_state(&mut self, bus: AudioBusId, slot: usize, state: EffectLoadState) {
+    fn set_effect_load_state(&mut self, bus: AudioBusId, slot: usize, state: AudioEffectLoadState) {
         if let Some(effect) = self
             .buses
             .iter_mut()

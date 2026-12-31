@@ -47,8 +47,8 @@ pub extern "C" fn acacia_audio_midi_file_playback_timeline(id: u64, out: Out<'_,
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result =
-            playback(id, |player| Ok(player.timeline().clone())).and_then(|timeline| insert(Entry::Timeline(timeline)));
+        let result = playback(id, |player| Ok(player.get_timeline().clone()))
+            .and_then(|timeline| insert(Entry::Timeline(timeline)));
         value::write(out, result)
     })
 }

@@ -45,8 +45,8 @@ fn music_app() -> (App, acacia_audio_core::AudioEventId) {
             },
             ..Default::default()
         },
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     };
     let event = events.create(Arc::new(definition)).unwrap();
     app.add_resource(events);

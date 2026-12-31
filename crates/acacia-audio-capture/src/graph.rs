@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
 use acacia_audio_source_graph::runtime::{
     GraphRenderer, GraphRendererCaptureInternal, GraphRendererControlInternal, replacement::GraphReplacement,
@@ -55,7 +55,7 @@ pub struct RecordedGraph<
 > {
     pub id: u64,
     pub definition: D,
-    pub options: SourceGraphOptions,
+    pub options: AudioSourceGraphOptions,
     pub sample_rate: u32,
     pub clips: C,
     pub clip_nodes: N,

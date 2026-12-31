@@ -1,11 +1,11 @@
 use super::*;
-use acacia_audio_core::ConcurrencyOptions;
+use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table, vector::DspVec};
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 pub(in crate::event) struct GroupSettings {
     pub id: u64,
-    pub value: ConcurrencySettings,
+    pub value: AudioConcurrencySettings,
     pub _name: MemoryReservation,
 }
 
@@ -22,7 +22,7 @@ pub struct AdmissionUndo {
 
 impl MemberSource {
     pub(crate) fn voice(
-        options: &ConcurrencyOptions,
+        options: &AudioConcurrencyOptions,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         let bytes = options.groups.len() * size_of::<String>() + options.groups.iter().map(String::len).sum::<usize>();

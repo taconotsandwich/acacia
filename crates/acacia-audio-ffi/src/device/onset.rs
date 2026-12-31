@@ -30,7 +30,7 @@ pub extern "C" fn acacia_audio_mixer_start_onset(
             mixer::mutate(|mixer| {
                 mixer.start_onset(
                     acacia_audio_core::AudioBusId(bus),
-                    &acacia_audio_analysis::OnsetOptions {
+                    &acacia_audio_analysis::AudioOnsetOptions {
                         window_size: window_size as usize,
                         hop_size: hop_size as usize,
                         sensitivity,

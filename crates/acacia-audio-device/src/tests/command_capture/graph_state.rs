@@ -12,12 +12,12 @@ use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraphOptions;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
@@ -40,7 +40,7 @@ fn prepare(definition: &AudioSourceGraphDefinition) -> AudioSourceGraph {
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds: 0.01,
                 ..Default::default()
             },
@@ -50,7 +50,7 @@ fn prepare(definition: &AudioSourceGraphDefinition) -> AudioSourceGraph {
 }
 
 fn edge(definition: &mut AudioSourceGraphDefinition, from: u32, out: &str, to: u32, input: &str) {
-    definition.connect(GraphPin::new(from, out), GraphPin::new(to, input));
+    definition.connect(AudioGraphPin::new(from, out), AudioGraphPin::new(to, input));
 }
 
 fn oscillator(waveform: AudioWaveform) -> AudioSourceGraphDefinition {
@@ -69,12 +69,12 @@ fn oscillator(waveform: AudioWaveform) -> AudioSourceGraphDefinition {
             2,
             SourceGraphNodeKind::Input {
                 name: "frequency".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(417.31)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(417.31)),
             },
         );
     edge(&mut definition, 2, "out", 1, "frequency");
-    definition.output("audio", GraphPin::new(1, "audio"));
+    definition.output("audio", AudioGraphPin::new(1, "audio"));
     definition
 }
 
@@ -160,7 +160,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         );
         edge(&mut definition, 1, "audio", 3, "audio");
         definition.outputs.clear();
-        definition.output("audio", GraphPin::new(3, "audio"));
+        definition.output("audio", AudioGraphPin::new(3, "audio"));
         let source = prepare(&definition);
         round_trip(
             &source,
@@ -189,13 +189,13 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
         .node(
             6,
             SourceGraphNodeKind::SampleHold {
-                initial: GraphValue::Float(0.0),
+                initial: AudioGraphValue::Float(0.0),
             },
         )
         .node(
             7,
             SourceGraphNodeKind::Delay {
-                signal: GraphSignal::Audio { channels: 1 },
+                signal: AudioGraphSignal::Audio { channels: 1 },
                 frames: 37,
             },
         );
@@ -205,9 +205,9 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
     edge(&mut definition, 1, "value", 6, "value");
     edge(&mut definition, 1, "audio", 7, "in");
     for (id, value) in [
-        (10, GraphValue::Integer(i32::MIN)),
-        (20, GraphValue::Boolean(true)),
-        (30, GraphValue::Float(-0.0)),
+        (10, AudioGraphValue::Integer(i32::MIN)),
+        (20, AudioGraphValue::Boolean(true)),
+        (30, AudioGraphValue::Float(-0.0)),
     ] {
         definition.node(id, SourceGraphNodeKind::Constant { value }).node(
             id + 1,
@@ -221,13 +221,13 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
     definition.node(
         40,
         SourceGraphNodeKind::Delay {
-            signal: GraphSignal::Trigger,
+            signal: AudioGraphSignal::Trigger,
             frames: 11,
         },
     );
     edge(&mut definition, 5, "out", 40, "in");
     definition.outputs.clear();
-    definition.output("audio", GraphPin::new(7, "out"));
+    definition.output("audio", AudioGraphPin::new(7, "out"));
     let source = prepare(&definition);
     round_trip(
         &source,
@@ -250,7 +250,7 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
                 SourceGraphNodeKind::Granular {
                     clip: "tone".into(),
                     autoplay: true,
-                    options: GranularOptions {
+                    options: AudioGranularOptions {
                         grains_per_second: 713.0,
                         grain_seconds: 0.013,
                         pitch_spread_semitones: 7.0,
@@ -268,7 +268,7 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
                 }
             },
         );
-        definition.output("audio", GraphPin::new(1, "audio"));
+        definition.output("audio", AudioGraphPin::new(1, "audio"));
         let source = prepare(&definition);
         round_trip(
             &source,
@@ -299,7 +299,9 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     let source = prepare(&oscillator(AudioWaveform::Sawtooth));
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let mut control = renderer.control.take().unwrap();
-    control.send("frequency", Some(GraphValue::Float(973.713)), 0).unwrap();
+    control
+        .send("frequency", Some(AudioGraphValue::Float(973.713)), 0)
+        .unwrap();
     for sample in 0..211 {
         renderer.sample(sample, 0.791, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
@@ -312,7 +314,9 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
         })
         .unwrap();
     run.render(71);
-    control.send("frequency", Some(GraphValue::Float(317.1)), 73).unwrap();
+    control
+        .send("frequency", Some(AudioGraphValue::Float(317.1)), 73)
+        .unwrap();
     run.render(311);
     let log = super::streams::finish(run, capture);
     assert!(log.commands.iter().any(|record| matches!(&record.command,
@@ -335,7 +339,7 @@ fn command_capture_graph_history_preserves_pending_controls_without_releasing_cr
         .control
         .as_mut()
         .unwrap()
-        .send("frequency", Some(GraphValue::Float(1000.0)), 1000)
+        .send("frequency", Some(AudioGraphValue::Float(1000.0)), 1000)
         .unwrap();
     assert!(matches!(
         renderer.snapshot_size(),
@@ -368,13 +372,13 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let source = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| Some(Arc::clone(&clip)),
         )
         .unwrap();

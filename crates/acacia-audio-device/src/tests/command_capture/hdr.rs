@@ -2,16 +2,16 @@ use super::checkpoint::finish;
 use super::*;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::schema::hdr::HdrConfig;
-use acacia_audio_mixer::schema::hdr::HdrReleaseMode;
+use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
+use acacia_audio_mixer::schema::hdr::AudioHdrReleaseMode;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.002,
     release_seconds: 0.02,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 const MASTER: AudioBusId = AudioBusId(0);
 
@@ -31,7 +31,7 @@ fn voice(run: &mut Run, volume: f32) -> AudioVoiceId {
 fn fade(seconds: f32) -> AudioFade {
     AudioFade {
         seconds,
-        ..AudioFade::NONE
+        ..AudioFade::IMMEDIATE
     }
 }
 
@@ -48,9 +48,9 @@ fn hdr_commands_replay_exactly_and_render_without_allocating() {
     run.audio
         .set_bus_hdr(
             MASTER,
-            Some(HdrConfig {
+            Some(AudioHdrConfig {
                 threshold_db: -24.0,
-                release_mode: HdrReleaseMode::Linear,
+                release_mode: AudioHdrReleaseMode::Linear,
                 ..WINDOW
             }),
         )
@@ -67,7 +67,7 @@ fn hdr_commands_replay_exactly_and_render_without_allocating() {
 const COMMON_FRAMES: usize = 6_400;
 
 /// Render the same mix cut into `block` frames and check its replay.
-fn captured_at(block: usize, window: Option<HdrConfig>) -> Vec<f32> {
+fn captured_at(block: usize, window: Option<AudioHdrConfig>) -> Vec<f32> {
     let mut run = Run::configured(AudioMixerSettings {
         buffer_size: 1_024,
         physical_voices: 4,
@@ -132,7 +132,7 @@ fn hdr_checkpoint_resumes_a_window_mid_release() {
     let loud = voice(&mut run, 1.0);
     voice(&mut run, 0.1);
     run.render(1_024);
-    run.audio.stop(loud, AudioFade::NONE).unwrap();
+    run.audio.stop(loud, AudioFade::IMMEDIATE).unwrap();
     run.render(128);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();

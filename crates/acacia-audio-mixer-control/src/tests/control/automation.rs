@@ -19,8 +19,8 @@ fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioComman
     (AudioMixer::new(fixture.parts(), &config).unwrap(), receiver)
 }
 
-fn point(dsp_sample: u64, value: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample,
         value,
         shape: FadeShape::Linear,
@@ -32,7 +32,7 @@ const LOOKAHEAD_REFUSAL: &str = "latency-changing lookahead requires a prepared 
 #[test]
 fn only_the_live_handle_reads_and_edits_its_curve() {
     let (mut mixer, receiver) = controls();
-    let target = ClockAutomationTarget::BusGain(AudioBusId(0));
+    let target = AudioAutomationTarget::BusGain(AudioBusId(0));
     let first = mixer
         .schedule_automation(target, &[point(0, 1.0), point(480, 0.5)])
         .unwrap();
@@ -59,7 +59,7 @@ fn only_the_live_handle_reads_and_edits_its_curve() {
 #[test]
 fn cancelling_sends_an_empty_curve_and_retires_the_handle() {
     let (mut mixer, receiver) = controls();
-    let target = ClockAutomationTarget::BusGain(AudioBusId(0));
+    let target = AudioAutomationTarget::BusGain(AudioBusId(0));
     let handle = mixer.schedule_automation(target, &[point(0, 0.5)]).unwrap();
     assert!(matches!(
         receiver.try_recv(),
@@ -99,7 +99,7 @@ fn latency_changing_lookahead_is_never_automated() {
     ] {
         assert!(matches!(
             mixer.schedule_automation(
-                ClockAutomationTarget::EffectParameter { effect, index },
+                AudioAutomationTarget::EffectParameter { effect, index },
                 &[point(0, 1.0)],
             ),
             Err(AudioError::InvalidParameter {
@@ -111,7 +111,7 @@ fn latency_changing_lookahead_is_never_automated() {
     assert!(receiver.is_empty());
     let ceiling = mixer
         .schedule_automation(
-            ClockAutomationTarget::EffectParameter {
+            AudioAutomationTarget::EffectParameter {
                 effect: limiter,
                 index: 0,
             },

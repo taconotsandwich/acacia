@@ -141,7 +141,7 @@ pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCo
                 !matches!(
                     state,
                     acacia_audio_voice::voice::source::AudioPlaybackState::Paused
-                        | acacia_audio_voice::voice::source::AudioPlaybackState::Inactive
+                        | acacia_audio_voice::voice::source::AudioPlaybackState::Invalid
                 )
             },
             AudioState::pause,
@@ -305,7 +305,7 @@ pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCo
                 !matches!(
                     state,
                     acacia_audio_voice::voice::source::AudioPlaybackState::Paused
-                        | acacia_audio_voice::voice::source::AudioPlaybackState::Inactive
+                        | acacia_audio_voice::voice::source::AudioPlaybackState::Invalid
                 )
             },
             AudioState::pause,

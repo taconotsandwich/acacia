@@ -49,8 +49,8 @@ use crate::reverb_snapshot::{RecordedAudioRoomSend2D, RecordedAudioSoftSend2D};
 use crate::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSoftSend3D};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::{
-    AudioListener, AudioRoom, AudioZoneBindings, GeometryDimension, ListenerSet, ListenerState, ListenerZoneFilter,
-    ZoneLayerMask, ZoneMix, compile_audio_reverb_zones,
+    AudioGeometryDimension, AudioListener, AudioRoom, AudioZoneBindings, ListenerSet, ListenerState,
+    ListenerZoneFilter, ZoneLayerMask, ZoneMix, compile_audio_reverb_zones,
 };
 use crate::{AudioReverbSend, PreparedAudioReverbZones, RecordedAudioReverbZones};
 
@@ -71,7 +71,7 @@ fn fade(mix: &ZoneMix, bus: u32) -> Option<f32> {
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn listener_at(position: Vec3, dimension: GeometryDimension, layers: u32) -> ListenerSet {
+fn listener_at(position: Vec3, dimension: AudioGeometryDimension, layers: u32) -> ListenerSet {
     let mut listeners = ListenerSet::default();
     listeners
         .set(
@@ -252,28 +252,28 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
     )
     .unwrap();
 
-    let inside = prepared.mix(&listener_at(Vec3::ZERO, GeometryDimension::ThreeD, u32::MAX));
+    let inside = prepared.mix(&listener_at(Vec3::ZERO, AudioGeometryDimension::ThreeD, u32::MAX));
     assert_eq!(level(&inside, 1, 0), 0.0);
     assert!((level(&inside, 2, 0) - 0.5).abs() < 1e-6);
     assert!((level(&inside, 3, 0) - 0.25).abs() < 1e-6);
     assert_eq!(fade(&inside, 2), Some(0.1));
     assert_eq!(fade(&inside, 3), Some(0.5));
 
-    let edge = prepared.mix(&listener_at(Vec3::X * 2.0, GeometryDimension::ThreeD, u32::MAX));
+    let edge = prepared.mix(&listener_at(Vec3::X * 2.0, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&edge, 2, 0) - 0.5).abs() < 1e-6);
     assert!((level(&edge, 3, 0) - 0.25).abs() < 1e-6);
     assert_eq!(level(&edge, 1, 0), 0.0);
 
-    let partial = prepared.mix(&listener_at(Vec3::X * 2.5, GeometryDimension::ThreeD, u32::MAX));
+    let partial = prepared.mix(&listener_at(Vec3::X * 2.5, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&partial, 2, 0) - 0.25).abs() < 1e-6);
     assert!((level(&partial, 3, 0) - 0.125).abs() < 1e-6);
     assert!((level(&partial, 1, 0) - 1.25).abs() < 1e-6);
 
-    let outside = prepared.mix(&listener_at(Vec3::X * 3.0, GeometryDimension::ThreeD, u32::MAX));
+    let outside = prepared.mix(&listener_at(Vec3::X * 3.0, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&outside, 1, 0) - 2.5).abs() < 1e-6);
     assert_eq!(level(&outside, 2, 0), 0.0);
 
-    let near = prepared.mix(&listener_at(Vec3::X * 2.999, GeometryDimension::ThreeD, u32::MAX));
+    let near = prepared.mix(&listener_at(Vec3::X * 2.999, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&near, 1, 0) - 2.4975).abs() < 1e-3);
 }
 
@@ -301,10 +301,10 @@ fn zone_weight_scales_its_send_inside_and_across_the_blend() {
     )
     .unwrap();
 
-    let inside = prepared.mix(&listener_at(Vec3::ZERO, GeometryDimension::ThreeD, u32::MAX));
+    let inside = prepared.mix(&listener_at(Vec3::ZERO, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&inside, 1, 0) - 0.5).abs() < 1e-6);
     // Halfway across the blend the falloff of 0.5 meets the weight of 0.5.
-    let blended = prepared.mix(&listener_at(Vec3::X * 2.0, GeometryDimension::ThreeD, u32::MAX));
+    let blended = prepared.mix(&listener_at(Vec3::X * 2.0, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&blended, 1, 0) - 0.25).abs() < 1e-6);
 }
 
@@ -363,7 +363,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
         resolver,
     )
     .unwrap();
-    let mix = prepared.mix(&listener_at(Vec3::ZERO, GeometryDimension::ThreeD, 0b01));
+    let mix = prepared.mix(&listener_at(Vec3::ZERO, AudioGeometryDimension::ThreeD, 0b01));
     assert_eq!(level(&mix, 10, 0), 0.0);
     assert!((level(&mix, 20, 0) - 0.8).abs() < 1e-6);
 }
@@ -396,13 +396,13 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
             .with_profile(profile_handle(&bindings, send("box_bus", 1.0, 0x80, 0.05))),
     );
 
-    let mut listeners = listener_at(Vec3::new(4.0, 1.5, 0.0), GeometryDimension::ThreeD, 0x04);
+    let mut listeners = listener_at(Vec3::new(4.0, 1.5, 0.0), AudioGeometryDimension::ThreeD, 0x04);
     listeners.set(7, listeners.get(0).copied()).unwrap();
     listeners
         .set_zone_filter(
             7,
             ListenerZoneFilter {
-                dimension: GeometryDimension::ThreeD,
+                dimension: AudioGeometryDimension::ThreeD,
                 layers: 0x04,
             },
         )
@@ -616,15 +616,15 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     )
     .unwrap();
 
-    let mix_closet = prepared.mix(&listener_at(Vec3::ZERO, GeometryDimension::ThreeD, u32::MAX));
+    let mix_closet = prepared.mix(&listener_at(Vec3::ZERO, AudioGeometryDimension::ThreeD, u32::MAX));
     assert_eq!(level(&mix_closet, 1, 0), 0.0);
     assert!((level(&mix_closet, 2, 0) - 1.0).abs() < 1e-6);
 
-    let mix_hall = prepared.mix(&listener_at(Vec3::X * 5.0, GeometryDimension::ThreeD, u32::MAX));
+    let mix_hall = prepared.mix(&listener_at(Vec3::X * 5.0, AudioGeometryDimension::ThreeD, u32::MAX));
     assert!((level(&mix_hall, 1, 0) - 0.6).abs() < 1e-6);
     assert!((level(&mix_hall, 2, 0) - 0.4).abs() < 1e-6);
 
-    let mix_out = prepared.mix(&listener_at(Vec3::X * 12.0, GeometryDimension::ThreeD, u32::MAX));
+    let mix_out = prepared.mix(&listener_at(Vec3::X * 12.0, AudioGeometryDimension::ThreeD, u32::MAX));
     assert_eq!(level(&mix_out, 1, 0), 0.0);
     assert!((level(&mix_out, 2, 0) - 1.0).abs() < 1e-6);
 }
@@ -745,7 +745,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
         }],
     };
     let mut prepared = PreparedAudioReverbZones::from_recorded(recorded).unwrap();
-    let listeners_2d = listener_at(Vec3::new(3.0, 0.0, 0.0), GeometryDimension::TwoD, u32::MAX);
+    let listeners_2d = listener_at(Vec3::new(3.0, 0.0, 0.0), AudioGeometryDimension::TwoD, u32::MAX);
     assert!(level(&prepared.mix(&listeners_2d), 1, 0) > 0.0);
 
     let (_, allocs_2d) = allocations_during(|| black_box(prepared.mix(&listeners_2d)));
@@ -753,7 +753,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
 
     #[cfg(feature = "dimension-3d")]
     {
-        let listeners_3d = listener_at(Vec3::new(1.0, 0.0, 0.0), GeometryDimension::ThreeD, u32::MAX);
+        let listeners_3d = listener_at(Vec3::new(1.0, 0.0, 0.0), AudioGeometryDimension::ThreeD, u32::MAX);
         assert!(level(&prepared.mix(&listeners_3d), 1, 0) > 0.0);
         let (_, allocs_3d) = allocations_during(|| black_box(prepared.mix(&listeners_3d)));
         assert_eq!(allocs_3d, 0, "3D convex hull mix must not allocate: {allocs_3d}");

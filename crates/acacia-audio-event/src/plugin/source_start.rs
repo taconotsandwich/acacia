@@ -17,7 +17,7 @@ use acacia_audio_mixer::components::AudioSource2D;
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
-use acacia_audio_spatial::spatial::attenuation::Attenuation;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuation;
 
 #[derive(Default)]
 struct SourceStarts {
@@ -173,7 +173,7 @@ fn update_source(
             time_stretch: source.time_stretch,
             pan: source.pan,
             looping: source.looping,
-            attenuation: Some(Attenuation {
+            attenuation: Some(AudioAttenuation {
                 min_distance: source.min_distance,
                 max_distance: source.max_distance,
                 model: source.attenuation_model.clone(),

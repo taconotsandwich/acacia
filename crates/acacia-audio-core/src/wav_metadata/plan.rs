@@ -102,9 +102,9 @@ impl<'a> Plan<'a> {
             + self.loops * size_of::<AudioSampleLoop>()
             + self.texts.iter().sum::<usize>() * size_of::<Text<'_>>()
             + self.decoded_text_bytes
-            + self
-                .layout
-                .map_or(0, |(_, channels)| usize::from(channels) * size_of::<crate::Speaker>())) as u64
+            + self.layout.map_or(0, |(_, channels)| {
+                usize::from(channels) * size_of::<crate::AudioSpeaker>()
+            })) as u64
     }
 
     pub(super) fn build(self, frames: u64) -> Result<AudioClipMetadata, AudioError> {

@@ -277,10 +277,10 @@ fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), Setting
     Ok(())
 }
 
-fn validate_hdr(window: &Option<crate::HdrConfig>, field: impl FnOnce() -> String) -> Result<(), SettingsError> {
+fn validate_hdr(window: &Option<crate::AudioHdrConfig>, field: impl FnOnce() -> String) -> Result<(), SettingsError> {
     window
         .as_ref()
-        .map_or(Ok(()), crate::HdrConfig::validate)
+        .map_or(Ok(()), crate::AudioHdrConfig::validate)
         .map_err(|error| SettingsError::InvalidValue {
             field: field(),
             message: error.to_string(),

@@ -2,7 +2,7 @@ use crate::ffi_types::FfiAudioClipAnalysisOptions;
 use acacia_scripting_core::StatusCode;
 
 use crate::value;
-use acacia_audio_analysis::{AudioClipAnalysisOptions, EnvelopeMode, EnvelopeOptions};
+use acacia_audio_analysis::{AudioClipAnalysisOptions, AudioEnvelopeMode, AudioEnvelopeOptions};
 
 pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnalysisOptions, StatusCode> {
     if raw.flags & !63 != 0 {
@@ -17,13 +17,13 @@ pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnaly
     let envelope = if raw.flags & 2 == 0 {
         None
     } else {
-        Some(EnvelopeOptions {
+        Some(AudioEnvelopeOptions {
             attack_ms: raw.envelope_attack_ms,
             release_ms: raw.envelope_release_ms,
             hop_size: raw.envelope_hop_size as usize,
             mode: match raw.envelope_mode {
-                0 => EnvelopeMode::Peak,
-                1 => EnvelopeMode::Rms,
+                0 => AudioEnvelopeMode::Peak,
+                1 => AudioEnvelopeMode::Rms,
                 _ => return Err(value::invalid("invalid envelope mode")),
             },
         })
@@ -56,7 +56,7 @@ pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnaly
         constant_q: if raw.flags & 8 == 0 {
             None
         } else {
-            Some(acacia_audio_analysis::ConstantQOptions {
+            Some(acacia_audio_analysis::AudioConstantQOptions {
                 min_hz: raw.constant_q_min_hz,
                 bands: raw.constant_q_bands as usize,
                 bands_per_octave: raw.constant_q_bands_per_octave as usize,
@@ -67,7 +67,7 @@ pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnaly
         onset: if raw.flags & 16 == 0 {
             None
         } else {
-            Some(acacia_audio_analysis::OnsetOptions {
+            Some(acacia_audio_analysis::AudioOnsetOptions {
                 window_size: raw.onset_window_size as usize,
                 hop_size: raw.onset_hop_size as usize,
                 sensitivity: raw.onset_sensitivity,

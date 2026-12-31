@@ -27,16 +27,18 @@ pub use mixer::compensation::{CompensationPreparation, LatencyCompensationState,
 pub use mixer::graph::meter::BusMeterSnapshot;
 pub mod buffering;
 pub use buffering::AudioStreamBuffering;
-pub use schema::{AmbisonicOrder, AudioObjectConfig, HdrConfig, HdrReleaseMode, SecondaryOutputConfig, hdr, output};
+pub use schema::{
+    AmbisonicOrder, AudioHdrConfig, AudioHdrReleaseMode, AudioObjectConfig, SecondaryOutputConfig, hdr, output,
+};
 pub use state::options::{AudioPlacement, AudioPlayOptions};
 mod output_mode;
 pub use backend::{AudioBackend, AudioBackendError, AudioBackendInfo};
 pub use event::{
-    ActiveSnapshot, AudioBusBindings, AudioConcurrencyRule, AudioEventParameterFlags, AudioEventParameterInfo,
-    AudioSnapshot, AudioSnapshotLoader, AudioTransitionLatePolicy, Automation, AutomationTarget, BlendedMix,
-    BuiltinParameter, BusVolumeMix, ConcurrencyDucking, ConcurrencySettings, DuckingMode, EffectParamMix,
-    MAX_CONCURRENCY_GROUPS, ParameterKind, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation,
-    blend, bus_bindings, bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status,
+    ActiveSnapshot, AudioBusBindings, AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings,
+    AudioDuckingMode, AudioEventParameterFlags, AudioEventParameterInfo, AudioSnapshot, AudioSnapshotLoader,
+    AudioTransitionLatePolicy, Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix,
+    EffectParamMix, MAX_CONCURRENCY_GROUPS, ParameterKind, VirtualBehavior, VirtualSettings, VirtualSettingsInternal,
+    automation, blend, bus_bindings, bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status,
     validate_group, validate_name, virtual_behavior,
 };
 pub use mixer::BusCpuCost;

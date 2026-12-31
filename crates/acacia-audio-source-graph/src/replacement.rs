@@ -2,7 +2,7 @@
 /// the previous graph active; an ordinary voice stop can end an active change.
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum GraphReplacementState {
+pub enum AudioGraphReplacementState {
     #[default]
     Idle = 0,
     Pending = 1,
@@ -11,7 +11,7 @@ pub enum GraphReplacementState {
     Rejected = 4,
 }
 
-impl GraphReplacementState {
+impl AudioGraphReplacementState {
     pub(crate) fn read(value: u8) -> Self {
         match value {
             1 => Self::Pending,

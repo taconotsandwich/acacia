@@ -9,12 +9,12 @@ use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraphOptions;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 #[cfg(feature = "wav")]
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
@@ -32,8 +32,8 @@ pub(super) fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioC
             2,
             SourceGraphNodeKind::Input {
                 name: "gain".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(0.73)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(0.73)),
             },
         )
         .node(3, SourceGraphNodeKind::Gain { channels, gain: 1.0 })
@@ -52,21 +52,21 @@ pub(super) fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioC
         .node(
             5,
             SourceGraphNodeKind::Delay {
-                signal: GraphSignal::Audio { channels },
+                signal: AudioGraphSignal::Audio { channels },
                 frames: 37,
             },
         )
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(3, "audio"))
-        .connect(GraphPin::new(2, "out"), GraphPin::new(3, "gain"))
-        .connect(GraphPin::new(3, "audio"), GraphPin::new(4, "audio"))
-        .connect(GraphPin::new(4, "audio"), GraphPin::new(5, "in"))
-        .output("audio", GraphPin::new(5, "out"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(3, "audio"))
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(3, "gain"))
+        .connect(AudioGraphPin::new(3, "audio"), AudioGraphPin::new(4, "audio"))
+        .connect(AudioGraphPin::new(4, "audio"), AudioGraphPin::new(5, "in"))
+        .output("audio", AudioGraphPin::new(5, "out"));
     definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds: 0.01,
                 ..Default::default()
             },
@@ -103,7 +103,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
             SourceGraphNodeKind::Granular {
                 clip: "tone".into(),
                 autoplay: true,
-                options: GranularOptions {
+                options: AudioGranularOptions {
                     grains_per_second: 739.0,
                     grain_seconds: 0.021,
                     seed: 719,
@@ -128,7 +128,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
                 )
                 .unwrap();
             run.audio
-                .set_graph_value(voice, "gain", GraphValue::Float(0.41), 17)
+                .set_graph_value(voice, "gain", AudioGraphValue::Float(0.41), 17)
                 .unwrap();
             run.audio
                 .play(
@@ -149,7 +149,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
             run.samples.clear();
             run.render(13);
             run.audio
-                .set_graph_value(voice, "gain", GraphValue::Float(0.31), 257)
+                .set_graph_value(voice, "gain", AudioGraphValue::Float(0.31), 257)
                 .unwrap();
             if paused {
                 run.render(59);
@@ -232,7 +232,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         run.samples.clear();
         run.render(313);
         assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
-        run.audio.stop(AudioVoiceId(71), AudioFade::NONE).unwrap();
+        run.audio.stop(AudioVoiceId(71), AudioFade::IMMEDIATE).unwrap();
         run.render(17);
         capture.stop();
         let expected = std::mem::take(&mut run.samples);

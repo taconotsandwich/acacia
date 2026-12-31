@@ -7,8 +7,8 @@ use acacia_audio_capture::RecordedAnalyzerDefinition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
+use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::Speaker;
 use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
@@ -82,7 +82,7 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
     for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
         for layout in [
             AudioSpeakerLayout::stereo(),
-            AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+            AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
         ] {
             let scratch = Scratch::new();
             let config = AudioMixerSettings {
@@ -361,7 +361,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
             buffer_size: 64,
             physical_voices: 4,
             virtual_voices: 4,
-            mix_layout: Some(AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()),
+            mix_layout: Some(AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap()),
             ..Default::default()
         };
         let mut run = Run::configured(config.clone());

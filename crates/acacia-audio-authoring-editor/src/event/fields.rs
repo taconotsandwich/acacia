@@ -40,7 +40,7 @@ pub(super) fn whole(field: &str, text: &str) -> Result<u32, Diagnostic> {
 pub(crate) fn parse_fade(field: &str, text: &str) -> Result<AudioFade, Diagnostic> {
     let mut words = text.split_whitespace();
     let Some(seconds) = words.next() else {
-        return Ok(AudioFade::NONE);
+        return Ok(AudioFade::IMMEDIATE);
     };
     let seconds = number(field, seconds)?;
     if seconds < 0.0 {

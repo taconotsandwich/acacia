@@ -1,8 +1,8 @@
 //! The domain's descriptors against the runtime they describe.
 
 use super::*;
-use acacia_audio_source_graph::GraphNodePin;
-use acacia_audio_source_graph::GraphSignal;
+use acacia_audio_source_graph::AudioGraphNodePin;
+use acacia_audio_source_graph::AudioGraphSignal;
 use acacia_audio_source_graph::authoring::AudioGraphSchema;
 use acacia_audio_source_graph::authoring::lower::lower_node;
 use acacia_graph::{GraphDocument as Doc, PortFlags};
@@ -19,17 +19,17 @@ fn with_node(kind: &str) -> (Doc, usize) {
     (doc.graph, node)
 }
 
-fn data_type(signal: GraphSignal) -> &'static str {
+fn data_type(signal: AudioGraphSignal) -> &'static str {
     match signal {
-        GraphSignal::Audio { .. } => Keys::TYPE_AUDIO,
-        GraphSignal::Float => Keys::TYPE_FLOAT,
-        GraphSignal::Integer => Keys::TYPE_INTEGER,
-        GraphSignal::Boolean => Keys::TYPE_BOOLEAN,
-        GraphSignal::Trigger => Keys::TYPE_TRIGGER,
+        AudioGraphSignal::Audio { .. } => Keys::TYPE_AUDIO,
+        AudioGraphSignal::Float => Keys::TYPE_FLOAT,
+        AudioGraphSignal::Integer => Keys::TYPE_INTEGER,
+        AudioGraphSignal::Boolean => Keys::TYPE_BOOLEAN,
+        AudioGraphSignal::Trigger => Keys::TYPE_TRIGGER,
     }
 }
 
-fn assert_port(descriptor: &acacia_graph::PortDescriptor, pin: &GraphNodePin) {
+fn assert_port(descriptor: &acacia_graph::PortDescriptor, pin: &AudioGraphNodePin) {
     assert_eq!(
         descriptor.data_type.key.as_str(),
         data_type(pin.signal),

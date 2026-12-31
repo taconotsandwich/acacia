@@ -13,7 +13,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns the value types every audio crate agrees on: `AudioVoiceId`,
   `AudioEventId`, `AudioBusId`, `VcaId`, `AudioPriority`, `AudioClip`,
   `AudioCodec`, `AudioSpeakerLayout`, `AudioRenderState`, `RenderLimits`,
-  `ConcurrencyOptions`, `AudioError` and `GraphError`.
+  `AudioConcurrencyOptions`, `AudioError` and `GraphError`.
 - Owns `AudioMemory`, the per-runtime allocation budget, and the
   budgeted containers built on it (`DspVec`, `DspBuffer`, `Table`).
 - Owns the band-limited resampler and channel remixing that voices,
@@ -28,7 +28,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `src/lib.rs` | The id newtypes (`AudioBusId` default bus constants `MASTER`, `MUSIC`, `SFX`, `VOICE`, `UI`), `AudioPriority` and the re-exported surface |
 | `error` | `AudioError` (script API; `InvalidGraph` holds the text of a `GraphError`, which is not script API), `GraphError`, `AudioInputPermission` (its `code` matches C#) |
 | `memory` | `AudioMemory`, `AudioMemoryCategory`, `AudioMemoryUsage`, `MemoryReservation` and `AudioMemoryInternal`; `buffer`, `vector` and `table` hold `DspBuffer`, `DspVec` and `Table`; `fft` sizes FFT plans; `samples` is the shared sample registry (`AudioSampleMemory`, path and clip admission, the KEMAR HRTF cache under `hrtf`) |
-| `channels` | `Speaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AmbisonicFormat` |
+| `channels` | `AudioSpeaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AudioAmbisonicFormat` |
 | `clip` | `AudioClip`, `AudioClipData` (buffered PCM or a streaming path), `AudioClipMetadata` with cues and loops, generated `AudioWaveform` |
 | `resample` | The windowed-sinc filter bank (`PreparedBank`), per-voice `ResampleHistory`, `SourceRates`, `convert_source_format_into`, `remix_frame`; NEON and x86 kernels in `src/resample/filter/` |
 | `render_limits`, `render_state`, `concurrency`, `snapshot_cover`, `units`, `validation` | Render block bounds; voice and stream lifecycle; concurrency groups; layered snapshot mixing (`SnapshotCover`); dB helpers; `validate_clip` and `validate_render_format` |

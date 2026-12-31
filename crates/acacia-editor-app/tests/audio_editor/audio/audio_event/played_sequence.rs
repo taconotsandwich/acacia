@@ -124,7 +124,7 @@ fn a_saved_step_sequence_plays_the_next_entry_on_each_start_and_wraps() {
         stage.events().start(id, Quantization::Immediate).unwrap();
         stage.settle_voices(1);
         assert_level(stage.rest(1_024), level, "the entry this start is on");
-        stage.events().stop(id, AudioFade::NONE).unwrap();
+        stage.events().stop(id, AudioFade::IMMEDIATE).unwrap();
         stage.rest(1_024);
         stage.settle_voices(0);
         assert_eq!(stage.events().state(id), EventState::Stopped);

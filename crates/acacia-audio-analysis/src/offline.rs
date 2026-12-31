@@ -7,7 +7,7 @@ use taps::Taps;
 
 use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
 
-use crate::EnvelopeOptions;
+use crate::AudioEnvelopeOptions;
 use acacia_audio_codec::AudioDecoder;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
@@ -20,19 +20,24 @@ pub struct AudioClipAnalysisOptions {
     /// Exclusive source frame, or the end of the clip when omitted.
     pub end_frame: Option<u64>,
     pub loudness: bool,
-    pub envelope: Option<EnvelopeOptions>,
+    pub envelope: Option<AudioEnvelopeOptions>,
     #[cfg(feature = "analysis")]
     pub spectrum: Option<crate::AudioSpectrumOptions>,
     #[cfg(feature = "analysis")]
-    pub constant_q: Option<crate::ConstantQOptions>,
+    pub constant_q: Option<crate::AudioConstantQOptions>,
     #[cfg(feature = "analysis")]
-    pub onset: Option<crate::OnsetOptions>,
+    pub onset: Option<crate::AudioOnsetOptions>,
 }
 
 impl AudioClipAnalysisOptions {
     /// A range with loudness and envelope settings and no spectral or onset
     /// analysis, whichever features are on.
-    pub fn new(start_frame: u64, end_frame: Option<u64>, loudness: bool, envelope: Option<EnvelopeOptions>) -> Self {
+    pub fn new(
+        start_frame: u64,
+        end_frame: Option<u64>,
+        loudness: bool,
+        envelope: Option<AudioEnvelopeOptions>,
+    ) -> Self {
         Self {
             start_frame,
             end_frame,

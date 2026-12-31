@@ -5,7 +5,9 @@ use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::
 use acacia_audio_core::{AudioMemory, channels::AudioSpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::{AudioSourceGraph, GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
+use acacia_audio_source_graph::{
+    AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraph, AudioSourceGraphOptions,
+};
 
 use acacia_audio_source_graph::modal::{Modal, ModalMaterial, ModalMode, ModalOptions, ModeState};
 use realfft::RealFftPlanner;
@@ -54,8 +56,8 @@ fn one_mode(frequency: f32, decay: f32, gain: f32) -> ModalOptions {
     authored(&[ModalMode { frequency, decay, gain }])
 }
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 
 /// A bank struck once on the first frame.
@@ -78,7 +80,7 @@ fn struck_by_inputs(options: ModalOptions) -> AudioSourceGraphDefinition {
             2,
             SourceGraphNodeKind::Input {
                 name: "strike".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -86,8 +88,8 @@ fn struck_by_inputs(options: ModalOptions) -> AudioSourceGraphDefinition {
             3,
             SourceGraphNodeKind::Input {
                 name: "velocity".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .connect(pin(2, "out"), pin(1, "strike"))
@@ -102,7 +104,7 @@ fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourc
             &AudioMemory::default(),
             None,
             SAMPLE_RATE,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds,
                 control_capacity: 16,
             },
@@ -286,7 +288,7 @@ fn mixed(strikes: &[(u64, f32)], frames: usize, block: usize) -> Vec<f32> {
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     for (frame, velocity) in strikes {
         audio
-            .set_graph_value(voice, "velocity", GraphValue::Float(*velocity), *frame)
+            .set_graph_value(voice, "velocity", AudioGraphValue::Float(*velocity), *frame)
             .unwrap();
         audio.trigger_graph(voice, "strike", *frame).unwrap();
     }

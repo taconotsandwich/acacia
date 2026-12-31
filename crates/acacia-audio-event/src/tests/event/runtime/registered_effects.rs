@@ -97,7 +97,7 @@ fn registered_event_values_retry_under_queue_pressure_and_survive_restart() {
     );
     h.tick();
     assert!(h.receiver.is_empty());
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -217,7 +217,7 @@ fn event_voices_retain_the_factory_resolved_at_creation_after_reregistration() {
             level(&h.render(1), 3.0);
             assert_eq!(original.created.load(Ordering::Relaxed), expected_instances);
             assert_eq!(replacement.created.load(Ordering::Relaxed), 0);
-            h.events.stop(id, AudioFade::NONE).unwrap();
+            h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
             h.tick();
             h.render(1);
             h.tick();

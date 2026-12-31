@@ -4,7 +4,7 @@ use acacia_scripting_core::StatusCode;
 
 use super::{FFI_ERROR_BOOL, mixer};
 use crate::value;
-use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
+use acacia_audio_analysis::{AudioEnvelopeMode, AudioEnvelopeOptions};
 use acacia_audio_core::AudioBusId;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -18,14 +18,14 @@ pub extern "C" fn acacia_audio_mixer_start_envelope(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let mode = match mode {
-            0 => EnvelopeMode::Peak,
-            1 => EnvelopeMode::Rms,
+            0 => AudioEnvelopeMode::Peak,
+            1 => AudioEnvelopeMode::Rms,
             _ => return value::invalid("envelope mode must be Peak (0) or Rms (1)"),
         };
         mixer::mutate(|mixer| {
             mixer.start_envelope(
                 AudioBusId(bus),
-                &EnvelopeOptions {
+                &AudioEnvelopeOptions {
                     attack_ms,
                     release_ms,
                     hop_size: hop_size as usize,

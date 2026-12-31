@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::{AudioSendTap, AutomationPoint, ClockAutomationTarget, FadeShape};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, AudioSendTap, FadeShape};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
@@ -46,8 +46,8 @@ fn convolution(ir: &str) -> AudioEffectConfig {
     }
 }
 
-fn point(dsp_sample: u64, value: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample,
         value,
         shape: FadeShape::Linear,
@@ -64,7 +64,7 @@ fn a_preset_without_assets_installs_at_once_and_cancels_the_bus_impulse_loads() 
     let dry = mixer.find_bus("dry").unwrap();
     let wet = mixer.find_bus("wet").unwrap();
     mixer.apply_preset(dry, &gain()).unwrap();
-    assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Ready));
+    assert_eq!(mixer.preset_load_state(dry), Some(&AudioEffectLoadState::Ready));
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusPreset { bus, .. }) if bus == dry
@@ -78,11 +78,11 @@ fn a_preset_without_assets_installs_at_once_and_cancels_the_bus_impulse_loads() 
         Err(AudioError::Decode("still loading".into()))
     });
     assert_eq!(requested, ["hall"]);
-    assert_eq!(mixer.effect(installed).unwrap().load_state, EffectLoadState::Ready);
+    assert_eq!(mixer.effect(installed).unwrap().load_state, AudioEffectLoadState::Ready);
     let reverb = mixer.effect_handle(wet, 0).unwrap();
     assert!(matches!(
         mixer.effect(reverb).unwrap().load_state,
-        EffectLoadState::Failed(_)
+        AudioEffectLoadState::Failed(_)
     ));
 }
 
@@ -96,10 +96,10 @@ fn a_preset_without_assets_replaces_one_still_loading() {
         ..Default::default()
     };
     mixer.apply_preset(dry, &room).unwrap();
-    assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Loading));
+    assert_eq!(mixer.preset_load_state(dry), Some(&AudioEffectLoadState::Loading));
     assert!(receiver.is_empty());
     mixer.apply_preset(dry, &gain()).unwrap();
-    assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Ready));
+    assert_eq!(mixer.preset_load_state(dry), Some(&AudioEffectLoadState::Ready));
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusPreset { bus, .. }) if bus == dry
@@ -122,7 +122,7 @@ fn a_preset_keeps_the_automation_of_sends_it_leaves_in_place() {
     let other = mixer.find_bus("other").unwrap();
     mixer.set_send(dry, wet, 0.25, AudioSendTap::PostFader).unwrap();
     mixer.set_send(other, wet, 0.5, AudioSendTap::PostFader).unwrap();
-    let into_wet = |source| ClockAutomationTarget::BusSend {
+    let into_wet = |source| AudioAutomationTarget::BusSend {
         source,
         destination: wet,
         tap: AudioSendTap::PostFader,

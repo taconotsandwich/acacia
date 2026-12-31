@@ -8,10 +8,10 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioGraphSignal;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 use acacia_audio_mixer::command::AudioCommand;
 use std::sync::Arc;
@@ -27,8 +27,8 @@ pub(super) const CONFIGURATIONS: [(u16, u32, bool); 5] = [
     (64, 4, false),
 ];
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 
 fn clip(data: &[f32], channels: u16) -> Arc<AudioClip> {
@@ -41,8 +41,8 @@ fn clip(data: &[f32], channels: u16) -> Arc<AudioClip> {
     ))
 }
 
-fn options() -> SourceGraphOptions {
-    SourceGraphOptions {
+fn options() -> AudioSourceGraphOptions {
+    AudioSourceGraphOptions {
         tail_seconds: 0.0,
         control_capacity: 8,
     }
@@ -71,7 +71,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
         .node(
             3,
             SourceGraphNodeKind::Delay {
-                signal: GraphSignal::Audio { channels },
+                signal: AudioGraphSignal::Audio { channels },
                 frames: 37,
             },
         )

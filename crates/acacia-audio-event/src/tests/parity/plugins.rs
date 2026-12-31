@@ -14,7 +14,8 @@ use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::DynamicsBandConfig};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::{
-    AudioSourceGraph, GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraphOptions, WindOptions,
+    AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraph, AudioSourceGraphOptions, ModalMode,
+    ModalOptions, WindOptions,
 };
 
 const RATE: f64 = 48_000.0;
@@ -214,17 +215,17 @@ fn wind() -> AudioSourceGraph {
             2,
             SourceGraphNodeKind::Input {
                 name: "speed".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(0.5)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(0.5)),
             },
         )
-        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "speed"))
-        .output("audio", GraphPin::new(1, "audio"));
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(1, "speed"))
+        .output("audio", AudioGraphPin::new(1, "audio"));
     prepare(&graph)
 }
 
 fn prepare(graph: &AudioSourceGraphDefinition) -> AudioSourceGraph {
-    let options = SourceGraphOptions {
+    let options = AudioSourceGraphOptions {
         tail_seconds: 0.0,
         control_capacity: 16,
     };
@@ -237,7 +238,7 @@ fn prepare(graph: &AudioSourceGraphDefinition) -> AudioSourceGraph {
 fn wind_the_game_speeds_up_gets_louder_by_the_authored_amount() {
     let mut h = Harness::new(256);
     let gale = h.audio.play(&wind(), &AudioPlayOptions::default()).unwrap();
-    let storm = GraphValue::Float(1.0);
+    let storm = AudioGraphValue::Float(1.0);
     h.audio.set_graph_value(gale, "speed", storm, STORM).unwrap();
     let heard = left(&play(&mut h, 2 * STORM as usize, 480));
 
@@ -271,12 +272,12 @@ fn impact() -> AudioSourceGraph {
             2,
             SourceGraphNodeKind::Input {
                 name: "strike".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
-        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "strike"))
-        .output("audio", GraphPin::new(1, "audio"));
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(1, "strike"))
+        .output("audio", AudioGraphPin::new(1, "audio"));
     prepare(&graph)
 }
 

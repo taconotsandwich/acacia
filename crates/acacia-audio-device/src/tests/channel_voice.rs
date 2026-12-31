@@ -8,10 +8,10 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
-use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::oscillator::AudioOscillatorOptions, voice::source::AudioPlaybackState,
-    voice::time_stretch::AudioTimeStretchOptions,
+    voice::granular::AudioGranularOptions, voice::oscillator::AudioOscillatorOptions,
+    voice::source::AudioPlaybackState, voice::time_stretch::AudioTimeStretchOptions,
 };
 use crossbeam_channel::Receiver;
 
@@ -144,7 +144,7 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     audio.set_voice_mix_matrix(voice, None).unwrap();
     assert!(audio.voice_mix_matrix(voice).unwrap().is_none());
     rx.recv().unwrap();
-    audio.stop(voice, AudioFade::NONE).unwrap();
+    audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     assert!(audio.voice_mix_matrix(voice).is_err());
     assert!(audio.set_voice_mix_matrix(voice, Some(&next)).is_err());
 }
@@ -323,13 +323,13 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                                 options: AudioOscillatorOptions::default(),
                             },
                         )
-                        .output("audio", GraphPin::new(1, "audio"));
+                        .output("audio", AudioGraphPin::new(1, "audio"));
                     let graph = graph
                         .prepare(
                             &acacia_audio_core::AudioMemory::default(),
                             None,
                             48_000,
-                            SourceGraphOptions::default(),
+                            AudioSourceGraphOptions::default(),
                             |_| None,
                         )
                         .unwrap();
@@ -339,7 +339,7 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                     audio
                         .play_granular(
                             &clip(2, 48_000),
-                            GranularOptions {
+                            AudioGranularOptions {
                                 grain_seconds: 0.002,
                                 grains_per_second: 1000.0,
                                 ..Default::default()
@@ -430,7 +430,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
                 bus: AudioBusId(0),
                 volume: 1.0,
                 priority: u8::MAX,
-                fade_in: AudioFade::NONE,
+                fade_in: AudioFade::IMMEDIATE,
             }
         ),
         Err(AudioError::MemoryBudget { .. })

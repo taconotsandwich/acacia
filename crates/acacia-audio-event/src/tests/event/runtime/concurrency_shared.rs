@@ -8,8 +8,8 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
-use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
+use acacia_audio_mixer::event::ducking::AudioConcurrencyDucking;
 
 fn controller(h: &Harness) -> AudioEvents {
     AudioEvents::new(&h.audio, 16, 123).unwrap()
@@ -30,16 +30,16 @@ fn tick(h: &mut Harness, events: &mut AudioEvents) {
 fn controllers_share_group_limits_and_stopping_one_preserves_the_other() {
     let mut h = Harness::new(16);
     h.audio
-        .configure_concurrency("shared", ConcurrencySettings::default())
+        .configure_concurrency("shared", AudioConcurrencySettings::default())
         .unwrap();
     let mut other = controller(&h);
     let first = create(&mut h, "first", &["shared"]);
     let second = other.create(Arc::new(event("second", &["shared"]))).unwrap();
     start(&mut h, first);
     assert!(other.start(second, Quantization::Immediate).is_err());
-    h.events.stop_all(AudioFade::NONE).unwrap();
+    h.events.stop_all(AudioFade::IMMEDIATE).unwrap();
     other.start(second, Quantization::Immediate).unwrap();
-    h.events.stop_all(AudioFade::NONE).unwrap();
+    h.events.stop_all(AudioFade::IMMEDIATE).unwrap();
     h.tick();
     assert!(h.events.start(first, Quantization::Immediate).is_err());
     assert!(h.audio.remove_concurrency("shared").is_err());
@@ -89,7 +89,7 @@ fn definition_instance_limits_also_span_controllers() {
             .to_string()
             .contains("instance limit")
     );
-    h.events.stop(a, AudioFade::NONE).unwrap();
+    h.events.stop(a, AudioFade::IMMEDIATE).unwrap();
     other.start(b, Quantization::Immediate).unwrap();
 }
 
@@ -99,7 +99,7 @@ fn owner_cooldown_survives_controller_replacement_and_other_owners() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 limit_to_owner: true,
                 retrigger_seconds: 1.0,
                 ..Default::default()
@@ -154,7 +154,7 @@ fn quietest_stealing_reads_live_controls_from_another_controller() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 2,
                 ..settings(AudioConcurrencyRule::StopQuietest)
             },
@@ -180,9 +180,9 @@ fn ducking_ranks_members_across_controllers_and_recovers() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 2,
-                ducking: ConcurrencyDucking {
+                ducking: AudioConcurrencyDucking {
                     volume_scale: 0.25,
                     ..Default::default()
                 },
@@ -203,7 +203,7 @@ fn ducking_ranks_members_across_controllers_and_recovers() {
     h.render(1);
     let voice = h.events.instance(a).unwrap().voices[0].id;
     assert_eq!(h.engine.active_voices.get(&voice).unwrap().ducking_fade.current, 0.25);
-    other.stop(b, AudioFade::NONE).unwrap();
+    other.stop(b, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     assert_eq!(h.engine.active_voices.get(&voice).unwrap().ducking_fade.current, 1.0);
@@ -215,7 +215,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 retrigger_seconds: 1.0,
                 ..Default::default()
             },
@@ -224,7 +224,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     h.engine.advance_clock(96_000);
     let a = create(&mut h, "a", &["shared"]);
     start(&mut h, a);
-    h.events.stop(a, AudioFade::NONE).unwrap();
+    h.events.stop(a, AudioFade::IMMEDIATE).unwrap();
     h.engine.advance_clock(36_000);
     let config = AudioMixerSettings {
         sample_rate: 96_000,

@@ -317,7 +317,7 @@ fn multi_accepts_events_and_sequence_settings() {
             Some(SequenceSettings {
                 item_crossfade: AudioFade {
                     seconds: -1.0,
-                    ..AudioFade::NONE
+                    ..AudioFade::IMMEDIATE
                 },
                 ..Default::default()
             }),

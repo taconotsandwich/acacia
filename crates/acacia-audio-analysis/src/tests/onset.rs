@@ -3,7 +3,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn a_same_volume_pitch_change_can_trigger_an_onset() {
-    let mut analyzer = OnsetAnalyzer::new(&OnsetOptions::default(), RATE, None).unwrap();
+    let mut analyzer = OnsetAnalyzer::new(&AudioOnsetOptions::default(), RATE, None).unwrap();
     let pcm: Vec<f32> = (0..RATE * 2)
         .map(|index| {
             let hz = if index < RATE { 1000.0 } else { 3000.0 };
@@ -18,7 +18,7 @@ fn a_same_volume_pitch_change_can_trigger_an_onset() {
 
 #[test]
 fn a_sustained_tone_does_not_repeat_and_discontinuity_discards_old_events() {
-    let mut analyzer = OnsetAnalyzer::new(&OnsetOptions::default(), RATE, None).unwrap();
+    let mut analyzer = OnsetAnalyzer::new(&AudioOnsetOptions::default(), RATE, None).unwrap();
     let pcm: Vec<f32> = (0..RATE * 2)
         .map(|index| {
             if index < RATE {
@@ -49,7 +49,7 @@ fn onset_readers_get_counters_and_levels_from_one_publication() {
         let shared = Arc::clone(&shared);
         std::thread::spawn(move || {
             for index in 1..=100_000 {
-                shared.publish(OnsetSnapshot {
+                shared.publish(AudioOnsetSnapshot {
                     flux: index as f32,
                     threshold: index as f32,
                     rms: index as f32,
@@ -83,13 +83,13 @@ fn onset_readers_get_counters_and_levels_from_one_publication() {
     assert_eq!(shared.read().unwrap().sequence, 100_000);
 }
 
-fn events(shared: &OnsetShared) -> Vec<OnsetEvent> {
+fn events(shared: &OnsetShared) -> Vec<AudioOnsetEvent> {
     std::iter::from_fn(|| shared.poll()).collect()
 }
 
 #[test]
 fn several_attacks_in_one_callback_are_all_queued_with_their_clocks() {
-    let options = OnsetOptions::default();
+    let options = AudioOnsetOptions::default();
     let pcm = bursts(0.5);
     let mut analyzer = OnsetAnalyzer::new(&options, RATE, None).unwrap();
     let shared = analyzer.shared();
@@ -116,7 +116,7 @@ fn several_attacks_in_one_callback_are_all_queued_with_their_clocks() {
 
 #[test]
 fn callback_partitioning_does_not_change_detection() {
-    let options = OnsetOptions::default();
+    let options = AudioOnsetOptions::default();
     let pcm = bursts(0.5);
     let mut whole = OnsetAnalyzer::new(&options, RATE, None).unwrap();
     let mut split = OnsetAnalyzer::new(&options, RATE, None).unwrap();
@@ -131,11 +131,11 @@ fn callback_partitioning_does_not_change_detection() {
 #[test]
 fn silence_gate_interval_and_overflow_are_observable() {
     let pcm = bursts(0.5);
-    let mut quiet = OnsetAnalyzer::new(&OnsetOptions::default(), RATE, None).unwrap();
+    let mut quiet = OnsetAnalyzer::new(&AudioOnsetOptions::default(), RATE, None).unwrap();
     quiet.analyze(&bursts(0.00001), 1, RATE, 0);
     assert_eq!(quiet.shared.read().unwrap().onset_count, 0);
     let mut sparse = OnsetAnalyzer::new(
-        &OnsetOptions {
+        &AudioOnsetOptions {
             min_interval_ms: 500.0,
             ..Default::default()
         },
@@ -148,7 +148,7 @@ fn silence_gate_interval_and_overflow_are_observable() {
     assert_eq!(sparse_events.len(), 2);
     assert!(sparse_events[1].dsp_sample - sparse_events[0].dsp_sample >= 24000);
     let mut bounded = OnsetAnalyzer::new(
-        &OnsetOptions {
+        &AudioOnsetOptions {
             event_capacity: 1,
             ..Default::default()
         },
@@ -173,40 +173,40 @@ fn silence_gate_interval_and_overflow_are_observable() {
 #[test]
 fn invalid_options_do_not_prepare_unbounded_work() {
     for options in [
-        OnsetOptions {
+        AudioOnsetOptions {
             window_size: 1000,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             hop_size: 0,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             sensitivity: f32::NAN,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             history_ms: 0.0,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             history_ms: 10000.0,
             hop_size: 1,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             min_interval_ms: -1.0,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             silence_db: f32::INFINITY,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             event_capacity: 0,
             ..Default::default()
         },
-        OnsetOptions {
+        AudioOnsetOptions {
             event_capacity: 4097,
             ..Default::default()
         },
@@ -217,7 +217,7 @@ fn invalid_options_do_not_prepare_unbounded_work() {
 
 #[test]
 fn flux_is_the_mean_rise_of_the_magnitudes_above_dc() {
-    let options = OnsetOptions::default();
+    let options = AudioOnsetOptions::default();
     let mut analyzer = OnsetAnalyzer::new(&options, RATE, None).unwrap();
     let pcm: Vec<f32> = (0..options.hop_size)
         .map(|index| 0.5 * (index as f32 * 0.3).sin())

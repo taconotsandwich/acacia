@@ -72,7 +72,7 @@ impl AudioCommandReplay {
         }
     }
     #[cfg(feature = "analysis")]
-    pub fn onset(&self, analyzer: u64) -> Option<OnsetSnapshot> {
+    pub fn onset(&self, analyzer: u64) -> Option<AudioOnsetSnapshot> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Onset(reader) => reader.read(),
             _ => None,
@@ -82,28 +82,28 @@ impl AudioCommandReplay {
     /// Events follow recorded queue-admission decisions. Reading replayed events
     /// at a different pace does not change the recorded dropped-event counts.
     #[cfg(feature = "analysis")]
-    pub fn poll_onset(&self, analyzer: u64) -> Option<OnsetEvent> {
+    pub fn poll_onset(&self, analyzer: u64) -> Option<AudioOnsetEvent> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Onset(reader) => reader.poll(),
             _ => None,
         }
     }
     /// Read a replayed tap by its recorded analyzer identity, including retired taps.
-    pub fn envelope(&self, analyzer: u64) -> Option<EnvelopeSnapshot> {
+    pub fn envelope(&self, analyzer: u64) -> Option<AudioEnvelopeSnapshot> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Envelope(reader) => reader.read(),
             _ => None,
         }
     }
 
-    pub fn loudness(&self, analyzer: u64) -> Option<LoudnessSnapshot> {
+    pub fn loudness(&self, analyzer: u64) -> Option<AudioLoudnessSnapshot> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Loudness(reader) => reader.read(),
             _ => None,
         }
     }
 
-    pub fn read_loudness_histogram(&self, analyzer: u64, output: &mut LoudnessHistogram) -> bool {
+    pub fn read_loudness_histogram(&self, analyzer: u64, output: &mut AudioLoudnessHistogram) -> bool {
         match self.context.analyzers.reader(analyzer) {
             Some(AnalyzerReader::Loudness(reader)) => reader.read_histogram(output),
             _ => false,
@@ -119,7 +119,7 @@ impl AudioCommandReplay {
     }
 
     #[cfg(feature = "analysis")]
-    pub fn read_constant_q(&self, analyzer: u64, output: &mut ConstantQSnapshot) -> bool {
+    pub fn read_constant_q(&self, analyzer: u64, output: &mut AudioConstantQSnapshot) -> bool {
         match self.context.analyzers.reader(analyzer) {
             Some(AnalyzerReader::ConstantQ(reader)) => reader.read_into(output),
             _ => false,

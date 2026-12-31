@@ -32,7 +32,7 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
                 conditions: Vec::new(),
                 automatic: false,
                 quantization: Quantization::NextBeat,
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
                 late_policy: AudioTransitionLatePolicy::KeepDeadline,
             });
         });

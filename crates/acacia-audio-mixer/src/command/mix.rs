@@ -1,9 +1,12 @@
-use crate::HdrConfig;
+use crate::AudioHdrConfig;
 use acacia_audio_core::AudioBusId;
 
 #[derive(Debug)]
 pub enum MixCommand {
-    SetBusHdr { bus: AudioBusId, config: Option<HdrConfig> },
+    SetBusHdr {
+        bus: AudioBusId,
+        config: Option<AudioHdrConfig>,
+    },
 }
 
 impl MixCommand {

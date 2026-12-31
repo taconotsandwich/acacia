@@ -9,8 +9,8 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_source_graph::GraphReplacementState;
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphReplacementState;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
@@ -83,7 +83,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                     )
                     .unwrap();
                 run.audio
-                    .set_graph_value(voice, "gain", GraphValue::Float(0.4), 141)
+                    .set_graph_value(voice, "gain", AudioGraphValue::Float(0.4), 141)
                     .unwrap();
                 run.render(37);
                 run.audio
@@ -98,7 +98,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                     )
                     .unwrap();
                 run.audio
-                    .set_graph_value(voice, "gain", GraphValue::Float(0.7), 211)
+                    .set_graph_value(voice, "gain", AudioGraphValue::Float(0.7), 211)
                     .unwrap();
                 run.render(before - 37);
                 if paused {
@@ -109,7 +109,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                 run.samples.clear();
                 run.render(7);
                 run.audio
-                    .set_graph_value(voice, "gain", GraphValue::Float(0.3), 213)
+                    .set_graph_value(voice, "gain", AudioGraphValue::Float(0.3), 213)
                     .unwrap();
                 if paused {
                     run.render(19);
@@ -118,10 +118,10 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                 run.render(803);
                 assert_eq!(
                     run.audio.graph_replacement_state(voice).unwrap(),
-                    GraphReplacementState::Complete
+                    AudioGraphReplacementState::Complete
                 );
                 // A later replacement must still be accepted after the saved tail retires.
-                run.audio.replace_graph(voice, &old, 0, AudioFade::NONE).unwrap();
+                run.audio.replace_graph(voice, &old, 0, AudioFade::IMMEDIATE).unwrap();
                 run.render(613);
                 run.audio.key_off(voice).unwrap();
                 run.render(517);
@@ -221,7 +221,7 @@ fn command_capture_checkpoint_preserves_replacements_on_scheduled_and_released_v
             .replace_graph(voice, &new, 251, AudioFade::ease_out(17.0 / 48000.0))
             .unwrap();
         run.audio
-            .set_graph_value(voice, "gain", GraphValue::Float(0.3), 253)
+            .set_graph_value(voice, "gain", AudioGraphValue::Float(0.3), 253)
             .unwrap();
         if !scheduled {
             run.audio.key_off(voice).unwrap();

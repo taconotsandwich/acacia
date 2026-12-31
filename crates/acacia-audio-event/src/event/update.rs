@@ -128,9 +128,9 @@ impl AudioEvents {
                 }
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
-                instance.stop_fade = AudioFade::NONE;
+                instance.stop_fade = AudioFade::IMMEDIATE;
                 if let Some(child) = instance.nested.children.current {
-                    let _ = self.stop(child, AudioFade::NONE);
+                    let _ = self.stop(child, AudioFade::IMMEDIATE);
                 }
             }
             self.updating -= 1;

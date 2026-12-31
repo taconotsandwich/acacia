@@ -4,7 +4,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn attack_and_release_follow_their_time_constants_at_different_rates() {
     for rate in [1000, 44100, 48000, 96000] {
-        let options = EnvelopeOptions {
+        let options = AudioEnvelopeOptions {
             attack_ms: 10.0,
             release_ms: 100.0,
             hop_size: 1,
@@ -28,11 +28,11 @@ fn attack_and_release_follow_their_time_constants_at_different_rates() {
 
 #[test]
 fn rms_combines_channel_power_without_cancelling_opposite_phase() {
-    let options = EnvelopeOptions {
+    let options = AudioEnvelopeOptions {
         attack_ms: 0.0,
         release_ms: 0.0,
         hop_size: 1,
-        mode: EnvelopeMode::Rms,
+        mode: AudioEnvelopeMode::Rms,
     };
     let mut analyzer = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
     analyzer.analyze(&[0.75, -0.75], 2, 48000, 0);
@@ -47,7 +47,7 @@ fn rms_combines_channel_power_without_cancelling_opposite_phase() {
 
 #[test]
 fn publication_and_envelope_are_independent_of_callback_partitioning() {
-    let options = EnvelopeOptions {
+    let options = AudioEnvelopeOptions {
         hop_size: 19,
         ..Default::default()
     };
@@ -67,7 +67,7 @@ fn publication_and_envelope_are_independent_of_callback_partitioning() {
 
 #[test]
 fn reset_retune_and_processing_do_not_allocate() {
-    let options = EnvelopeOptions {
+    let options = AudioEnvelopeOptions {
         hop_size: 2,
         attack_ms: 0.0,
         release_ms: 0.0,
@@ -82,7 +82,7 @@ fn reset_retune_and_processing_do_not_allocate() {
         analyzer.analyze(&[0.5], 1, 48000, 4);
         assert_eq!(
             shared.read().unwrap(),
-            EnvelopeSnapshot {
+            AudioEnvelopeSnapshot {
                 level: 0.0,
                 sample_rate: 48000,
                 dsp_sample: 4,
@@ -94,7 +94,7 @@ fn reset_retune_and_processing_do_not_allocate() {
         analyzer.analyze(&[0.25, 0.25], 1, 44100, 6);
         assert_eq!(
             shared.read().unwrap(),
-            EnvelopeSnapshot {
+            AudioEnvelopeSnapshot {
                 level: 0.25,
                 sample_rate: 44100,
                 dsp_sample: 8,
@@ -109,34 +109,34 @@ fn reset_retune_and_processing_do_not_allocate() {
 #[test]
 fn invalid_options_are_rejected() {
     for options in [
-        EnvelopeOptions {
+        AudioEnvelopeOptions {
             attack_ms: f32::NAN,
             ..Default::default()
         },
-        EnvelopeOptions {
+        AudioEnvelopeOptions {
             attack_ms: -1.0,
             ..Default::default()
         },
-        EnvelopeOptions {
+        AudioEnvelopeOptions {
             release_ms: f32::INFINITY,
             ..Default::default()
         },
-        EnvelopeOptions {
+        AudioEnvelopeOptions {
             release_ms: 60_001.0,
             ..Default::default()
         },
-        EnvelopeOptions {
+        AudioEnvelopeOptions {
             hop_size: 0,
             ..Default::default()
         },
-        EnvelopeOptions {
+        AudioEnvelopeOptions {
             hop_size: 65_537,
             ..Default::default()
         },
     ] {
         assert!(EnvelopeAnalyzer::new(&options, 48000, None).is_err());
     }
-    assert!(EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 0, None).is_err());
+    assert!(EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default(), 0, None).is_err());
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn readers_get_one_publication() {
 
 #[test]
 fn a_restored_envelope_continues_from_the_saved_level() {
-    let options = EnvelopeOptions {
+    let options = AudioEnvelopeOptions {
         hop_size: 7,
         ..Default::default()
     };

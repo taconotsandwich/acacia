@@ -2,8 +2,8 @@ use super::*;
 
 const RATE: u32 = 48_000;
 
-fn options(history_ms: f32) -> OnsetOptions {
-    OnsetOptions {
+fn options(history_ms: f32) -> AudioOnsetOptions {
+    AudioOnsetOptions {
         window_size: 128,
         hop_size: 31,
         history_ms,
@@ -38,7 +38,7 @@ fn save(analyzer: &OnsetAnalyzer) -> Vec<u8> {
     bytes
 }
 
-fn events(analyzer: &OnsetAnalyzer) -> Vec<OnsetEvent> {
+fn events(analyzer: &OnsetAnalyzer) -> Vec<AudioOnsetEvent> {
     std::iter::from_fn(|| analyzer.shared.poll()).collect()
 }
 

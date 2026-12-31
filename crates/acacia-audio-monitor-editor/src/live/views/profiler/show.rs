@@ -6,7 +6,7 @@ use std::fmt::Write;
 use acacia_audio::{
     AudioBusInspection, AudioDiagnosticsSnapshot, AudioEffectInspection, AudioInspection, AudioVoiceInspection,
 };
-use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::AudioEffectLoadState;
 
 /// The most rows of a list.
 pub const MAX_ROWS: usize = 32;
@@ -200,10 +200,10 @@ pub fn buses_text(snapshot: &AudioInspection, budget: Option<f64>) -> String {
 
 fn effect_row(owner: &str, effect: &AudioEffectInspection, budget: Option<f64>) -> String {
     let state = match &effect.load_state {
-        EffectLoadState::Ready => String::new(),
-        EffectLoadState::NeedsImpulse => ", needs an impulse".to_owned(),
-        EffectLoadState::Loading => ", loading".to_owned(),
-        EffectLoadState::Failed(reason) => format!(", failed: {reason}"),
+        AudioEffectLoadState::Ready => String::new(),
+        AudioEffectLoadState::NeedsImpulse => ", needs an impulse".to_owned(),
+        AudioEffectLoadState::Loading => ", loading".to_owned(),
+        AudioEffectLoadState::Failed(reason) => format!(", failed: {reason}"),
     };
     format!(
         "{owner} {:?}{}: {} us ({}), at most {} us, latency {} frames{state}",

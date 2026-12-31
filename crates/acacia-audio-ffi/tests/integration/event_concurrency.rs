@@ -65,7 +65,7 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
         let (mut world, _receiver) = audio_world();
         world.insert_resource(EngineEventQueue::new());
         AudioState::of_mut(&mut world.resource_mut::<Audio>())
-            .configure_concurrency("對話", ConcurrencySettings::default())
+            .configure_concurrency("對話", AudioConcurrencySettings::default())
             .unwrap();
         assert!(world.get_resource::<AudioEvents>().is_none());
         if with_events {

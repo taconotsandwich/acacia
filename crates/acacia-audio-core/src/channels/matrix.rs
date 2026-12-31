@@ -1,4 +1,4 @@
-use super::{AudioSpeakerLayout, MAX_AUDIO_CHANNELS, Speaker, invalid};
+use super::{AudioSpeaker, AudioSpeakerLayout, MAX_AUDIO_CHANNELS, invalid};
 use crate::AudioError;
 use serde::{Deserialize, Serialize};
 
@@ -181,12 +181,13 @@ fn mix_frame(inputs: usize, gains: &[f32], input: &[f32], output: &mut [f32]) {
     }
 }
 
-fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) -> [f32; 18] {
-    use Speaker::*;
+fn speaker_gains(speaker: AudioSpeaker, source: &[AudioSpeaker], destination: &[AudioSpeaker]) -> [f32; 18] {
+    use AudioSpeaker::*;
     let mut gains = [0.0; 18];
     let half = std::f32::consts::FRAC_1_SQRT_2;
-    let stereo =
-        |channels: &[Speaker]| channels.len() == 2 && channels.contains(&FrontLeft) && channels.contains(&FrontRight);
+    let stereo = |channels: &[AudioSpeaker]| {
+        channels.len() == 2 && channels.contains(&FrontLeft) && channels.contains(&FrontRight)
+    };
     let quad = source.len() == 4
         && source.contains(&FrontLeft)
         && source.contains(&FrontRight)
@@ -226,7 +227,7 @@ fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) 
     gains
 }
 
-fn put(gains: &mut [f32; 18], destination: &[Speaker], speaker: Speaker, gain: f32) -> bool {
+fn put(gains: &mut [f32; 18], destination: &[AudioSpeaker], speaker: AudioSpeaker, gain: f32) -> bool {
     if let Some(index) = destination.iter().position(|candidate| *candidate == speaker) {
         gains[index] += gain;
         true
@@ -235,14 +236,20 @@ fn put(gains: &mut [f32; 18], destination: &[Speaker], speaker: Speaker, gain: f
     }
 }
 
-fn pair(gains: &mut [f32; 18], destination: &[Speaker], left: Speaker, right: Speaker, gain: f32) -> bool {
+fn pair(
+    gains: &mut [f32; 18],
+    destination: &[AudioSpeaker],
+    left: AudioSpeaker,
+    right: AudioSpeaker,
+    gain: f32,
+) -> bool {
     let a = put(gains, destination, left, gain);
     let b = put(gains, destination, right, gain);
     a || b
 }
 
-fn route(speaker: Speaker, destination: &[Speaker], gains: &mut [f32; 18], gain: f32) {
-    use Speaker::*;
+fn route(speaker: AudioSpeaker, destination: &[AudioSpeaker], gains: &mut [f32; 18], gain: f32) {
+    use AudioSpeaker::*;
     if put(gains, destination, speaker, gain) {
         return;
     }

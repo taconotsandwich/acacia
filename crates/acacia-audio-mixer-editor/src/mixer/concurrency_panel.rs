@@ -1,7 +1,7 @@
 //! The concurrency page: the groups the mixer declares, and what conflicts in them
 //! or with the project's events.
 
-use acacia_audio::ConcurrencySettings;
+use acacia_audio::AudioConcurrencySettings;
 use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -76,7 +76,7 @@ impl ConcurrencyPanel {
 
     /// The group's settings with what is typed over them. A field left blank keeps
     /// what the file holds, or the runtime's default.
-    fn candidate(&self, text: &str, name: &str) -> Result<ConcurrencySettings, String> {
+    fn candidate(&self, text: &str, name: &str) -> Result<AudioConcurrencySettings, String> {
         let mut settings = group_settings(&load_mixer(text).map_err(|error| error.to_string())?, name);
         self.overlay(MAX_COUNT, &mut settings.max_count)?;
         self.overlay(OWNER, &mut settings.limit_to_owner)?;

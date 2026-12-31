@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::channels::AmbisonicFormat;
+use acacia_audio_core::channels::AudioAmbisonicFormat;
 
 fn configured(format: &str, load_type: &str) -> ImporterSettings {
     let mut values = settings(load_type, 2.0).values().clone();
@@ -12,10 +12,10 @@ fn soundfield_suffixes_and_explicit_settings_survive_both_import_modes() {
     let wav = generate_wav_bytes(48_000, 4, 128);
     for load_type in ["buffer", "streaming"] {
         for (filename, setting, expected) in [
-            ("room_ambix.wav", "auto", Some(AmbisonicFormat::Ambix)),
-            ("room_FuMa.WAV", "auto", Some(AmbisonicFormat::Fuma)),
-            ("room.wav", "fuma", Some(AmbisonicFormat::Fuma)),
-            ("room_fuma.wav", "ambix", Some(AmbisonicFormat::Ambix)),
+            ("room_ambix.wav", "auto", Some(AudioAmbisonicFormat::Ambix)),
+            ("room_FuMa.WAV", "auto", Some(AudioAmbisonicFormat::Fuma)),
+            ("room.wav", "fuma", Some(AudioAmbisonicFormat::Fuma)),
+            ("room_fuma.wav", "ambix", Some(AudioAmbisonicFormat::Ambix)),
             ("room_ambix.wav", "none", None),
             ("quad.wav", "auto", None),
         ] {

@@ -4,8 +4,8 @@ use crate::command_capture::RecordedSource;
 use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::granular::GrainEnvelope;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::granular::AudioGrainEnvelope;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 #[test]
@@ -105,15 +105,15 @@ fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
     run.samples.clear();
     run.render(53);
     run.audio.resume(voices[2]).unwrap();
-    run.audio.stop(voices[1], AudioFade::NONE).unwrap();
+    run.audio.stop(voices[1], AudioFade::IMMEDIATE).unwrap();
     run.render(71);
-    run.audio.stop(voices[2], AudioFade::NONE).unwrap();
+    run.audio.stop(voices[2], AudioFade::IMMEDIATE).unwrap();
     run.render(113);
     checkpoint::finish(run, capture);
 }
 
-fn granular_options(envelope: GrainEnvelope) -> GranularOptions {
-    GranularOptions {
+fn granular_options(envelope: AudioGrainEnvelope) -> AudioGranularOptions {
+    AudioGranularOptions {
         max_grains: 5,
         grains_per_second: 917.0,
         grain_seconds: 0.017,
@@ -134,10 +134,10 @@ fn granular_options(envelope: GrainEnvelope) -> GranularOptions {
 #[test]
 fn command_capture_checkpoint_preserves_live_grains_seek_and_key_off_tails() {
     for envelope in [
-        GrainEnvelope::Hann,
-        GrainEnvelope::Triangle,
-        GrainEnvelope::Sine,
-        GrainEnvelope::Trapezoid,
+        AudioGrainEnvelope::Hann,
+        AudioGrainEnvelope::Triangle,
+        AudioGrainEnvelope::Sine,
+        AudioGrainEnvelope::Trapezoid,
     ] {
         for keyed_off in [false, true] {
             let mut run = Run::new();
@@ -166,7 +166,7 @@ fn command_capture_checkpoint_preserves_live_grains_seek_and_key_off_tails() {
             run.audio
                 .set_granular(
                     id,
-                    GranularOptions {
+                    AudioGranularOptions {
                         seed: 133,
                         pan: -0.27,
                         ..options
@@ -194,7 +194,7 @@ fn command_capture_checkpoint_rejects_missing_mismatched_or_corrupt_generator_hi
             run.audio
                 .play_granular(
                     &clip(),
-                    granular_options(GrainEnvelope::Hann),
+                    granular_options(AudioGrainEnvelope::Hann),
                     &AudioPlayOptions::default(),
                 )
                 .unwrap();

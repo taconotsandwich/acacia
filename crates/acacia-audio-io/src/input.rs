@@ -349,7 +349,8 @@ impl AudioInput {
         self.sessions.push((session.id(), Arc::downgrade(&session.state)));
     }
 
-    pub fn error(&self) -> Option<&str> {
+    /// Why the last permission request failed.
+    pub fn permission_error(&self) -> Option<&str> {
         self.error.as_deref()
     }
 

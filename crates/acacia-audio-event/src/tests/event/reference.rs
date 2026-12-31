@@ -32,8 +32,8 @@ fn definition(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 
@@ -107,7 +107,7 @@ fn every_way_of_starting_an_event_counts_toward_a_cycle() {
             parameter: "surface".into(),
             cases,
             default_event,
-            crossfade: AudioFade::NONE,
+            crossfade: AudioFade::IMMEDIATE,
             child: ChildOptions::default(),
         }))
     };
@@ -139,7 +139,7 @@ fn stopping_or_setting_an_event_starts_nothing() {
     for command in [
         EventCommand::StopEvent {
             event: "a".into(),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         },
         EventCommand::SetParameter {
             event: "a".into(),

@@ -19,16 +19,16 @@ pub enum AudioConcurrencyRule {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct ConcurrencySettings {
+pub struct AudioConcurrencySettings {
     pub max_count: u32,
     pub rule: AudioConcurrencyRule,
     pub limit_to_owner: bool,
     pub retrigger_seconds: f32,
     pub steal_fade: AudioFade,
-    pub ducking: super::ConcurrencyDucking,
+    pub ducking: super::AudioConcurrencyDucking,
 }
 
-impl ConcurrencySettings {
+impl AudioConcurrencySettings {
     pub fn validate(self) -> Result<(), AudioError> {
         if self.max_count == 0 || self.max_count > 4096 {
             return Err(invalid("concurrency count must be between 1 and 4096"));
@@ -41,20 +41,20 @@ impl ConcurrencySettings {
     }
 }
 
-impl Default for ConcurrencySettings {
+impl Default for AudioConcurrencySettings {
     fn default() -> Self {
         Self {
             max_count: 1,
             rule: AudioConcurrencyRule::PreventNew,
             limit_to_owner: false,
             retrigger_seconds: 0.0,
-            steal_fade: AudioFade::NONE,
+            steal_fade: AudioFade::IMMEDIATE,
             ducking: Default::default(),
         }
     }
 }
 
-pub fn validate_group(name: &str, settings: ConcurrencySettings) -> Result<(), AudioError> {
+pub fn validate_group(name: &str, settings: AudioConcurrencySettings) -> Result<(), AudioError> {
     validate_name(name)?;
     settings.validate()
 }

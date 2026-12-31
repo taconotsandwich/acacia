@@ -153,7 +153,7 @@ fn automatic_parameter_transition_triggers_once_per_condition_entry() {
     let transition = &mut definition.timeline.transitions[0];
     transition.source_region = None;
     transition.quantization = Quantization::Immediate;
-    transition.fade = AudioFade::NONE;
+    transition.fade = AudioFade::IMMEDIATE;
     transition.automatic = true;
     transition.conditions.push(TransitionCondition {
         parameter: "mode".into(),
@@ -229,7 +229,7 @@ fn immediate_seek_supersedes_a_quantized_jump_and_stopping_cancels_it() {
     assert!((h.events.timeline_position(id) - (0.125 + 160.0 / 48_000.0)).abs() < 1e-8);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     assert!(h.render(25_000).iter().all(|sample| *sample == 0.0));
     h.tick();

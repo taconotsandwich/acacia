@@ -11,14 +11,14 @@ use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 use acacia_audio_capture_api::{BorrowedSampleBits, RecordedFade};
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
-use acacia_audio_clock::{AudioFade, AutomationCurve, AutomationPoint};
+use acacia_audio_clock::{AudioAutomationPoint, AudioFade, AutomationCurve};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPreparedVoice<
     P = RecordedPlayback,
-    A = Vec<AutomationPoint>,
+    A = Vec<AudioAutomationPoint>,
     H = Vec<u32>,
     D = super::RecordedAnalyzer,
     S = Vec<u8>,
@@ -53,7 +53,7 @@ pub struct RecordedPreparedVoice<
 }
 pub type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     BorrowedPlayback<'a>,
-    &'a [AutomationPoint],
+    &'a [AudioAutomationPoint],
     BorrowedSampleBits<'a>,
     super::analyzers::BorrowedAnalyzer<'a>,
     acacia_audio_mixer::processor_snapshot::BorrowedSnapshot<'a>,
@@ -147,7 +147,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             }
             _ => None,
         };
-        if voice.clip_channels == 0 || voice.state == AudioPlaybackState::Inactive {
+        if voice.clip_channels == 0 || voice.state == AudioPlaybackState::Invalid {
             return None;
         }
         let modulators = voice.modulators.map(|state| state.map(|state| state.snapshot()));
@@ -184,7 +184,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             start_frame: voice.playback_position / u64::from(voice.clip_channels),
             looping: voice.looping,
             loop_region: voice.loop_region.clone(),
-            fade_in: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
             volume: voice.volume,
             playback_rate: voice.playback_rate,
             pan: voice.pan,
@@ -308,7 +308,7 @@ impl RecordedPreparedVoice {
         for modulator in self.modulators.iter().flatten() {
             modulator.validate()?;
         }
-        if self.state == AudioPlaybackState::Inactive {
+        if self.state == AudioPlaybackState::Invalid {
             return Err(super::replay::invalid("inactive recorded voice"));
         }
         self.transport.validate()?;

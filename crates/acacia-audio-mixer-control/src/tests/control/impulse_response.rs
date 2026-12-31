@@ -43,7 +43,7 @@ fn loaded(samples: &[f32], rate: u32) -> Handle<AudioClip> {
     );
     handle
 }
-fn load_state(mixer: &AudioMixer<MixerHost>) -> &EffectLoadState {
+fn load_state(mixer: &AudioMixer<MixerHost>) -> &AudioEffectLoadState {
     &mixer.bus(AudioBusId(0)).unwrap().effects[0]
         .as_ref()
         .unwrap()
@@ -71,7 +71,7 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     mixer.queue_impulse_response(AudioBusId(0), 0, Some(&config));
-    let EffectLoadState::Failed(std::borrow::Cow::Owned(message)) = load_state(&mixer) else {
+    let AudioEffectLoadState::Failed(std::borrow::Cow::Owned(message)) = load_state(&mixer) else {
         panic!("retained load error");
     };
     let error_bytes = message.len() as u64;
@@ -84,7 +84,7 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
         )
         .unwrap();
     mixer.queue_impulse_response(AudioBusId(0), 0, Some(&config));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Loading);
     assert_eq!(memory.usage(None).reserved_bytes, baseline + bytes);
     assert_eq!(mixer.pending_impulses.len(), 1);
     mixer.queue_impulse_response(AudioBusId(0), 0, None);
@@ -120,7 +120,7 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
         Ok(if path == "room" { waiting.clone() } else { ready.clone() })
     });
     assert_eq!(calls, ["room", "ready"]);
-    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Loading);
     assert_eq!(mixer.pending_impulses.len(), 1);
     assert!(matches!(
         receiver.try_recv().unwrap(),
@@ -133,7 +133,7 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
     );
     mixer.update_impulse_responses(|_| panic!("previously resolved handles are retained"));
     assert!(mixer.pending_impulses.is_empty());
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
     assert!(matches!(
         receiver.try_recv().unwrap(),
         AudioCommand::SetBusEffect { slot: 0, .. }
@@ -171,7 +171,7 @@ fn bank_impulse_is_retained_before_its_deferred_preparation() {
     banks.unload(bank).unwrap();
     receiver.try_recv().unwrap();
     mixer.update_impulse_responses(|_| panic!("bank impulse must already be retained"));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
@@ -192,14 +192,14 @@ fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Loading);
     assert!(receiver.is_empty());
     acacia_loader::engine::handle_set_loaded(
         &handle,
         AudioClip::buffered(std::sync::Arc::from([0.5, 0.25]), 48_000, 1, 2, 2.0 / 48_000.0),
     );
     mixer.update_impulse_responses(|_| panic!("loading handle should be retained"));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
         ..
@@ -240,14 +240,14 @@ fn impulse_is_resampled_to_the_output_rate_before_preparation() {
 fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_work() {
     let (mut mixer, receiver) = controls(8);
     mixer.update_impulse_responses(|_| Err(AudioError::Decode("missing room asset".into())));
-    assert!(matches!(load_state(&mixer), EffectLoadState::Failed(message) if message.contains("missing room")));
+    assert!(matches!(load_state(&mixer), AudioEffectLoadState::Failed(message) if message.contains("missing room")));
     assert!(receiver.is_empty());
     mixer.set_effect(AudioBusId(0), 0, Some(&convolution())).unwrap();
     mixer
         .set_effect(AudioBusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     mixer.update_impulse_responses(|_| panic!("replaced IR must not be loaded"));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
 }
 
 #[test]
@@ -258,10 +258,10 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
         .unwrap();
     let handle = loaded(&[1.0], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Loading);
     receiver.try_recv().unwrap();
     mixer.update_impulse_responses(|_| panic!("prepared IR must be reused"));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
     let AudioCommand::SetBusEffect {
         effect: Some(effect), ..
     } = receiver.try_recv().unwrap()
@@ -309,10 +309,10 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
         mixer.set_impulse_response(slot, &clip),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Loading);
     receiver.try_recv().unwrap();
     mixer.set_impulse_response(slot, &clip).unwrap();
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
     mixer.update_impulse_responses(|_| panic!("direct assignment must cancel pending asset load"));
     let AudioCommand::SetBusEffect {
         effect: Some(mut effect),
@@ -463,7 +463,7 @@ fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() 
         })
     ));
     assert!(receiver.is_empty());
-    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(load_state(&mixer), &AudioEffectLoadState::Ready);
     assert_eq!(memory.usage(None).reserved_bytes, before);
     let mut signal = [1.0, 1.0];
     original.processor.process(&mut signal, 1, 2, 48_000, None);

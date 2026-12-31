@@ -4,7 +4,7 @@
 
 use std::fmt::Write;
 
-use acacia_audio::GeometryDimension;
+use acacia_audio::AudioGeometryDimension;
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
     AudioInspection, AudioVoiceId, BusHdrInspection, ListenerSpatialInspection, MixInspection, ReverbBusSlotInspection,
@@ -134,10 +134,10 @@ pub fn voices_text(snapshot: &AudioInspection, only: Option<AudioVoiceId>) -> St
     text
 }
 
-fn dimension_label(dimension: GeometryDimension) -> &'static str {
+fn dimension_label(dimension: AudioGeometryDimension) -> &'static str {
     match dimension {
-        GeometryDimension::TwoD => "2D",
-        GeometryDimension::ThreeD => "3D",
+        AudioGeometryDimension::TwoD => "2D",
+        AudioGeometryDimension::ThreeD => "3D",
     }
 }
 

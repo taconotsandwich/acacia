@@ -2,9 +2,9 @@ use super::*;
 use crate::AudioMixer;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_analysis::{
-    AudioAnalyzer, AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, ConstantQOptions,
-    ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot, LoudnessHistogram,
-    LoudnessSnapshot, SpectrumAnalyzer,
+    AudioAnalyzer, AudioConstantQOptions, AudioConstantQSnapshot, AudioEnvelopeMode, AudioEnvelopeOptions,
+    AudioEnvelopeSnapshot, AudioLoudnessHistogram, AudioLoudnessSnapshot, AudioSpectrumOptions, AudioSpectrumSnapshot,
+    AudioSpectrumWindow, EnvelopeAnalyzer, SpectrumAnalyzer,
 };
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
@@ -13,11 +13,11 @@ use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 struct Measurements {
-    envelope: Option<EnvelopeSnapshot>,
-    loudness: Option<LoudnessSnapshot>,
-    histogram: Option<LoudnessHistogram>,
+    envelope: Option<AudioEnvelopeSnapshot>,
+    loudness: Option<AudioLoudnessSnapshot>,
+    histogram: Option<AudioLoudnessHistogram>,
     spectrum: Option<AudioSpectrumSnapshot>,
-    constant_q: Option<ConstantQSnapshot>,
+    constant_q: Option<AudioConstantQSnapshot>,
 }
 
 impl Measurements {
@@ -38,12 +38,12 @@ impl Measurements {
         assert_eq!(spectrum, self.spectrum);
         assert_eq!(replay.loudness(ids[1]), self.loudness);
         assert_eq!(replay.envelope(ids[3]), self.envelope);
-        let mut histogram = LoudnessHistogram::default();
+        let mut histogram = AudioLoudnessHistogram::default();
         let histogram = replay
             .read_loudness_histogram(ids[1], &mut histogram)
             .then_some(histogram);
         assert_eq!(histogram, self.histogram);
-        let mut constant_q = ConstantQSnapshot::default();
+        let mut constant_q = AudioConstantQSnapshot::default();
         let constant_q = replay.read_constant_q(ids[2], &mut constant_q).then_some(constant_q);
         assert_eq!(constant_q, self.constant_q);
     }
@@ -60,9 +60,9 @@ fn install(run: &Run) -> AudioMixer {
     mixer
         .start_envelope(
             AudioBusId(0),
-            &EnvelopeOptions {
+            &AudioEnvelopeOptions {
                 hop_size: 17,
-                mode: EnvelopeMode::Rms,
+                mode: AudioEnvelopeMode::Rms,
                 ..Default::default()
             },
         )
@@ -82,7 +82,7 @@ fn install(run: &Run) -> AudioMixer {
     mixer
         .start_constant_q(
             AudioBusId(0),
-            &ConstantQOptions {
+            &AudioConstantQOptions {
                 min_hz: 800.0,
                 bands: 5,
                 bands_per_octave: 3,
@@ -246,7 +246,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
         )
         .unwrap();
     let (mut transition, ready, _) = transitions::waiting(old, 193, true, AudioTransitionLatePolicy::WaitForReady);
-    let options = EnvelopeOptions {
+    let options = AudioEnvelopeOptions {
         hop_size: 13,
         ..Default::default()
     };

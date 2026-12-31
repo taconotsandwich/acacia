@@ -282,5 +282,5 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
         panic!("cleanup should retry the stopped voice");
     };
     assert_eq!(stopped_voice, voice_id);
-    assert_eq!(fade, AudioFade::NONE);
+    assert_eq!(fade, AudioFade::IMMEDIATE);
 }

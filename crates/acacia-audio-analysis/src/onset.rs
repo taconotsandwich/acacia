@@ -28,7 +28,7 @@ use crate::{AudioSpectrumOptions, AudioSpectrumWindow, SpectrumAnalyzer};
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct OnsetOptions {
+pub struct AudioOnsetOptions {
     pub window_size: usize,
     pub hop_size: usize,
     /// Threshold is the preceding flux mean plus this many standard deviations.
@@ -42,7 +42,7 @@ pub struct OnsetOptions {
     pub event_capacity: usize,
 }
 
-impl Default for OnsetOptions {
+impl Default for AudioOnsetOptions {
     fn default() -> Self {
         Self {
             window_size: 1024,
@@ -57,7 +57,7 @@ impl Default for OnsetOptions {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct OnsetEvent {
+pub struct AudioOnsetEvent {
     /// Center of the detected window, clamped to the analysis start.
     pub dsp_sample: u64,
     /// Positive spectral flux in linear magnitude units, averaged across bins.
@@ -66,7 +66,7 @@ pub struct OnsetEvent {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct OnsetSnapshot {
+pub struct AudioOnsetSnapshot {
     pub flux: f32,
     pub threshold: f32,
     pub rms: f32,
@@ -90,7 +90,7 @@ pub struct OnsetAnalyzer {
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
-impl OnsetOptions {
+impl AudioOnsetOptions {
     pub fn validate(&self, sample_rate: u32) -> Result<(AudioSpectrumOptions, usize), AudioError> {
         let options = self;
         let invalid = || AudioError::InvalidParameter {
@@ -132,7 +132,7 @@ impl OnsetOptions {
 
 impl OnsetAnalyzer {
     pub fn new(
-        options: &OnsetOptions,
+        options: &AudioOnsetOptions,
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
@@ -140,7 +140,7 @@ impl OnsetAnalyzer {
     }
 
     pub fn with_event_capacity(
-        options: &OnsetOptions,
+        options: &AudioOnsetOptions,
         sample_rate: u32,
         event_capacity: usize,
         memory: Option<&acacia_audio_core::AudioMemory>,
@@ -154,7 +154,7 @@ impl OnsetAnalyzer {
         type Stamp = std::sync::atomic::AtomicUsize;
         let event_capacity = event_capacity.max(1);
         let shared_bytes = event_capacity
-            .checked_mul(size_of::<(Stamp, OnsetEvent)>())
+            .checked_mul(size_of::<(Stamp, AudioOnsetEvent)>())
             .and_then(|bytes| bytes.checked_add(size_of::<OnsetShared>()))
             .ok_or(AudioError::InvalidParameter {
                 name: "onset memory",

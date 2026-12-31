@@ -7,49 +7,49 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{DependencyGraph, DependencyGraphError};
 
-use super::{GraphPin, GraphSignal, GraphValue};
+use super::{AudioGraphPin, AudioGraphSignal, AudioGraphValue};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GraphInterfacePin {
+pub struct AudioGraphInterfacePin {
     pub name: String,
-    pub signal: GraphSignal,
-    pub source: GraphPin,
+    pub signal: AudioGraphSignal,
+    pub source: AudioGraphPin,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GraphNodeLayout {
+pub struct AudioGraphNodeLayout {
     pub id: u32,
-    pub inputs: Vec<super::GraphNodePin>,
-    pub outputs: Vec<super::GraphNodePin>,
+    pub inputs: Vec<super::AudioGraphNodePin>,
+    pub outputs: Vec<super::AudioGraphNodePin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GraphLayout {
+pub struct AudioGraphLayout {
     /// Node IDs in deterministic execution order. Delay outputs are read before
     /// this pass and their inputs are stored afterwards, once per sample.
     pub execution_order: Vec<u32>,
-    pub inputs: Vec<GraphInterfacePin>,
-    pub outputs: Vec<GraphInterfacePin>,
+    pub inputs: Vec<AudioGraphInterfacePin>,
+    pub outputs: Vec<AudioGraphInterfacePin>,
     pub delay_samples: usize,
-    pub nodes: Vec<GraphNodeLayout>,
+    pub nodes: Vec<AudioGraphNodeLayout>,
 }
 
 pub(super) fn valid_name(name: &str) -> bool {
     !name.trim().is_empty() && name.len() <= 128 && !name.contains('\0')
 }
 
-fn signal_valid(signal: GraphSignal) -> bool {
-    !matches!(signal, GraphSignal::Audio { channels } if !(1..=acacia_audio_core::MAX_AUDIO_CHANNELS as u16).contains(&channels))
+fn signal_valid(signal: AudioGraphSignal) -> bool {
+    !matches!(signal, AudioGraphSignal::Audio { channels } if !(1..=acacia_audio_core::MAX_AUDIO_CHANNELS as u16).contains(&channels))
 }
 
-fn value_valid(value: GraphValue) -> bool {
-    !matches!(value, GraphValue::Float(value) if !value.is_finite())
+fn value_valid(value: AudioGraphValue) -> bool {
+    !matches!(value, AudioGraphValue::Float(value) if !value.is_finite())
 }
 
 impl<H: ControlHost> AudioSourceGraphDefinition<H> {
     /// Validate the complete pin schema against registered processors, without
     /// loading clip assets or constructing DSP instances.
-    pub fn validate(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<GraphLayout, GraphError> {
+    pub fn validate(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<AudioGraphLayout, GraphError> {
         self.validate_layout(|node| {
             node.kind
                 .input_pins(processors)
@@ -59,8 +59,10 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
 
     pub(super) fn validate_layout(
         &self,
-        mut input_pins: impl FnMut(&super::definition::SourceGraphNode<H>) -> Result<Vec<super::GraphNodePin>, GraphError>,
-    ) -> Result<GraphLayout, GraphError> {
+        mut input_pins: impl FnMut(
+            &super::definition::SourceGraphNode<H>,
+        ) -> Result<Vec<super::AudioGraphNodePin>, GraphError>,
+    ) -> Result<AudioGraphLayout, GraphError> {
         use SourceGraphNodeKind as Kind;
         let fail = |message| GraphError::new(None, None, message);
         if self.nodes.is_empty() || self.nodes.len() > super::MAX_GRAPH_NODES {
@@ -85,15 +87,15 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 if !names.insert(name) {
                     return Err(GraphError::new(Some(node.id), Some("name"), "duplicate input name"));
                 }
-                inputs.push(GraphInterfacePin {
+                inputs.push(AudioGraphInterfacePin {
                     name: name.clone(),
                     signal: *signal,
-                    source: GraphPin::new(node.id, "out"),
+                    source: AudioGraphPin::new(node.id, "out"),
                 });
             }
             if let Kind::Delay { signal, frames } = &node.kind {
                 let channels = match signal {
-                    GraphSignal::Audio { channels } => usize::from(*channels),
+                    AudioGraphSignal::Audio { channels } => usize::from(*channels),
                     _ => 1,
                 };
                 let samples = usize::try_from(*frames).ok().and_then(|n| n.checked_mul(channels));
@@ -114,7 +116,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         }
         let input_pins: Vec<_> = self.nodes.iter().map(&mut input_pins).collect::<Result<_, _>>()?;
         let output_pins: Vec<_> = self.nodes.iter().map(|node| node.kind.output_pins()).collect();
-        let resolve = |reference: &GraphPin, output: bool| {
+        let resolve = |reference: &AudioGraphPin, output: bool| {
             let index = indices
                 .get(&reference.node)
                 .copied()
@@ -189,7 +191,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 ));
             }
             let (_, signal) = resolve(&output.source, true)?;
-            outputs.push(GraphInterfacePin {
+            outputs.push(AudioGraphInterfacePin {
                 name: output.name.clone(),
                 signal,
                 source: output.source.clone(),
@@ -210,7 +212,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 "zero-delay cycle; every feedback path must pass through an explicit delay",
             )
         })?;
-        Ok(GraphLayout {
+        Ok(AudioGraphLayout {
             execution_order: order.into_iter().map(|index| self.nodes[index].id).collect(),
             inputs,
             outputs,
@@ -219,7 +221,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 .nodes
                 .iter()
                 .enumerate()
-                .map(|(index, node)| GraphNodeLayout {
+                .map(|(index, node)| AudioGraphNodeLayout {
                     id: node.id,
                     inputs: input_pins[index].clone(),
                     outputs: output_pins[index].clone(),

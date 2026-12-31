@@ -51,7 +51,9 @@ fn options(voice: u32, copied: &mut FfiAudioAmbisonicOptions, present: &mut u8) 
 
 #[test]
 fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
-    use acacia_audio::{AmbisonicFormat, Audio, AudioMixerSettings, AudioSource2D, AudioSource3D, engine::AudioState};
+    use acacia_audio::{
+        Audio, AudioAmbisonicFormat, AudioMixerSettings, AudioSource2D, AudioSource3D, engine::AudioState,
+    };
     use acacia_audio_mixer::mixer::state::MixerEngine;
     use acacia_ecs::WorldTransform3D;
     use glam::{Quat, Vec3};
@@ -86,7 +88,7 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
         assert!(acacia_loader::engine::handle_set_loaded(
             &asset,
             AudioClip::buffered(frame.repeat(128).into(), 48_000, 4, 128, 0.0)
-                .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+                .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
                 .unwrap(),
         ));
         let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
@@ -301,7 +303,7 @@ fn ambisonic_ffi_rejects_invalid_formats_or_rotations_before_starting() {
 
 #[test]
 fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
-    use acacia_audio::{AmbisonicFormat, AudioClipData};
+    use acacia_audio::{AudioAmbisonicFormat, AudioClipData};
     use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
     let (mut world, rx) = audio_world();
     rx.try_iter().for_each(drop);
@@ -350,7 +352,7 @@ fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
     assert_ne!(&**left, &samples);
     assert_eq!(
         loaded_asset::<AudioClip>(tagged).unwrap().ambisonic_format(),
-        Some(AmbisonicFormat::Ambix)
+        Some(AudioAmbisonicFormat::Ambix)
     );
     release_asset_handle(original).unwrap();
     enter_world(&mut world, |_| {

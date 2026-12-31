@@ -128,7 +128,7 @@ fn a_renamed_game_sync_is_reached_by_its_new_name_in_every_document() {
     assert!(stage.events().set_global_parameter("speed", 0.0).is_err());
     assert_level(stage.rest(2_048), both, "the old name reaches nothing");
     for id in [near_id, far_id] {
-        stage.events().stop(id, AudioFade::NONE).unwrap();
+        stage.events().stop(id, AudioFade::IMMEDIATE).unwrap();
     }
     stage.rest(1_024);
     stage.settle_voices(0);

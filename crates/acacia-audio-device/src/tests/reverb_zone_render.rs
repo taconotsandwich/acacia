@@ -12,7 +12,7 @@ use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAud
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::{AudioListener, AudioListenerBlend, AudioListenerSelection};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_spatial::{GeometryDimension, spatial::listeners::ListenerZoneFilter};
+use acacia_audio_spatial::{AudioGeometryDimension, spatial::listeners::ListenerZoneFilter};
 use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::PlacedZone2D;
@@ -491,7 +491,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
             .set_listener_zone_filter(
                 0,
                 ListenerZoneFilter {
-                    dimension: GeometryDimension::TwoD,
+                    dimension: AudioGeometryDimension::TwoD,
                     layers: 0b10,
                 },
             )
@@ -503,7 +503,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
             .set_listener_zone_filter(
                 0,
                 ListenerZoneFilter {
-                    dimension: GeometryDimension::TwoD,
+                    dimension: AudioGeometryDimension::TwoD,
                     layers: 0b01,
                 },
             )
@@ -516,7 +516,7 @@ fn listener_zone_filter_filters_dimensions_and_layers() {
             .set_listener_zone_filter(
                 0,
                 ListenerZoneFilter {
-                    dimension: GeometryDimension::ThreeD,
+                    dimension: AudioGeometryDimension::ThreeD,
                     layers: 0b10,
                 },
             )

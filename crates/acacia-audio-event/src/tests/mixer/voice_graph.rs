@@ -13,7 +13,8 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
-    config::AudioMixerSettings, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
+    config::AudioMixerSettings, schema::hdr::AudioHdrConfig, schema::hdr::AudioHdrReleaseMode,
+    state::options::AudioPlayOptions,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{
@@ -26,12 +27,12 @@ use crate::*;
 const MASTER: AudioBusId = AudioBusId(0);
 const BLOCK: usize = 480;
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.0,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 
 struct Mix {
@@ -151,7 +152,7 @@ fn a_cleared_window_reads_nothing() {
     mix.render();
     assert_eq!(mix.mixer.bus_hdr(MASTER), None);
     assert!(mix.section().unwrap().hdr.is_empty());
-    mix.audio.stop(voice, AudioFade::NONE).unwrap();
+    mix.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
 }
 
 #[test]

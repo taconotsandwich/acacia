@@ -1,4 +1,4 @@
-use acacia_audio_spatial::GeometryDimension;
+use acacia_audio_spatial::AudioGeometryDimension;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::RoomGraphInternal;
 use acacia_audio_spatial::VoicePathsInternal;
@@ -18,7 +18,7 @@ use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 
-fn dimension_listener_mask(listeners: &ListenerSet, dimension: GeometryDimension) -> u8 {
+fn dimension_listener_mask(listeners: &ListenerSet, dimension: AudioGeometryDimension) -> u8 {
     let mut mask = 0u8;
     for (slot, _) in listeners.iter() {
         if listeners.zone_filter(slot).dimension == dimension {
@@ -59,14 +59,14 @@ impl AudioState {
         }
         let listeners = self.listeners();
         #[cfg(feature = "dimension-2d")]
-        let mask_2d = dimension_listener_mask(&listeners, GeometryDimension::TwoD);
+        let mask_2d = dimension_listener_mask(&listeners, AudioGeometryDimension::TwoD);
         #[cfg(feature = "dimension-3d")]
-        let mask_3d = dimension_listener_mask(&listeners, GeometryDimension::ThreeD);
+        let mask_3d = dimension_listener_mask(&listeners, AudioGeometryDimension::ThreeD);
         let mut snapshot = SpatialRoomSnapshot::default();
         for (slot, listener) in listeners.iter().filter(|(_, listener)| listener.enabled) {
             let dimension = listeners.zone_filter(slot).dimension;
             let (room, priority) = match dimension {
-                GeometryDimension::TwoD => {
+                AudioGeometryDimension::TwoD => {
                     #[cfg(feature = "dimension-2d")]
                     {
                         graph_2d
@@ -78,7 +78,7 @@ impl AudioState {
                         (None, None)
                     }
                 }
-                GeometryDimension::ThreeD => {
+                AudioGeometryDimension::ThreeD => {
                     #[cfg(feature = "dimension-3d")]
                     {
                         graph_3d
@@ -101,7 +101,7 @@ impl AudioState {
         #[cfg(feature = "dimension-2d")]
         for portal in graph_2d.inspect_portals() {
             snapshot.portals.push(RoomPortalSnapshot {
-                dimension: GeometryDimension::TwoD,
+                dimension: AudioGeometryDimension::TwoD,
                 name: portal.name.clone(),
                 front_room: portal.front_room.clone(),
                 back_room: portal.back_room.clone(),
@@ -112,7 +112,7 @@ impl AudioState {
         #[cfg(feature = "dimension-3d")]
         for portal in graph_3d.inspect_portals() {
             snapshot.portals.push(RoomPortalSnapshot {
-                dimension: GeometryDimension::ThreeD,
+                dimension: AudioGeometryDimension::ThreeD,
                 name: portal.name.clone(),
                 front_room: portal.front_room.clone(),
                 back_room: portal.back_room.clone(),
@@ -160,7 +160,7 @@ impl AudioState {
                                     snapshot.routes.push(VoicePortalRouteSnapshot {
                                         voice,
                                         listener: slot,
-                                        dimension: GeometryDimension::TwoD,
+                                        dimension: AudioGeometryDimension::TwoD,
                                         source_room: graph_2d.room_at(s_pos).map(str::to_owned),
                                         listener_room: graph_2d.room_at(l_pos).map(str::to_owned),
                                         portals,
@@ -197,7 +197,7 @@ impl AudioState {
                                     snapshot.routes.push(VoicePortalRouteSnapshot {
                                         voice,
                                         listener: slot,
-                                        dimension: GeometryDimension::ThreeD,
+                                        dimension: AudioGeometryDimension::ThreeD,
                                         source_room: graph_3d.room_at(s_pos).map(str::to_owned),
                                         listener_room: graph_3d.room_at(l_pos).map(str::to_owned),
                                         portals,
@@ -297,7 +297,7 @@ impl AudioState {
                 let listener = listener.state.position;
                 let source = emitter.map_or(position, |emitter| emitter.nearest_position(listener));
                 match listeners.zone_filter(slot).dimension {
-                    GeometryDimension::TwoD => {
+                    AudioGeometryDimension::TwoD => {
                         #[cfg(feature = "dimension-2d")]
                         {
                             if let Some(emitter) = emitter {
@@ -314,7 +314,7 @@ impl AudioState {
                             }
                         }
                     }
-                    GeometryDimension::ThreeD => {
+                    AudioGeometryDimension::ThreeD => {
                         #[cfg(feature = "dimension-3d")]
                         {
                             if let Some(emitter) = emitter {

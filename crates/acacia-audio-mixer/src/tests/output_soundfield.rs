@@ -17,7 +17,7 @@ fn speaker_directions(layout: &AudioSpeakerLayout) -> Vec<Option<Vec3>> {
         .speakers()
         .unwrap()
         .iter()
-        .any(|speaker| matches!(speaker, Speaker::BackLeft | Speaker::BackRight));
+        .any(|speaker| matches!(speaker, AudioSpeaker::BackLeft | AudioSpeaker::BackRight));
     let speakers = layout.speakers().unwrap();
     speakers
         .iter()
@@ -155,7 +155,7 @@ fn energy_gathers_at_the_speaker_of_a_known_direction_as_the_order_rises() {
             .speakers()
             .unwrap()
             .iter()
-            .any(|speaker| matches!(speaker, Speaker::BackLeft | Speaker::BackRight));
+            .any(|speaker| matches!(speaker, AudioSpeaker::BackLeft | AudioSpeaker::BackRight));
         let positions = speaker_directions(&layout);
         for (index, speaker) in layout.speakers().unwrap().iter().enumerate() {
             let Some(direction) = ambisonic_direction((*speaker).position(rears)) else {
@@ -278,7 +278,7 @@ fn rotating_the_field_moves_its_energy_with_it() {
         .speakers()
         .unwrap()
         .iter()
-        .position(|speaker| *speaker == Speaker::SideLeft)
+        .position(|speaker| *speaker == AudioSpeaker::SideLeft)
         .unwrap();
     // A quarter turn about up carries forward to left.
     let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
@@ -293,13 +293,13 @@ fn rotating_the_field_moves_its_energy_with_it() {
     }
 }
 
-/// First order is exactly what `AmbisonicFormat` builds today, at every layout.
+/// First order is exactly what `AudioAmbisonicFormat` builds today, at every layout.
 #[test]
 fn first_order_matrices_are_the_existing_ones() {
     for direction in [Vec3::X, Vec3::new(0.3, -0.7, 0.2)] {
         assert_eq!(
             AmbisonicOrder(1).encoding_matrix(direction).unwrap().gains(),
-            AmbisonicFormat::Ambix.encoding_matrix(direction).unwrap().gains()
+            AudioAmbisonicFormat::Ambix.encoding_matrix(direction).unwrap().gains()
         );
     }
     for layout in [
@@ -312,7 +312,7 @@ fn first_order_matrices_are_the_existing_ones() {
     ] {
         assert_eq!(
             AmbisonicOrder(1).decoding_matrix(&layout).unwrap().gains(),
-            AmbisonicFormat::Ambix.decoding_matrix(&layout).unwrap().gains()
+            AudioAmbisonicFormat::Ambix.decoding_matrix(&layout).unwrap().gains()
         );
     }
 }

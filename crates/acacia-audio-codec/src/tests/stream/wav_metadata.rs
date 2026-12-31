@@ -4,7 +4,7 @@ use acacia_loader::{AssetLoader, LoadContext};
 
 #[test]
 fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
-    use acacia_audio_core::{AudioSpeakerLayout, Speaker};
+    use acacia_audio_core::{AudioSpeaker, AudioSpeakerLayout};
     for (channels, mask) in [(6, 0), (6, 0x3f), (6, 0x60f), (12, 0x2d63f), (18, 0x3ffff), (64, 0)] {
         let source = extensible_wav(mask, channels);
         let expected = AudioSpeakerLayout::from_wave_mask(mask, channels).unwrap();
@@ -36,9 +36,9 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             assert_eq!(
                 expected.speakers().unwrap()[4],
                 if mask == 0x3f {
-                    Speaker::BackLeft
+                    AudioSpeaker::BackLeft
                 } else {
-                    Speaker::SideLeft
+                    AudioSpeaker::SideLeft
                 }
             );
         }

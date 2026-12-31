@@ -1,9 +1,9 @@
 use super::{AudioClipAnalysis, AudioClipAnalysisOptions};
 use crate::AudioAnalyzer;
+use crate::{AudioEnvelopeSnapshot, AudioLoudnessHistogram, AudioLoudnessSnapshot};
 #[cfg(feature = "analysis")]
 use crate::{ConstantQAnalyzer, OnsetAnalyzer, SpectrumAnalyzer};
 use crate::{EnvelopeAnalyzer, LoudnessAnalyzer};
-use crate::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 use acacia_audio_core::AudioError;
 pub(super) struct Taps {
     loudness: Option<Box<LoudnessAnalyzer>>,
@@ -98,16 +98,16 @@ impl Taps {
 }
 
 impl AudioClipAnalysis {
-    pub fn loudness(&self) -> Option<LoudnessSnapshot> {
+    pub fn loudness(&self) -> Option<AudioLoudnessSnapshot> {
         self.taps.loudness.as_ref()?.shared().read()
     }
-    pub fn read_loudness_histogram(&self, out: &mut LoudnessHistogram) -> bool {
+    pub fn read_loudness_histogram(&self, out: &mut AudioLoudnessHistogram) -> bool {
         self.taps
             .loudness
             .as_ref()
             .is_some_and(|tap| tap.shared().read_histogram(out))
     }
-    pub fn envelope(&self) -> Option<EnvelopeSnapshot> {
+    pub fn envelope(&self) -> Option<AudioEnvelopeSnapshot> {
         self.taps.envelope.as_ref()?.shared().read()
     }
     #[cfg(feature = "analysis")]
@@ -118,18 +118,18 @@ impl AudioClipAnalysis {
             .is_some_and(|tap| tap.shared().read_into(out))
     }
     #[cfg(feature = "analysis")]
-    pub fn read_constant_q(&self, out: &mut crate::ConstantQSnapshot) -> bool {
+    pub fn read_constant_q(&self, out: &mut crate::AudioConstantQSnapshot) -> bool {
         self.taps
             .constant_q
             .as_ref()
             .is_some_and(|tap| tap.shared().read_into(out))
     }
     #[cfg(feature = "analysis")]
-    pub fn onset(&self) -> Option<crate::OnsetSnapshot> {
+    pub fn onset(&self) -> Option<crate::AudioOnsetSnapshot> {
         self.taps.onset.as_ref()?.shared().read()
     }
     #[cfg(feature = "analysis")]
-    pub fn poll_onset(&self) -> Option<crate::OnsetEvent> {
+    pub fn poll_onset(&self) -> Option<crate::AudioOnsetEvent> {
         self.taps.onset.as_ref()?.shared().poll()
     }
 }

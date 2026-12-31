@@ -9,17 +9,17 @@ use acacia_audio_capture::RecordedGraphClipSource;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_capture_api::RecordedStreamReadStatus;
+use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 use super::*;
 use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
@@ -68,7 +68,7 @@ fn definition(channels: u16, looping: bool) -> AudioSourceGraphDefinition {
             2,
             SourceGraphNodeKind::Input {
                 name: "play".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -76,13 +76,13 @@ fn definition(channels: u16, looping: bool) -> AudioSourceGraphDefinition {
             3,
             SourceGraphNodeKind::Input {
                 name: "rate".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
-        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "play"))
-        .connect(GraphPin::new(3, "out"), GraphPin::new(1, "rate"))
-        .output("audio", GraphPin::new(1, "audio"));
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(1, "play"))
+        .connect(AudioGraphPin::new(3, "out"), AudioGraphPin::new(1, "rate"))
+        .output("audio", AudioGraphPin::new(1, "audio"));
     definition
 }
 
@@ -93,7 +93,7 @@ fn graph(definition: &AudioSourceGraphDefinition, clip: AudioClip) -> AudioSourc
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds: 0.0,
                 ..Default::default()
             },
@@ -161,7 +161,9 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
         let source = graph(
             &definition(2, looping),
             clip(6000, 24000, 2)
-                .with_speaker_layout(AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
+                .with_speaker_layout(
+                    AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
+                )
                 .unwrap(),
         );
         let voice = run
@@ -178,7 +180,7 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
         run.audio.trigger_graph(voice, "play", 1001).unwrap();
         run.audio.trigger_graph(voice, "play", 1003).unwrap();
         run.audio
-            .set_graph_value(voice, "rate", GraphValue::Float(1.3), 1011)
+            .set_graph_value(voice, "rate", AudioGraphValue::Float(1.3), 1011)
             .unwrap();
         run.render(81);
         run.audio.pause(voice).unwrap();
@@ -221,15 +223,15 @@ fn command_capture_graph_stream_nodes_keep_independent_decoders_for_one_asset() 
             5,
             SourceGraphNodeKind::Input {
                 name: "second".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
         .node(6, SourceGraphNodeKind::Mix { channels: 1, inputs: 2 })
-        .connect(GraphPin::new(5, "out"), GraphPin::new(4, "play"))
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(6, "in_0"))
-        .connect(GraphPin::new(4, "audio"), GraphPin::new(6, "in_1"))
-        .output("audio", GraphPin::new(6, "audio"));
+        .connect(AudioGraphPin::new(5, "out"), AudioGraphPin::new(4, "play"))
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(6, "in_0"))
+        .connect(AudioGraphPin::new(4, "audio"), AudioGraphPin::new(6, "in_1"))
+        .output("audio", AudioGraphPin::new(6, "audio"));
     let source = graph(&definition, clip(2000, 48000, 1));
     let mut run = run();
     let capture = run.audio.capture_commands(Default::default()).unwrap();

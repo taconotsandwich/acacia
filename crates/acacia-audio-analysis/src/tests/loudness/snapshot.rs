@@ -53,8 +53,8 @@ fn a_restored_tap_measures_on_exactly_like_the_saved_one() {
     let more = signal(9_601, 2, 168_017);
     original.analyze(&more, 2, RATE, 168_017);
     restored.analyze(&more, 2, RATE, 168_017);
-    let mut expected = LoudnessHistogram::default();
-    let mut actual = LoudnessHistogram::default();
+    let mut expected = AudioLoudnessHistogram::default();
+    let mut actual = AudioLoudnessHistogram::default();
     assert!(original.shared.read_histogram(&mut expected));
     assert!(restored.shared.read_histogram(&mut actual));
     assert_eq!(actual, expected);

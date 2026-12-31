@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum DuckingMode {
+pub enum AudioDuckingMode {
     #[default]
     Age,
     Distance,
@@ -13,20 +13,20 @@ pub enum DuckingMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct ConcurrencyDucking {
+pub struct AudioConcurrencyDucking {
     /// Each lower-ranked member receives one additional factor of this gain.
     pub volume_scale: f32,
-    pub mode: DuckingMode,
+    pub mode: AudioDuckingMode,
     pub attack_seconds: f32,
     pub recovery_seconds: f32,
     pub can_recover: bool,
 }
 
-impl Default for ConcurrencyDucking {
+impl Default for AudioConcurrencyDucking {
     fn default() -> Self {
         Self {
             volume_scale: 1.0,
-            mode: DuckingMode::Age,
+            mode: AudioDuckingMode::Age,
             attack_seconds: 0.0,
             recovery_seconds: 0.0,
             can_recover: true,
@@ -34,7 +34,7 @@ impl Default for ConcurrencyDucking {
     }
 }
 
-impl ConcurrencyDucking {
+impl AudioConcurrencyDucking {
     pub fn validate(self) -> Result<(), AudioError> {
         if !self.volume_scale.is_finite()
             || !(0.0..=1.0).contains(&self.volume_scale)
@@ -116,7 +116,7 @@ pub struct DuckingState {
     pub envelope: DuckEnvelope,
 }
 
-pub type DuckGains = [Option<(u64, f32, ConcurrencyDucking)>; 8];
+pub type DuckGains = [Option<(u64, f32, AudioConcurrencyDucking)>; 8];
 impl DuckingState {
     pub fn update(&mut self, groups: DuckGains, sample: u64, rate: u32) {
         let mut target = 1.0;

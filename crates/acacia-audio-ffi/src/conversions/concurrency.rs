@@ -2,9 +2,9 @@ use super::fade::resolve_fade;
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioConcurrencySettings;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::{AudioConcurrencyRule, ConcurrencyDucking, ConcurrencySettings, DuckingMode};
+use acacia_audio_mixer::{AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode};
 
-impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
+impl FromFfi<FfiAudioConcurrencySettings> for AudioConcurrencySettings {
     fn from_ffi(raw: FfiAudioConcurrencySettings) -> Result<Self, AudioError> {
         let rule = match raw.rule {
             0 => AudioConcurrencyRule::PreventNew,
@@ -20,9 +20,9 @@ impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
             return Err(AudioError::InvalidEvent("invalid concurrency flags".into()));
         }
         let mode = match raw.duck_mode {
-            0 => DuckingMode::Age,
-            1 => DuckingMode::Distance,
-            2 => DuckingMode::Priority,
+            0 => AudioDuckingMode::Age,
+            1 => AudioDuckingMode::Distance,
+            2 => AudioDuckingMode::Priority,
             _ => return Err(AudioError::InvalidEvent("invalid ducking mode".into())),
         };
         let settings = Self {
@@ -31,7 +31,7 @@ impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
             steal_fade: resolve_fade(raw.steal_fade_seconds, raw.steal_fade_shape)?,
             rule,
             limit_to_owner: raw.limit_to_owner != 0,
-            ducking: ConcurrencyDucking {
+            ducking: AudioConcurrencyDucking {
                 volume_scale: raw.duck_volume_scale,
                 attack_seconds: raw.duck_attack_seconds,
                 recovery_seconds: raw.duck_recovery_seconds,
@@ -44,7 +44,7 @@ impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
     }
 }
 
-impl IntoFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
+impl IntoFfi<FfiAudioConcurrencySettings> for AudioConcurrencySettings {
     fn into_ffi(self) -> FfiAudioConcurrencySettings {
         let settings = self;
         FfiAudioConcurrencySettings {

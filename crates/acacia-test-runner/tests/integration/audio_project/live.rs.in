@@ -292,7 +292,7 @@ impl ScriptTest for LiveLifecycle {
                 self.capture.take().unwrap().stop();
                 let mut audio = cx.resource_mut::<Audio>().unwrap();
                 audio
-                    .stop(self.voice.unwrap(), AudioFade::NONE)
+                    .stop(self.voice.unwrap(), AudioFade::IMMEDIATE)
                     .map_err(failure)?;
                 audio
                     .set_output_mode(AudioOutputMode::Manual)
@@ -339,7 +339,7 @@ impl ScriptTest for LiveLifecycle {
         self.capture = None;
         if let Some(mut audio) = cx.resource_mut::<Audio>() {
             if let Some(voice) = self.voice.take() {
-                audio.stop(voice, AudioFade::NONE).map_err(failure)?;
+                audio.stop(voice, AudioFade::IMMEDIATE).map_err(failure)?;
             }
             audio
                 .set_output_mode(AudioOutputMode::Manual)

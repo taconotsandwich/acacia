@@ -181,7 +181,7 @@ fn stopping_cancels_pending_loading_and_later_actions() {
     let id = begin(&mut h, source(vec![launch(0.0, "child"), action(0.125, 2.0)]));
     h.render(6_001);
     h.tick();
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     acacia_loader::engine::handle_set_loaded(&handle, target());
     h.tick();
     h.render(1);
@@ -304,7 +304,7 @@ fn a_self_stop_cancels_later_actions_at_the_same_boundary() {
                 position_seconds: 0.125,
                 command: EventCommand::StopEvent {
                     event: "self".into(),
-                    fade: AudioFade::NONE,
+                    fade: AudioFade::IMMEDIATE,
                 },
             },
             action(0.125, 1.0),

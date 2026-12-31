@@ -81,7 +81,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
         .unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     mixer
-        .activate_snapshot("Room", acacia_audio_clock::AudioFade::NONE)
+        .activate_snapshot("Room", acacia_audio_clock::AudioFade::IMMEDIATE)
         .unwrap();
     let activation_bytes = memory.usage(None).reserved_bytes - baseline;
     mixer.update_snapshots().unwrap();
@@ -102,7 +102,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     assert_eq!(engine.graph.buses[0].snapshot.gain_at(0), expected);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     mixer
-        .deactivate_snapshot("Room", acacia_audio_clock::AudioFade::NONE)
+        .deactivate_snapshot("Room", acacia_audio_clock::AudioFade::IMMEDIATE)
         .unwrap();
     mixer.update_snapshots().unwrap();
     let command = receiver.try_recv().unwrap();
@@ -153,7 +153,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
             })
             .unwrap();
         mixer
-            .activate_snapshot(name, acacia_audio_clock::AudioFade::NONE)
+            .activate_snapshot(name, acacia_audio_clock::AudioFade::IMMEDIATE)
             .unwrap();
     }
     mixer.update_snapshots().unwrap();
@@ -170,7 +170,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
     ] {
         if let Some(name) = release {
             mixer
-                .deactivate_snapshot(name, acacia_audio_clock::AudioFade::NONE)
+                .deactivate_snapshot(name, acacia_audio_clock::AudioFade::IMMEDIATE)
                 .unwrap();
         }
         let operations = measure_memory_operations(|| mixer.set_effect_param(handle, 0, base).unwrap());
@@ -209,7 +209,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         })
         .unwrap();
     mixer
-        .activate_snapshot("Room", acacia_audio_clock::AudioFade::NONE)
+        .activate_snapshot("Room", acacia_audio_clock::AudioFade::IMMEDIATE)
         .unwrap();
     assert!(matches!(mixer.update_snapshots(), Err(AudioError::CommandQueueFull)));
     engine.apply_command(receiver.try_recv().unwrap()).unwrap();
@@ -228,7 +228,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         .and_then(|value| value.float());
     assert_eq!(value, Some(-12.0));
     mixer
-        .deactivate_snapshot("Room", acacia_audio_clock::AudioFade::NONE)
+        .deactivate_snapshot("Room", acacia_audio_clock::AudioFade::IMMEDIATE)
         .unwrap();
     mixer.update_snapshots().unwrap();
     engine.apply_command(receiver.try_recv().unwrap()).unwrap();

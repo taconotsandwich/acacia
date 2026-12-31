@@ -2,7 +2,7 @@ use super::*;
 use crate::stream::diagnostics::AudioDiagnostics;
 use crate::stream::reclaim::ReclaimDrainer;
 use crate::stream::worker::{StreamDriver, StreamOpen};
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{AudioCodec, AudioMemory, RenderLimits};
 
@@ -53,7 +53,7 @@ fn a_manual_clock_read_decodes_on_the_reading_thread_until_the_block_is_buffered
             codec: AudioCodec::Wav,
             source_rate: 48_000,
             channels: 1,
-            buffers: StreamBufferOptions {
+            buffers: AudioStreamBufferOptions {
                 ring_ms: 20,
                 decode_frames: 1024,
                 refill_percent: 1,

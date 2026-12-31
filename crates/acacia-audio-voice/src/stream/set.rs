@@ -70,9 +70,9 @@ pub struct StreamRequest {
     #[cfg(not(feature = "test-support"))]
     pub(crate) restart: Option<Arc<super::restart::RestartSignal>>,
     #[cfg(feature = "test-support")]
-    pub buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+    pub buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+    pub(crate) buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     #[cfg(feature = "test-support")]
     pub source: StreamSource,
     #[cfg(not(feature = "test-support"))]
@@ -265,7 +265,7 @@ impl StreamSet {
 
     pub(crate) fn configure_buffers(
         &mut self,
-        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     ) -> Result<(), AudioError> {
         buffers.validate()?;
         // Prepare every allocation first. A failure leaves the entire running
@@ -301,7 +301,7 @@ impl StreamSet {
     }
 
     fn publish_buffer_status(&self) {
-        let mut status = acacia_audio_codec::stream::buffers::StreamBufferStatus {
+        let mut status = acacia_audio_codec::stream::buffers::AudioStreamBufferStatus {
             refill_count: self.refill_count,
             decoded_frames: self.decoded_frames,
             ..Default::default()

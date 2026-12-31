@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 
-use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -23,8 +23,8 @@ struct Fixture {
     voice: AudioVoiceId,
 }
 
-fn point(sample: u64, value: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(sample: u64, value: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample: ORIGIN + sample,
         value,
         shape: FadeShape::Linear,
@@ -81,9 +81,9 @@ impl Fixture {
         }
     }
 
-    fn schedule(&mut self, points: &[AutomationPoint]) -> Result<AutomationHandle, AudioError> {
+    fn schedule(&mut self, points: &[AudioAutomationPoint]) -> Result<AudioAutomation, AudioError> {
         self.audio
-            .schedule_automation(ClockAutomationTarget::VoiceTransposition(self.voice), points)
+            .schedule_automation(AudioAutomationTarget::VoiceTransposition(self.voice), points)
     }
 
     fn drain(&mut self) {
@@ -269,7 +269,7 @@ fn transpose_curves_reject_generators_and_unknown_voices_before_queueing() {
     for voice in [oscillator, AudioVoiceId(u32::MAX)] {
         assert!(
             f.audio
-                .schedule_automation(ClockAutomationTarget::VoiceTransposition(voice), &[point(0, 12.0)])
+                .schedule_automation(AudioAutomationTarget::VoiceTransposition(voice), &[point(0, 12.0)])
                 .is_err()
         );
         assert_eq!(f.commands.len(), queued);

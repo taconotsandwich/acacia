@@ -1,6 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::{
-    AudioVoiceId, channels::AudioChannelMixMatrix, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip,
+    AudioVoiceId, channels::AudioChannelMixMatrix, channels::AudioSpeaker, channels::AudioSpeakerLayout,
+    clip::AudioClip,
 };
 use acacia_audio_spatial::SpatialParams;
 
@@ -86,7 +87,7 @@ impl Harness {
 
 fn compare_layouts(kind: AudioSpatializer, spatial: bool, explicit: bool) {
     let mut canonical = Harness::new(AudioSpeakerLayout::stereo(), kind, spatial, explicit);
-    let reversed = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
+    let reversed = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap();
     let mut reordered = Harness::new(reversed, kind, spatial, explicit);
     let mut energy = 0.0;
     for pan in [-1.0, 0.0, 0.5, 1.0] {
@@ -131,7 +132,7 @@ fn hrtf_ears_and_tails_follow_the_declared_stereo_order() {
 
 #[test]
 fn two_channels_with_other_roles_are_not_assumed_to_be_front_stereo() {
-    let layout = AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap();
+    let layout = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontCenter, AudioSpeaker::LowFrequency]).unwrap();
     let config = AudioMixerSettings {
         mix_layout: Some(layout.clone()),
         ..Default::default()

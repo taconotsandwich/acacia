@@ -7,7 +7,7 @@ use acacia_audio::{
     AudioProcessorsInspection, AudioVoiceId,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
-use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::AudioEffectLoadState;
 
 use super::console::MixSource;
 use super::error::LiveMixError;
@@ -70,12 +70,12 @@ impl LiveTarget {
     }
 }
 
-fn load_text(state: &EffectLoadState) -> String {
+fn load_text(state: &AudioEffectLoadState) -> String {
     match state {
-        EffectLoadState::Ready => "ready".to_string(),
-        EffectLoadState::NeedsImpulse => "needs an impulse response".to_string(),
-        EffectLoadState::Loading => "loading".to_string(),
-        EffectLoadState::Failed(reason) => format!("failed: {reason}"),
+        AudioEffectLoadState::Ready => "ready".to_string(),
+        AudioEffectLoadState::NeedsImpulse => "needs an impulse response".to_string(),
+        AudioEffectLoadState::Loading => "loading".to_string(),
+        AudioEffectLoadState::Failed(reason) => format!("failed: {reason}"),
     }
 }
 

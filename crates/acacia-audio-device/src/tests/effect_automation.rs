@@ -3,8 +3,8 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
-use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_clock::{AudioEffect, AutomationHandle, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
+use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AudioEffect};
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -33,8 +33,8 @@ struct Harness {
     effect: AudioEffect,
 }
 
-fn point(dsp_sample: u64, value: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample,
         value,
         shape: FadeShape::Linear,
@@ -98,13 +98,13 @@ impl Harness {
     fn gain(bus: bool) -> Self {
         Self::new(bus, AudioEffectConfig::Gain { gain_db: 3.0 }, &[0.1; 4], true)
     }
-    fn target(&self, index: usize) -> ClockAutomationTarget {
-        ClockAutomationTarget::EffectParameter {
+    fn target(&self, index: usize) -> AudioAutomationTarget {
+        AudioAutomationTarget::EffectParameter {
             effect: self.effect,
             index,
         }
     }
-    fn schedule(&mut self, index: usize, points: &[AutomationPoint]) -> Result<AutomationHandle, AudioError> {
+    fn schedule(&mut self, index: usize, points: &[AudioAutomationPoint]) -> Result<AudioAutomation, AudioError> {
         let target = self.target(index);
         if target.is_bus() {
             self.mixer.schedule_automation(target, points)
@@ -112,14 +112,14 @@ impl Harness {
             self.audio.schedule_automation(target, points)
         }
     }
-    fn cancel(&mut self, handle: AutomationHandle) -> Result<(), AudioError> {
+    fn cancel(&mut self, handle: AudioAutomation) -> Result<(), AudioError> {
         if handle.target().is_bus() {
             self.mixer.cancel_automation(handle)
         } else {
             self.audio.cancel_automation(handle)
         }
     }
-    fn points(&self, handle: AutomationHandle) -> Result<&[AutomationPoint], AudioError> {
+    fn points(&self, handle: AudioAutomation) -> Result<&[AudioAutomationPoint], AudioError> {
         if handle.target().is_bus() {
             self.mixer.automation_points(handle)
         } else {

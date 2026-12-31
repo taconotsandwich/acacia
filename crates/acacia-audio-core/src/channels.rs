@@ -3,7 +3,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 pub mod ambisonics;
-pub use ambisonics::AmbisonicFormat;
+pub use ambisonics::AudioAmbisonicFormat;
 pub(crate) mod matrix;
 pub use matrix::AudioChannelMixMatrix;
 mod prepared_matrix;
@@ -14,7 +14,7 @@ pub const MAX_AUDIO_CHANNELS: usize = 64;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum Speaker {
+pub enum AudioSpeaker {
     FrontLeft,
     FrontRight,
     FrontCenter,
@@ -35,7 +35,7 @@ pub enum Speaker {
     TopBackRight,
 }
 
-impl Speaker {
+impl AudioSpeaker {
     pub const ALL: [Self; 18] = [
         Self::FrontLeft,
         Self::FrontRight,
@@ -69,12 +69,12 @@ pub trait SpeakerInternal {
     fn position(self, has_rears: bool) -> Option<Vec3>;
 }
 
-impl SpeakerInternal for Speaker {
+impl SpeakerInternal for AudioSpeaker {
     /// The speaker's unit direction from the listener, with +Z forward and +Y
     /// up, or `None` for the LFE channel. Side speakers sit further back when
     /// the layout has no rear pair.
     fn position(self, has_rears: bool) -> Option<Vec3> {
-        use Speaker::*;
+        use AudioSpeaker::*;
         let (azimuth, elevation): (f32, f32) = match self {
             FrontLeft => (-30.0, 0.0),
             FrontRight => (30.0, 0.0),
@@ -113,7 +113,7 @@ pub struct AudioSpeakerLayout(LayoutData);
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum LayoutData {
     Discrete { channels: u16 },
-    Speakers { speakers: Vec<Speaker> },
+    Speakers { speakers: Vec<AudioSpeaker> },
 }
 
 impl TryFrom<LayoutData> for AudioSpeakerLayout {
@@ -140,8 +140,8 @@ impl AudioSpeakerLayout {
         Ok(Self(LayoutData::Discrete { channels }))
     }
 
-    pub fn new(speakers: Vec<Speaker>) -> Result<Self, AudioError> {
-        if speakers.is_empty() || speakers.len() > Speaker::ALL.len() {
+    pub fn new(speakers: Vec<AudioSpeaker>) -> Result<Self, AudioError> {
+        if speakers.is_empty() || speakers.len() > AudioSpeaker::ALL.len() {
             return Err(invalid("speaker layout must contain 1..=18 unique speakers"));
         }
         let mut mask = 0u32;
@@ -162,14 +162,22 @@ impl AudioSpeakerLayout {
         }
     }
 
+    /// The most channels a layout holds.
+    pub const MAX_CHANNELS: usize = MAX_AUDIO_CHANNELS;
+
+    /// The channels carry no speaker positions.
+    pub fn is_discrete(&self) -> bool {
+        matches!(self.0, LayoutData::Discrete { .. })
+    }
+
     pub(crate) fn storage_bytes(&self) -> usize {
         match &self.0 {
             LayoutData::Discrete { .. } => 0,
-            LayoutData::Speakers { speakers } => speakers.capacity() * size_of::<Speaker>(),
+            LayoutData::Speakers { speakers } => speakers.capacity() * size_of::<AudioSpeaker>(),
         }
     }
 
-    pub fn speakers(&self) -> Option<&[Speaker]> {
+    pub fn speakers(&self) -> Option<&[AudioSpeaker]> {
         match &self.0 {
             LayoutData::Discrete { .. } => None,
             LayoutData::Speakers { speakers } => Some(speakers),
@@ -177,55 +185,55 @@ impl AudioSpeakerLayout {
     }
 
     pub fn mono() -> Self {
-        Self::standard(&[Speaker::FrontCenter])
+        Self::standard(&[AudioSpeaker::FrontCenter])
     }
     pub fn stereo() -> Self {
-        Self::standard(&[Speaker::FrontLeft, Speaker::FrontRight])
+        Self::standard(&[AudioSpeaker::FrontLeft, AudioSpeaker::FrontRight])
     }
     pub fn quad() -> Self {
         Self::standard(&[
-            Speaker::FrontLeft,
-            Speaker::FrontRight,
-            Speaker::BackLeft,
-            Speaker::BackRight,
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::FrontRight,
+            AudioSpeaker::BackLeft,
+            AudioSpeaker::BackRight,
         ])
     }
     pub fn surround_5_1() -> Self {
         Self::standard(&[
-            Speaker::FrontLeft,
-            Speaker::FrontRight,
-            Speaker::FrontCenter,
-            Speaker::LowFrequency,
-            Speaker::SideLeft,
-            Speaker::SideRight,
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::FrontRight,
+            AudioSpeaker::FrontCenter,
+            AudioSpeaker::LowFrequency,
+            AudioSpeaker::SideLeft,
+            AudioSpeaker::SideRight,
         ])
     }
     pub fn surround_7_1() -> Self {
         Self::standard(&[
-            Speaker::FrontLeft,
-            Speaker::FrontRight,
-            Speaker::FrontCenter,
-            Speaker::LowFrequency,
-            Speaker::BackLeft,
-            Speaker::BackRight,
-            Speaker::SideLeft,
-            Speaker::SideRight,
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::FrontRight,
+            AudioSpeaker::FrontCenter,
+            AudioSpeaker::LowFrequency,
+            AudioSpeaker::BackLeft,
+            AudioSpeaker::BackRight,
+            AudioSpeaker::SideLeft,
+            AudioSpeaker::SideRight,
         ])
     }
     pub fn surround_7_1_4() -> Self {
         Self::standard(&[
-            Speaker::FrontLeft,
-            Speaker::FrontRight,
-            Speaker::FrontCenter,
-            Speaker::LowFrequency,
-            Speaker::BackLeft,
-            Speaker::BackRight,
-            Speaker::SideLeft,
-            Speaker::SideRight,
-            Speaker::TopFrontLeft,
-            Speaker::TopFrontRight,
-            Speaker::TopBackLeft,
-            Speaker::TopBackRight,
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::FrontRight,
+            AudioSpeaker::FrontCenter,
+            AudioSpeaker::LowFrequency,
+            AudioSpeaker::BackLeft,
+            AudioSpeaker::BackRight,
+            AudioSpeaker::SideLeft,
+            AudioSpeaker::SideRight,
+            AudioSpeaker::TopFrontLeft,
+            AudioSpeaker::TopFrontRight,
+            AudioSpeaker::TopBackLeft,
+            AudioSpeaker::TopBackRight,
         ])
     }
 
@@ -241,12 +249,12 @@ impl AudioSpeakerLayout {
         if mask == 0 {
             return Self::for_channels(channels);
         }
-        if mask >> Speaker::ALL.len() != 0 || mask.count_ones() != u32::from(channels) {
+        if mask >> AudioSpeaker::ALL.len() != 0 || mask.count_ones() != u32::from(channels) {
             return Err(invalid("WAVE speaker mask must name exactly the declared channels"));
         }
         let mut speakers = Vec::with_capacity(usize::from(channels));
         speakers.extend(
-            Speaker::ALL
+            AudioSpeaker::ALL
                 .into_iter()
                 .filter(|speaker| mask & (1 << *speaker as u8) != 0),
         );
@@ -262,7 +270,7 @@ impl AudioSpeakerLayout {
         Some(speakers.iter().fold(0, |mask, speaker| mask | (1 << *speaker as u8)))
     }
 
-    fn standard(speakers: &[Speaker]) -> Self {
+    fn standard(speakers: &[AudioSpeaker]) -> Self {
         Self(LayoutData::Speakers {
             speakers: speakers.to_vec(),
         })
@@ -281,8 +289,12 @@ impl SpeakerLayoutInternal for AudioSpeakerLayout {
             return None;
         }
         Some([
-            speakers.iter().position(|speaker| *speaker == Speaker::FrontLeft)?,
-            speakers.iter().position(|speaker| *speaker == Speaker::FrontRight)?,
+            speakers
+                .iter()
+                .position(|speaker| *speaker == AudioSpeaker::FrontLeft)?,
+            speakers
+                .iter()
+                .position(|speaker| *speaker == AudioSpeaker::FrontRight)?,
         ])
     }
 }

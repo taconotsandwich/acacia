@@ -12,12 +12,12 @@ fn tone(hz: f64, frames: usize) -> Vec<f32> {
 #[test]
 fn logarithmic_bands_resolve_notes_with_correct_amplitude_and_phase() {
     for band in [0, 12, 36, 60, 83] {
-        let options = ConstantQOptions::default();
+        let options = AudioConstantQOptions::default();
         let hz = f64::from(options.min_hz) * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
         let mut analyzer = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
         let samples = tone(hz, 16384);
         analyzer.analyze(&samples, 1, RATE, 200);
-        let mut snapshot = ConstantQSnapshot::default();
+        let mut snapshot = AudioConstantQSnapshot::default();
         assert!(analyzer.shared.read_into(&mut snapshot));
         assert_eq!(snapshot.peak().unwrap().0, snapshot.band_hz(band));
         assert!(
@@ -39,7 +39,7 @@ fn logarithmic_bands_resolve_notes_with_correct_amplitude_and_phase() {
 
 #[test]
 fn windows_are_frequency_dependent_and_bounded_before_allocation() {
-    let options = ConstantQOptions::default();
+    let options = AudioConstantQOptions::default();
     let analyzer = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
     assert!(
         analyzer
@@ -49,43 +49,43 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
     );
     assert!(analyzer.kernels[0].0.len().abs_diff(2 * analyzer.kernels[12].0.len()) <= 1);
     for options in [
-        ConstantQOptions {
+        AudioConstantQOptions {
             min_hz: f32::NAN,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             min_hz: 0.0,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             min_hz: 24000.0,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             min_hz: 0.1,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             bands: 0,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             bands: 257,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             bands_per_octave: 0,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             hop_size: 0,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             hop_size: 65537,
             ..options.clone()
         },
-        ConstantQOptions {
+        AudioConstantQOptions {
             min_hz: 120.0,
             bands: 256,
             bands_per_octave: 96,
@@ -98,14 +98,14 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
 
 #[test]
 fn rendering_reading_and_reset_use_no_allocations() {
-    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
+    let mut analyzer = ConstantQAnalyzer::new(&AudioConstantQOptions::default(), RATE, None).unwrap();
     let samples = tone(440.0, 16384);
     let none = MemoryOperations::default();
     assert_eq!(
         measure_memory_operations(|| analyzer.analyze(&samples, 1, RATE, 0)),
         none
     );
-    let mut snapshot = ConstantQSnapshot::default();
+    let mut snapshot = AudioConstantQSnapshot::default();
     assert!(analyzer.shared.read_into(&mut snapshot));
     assert_eq!(
         measure_memory_operations(|| assert!(analyzer.shared.read_into(&mut snapshot))),
@@ -121,7 +121,7 @@ fn rendering_reading_and_reset_use_no_allocations() {
 
 #[test]
 fn chunking_and_stereo_downmix_preserve_the_result() {
-    let options = ConstantQOptions {
+    let options = AudioConstantQOptions {
         bands: 24,
         ..Default::default()
     };
@@ -133,7 +133,7 @@ fn chunking_and_stereo_downmix_preserve_the_result() {
     for (block, samples) in stereo.chunks(258).enumerate() {
         chunked.analyze(samples, 2, RATE, (block * 129) as u64);
     }
-    let (mut a, mut b) = (ConstantQSnapshot::default(), ConstantQSnapshot::default());
+    let (mut a, mut b) = (AudioConstantQSnapshot::default(), AudioConstantQSnapshot::default());
     assert!(whole.shared.read_into(&mut a));
     assert!(chunked.shared.read_into(&mut b));
     assert_eq!(a, b);
@@ -142,7 +142,7 @@ fn chunking_and_stereo_downmix_preserve_the_result() {
 #[test]
 fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
     let shared = Arc::new(ConstantQShared::new(
-        &ConstantQOptions {
+        &AudioConstantQOptions {
             bands: 24,
             ..Default::default()
         },
@@ -158,7 +158,7 @@ fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
             }
         })
     };
-    let mut snapshot = ConstantQSnapshot::default();
+    let mut snapshot = AudioConstantQSnapshot::default();
     while !writer.is_finished() {
         if shared.read_into(&mut snapshot) {
             assert!(
@@ -185,7 +185,7 @@ fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
 
 #[test]
 fn a_restored_tap_continues_from_the_saved_window() {
-    let options = ConstantQOptions {
+    let options = AudioConstantQOptions {
         min_hz: 220.0,
         bands: 24,
         hop_size: 79,
@@ -200,8 +200,8 @@ fn a_restored_tap_continues_from_the_saved_window() {
     let more = tone(440.0, 373);
     original.analyze(&more, 1, RATE, 3211);
     restored.analyze(&more, 1, RATE, 3211);
-    let mut expected = ConstantQSnapshot::default();
-    let mut actual = ConstantQSnapshot::default();
+    let mut expected = AudioConstantQSnapshot::default();
+    let mut actual = AudioConstantQSnapshot::default();
     assert!(original.shared.read_into(&mut expected));
     assert!(restored.shared.read_into(&mut actual));
     assert_eq!(actual, expected);

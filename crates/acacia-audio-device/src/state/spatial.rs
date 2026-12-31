@@ -5,7 +5,8 @@ use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{
-    GeometryDimension, schema::AudioDiffractionSettings, spatial::cone::AudioCone, spatial::occlusion::AudioOcclusion,
+    AudioGeometryDimension, schema::AudioDiffractionSettings, spatial::cone::AudioCone,
+    spatial::occlusion::AudioOcclusion,
 };
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
@@ -24,7 +25,7 @@ impl AudioState {
         listener: usize,
     ) -> Result<Option<AudioOcclusion>, AudioError> {
         super::listeners::validate_index(listener)?;
-        if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
+        if self.voice_state(voice_id) == AudioPlaybackState::Invalid {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self
@@ -47,7 +48,7 @@ impl AudioState {
         if let Some(value) = occlusion {
             value.validate()?;
         }
-        if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
+        if self.voice_state(voice_id) == AudioPlaybackState::Invalid {
             return Err(AudioError::NoVoiceSlot);
         }
         let mut values = self
@@ -75,7 +76,7 @@ impl AudioState {
     }
 
     fn send_spatial_control(&self, voice_id: AudioVoiceId, command: AudioCommand) -> Result<(), AudioError> {
-        if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
+        if self.voice_state(voice_id) == AudioPlaybackState::Invalid {
             return Err(AudioError::NoVoiceSlot);
         }
         self.try_send(command).map_err(|_| AudioError::CommandQueueFull)
@@ -108,14 +109,14 @@ impl AudioState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListenerRoomSnapshot {
     pub listener: usize,
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub room: Option<String>,
     pub priority: Option<i32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoomPortalSnapshot {
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub name: String,
     pub front_room: Option<String>,
     pub back_room: Option<String>,
@@ -127,7 +128,7 @@ pub struct RoomPortalSnapshot {
 pub struct VoicePortalRouteSnapshot {
     pub voice: AudioVoiceId,
     pub listener: usize,
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub source_room: Option<String>,
     pub listener_room: Option<String>,
     pub portals: Vec<String>,

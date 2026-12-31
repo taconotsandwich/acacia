@@ -1,6 +1,6 @@
 use crate::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
-use acacia_audio_mixer::{config::AudioMixerSettings, schema::hdr::HdrConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, schema::hdr::AudioHdrConfig};
 use acacia_ecs::World;
 
 /// Set up the groups a mixer declares, beside any a game set up itself.
@@ -44,7 +44,7 @@ fn apply_concurrency(world: &mut World, previous: &[ConcurrencyGroupConfig], nex
 /// The windows `next` changes from `previous`, by the bus name the mix knows.
 /// A bus the file gained has no place in the running graph, which logs and
 /// waits for the next build.
-fn changed_windows(previous: &AudioMixerSettings, next: &AudioMixerSettings) -> Vec<(String, Option<HdrConfig>)> {
+fn changed_windows(previous: &AudioMixerSettings, next: &AudioMixerSettings) -> Vec<(String, Option<AudioHdrConfig>)> {
     let mut changed = Vec::new();
     if previous.master.hdr != next.master.hdr {
         changed.push(("Master".to_string(), next.master.hdr));
@@ -62,7 +62,7 @@ fn changed_windows(previous: &AudioMixerSettings, next: &AudioMixerSettings) -> 
     changed
 }
 
-fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Result<(), String> {
+fn send_window(world: &mut World, bus: &str, window: Option<AudioHdrConfig>) -> Result<(), String> {
     let id = world
         .get_resource::<AudioMixer>()
         .and_then(|mixer| mixer.find_bus(bus))

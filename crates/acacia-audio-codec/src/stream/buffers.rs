@@ -1,7 +1,7 @@
 mod status;
 
 use serde::{Deserialize, Serialize};
-pub use status::StreamBufferStatus;
+pub use status::AudioStreamBufferStatus;
 
 use acacia_audio_core::AudioError;
 
@@ -9,7 +9,7 @@ use acacia_audio_core::AudioError;
 /// and unread PCM; a smaller ring waits for its unread frames to drain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct StreamBufferOptions {
+pub struct AudioStreamBufferOptions {
     /// Per-stream ring capacity in milliseconds, in 1..=10000.
     pub ring_ms: u32,
     /// Maximum source frames decoded per job per worker round, in 128..=16384.
@@ -46,7 +46,7 @@ pub fn threshold_frames(capacity: usize, percent: u32) -> usize {
     (capacity / 100) * percent + ((capacity % 100) * percent).div_ceil(100)
 }
 
-impl Default for StreamBufferOptions {
+impl Default for AudioStreamBufferOptions {
     fn default() -> Self {
         Self {
             ring_ms: 1500,
@@ -58,7 +58,7 @@ impl Default for StreamBufferOptions {
     }
 }
 
-impl StreamBufferOptions {
+impl AudioStreamBufferOptions {
     pub fn validate(self) -> Result<(), AudioError> {
         if !(1..=10_000).contains(&self.ring_ms) {
             return Err(AudioError::InvalidParameter {
@@ -98,7 +98,7 @@ pub trait StreamBufferOptionsInternal: Sized {
     fn capacity_frames(self, source_rate: u32) -> Result<usize, AudioError>;
 }
 
-impl StreamBufferOptionsInternal for StreamBufferOptions {
+impl StreamBufferOptionsInternal for AudioStreamBufferOptions {
     fn capacity_frames(self, source_rate: u32) -> Result<usize, AudioError> {
         usize::try_from((u64::from(source_rate) * u64::from(self.ring_ms)).div_ceil(1000))
             .map_err(|_| AudioError::InvalidClipMetadata)

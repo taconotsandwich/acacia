@@ -218,7 +218,7 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
                     obstruction: 0.0,
                 })
             }
-            6 => invalid.state = AudioPlaybackState::Inactive,
+            6 => invalid.state = AudioPlaybackState::Invalid,
             _ => unreachable!(),
         }
         assert!(

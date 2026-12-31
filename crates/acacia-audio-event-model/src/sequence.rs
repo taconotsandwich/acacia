@@ -31,7 +31,7 @@ impl Default for SequenceSettings {
         Self {
             mode: SequenceMode::Step,
             loop_count: 1,
-            item_crossfade: AudioFade::NONE,
+            item_crossfade: AudioFade::IMMEDIATE,
         }
     }
 }

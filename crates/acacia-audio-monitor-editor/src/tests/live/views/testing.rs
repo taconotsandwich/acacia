@@ -167,7 +167,7 @@ impl Game {
     /// Stop every tone.
     pub fn silence(&mut self) {
         for voice in std::mem::take(&mut self.voices) {
-            self.state.stop(voice, AudioFade::NONE).unwrap();
+            self.state.stop(voice, AudioFade::IMMEDIATE).unwrap();
         }
     }
 

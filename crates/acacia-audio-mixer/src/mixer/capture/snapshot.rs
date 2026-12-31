@@ -3,10 +3,10 @@ use super::*;
 use acacia_audio_analysis::snapshot;
 use acacia_audio_effects::AudioProcessorSnapshotError;
 
-use acacia_audio_core::Speaker;
+use acacia_audio_core::AudioSpeaker;
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
-struct State<O = AudioCaptureOptions, S = Vec<Speaker>> {
+struct State<O = AudioCaptureOptions, S = Vec<AudioSpeaker>> {
     options: O,
     channels: usize,
     sample_rate: u32,
@@ -23,7 +23,7 @@ impl CaptureTap {
         (options, layout)
     }
 
-    fn snapshot(&self) -> State<&AudioCaptureOptions, &[Speaker]> {
+    fn snapshot(&self) -> State<&AudioCaptureOptions, &[AudioSpeaker]> {
         let (options, layout) = self.definition();
         State {
             options,

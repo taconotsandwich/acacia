@@ -5,7 +5,7 @@ use crate::ffi_types::FfiAudioConcurrencySettings;
 use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -40,7 +40,7 @@ pub unsafe extern "C" fn acacia_audio_concurrency_configure(
             Ok(name) => name,
             Err(status) => return status,
         };
-        let settings = match ConcurrencySettings::from_ffi(settings) {
+        let settings = match AudioConcurrencySettings::from_ffi(settings) {
             Ok(settings) => settings,
             Err(error) => return status_from_audio_error(error),
         };

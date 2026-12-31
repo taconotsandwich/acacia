@@ -2,7 +2,7 @@ use crate::AudioSourceGraphDefinition;
 use acacia_audio_capture::{
     RecordedAnalyzer, RecordedBusGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedSpatialVoice,
 };
-use acacia_audio_clock::AutomationPoint;
+use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_core::AudioSpeakerLayout;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::RecordedAudioReverbZones;
@@ -42,7 +42,7 @@ pub type RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<AudioVoiceId
 
 pub type RecordedPreparedVoice<
     P = RecordedPlayback,
-    A = Vec<AutomationPoint>,
+    A = Vec<AudioAutomationPoint>,
     H = Vec<u32>,
     D = RecordedAnalyzer,
     S = Vec<u8>,

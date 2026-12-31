@@ -22,7 +22,7 @@ fn metadata() -> crate::AudioClipMetadata {
         ..Default::default()
     });
     let mut speakers = Vec::with_capacity(8);
-    speakers.extend([crate::Speaker::FrontLeft, crate::Speaker::FrontRight]);
+    speakers.extend([crate::AudioSpeaker::FrontLeft, crate::AudioSpeaker::FrontRight]);
     crate::AudioClipMetadata {
         cues,
         loops,
@@ -174,7 +174,7 @@ fn prepared_metadata_refusal_releases_pcm_and_decode_headroom() {
 #[test]
 fn recording_metadata_prepayment_matches_its_allocations_and_copied_layout() {
     let mut speakers = Vec::with_capacity(12);
-    speakers.extend([crate::Speaker::FrontLeft, crate::Speaker::FrontRight]);
+    speakers.extend([crate::AudioSpeaker::FrontLeft, crate::AudioSpeaker::FrontRight]);
     for layout in [
         crate::AudioSpeakerLayout::new(speakers).unwrap(),
         crate::AudioSpeakerLayout::discrete(2).unwrap(),

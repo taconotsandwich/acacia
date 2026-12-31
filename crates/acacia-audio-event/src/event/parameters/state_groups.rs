@@ -107,7 +107,7 @@ impl StateGroupRow {
     /// Entering the first state is not a transition: the mix starts in it.
     fn fade_to_requested(&self) -> AudioFade {
         let Some(from) = &self.applied else {
-            return AudioFade::NONE;
+            return AudioFade::IMMEDIATE;
         };
         self.group
             .transitions

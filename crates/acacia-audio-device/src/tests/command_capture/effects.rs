@@ -2,9 +2,9 @@ use crate::AudioMixer;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedPreparedCommand;
+use acacia_audio_clock::AudioAutomationPoint;
+use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::AutomationPoint;
-use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -132,14 +132,14 @@ fn looping() -> AudioPlayOptions {
     }
 }
 
-fn points(first: f32, last: f32) -> [AutomationPoint; 2] {
+fn points(first: f32, last: f32) -> [AudioAutomationPoint; 2] {
     [
-        AutomationPoint {
+        AudioAutomationPoint {
             dsp_sample: 100,
             value: first,
             shape: FadeShape::Linear,
         },
-        AutomationPoint {
+        AudioAutomationPoint {
             dsp_sample: 6000,
             value: last,
             shape: FadeShape::Linear,
@@ -271,7 +271,7 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
     let voice = run.audio.play(&clip(), &looping()).unwrap();
     let volume = run
         .audio
-        .schedule_automation(ClockAutomationTarget::VoiceGain(voice), &points(0.2, 0.8))
+        .schedule_automation(AudioAutomationTarget::VoiceGain(voice), &points(0.2, 0.8))
         .unwrap();
     let modulation = AudioModulator::Random {
         seed: 789,
@@ -294,7 +294,7 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
     run.render(173);
     run.audio.set_tempo(voice, 0.75).unwrap();
     run.audio
-        .schedule_automation(ClockAutomationTarget::VoiceTransposition(voice), &points(-3.0, 4.0))
+        .schedule_automation(AudioAutomationTarget::VoiceTransposition(voice), &points(-3.0, 4.0))
         .unwrap();
     run.render(4096);
     run.audio.restart_modulator(modulator).unwrap();
@@ -327,7 +327,7 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
         .unwrap();
     run.audio
         .schedule_automation(
-            ClockAutomationTarget::EffectParameter { effect, index: 0 },
+            AudioAutomationTarget::EffectParameter { effect, index: 0 },
             &points(-3.0, -12.0),
         )
         .unwrap();
@@ -372,7 +372,7 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
         .unwrap();
     run.audio
         .schedule_automation(
-            ClockAutomationTarget::EffectParameter { effect, index: 1 },
+            AudioAutomationTarget::EffectParameter { effect, index: 1 },
             &points(-1.0, -16.0),
         )
         .unwrap();

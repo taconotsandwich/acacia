@@ -3,20 +3,20 @@ use super::*;
 #[test]
 fn packed_delays_preserve_every_channel_and_scalar_bit_pattern() {
     for signal in [
-        GraphSignal::Float,
-        GraphSignal::Integer,
-        GraphSignal::Boolean,
-        GraphSignal::Trigger,
-        GraphSignal::Audio { channels: 1 },
-        GraphSignal::Audio { channels: 12 },
-        GraphSignal::Audio { channels: 64 },
+        AudioGraphSignal::Float,
+        AudioGraphSignal::Integer,
+        AudioGraphSignal::Boolean,
+        AudioGraphSignal::Trigger,
+        AudioGraphSignal::Audio { channels: 1 },
+        AudioGraphSignal::Audio { channels: 12 },
+        AudioGraphSignal::Audio { channels: 64 },
     ] {
         let value = |step: usize| match signal {
-            GraphSignal::Float => Sample::Float(if step.is_multiple_of(2) { -0.0 } else { -0.125 }),
-            GraphSignal::Integer => Sample::Integer(if step.is_multiple_of(2) { i32::MIN } else { i32::MAX }),
-            GraphSignal::Boolean => Sample::Boolean(step.is_multiple_of(2)),
-            GraphSignal::Trigger => Sample::Trigger(step.is_multiple_of(3)),
-            GraphSignal::Audio { channels } => Sample::Audio(std::array::from_fn(|index| {
+            AudioGraphSignal::Float => Sample::Float(if step.is_multiple_of(2) { -0.0 } else { -0.125 }),
+            AudioGraphSignal::Integer => Sample::Integer(if step.is_multiple_of(2) { i32::MIN } else { i32::MAX }),
+            AudioGraphSignal::Boolean => Sample::Boolean(step.is_multiple_of(2)),
+            AudioGraphSignal::Trigger => Sample::Trigger(step.is_multiple_of(3)),
+            AudioGraphSignal::Audio { channels } => Sample::Audio(std::array::from_fn(|index| {
                 if index < usize::from(channels) {
                     (step * 100 + index) as f32 * 0.001
                 } else {
@@ -49,7 +49,7 @@ fn packed_delays_preserve_every_channel_and_scalar_bit_pattern() {
 #[test]
 fn graph_delay_admits_packed_history_before_allocation_and_releases_it() {
     let memory = AudioMemory::default();
-    let signal = GraphSignal::Audio { channels: 12 };
+    let signal = AudioGraphSignal::Audio { channels: 12 };
     let bytes = 7 * 12 * size_of::<u32>() as u64;
     memory.set_limit(None, bytes - 1).unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -59,8 +59,8 @@ fn graph_delay_admits_packed_history_before_allocation_and_releases_it() {
         ));
         for (signal, frames) in [
             (signal, 0),
-            (GraphSignal::Audio { channels: 0 }, 1),
-            (GraphSignal::Audio { channels: u16::MAX }, 1),
+            (AudioGraphSignal::Audio { channels: 0 }, 1),
+            (AudioGraphSignal::Audio { channels: u16::MAX }, 1),
         ] {
             assert!(matches!(
                 History::new(signal, frames, &memory),

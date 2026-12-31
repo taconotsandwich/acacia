@@ -6,10 +6,10 @@ use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphReplacementState;
+use acacia_audio_source_graph::AudioGraphSignal;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphReplacementState;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 use super::*;
 use acacia_audio_source_graph::MAX_MODAL_MODES;
@@ -54,7 +54,7 @@ fn preparation_charges_the_modes_and_refuses_over_budget_before_building() {
         let modes = vec![AUTHORED[0]; count];
         let memory = AudioMemory::default();
         let graph = struck_at_start(authored(&modes))
-            .prepare(&memory, None, SAMPLE_RATE, SourceGraphOptions::default(), |_| None)
+            .prepare(&memory, None, SAMPLE_RATE, AudioSourceGraphOptions::default(), |_| None)
             .unwrap();
         (memory.usage(None).reserved_bytes, graph)
     };
@@ -91,7 +91,7 @@ fn a_graph_holding_a_bank_is_replaced_on_its_exact_sample() {
 
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
-    audio.replace_graph(voice, &new, 1_000, AudioFade::NONE).unwrap();
+    audio.replace_graph(voice, &new, 1_000, AudioFade::IMMEDIATE).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_000];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));
@@ -99,7 +99,7 @@ fn a_graph_holding_a_bank_is_replaced_on_its_exact_sample() {
 
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
-        GraphReplacementState::Complete
+        AudioGraphReplacementState::Complete
     );
     assert_eq!(&output[..1_000], &alone(&old)[..1_000]);
     assert_eq!(&output[1_000..], &alone(&new)[..3_000]);
@@ -199,7 +199,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
                     &AudioMemory::default(),
                     None,
                     SAMPLE_RATE,
-                    SourceGraphOptions::default(),
+                    AudioSourceGraphOptions::default(),
                     |_| None,
                 ),
                 Err(AudioError::InvalidGraph(_))
@@ -210,7 +210,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     let kind = SourceGraphNodeKind::Modal {
         options: ModalOptions::default(),
     };
-    let names = |pins: Vec<acacia_audio_source_graph::GraphNodePin>| {
+    let names = |pins: Vec<acacia_audio_source_graph::AudioGraphNodePin>| {
         pins.into_iter()
             .map(|pin| (pin.name, pin.signal, pin.required))
             .collect::<Vec<_>>()
@@ -218,15 +218,15 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     assert_eq!(
         names(kind.input_pins(None).unwrap()),
         [
-            ("strike".to_string(), GraphSignal::Trigger, true),
-            ("velocity".to_string(), GraphSignal::Float, false),
+            ("strike".to_string(), AudioGraphSignal::Trigger, true),
+            ("velocity".to_string(), AudioGraphSignal::Float, false),
         ]
     );
     assert_eq!(
         names(kind.output_pins()),
         [
-            ("audio".to_string(), GraphSignal::Audio { channels: 1 }, false),
-            ("finished".to_string(), GraphSignal::Trigger, false),
+            ("audio".to_string(), AudioGraphSignal::Audio { channels: 1 }, false),
+            ("finished".to_string(), AudioGraphSignal::Trigger, false),
         ]
     );
 }

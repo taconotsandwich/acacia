@@ -4,7 +4,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 
 fn source() -> (AudioClip, std::sync::Weak<[f32]>) {
     let data: std::sync::Arc<[f32]> = (0..48000 * 2)
@@ -23,7 +23,7 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
         let (clip, weak) = source();
         let voice = if granular {
             run.audio
-                .play_granular(&clip, GranularOptions::default(), &AudioPlayOptions::default())
+                .play_granular(&clip, AudioGranularOptions::default(), &AudioPlayOptions::default())
                 .unwrap()
         } else {
             run.audio
@@ -46,7 +46,7 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
             .unwrap();
         run.samples.clear();
         run.render(31);
-        run.audio.stop(voice, AudioFade::NONE).unwrap();
+        run.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
         run.render(19);
         capture.stop();
         let expected = std::mem::take(&mut run.samples);

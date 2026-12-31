@@ -11,8 +11,8 @@ fn oscillator() -> AudioSourceGraphDefinition {
             7,
             SourceGraphNodeKind::Input {
                 name: "frequency".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(440.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(440.0)),
             },
         )
         .node(
@@ -21,8 +21,8 @@ fn oscillator() -> AudioSourceGraphDefinition {
                 options: AudioOscillatorOptions::default(),
             },
         )
-        .connect(GraphPin::new(7, "out"), GraphPin::new(12, "frequency"))
-        .output("audio", GraphPin::new(12, "audio"));
+        .connect(AudioGraphPin::new(7, "out"), AudioGraphPin::new(12, "frequency"))
+        .output("audio", AudioGraphPin::new(12, "audio"));
     graph
 }
 
@@ -32,7 +32,7 @@ fn builders_binary_and_toml_share_the_same_layout_and_values() {
     let layout = graph.validate_assets(None, 48_000, |_| None).unwrap();
     assert_eq!(layout.execution_order, [7, 12]);
     assert_eq!(layout.inputs[0].name, "frequency");
-    assert_eq!(layout.outputs[0].signal, GraphSignal::Audio { channels: 1 });
+    assert_eq!(layout.outputs[0].signal, AudioGraphSignal::Audio { channels: 1 });
     let binary = AudioSourceGraphDefinition::from_runtime_bytes(&graph.to_runtime_bytes().unwrap()).unwrap();
     let toml: AudioSourceGraphDefinition = toml::from_str(&toml::to_string(&graph).unwrap()).unwrap();
     for decoded in [binary, toml] {
@@ -44,15 +44,15 @@ fn builders_binary_and_toml_share_the_same_layout_and_values() {
 #[test]
 fn invalid_connections_report_the_node_and_pin_without_installing() {
     let mut graph = oscillator();
-    graph.connections[0].from = GraphPin::new(12, "audio");
+    graph.connections[0].from = AudioGraphPin::new(12, "audio");
     let error = graph.validate(None).unwrap_err();
     assert_eq!(error.node, Some(12));
     assert_eq!(error.pin.as_deref(), Some("frequency"));
     assert!(error.message.contains("expected Float"));
 
-    graph.connections[0].from = GraphPin::new(999, "out");
+    graph.connections[0].from = AudioGraphPin::new(999, "out");
     assert_eq!(graph.validate(None).unwrap_err().node, Some(999));
-    graph.connections[0].from = GraphPin::new(7, "missing");
+    graph.connections[0].from = AudioGraphPin::new(7, "missing");
     assert_eq!(graph.validate(None).unwrap_err().pin.as_deref(), Some("missing"));
     graph = oscillator();
     graph.connections.push(graph.connections[0].clone());
@@ -75,29 +75,29 @@ fn feedback_needs_a_delay_on_every_cycle() {
         .node(
             2,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Float(1.0),
+                value: AudioGraphValue::Float(1.0),
             },
         )
-        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "b"))
-        .connect(GraphPin::new(1, "out"), GraphPin::new(1, "a"))
-        .output("count", GraphPin::new(1, "out"));
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(1, "b"))
+        .connect(AudioGraphPin::new(1, "out"), AudioGraphPin::new(1, "a"))
+        .output("count", AudioGraphPin::new(1, "out"));
     assert!(graph.validate(None).unwrap_err().message.contains("zero-delay cycle"));
     graph.node(
         3,
         SourceGraphNodeKind::Delay {
-            signal: GraphSignal::Float,
+            signal: AudioGraphSignal::Float,
             frames: 1,
         },
     );
-    graph.connections[1].from = GraphPin::new(3, "out");
-    graph.connect(GraphPin::new(1, "out"), GraphPin::new(3, "in"));
+    graph.connections[1].from = AudioGraphPin::new(3, "out");
+    graph.connect(AudioGraphPin::new(1, "out"), AudioGraphPin::new(3, "in"));
     let layout = graph.validate(None).unwrap();
     assert_eq!(layout.execution_order, [2, 3, 1]);
     assert_eq!(layout.delay_samples, 1);
-    graph.connections[1].from = GraphPin::new(1, "out");
+    graph.connections[1].from = AudioGraphPin::new(1, "out");
     assert!(graph.validate(None).unwrap_err().message.contains("zero-delay cycle"));
     graph.nodes[2].kind = SourceGraphNodeKind::Delay {
-        signal: GraphSignal::Float,
+        signal: AudioGraphSignal::Float,
         frames: 0,
     };
     assert_eq!(graph.validate(None).unwrap_err().pin.as_deref(), Some("frames"));
@@ -116,7 +116,7 @@ fn clips_resolve_before_installation_and_channels_match_exactly() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     assert!(
         graph
             .validate_assets(None, 48_000, |_| None)
@@ -158,13 +158,13 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
     let mut graph = oscillator();
     graph.nodes[0].kind = SourceGraphNodeKind::Input {
         name: "frequency".into(),
-        signal: GraphSignal::Float,
-        default: Some(GraphValue::Boolean(true)),
+        signal: AudioGraphSignal::Float,
+        default: Some(AudioGraphValue::Boolean(true)),
     };
     assert_eq!(graph.validate(None).unwrap_err().pin.as_deref(), Some("default"));
     graph = oscillator();
     graph.nodes[0].kind = SourceGraphNodeKind::Constant {
-        value: GraphValue::Float(f32::NAN),
+        value: AudioGraphValue::Float(f32::NAN),
     };
     assert!(graph.validate(None).is_err());
     graph = oscillator();
@@ -183,13 +183,13 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
     graph.node(
         13,
         SourceGraphNodeKind::Delay {
-            signal: GraphSignal::Audio { channels: 2 },
+            signal: AudioGraphSignal::Audio { channels: 2 },
             frames: u32::MAX,
         },
     );
     assert_eq!(graph.validate(None).unwrap_err().pin.as_deref(), Some("frames"));
     graph.nodes.pop();
-    graph.output("audio", GraphPin::new(7, "out"));
+    graph.output("audio", AudioGraphPin::new(7, "out"));
     assert!(graph.validate(None).unwrap_err().message.contains("unique"));
 }
 
@@ -201,8 +201,8 @@ fn unknown_nodes_and_unrecognized_fields_are_not_silently_ignored() {
     let mut graph = oscillator();
     graph.nodes[0].kind = SourceGraphNodeKind::Input {
         name: "frequency".into(),
-        signal: GraphSignal::Trigger,
-        default: Some(GraphValue::Float(1.0)),
+        signal: AudioGraphSignal::Trigger,
+        default: Some(AudioGraphValue::Float(1.0)),
     };
     assert_eq!(graph.validate(None).unwrap_err().pin.as_deref(), Some("default"));
 }
@@ -226,8 +226,8 @@ fn a_convolution_impulse_response_resolves_like_a_clip() {
                 channels: 1,
             },
         )
-        .connect(GraphPin::new(12, "audio"), GraphPin::new(20, "audio"))
-        .output("audio", GraphPin::new(20, "audio"));
+        .connect(AudioGraphPin::new(12, "audio"), AudioGraphPin::new(20, "audio"))
+        .output("audio", AudioGraphPin::new(20, "audio"));
     let error = graph.validate_assets(None, 48_000, |_| None).unwrap_err();
     assert_eq!(error.node, Some(20));
     assert_eq!(error.pin.as_deref(), Some("effect.ir"));
@@ -250,16 +250,16 @@ fn a_bound_subgraph_input_takes_only_its_own_signal() {
         .node(
             1,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Float(220.0),
+                value: AudioGraphValue::Float(220.0),
             },
         )
         .node(
             2,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Integer(220),
+                value: AudioGraphValue::Integer(220),
             },
         );
-    let bind = |node| std::collections::BTreeMap::from([("frequency".to_string(), GraphPin::new(node, "out"))]);
+    let bind = |node| std::collections::BTreeMap::from([("frequency".to_string(), AudioGraphPin::new(node, "out"))]);
     let before = parent.clone();
     let error = parent
         .compose("lead", &oscillator(), &bind(2), &GraphPreset::new())

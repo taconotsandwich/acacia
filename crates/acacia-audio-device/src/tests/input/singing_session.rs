@@ -215,8 +215,11 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
         panic!("recorded clip must own buffered PCM")
     };
     assert_eq!(samples.as_ref(), expected);
-    session.input.stop_monitor(&mut session.audio, AudioFade::NONE).unwrap();
-    session.audio.stop(backing, AudioFade::NONE).unwrap();
+    session
+        .input
+        .stop_monitor(&mut session.audio, AudioFade::IMMEDIATE)
+        .unwrap();
+    session.audio.stop(backing, AudioFade::IMMEDIATE).unwrap();
     session.apply_commands();
     session.input.stop();
     drop((session, clip, position, take));

@@ -163,7 +163,7 @@ impl AudioState {
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .any(|voice| voice.id == id && voice.state != AudioPlaybackState::Inactive)
+                .any(|voice| voice.id == id && voice.state != AudioPlaybackState::Invalid)
             {
                 continue;
             }
@@ -177,15 +177,13 @@ impl AudioState {
             let Some(source) = &tracked.transition_source else {
                 return Err(AudioError::NoVoiceSlot);
             };
-            restoring += usize::from(source.state != AudioPlaybackState::Inactive);
+            restoring += usize::from(source.state != AudioPlaybackState::Invalid);
         }
         let releasing = self
             .voice_pool
             .virtual_voices
             .iter()
-            .filter(|voice| {
-                replacements.clone().any(|id| id == voice.id) && voice.state != AudioPlaybackState::Inactive
-            })
+            .filter(|voice| replacements.clone().any(|id| id == voice.id) && voice.state != AudioPlaybackState::Invalid)
             .count();
         if self.voice_pool.virtual_count().saturating_sub(releasing) + restoring > self.voice_pool.max_virtual_voices {
             return Err(AudioError::NoVoiceSlot);
@@ -204,7 +202,7 @@ impl AudioState {
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .any(|voice| voice.id == id && voice.state != AudioPlaybackState::Inactive)
+                .any(|voice| voice.id == id && voice.state != AudioPlaybackState::Invalid)
             {
                 continue;
             }
@@ -215,7 +213,7 @@ impl AudioState {
                 && let Some(source) = tracked
                     .transition_source
                     .take()
-                    .filter(|source| source.state != AudioPlaybackState::Inactive)
+                    .filter(|source| source.state != AudioPlaybackState::Invalid)
             {
                 self.voice_pool.virtual_voices.push_reserved(source);
             }

@@ -102,7 +102,7 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
     );
     assert_eq!(
         bytes - owned_bytes as u64,
-        2 * size_of::<acacia_audio_core::Speaker>() as u64
+        2 * size_of::<acacia_audio_core::AudioSpeaker>() as u64
     );
     drop(adapter);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

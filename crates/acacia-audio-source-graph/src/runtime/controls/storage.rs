@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{Arc, atomic::AtomicUsize};
 
 use super::{Event, GraphInputReceipt};
-use crate::GraphInterfacePin;
+use crate::AudioGraphInterfacePin;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 #[derive(Debug)]
@@ -18,7 +18,11 @@ pub(super) struct Storage {
 }
 
 impl Storage {
-    pub(super) fn new(capacity: usize, inputs: &[GraphInterfacePin], memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub(super) fn new(
+        capacity: usize,
+        inputs: &[AudioGraphInterfacePin],
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         if !(1..=4096).contains(&capacity) {
             return Err(AudioError::InvalidParameter {
                 name: "graph control capacity",
@@ -38,7 +42,7 @@ impl Storage {
         let input_bytes = inputs.iter().try_fold(
             inputs
                 .len()
-                .checked_mul(size_of::<GraphInterfacePin>())
+                .checked_mul(size_of::<AudioGraphInterfacePin>())
                 .ok_or_else(invalid)?,
             |bytes, input| {
                 bytes

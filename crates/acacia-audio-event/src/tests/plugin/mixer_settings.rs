@@ -3,9 +3,9 @@ use acacia_loader::AssetLoaderPlugin;
 
 use crate::AudioEvents;
 use crate::plugin::AudioPlugin;
-use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
+use acacia_audio_analysis::{AudioEnvelopeMode, AudioEnvelopeOptions};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{AudioClip, AudioMemory, AudioSpeakerLayout, ConcurrencyOptions};
+use acacia_audio_core::{AudioClip, AudioConcurrencyOptions, AudioMemory, AudioSpeakerLayout};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
@@ -14,10 +14,10 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_mixer::{
     config::AudioMixerSettings, event::automation::Automation, event::automation::AutomationTarget,
-    event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
-    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
-    event::parameter::ParameterKind, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
-    schema::output::AudioObjectConfig, state::options::AudioPlayOptions,
+    event::bus_bindings::AudioBusBindings, event::concurrency::AudioConcurrencySettings,
+    event::ducking::AudioConcurrencyDucking, event::parameter::AudioEventParameterFlags,
+    event::parameter::AudioEventParameterInfo, event::parameter::ParameterKind, schema::hdr::AudioHdrConfig,
+    schema::hdr::AudioHdrReleaseMode, schema::output::AudioObjectConfig, state::options::AudioPlayOptions,
 };
 
 #[path = "mixer_settings/boot_rows.rs"]
@@ -27,16 +27,16 @@ mod soundfield_cap;
 
 const BLOCK: usize = 128;
 /// A full-scale voice sits 12 dB over this window, so it holds 9 dB.
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.0,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 const REDUCTION_DB: f32 = 9.0;
 
-fn mixer(music: Option<HdrConfig>, master: Option<HdrConfig>) -> AudioMixerSettings {
+fn mixer(music: Option<AudioHdrConfig>, master: Option<AudioHdrConfig>) -> AudioMixerSettings {
     AudioMixerSettings {
         mix_layout: Some(AudioSpeakerLayout::mono()),
         sample_rate: 48_000,
@@ -207,7 +207,7 @@ fn a_changed_file_moves_the_running_mix() {
     mix.apply(mixer(Some(WINDOW), None));
     assert_near(mix.level_db(), open - REDUCTION_DB, "window added");
 
-    let wider = HdrConfig {
+    let wider = AudioHdrConfig {
         threshold_db: -6.0,
         ratio: 2.0,
         ..WINDOW
@@ -294,7 +294,7 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
     assert_eq!(field, "bus_bindings");
     assert!(message.contains("must read a global parameter"), "{message}");
 
-    let closed = HdrConfig { ratio: 0.5, ..WINDOW };
+    let closed = AudioHdrConfig { ratio: 0.5, ..WINDOW };
     let refused = mixer(Some(closed), None).prepare_apply(&world);
     let Err(SettingsError::InvalidValue { field, .. }) = refused else {
         panic!("a ratio under one was accepted");
@@ -310,9 +310,9 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
 fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {
         name: name.to_string(),
-        settings: ConcurrencySettings {
+        settings: AudioConcurrencySettings {
             max_count,
-            ducking: ConcurrencyDucking {
+            ducking: AudioConcurrencyDucking {
                 volume_scale: 0.5,
                 ..Default::default()
             },
@@ -333,7 +333,7 @@ impl Mix {
     fn join(&mut self, name: &str) -> Result<acacia_audio_core::AudioVoiceId, acacia_audio_core::AudioError> {
         let clip = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
         let options = AudioPlayOptions {
-            concurrency: ConcurrencyOptions {
+            concurrency: AudioConcurrencyOptions {
                 groups: vec![name.to_string()],
                 ..Default::default()
             },
@@ -342,7 +342,7 @@ impl Mix {
         AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).play(&clip, &options)
     }
 
-    fn group(&self, name: &str) -> Option<ConcurrencySettings> {
+    fn group(&self, name: &str) -> Option<AudioConcurrencySettings> {
         AudioState::of(&self.app.world.resource::<Audio>()).get_concurrency(name)
     }
 }
@@ -363,13 +363,13 @@ fn a_declared_group_holds_its_voices_once_the_plugin_builds() {
 fn a_changed_file_changes_and_removes_its_groups_and_leaves_a_scripts() {
     let mut mix = Mix::of(grouped(vec![group("Steps", 1), group("Voices", 2)]));
     AudioState::of_mut(&mut mix.app.world.resource_mut::<Audio>())
-        .configure_concurrency("Script", ConcurrencySettings::default())
+        .configure_concurrency("Script", AudioConcurrencySettings::default())
         .unwrap();
     mix.apply(grouped(vec![group("Steps", 3), group("Wind", 4)]));
     assert_eq!(mix.group("Steps"), Some(group("Steps", 3).settings));
     assert_eq!(mix.group("Wind"), Some(group("Wind", 4).settings));
     assert_eq!(mix.group("Voices"), None);
-    assert_eq!(mix.group("Script"), Some(ConcurrencySettings::default()));
+    assert_eq!(mix.group("Script"), Some(AudioConcurrencySettings::default()));
 }
 
 #[test]
@@ -397,11 +397,11 @@ fn haptic(device: u32) -> HapticBusRow {
         device,
         low_gain: 0.5,
         high_gain: 1.5,
-        envelope: EnvelopeOptions {
+        envelope: AudioEnvelopeOptions {
             attack_ms: 5.0,
             release_ms: 50.0,
             hop_size: 128,
-            mode: EnvelopeMode::Rms,
+            mode: AudioEnvelopeMode::Rms,
         },
     }
 }

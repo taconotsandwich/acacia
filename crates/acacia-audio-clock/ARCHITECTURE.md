@@ -14,7 +14,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns musical time: `BeatClock` over a `TempoMap`, `Quantization`
   grids, `BeatTracker` notices, and `AudioScheduledTime`, an absolute sample
   or a retained `MusicalTime` that tempo edits move until first use.
-- Owns `AutomationCurve` and `ClockAutomationTarget`, `AudioFade` and
+- Owns `AutomationCurve` and `AudioAutomationTarget`, `AudioFade` and
   `FadeShape`, `AudioEffect`, `AudioSendTap` and `AudioSessionState`.
 - Owns the render-thread transport: `runtime_channel` and the
   non-blocking `Mailbox`.
@@ -30,7 +30,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `clock::beat_clock` | `BeatClock`, `TempoMap`, `TempoSegment`; beat and sample conversion, meter, tick resolution, subscribed subdivisions |
 | `clock::scheduling` | `Quantization`, `BeatNotice`, `quantize`; `src/clock/scheduling/tracker.rs` holds `BeatTracker` |
 | `clock::deadline` | `AudioScheduledTime`, `MusicalTime`, `DeadlineUpdate`, `schedule_beat` and `schedule_quantized`; `src/clock/deadline/recording.rs` holds the serde records and `ReplaySchedule` |
-| `clock::automation` | `AutomationPoint`, `AutomationCurve`; `src/clock/automation/control.rs` holds `ClockAutomationTarget` and `AutomationHandle` |
+| `clock::automation` | `AudioAutomationPoint`, `AutomationCurve`; `src/clock/automation/control.rs` holds `AudioAutomationTarget` and `AudioAutomation` |
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
 | `fade`, `fade_shape`, `audio_effect`, `audio_send_tap`, `session` | `AudioFade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
@@ -97,7 +97,7 @@ bars, ticks and subscribed subdivisions since the last poll.
 
 ## Features
 
-- `script-bridge`: `ClockAutomationTargetInternal::is_bus` for the
+- `script-bridge`: `AudioAutomationTargetInternal::is_bus` for the
   managed bridge; turned on by `acacia-audio-device` and
   `acacia-audio-capture`.
 - `test-support`: makes `DspClock::session` and the deadline recording

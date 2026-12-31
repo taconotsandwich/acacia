@@ -2,10 +2,10 @@ use super::*;
 use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::AudioListenerBlend;
 use acacia_audio_spatial::ListenerState;
-use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
+use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
 
 fn routing(
-    options: AmbisonicOptions,
+    options: AudioAmbisonicOptions,
     listeners: ListenerSet,
     selection: AudioListenerSelection,
     input: [f32; 4],
@@ -34,7 +34,7 @@ fn close(actual: [f32; 2], expected: [f32; 2]) {
 
 #[test]
 fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
-    let options = AmbisonicOptions::default();
+    let options = AudioAmbisonicOptions::default();
     close(
         routing(
             options,
@@ -46,7 +46,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
     );
     close(
         routing(
-            AmbisonicOptions {
+            AudioAmbisonicOptions {
                 rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
                 ..options
             },
@@ -75,8 +75,8 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
     );
     close(
         routing(
-            AmbisonicOptions {
-                space: AmbisonicSpace::Listener,
+            AudioAmbisonicOptions {
+                space: AudioAmbisonicSpace::Listener,
                 ..options
             },
             listeners,

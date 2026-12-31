@@ -2,7 +2,7 @@
 
 use acacia_audio_core::AudioBusId;
 
-use crate::GeometryDimension;
+use crate::AudioGeometryDimension;
 use crate::reverb_send::MAX_REVERB_BUSES;
 use crate::reverb_snapshot::PreparedAudioReverbZones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -12,7 +12,7 @@ use crate::spatial::listeners::{AudioListener, ListenerZoneFilter};
 /// One eligible authored zone/room reverb send contributing to a listener.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReverbZoneContribution {
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub bus: AudioBusId,
     pub bus_slot: usize,
     pub priority: i32,
@@ -85,7 +85,7 @@ impl PreparedAudioReverbZones {
                 }
             };
             match filter.dimension {
-                GeometryDimension::TwoD => {
+                AudioGeometryDimension::TwoD => {
                     #[cfg(feature = "dimension-2d")]
                     {
                         let mut scratch = vec![NormalizedItem::default(); self.scratch.len()];
@@ -105,7 +105,7 @@ impl PreparedAudioReverbZones {
                         );
                     }
                 }
-                GeometryDimension::ThreeD => {
+                AudioGeometryDimension::ThreeD => {
                     #[cfg(feature = "dimension-3d")]
                     {
                         let mut scratch = vec![NormalizedItem::default(); self.scratch.len()];

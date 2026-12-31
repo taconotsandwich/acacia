@@ -15,9 +15,9 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
-use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::oscillator::AudioOscillatorOptions,
+    voice::granular::AudioGranularOptions, voice::oscillator::AudioOscillatorOptions,
     voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality,
 };
 
@@ -254,7 +254,7 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
     run.audio
         .try_send(AudioCommand::StopVoice {
             voice_id: voice,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     run.render(71);
@@ -293,7 +293,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
             },
         )
         .unwrap();
-    let granular = GranularOptions {
+    let granular = AudioGranularOptions {
         seed: 918,
         grains_per_second: 400.0,
         ..Default::default()
@@ -315,7 +315,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
         )
         .unwrap();
     run.audio
-        .set_granular(grain, GranularOptions { seed: 4567, ..granular })
+        .set_granular(grain, AudioGranularOptions { seed: 4567, ..granular })
         .unwrap();
     run.render(511);
     run.audio.seek_granular(grain, 0.004, 0.002).unwrap();
@@ -372,7 +372,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
             &AudioPlayOptions {
                 volume: 0.4,
                 looping: true,
-                ambisonic: Some(AmbisonicOptions {
+                ambisonic: Some(AudioAmbisonicOptions {
                     rotation: glam::Quat::from_rotation_y(0.37),
                     ..Default::default()
                 }),

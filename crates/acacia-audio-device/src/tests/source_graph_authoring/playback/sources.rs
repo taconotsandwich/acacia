@@ -4,8 +4,8 @@
 use crate::AudioState;
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind as Kind;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::authoring::AudioGraphSchema;
 use acacia_graph::GraphListValue;
 
@@ -122,8 +122,8 @@ fn authored_wind_plays_what_the_programmatic_node_plays() {
 
     let value = |name: &str, value| Kind::Input {
         name: name.into(),
-        signal: GraphSignal::Float,
-        default: Some(GraphValue::Float(value)),
+        signal: AudioGraphSignal::Float,
+        default: Some(AudioGraphValue::Float(value)),
     };
     let mut programmatic = AudioSourceGraphDefinition::default();
     programmatic
@@ -136,7 +136,7 @@ fn authored_wind_plays_what_the_programmatic_node_plays() {
 
     let control = |audio: &mut AudioState, voice| {
         audio
-            .set_graph_value(voice, "speed", GraphValue::Float(1.0), 1_024)
+            .set_graph_value(voice, "speed", AudioGraphValue::Float(1.0), 1_024)
             .unwrap();
     };
     let controlled = render(&authored, 4_800, control);
@@ -300,7 +300,7 @@ fn authored_modes_play_what_the_programmatic_bank_plays() {
             1,
             Kind::Input {
                 name: "strike".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -308,8 +308,8 @@ fn authored_modes_play_what_the_programmatic_bank_plays() {
             2,
             Kind::Input {
                 name: "velocity".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(
@@ -327,7 +327,7 @@ fn authored_modes_play_what_the_programmatic_bank_plays() {
 
     let control = |audio: &mut AudioState, voice| {
         audio
-            .set_graph_value(voice, "velocity", GraphValue::Float(0.5), 100)
+            .set_graph_value(voice, "velocity", AudioGraphValue::Float(0.5), 100)
             .unwrap();
         audio.trigger_graph(voice, "strike", 100).unwrap();
         audio.trigger_graph(voice, "strike", 2_411).unwrap();

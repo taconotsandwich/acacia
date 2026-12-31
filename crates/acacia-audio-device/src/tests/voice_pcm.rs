@@ -1,7 +1,8 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{
-    AudioBusId, AudioVoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
+    AudioBusId, AudioVoiceId, channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip,
+    clip::AudioClipData,
 };
 
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -20,7 +21,7 @@ struct Harness {
 #[test]
 fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
     for layout in [
-        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
         AudioSpeakerLayout::surround_7_1_4(),
         AudioSpeakerLayout::discrete(64).unwrap(),
     ] {
@@ -130,7 +131,7 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.5,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     h.render(4);
@@ -176,7 +177,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.1,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     let mut first = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
@@ -227,7 +228,7 @@ fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
     h.render(4);
     assert!(!reader.read(&mut [0.0; 8]).unwrap().discontinuous);
     assert!(reader.read(&mut [0.0; 8]).unwrap().discontinuous);
-    h.audio.stop(voice, AudioFade::NONE).unwrap();
+    h.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     h.drain();
     assert!(reader.status().finished);
     assert!(h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).is_err());

@@ -1,4 +1,4 @@
-use acacia_audio_clock::{AutomationCurve, AutomationPoint};
+use acacia_audio_clock::{AudioAutomationPoint, AutomationCurve};
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::effects::chain::EffectChainInternal;
@@ -9,7 +9,7 @@ use serde::{Serializer, ser::SerializeSeq};
 use acacia_audio_mixer::processor_snapshot as snapshot;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedEffectParameter<P = Vec<AutomationPoint>> {
+pub struct RecordedEffectParameter<P = Vec<AudioAutomationPoint>> {
     pub base: f32,
     pub modulated: bool,
     pub automation: P,

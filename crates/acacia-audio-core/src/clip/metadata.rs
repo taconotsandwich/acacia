@@ -30,7 +30,7 @@ pub struct AudioSampleLoop {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AudioClipMetadata {
     #[serde(default)]
-    pub ambisonic_format: Option<crate::AmbisonicFormat>,
+    pub ambisonic_format: Option<crate::AudioAmbisonicFormat>,
     #[serde(default)]
     pub speaker_layout: Option<crate::AudioSpeakerLayout>,
     /// Ordered by source frame, then identifier.

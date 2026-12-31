@@ -268,7 +268,7 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
         let mut audio = game.audio.borrow_mut();
         // -12.0412 dB is a quarter.
         audio.1.register_snapshot(&gains("duck", 1, -12.0412)).unwrap();
-        audio.1.activate_snapshot("duck", AudioFade::NONE).unwrap();
+        audio.1.activate_snapshot("duck", AudioFade::IMMEDIATE).unwrap();
         audio.1.update_snapshots().unwrap();
     }
     let level = |game: &Game| *game.render().last().unwrap();
@@ -287,7 +287,7 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
 
     {
         let mut audio = game.audio.borrow_mut();
-        audio.1.deactivate_snapshot("duck", AudioFade::NONE).unwrap();
+        audio.1.deactivate_snapshot("duck", AudioFade::IMMEDIATE).unwrap();
         audio.1.update_snapshots().unwrap();
     }
     assert!((level(&game) - 0.5).abs() < 1.0e-3);

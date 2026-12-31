@@ -12,7 +12,7 @@ fn bounded_steps_keep_exact_statistics_and_flush_the_final_sample() {
     let mut analysis = AudioClipAnalysis::new(
         &source,
         &AudioClipAnalysisOptions {
-            envelope: Some(EnvelopeOptions {
+            envelope: Some(AudioEnvelopeOptions {
                 attack_ms: 0.0,
                 release_ms: 0.0,
                 hop_size: 256,
@@ -100,19 +100,19 @@ fn all_taps_flush_partial_hops_at_the_same_source_clock() {
             hop_size: 256,
             ..Default::default()
         }),
-        constant_q: Some(crate::ConstantQOptions {
+        constant_q: Some(crate::AudioConstantQOptions {
             min_hz: 1500.0,
             bands: 1,
             hop_size: 256,
             ..Default::default()
         }),
-        onset: Some(crate::OnsetOptions::default()),
+        onset: Some(crate::AudioOnsetOptions::default()),
         ..Default::default()
     };
     let mut analysis = AudioClipAnalysis::new(&source, &options, &acacia_audio_core::AudioMemory::default()).unwrap();
     analysis.step(65536).unwrap();
     let mut spectrum = crate::AudioSpectrumSnapshot::default();
-    let mut constant_q = crate::ConstantQSnapshot::default();
+    let mut constant_q = crate::AudioConstantQSnapshot::default();
     assert!(analysis.read_spectrum(&mut spectrum));
     assert!(analysis.read_constant_q(&mut constant_q));
     assert_eq!(spectrum.dsp_sample, 1500);

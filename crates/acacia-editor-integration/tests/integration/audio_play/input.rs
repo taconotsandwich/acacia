@@ -13,7 +13,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use super::{enter, output_turn, write_manifest};
 
 use acacia_audio::engine::AudioState;
-use acacia_audio::{Audio, AudioClip, AudioMixer, AudioOutputMode, AudioPlayOptions, EnvelopeOptions};
+use acacia_audio::{Audio, AudioClip, AudioEnvelopeOptions, AudioMixer, AudioOutputMode, AudioPlayOptions};
 use acacia_input::control_path::InputDeviceId;
 use acacia_input::engine::InputState;
 use acacia_input::provider::{InputDeviceDescription, RawInputEvent};
@@ -121,7 +121,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     {
         let world = backend.session_world_mut().unwrap();
         InputState::of_mut(&mut world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
-        let instant = EnvelopeOptions {
+        let instant = AudioEnvelopeOptions {
             attack_ms: 0.0,
             release_ms: 0.0,
             ..Default::default()

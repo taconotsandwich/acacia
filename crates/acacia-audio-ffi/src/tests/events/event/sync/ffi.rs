@@ -49,8 +49,8 @@ fn owner_scope_crosses_the_c_abi() {
         }],
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     };
     let event = events.create(Arc::new(definition)).unwrap();
     app.add_resource(events);

@@ -4,7 +4,7 @@ use super::*;
 fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
     let clip = AudioClip::buffered(vec![0.3; 73].into(), 24000, 1, 73, 73.0 / 24000.0);
     let memory = acacia_audio_core::AudioMemory::default();
-    let options = GranularOptions {
+    let options = AudioGranularOptions {
         grains_per_second: 913.0,
         ..Default::default()
     };

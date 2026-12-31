@@ -4,7 +4,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
-use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioBusId, AudioError, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::config::AudioVcaConfig;
@@ -156,8 +156,8 @@ fn close_samples<const N: usize>(actual: [f32; N], expected: [f32; N]) {
         close(actual, expected);
     }
 }
-fn point(value: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(value: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample: 0,
         value,
         shape: FadeShape::Linear,
@@ -216,10 +216,12 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
         volume_db: -6.0206,
     });
     let mut h = Harness::new(config, 64);
-    h.mixer.set_bus_volume(AudioBusId(1), 0.8, AudioFade::NONE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(1), 0.8, AudioFade::IMMEDIATE)
+        .unwrap();
     let curve = h
         .mixer
-        .schedule_automation(ClockAutomationTarget::BusGain(AudioBusId(1)), &[point(0.5)])
+        .schedule_automation(AudioAutomationTarget::BusGain(AudioBusId(1)), &[point(0.5)])
         .unwrap();
     let multiply = h.install(0, constant(0.5));
     let add = h.install(1, constant(0.1).with_combination(AudioModulationCombination::Add));
@@ -233,7 +235,7 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    h.mixer.activate_snapshot("quiet", AudioFade::NONE).unwrap();
+    h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     close(h.samples::<1>()[0], 0.075);
     let replace = h.install(2, constant(0.6).with_combination(AudioModulationCombination::Replace));
@@ -243,7 +245,7 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     h.mixer.set_modulator(AudioBusId(1), multiply.slot(), None).unwrap();
     close(h.samples::<1>()[0], 0.1);
     h.mixer.cancel_automation(curve).unwrap();
-    h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     close(h.samples::<1>()[0], 0.4);
     assert_eq!(h.mixer.bus_volume(AudioBusId(1)), Some(0.8));
@@ -306,7 +308,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     let curve = h
         .mixer
         .schedule_automation(
-            ClockAutomationTarget::EffectParameter { effect: gain, index: 0 },
+            AudioAutomationTarget::EffectParameter { effect: gain, index: 0 },
             &[point(-6.0)],
         )
         .unwrap();
@@ -341,7 +343,9 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
 #[test]
 fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
     let mut h = Harness::new(config(), 64);
-    h.mixer.set_bus_volume(AudioBusId(1), 0.5, AudioFade::NONE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(1), 0.5, AudioFade::IMMEDIATE)
+        .unwrap();
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         h.mixer.set_send(AudioBusId(1), AudioBusId(2), 0.5, tap).unwrap();
     }
@@ -366,7 +370,7 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
     let curve = h
         .mixer
         .schedule_automation(
-            ClockAutomationTarget::BusSend {
+            AudioAutomationTarget::BusSend {
                 source: AudioBusId(1),
                 destination: AudioBusId(2),
                 tap: AudioSendTap::PostFader,

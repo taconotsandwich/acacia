@@ -4,7 +4,7 @@ use super::status_from_audio_error;
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
 };
-use acacia_audio_core::{AudioChannelMixMatrix, AudioError, AudioMemory, ConcurrencyOptions};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioConcurrencyOptions, AudioError, AudioMemory};
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
@@ -31,7 +31,7 @@ pub(super) struct PreparedPlayback<'a> {
     pub(super) spatializer: &'a [u8],
     pub(super) preset: Option<PresetInput<'a>>,
     pub(super) markers: &'a [f32],
-    pub(super) concurrency: ConcurrencyOptions,
+    pub(super) concurrency: AudioConcurrencyOptions,
     pub(super) mix_matrix: Option<AudioChannelMixMatrix>,
     pub(super) ambisonic: In<'a, FfiAudioAmbisonicOptions>,
     pub(super) curve: &'a [FfiAudioAttenuationPoint],

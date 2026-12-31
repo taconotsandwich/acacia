@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum ClockAutomationTarget {
+pub enum AudioAutomationTarget {
     /// Multiplies the voice's base gain and volume fades before modulation.
     VoiceGain(AudioVoiceId),
     /// Overrides base pan in -1..=1 before modulation; cancellation reveals the current base pan.
@@ -34,7 +34,7 @@ pub enum ClockAutomationTarget {
     EffectParameter { effect: AudioEffect, index: usize },
 }
 
-impl ClockAutomationTarget {
+impl AudioAutomationTarget {
     fn range(self) -> Option<(f32, f32)> {
         match self {
             Self::VoiceGain(_) | Self::BusGain(_) | Self::VoiceSend { .. } | Self::BusSend { .. } => {
@@ -45,7 +45,7 @@ impl ClockAutomationTarget {
             Self::EffectParameter { .. } => None,
         }
     }
-    pub fn validate_points(self, points: &[super::AutomationPoint]) -> Result<(), AudioError> {
+    pub fn validate_points(self, points: &[super::AudioAutomationPoint]) -> Result<(), AudioError> {
         match self.range() {
             Some((min, max)) => AutomationCurve::validate_points_range(points, min, max),
             None => AutomationCurve::validate_points(points),
@@ -56,13 +56,13 @@ impl ClockAutomationTarget {
 /// Identity of an accepted clock curve. Editing preserves identity; scheduling
 /// another curve for the same target or cancelling it invalidates this handle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct AutomationHandle {
+pub struct AudioAutomation {
     pub(crate) id: u64,
-    pub(crate) target: ClockAutomationTarget,
+    pub(crate) target: AudioAutomationTarget,
 }
 
-impl AutomationHandle {
-    pub fn from_parts(id: u64, target: ClockAutomationTarget) -> Self {
+impl AudioAutomation {
+    pub fn from_parts(id: u64, target: AudioAutomationTarget) -> Self {
         Self { id, target }
     }
 
@@ -70,19 +70,19 @@ impl AutomationHandle {
         self.id
     }
 
-    pub fn target(self) -> ClockAutomationTarget {
+    pub fn target(self) -> AudioAutomationTarget {
         self.target
     }
 }
 
 #[derive(Debug, Default, Clone)]
 pub struct AutomationTrack {
-    pub handle: Option<AutomationHandle>,
+    pub handle: Option<AudioAutomation>,
     pub curve: AutomationCurve,
 }
 
 impl AutomationTrack {
-    pub fn get(&self, handle: AutomationHandle) -> Result<&AutomationCurve, AudioError> {
+    pub fn get(&self, handle: AudioAutomation) -> Result<&AutomationCurve, AudioError> {
         if self.handle == Some(handle) {
             Ok(&self.curve)
         } else {
@@ -97,12 +97,12 @@ fn invalid(reason: &'static str) -> AudioError {
     }
 }
 
-pub trait AutomationHandleInternal: Sized {
-    fn new(target: ClockAutomationTarget) -> Self;
+pub trait AudioAutomationInternal: Sized {
+    fn new(target: AudioAutomationTarget) -> Self;
 }
 
-impl AutomationHandleInternal for AutomationHandle {
-    fn new(target: ClockAutomationTarget) -> Self {
+impl AudioAutomationInternal for AudioAutomation {
+    fn new(target: AudioAutomationTarget) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
@@ -110,7 +110,7 @@ impl AutomationHandleInternal for AutomationHandle {
         Self { id, target }
     }
 }
-pub trait ClockAutomationTargetInternal: Sized + Copy {
+pub trait AudioAutomationTargetInternal: Sized + Copy {
     fn voice(self) -> Result<AudioVoiceId, AudioError>;
 
     fn voice_slot(self, send_slot: impl FnOnce(AudioBusId, AudioSendTap) -> Option<usize>)
@@ -120,7 +120,7 @@ pub trait ClockAutomationTargetInternal: Sized + Copy {
     fn is_bus(self) -> bool;
 }
 
-impl ClockAutomationTargetInternal for ClockAutomationTarget {
+impl AudioAutomationTargetInternal for AudioAutomationTarget {
     fn voice(self) -> Result<AudioVoiceId, AudioError> {
         match self {
             Self::VoiceGain(voice)
@@ -170,11 +170,11 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
     }
 }
 
-pub trait ClockAutomationValidationInternal: Sized {
+pub trait AudioAutomationValidationInternal: Sized {
     fn validate(self, curve: &AutomationCurve) -> Result<(), AudioError>;
 }
 
-impl ClockAutomationValidationInternal for ClockAutomationTarget {
+impl AudioAutomationValidationInternal for AudioAutomationTarget {
     fn validate(self, curve: &AutomationCurve) -> Result<(), AudioError> {
         self.range().map_or(Ok(()), |(min, max)| curve.validate_range(min, max))
     }

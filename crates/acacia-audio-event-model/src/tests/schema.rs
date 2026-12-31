@@ -89,7 +89,7 @@ fn a_state_group_references_the_snapshots_its_states_hold() {
             state("fight", Some("mix/fight")),
         ],
         default_state: "calm".into(),
-        default_transition: AudioFade::NONE,
+        default_transition: AudioFade::IMMEDIATE,
         transitions: Vec::new(),
     };
     group.validate().expect("a valid group");

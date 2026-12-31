@@ -1,21 +1,21 @@
 use crate::config::{AudioMasterConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
-use crate::{AudioCommand, HdrConfig, HdrReleaseMode, VoiceStart};
+use crate::{AudioCommand, AudioHdrConfig, AudioHdrReleaseMode, VoiceStart};
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 
 /// Lowers what passes -12 dB to a quarter of its excess, at once.
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.0,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 
 /// Two 64-frame stereo blocks of one voice on a master bus with `hdr`.
-fn render(hdr: Option<HdrConfig>, volume: f32) -> Vec<f32> {
+fn render(hdr: Option<AudioHdrConfig>, volume: f32) -> Vec<f32> {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         buffer_size: 64,
         master: AudioMasterConfig {

@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_mixer::effects::chain::parameters::PreparedEffectInternal;
-use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::AudioEffectLoadState;
 use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next_pending};
 use acacia_loader::Handle;
 
@@ -16,12 +16,12 @@ impl AudioState {
         self.pending_voice_impulses.remove(&(voice.0, slot));
         if let AudioEffectConfig::ConvolutionReverb { ir, .. } = config {
             let state = if ir.is_empty() {
-                EffectLoadState::NeedsImpulse
+                AudioEffectLoadState::NeedsImpulse
             } else {
                 match PendingImpulse::new(config, self.banks()) {
                     Ok(pending) => {
                         self.pending_voice_impulses.insert((voice.0, slot), pending);
-                        EffectLoadState::Loading
+                        AudioEffectLoadState::Loading
                     }
                     Err(error) => {
                         self.set_voice_effect_load_error(voice, slot, &error);
@@ -51,7 +51,7 @@ impl AudioState {
             };
             match pending.prepare(limits, rate, &layout, &self.memory(), &mut resolve) {
                 Ok(Some(effect)) => match self.submit_voice_impulse(handle, effect) {
-                    Ok(()) => self.set_voice_effect_load_state(voice, slot, EffectLoadState::Ready),
+                    Ok(()) => self.set_voice_effect_load_state(voice, slot, AudioEffectLoadState::Ready),
                     Err(effect) => {
                         pending.retry(effect);
                         self.pending_voice_impulses.insert(key, pending);
@@ -84,7 +84,7 @@ impl AudioState {
         self.submit_voice_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.pending_voice_impulses.remove(&(voice.0, handle.slot));
-        self.set_voice_effect_load_state(voice, handle.slot, EffectLoadState::Ready);
+        self.set_voice_effect_load_state(voice, handle.slot, AudioEffectLoadState::Ready);
         Ok(())
     }
 
@@ -133,7 +133,7 @@ impl AudioState {
         }
     }
 
-    fn set_voice_effect_load_state(&mut self, voice: AudioVoiceId, slot: usize, state: EffectLoadState) {
+    fn set_voice_effect_load_state(&mut self, voice: AudioVoiceId, slot: usize, state: AudioEffectLoadState) {
         if let Some(effect) = self
             .tracked_voices
             .get_mut(&voice)

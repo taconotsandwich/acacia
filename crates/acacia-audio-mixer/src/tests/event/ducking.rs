@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn ducking_attacks_down_and_recovers_up_over_their_own_times() {
-    let settings = ConcurrencyDucking {
+    let settings = AudioConcurrencyDucking {
         attack_seconds: 0.25,
         recovery_seconds: 1.0,
         ..Default::default()

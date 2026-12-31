@@ -32,8 +32,8 @@ fn definition(instrument: Instrument, parameters: Vec<AudioEventParameterInfo>) 
         parameters,
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 
@@ -89,7 +89,7 @@ fn switch() -> Instrument {
         parameter: "surface".into(),
         cases: vec![case("grass"), case("stone")],
         default_event: Some("default.event".into()),
-        crossfade: AudioFade::NONE,
+        crossfade: AudioFade::IMMEDIATE,
         child: weighted(),
     })
 }
@@ -129,8 +129,8 @@ fn music_switch() -> Instrument {
             from: MusicRuleMatch::Any,
             to: MusicRuleMatch::Any,
             sync: MusicSync::Immediate,
-            fade_out: AudioFade::NONE,
-            fade_in: AudioFade::NONE,
+            fade_out: AudioFade::IMMEDIATE,
+            fade_in: AudioFade::IMMEDIATE,
             bridge: Some("bridge.event".into()),
             destination_marker: None,
         }],

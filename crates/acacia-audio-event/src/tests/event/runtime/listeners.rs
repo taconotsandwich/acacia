@@ -6,7 +6,7 @@ use acacia_audio_event_model::Instrument;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
@@ -222,7 +222,7 @@ fn event_distance_admission_uses_its_effective_listener_mask() {
     h.audio
         .configure_concurrency(
             "space",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
                 ..Default::default()
             },

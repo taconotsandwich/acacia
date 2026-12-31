@@ -86,7 +86,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         counts.created.load(Ordering::Relaxed),
         acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
-    audio.stop(voice, AudioFade::NONE).unwrap();
+    audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     let mut commands = receiver.try_iter().collect::<Vec<_>>().into_iter();
     let mut output = [0.0; 64];
     let operations = measure_memory_operations(|| {

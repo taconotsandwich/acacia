@@ -6,10 +6,10 @@ use acacia_audio_clock::FadeShape;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 #[cfg(feature = "convolution")]
-use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::AudioEffectLoadState;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
-use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioBusId, AudioError, RenderLimits, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -184,12 +184,12 @@ fn bus_presets_preserve_matching_send_automation_and_retire_replaced_targets() {
     let handle = h
         .mixer
         .schedule_automation(
-            ClockAutomationTarget::BusSend {
+            AudioAutomationTarget::BusSend {
                 source: h.dry,
                 destination: h.wet,
                 tap: AudioSendTap::PostFader,
             },
-            &[AutomationPoint {
+            &[AudioAutomationPoint {
                 dsp_sample: 0,
                 value: 0.5,
                 shape: FadeShape::Linear,
@@ -254,7 +254,7 @@ fn bus_preset_waits_for_every_asset_and_retries_full_queue_without_partial_insta
     acacia_loader::engine::handle_set_loading(&second);
     h.mixer
         .update_impulse_responses(|path| Ok(if path == "first" { impulse(0.5) } else { second.clone() }));
-    assert_eq!(h.mixer.preset_load_state(h.dry), Some(&EffectLoadState::Loading));
+    assert_eq!(h.mixer.preset_load_state(h.dry), Some(&AudioEffectLoadState::Loading));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), Some(old));
     assert!(h.queue.is_empty());
     close(&h.render(), 0.625);
@@ -268,7 +268,7 @@ fn bus_preset_waits_for_every_asset_and_retries_full_queue_without_partial_insta
     h.drain();
     h.mixer.update_impulse_responses(|_| panic!("prepared assets retained"));
     assert_eq!(h.queue.len(), 1);
-    assert_eq!(h.mixer.preset_load_state(h.dry), Some(&EffectLoadState::Ready));
+    assert_eq!(h.mixer.preset_load_state(h.dry), Some(&AudioEffectLoadState::Ready));
     assert!(h.mixer.effect(old).is_none());
     let command = h.queue.recv().unwrap();
     let operations = measure_memory_operations(|| {
@@ -298,7 +298,7 @@ fn bus_preset_loading_failure_and_stale_target_preserve_the_active_chain() {
     });
     assert!(matches!(
         h.mixer.preset_load_state(h.dry),
-        Some(EffectLoadState::Failed(_))
+        Some(AudioEffectLoadState::Failed(_))
     ));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), Some(old));
     assert!(h.queue.is_empty());
@@ -310,7 +310,7 @@ fn bus_preset_loading_failure_and_stale_target_preserve_the_active_chain() {
         .update_impulse_responses(|_| panic!("stale target must reject before loading"));
     assert!(matches!(
         h.mixer.preset_load_state(h.dry),
-        Some(EffectLoadState::Failed(_))
+        Some(AudioEffectLoadState::Failed(_))
     ));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), None);
     assert!(h.queue.is_empty());
@@ -336,7 +336,7 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    h.mixer.activate_snapshot("quiet", AudioFade::NONE).unwrap();
+    h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     h.mixer.update_impulse_responses(|_| Ok(impulse(0.25)));
@@ -345,7 +345,7 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
         h.render();
     }
     close(&h.render(), 0.25 * 10.0_f32.powf(-12.0 / 20.0));
-    h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     close(&h.render(), 0.25);

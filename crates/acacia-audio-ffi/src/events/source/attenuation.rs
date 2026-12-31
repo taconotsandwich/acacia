@@ -4,7 +4,7 @@ use crate::ffi_types::{FfiAudioAttenuationPoint, FfiAudioSource};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_spatial::{
-    spatial::PreparedAttenuation, spatial::attenuation::Attenuation, spatial::attenuation::AudioAttenuationMode,
+    spatial::PreparedAttenuation, spatial::attenuation::AudioAttenuation, spatial::attenuation::AudioAttenuationMode,
 };
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -77,7 +77,7 @@ unsafe fn read_curve<D: AudioSourceFfiDomain>(
 fn apply<D: AudioSourceFfiDomain>(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
-    attenuation: Attenuation,
+    attenuation: AudioAttenuation,
 ) -> StatusCode {
     if !world.is_alive(entity) {
         return error("entity is not alive", StatusCode::EntityDead);

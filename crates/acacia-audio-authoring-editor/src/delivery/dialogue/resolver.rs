@@ -126,7 +126,7 @@ fn start_once(
     let pick = played(&app.world.resource::<AudioEvents>(), root, lines)?;
     app.world
         .resource_mut::<AudioEvents>()
-        .stop(root, AudioFade::NONE)
+        .stop(root, AudioFade::IMMEDIATE)
         .map_err(text)?;
     for _ in 0..STOP_ROUNDS {
         app.update();

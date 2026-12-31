@@ -34,7 +34,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
         let mut audio = app.world.resource_mut::<Audio>();
         let state = AudioState::of_mut(&mut audio);
         if let Some(voice) = VOICE.take() {
-            state.stop(voice, AudioFade::NONE).map_err(error)?;
+            state.stop(voice, AudioFade::IMMEDIATE).map_err(error)?;
         }
         let samples = (0..44_100 * 4)
             .map(|frame| {
