@@ -46,6 +46,16 @@ fn windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface() {
             .any(|line| line == "cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols"),
         "{gnu:?}"
     );
+    let exports = directory.path().join("out-windows-gnu/exports.ver");
+    let filter = [
+        "cargo:rustc-link-arg-bin=acacia-runtime=-Xlinker".to_owned(),
+        format!(
+            "cargo:rustc-link-arg-bin=acacia-runtime=--version-script={}",
+            exports.display()
+        ),
+    ];
+    assert!(gnu.windows(2).any(|pair| pair == filter), "{gnu:?}");
+    assert_eq!(std::fs::read_to_string(exports).unwrap(), "{ local: _R*; _Z*; };\n");
     assert!(
         gnu.iter()
             .any(|line| line == "cargo:rustc-link-arg=-Wl,--no-gc-sections"),

@@ -441,6 +441,7 @@ fn windows_host_exports_only_for_managed_scripting() {
         let output = std::process::Command::new(&binary)
             .env("CARGO_CFG_TARGET_OS", "windows")
             .env("CARGO_CFG_TARGET_ENV", "gnu")
+            .env("OUT_DIR", directory.path())
             .env_remove("CARGO_FEATURE_SCRIPTING")
             .output()
             .unwrap();
@@ -450,9 +451,19 @@ fn windows_host_exports_only_for_managed_scripting() {
             String::from_utf8_lossy(&output.stderr)
         );
         let stdout = String::from_utf8(output.stdout).unwrap();
+        let exports = directory.path().join("exports.ver");
+        let version_script = format!(
+            "cargo:rustc-link-arg-bin=acacia-runtime=--version-script={}",
+            exports.display()
+        );
         let mut expected = vec!["cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS"];
         if managed {
             expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+            expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Xlinker");
+            expected.push(&version_script);
+            assert_eq!(std::fs::read_to_string(&exports).unwrap(), "{ local: _R*; _Z*; };\n");
+        } else {
+            assert!(!exports.exists());
         }
         expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--no-gc-sections");
         assert_eq!(stdout.lines().collect::<Vec<_>>(), expected, "{selected:?}");

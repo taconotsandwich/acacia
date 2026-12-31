@@ -488,12 +488,19 @@ const SERVER_MAIN: &str = "fn main() {\n\
 // ELF dynsym) so the managed `@main` resolver can resolve a `[DllImport]` against it.
 // Linux exports every symbol, not only `acacia_*`: linked plugins name their own
 // exports. Windows only needs exports when managed services are selected; Rust
-// plugins load through linker-section records. Every Windows host still disables
+// plugins load through linker-section records. GNU ld then exports every global
+// symbol but Rust's and C++'s mangled ones, which no import names: a dev host has
+// several times the 65,535 exports a PE image can hold. Every Windows host still disables
 // `--gc-sections`, which would empty those plugin and script registration sections.
 // Keyed on the build *target* OS and scoped to the `acacia-runtime` bin.
 fn render_host_build_rs(features: &[String], project_kind: acacia_project::manifest::ProjectKind) -> String {
     let windows_exports = if features.iter().any(|feature| feature == "scripting") {
-        "            println!(\"cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols\");\n"
+        r#"            let exports = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("exports.ver");
+            std::fs::write(&exports, "{ local: _R*; _Z*; };\n").unwrap();
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Xlinker");
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=--version-script={}", exports.display());
+"#
     } else {
         ""
     };

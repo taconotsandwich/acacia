@@ -140,6 +140,32 @@ fn host_archives_from_the_same_manifest_have_distinct_cache_identities() {
 }
 
 #[test]
+fn runtime_pack_files_fit_in_a_windows_path_below_the_users_cache() {
+    // The longest account name Windows allows and the longest file of the packs a publish restores.
+    let cache = r"C:\Users\a-name-of-twenty-chr\AppData\Local\acacia\toolchains\dotnet";
+    let pack_file = "microsoft.aspnetcore.app.runtime.win-x64/10.0.16/runtimes/win-x64/lib/net10.0/\
+                     Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions.dll";
+    let dir = tempfile::tempdir().unwrap();
+    let feed = dir.path().join("feed");
+    std::fs::create_dir(&feed).unwrap();
+    std::fs::write(feed.join("Acacia.Sdk.0.1.0.nupkg"), b"sdk").unwrap();
+    let windows = manifest::load_embedded(Host::from_os_arch("windows", "x86_64").unwrap()).unwrap();
+    let sdk = crate::DotnetSdk::from_install(
+        dir.path().join("sdk"),
+        dir.path().join("sdk/dotnet.exe"),
+        windows.version.clone(),
+        windows.host.as_str().to_owned(),
+        dir.path().join(install::cache_identity(&windows)),
+    );
+    let (sdk, _) = sdk.with_sdk_home(None, &feed, "0.1.0", None).unwrap();
+    let packages = sdk.nuget_packages.unwrap();
+    let below = packages.strip_prefix(dir.path()).unwrap().to_str().unwrap();
+
+    let length = [cache, below, pack_file].join("/").len();
+    assert!(length < 260, "{length} characters: {below}");
+}
+
+#[test]
 #[cfg(unix)]
 fn complete_cached_install_is_reused_without_network() {
     let temporary = tempfile::tempdir().unwrap();

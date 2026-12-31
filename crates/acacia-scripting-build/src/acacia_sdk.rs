@@ -191,6 +191,8 @@ fn hold_the_same_entries(packed: &Path, published: &Path, scratch: &Path, contro
 
 /// Content-addressed private `DOTNET_CLI_HOME` and `NUGET_PACKAGES` rooted under `base_cli_home`
 /// so `dotnet` resolves `Acacia.Sdk` from `feed_dir` without touching the user's real `~/.nuget`.
+/// The packages lie outside the home, in a folder with a short name: MSBuild cannot open a path of
+/// 260 characters on Windows, and a runtime pack's files take 140 of them.
 ///
 /// With a `project_dir`, the same configuration is also that project's own `NuGet.Config`, which
 /// NuGet finds for a restore the engine does not start. A file there that the engine did not
@@ -211,9 +213,9 @@ pub(crate) fn prepare_private_sdk_home(
         .map(|path| dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()));
 
     let key = sdk_home_key(&nupkg_bytes, &canonical_feed, fallback.as_deref());
-    let sdk_home = base_cli_home.join("sdk-homes").join(key);
+    let sdk_home = base_cli_home.join("sdk-homes").join(&key);
     let nuget_config_dir = sdk_home.join(".nuget").join("NuGet");
-    let nuget_packages_dir = sdk_home.join(".nuget").join("packages");
+    let nuget_packages_dir = base_cli_home.join("nuget").join(key);
     std::fs::create_dir_all(&nuget_config_dir)
         .map_err(|source| DotnetSdkError::io("create private NuGet config directory", &nuget_config_dir, source))?;
     std::fs::create_dir_all(&nuget_packages_dir)

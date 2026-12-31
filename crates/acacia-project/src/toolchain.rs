@@ -41,5 +41,26 @@ pub fn resolve_mingw_tool(name: &str) -> Result<PathBuf, ToolchainError> {
     for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
         dirs.push(PathBuf::from(extra));
     }
-    acacia_fs::find_executable_in(name, dirs).ok_or_else(|| ToolchainError::MissingMinGwTool { name: name.to_owned() })
+    find_mingw_tool(name, &dirs, cfg!(windows))
+        .ok_or_else(|| ToolchainError::MissingMinGwTool { name: name.to_owned() })
 }
+
+const MINGW_PREFIX: &str = "x86_64-w64-mingw32-";
+
+/// A MinGW-w64 for Windows itself names its compilers with the target prefix
+/// but its archiver and object tools without it, so on a Windows host the
+/// plain name counts in a directory that holds the prefixed compiler. On any
+/// other host a plain name there is the host's own tool.
+fn find_mingw_tool(name: &str, dirs: &[PathBuf], windows_host: bool) -> Option<PathBuf> {
+    let find = |name: &str, dir: &Path| acacia_fs::find_executable_in(name, [dir]);
+    dirs.iter().find_map(|dir| find(name, dir)).or_else(|| {
+        let plain = name.strip_prefix(MINGW_PREFIX).filter(|_| windows_host)?;
+        dirs.iter()
+            .filter(|dir| find(&format!("{MINGW_PREFIX}gcc"), dir).is_some())
+            .find_map(|dir| find(plain, dir))
+    })
+}
+
+#[cfg(test)]
+#[path = "tests/toolchain/mod.rs"]
+mod tests;
