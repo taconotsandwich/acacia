@@ -74,8 +74,8 @@ fn bench_graph_build(c: &mut Criterion<acacia_benchmark_support::Instructions>) 
 
 fn bench_ready_scan(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("phase_executor_ready_scan");
-    // Independent schedule-thread systems take the parallel path without
-    // dispatching workers, so the cost left is finding each ready node.
+    // Independent schedule-thread systems are all ready at once and none
+    // goes to a worker, so the cost left is finding each ready node.
     criterion_parameterized_cases!(
         group,
         [

@@ -69,17 +69,18 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`run_frame` initializes phases on first use. When the frame updates, it
-swaps event buffers, runs `EarlyUpdate`, ticks delayed destroys, then
-`FixedUpdate` zero or more times from the accumulated delta, `Update`
-and `LateUpdate`; when it renders, `PreRender`, `Render` and
-`PostRender`. A frame that skips rendering ends with
-`end_unrendered_frame`. Within a phase, conflicting accesses become edges
-in registration order and whole-world barriers split declared systems
-into segments. With `parallel`, outside `wasm32`, non-serial phases run
-each segment on `ReadyExecutor` (`src/schedule/executor/parallel.rs`),
-draining timings and samples in node order and flushing commands before
-each barrier; otherwise systems run in order on the calling thread.
+`run_frame` initializes phases on first use. When the frame updates, it swaps
+event buffers, runs `EarlyUpdate`, ticks delayed destroys, then `FixedUpdate`
+zero or more times from the accumulated delta, `Update` and `LateUpdate`;
+when it renders, `PreRender`, `Render` and `PostRender`. An unrendered frame
+ends with `end_unrendered_frame`. Within a phase, conflicting accesses become
+edges in registration order and whole-world barriers split declared systems
+into segments. With `parallel`, outside `wasm32`, a non-serial phase runs
+each segment on `ReadyExecutor` (`src/schedule/executor/parallel.rs`): on the
+schedule thread when its nodes cannot overlap or last ran for less than
+`SYSTEM_HAND_OFF` each on average, else on the pool. Timings and samples
+drain in node order, commands flush before each barrier. Otherwise systems
+run in order on the calling thread.
 
 ## Invariants and decisions
 
@@ -120,8 +121,7 @@ each barrier; otherwise systems run in order on the calling thread.
   `acacia-derive`, `acacia-profiler` with `profiler`. External: `glam`,
   `hashbrown`, `serde`, `smallvec`, `thiserror`, `tracing`, `uuid`;
   `rayon` with `parallel`; `web-time` on `wasm32`.
-- `acacia-ui-api` depends on it optionally, within the first-party
-  closure `dependency_contract` allows.
+- `acacia-ui-api` depends on it optionally, as `dependency_contract` allows.
 - Dependents: about 150 crates, among them `acacia-app`, `acacia-node`,
   `acacia-render`, `acacia-events` (`ecs`) and `acacia-runtime`.
 
