@@ -37,7 +37,7 @@ pub mod disable;
 pub mod dynamic;
 pub mod event;
 pub mod hierarchy;
-mod id_map;
+pub mod id_map;
 pub mod multi_instance;
 pub mod node_guard;
 mod owned_value;

@@ -6,7 +6,7 @@ const MULTIPLIER: u64 = 0x9E37_79B9_7F4A_7C15;
 /// Hashes keys the process assigned itself, which callers cannot choose and
 /// which are looked up on every component write and resource access.
 #[derive(Default)]
-pub(crate) struct IdHasher(u64);
+pub struct IdHasher(u64);
 
 impl Hasher for IdHasher {
     #[inline]
@@ -33,4 +33,9 @@ impl Hasher for IdHasher {
     }
 }
 
-pub(crate) type IdMap<K, V> = HashMap<K, V, BuildHasherDefault<IdHasher>>;
+/// A map keyed by such ids.
+pub type IdMap<K, V> = HashMap<K, V, BuildHasherDefault<IdHasher>>;
+
+#[cfg(test)]
+#[path = "tests/id_map/mod.rs"]
+mod tests;
