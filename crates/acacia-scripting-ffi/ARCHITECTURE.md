@@ -64,7 +64,7 @@ prepare, nodes, finish. Declared-access nodes (`ManagedDeclaredSystem`) run
 on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
 defer as script/domain commands flushed by `finish_lifecycle_phase`, which applies declared nodes'
 clock sets first; a `WorldExclusive` node applies them first and its own become the snapshot. Event
-waves keep a `DispatchClock` the same way. `script_application_signals` runs at `Phase::PostRender`.
+waves keep a `DispatchClock` the same way. `script_application_signals` runs as a frame-end system.
 A `ScriptHarness` reconciles the same graph into its own phase executors and runs one per test step, on a hand-set clock.
 
 ## Invariants and decisions
@@ -88,8 +88,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
    script host, so both see one time driver.
 7. One despawn observer fires `OnDisable` and `OnDestroy`, then runs the detach hooks, for every despawn path, including timer-delayed
    `tick_delayed_destroys`. The rollback of a failed attach runs the hooks too; the discard of all storage runs only them.
-8. Application signals fire at PostRender, so every script has run Start;
-   `OnApplicationQuit` fires once, before `OnDisable` and `OnDestroy`.
+8. Application signals fire at frame end (`PostRender` or `end_unrendered_frame`)
+   via a private cursor resource; `OnApplicationQuit` precedes teardown.
 9. A cloned entity's scripts are deep copies with managed handles
    neutralized, staged through `PendingScriptFields`, so a clone never
    aliases a live managed instance.

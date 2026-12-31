@@ -90,8 +90,8 @@ lifecycle systems.
 7. `ArenaAllocator` claims its storage again whenever no allocation is
    live, since an empty arena may sit at another address. Firmware must
    not allocate from an interrupt that can preempt the lock holder.
-8. The application signal system owns its `ApplicationSignalCursor`, so
-   `OnApplicationQuit` fires once however often exit is requested.
+8. A crate-private cursor resource tracks consumed signals for the
+   frame-end dispatcher, so each signal fires once across frames.
 
 ## Dependencies
 

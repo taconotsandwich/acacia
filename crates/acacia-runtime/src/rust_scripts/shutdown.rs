@@ -1,11 +1,8 @@
-use std::sync::Arc;
-
 use acacia_app::{App, ApplicationFocus, ApplicationLifecycle, ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{Resource, World};
 use acacia_script_host::{
     application::run_native_application_signal, mask::Callback, registry::NativeScriptRegistry,
-    schedule::NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, schedule::native_script_application_signal_key,
-    teardown::run_native_despawn_teardown,
+    schedule::native_script_application_signal_key, teardown::run_native_despawn_teardown,
 };
 use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET;
 
@@ -14,22 +11,36 @@ struct NativeApplicationCursor(ApplicationSignalCursor);
 
 impl Resource for NativeApplicationCursor {}
 
-pub(super) fn install_application_lifecycle(app: &mut App, registry: Arc<NativeScriptRegistry>) {
-    app.world.insert_resource(NativeApplicationCursor::default());
-    let signals = Arc::clone(&registry);
-    app.schedule.upsert_exclusive_system(
-        NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
+struct NativeShutdownHook;
+
+pub(super) fn install_application_lifecycle(app: &mut App) {
+    if app.world.get_resource::<NativeApplicationCursor>().is_none() {
+        app.world.insert_resource(NativeApplicationCursor::default());
+    }
+    app.schedule.upsert_frame_end_system(
         native_script_application_signal_key(),
         NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET,
-        move |world| dispatch_signals(world, &signals, false),
+        dispatch_native_application_signals,
     );
-    app.add_shutdown_hook("native-scripts", move |world| {
-        dispatch_signals(world, &registry, true);
-        let detached = detach_native_scripts(world, &registry);
-        end_rust_input_session(world);
-        detached?;
-        Ok(())
-    });
+    if app.schedule.insert_marker::<NativeShutdownHook>() {
+        app.add_shutdown_hook("native-scripts", |world| {
+            let Some(registry) = super::native_script_registry_for_world(world) else {
+                return Ok(());
+            };
+            dispatch_signals(world, &registry, true);
+            let detached = detach_native_scripts(world, &registry);
+            end_rust_input_session(world);
+            detached?;
+            Ok(())
+        });
+    }
+}
+
+fn dispatch_native_application_signals(world: &mut World) {
+    let Some(registry) = super::native_script_registry_for_world(world) else {
+        return;
+    };
+    dispatch_signals(world, &registry, false);
 }
 
 /// End the Rust scripts' input session once they are detached, as a C#

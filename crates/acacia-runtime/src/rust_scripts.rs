@@ -358,7 +358,7 @@ mod wiring {
             "engine_event_sync",
             acacia_events::EngineEventQueue::sync_ecs_events,
         );
-        super::shutdown::install_application_lifecycle(app, handle.clone());
+        super::shutdown::install_application_lifecycle(app);
     }
 
     /// Attach authored native Rust scripts on the startup world, once, at boot.

@@ -1,11 +1,16 @@
 use acacia_app::app::App;
 use acacia_app::{ApplicationSignal, ApplicationSignalCursor};
-use acacia_ecs::Phase;
+use acacia_ecs::{Phase, Resource, World};
 use acacia_script_time::time::install_script_time;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
 use crate::systems::{script_active_transitions, script_application_signal, script_swap_events};
+
+#[derive(Default)]
+struct ManagedApplicationCursor(ApplicationSignalCursor);
+
+impl Resource for ManagedApplicationCursor {}
 
 pub(super) fn install_script_schedule(app: &mut App) {
     // The script clock. Shared with the native Rust-script host rather than owned
@@ -41,9 +46,12 @@ pub(super) fn install_script_schedule(app: &mut App) {
     }
 }
 
-/// Install the managed application-signal dispatch at `Phase::PostRender`.
+/// Install the managed application-signal dispatch as a frame-end system in
+/// `"script_application_signals"`.
 ///
-/// Last phase in the frame, for two reasons that agree:
+/// Running at `Phase::PostRender` on rendered frames and via
+/// `Schedule::end_unrendered_frame` on unrendered frames preserves two
+/// invariants:
 ///
 /// - a quit requested from `Update` still reaches scripts in the frame it was
 ///   requested, because the windowing backend only checks for a requested exit
@@ -54,40 +62,48 @@ pub(super) fn install_script_schedule(app: &mut App) {
 /// Teardown is despawn-driven and runs after the schedule at process exit, so
 /// `OnApplicationQuit` always precedes `OnDisable`/`OnDestroy`.
 ///
-/// The cursor lives in the system rather than in a resource: it is per-host
-/// bookkeeping (the native Rust host owns a second, independent one), and owning
-/// it here is what makes `OnApplicationQuit` fire exactly once however many
-/// times exit is requested.
+/// The cursor lives in the crate-private [`ManagedApplicationCursor`] resource:
+/// it is per-host bookkeeping (the native Rust hosts own independent ones) and
+/// makes each edge fire once across rendered and unrendered frames.
 fn install_application_signals(app: &mut App) {
-    let mut cursor = ApplicationSignalCursor::new();
-    app.add_exclusive_system_to_set(Phase::PostRender, "script_application_signals", move |world| {
-        for signal in cursor.poll_world(world).into_iter().flatten() {
-            let (control, mask_bit) = match signal {
-                ApplicationSignal::FocusGained => (
-                    ScriptDispatchControl::ApplicationFocusGained,
-                    CallbackMask::CB_APPLICATION_FOCUS_GAINED,
-                ),
-                ApplicationSignal::FocusLost => (
-                    ScriptDispatchControl::ApplicationFocusLost,
-                    CallbackMask::CB_APPLICATION_FOCUS_LOST,
-                ),
-                ApplicationSignal::Suspended => (
-                    ScriptDispatchControl::ApplicationSuspended,
-                    CallbackMask::CB_APPLICATION_SUSPENDED,
-                ),
-                ApplicationSignal::Resumed => (
-                    ScriptDispatchControl::ApplicationResumed,
-                    CallbackMask::CB_APPLICATION_RESUMED,
-                ),
-                ApplicationSignal::LowMemory => (ScriptDispatchControl::LowMemory, CallbackMask::CB_LOW_MEMORY),
-                ApplicationSignal::Quit => (
-                    ScriptDispatchControl::ApplicationQuit,
-                    CallbackMask::CB_APPLICATION_QUIT,
-                ),
-            };
-            script_application_signal(world, control, mask_bit);
-        }
-    });
+    if app.world.get_resource::<ManagedApplicationCursor>().is_none() {
+        app.world.insert_resource(ManagedApplicationCursor::default());
+    }
+    app.schedule
+        .add_frame_end_system_to_set("script_application_signals", dispatch_managed_application_signals);
+}
+
+fn dispatch_managed_application_signals(world: &mut World) {
+    let mut cursor = world.resource::<ManagedApplicationCursor>().0;
+    let signals = cursor.poll_world(world);
+    // Store the consumed edges before callbacks can request more lifecycle work.
+    world.resource_mut::<ManagedApplicationCursor>().0 = cursor;
+    for signal in signals.into_iter().flatten() {
+        let (control, mask_bit) = match signal {
+            ApplicationSignal::FocusGained => (
+                ScriptDispatchControl::ApplicationFocusGained,
+                CallbackMask::CB_APPLICATION_FOCUS_GAINED,
+            ),
+            ApplicationSignal::FocusLost => (
+                ScriptDispatchControl::ApplicationFocusLost,
+                CallbackMask::CB_APPLICATION_FOCUS_LOST,
+            ),
+            ApplicationSignal::Suspended => (
+                ScriptDispatchControl::ApplicationSuspended,
+                CallbackMask::CB_APPLICATION_SUSPENDED,
+            ),
+            ApplicationSignal::Resumed => (
+                ScriptDispatchControl::ApplicationResumed,
+                CallbackMask::CB_APPLICATION_RESUMED,
+            ),
+            ApplicationSignal::LowMemory => (ScriptDispatchControl::LowMemory, CallbackMask::CB_LOW_MEMORY),
+            ApplicationSignal::Quit => (
+                ScriptDispatchControl::ApplicationQuit,
+                CallbackMask::CB_APPLICATION_QUIT,
+            ),
+        };
+        script_application_signal(world, control, mask_bit);
+    }
 }
 
 pub(super) fn configure_network_schedule_order(app: &mut App) {

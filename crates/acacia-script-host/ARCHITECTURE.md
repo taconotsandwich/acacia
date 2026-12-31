@@ -55,11 +55,11 @@ Package: `acacia-core`. Zone: runtime.
    the managed pass. Per name in `PendingScriptFields` it meets
    requirements, constructs, deserializes fields, moves the value into its
    column, seeds `NativeScriptStates`, then fires `Awake` and `OnEnable`.
-3. Frame: `FixedUpdate`, `Update` (a `Start` sub-pass, a checkpoint, an
-   `Update` sub-pass), `LateUpdate`, then application signals in
-   `PostRender`. In a tick phase declared nodes run first, in parallel;
-   their buffered commands flush in ascending `(execution_order, script
-   type id)`; then the exclusive runner drives undeclared scripts.
+3. Frame: `FixedUpdate`, `Update` (`Start`, checkpoint, `Update`),
+   `LateUpdate`, then application signals at frame end (`PostRender` or
+   `end_unrendered_frame`). In a tick phase declared nodes run in parallel
+   and flush commands by `(execution_order, script type id)`; then the
+   exclusive runner drives undeclared scripts.
 4. Despawn: the observer runs `OnDisable` and `OnDestroy` on the live
    instance, by ascending script type id, before the ECS drops the row,
    then the packages' detach hooks for each, then (with `ui`) removes its UI
