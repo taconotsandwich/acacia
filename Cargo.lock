@@ -3350,6 +3350,7 @@ dependencies = [
  "acacia-import-test-support",
  "acacia-loader",
  "acacia-model-import",
+ "acacia-node",
  "image",
  "serde",
  "tempfile",

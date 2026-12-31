@@ -37,6 +37,40 @@ fn typed_data_rejects_non_finite_numbers_and_names_the_key() {
     import_source("type = \"Stats\"\nspeed = 1.5\npoints = [1.0, 2]\n").expect("finite numbers import");
 }
 
+/// A data asset's fields can name other assets at any depth. Each named id is a
+/// reference of the output once, apart from the output's own id and the ids it
+/// already depends on.
+#[test]
+fn typed_data_output_references_the_assets_its_value_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("quest.acaciadata");
+    fs::write(&source, "type = \"QuestData\"\n").unwrap();
+    let quest = AssetId::new();
+    let context = acacia_import_test_support::requests::execute_request(
+        quest,
+        source.to_string_lossy().to_string(),
+        dir.path().join("cache").to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+    );
+    let (texture, journal, material) = (AssetId::new(), AssetId::new(), AssetId::new());
+    let contents = format!(
+        "type = \"QuestData\"\nicon = \"{texture}\"\nnext = \"{journal}\"\nitself = \"{quest}\"\n\
+         [[steps]]\nicon = \"{texture}\"\nmaterial = \"{material}\"\nnote = \"not an id\"\n"
+    );
+    let value = AcaciaDataSource::parse(context.source_path(), &contents)
+        .unwrap()
+        .deserialize()
+        .unwrap();
+
+    let output = write_typed_acaciadata_output(&context, quest, None, "QuestData".to_string(), value, vec![material])
+        .expect("a data asset that names other assets imports");
+
+    assert_eq!(output.dependencies, [material]);
+    let mut expected = vec![texture, journal];
+    expected.sort_by_key(AssetId::value);
+    assert_eq!(output.references, expected);
+}
+
 /// The `AVAL` reader follows 64 levels below the root, so an import must not
 /// bake a deeper value that would only fail when the asset loads.
 #[test]
