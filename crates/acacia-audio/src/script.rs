@@ -219,6 +219,7 @@ pub use acacia_audio_mixer::input::processing::AudioInputProcessingMode;
 pub use acacia_audio_mixer::input::processing::AudioInputProcessingOptions;
 pub use acacia_audio_mixer::input::processing::AudioInputProcessingState;
 pub use acacia_audio_mixer::input::processing::AudioInputProcessingStatus;
+pub use acacia_audio_mixer::input::types::AudioInputDiagnostics;
 pub use acacia_audio_mixer::input::types::AudioInputFormat;
 pub use acacia_audio_mixer::input::types::AudioInputOptions;
 pub use acacia_audio_mixer::input::types::AudioInputPosition;
