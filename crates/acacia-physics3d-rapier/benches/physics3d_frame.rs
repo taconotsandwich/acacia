@@ -124,6 +124,22 @@ fn stacks(count: usize) -> App {
     app
 }
 
+/// `count` pieces of a level that never move and touch nothing: every other
+/// one a static body, the rest colliders without a body of their own.
+fn level(count: usize) -> App {
+    let mut app = game();
+    for index in 0..count {
+        let position = on_grid(index, count, STACK_SPACING);
+        if index % 2 == 0 {
+            spawn_body(&mut app, BodyType::Static, crate_collider(), position);
+        } else {
+            let piece = place(&mut app, position);
+            app.world.insert(piece, crate_collider());
+        }
+    }
+    app
+}
+
 fn settle(app: &mut App, count: usize) {
     for _ in 0..SETTLE_LIMIT {
         frame(app);
@@ -260,6 +276,21 @@ fn step_cases(c: &mut Criterion<Instructions>) {
             assert_eq!(sleeping(&app), count, "a resting body woke up");
         },
     );
+    criterion_case!(group, "physics3d.step.static.5000", |b| {
+        const COUNT: usize = 5_000;
+        let mut app = level(COUNT);
+        frames(&mut app, FRAMES);
+        let before = fixed_steps(&app);
+        b.iter(|| frames(&mut app, FRAMES));
+        assert_eq!(fixed_steps(&app) - before, FRAMES);
+        let physics = app.world.resource::<PhysicsWorld3D>();
+        assert_eq!(physics.body_count(), COUNT, "every piece of the level has its body");
+        assert_eq!(
+            physics.collider_count(),
+            COUNT,
+            "every piece of the level has its collider"
+        );
+    });
     criterion_parameterized_cases!(
         group,
         [
