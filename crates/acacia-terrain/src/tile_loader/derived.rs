@@ -30,7 +30,22 @@ pub fn build_heightmap_mips(
         .collect())
 }
 
-/// Bake the world-space normal-map payload.
+/// Adjacent-tile heightmaps surrounding a tile when baking seam-continuous
+/// border normals. Each present neighbor must share the center tile's
+/// resolution, format, and height range.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NeighborHeightmaps<'a> {
+    /// Heightmap of tile `(tx - 1, ty)`, sampled at `x = resolution - 2`.
+    pub left: Option<&'a [u8]>,
+    /// Heightmap of tile `(tx + 1, ty)`, sampled at `x = 1`.
+    pub right: Option<&'a [u8]>,
+    /// Heightmap of tile `(tx, ty - 1)`, sampled at `y = resolution - 2`.
+    pub down: Option<&'a [u8]>,
+    /// Heightmap of tile `(tx, ty + 1)`, sampled at `y = 1`.
+    pub up: Option<&'a [u8]>,
+}
+
+/// Bake the world-space normal-map payload using only the tile's own heights.
 pub fn bake_normal_map(
     heightmap: &[u8],
     resolution: u32,
@@ -38,7 +53,33 @@ pub fn bake_normal_map(
     height_range: (f32, f32),
     tile_world_size: f32,
 ) -> Result<Vec<u8>, TileBlobError> {
+    bake_normal_map_with_neighbors(
+        heightmap,
+        resolution,
+        format,
+        height_range,
+        tile_world_size,
+        NeighborHeightmaps::default(),
+    )
+}
+
+/// Bake the world-space normal-map payload using adjacent tiles' interior edges
+/// at shared borders so neighboring tiles agree on seam normals.
+pub fn bake_normal_map_with_neighbors(
+    heightmap: &[u8],
+    resolution: u32,
+    format: HeightmapFormat,
+    height_range: (f32, f32),
+    tile_world_size: f32,
+    neighbors: NeighborHeightmaps<'_>,
+) -> Result<Vec<u8>, TileBlobError> {
     validate_base_heightmap(heightmap, resolution, format)?;
+    for neighbor in [neighbors.left, neighbors.right, neighbors.down, neighbors.up]
+        .into_iter()
+        .flatten()
+    {
+        validate_base_heightmap(neighbor, resolution, format)?;
+    }
     if !(tile_world_size.is_finite() && tile_world_size > 0.0) {
         return Err(TileBlobError::InvalidTileWorldSize(tile_world_size));
     }
@@ -50,21 +91,52 @@ pub fn bake_normal_map(
     }
 
     let spacing = tile_world_size / (resolution - 1) as f32;
+    let last = resolution - 1;
     let mut output = Vec::with_capacity((resolution * resolution * 4) as usize);
     for y in 0..resolution {
         for x in 0..resolution {
-            let left = x.saturating_sub(1);
-            let right = (x + 1).min(resolution - 1);
-            let down = y.saturating_sub(1);
-            let up = (y + 1).min(resolution - 1);
-            let dx_span = (right - left) as f32 * spacing;
-            let dz_span = (up - down) as f32 * spacing;
-            let dh_dx = (read_height(heightmap, resolution, right, y, format, height_range)?
-                - read_height(heightmap, resolution, left, y, format, height_range)?)
-                / dx_span;
-            let dh_dz = (read_height(heightmap, resolution, x, up, format, height_range)?
-                - read_height(heightmap, resolution, x, down, format, height_range)?)
-                / dz_span;
+            let dh_dx = if x == 0
+                && let Some(left_hm) = neighbors.left
+            {
+                let h_left = read_height(left_hm, resolution, last - 1, y, format, height_range)?;
+                let h_right = read_height(heightmap, resolution, 1, y, format, height_range)?;
+                (h_right - h_left) / (2.0 * spacing)
+            } else if x == last
+                && let Some(right_hm) = neighbors.right
+            {
+                let h_left = read_height(heightmap, resolution, last - 1, y, format, height_range)?;
+                let h_right = read_height(right_hm, resolution, 1, y, format, height_range)?;
+                (h_right - h_left) / (2.0 * spacing)
+            } else {
+                let left = x.saturating_sub(1);
+                let right = (x + 1).min(last);
+                let dx_span = (right - left) as f32 * spacing;
+                (read_height(heightmap, resolution, right, y, format, height_range)?
+                    - read_height(heightmap, resolution, left, y, format, height_range)?)
+                    / dx_span
+            };
+
+            let dh_dz = if y == 0
+                && let Some(down_hm) = neighbors.down
+            {
+                let h_down = read_height(down_hm, resolution, x, last - 1, format, height_range)?;
+                let h_up = read_height(heightmap, resolution, x, 1, format, height_range)?;
+                (h_up - h_down) / (2.0 * spacing)
+            } else if y == last
+                && let Some(up_hm) = neighbors.up
+            {
+                let h_down = read_height(heightmap, resolution, x, last - 1, format, height_range)?;
+                let h_up = read_height(up_hm, resolution, x, 1, format, height_range)?;
+                (h_up - h_down) / (2.0 * spacing)
+            } else {
+                let down = y.saturating_sub(1);
+                let up = (y + 1).min(last);
+                let dz_span = (up - down) as f32 * spacing;
+                (read_height(heightmap, resolution, x, up, format, height_range)?
+                    - read_height(heightmap, resolution, x, down, format, height_range)?)
+                    / dz_span
+            };
+
             let normal = glam::Vec3::new(-dh_dx, 1.0, -dh_dz).normalize();
             output.extend_from_slice(&[
                 encode_normal_component(normal.x),
@@ -84,9 +156,34 @@ pub fn rebuild_derived_tile_data(
     height_range: (f32, f32),
     tile_world_size: f32,
 ) -> Result<(), TileBlobError> {
+    rebuild_derived_tile_data_with_neighbors(
+        tile,
+        format,
+        height_range,
+        tile_world_size,
+        NeighborHeightmaps::default(),
+    )
+}
+
+/// Rebuild heightmap mips and border-continuous normal map using optional
+/// adjacent-tile heightmaps.
+pub fn rebuild_derived_tile_data_with_neighbors(
+    tile: &mut TerrainTileData,
+    format: HeightmapFormat,
+    height_range: (f32, f32),
+    tile_world_size: f32,
+    neighbors: NeighborHeightmaps<'_>,
+) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();
     tile.heightmap_mips = build_heightmap_mips(&tile.heightmap, resolution, format)?;
-    tile.normal_map = bake_normal_map(&tile.heightmap, resolution, format, height_range, tile_world_size)?;
+    tile.normal_map = bake_normal_map_with_neighbors(
+        &tile.heightmap,
+        resolution,
+        format,
+        height_range,
+        tile_world_size,
+        neighbors,
+    )?;
     Ok(())
 }
 

@@ -20,9 +20,8 @@
 //!   splatmap byte.
 //! - [`hole`]: hole-punch tool that toggles [`crate::hole_mask::HoleMask`]
 //!   bits inside the brush footprint.
-//! - [`undo`]: [`TerrainEditSnapshot`] + bounded [`UndoStack`] backing
-//!   the editor's Undo/Redo commands, plus the crop/paste helpers
-//!   the tools and the undo stack share.
+//! - [`undo`]: [`crop_heightmap`] region snapshot helper used by
+//!   [`SmoothTool`].
 
 pub mod brush;
 pub mod brush_gizmo;
@@ -34,12 +33,9 @@ pub mod undo;
 pub use brush::{BrushFalloff, BrushShape, MAX_CUSTOM_FALLOFF_SAMPLES, TerrainBrush, brush_intensity};
 pub use brush_gizmo::{BrushGizmo, GizmoSink, RING_SEGMENTS};
 pub use hole::{HoleAction, HoleTool};
-pub use paint::{CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP, PaintAccumulator, PaintTool};
+pub use paint::{CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP, PaintAccumulator, PaintTool, apply_weight_gain};
 pub use sculpt::{
     FlattenTool, LowerTool, NoiseTool, RaiseTool, SmoothTool, StampError, StampMode, StampPattern, StampTool,
     TerrainTool, brush_texel_rect,
 };
-pub use undo::{
-    DEFAULT_UNDO_CAPACITY, SnapshotError, SplatmapSnapshot, TerrainEditSnapshot, UndoStack, crop_heightmap,
-    crop_hole_mask, crop_splatmap, paste_heightmap, paste_hole_mask, paste_splatmap,
-};
+pub use undo::crop_heightmap;

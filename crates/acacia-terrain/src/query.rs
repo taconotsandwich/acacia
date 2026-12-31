@@ -195,6 +195,99 @@ where
     ))
 }
 
+pub(crate) fn try_sample_normal_world_xz_multitile<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    world_xz: (f32, f32),
+    tile_lookup: F,
+) -> Option<Vec3>
+where
+    F: Fn(UVec2) -> Option<TileSampleData<'a>>,
+{
+    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
+        return None;
+    }
+    if grid_size.x == 0 || grid_size.y == 0 {
+        return None;
+    }
+    let (x, z) = world_xz;
+    if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
+        return None;
+    }
+    let tile_x = (x / tile_world_size).floor() as i64;
+    let tile_y = (z / tile_world_size).floor() as i64;
+    if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
+        return None;
+    }
+    let coord = UVec2::new(tile_x as u32, tile_y as u32);
+    let tile = tile_lookup(coord)?;
+    if tile.resolution <= 1 {
+        return (tile.resolution == 1).then_some(Vec3::Y);
+    }
+    let local_x = x - (coord.x as f32) * tile_world_size;
+    let local_z = z - (coord.y as f32) * tile_world_size;
+    let u = (local_x / tile_world_size).clamp(0.0, 1.0);
+    let v = (local_z / tile_world_size).clamp(0.0, 1.0);
+    try_sample_height_with_holes(
+        tile.heightmap,
+        tile.format,
+        tile.resolution,
+        height_range,
+        (u, v),
+        tile.hole_mask,
+    )?;
+    let res = tile.resolution;
+    let last = res - 1;
+    let tx = (u * last as f32).round().min(last as f32) as u32;
+    let ty = (v * last as f32).round().min(last as f32) as u32;
+    let spacing = tile_world_size / last as f32;
+    let sample_tile = |t: TileSampleData<'a>, sx: u32, sy: u32| -> f32 {
+        sample_height_nearest(t.heightmap, t.format, t.resolution, height_range, sx, sy)
+    };
+    let matching_neighbor = |neighbor: UVec2| -> Option<TileSampleData<'a>> {
+        tile_lookup(neighbor).filter(|n| n.resolution == res && n.format == tile.format)
+    };
+
+    let dh_dx = if tx == 0
+        && coord.x > 0
+        && let Some(left) = matching_neighbor(UVec2::new(coord.x - 1, coord.y))
+    {
+        (sample_tile(tile, 1, ty) - sample_tile(left, last - 1, ty)) / (2.0 * spacing)
+    } else if tx == last
+        && coord.x + 1 < grid_size.x
+        && let Some(right) = matching_neighbor(UVec2::new(coord.x + 1, coord.y))
+    {
+        (sample_tile(right, 1, ty) - sample_tile(tile, last - 1, ty)) / (2.0 * spacing)
+    } else if tx == 0 {
+        (sample_tile(tile, 1, ty) - sample_tile(tile, 0, ty)) / spacing
+    } else if tx == last {
+        (sample_tile(tile, last, ty) - sample_tile(tile, last - 1, ty)) / spacing
+    } else {
+        (sample_tile(tile, tx + 1, ty) - sample_tile(tile, tx - 1, ty)) / (2.0 * spacing)
+    };
+
+    let dh_dz = if ty == 0
+        && coord.y > 0
+        && let Some(down) = matching_neighbor(UVec2::new(coord.x, coord.y - 1))
+    {
+        (sample_tile(tile, tx, 1) - sample_tile(down, tx, last - 1)) / (2.0 * spacing)
+    } else if ty == last
+        && coord.y + 1 < grid_size.y
+        && let Some(up) = matching_neighbor(UVec2::new(coord.x, coord.y + 1))
+    {
+        (sample_tile(up, tx, 1) - sample_tile(tile, tx, last - 1)) / (2.0 * spacing)
+    } else if ty == 0 {
+        (sample_tile(tile, tx, 1) - sample_tile(tile, tx, 0)) / spacing
+    } else if ty == last {
+        (sample_tile(tile, tx, last) - sample_tile(tile, tx, last - 1)) / spacing
+    } else {
+        (sample_tile(tile, tx, ty + 1) - sample_tile(tile, tx, ty - 1)) / (2.0 * spacing)
+    };
+
+    Some(Vec3::new(-dh_dx, 1.0, -dh_dz).normalize_or_zero())
+}
+
 pub(crate) fn sample_normal_world_xz<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
@@ -203,9 +296,10 @@ pub(crate) fn sample_normal_world_xz<'a, F>(
     tile_lookup: F,
 ) -> Vec3
 where
-    F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
+    F: Fn(UVec2) -> Option<TileSampleData<'a>>,
 {
-    try_sample_normal_world_xz(grid_size, tile_world_size, height_range, world_xz, tile_lookup).unwrap_or(Vec3::Y)
+    try_sample_normal_world_xz_multitile(grid_size, tile_world_size, height_range, world_xz, tile_lookup)
+        .unwrap_or(Vec3::Y)
 }
 
 /// Terrain-level hole probe. Returns:

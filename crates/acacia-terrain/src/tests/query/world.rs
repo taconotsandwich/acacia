@@ -597,3 +597,93 @@ fn raycast_through_hole_continues_past() {
     );
     assert!(hit.is_none(), "all-hole tile shouldn't return a hit");
 }
+
+#[test]
+fn terrain_surface_normal_is_continuous_across_tile_border() {
+    use std::collections::BTreeMap;
+
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+
+    use crate::{Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState, write_heights_region};
+
+    let res = 17u32;
+    let tile_size = 64.0f32;
+    let height_range = (0.0f32, 40.0f32);
+    let ridge_height = |gx: u32| 20.0 - (gx as f32 - 16.0).abs();
+
+    let make_tile = |coord: UVec2| {
+        let mut heights = Vec::with_capacity((res * res) as usize);
+        for _y in 0..res {
+            for x in 0..res {
+                let gx = coord.x * (res - 1) + x;
+                heights.push(ridge_height(gx));
+            }
+        }
+        let mut heightmap = vec![0u8; (res * res * 4) as usize];
+        write_heights_region(
+            &mut heightmap,
+            HeightmapFormat::R32Float,
+            res,
+            height_range,
+            crate::TexelRect::full(res),
+            &heights,
+        );
+        let data = crate::engine::terrain3d::new_terrain_tile_data(crate::engine::terrain3d::TerrainTileDataFields {
+            coord,
+            heightmap,
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(res),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        });
+        let handle = Handle::<TerrainTileData>::new(AssetId::new());
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, data);
+        TerrainTile {
+            coord,
+            state: TileState::Active,
+            tile_data: Some(handle),
+            dirty_region: None,
+            pending_collider_rebuild: false,
+            target_mip: 0,
+            scripted: false,
+        }
+    };
+
+    let terrain_data = crate::engine::terrain3d::new_terrain_data(crate::engine::terrain3d::TerrainDataFields {
+        grid_size: UVec2::new(2, 1),
+        tile_world_size: tile_size,
+        height_range,
+        heightmap_resolution: res,
+        splatmap_resolution: res,
+        layers: Vec::new(),
+        heightmap_format: HeightmapFormat::R32Float,
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
+        tiles: BTreeMap::new(),
+    });
+    let data_handle = Handle::<TerrainData>::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&data_handle);
+    acacia_loader::engine::handle_set_loaded(&data_handle, terrain_data);
+    let terrain = Terrain3D::default().with_terrain_data(data_handle);
+    let tiles = [make_tile(UVec2::new(0, 0)), make_tile(UVec2::new(1, 0))];
+    let surface = TerrainSurface::new(&terrain, tiles.iter()).expect("surface");
+
+    let left = surface.normal(Vec3::new(63.99, 0.0, 32.0)).expect("left normal");
+    let right = surface.normal(Vec3::new(64.01, 0.0, 32.0)).expect("right normal");
+    assert!(
+        (left - right).length() < 1e-4,
+        "normals must match across the shared seam: left={left:?}, right={right:?}"
+    );
+    assert!(
+        (left - Vec3::Y).length() < 1e-4,
+        "symmetric ridge peak on the seam must point straight up: left={left:?}"
+    );
+}

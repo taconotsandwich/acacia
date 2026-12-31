@@ -244,7 +244,7 @@ impl PaintAccumulator {
 /// of `actual_gain` between them — proportional to their current
 /// weight so a layer at 0 is not pushed negative. The function
 /// guarantees every byte stays in `[0, 255]`.
-fn apply_weight_gain(pixel: &mut [u8], target_channel: usize, gain: i32) {
+pub fn apply_weight_gain(pixel: &mut [u8], target_channel: usize, gain: i32) {
     debug_assert_eq!(pixel.len(), CHANNELS_PER_SPLATMAP);
     let before_target = pixel[target_channel] as i32;
     let new_target = (before_target + gain).clamp(0, 255) as u8;

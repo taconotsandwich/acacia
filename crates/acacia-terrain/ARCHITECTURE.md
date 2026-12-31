@@ -21,12 +21,12 @@ Package: `acacia-terrain3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `components`, `data`, `layer`, `hole_mask`, `heightmap` | `Terrain3D`, `TerrainTile`, `TerrainStreamingSource`, `StreamingConfig`, `TileState`, `TexelRect`; the `TerrainData` and `TerrainTileData` assets; `TerrainLayer`; `HoleMask`; `write_heights_region` |
-| `tile_loader` | `loader::TerrainTileDataLoader`, the typed-payload codec in `payload`, the heightmap mip chain in `mips` and the derived data and baked normal map in `derived` (`rebuild_derived_tile_data`) |
+| `tile_loader` | `loader::TerrainTileDataLoader`, the typed-payload codec in `payload`, the heightmap mip chain in `mips` and the derived data and border-aware baked normal map in `derived` (`rebuild_derived_tile_data`, `rebuild_derived_tile_data_with_neighbors`, `NeighborHeightmaps`) |
 | `streaming` | Tile spawning, `evaluate_tile_transition`, `terrain_streaming_system_with_sources`, the memory budget, `despawn_orphaned_terrain_tiles_system`, `TerrainGpuReleaseQueue` |
 | `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `TerrainSurface`, one terrain's surface over its tile children; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
 | `physics`, `node_descriptor`, `plugin` | `TerrainCollider` and `sync_terrain_colliders_system` (`physics-3d`); node-file descriptors of `Terrain3D` and `TerrainStreamingSource`; `TerrainPlugin3D` |
 | `data_loader`, `stored` | `TerrainDataLoader` for baked `acacia.terrain.terraindata` `AVAL` payloads, and its `Stored*` types (`terrain3d`); `[physics.collision_filter]` sets the tile colliders' `CollisionFilter` |
-| `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `UndoStack`, `BrushGizmo` |
+| `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `crop_heightmap`, `BrushGizmo` |
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow (using `acacia_light3d::engine::shadow_depth_bias_state` with a bounded bias-keyed pipeline cache) and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `src/shaders/` | `terrain/*.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
 | `src/script.rs`, `src/engine.rs`, `tile_content`, `src/script_world.rs` | `script` re-exports; `engine::terrain3d` validated check/apply hooks, asset accessors and script tile writes (`check_tile_content`, `fill_script_tile`, `replace_tile_content`, `release_script_tile`); `TerrainTileContent`, `TerrainTileError`; `ScriptCtx` twins (`native-scripts`) |
