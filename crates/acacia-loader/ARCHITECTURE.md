@@ -67,12 +67,12 @@ handle and start one load. A fresh handle goes to Loading; the catalog
 resolves the entry and its group, the loader registered for the type is
 chosen, and the first provider whose `can_serve` holds fetches the
 group. The entry is cut out of the group, decompressed and decoded by
-the loader. The catalog's dependencies and those the loader records in
-`LoadContext` load too; a parent with pending dependencies is parked and
-becomes Loaded when all of them load, Failed if one fails. In
-`EarlyUpdate`, `asset_tick_system` processes parked loads and sends the
-drained `AssetEvent`s into the world, and `ref_count_cleanup_system`
-runs `enforce_memory_budget` every 30 frames.
+the loader. The catalog's dependencies start with the asset, those the
+loader records in `LoadContext` when it has decoded; a parent with pending
+dependencies is parked and becomes Loaded when all of them load, Failed if
+one fails. In `EarlyUpdate`, `asset_tick_system` settles parked loads until
+none is left that can and sends the drained `AssetEvent`s into the world,
+and `ref_count_cleanup_system` runs `enforce_memory_budget` every 30 frames.
 
 ## Invariants and decisions
 

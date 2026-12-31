@@ -9,62 +9,42 @@ use crate::loader::LoadContext;
 use crate::provider::AssetProvider;
 
 use super::{
-    AssetEvent, AssetServer, DependencyStarter, PendingCompletion, PendingLoad, catalog_entry_extension,
+    AssetEvent, AssetServer, DependencyStarter, LoadSource, PendingCompletion, PendingLoad, catalog_entry_extension,
     normalize_asset_ids, pending_dependency_cycle_ids,
 };
 
 impl AssetServer {
     pub(super) fn start_load<T: Asset>(&self, handle: &Handle<T>) {
         let id = handle.id();
+        match self.load_source::<T>(id) {
+            Ok(source) => {
+                let dependencies = self.read_and_decode(handle, source);
+                self.start_catalog_dependencies(dependencies);
+            }
+            Err(err) => {
+                handle.set_loading();
+                self.discovered_dependencies.remove(&id);
+                let err = Arc::new(err);
+                handle.set_failed(Arc::clone(&err));
+                self.push_event_sync(AssetEvent::Failed { id, error: err });
+            }
+        }
+    }
+
+    /// Read the asset of `handle` from `source` and decode it, on the loading
+    /// threads where there are any. Gives the dependencies its catalog entry
+    /// names, in the order its decode takes them in: none of them is started.
+    pub(super) fn read_and_decode<T: Asset>(&self, handle: &Handle<T>, source: LoadSource<'_>) -> Vec<AssetId> {
+        let id = handle.id();
         handle.set_loading();
         self.discovered_dependencies.remove(&id);
 
-        let entry = match self.catalogs.resolve_id(id) {
-            Some(e) => e.clone(),
-            None => {
-                let err = Arc::new(AssetError::NotFound(format!("no catalog entry for {id}")));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
-
-        let group_desc = match self.catalogs.group_descriptor(entry.content_group) {
-            Some(g) => g.clone(),
-            None => {
-                let err = Arc::new(AssetError::NotFound(format!(
-                    "no group descriptor for {:?}",
-                    entry.content_group
-                )));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
-
-        let loader = match self.loader_registration_for_asset::<T>(Some(&entry)) {
-            Some(registration) => Arc::clone(&registration.loader),
-            None => {
-                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
-
-        let provider = self.find_provider(&group_desc, &entry);
-        let provider = match provider {
-            Some(p) => p,
-            None => {
-                let err = Arc::new(AssetError::NotFound(format!(
-                    "no provider holds asset {id} in group {}",
-                    group_desc.file
-                )));
-                handle.set_failed(Arc::clone(&err));
-                self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
-            }
-        };
+        let entry = source.entry.clone();
+        let group_desc = source.group.clone();
+        let loader = Arc::clone(source.loader);
+        let provider = source.provider;
+        let mut named_dependencies = entry.dependencies.clone();
+        normalize_asset_ids(&mut named_dependencies);
 
         let handle_clone = handle.clone();
         let tx = self.event_tx.clone();
@@ -151,6 +131,8 @@ impl AssetServer {
         {
             dispatch_loaded(provider.fetch(&group_desc, &fetch_entry));
         }
+
+        named_dependencies
     }
 
     pub(super) fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {
@@ -243,45 +225,13 @@ impl AssetServer {
             self.begin_pending_load(pending);
         }
 
-        // Phase 2: Check all parked completions.
+        // Phase 2: Check all parked completions, again while one settled: a
+        // parked asset that completes or fails settles those parked on it.
         let mut completions = self
             .pending_completions
             .lock()
             .expect("pending_completions lock poisoned");
-        let mut i = 0;
-        while i < completions.len() {
-            let all_loaded = completions[i].dep_ids.iter().all(|dep_id| {
-                self.handles
-                    .get(dep_id)
-                    .map(|h| h.state() == acacia_core::AssetState::Loaded)
-                    .unwrap_or(false)
-            });
-            let any_failed = completions[i].dep_ids.iter().any(|dep_id| {
-                self.handles
-                    .get(dep_id)
-                    .map(|h| h.state() == acacia_core::AssetState::Failed)
-                    .unwrap_or(false)
-            });
-            let any_missing = completions[i].dep_ids.iter().any(|dep_id| {
-                self.handles
-                    .get(dep_id)
-                    .map(|h| h.state() == acacia_core::AssetState::Missing)
-                    .unwrap_or(true)
-            });
-
-            if all_loaded {
-                let pending = completions.swap_remove(i);
-                self.complete_pending_load(pending);
-            } else if any_failed || any_missing {
-                let pending = completions.swap_remove(i);
-                let err = Arc::new(AssetError::Provider(
-                    "dependency load failed or could not be started".to_string(),
-                ));
-                self.fail_pending_load(pending, err);
-            } else {
-                i += 1;
-            }
-        }
+        while self.settle_pending_loads(&mut completions) {}
 
         // Phase 3: Detect cycles among pending completions.
         let in_cycle = pending_dependency_cycle_ids(
@@ -321,6 +271,49 @@ impl AssetServer {
         drop(completions);
         #[cfg(feature = "authoring")]
         self.process_import_refreshes();
+    }
+
+    /// Complete each parked load whose dependencies have all loaded and fail
+    /// each with a failed or missing one, the last parked first: an asset is
+    /// parked before those it depends on. Returns whether any settled.
+    fn settle_pending_loads(&self, completions: &mut Vec<PendingLoad>) -> bool {
+        let mut settled = false;
+        let mut i = completions.len();
+        while i > 0 {
+            i -= 1;
+            let all_loaded = completions[i].dep_ids.iter().all(|dep_id| {
+                self.handles
+                    .get(dep_id)
+                    .map(|h| h.state() == acacia_core::AssetState::Loaded)
+                    .unwrap_or(false)
+            });
+            let any_failed = completions[i].dep_ids.iter().any(|dep_id| {
+                self.handles
+                    .get(dep_id)
+                    .map(|h| h.state() == acacia_core::AssetState::Failed)
+                    .unwrap_or(false)
+            });
+            let any_missing = completions[i].dep_ids.iter().any(|dep_id| {
+                self.handles
+                    .get(dep_id)
+                    .map(|h| h.state() == acacia_core::AssetState::Missing)
+                    .unwrap_or(true)
+            });
+
+            if all_loaded {
+                let pending = completions.swap_remove(i);
+                self.complete_pending_load(pending);
+                settled = true;
+            } else if any_failed || any_missing {
+                let pending = completions.swap_remove(i);
+                let err = Arc::new(AssetError::Provider(
+                    "dependency load failed or could not be started".to_string(),
+                ));
+                self.fail_pending_load(pending, err);
+                settled = true;
+            }
+        }
+        settled
     }
 
     pub(super) fn begin_pending_load(&self, pending: PendingLoad) {
@@ -390,10 +383,70 @@ impl AssetServer {
         }
     }
 
+    /// What a provider-backed load of `id` as a `T` reads and decodes with.
+    pub(super) fn load_source<T: Asset>(&self, id: AssetId) -> Result<LoadSource<'_>, AssetError> {
+        let entry = self
+            .catalogs
+            .resolve_id(id)
+            .ok_or_else(|| AssetError::NotFound(format!("no catalog entry for {id}")))?;
+        let group = self
+            .catalogs
+            .group_descriptor(entry.content_group)
+            .ok_or_else(|| AssetError::NotFound(format!("no group descriptor for {:?}", entry.content_group)))?;
+        let registration = self
+            .loader_registration_for_asset::<T>(Some(entry))
+            .ok_or_else(|| AssetError::NoLoader(core::any::type_name::<T>().to_string()))?;
+        let provider = self
+            .find_provider(group, entry)
+            .ok_or_else(|| AssetError::NotFound(format!("no provider holds asset {id} in group {}", group.file)))?;
+        Ok(LoadSource {
+            entry,
+            group,
+            loader: &registration.loader,
+            provider,
+        })
+    }
+
+    /// Start the dependencies the catalog names for an asset and those of
+    /// each one started, so that all of them are read while the asset is. The
+    /// `dependencies` of one asset go in the order its decode takes them in,
+    /// up to the first that cannot start: the decode stops there too and fails
+    /// the asset with what that dependency reports. A catalog is input, so the
+    /// levels still to start are kept in a list: none is a call in a call.
+    fn start_catalog_dependencies(&self, dependencies: Vec<AssetId>) {
+        let mut levels = vec![dependencies.into_iter()];
+        while let Some(level) = levels.last_mut() {
+            let started = match level.next() {
+                Some(id) => match self.dependency_to_start(id) {
+                    Ok(Some(starter)) => (starter.start_early)(self, id),
+                    Ok(None) => Some(Vec::new()),
+                    Err(_) => None,
+                },
+                None => None,
+            };
+            match started {
+                Some(below) if below.is_empty() => {}
+                Some(below) => levels.push(below.into_iter()),
+                None => {
+                    levels.pop();
+                }
+            }
+        }
+    }
+
     /// Start loading a dependency by its `AssetId`, using the dependency's
     /// catalog type metadata to find the appropriate registered loader.
     /// If the asset is already tracked with the same type, this is a no-op.
     pub(super) fn load_dependency(&self, id: AssetId) -> Result<(), AssetError> {
+        match self.dependency_to_start(id)? {
+            Some(starter) => (starter.start)(self, id),
+            None => Ok(()),
+        }
+    }
+
+    /// The starter of a dependency no handle tracks yet, or `None` for one
+    /// that is tracked with the type its catalog entry names.
+    fn dependency_to_start(&self, id: AssetId) -> Result<Option<DependencyStarter>, AssetError> {
         let entry = self
             .catalogs
             .resolve_id(id)
@@ -401,25 +454,24 @@ impl AssetServer {
 
         let starter = self.dependency_starter_for(entry)?;
 
-        if let Some(existing) = self.handles.get(&id) {
-            if existing.asset_type_id() == starter.rust_type_id {
-                if existing.state() == acacia_core::AssetState::Missing {
-                    return Err(AssetError::NotFound(format!("dependency {id} is missing")));
-                }
-                return Ok(());
+        let Some(existing) = self.handles.get(&id) else {
+            return Ok(Some(starter));
+        };
+        if existing.asset_type_id() == starter.rust_type_id {
+            if existing.state() == acacia_core::AssetState::Missing {
+                return Err(AssetError::NotFound(format!("dependency {id} is missing")));
             }
-            return Err(AssetError::TypeMismatch {
-                id,
-                requested: entry.type_name.clone(),
-                actual: self
-                    .load_records
-                    .get(&id)
-                    .map(|record| record.display_type_name())
-                    .unwrap_or_else(|| existing.asset_type_name().to_string()),
-            });
+            return Ok(None);
         }
-
-        (starter.start)(self, id)
+        Err(AssetError::TypeMismatch {
+            id,
+            requested: entry.type_name.clone(),
+            actual: self
+                .load_records
+                .get(&id)
+                .map(|record| record.display_type_name())
+                .unwrap_or_else(|| existing.asset_type_name().to_string()),
+        })
     }
 
     pub(super) fn dependency_starter_for(

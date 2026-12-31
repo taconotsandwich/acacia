@@ -64,9 +64,22 @@ impl AssetLoadRecord {
 #[derive(Clone, Copy)]
 struct DependencyStarter {
     rust_type_id: TypeId,
+    /// Start the load of an asset no handle tracks, if what it reads and
+    /// decodes with is found, so that it can fail only when it is read or
+    /// decoded. Gives the dependencies its catalog entry names, or `None`
+    /// when the load did not start or has failed already.
+    start_early: fn(&AssetServer, AssetId) -> Option<Vec<AssetId>>,
     start: fn(&AssetServer, AssetId) -> Result<(), AssetError>,
     #[cfg(feature = "authoring")]
     retry: fn(&AssetServer, AssetId),
+}
+
+/// What a provider-backed load of one asset reads and decodes with.
+struct LoadSource<'a> {
+    entry: &'a crate::catalog::CatalogEntry,
+    group: &'a crate::catalog::GroupDescriptor,
+    loader: &'a Arc<dyn ErasedLoader>,
+    provider: Arc<dyn AssetProvider>,
 }
 
 /// What a world does with a stand-in loader for one catalog type.
@@ -269,8 +282,11 @@ fn pending_dependency_cycle_ids<'a>(pending: impl IntoIterator<Item = (AssetId, 
     in_cycle
 }
 
+/// Sort `ids` in the order of their text and drop the repeats. The text of an
+/// id is its bytes in hexadecimal, so the bytes sort the same and need no
+/// string.
 fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
-    ids.sort_by_key(|id| id.to_string());
+    ids.sort_unstable_by_key(AssetId::value);
     ids.dedup();
 }
 

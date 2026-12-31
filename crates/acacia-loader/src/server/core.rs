@@ -134,6 +134,18 @@ impl AssetServer {
             Ok(())
         }
 
+        fn start_early_dep<T: Asset>(server: &AssetServer, id: AssetId) -> Option<Vec<AssetId>> {
+            let source = server.load_source::<T>(id).ok()?;
+            server.ensure_catalog_type_matches::<T>(source.entry).ok()?;
+            let (handle, created) = server.claim_handle::<T>(id, Some(source.entry));
+            let dependencies = if created {
+                server.read_and_decode(&handle, source)
+            } else {
+                Vec::new()
+            };
+            (handle.state() != acacia_core::AssetState::Failed).then_some(dependencies)
+        }
+
         #[cfg(feature = "authoring")]
         fn retry_dep<T: Asset>(server: &AssetServer, id: AssetId) {
             server.retry_inner::<T>(id, false);
@@ -143,6 +155,7 @@ impl AssetServer {
             type_name.to_string(),
             DependencyStarter {
                 rust_type_id: type_id,
+                start_early: start_early_dep::<L::Asset>,
                 start: start_dep::<L::Asset>,
                 #[cfg(feature = "authoring")]
                 retry: retry_dep::<L::Asset>,
@@ -201,6 +214,17 @@ impl AssetServer {
             }
         }
 
+        let (handle, created) = self.claim_handle::<T>(id, catalog_entry.as_ref());
+        if created {
+            self.start_load::<T>(&handle);
+        }
+        handle
+    }
+
+    /// The handle that tracks `id` as a `T`, and whether this call made it:
+    /// its caller then starts the load. An id tracked as another type gives a
+    /// failed handle.
+    fn claim_handle<T: Asset>(&self, id: AssetId, entry: Option<&crate::catalog::CatalogEntry>) -> (Handle<T>, bool) {
         // Claim the id under one lock: `created` is set only on the branch
         // that actually inserted, so two threads racing here cannot both go on
         // to start the load. `record_load` touches a different map and runs
@@ -212,28 +236,23 @@ impl AssetServer {
             created = Some(handle);
             untyped
         });
-        let (handle, should_start) = match created {
+        match created {
             Some(handle) if inserted => {
-                self.record_load::<T>(id, catalog_entry.as_ref());
+                self.record_load::<T>(id, entry);
                 (handle, true)
             }
             _ => {
                 if let Some(typed) = existing.typed::<T>() {
-                    return typed;
+                    return (typed, false);
                 }
                 let actual = self
                     .load_records
                     .get(&id)
                     .map(|record| record.display_type_name())
                     .unwrap_or_else(|| existing.asset_type_name().to_string());
-                return self.failed_type_mismatch_handle::<T>(id, actual);
+                (self.failed_type_mismatch_handle::<T>(id, actual), false)
             }
-        };
-
-        if should_start {
-            self.start_load::<T>(&handle);
         }
-        handle
     }
 
     /// Load an asset by key string.

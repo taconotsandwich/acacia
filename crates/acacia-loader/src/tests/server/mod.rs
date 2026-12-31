@@ -5,6 +5,7 @@ include!("basic.rs");
 include!("async_load.rs");
 include!("lookup.rs");
 include!("dependencies.rs");
+include!("dependency_start.rs");
 include!("stand_ins.rs");
 include!("sync_async_dependencies.rs");
 include!("scene_closure.rs");
