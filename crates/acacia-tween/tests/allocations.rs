@@ -90,10 +90,10 @@ fn audio_target_updates_and_completion_allocate_nothing() {
     use acacia_tween::{TweenClip, TweenTarget};
     let mut world = World::new();
     let (sender, receiver) = crossbeam_channel::bounded(4096);
-    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default()).into_audio();
     let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
     let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
-    world.insert_resource(audio.into_audio());
+    world.insert_resource(audio);
     let handle = acacia_tween::engine::clip_play(
         &TweenClip::to(TweenTarget::audio_volume(voice), 0., 1., Default::default()).unwrap(),
         &mut world,

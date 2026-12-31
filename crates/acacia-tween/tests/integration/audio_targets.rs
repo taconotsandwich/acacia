@@ -1,6 +1,7 @@
 use super::outcomes::reported_outcome;
 use acacia_audio::{
-    Audio, AudioClip, AudioCommand, AudioFade, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, engine::AudioState,
+    Audio, AudioClip, AudioCommand, AudioFade, AudioMixerSettings, AudioPlayOptions, AudioVoice, AudioVoiceId,
+    engine::{AudioState, voice_handle},
 };
 use acacia_ecs::World;
 use acacia_tween::engine::WorldTween;
@@ -9,20 +10,20 @@ use acacia_tween::{
     TweenTarget, TweenUpdatePhase, runtime,
 };
 
-fn install(world: &mut World) -> (AudioVoiceId, crossbeam_channel::Receiver<AudioCommand>) {
+fn install(world: &mut World) -> (AudioVoice, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(4096);
-    let mut state = AudioState::new(tx, &AudioMixerSettings::default());
+    let mut audio = AudioState::new(tx, &AudioMixerSettings::default()).into_audio();
     let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
-    let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
-    world.insert_resource(state.into_audio());
+    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
+    world.insert_resource(audio);
     (voice, rx)
 }
-fn clip(voice: AudioVoiceId, to: f32) -> TweenClip {
+fn clip(voice: AudioVoice, to: f32) -> TweenClip {
     TweenClip::to(TweenTarget::audio_volume(voice), to, 1., Default::default()).unwrap()
 }
-fn volume(world: &World, voice: AudioVoiceId) -> f32 {
+fn volume(world: &World, voice: AudioVoice) -> f32 {
     AudioState::of(&world.get_resource::<Audio>().unwrap())
-        .voice_volume(voice)
+        .voice_volume(voice.id())
         .unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
@@ -52,7 +53,7 @@ fn audio_easing_overshoot_stays_alive_and_returns_to_the_endpoint() {
     );
     assert_eq!(volume(&world, voice), 0.);
     assert_eq!(
-        AudioState::of(&world.get_resource::<Audio>().unwrap()).voice_playback_rate(voice),
+        AudioState::of(&world.get_resource::<Audio>().unwrap()).voice_playback_rate(voice.id()),
         Some(1. / 16.)
     );
     tick(&mut world, 0.5);
@@ -91,7 +92,7 @@ fn audio_sequence_captures_each_start_at_activation_and_delays_pitch() {
         }
         assert_eq!(volume(&world, voice), 0.5);
         assert_eq!(
-            AudioState::of(&world.get_resource::<Audio>().unwrap()).voice_playback_rate(voice),
+            AudioState::of(&world.get_resource::<Audio>().unwrap()).voice_playback_rate(voice.id()),
             Some(1.5)
         );
         assert!(
@@ -122,7 +123,7 @@ fn stopped_voices_retire_active_paused_and_delayed_tweens_and_forced_completion(
                 acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
             }
             AudioState::of_mut(&mut world.get_resource_mut::<Audio>().unwrap())
-                .stop(voice, AudioFade::IMMEDIATE)
+                .stop(voice.id(), AudioFade::IMMEDIATE)
                 .unwrap();
             if complete {
                 acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
@@ -192,13 +193,13 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
         preview.seek(0.5).unwrap();
         assert_eq!(volume(preview.world(), voice), 0.5);
         assert_eq!(
-            AudioState::of(&preview.world().get_resource::<Audio>().unwrap()).voice_playback_rate(voice),
+            AudioState::of(&preview.world().get_resource::<Audio>().unwrap()).voice_playback_rate(voice.id()),
             Some(1.5)
         );
     }
     assert_eq!(volume(&world, voice), 1.);
     assert_eq!(
-        AudioState::of(&world.get_resource::<Audio>().unwrap()).voice_playback_rate(voice),
+        AudioState::of(&world.get_resource::<Audio>().unwrap()).voice_playback_rate(voice.id()),
         Some(1.)
     );
     for _ in 0..2 {
@@ -212,12 +213,12 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
 fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
     let mut world = World::new();
     assert!(matches!(
-        acacia_tween::engine::clip_play(&clip(AudioVoiceId(0), 0.), &mut world),
+        acacia_tween::engine::clip_play(&clip(voice_handle(AudioVoiceId(0)), 0.), &mut world),
         Err(TweenError::MissingBinding)
     ));
     let (voice, _rx) = install(&mut world);
     AudioState::of_mut(&mut world.get_resource_mut::<Audio>().unwrap())
-        .stop(voice, AudioFade::IMMEDIATE)
+        .stop(voice.id(), AudioFade::IMMEDIATE)
         .unwrap();
     assert!(matches!(
         acacia_tween::engine::clip_play(&clip(voice, 0.), &mut world),
