@@ -30,27 +30,26 @@ impl DependencyGraph {
         node_count: usize,
         edges: impl IntoIterator<Item = (usize, usize)>,
     ) -> Result<Self, DependencyGraphError> {
-        let mut dependencies = vec![BTreeSet::new(); node_count];
-        let mut dependents = vec![BTreeSet::new(); node_count];
-
+        let mut dependencies: Vec<Vec<usize>> = vec![Vec::new(); node_count];
         for (from, to) in edges {
             if from >= node_count || to >= node_count {
                 return Err(DependencyGraphError::NodeOutOfBounds { from, to, node_count });
             }
-
-            if dependencies[to].insert(from) {
-                dependents[from].insert(to);
-            }
+            dependencies[to].push(from);
+        }
+        for nodes in &mut dependencies {
+            nodes.sort_unstable();
+            nodes.dedup();
         }
 
-        let dependencies: Vec<Vec<usize>> = dependencies
-            .into_iter()
-            .map(|nodes| nodes.into_iter().collect())
-            .collect();
-        let dependents: Vec<Vec<usize>> = dependents
-            .into_iter()
-            .map(|nodes| nodes.into_iter().collect())
-            .collect();
+        // Walking the nodes in index order leaves every list of dependents
+        // in index order too, with no edge twice.
+        let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); node_count];
+        for (to, nodes) in dependencies.iter().enumerate() {
+            for &from in nodes {
+                dependents[from].push(to);
+            }
+        }
         let in_degrees = dependencies.iter().map(Vec::len).collect();
 
         Ok(Self {
