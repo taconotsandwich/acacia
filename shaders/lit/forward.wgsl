@@ -262,7 +262,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let mat = resolve_lit_material(in.override_slot);
     var base = mat.base_color;
-    if (mat.has_texture != 0u) {
+    // The texture flag comes from the shared material, never through `mat`: a
+    // branch around an implicit-derivative sample must be uniform, and `mat`
+    // varies with the instance's override slot.
+    if (material.has_texture != 0u) {
         let uv = in.uv * mat.tiling + mat.offset;
         base = base * textureSample(albedo_texture, albedo_sampler, uv);
     }

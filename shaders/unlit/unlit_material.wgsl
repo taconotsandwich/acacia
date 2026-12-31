@@ -63,7 +63,10 @@ fn resolve_unlit_material(override_slot: u32) -> MaterialUniforms {
 fn sample_unlit_surface(in: VertexOutput) -> vec4<f32> {
     let mat = resolve_unlit_material(in.override_slot);
     var color = mat.base_color;
-    if (mat.has_texture != 0u) {
+    // The texture flag comes from the shared material, never through `mat`: a
+    // branch around an implicit-derivative sample must be uniform, and `mat`
+    // varies with the instance's override slot.
+    if (material.has_texture != 0u) {
         let uv = transform_uv(in.uv, mat.tiling, mat.offset, mat.uv_rotation);
         color = color * textureSample(albedo_texture, albedo_sampler, uv);
     }

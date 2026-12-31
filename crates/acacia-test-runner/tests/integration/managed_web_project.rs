@@ -219,6 +219,22 @@ fn capture_camera_frames(two_dimensional: bool) {
     assert_eq!(report.results.len(), 1, "{report:#?}");
     let result = &report.results[0];
     assert!(result.passed(), "{result:#?}");
+    // The renderer builds its mesh shaders as the player starts. Chrome refuses
+    // WGSL that naga accepts, such as an implicit-derivative sample in varying
+    // control flow, and says so only in its console: the clear colours below
+    // look right without one working mesh shader. The backend's own line proves
+    // that the log goes back to that start.
+    let logged = |text: &str| -> Vec<&str> {
+        result
+            .logs
+            .iter()
+            .map(|log| log.message.as_str())
+            .filter(|message| message.contains(text))
+            .collect()
+    };
+    assert!(!logged("graphics backend: wgpu on WebGPU").is_empty(), "{result:#?}");
+    let refused = logged("uncaptured WebGPU error");
+    assert!(refused.is_empty(), "the browser refused: {refused:#?}");
     let observed_frame = |name: &str| {
         result
             .observations

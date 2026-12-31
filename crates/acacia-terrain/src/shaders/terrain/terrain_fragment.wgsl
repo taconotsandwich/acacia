@@ -41,6 +41,9 @@
 
 @group(TERRAIN_FRAME_GROUP) @binding(2) var<uniform> layer_params_array: LayerParamsArray;
 
+// The splatmap and layer arrays hold one mip level. Each pixel picks its own
+// tile, layers and projection, so they are sampled at that level: a sample
+// with implicit derivatives needs uniform control flow.
 @group(TERRAIN_TEXTURE_GROUP) @binding(2) var splatmap_tex: texture_2d_array<f32>;
 @group(TERRAIN_TEXTURE_GROUP) @binding(3) var splatmap_samp: sampler;
 @group(TERRAIN_TEXTURE_GROUP) @binding(4) var layer_albedo: texture_2d_array<f32>;
@@ -256,9 +259,9 @@ fn sample_layer_albedo_triplanar(
     let uv_yz = triplanar_uv_yz(world_pos, tiling);
     let uv_xz = triplanar_uv_xz(world_pos, tiling);
     let uv_xy = triplanar_uv_xy(world_pos, tiling);
-    let tex_yz = textureSample(layer_albedo, layer_samp, uv_yz, i32(layer)).rgb;
-    let tex_xz = textureSample(layer_albedo, layer_samp, uv_xz, i32(layer)).rgb;
-    let tex_xy = textureSample(layer_albedo, layer_samp, uv_xy, i32(layer)).rgb;
+    let tex_yz = textureSampleLevel(layer_albedo, layer_samp, uv_yz, i32(layer), 0.0).rgb;
+    let tex_xz = textureSampleLevel(layer_albedo, layer_samp, uv_xz, i32(layer), 0.0).rgb;
+    let tex_xy = textureSampleLevel(layer_albedo, layer_samp, uv_xy, i32(layer), 0.0).rgb;
     return tex_yz * weights.x + tex_xz * weights.y + tex_xy * weights.z;
 }
 
@@ -443,7 +446,9 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
             // actually overlaps (the slice-5 single-tile bug the
             // vertex shader already fixed for height displacement).
             let array_layer = splatmap_array_layer(splat_slot, chunk);
-            let chunk_weights = textureSample(splatmap_tex, splatmap_samp, in.splatmap_uv, i32(array_layer));
+            let chunk_weights = textureSampleLevel(
+                splatmap_tex, splatmap_samp, in.splatmap_uv, i32(array_layer), 0.0,
+            );
             for (var channel: u32 = 0u; channel < 4u; channel = channel + 1u) {
                 let layer = chunk * 4u + channel;
                 // The final chunk may have fewer than 4 valid layers
@@ -503,8 +508,8 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
                 layer, in.world_position, world_normal, tiling,
             );
         } else {
-            albedo = textureSample(
-                layer_albedo, layer_samp, in.world_position.xz / tiling, i32(layer),
+            albedo = textureSampleLevel(
+                layer_albedo, layer_samp, in.world_position.xz / tiling, i32(layer), 0.0,
             ).rgb;
         }
         blended_albedo = blended_albedo + albedo * w;

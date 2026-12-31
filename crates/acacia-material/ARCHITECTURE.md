@@ -70,7 +70,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    and unlit surfaces too. Opaque PBR goes to the G-buffer unless it has lobes the slab
    cannot hold (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
    the transmissive pass, keeping depth and shadows: it is not blending. An
-   object's overrides change uniforms and textures, never lobes or passes.
+   object's overrides change uniforms and textures, never lobes or passes, so
+   shaders branch on the flags and shading model of the shared material uniform,
+   which keeps the texture samples inside those branches in uniform control flow.
 3. GPU layouts are mirrored by hand: `MATERIAL_FLAG_*` match `shaders/pbr/gbuffer.wgsl`
    (which packs the 31-bit 1-based `receiver_slot` and bit-31 `GBUFFER_RECEIVER_NO_LIGHTMAP`
    flag into `albedo.zw` so `pbr/lighting.wgsl` resolves `gi_index` and `layer_mask` from

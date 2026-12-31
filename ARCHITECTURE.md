@@ -387,6 +387,14 @@ library with the project's own `.wgsl` assets, which may import the
 `@acacia/` modules in `shaders/public/`; `acacia-editor-shaders` bakes the
 editor's at build time.
 
+A sample or derivative that needs implicit derivatives (`textureSample`,
+`fwidth`) runs in uniform control flow, never inside a branch that differs
+between pixels or instances. The values are undefined there and Chrome
+refuses the module, while naga accepts it. Code in such a branch takes its
+derivatives before it, or samples a level it names.
+`managed_web_project` in `acacia-test-runner` fails on any module the
+browser refuses as a 3D player starts.
+
 ## Tests and checks
 
 - Unit tests sit in `src/tests/`, mirroring the module tree, attached with

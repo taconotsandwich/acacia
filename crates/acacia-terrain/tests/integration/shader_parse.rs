@@ -79,7 +79,7 @@ fn every_registered_variant_composes_and_validates() {
 /// `c` of slot `s` to array layer `splatmap_layer_index(s, c) =
 /// s * SPLATMAP_CHUNKS_PER_TILE + c` (see `upload::splatmap_layer_index`).
 /// The fragment shader's `splatmap_array_layer` helper must use the
-/// same formula and feed it into the `textureSample(splatmap_tex, ...)`
+/// same formula and feed it into the `textureSampleLevel(splatmap_tex, ...)`
 /// call. This test guards the indexing convention from regressing
 /// back to chunk-as-layer (which silently breaks multi-tile splat).
 #[test]
@@ -106,7 +106,7 @@ fn gbuffer_fragment_resolves_splatmap_slot_per_fragment() {
     );
     assert!(
         source.contains("splatmap_array_layer(splat_slot, chunk)"),
-        "fragment splatmap textureSample must use splatmap_array_layer(slot, chunk)"
+        "fragment splatmap textureSampleLevel must use splatmap_array_layer(slot, chunk)"
     );
     // Sanity: SPLATMAP_CHUNKS_PER_TILE (Rust) must equal
     // SPLATMAP_CHUNKS_PER_SLOT (WGSL). The constants are defined in
