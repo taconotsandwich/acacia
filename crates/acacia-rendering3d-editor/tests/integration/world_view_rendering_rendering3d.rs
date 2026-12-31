@@ -4,6 +4,7 @@ mod capture;
 mod capture_camera_effects;
 mod display_and_camera;
 mod gizmo;
+mod moves;
 mod navigation_and_guides;
 mod preview_markers;
 mod runtime_transforms;
