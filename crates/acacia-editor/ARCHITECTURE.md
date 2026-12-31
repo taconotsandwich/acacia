@@ -72,8 +72,8 @@ Package: `acacia-editor`. Zone: tooling.
    Selection history stores the ordered set of selected nodes, including changes that keep the active
    node. When Play ends its running nodes leave every stored selection, and a selection that lost its
    active node makes the first one left active.
-5. A journaled file rewrite refuses to replay unless the file still holds the bytes the operation
-   left, so an edit made outside the editor is never overwritten.
+5. A journaled file rewrite replays only onto the bytes the operation left, so no edit made outside
+   the editor is overwritten. A file move treats its file's own name in another case as free.
 6. Package seams and package routes are editor registry entries; core
    code names no package, and lookups keep package order.
 7. Previews have owners, and the session tears them down when a document closes, an asset is replaced,
