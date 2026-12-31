@@ -56,6 +56,9 @@ Package: `acacia-animation2d`. Zone: runtime.
    finalizer thread without a bound world and retains entries pinned by a
    bound `Animator2D` or checkpoint, and `acacia_custom_skin2d_release`
    (`Dispose`) removes the entry immediately.
+6. The parameter setters and getters of `Animator2D` take the number that
+   `acacia-animation-ffi` interned the name as; owned parameters and
+   `acacia_animator2d_parameter_kind` take the name.
 
 ## Dependencies
 
@@ -70,9 +73,12 @@ Package: `acacia-animation2d`. Zone: runtime.
 - `src/tests/mod.rs` (direct sprite playback), `src/tests/owned.rs` (owned
   sprite playback), `src/tests/catalog.rs` (all six 2D animation asset
   types are requestable), `src/tests/skeletal.rs` (skeletal exports, component
-  probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle), and
+  probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle),
+  `src/tests/parameters.rs` (parameter exports by interned name), and
   `src/tests/graph.rs` (`AnimationGraph2D` parameters, state channels,
   `Montage2D`, and deferred script overlay semantics).
+- `benches/animation2d_parameters.rs` (`scripting-animation2d-parameters` in
+  `benchmarks.toml`) counts a float set and get on a crowd.
 - Steps: `breadth.acacia-animation2d-ffi`;
   `animation.identity.invalidated-handle.sprite`,
   `animation.native-managed.owner-gone.sprite-release` and

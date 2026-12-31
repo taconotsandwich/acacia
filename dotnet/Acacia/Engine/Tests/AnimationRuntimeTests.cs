@@ -144,4 +144,99 @@ public class AnimationRuntimeTests
         Assert.Equal(PlaybackResult.Active, gamePlay.Result);
         Assert.Equal(PlaybackResult.Completed, realPlay.Result);
     }
+
+    [Fact]
+    public void Animator3DParametersRoundTripThroughNative()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "3D animator parameters",
+                [
+                    "acacia_animation_intern_parameter_name",
+                    "acacia_animator3d_set_float",
+                    "acacia_animator3d_set_vec3",
+                    "acacia_animator3d_get_float",
+                    "acacia_animator3d_get_vec3",
+                    .. AnimationNativeWorld.Exports,
+                ]
+            )
+        )
+            return;
+        using var world = new AnimationNativeWorld();
+        AnimationGraph3D graph = AnimationGraph3D.Create("parameters");
+        AnimationFloat speed = graph.Float("speed", 1f);
+        AnimationFloat lean = graph.Float("lean", 0.5f);
+        AnimationBool grounded = graph.Bool("grounded");
+        AnimationInt combo = graph.Int("combo");
+        AnimationVector3 aim = graph.Vector3("aim");
+        AnimationTrigger fire = graph.Trigger("fire");
+        graph.Output(graph.Clip(world.PoseClip(100f, "calm")));
+        Animator3D animator = world.AttachPoseAnimator(world.Spawn(), world.Graph(graph));
+        world.Step(PoseRig.FrameSeconds);
+        Assert.Equal(1f, animator.Get(speed));
+
+        animator.Set(speed, 3.5f);
+        animator.Set(grounded, true);
+        animator.Set(combo, -7);
+        animator.Set(aim, new Vector3(1f, 2f, 3f));
+        animator.Trigger(fire);
+
+        foreach (bool stepped in new[] { false, true })
+        {
+            if (stepped)
+                world.Step(PoseRig.FrameSeconds);
+            Assert.Equal(3.5f, animator.Get(speed));
+            Assert.Equal(0.5f, animator.Get(lean));
+            Assert.True(animator.Get(grounded));
+            Assert.Equal(-7, animator.Get(combo));
+            Assert.Equal(new Vector3(1f, 2f, 3f), animator.Get(aim));
+        }
+
+        Assert.Throws<InvalidOperationException>(() => animator.Set(new AnimationFloat(default, "missing"), 1f));
+        Assert.Throws<InvalidOperationException>(() => animator.Get(new AnimationFloat(default, "grounded")));
+        Assert.Throws<InvalidOperationException>(() => animator.Trigger(new AnimationTrigger(default, "speed")));
+    }
+
+    [Fact]
+    public void Animator2DParametersRoundTripThroughNative()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "2D animator parameters",
+                [
+                    "acacia_animation_intern_parameter_name",
+                    "acacia_animator2d_set_float",
+                    "acacia_animator2d_set_trigger",
+                    "acacia_animator2d_get_float",
+                    .. AnimationNativeWorld.Exports,
+                ]
+            )
+        )
+            return;
+        using var world = new AnimationNativeWorld();
+        Animator2D animator = world.AttachAnimator2D(world.Spawn());
+        world.Step(PoseRig.FrameSeconds);
+        var speed = new AnimationFloat(default, "speed");
+        var grounded = new AnimationBool(default, "grounded");
+        var combo = new AnimationInt(default, "combo");
+        Assert.Equal(0f, animator.Get(speed));
+
+        animator.Set(speed, 3.5f);
+        animator.Set(grounded, true);
+        animator.Set(combo, -7);
+        animator.Trigger(new AnimationTrigger(default, "fire"));
+
+        foreach (bool stepped in new[] { false, true })
+        {
+            if (stepped)
+                world.Step(PoseRig.FrameSeconds);
+            Assert.Equal(3.5f, animator.Get(speed));
+            Assert.True(animator.Get(grounded));
+            Assert.Equal(-7, animator.Get(combo));
+        }
+
+        Assert.Throws<InvalidOperationException>(() => animator.Set(new AnimationFloat(default, "missing"), 1f));
+        Assert.Throws<InvalidOperationException>(() => animator.Get(new AnimationFloat(default, "grounded")));
+        Assert.Throws<InvalidOperationException>(() => animator.Trigger(new AnimationTrigger(default, "speed")));
+    }
 }

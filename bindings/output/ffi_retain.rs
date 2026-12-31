@@ -29,7 +29,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animation_get_cadence();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_get_streaming_budget();
-        #[cfg(feature = "acacia-animation3d")]
+        #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         fn acacia_animation_intern_parameter_name();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_set_cadence();
@@ -5021,7 +5021,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animation_get_cadence as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_get_streaming_budget as *const () as usize);
-    #[cfg(feature = "acacia-animation3d")]
+    #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     black_box(acacia_animation_intern_parameter_name as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_set_cadence as *const () as usize);

@@ -36,10 +36,10 @@ Package: `acacia-animation3d`. Zone: runtime.
    immediately through `checked_write`, update the `Animator3D` overlay
    so same-frame reads observe them, and queue via `push_world_command`.
    Parameter writes and reads (`parameters/access.rs`) borrow the
-   animator and take the number `acacia_animation_intern_parameter_name`
-   gave the name: a deferred set queues that number and its value and
-   notes the value in a per-entity overlay of its own, which a parameter
-   read consults before the animator. Other deferred writes become an
+   animator and take the number that `acacia-animation-ffi` interned the
+   name as: a deferred set queues that number and its value and notes the
+   value in a per-entity overlay of its own, which a parameter read
+   consults before the animator. Other deferred writes become an
    `AnimationCommand` for `commands::apply`. A deferred play writes its
    handle at once (`engine::animator_issue_playback`), so handles keep
    call order; a refused play still gets a handle that reads `Rejected`.

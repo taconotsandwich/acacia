@@ -1,0 +1,201 @@
+//! `Animator2D` parameter exports by interned name.
+
+use std::sync::Arc;
+
+use acacia_animation_core::{
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind,
+};
+use acacia_animation2d::graph::{AnimationGraph2DDescriptor, AnimationNode2DDescriptor, compile_descriptor_2d};
+use acacia_animation2d::{AnimationPlugin2D, Animator2D, engine};
+use acacia_app::App;
+use acacia_core::{AssetId, Entity};
+use acacia_ffi_abi::Out;
+use acacia_loader::Handle;
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
+use acacia_value::Value;
+
+use super::graph::{one_bone_skeleton, raw};
+use crate::*;
+
+const FLOAT: (AnimationParameterKind, Value) = (AnimationParameterKind::Float, Value::Float(0.0));
+const BOOL: (AnimationParameterKind, Value) = (AnimationParameterKind::Bool, Value::Bool(false));
+const INT: (AnimationParameterKind, Value) = (AnimationParameterKind::Int, Value::Int(0));
+const TRIGGER: (AnimationParameterKind, Value) = (AnimationParameterKind::Trigger, Value::Bool(false));
+
+fn animation_app() -> App {
+    crate::register();
+    let mut app = App::new();
+    app.add_plugin(AnimationPlugin2D);
+    app.add_resource(acacia_app::Time::default());
+    app
+}
+
+/// An animator that met a graph declaring `parameters`.
+fn spawn_animator(app: &mut App, parameters: &[(&str, (AnimationParameterKind, Value))]) -> Entity {
+    let graph = compile_descriptor_2d(&AnimationGraph2DDescriptor {
+        skeleton_id: AssetId::NIL,
+        parameters: parameters
+            .iter()
+            .zip(1..)
+            .map(|((name, (kind, default_value)), id)| AnimationParameterDescriptor {
+                id: AnimationParameterId(id),
+                name: (*name).into(),
+                kind: *kind,
+                default_value: default_value.clone(),
+            })
+            .collect(),
+        slots: Vec::new(),
+        nodes: vec![AnimationNode2DDescriptor::RestPose { id: AnimationNodeId(1) }],
+        output: AnimationNodeId(1),
+        source_nodes: Vec::new(),
+    })
+    .unwrap();
+    let skeleton = Arc::new(one_bone_skeleton(Vec::new()));
+    let mut animator = engine::animator_2d_new(Handle::from_loaded(AssetId::new(), skeleton));
+    engine::animator_2d_set_graph_handle(&mut animator, Handle::from_loaded(AssetId::new(), Arc::new(graph)));
+    let entity = app.world.spawn();
+    app.world.add_component(entity, animator);
+    app.schedule
+        .run_frame(&mut app.world, acacia_ecs::FrameExecution::UpdateOnly);
+    entity
+}
+
+fn float(entity: Entity, name: &str) -> (StatusCode, f32) {
+    let mut out = f32::MIN;
+    let status = acacia_animator2d_get_float(entity.into(), raw(name), Out::from(&mut out));
+    (status, out)
+}
+
+#[test]
+fn a_number_no_name_was_interned_as_names_no_parameter() {
+    let mut app = animation_app();
+    let entity = spawn_animator(&mut app, &[("speed", FLOAT)]);
+    enter_world(&mut app.world, |_| {
+        for deferred in [false, true] {
+            if deferred {
+                enter_deferred();
+            }
+            for parameter in [0, u32::MAX] {
+                let status = acacia_animator2d_set_float(entity.into(), parameter, 1.0);
+                assert_eq!(status, StatusCode::InvalidArgument);
+                assert_eq!(peek_last_error(), "unknown float animation parameter");
+                let mut out = f32::MIN;
+                let status = acacia_animator2d_get_float(entity.into(), parameter, Out::from(&mut out));
+                assert_eq!(status, StatusCode::InvalidArgument);
+                assert_eq!(out, f32::MIN);
+            }
+        }
+        exit_deferred();
+    })
+    .expect("no world is bound");
+    clear_commands();
+}
+
+#[test]
+fn a_name_reaches_its_own_kind_and_slot_in_each_animator_graph() {
+    let mut app = animation_app();
+    let first = spawn_animator(
+        &mut app,
+        &[("speed", FLOAT), ("armed", BOOL), ("combo", INT), ("go", TRIGGER)],
+    );
+    let second = spawn_animator(&mut app, &[("lean", FLOAT), ("speed", FLOAT), ("armed", INT)]);
+    let (speed, lean, armed) = (raw("speed"), raw("lean"), raw("armed"));
+    enter_world(&mut app.world, |_| {
+        assert_eq!(acacia_animator2d_set_float(first.into(), speed, 2.0), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_set_float(second.into(), speed, 3.0), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_set_float(second.into(), lean, 4.0), StatusCode::Ok);
+        assert_eq!(float(first, "speed"), (StatusCode::Ok, 2.0));
+        assert_eq!(float(second, "speed"), (StatusCode::Ok, 3.0));
+        assert_eq!(float(second, "lean"), (StatusCode::Ok, 4.0));
+        assert_eq!(float(first, "lean").0, StatusCode::InvalidArgument);
+
+        assert_eq!(acacia_animator2d_set_bool(first.into(), armed, 1), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator2d_set_bool(second.into(), armed, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "unknown bool animation parameter");
+        assert_eq!(acacia_animator2d_set_int(second.into(), armed, 5), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator2d_set_int(first.into(), armed, 5),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "unknown int animation parameter");
+        let (mut flag, mut count) = (u8::MAX, i32::MIN);
+        assert_eq!(
+            acacia_animator2d_get_bool(first.into(), armed, Out::from(&mut flag)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_animator2d_get_int(second.into(), armed, Out::from(&mut count)),
+            StatusCode::Ok
+        );
+        assert_eq!((flag, count), (1, 5));
+
+        assert_eq!(acacia_animator2d_set_trigger(first.into(), raw("go")), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator2d_set_trigger(first.into(), speed),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "unknown trigger animation parameter");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_getter_without_an_output_reports_the_argument() {
+    let mut app = animation_app();
+    let entity = spawn_animator(&mut app, &[("speed", FLOAT), ("armed", BOOL), ("combo", INT)]);
+    enter_world(&mut app.world, |_| {
+        for status in [
+            acacia_animator2d_get_float(entity.into(), raw("speed"), Out::null()),
+            acacia_animator2d_get_bool(entity.into(), raw("armed"), Out::null()),
+            acacia_animator2d_get_int(entity.into(), raw("combo"), Out::null()),
+        ] {
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert_eq!(peek_last_error(), "out: null pointer");
+        }
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn a_deferred_write_is_checked_at_once_and_read_back_before_and_after_it_lands() {
+    let mut app = animation_app();
+    let entity = spawn_animator(&mut app, &[("lean", FLOAT), ("speed", FLOAT)]);
+    enter_world(&mut app.world, |_| {
+        begin_script_overlay();
+        enter_deferred();
+        assert_eq!(
+            acacia_animator2d_set_float(entity.into(), raw("missing"), 1.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_animator2d_set_float(entity.into(), raw("speed"), f32::NAN),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_animator2d_set_float(entity.into(), raw("speed"), 3.25),
+            StatusCode::Ok
+        );
+        assert_eq!(float(entity, "speed"), (StatusCode::Ok, 3.25));
+        assert_eq!(float(entity, "lean"), (StatusCode::Ok, 0.0));
+        exit_deferred();
+        end_script_overlay();
+    })
+    .expect("no world is bound");
+
+    flush_core_commands(&mut app.world);
+    enter_world(&mut app.world, |_| {
+        assert_eq!(float(entity, "speed"), (StatusCode::Ok, 3.25));
+        assert_eq!(float(entity, "lean"), (StatusCode::Ok, 0.0));
+    })
+    .expect("no world is bound");
+    assert!(app.world.get_component::<Animator2D>(entity).is_some());
+    clear_commands();
+}

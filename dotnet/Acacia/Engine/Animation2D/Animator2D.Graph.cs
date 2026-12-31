@@ -48,166 +48,113 @@ public sealed partial class Animator2D
     {
         RequireParameter(parameter.Name, nameof(parameter));
         AnimationGuards.RequireFinite(value, nameof(value));
-        SetFloatByName(parameter.Name, value);
+        SetFloat(parameter.Interned!, value);
     }
 
     /// <summary>Set a bool parameter on the bound 2D animation graph.</summary>
     public void Set(AnimationBool parameter, bool value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        SetBoolByName(parameter.Name, value);
+        SetBool(parameter.Interned!, value);
     }
 
     /// <summary>Set an int parameter on the bound 2D animation graph.</summary>
     public void Set(AnimationInt parameter, int value)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        SetIntByName(parameter.Name, value);
+        SetInt(parameter.Interned!, value);
     }
 
     /// <summary>Fire a trigger parameter on the bound 2D animation graph.</summary>
     public void Trigger(AnimationTrigger parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        SetTriggerByName(parameter.Name);
+        SetTrigger(parameter.Interned!);
     }
 
     /// <summary>Read a float parameter on the bound 2D animation graph.</summary>
     public float Get(AnimationFloat parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetFloatByName(parameter.Name);
+        return GetFloat(parameter.Interned!);
     }
 
     /// <summary>Read a bool parameter on the bound 2D animation graph.</summary>
     public bool Get(AnimationBool parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetBoolByName(parameter.Name);
+        return GetBool(parameter.Interned!);
     }
 
     /// <summary>Read an int parameter on the bound 2D animation graph.</summary>
     public int Get(AnimationInt parameter)
     {
         RequireParameter(parameter.Name, nameof(parameter));
-        return GetIntByName(parameter.Name);
+        return GetInt(parameter.Interned!);
     }
 
-    internal void SetFloatByName(string name, float value)
+    /// <summary>
+    /// Set a float parameter by name, for the timeline override binder, which has only the parameter
+    /// names of the authored asset.
+    /// </summary>
+    internal void SetFloatByName(string name, float value) => SetFloat(AnimationParameterName.Of(name), value);
+
+    /// <summary>Read a float parameter by name, for the timeline override binder's snapshot and restore.</summary>
+    internal float GetFloatByName(string name) => GetFloat(AnimationParameterName.Of(name));
+
+    private void SetFloat(AnimationParameterName parameter, float value) =>
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_set_float(Entity, parameter.Raw(), value),
+            "Animation2D float parameter write failed"
+        );
+
+    private void SetBool(AnimationParameterName parameter, bool value) =>
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_set_bool(Entity, parameter.Raw(), value ? (byte)1 : (byte)0),
+            "Animation2D bool parameter write failed"
+        );
+
+    private void SetInt(AnimationParameterName parameter, int value) =>
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_set_int(Entity, parameter.Raw(), value),
+            "Animation2D int parameter write failed"
+        );
+
+    private void SetTrigger(AnimationParameterName parameter) =>
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_set_trigger(Entity, parameter.Raw()),
+            "Animation2D trigger parameter write failed"
+        );
+
+    private unsafe float GetFloat(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_set_float(Entity, (nint)ptr, bytes.Length, value),
-                    "Animation2D float parameter write failed"
-                );
-            }
-        }
+        float result;
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_get_float(Entity, parameter.Raw(), (nint)(&result)),
+            "Animation2D float parameter read failed"
+        );
+        AnimationGuards.RequireFinite(result, nameof(Get));
+        return result;
     }
 
-    internal void SetBoolByName(string name, bool value)
+    private unsafe bool GetBool(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_set_bool(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        value ? (byte)1 : (byte)0
-                    ),
-                    "Animation2D bool parameter write failed"
-                );
-            }
-        }
+        byte result;
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_get_bool(Entity, parameter.Raw(), (nint)(&result)),
+            "Animation2D bool parameter read failed"
+        );
+        return Animation2DInterop.ReadBoolByte(result, nameof(Get));
     }
 
-    internal void SetIntByName(string name, int value)
+    private unsafe int GetInt(AnimationParameterName parameter)
     {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_set_int(Entity, (nint)ptr, bytes.Length, value),
-                    "Animation2D int parameter write failed"
-                );
-            }
-        }
-    }
-
-    internal void SetTriggerByName(string name)
-    {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_set_trigger(Entity, (nint)ptr, bytes.Length),
-                    "Animation2D trigger parameter write failed"
-                );
-            }
-        }
-    }
-
-    internal float GetFloatByName(string name)
-    {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            float result;
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_get_float(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation2D float parameter read failed"
-                );
-            }
-            AnimationGuards.RequireFinite(result, nameof(GetFloatByName));
-            return result;
-        }
-    }
-
-    private bool GetBoolByName(string name)
-    {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            byte result;
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_get_bool(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation2D bool parameter read failed"
-                );
-            }
-            return Animation2DInterop.ReadBoolByte(result, nameof(Get));
-        }
-    }
-
-    private int GetIntByName(string name)
-    {
-        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
-        unsafe
-        {
-            int result;
-            fixed (byte* ptr = bytes)
-            {
-                Animation2DInterop.ThrowIfFailed(
-                    NativeMethods.acacia_animator2d_get_int(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
-                    "Animation2D int parameter read failed"
-                );
-            }
-            return result;
-        }
+        int result;
+        Animation2DInterop.ThrowIfFailed(
+            NativeMethods.acacia_animator2d_get_int(Entity, parameter.Raw(), (nint)(&result)),
+            "Animation2D int parameter read failed"
+        );
+        return result;
     }
 
     private static void RequireParameter(string? name, string argumentName)

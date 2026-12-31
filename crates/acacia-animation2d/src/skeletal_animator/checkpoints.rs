@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use acacia_animation_core::{
-    ActiveTagTracker, AnimationParameters, AnimationUpdateMode, CapturedCheckpoint, LoopMode, OverriddenParameter,
-    ParameterLayout,
+    ActiveTagTracker, AnimationParameters, AnimationUpdateMode, AnimatorParameterLayout, CapturedCheckpoint, LoopMode,
+    OverriddenParameter,
 };
 use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, ClockId, ComponentTypeId, Entity};
@@ -70,7 +70,7 @@ pub struct AnimatorSnapshot2D {
     pub graph_state: Vec<u8>,
     pub graph_runtime: GraphRuntimeState2D,
     pub parameters: AnimationParameters,
-    pub parameter_layout: ParameterLayout,
+    pub parameter_layout: AnimatorParameterLayout,
     pub parameter_overrides: Vec<OverriddenParameter>,
     pub montage_instances: HashMap<String, MontageInstance2D>,
     pub outgoing_montages: Vec<OutgoingMontage2D>,

@@ -31,14 +31,9 @@ pub fn graph_2d_revision(graph: &AnimationGraph2D) -> Option<u64> {
 }
 
 #[cfg(feature = "render")]
-use acacia_animation_core::engine::{
-    parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index,
-    parameter_layout_trigger_index,
-};
-#[cfg(feature = "render")]
 use acacia_animation_core::{
-    AnimationSeekEvents, FollowOnOptions, MontageSectionError, ParameterLayout, PlayStateOptions, SlotReplacement,
-    StateTarget,
+    AnimationParameterName, AnimationSeekEvents, FollowOnOptions, MontageSectionError, ParameterLayout,
+    PlayStateOptions, SlotReplacement, StateTarget,
 };
 #[cfg(feature = "render")]
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
@@ -89,38 +84,39 @@ pub fn animator_2d_is_graph_pending(animator: &Animator2D, server: &AssetServer)
 }
 
 #[cfg(feature = "render")]
-pub fn animator_2d_float_named(animator: &Animator2D, name: &str) -> Option<f32> {
+pub fn animator_2d_float_named(animator: &Animator2D, name: AnimationParameterName) -> Option<f32> {
     animator.float_named(name)
 }
 
 #[cfg(feature = "render")]
-pub fn animator_2d_bool_named(animator: &Animator2D, name: &str) -> Option<bool> {
+pub fn animator_2d_bool_named(animator: &Animator2D, name: AnimationParameterName) -> Option<bool> {
     animator.bool_named(name)
 }
 
 #[cfg(feature = "render")]
-pub fn animator_2d_int_named(animator: &Animator2D, name: &str) -> Option<i32> {
+pub fn animator_2d_int_named(animator: &Animator2D, name: AnimationParameterName) -> Option<i32> {
     animator.int_named(name)
 }
 
 #[cfg(feature = "render")]
 pub fn check_animator_2d_set_float(
     animator: &Animator2D,
-    name: &str,
+    name: AnimationParameterName,
     value: f32,
-) -> Result<(String, f32), &'static str> {
+) -> Result<(AnimationParameterName, f32), &'static str> {
     if !value.is_finite() {
         return Err("float animation parameter value must be finite");
     }
-    if parameter_layout_float_index(animator.parameter_layout(), name).is_none() {
+    if animator.parameter_layout.float_index(name).is_none() {
         return Err("unknown float animation parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
 #[cfg(feature = "render")]
-pub fn apply_animator_2d_set_float(animator: &mut Animator2D, (name, value): (String, f32)) {
-    if animator.parameters.set_float(&animator.parameter_layout, &name, value) {
+pub fn apply_animator_2d_set_float(animator: &mut Animator2D, (name, value): (AnimationParameterName, f32)) {
+    if let Some(index) = animator.parameter_layout.float_index(name) {
+        animator.parameters.set_float_at(index, value);
         animator.pose_dirty = true;
     }
 }
@@ -128,48 +124,58 @@ pub fn apply_animator_2d_set_float(animator: &mut Animator2D, (name, value): (St
 #[cfg(feature = "render")]
 pub fn check_animator_2d_set_bool(
     animator: &Animator2D,
-    name: &str,
+    name: AnimationParameterName,
     value: bool,
-) -> Result<(String, bool), &'static str> {
-    if parameter_layout_bool_index(animator.parameter_layout(), name).is_none() {
+) -> Result<(AnimationParameterName, bool), &'static str> {
+    if animator.parameter_layout.bool_index(name).is_none() {
         return Err("unknown bool animation parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
 #[cfg(feature = "render")]
-pub fn apply_animator_2d_set_bool(animator: &mut Animator2D, (name, value): (String, bool)) {
-    if animator.parameters.set_bool(&animator.parameter_layout, &name, value) {
+pub fn apply_animator_2d_set_bool(animator: &mut Animator2D, (name, value): (AnimationParameterName, bool)) {
+    if let Some(index) = animator.parameter_layout.bool_index(name) {
+        animator.parameters.set_bool_at(index, value);
         animator.pose_dirty = true;
     }
 }
 
 #[cfg(feature = "render")]
-pub fn check_animator_2d_set_int(animator: &Animator2D, name: &str, value: i32) -> Result<(String, i32), &'static str> {
-    if parameter_layout_int_index(animator.parameter_layout(), name).is_none() {
+pub fn check_animator_2d_set_int(
+    animator: &Animator2D,
+    name: AnimationParameterName,
+    value: i32,
+) -> Result<(AnimationParameterName, i32), &'static str> {
+    if animator.parameter_layout.int_index(name).is_none() {
         return Err("unknown int animation parameter");
     }
-    Ok((name.to_owned(), value))
+    Ok((name, value))
 }
 
 #[cfg(feature = "render")]
-pub fn apply_animator_2d_set_int(animator: &mut Animator2D, (name, value): (String, i32)) {
-    if animator.parameters.set_int(&animator.parameter_layout, &name, value) {
+pub fn apply_animator_2d_set_int(animator: &mut Animator2D, (name, value): (AnimationParameterName, i32)) {
+    if let Some(index) = animator.parameter_layout.int_index(name) {
+        animator.parameters.set_int_at(index, value);
         animator.pose_dirty = true;
     }
 }
 
 #[cfg(feature = "render")]
-pub fn check_animator_2d_set_trigger(animator: &Animator2D, name: &str) -> Result<String, &'static str> {
-    if parameter_layout_trigger_index(animator.parameter_layout(), name).is_none() {
+pub fn check_animator_2d_set_trigger(
+    animator: &Animator2D,
+    name: AnimationParameterName,
+) -> Result<AnimationParameterName, &'static str> {
+    if animator.parameter_layout.trigger_index(name).is_none() {
         return Err("unknown trigger animation parameter");
     }
-    Ok(name.to_owned())
+    Ok(name)
 }
 
 #[cfg(feature = "render")]
-pub fn apply_animator_2d_set_trigger(animator: &mut Animator2D, name: String) {
-    if animator.parameters.set_trigger(&animator.parameter_layout, &name) {
+pub fn apply_animator_2d_set_trigger(animator: &mut Animator2D, name: AnimationParameterName) {
+    if let Some(index) = animator.parameter_layout.trigger_index(name) {
+        animator.parameters.set_trigger_at(index);
         animator.pose_dirty = true;
     }
 }

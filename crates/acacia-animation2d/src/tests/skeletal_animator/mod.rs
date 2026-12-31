@@ -911,5 +911,6 @@ fn plugin_and_sprite_inspection_recorder_coexist_in_late_update() {
 }
 
 mod loading_and_checkpoints;
+mod parameters;
 #[cfg(feature = "native-scripts")]
 mod script_api;

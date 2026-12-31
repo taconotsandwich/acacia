@@ -24,17 +24,16 @@ use acacia_animation_core::engine::{
 };
 use acacia_animation_core::{
     ActiveTagTracker, AnimationBool, AnimationFloat, AnimationInt, AnimationLodMode, AnimationParameterName,
-    AnimationParameters, AnimationTrigger, AnimationUpdateMode, OverriddenParameter, ParameterLayout, RootMotionMode,
+    AnimationParameters, AnimationTrigger, AnimationUpdateMode, AnimatorParameterLayout, OverriddenParameter,
+    ParameterLayout, RootMotionMode,
 };
 
-mod parameter_layout;
 mod parameter_overrides;
 mod playback;
 #[cfg(feature = "native-scripts")]
 mod script_world;
 mod state;
 mod state_playback;
-pub(crate) use parameter_layout::AnimatorParameterLayout;
 pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
 

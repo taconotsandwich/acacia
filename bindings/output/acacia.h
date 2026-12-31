@@ -3510,7 +3510,6 @@ acacia_status_code acacia_animator3d_configure_diagnostics(acacia_entity entity,
 int32_t acacia_animator3d_diagnostics(acacia_entity entity, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_animator3d_ragdoll_transition(acacia_entity entity, uint8_t simulate, float seconds);
 acacia_status_code acacia_animator3d_ragdoll_state(acacia_entity entity, uint8_t* phase, float* weight, uint8_t* owns_root_motion);
-acacia_status_code acacia_animation_intern_parameter_name(const uint8_t* name_ptr, int32_t name_len, uint32_t* out);
 acacia_status_code acacia_animator3d_set_float(acacia_entity entity, uint32_t parameter, float value);
 acacia_status_code acacia_animator3d_set_bool(acacia_entity entity, uint32_t parameter, uint8_t value);
 acacia_status_code acacia_animator3d_set_int(acacia_entity entity, uint32_t parameter, int32_t value);
@@ -3701,14 +3700,14 @@ acacia_status_code acacia_animator2d_ragdoll_transition(acacia_entity entity, ui
 acacia_status_code acacia_animator2d_ragdoll_state(acacia_entity entity, uint8_t* phase, float* weight, uint8_t* owns_root_motion);
 acacia_status_code acacia_animator2d_set_graph(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_animator2d_graph(acacia_entity entity, uint8_t* out_asset_id_ptr);
-acacia_status_code acacia_animator2d_set_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float value);
-acacia_status_code acacia_animator2d_set_bool(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t value);
-acacia_status_code acacia_animator2d_set_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t value);
-acacia_status_code acacia_animator2d_set_trigger(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_animator2d_set_float(acacia_entity entity, uint32_t parameter, float value);
+acacia_status_code acacia_animator2d_set_bool(acacia_entity entity, uint32_t parameter, uint8_t value);
+acacia_status_code acacia_animator2d_set_int(acacia_entity entity, uint32_t parameter, int32_t value);
+acacia_status_code acacia_animator2d_set_trigger(acacia_entity entity, uint32_t parameter);
 acacia_status_code acacia_animator2d_parameter_kind(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
-acacia_status_code acacia_animator2d_get_float(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float* out);
-acacia_status_code acacia_animator2d_get_bool(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
-acacia_status_code acacia_animator2d_get_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
+acacia_status_code acacia_animator2d_get_float(acacia_entity entity, uint32_t parameter, float* out);
+acacia_status_code acacia_animator2d_get_bool(acacia_entity entity, uint32_t parameter, uint8_t* out);
+acacia_status_code acacia_animator2d_get_int(acacia_entity entity, uint32_t parameter, int32_t* out);
 acacia_status_code acacia_animator2d_set_owned_float(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, float value);
 acacia_status_code acacia_animator2d_set_owned_bool(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, uint8_t value);
 acacia_status_code acacia_animator2d_set_owned_int(acacia_entity entity, uint64_t owner, const uint8_t* name_ptr, int32_t name_len, int32_t value);
@@ -3722,6 +3721,7 @@ acacia_status_code acacia_animator2d_montage_jump(acacia_entity entity, acacia_p
 acacia_status_code acacia_animation_checkpoint_status(uint64_t id);
 acacia_status_code acacia_animation_checkpoint_restore(uint64_t id);
 acacia_status_code acacia_animation_checkpoint_release(uint64_t id);
+acacia_status_code acacia_animation_intern_parameter_name(const uint8_t* name_ptr, int32_t name_len, uint32_t* out);
 acacia_status_code acacia_application_quit(int32_t exit_code);
 uint8_t acacia_application_is_exited(void);
 uint8_t acacia_application_get_frame_update_mode(void);

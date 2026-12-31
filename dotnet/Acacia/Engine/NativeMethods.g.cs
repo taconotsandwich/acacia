@@ -360,30 +360,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Intern an animation parameter name, writing the number the parameter setters and getters take. The number holds for the life of the process.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_intern_parameter_name")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animation_intern_parameter_name_native(IntPtr name_ptr, int name_len, IntPtr @out);
-
-    internal static StatusCode acacia_animation_intern_parameter_name(IntPtr name_ptr, int name_len, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_animation_intern_parameter_name_native(name_ptr, name_len, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_animation_intern_parameter_name_native(name_ptr, name_len, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_intern_parameter_name", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Set a float animation parameter by interned name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4944,21 +4920,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Set a float 2D animation graph parameter by name.</summary>
+    /// <summary>Set a float 2D animation graph parameter by interned name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_float_native(Entity entity, IntPtr name_ptr, int name_len, float value);
+    private static partial StatusCode acacia_animator2d_set_float_native(Entity entity, uint parameter, float value);
 
-    internal static StatusCode acacia_animator2d_set_float(Entity entity, IntPtr name_ptr, int name_len, float value)
+    internal static StatusCode acacia_animator2d_set_float(Entity entity, uint parameter, float value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_set_float_native(entity, name_ptr, name_len, value);
+            return acacia_animator2d_set_float_native(entity, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_set_float_native(entity, name_ptr, name_len, value);
+            return acacia_animator2d_set_float_native(entity, parameter, value);
         }
         finally
         {
@@ -4968,21 +4944,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Set a bool 2D animation graph parameter by name (0 = false, non-zero = true).</summary>
+    /// <summary>Set a bool 2D animation graph parameter by interned name (0 = false, 1 = true).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_bool_native(Entity entity, IntPtr name_ptr, int name_len, byte value);
+    private static partial StatusCode acacia_animator2d_set_bool_native(Entity entity, uint parameter, byte value);
 
-    internal static StatusCode acacia_animator2d_set_bool(Entity entity, IntPtr name_ptr, int name_len, byte value)
+    internal static StatusCode acacia_animator2d_set_bool(Entity entity, uint parameter, byte value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_set_bool_native(entity, name_ptr, name_len, value);
+            return acacia_animator2d_set_bool_native(entity, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_set_bool_native(entity, name_ptr, name_len, value);
+            return acacia_animator2d_set_bool_native(entity, parameter, value);
         }
         finally
         {
@@ -4992,21 +4968,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Set an int 2D animation graph parameter by name.</summary>
+    /// <summary>Set an int 2D animation graph parameter by interned name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_int_native(Entity entity, IntPtr name_ptr, int name_len, int value);
+    private static partial StatusCode acacia_animator2d_set_int_native(Entity entity, uint parameter, int value);
 
-    internal static StatusCode acacia_animator2d_set_int(Entity entity, IntPtr name_ptr, int name_len, int value)
+    internal static StatusCode acacia_animator2d_set_int(Entity entity, uint parameter, int value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_set_int_native(entity, name_ptr, name_len, value);
+            return acacia_animator2d_set_int_native(entity, parameter, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_set_int_native(entity, name_ptr, name_len, value);
+            return acacia_animator2d_set_int_native(entity, parameter, value);
         }
         finally
         {
@@ -5016,21 +4992,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Fire a trigger 2D animation graph parameter by name.</summary>
+    /// <summary>Fire a trigger 2D animation graph parameter by interned name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_trigger")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_set_trigger_native(Entity entity, IntPtr name_ptr, int name_len);
+    private static partial StatusCode acacia_animator2d_set_trigger_native(Entity entity, uint parameter);
 
-    internal static StatusCode acacia_animator2d_set_trigger(Entity entity, IntPtr name_ptr, int name_len)
+    internal static StatusCode acacia_animator2d_set_trigger(Entity entity, uint parameter)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_set_trigger_native(entity, name_ptr, name_len);
+            return acacia_animator2d_set_trigger_native(entity, parameter);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_set_trigger_native(entity, name_ptr, name_len);
+            return acacia_animator2d_set_trigger_native(entity, parameter);
         }
         finally
         {
@@ -5064,21 +5040,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Read a float 2D animation graph parameter by name.</summary>
+    /// <summary>Read a float 2D animation graph parameter by interned name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_get_float_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_get_float_native(Entity entity, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_animator2d_get_float(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    internal static StatusCode acacia_animator2d_get_float(Entity entity, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_get_float_native(entity, name_ptr, name_len, @out);
+            return acacia_animator2d_get_float_native(entity, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_get_float_native(entity, name_ptr, name_len, @out);
+            return acacia_animator2d_get_float_native(entity, parameter, @out);
         }
         finally
         {
@@ -5088,21 +5064,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Read a bool 2D animation graph parameter by name (writes 0 or 1).</summary>
+    /// <summary>Read a bool 2D animation graph parameter by interned name (writes 0 or 1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_get_bool_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_get_bool_native(Entity entity, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_animator2d_get_bool(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    internal static StatusCode acacia_animator2d_get_bool(Entity entity, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_get_bool_native(entity, name_ptr, name_len, @out);
+            return acacia_animator2d_get_bool_native(entity, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_get_bool_native(entity, name_ptr, name_len, @out);
+            return acacia_animator2d_get_bool_native(entity, parameter, @out);
         }
         finally
         {
@@ -5112,21 +5088,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Read an int 2D animation graph parameter by name.</summary>
+    /// <summary>Read an int 2D animation graph parameter by interned name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_get_int_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_get_int_native(Entity entity, uint parameter, IntPtr @out);
 
-    internal static StatusCode acacia_animator2d_get_int(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    internal static StatusCode acacia_animator2d_get_int(Entity entity, uint parameter, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_get_int_native(entity, name_ptr, name_len, @out);
+            return acacia_animator2d_get_int_native(entity, parameter, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_get_int_native(entity, name_ptr, name_len, @out);
+            return acacia_animator2d_get_int_native(entity, parameter, @out);
         }
         finally
         {
@@ -5443,6 +5419,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_checkpoint_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Intern an animation parameter name, writing the number the parameter setters and getters take. The number holds for the life of the process.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_intern_parameter_name")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_intern_parameter_name_native(IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animation_intern_parameter_name(IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_intern_parameter_name_native(name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_intern_parameter_name_native(name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_intern_parameter_name", __ffiStart);
         }
     }
 

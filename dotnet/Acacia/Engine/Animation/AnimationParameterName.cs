@@ -21,6 +21,9 @@ internal sealed class AnimationParameterName
     internal static AnimationParameterName Of(string text) =>
         Names.GetOrAdd(text, static name => new AnimationParameterName(name));
 
+    /// <summary>The engine's number for the name, which every animator parameter call takes.</summary>
+    internal uint Raw() => Raw(Intern);
+
     /// <summary>
     /// The engine's number for the name: the one <paramref name="intern"/> returned the first time, kept
     /// for the life of the process. Zero is never a name's number.
@@ -35,5 +38,24 @@ internal sealed class AnimationParameterName
         raw = intern(_text);
         Volatile.Write(ref _raw, raw);
         return raw;
+    }
+
+    private static uint Intern(string name)
+    {
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        unsafe
+        {
+            uint raw;
+            StatusCode status;
+            fixed (byte* ptr = bytes)
+            {
+                status = NativeMethods.acacia_animation_intern_parameter_name((nint)ptr, bytes.Length, (nint)(&raw));
+            }
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Animation parameter name interning failed", status)
+                );
+            return raw;
+        }
     }
 }

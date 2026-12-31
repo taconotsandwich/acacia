@@ -6,7 +6,7 @@ use acacia_animation_core::engine::{
 use acacia_animation_core::{AnimationParameterName, ParameterLayout};
 use glam::Vec3;
 
-use crate::components::{Animator3D, AnimatorParameterLayout};
+use crate::components::Animator3D;
 use crate::engine;
 use crate::graph::node::AnimationGraph3D;
 use crate::graph::parameter::AnimationVector3;
@@ -33,43 +33,6 @@ fn layout() -> ParameterLayout {
     parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 1);
     parameter_layout_vec3_names_mut(&mut layout).insert("look".into(), 0);
     layout
-}
-
-#[test]
-fn an_interned_name_finds_the_index_its_kind_gives_it() {
-    let indexed = AnimatorParameterLayout::new(layout());
-
-    assert_eq!(indexed.float_index(name("speed")), Some(1));
-    assert_eq!(indexed.float_index(name("lean")), Some(0));
-    assert_eq!(indexed.float_index(name("shared")), Some(2));
-    assert_eq!(indexed.bool_index(name("grounded")), Some(1));
-    assert_eq!(indexed.bool_index(name("armed")), Some(0));
-    assert_eq!(indexed.int_index(name("combo")), Some(1));
-    assert_eq!(indexed.int_index(name("shared")), Some(0));
-    assert_eq!(indexed.trigger_index(name("jump")), Some(1));
-    assert_eq!(indexed.trigger_index(name("attack")), Some(0));
-    assert_eq!(indexed.vec3_index(name("aim")), Some(1));
-    assert_eq!(indexed.vec3_index(name("look")), Some(0));
-    assert_eq!(indexed, layout());
-}
-
-#[test]
-fn a_name_of_another_kind_or_of_no_parameter_finds_nothing() {
-    let indexed = AnimatorParameterLayout::new(layout());
-
-    assert_eq!(indexed.float_index(name("armed")), None);
-    assert_eq!(indexed.bool_index(name("speed")), None);
-    assert_eq!(indexed.int_index(name("jump")), None);
-    assert_eq!(indexed.trigger_index(name("aim")), None);
-    assert_eq!(indexed.vec3_index(name("combo")), None);
-    assert_eq!(indexed.float_index(name("a name no graph declares")), None);
-    assert_eq!(indexed.float_index(AnimationParameterName::from_raw(0)), None);
-    assert_eq!(indexed.float_index(AnimationParameterName::from_raw(u32::MAX)), None);
-
-    let empty = AnimatorParameterLayout::default();
-    assert_eq!(empty.float_index(name("speed")), None);
-    assert_eq!(empty.vec3_index(name("aim")), None);
-    assert_ne!(empty, layout());
 }
 
 #[test]

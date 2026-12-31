@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use acacia_animation_core::{
-    ActiveTagTracker, AnimationFade, AnimationParameters, AnimationTag, AnimationUpdateMode, LoopMode,
-    OverriddenParameter, ParameterLayout,
+    ActiveTagTracker, AnimationFade, AnimationParameters, AnimationTag, AnimationUpdateMode, AnimatorParameterLayout,
+    LoopMode, OverriddenParameter, ParameterLayout,
 };
 use acacia_core::playback::{
     PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
@@ -170,8 +170,8 @@ pub struct Animator2D {
     pub(crate) physics_overrides_persistent: BTreeMap<u16, f32>,
     #[node_component(skip, default = AnimationParameters::new(&ParameterLayout::default()))]
     pub(crate) parameters: AnimationParameters,
-    #[node_component(skip, default = ParameterLayout::default())]
-    pub(crate) parameter_layout: ParameterLayout,
+    #[node_component(skip, default = AnimatorParameterLayout::default())]
+    pub(crate) parameter_layout: AnimatorParameterLayout,
     #[node_component(skip, default = Vec::new())]
     pub(crate) parameter_overrides: Vec<OverriddenParameter>,
     #[node_component(skip, default = HashMap::new())]
@@ -290,7 +290,7 @@ impl Animator2D {
             path_mix_overrides_persistent: BTreeMap::new(),
             physics_overrides_persistent: BTreeMap::new(),
             parameters: AnimationParameters::new(&ParameterLayout::default()),
-            parameter_layout: ParameterLayout::default(),
+            parameter_layout: AnimatorParameterLayout::default(),
             parameter_overrides: Vec::new(),
             montage_instances: HashMap::new(),
             outgoing_montages: Vec::new(),
