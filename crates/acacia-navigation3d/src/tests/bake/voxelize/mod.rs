@@ -167,3 +167,50 @@ fn a_ramp_fills_each_column_with_only_its_own_height_range() {
         .collect();
     assert_eq!(spans, vec![vec![(0, 2)], vec![(1, 3)], vec![(2, 5)], vec![(4, 6)]]);
 }
+
+#[test]
+fn a_triangle_over_several_rows_fills_only_the_columns_it_covers() {
+    // Three rows of four 1 m columns. The triangle's edge runs from x = 4 at
+    // z = 0 to x = 0 at z = 3, and its height equals z.
+    let mut hf = Heightfield {
+        width: 4,
+        height: 3,
+        bmin: Vec3::ZERO,
+        bmax: Vec3::new(4.0, 4.0, 3.0),
+        cs: 1.0,
+        ch: 0.35,
+        spans: vec![Vec::new(); 12],
+    };
+
+    rasterize_triangle(
+        &mut hf,
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(0.0, 3.0, 3.0),
+        AREA_WALKABLE,
+        true,
+    );
+
+    let spans: Vec<Vec<(u16, u16)>> = hf
+        .spans
+        .iter()
+        .map(|column| column.iter().map(|span| (span.smin, span.smax)).collect())
+        .collect();
+    assert_eq!(
+        spans,
+        vec![
+            vec![(0, 3)],
+            vec![(0, 3)],
+            vec![(0, 3)],
+            vec![(0, 3)],
+            vec![(2, 6)],
+            vec![(2, 6)],
+            vec![(2, 5)],
+            vec![],
+            vec![(5, 9)],
+            vec![(5, 7)],
+            vec![],
+            vec![],
+        ]
+    );
+}
