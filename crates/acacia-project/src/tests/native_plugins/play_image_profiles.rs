@@ -137,6 +137,7 @@ struct Settings {
         "build script inspection retention fixture",
         deadline,
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(

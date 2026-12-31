@@ -521,6 +521,26 @@ fn resume_prepared(child: &Child) -> std::io::Result<()> {
 }
 
 impl ProcessContainment {
+    /// Whether every contained process that still runs has one of `programs`
+    /// as the file name of its executable. One that cannot be told answers no.
+    pub(crate) fn holds_only(&self, programs: &[&str]) -> bool {
+        if programs.is_empty() {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            self.process_group.holds_only(programs)
+        }
+        #[cfg(windows)]
+        {
+            self.job.holds_only(programs)
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            false
+        }
+    }
+
     pub(crate) fn describe_remaining(&self) -> String {
         #[cfg(unix)]
         {

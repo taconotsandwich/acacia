@@ -218,7 +218,7 @@ fn run_dotnet(command: &mut Command, label: &str, deadline: Option<Instant>) {
     command
         .env("MSBUILDDISABLENODEREUSE", "1")
         .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0");
-    let output = acacia_process_supervisor::run_captured(command, label, deadline, &|| false)
+    let output = acacia_process_supervisor::run_captured(command, label, deadline, &|| false, &[])
         .unwrap_or_else(|error| panic!("{label}: {error}"));
     assert!(
         output.status.success(),

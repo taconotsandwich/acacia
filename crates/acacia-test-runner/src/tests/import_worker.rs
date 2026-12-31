@@ -121,6 +121,7 @@ fn staging_child_stderr(source: Option<&Path>) -> String {
         "stage import worker child",
         Some(Instant::now() + Duration::from_secs(20)),
         &|| false,
+        &[],
     )
     .unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();

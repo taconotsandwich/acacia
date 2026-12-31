@@ -48,6 +48,7 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
                 "lock holder",
                 Some(Instant::now() + Duration::from_secs(5)),
                 &|| cancel_child.load(Ordering::Acquire),
+                &[],
             )
         });
         let ready_deadline = Instant::now() + Duration::from_secs(3);

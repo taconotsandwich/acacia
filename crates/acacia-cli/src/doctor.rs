@@ -140,6 +140,7 @@ fn probe(program: &str, required: bool, directory: &Path, call: &RouteCall) -> D
         program,
         Some(Instant::now() + Duration::from_secs(5)),
         &|| call.is_cancelled(),
+        &[],
     );
     let (available, detail) = match result {
         Ok(output) if output.status.success() => (true, String::from_utf8_lossy(&output.stdout).trim().to_owned()),

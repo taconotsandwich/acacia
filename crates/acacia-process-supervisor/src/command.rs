@@ -1,6 +1,6 @@
 use std::{
     fs::File,
-    process::{Child, Command, Output},
+    process::{Child, Command, ExitStatus, Output},
     thread,
     time::{Duration, Instant},
 };
@@ -117,11 +117,18 @@ impl ProcessRunError {
 /// Run one contained command, capturing bounded output and checking a shared
 /// absolute deadline and cancellation throughout execution. With no deadline,
 /// ordinary builds retain unlimited execution time; cleanup remains bounded.
+///
+/// A descendant that outlives the command fails the run with
+/// [`ProcessRunErrorKind::Descendants`]. `helpers` names the programs, by the
+/// file name of their executable, that a tool starts to outlive it, such as a
+/// telemetry uploader: when only those are left, they are ended and the
+/// command's own output is the answer.
 pub fn run_captured(
     command: &mut Command,
     description: &str,
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    helpers: &[&str],
 ) -> Result<Output, ProcessRunError> {
     if let Some(kind) = interrupted(deadline, should_cancel) {
         return Err(failure(kind, description, true, None));
@@ -175,10 +182,14 @@ pub fn run_captured(
                     }
                 };
                 if let Some(result) = descendants {
+                    let only_helpers = containment.holds_only(helpers);
                     let remaining = containment.describe_remaining();
                     let terminate = containment.terminate();
                     let empty = bounded_containment_empty(&containment);
                     let finished = capture.finish(description);
+                    if only_helpers && terminate.is_ok() && empty {
+                        return completed(status, finished, description);
+                    }
                     let detail = format!(
                         "{description}: root exited while descendant processes remained; \
                         inspect={result:?}; remaining=[{remaining}]; \
@@ -191,20 +202,7 @@ pub fn run_captured(
                         Some(finished),
                     ));
                 }
-                let finished = capture.finish(description);
-                if !finished.issues.is_empty() {
-                    return Err(failure(
-                        ProcessRunErrorKind::Capture,
-                        description,
-                        finished.cleanup_complete,
-                        Some(finished),
-                    ));
-                }
-                return Ok(Output {
-                    status,
-                    stdout: finished.stdout,
-                    stderr: finished.stderr,
-                });
+                return completed(status, capture.finish(description), description);
             }
             Ok(None) => thread::sleep(deadline.map_or(POLL_INTERVAL, |end| {
                 POLL_INTERVAL.min(end.saturating_duration_since(Instant::now()))
@@ -220,6 +218,22 @@ pub fn run_captured(
             }
         }
     }
+}
+
+fn completed(status: ExitStatus, finished: BoundedPipeOutput, description: &str) -> Result<Output, ProcessRunError> {
+    if !finished.issues.is_empty() {
+        return Err(failure(
+            ProcessRunErrorKind::Capture,
+            description,
+            finished.cleanup_complete,
+            Some(finished),
+        ));
+    }
+    Ok(Output {
+        status,
+        stdout: finished.stdout,
+        stderr: finished.stderr,
+    })
 }
 
 fn interrupted(

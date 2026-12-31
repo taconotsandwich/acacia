@@ -77,6 +77,7 @@ fn a_failed_device_install_becomes_a_failed_result_that_names_adb() {
         "image case child",
         Some(Instant::now() + Duration::from_secs(20)),
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(

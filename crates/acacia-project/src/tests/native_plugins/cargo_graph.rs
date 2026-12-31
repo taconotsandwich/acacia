@@ -467,6 +467,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
         "resolve selected authored tests",
         Some(std::time::Instant::now() + std::time::Duration::from_secs(10)),
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(output.status.success(), "{output:?}");

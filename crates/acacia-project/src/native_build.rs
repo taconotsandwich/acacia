@@ -246,7 +246,8 @@ pub fn run_native_build_steps(
 
         let mut command = build_step_command(&project_root, &out_dir, step, context);
         let description = format!("native build step '{step_id}' for target '{}'", context.target);
-        let output = match acacia_process_supervisor::run_captured(&mut command, &description, deadline, canceled) {
+        let output = match acacia_process_supervisor::run_captured(&mut command, &description, deadline, canceled, &[])
+        {
             Ok(output) => output,
             Err(error)
                 if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Spawn && error.cleanup_complete =>

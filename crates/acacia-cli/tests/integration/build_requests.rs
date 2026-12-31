@@ -153,7 +153,7 @@ fn run_acacia_build(project_dir: &Path, extra_args: &[&str]) -> Output {
         .args(extra_args)
         .env_remove("CARGO_BUILD_TARGET");
     let deadline = Instant::now() + CLI_TIMEOUT;
-    acacia_process_supervisor::run_captured(&mut command, "acacia build", Some(deadline), &|| false)
+    acacia_process_supervisor::run_captured(&mut command, "acacia build", Some(deadline), &|| false, &[])
         .unwrap_or_else(|error| panic!("run acacia build {extra_args:?}: {error}"))
 }
 

@@ -647,6 +647,7 @@ impl ProjectImageBuild {
             &format!("project Play {} metadata", self.role.as_str()),
             Some(deadline.map_or(limit, |end| end.min(limit))),
             should_cancel,
+            &[],
         )?;
         if !output.status.success() {
             return Err(PlayImageBuildError::MetadataNonZeroExit {

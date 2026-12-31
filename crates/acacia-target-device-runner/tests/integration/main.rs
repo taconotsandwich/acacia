@@ -410,6 +410,7 @@ fn run_runner(root: &Path, arguments: &[&OsStr], environment: &[(&str, &OsStr)])
         "acacia-target-device-runner",
         Some(Instant::now() + Duration::from_secs(60)),
         &|| false,
+        &[],
     )
     .unwrap_or_else(|error| panic!("{error}"))
 }

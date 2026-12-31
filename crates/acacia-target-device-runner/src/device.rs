@@ -94,7 +94,7 @@ pub fn acquire_device_lease(
 }
 
 pub fn run_command(command: &mut Command, description: &str, deadline: Instant) -> Result<Output, RunnerError> {
-    acacia_process_supervisor::run_captured(command, description, Some(deadline), &|| false)
+    acacia_process_supervisor::run_captured(command, description, Some(deadline), &|| false, &[])
         .map_err(|error| RunnerError::DeviceRun(error.to_string()))
 }
 

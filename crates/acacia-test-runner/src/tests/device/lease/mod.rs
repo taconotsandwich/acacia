@@ -21,6 +21,7 @@ fn child(root: &Path, mode: &str) {
         "device lease child",
         Some(Instant::now() + Duration::from_secs(10)),
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(

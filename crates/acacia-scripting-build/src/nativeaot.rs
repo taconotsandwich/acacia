@@ -7,6 +7,10 @@ use crate::{
     ensure_pinned_dotnet_sdk, lock_engine_output_root, msbuild_property_arg,
 };
 
+/// Microsoft's linker starts its telemetry uploader unless one runs already,
+/// and leaves it running for a while after the publish.
+const PUBLISH_HELPERS: &[&str] = if cfg!(windows) { &["vctip.exe"] } else { &[] };
+
 #[derive(Debug, thiserror::Error)]
 pub enum NativeAotError {
     #[error(transparent)]
@@ -206,6 +210,7 @@ impl NativeAotBuilder {
             "publish NativeAOT scripts",
             self.control.deadline,
             &|| self.control.canceled(),
+            PUBLISH_HELPERS,
         )?;
 
         if !output.status.success() {
@@ -357,6 +362,7 @@ fn ensure_source_generator_dll(
         "build NativeAOT source generator",
         control.deadline,
         &|| control.canceled(),
+        &[],
     )?;
 
     if output.status.success() {
@@ -494,6 +500,7 @@ fn pkg_config_lib_dir(package: &str, control: &DotnetSdkControl) -> Result<Optio
         "resolve NativeAOT host library",
         control.deadline,
         &|| control.canceled(),
+        &[],
     )?;
     if !output.status.success() {
         return Ok(None);

@@ -1,6 +1,7 @@
 use std::{
     env,
     io::{self, Write},
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
         Arc,
@@ -18,6 +19,7 @@ use crate::capture::{MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM,
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";
 const CHILD_FILTER: &str = "command::tests::contained_subprocess_child";
+const CHILD_ARGUMENTS: [&str; 5] = ["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"];
 
 #[test]
 fn bounded_subprocess_captures_both_streams() {
@@ -61,20 +63,7 @@ fn leftover_descendant_error_names_remaining_command_line() {
     } else {
         "acacia-leftover-child"
     };
-    let named_exe = directory.path().join(child_name);
-    let current_exe = env::current_exe().expect("current test executable");
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&current_exe, &named_exe).expect("link named child executable");
-    #[cfg(not(unix))]
-    std::fs::hard_link(&current_exe, &named_exe)
-        .or_else(|_| std::fs::copy(&current_exe, &named_exe).map(|_| ()))
-        .expect("stage named child executable");
-
-    let ready = directory.path().join("named-descendant-ready");
-    let mut command = child_command("spawn-named-descendant");
-    command
-        .env("ACACIA_NAMED_DESCENDANT_EXE", &named_exe)
-        .env("ACACIA_CONTAINED_CHILD_READY", &ready);
+    let mut command = command_leaving(&[&named_program(directory.path(), child_name)]);
 
     let started = Instant::now();
     let failure = run_captured(
@@ -82,6 +71,7 @@ fn leftover_descendant_error_names_remaining_command_line() {
         "short-lived root",
         Some(started + Duration::from_secs(5)),
         &|| false,
+        &[],
     )
     .expect_err("a surviving named descendant must fail bounded completion");
     assert!(started.elapsed() < Duration::from_secs(5));
@@ -92,6 +82,91 @@ fn leftover_descendant_error_names_remaining_command_line() {
         rendered.contains(child_name) && rendered.contains("--test-threads=1"),
         "expected leftover descendant command line in error, got: {rendered}"
     );
+}
+
+/// This test program under the file name `name` in `directory`.
+fn named_program(directory: &Path, name: &str) -> PathBuf {
+    let program = directory.join(name);
+    let current_exe = env::current_exe().expect("current test executable");
+    if std::fs::hard_link(&current_exe, &program).is_err() {
+        let contents = std::fs::File::open(&current_exe).expect("open the test executable");
+        crate::write_executable(&program, contents).expect("stage the named program");
+    }
+    program
+}
+
+/// A command that starts each of `programs` and ends while they run.
+fn command_leaving(programs: &[&Path]) -> Command {
+    let mut command = child_command("spawn-named-descendant");
+    command.env("ACACIA_NAMED_DESCENDANT_EXE", env::join_paths(programs).unwrap());
+    command
+}
+
+fn helper_name(stem: &str) -> String {
+    format!("{stem}{}", env::consts::EXE_SUFFIX)
+}
+
+#[test]
+fn a_named_helper_that_outlives_the_command_is_ended_and_the_run_succeeds() {
+    let directory = tempfile::tempdir().unwrap();
+    let name = helper_name("acacia-helper");
+    let helper = named_program(directory.path(), &name);
+    // Someone else's process of the same program is not the command's to end.
+    let mut bystander = Command::new(&helper);
+    bystander
+        .args(CHILD_ARGUMENTS)
+        .env(CHILD_MODE, "timeout")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut bystander = bystander.spawn().unwrap();
+
+    let mut command = command_leaving(&[&helper]);
+    let started = Instant::now();
+    let result = run_captured(
+        &mut command,
+        "root with a helper",
+        None,
+        &|| false,
+        &["acacia-other", &name],
+    );
+    let bystander_runs = bystander.try_wait().unwrap().is_none();
+    bystander.kill().unwrap();
+    bystander.wait().unwrap();
+
+    let output = result.unwrap();
+    assert!(output.status.success());
+    assert!(started.elapsed() < Duration::from_secs(10));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let helper_id = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("descendant-id="))
+        .unwrap()
+        .parse()
+        .unwrap();
+    // An ended helper is reaped by init, which may take a moment.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while crate::process_is_running(helper_id).unwrap() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!crate::process_is_running(helper_id).unwrap());
+    assert!(bystander_runs, "a process the command did not start was ended");
+}
+
+#[test]
+fn any_other_descendant_fails_the_run_also_beside_a_named_helper() {
+    let directory = tempfile::tempdir().unwrap();
+    let name = helper_name("acacia-helper");
+    let other_name = helper_name("acacia-helper-other");
+    let helper = named_program(directory.path(), &name);
+    let other = named_program(directory.path(), &other_name);
+    for programs in [vec![other.as_path()], vec![helper.as_path(), other.as_path()]] {
+        let mut command = command_leaving(&programs);
+        let failure = run_captured(&mut command, "root with a stranger", None, &|| false, &[&name])
+            .expect_err("a descendant nobody named must fail the run");
+        assert_eq!(failure.kind, ProcessRunErrorKind::Descendants);
+        assert!(failure.cleanup_complete, "{failure}");
+        assert!(failure.to_string().contains(&other_name), "{failure}");
+    }
 }
 
 #[test]
@@ -106,6 +181,7 @@ fn cancellation_interrupts_a_hung_command_and_its_descendant() {
         "canceled build",
         Some(started + Duration::from_secs(5)),
         &|| ready.exists(),
+        &[],
     )
     .expect_err("cancellation must stop the process group");
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
@@ -128,7 +204,7 @@ fn cancellation_stops_a_child_forked_while_the_group_is_killed() {
             ": > \"$ACACIA_FORKING\"; while :; do sleep 30 & kill $!; wait; done",
         ]);
         let started = Instant::now();
-        let failure = run_captured(&mut command, "forking tool", None, &|| forking.exists())
+        let failure = run_captured(&mut command, "forking tool", None, &|| forking.exists(), &[])
             .expect_err("cancellation must stop the forking tool");
         std::fs::remove_file(&forking).unwrap();
         assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
@@ -141,10 +217,10 @@ fn cancellation_stops_a_child_forked_while_the_group_is_killed() {
 fn expired_deadline_or_prior_cancellation_does_not_spawn() {
     let mut command = Command::new("acacia-command-that-does-not-exist");
     let deadline = Instant::now();
-    let failure = run_captured(&mut command, "expired build", Some(deadline), &|| false).unwrap_err();
+    let failure = run_captured(&mut command, "expired build", Some(deadline), &|| false, &[]).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
     assert!(failure.cleanup_complete);
-    let failure = run_captured(&mut command, "canceled build", None, &|| true).unwrap_err();
+    let failure = run_captured(&mut command, "canceled build", None, &|| true, &[]).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
     assert!(failure.cleanup_complete);
 }
@@ -154,8 +230,8 @@ fn missing_program_reports_cleanup_completion_once() {
     let program = "acacia-command-that-does-not-exist";
     let mut command = Command::new(program);
     let description = format!("run {program}");
-    let failure =
-        run_captured(&mut command, &description, None, &|| false).expect_err("a missing program must fail to spawn");
+    let failure = run_captured(&mut command, &description, None, &|| false, &[])
+        .expect_err("a missing program must fail to spawn");
     assert_eq!(failure.kind, ProcessRunErrorKind::Spawn);
     let display = failure.to_string();
     assert_eq!(display.matches("cleanup-complete=").count(), 1, "{display}");
@@ -175,6 +251,7 @@ fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
         "escaped child",
         Some(started + Duration::from_secs(2)),
         &|| false,
+        &[],
     );
     let process_id: u32 = std::fs::read_to_string(&ready).unwrap().parse().unwrap();
     let process_id = Pid::from_raw(i32::try_from(process_id).unwrap()).expect("nonzero helper PID");
@@ -261,32 +338,23 @@ fn contained_subprocess_child() {
         thread::sleep(Duration::from_secs(30));
     }
     if mode == "spawn-named-descendant" {
-        let named_exe = env::var_os("ACACIA_NAMED_DESCENDANT_EXE").expect("named descendant executable");
-        let ready = std::path::PathBuf::from(env::var_os("ACACIA_CONTAINED_CHILD_READY").expect("ready path"));
-        Command::new(named_exe)
-            .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
-            .env(CHILD_MODE, "named-descendant-leaf")
-            .env("ACACIA_CONTAINED_CHILD_READY", &ready)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("spawn named descendant");
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !ready.exists() && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(5));
+        let programs = env::var_os("ACACIA_NAMED_DESCENDANT_EXE").expect("named descendant executables");
+        for program in env::split_paths(&programs) {
+            let descendant = Command::new(program)
+                .args(CHILD_ARGUMENTS)
+                .env(CHILD_MODE, "timeout")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("spawn named descendant");
+            println!("descendant-id={}", descendant.id());
         }
-        assert!(ready.exists(), "named descendant did not start before deadline");
-        return;
-    }
-    if mode == "named-descendant-leaf" {
-        std::fs::write(env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(), b"ready").unwrap();
-        thread::sleep(Duration::from_secs(30));
         return;
     }
     if mode == "spawn-descendant" || mode == "spawn-hung-descendant" {
         Command::new(env::current_exe().expect("current test executable"))
-            .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
+            .args(CHILD_ARGUMENTS)
             .env(CHILD_MODE, "timeout")
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
@@ -335,13 +403,12 @@ fn run_child(mode: &str, timeout: Duration) -> Result<std::process::Output, Proc
         "bounded child fixture",
         Some(Instant::now() + timeout),
         &|| false,
+        &[],
     )
 }
 
 fn child_command(mode: &str) -> Command {
     let mut command = Command::new(env::current_exe().expect("current test executable"));
-    command
-        .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
-        .env(CHILD_MODE, mode);
+    command.args(CHILD_ARGUMENTS).env(CHILD_MODE, mode);
     command
 }

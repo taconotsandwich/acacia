@@ -79,7 +79,7 @@ fn android_export_device_launches_and_renders() {
 
     let deadline = Instant::now() + DEVICE_RUN_TIMEOUT;
     let output =
-        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false)
+        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false, &[])
             .unwrap_or_else(|error| panic!("run target-device-runner android: {error}"));
     assert!(
         output.status.success(),
@@ -282,7 +282,7 @@ fn android_motion_sensors_deliver_values_without_looper_spin() {
 
     let deadline = Instant::now() + DEVICE_RUN_TIMEOUT;
     let output =
-        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false)
+        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false, &[])
             .unwrap_or_else(|error| panic!("run target-device-runner android: {error}"));
     assert!(
         output.status.success(),

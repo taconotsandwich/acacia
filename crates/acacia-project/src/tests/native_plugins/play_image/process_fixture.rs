@@ -37,6 +37,7 @@ pub(super) fn run_in_subprocess_with(configure: impl FnOnce(&Path, &mut Command)
         "run isolated Play image fixture",
         Some(Instant::now() + Duration::from_secs(60)),
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(

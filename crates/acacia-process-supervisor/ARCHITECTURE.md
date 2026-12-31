@@ -59,7 +59,9 @@ Package: none. Zone: tooling.
 starts the command through `ProcessContainment::spawn`, attaches pipe
 capture and polls until the root exits. It then waits a short grace for
 descendants; if any remain it inspects the contained processes and their
-command lines, terminates the containment and fails with `Descendants`.
+command lines, terminates the containment and fails with `Descendants`,
+unless every one of them is a helper the caller named by the file name of
+its executable: those are ended and the run succeeds.
 Cancellation, deadline, capture overflow or a wait error abort the whole
 tree, reap the root and finish the readers.
 

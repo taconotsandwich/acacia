@@ -41,3 +41,22 @@ fn a_prefixed_tool_wins_over_a_plain_one_in_an_earlier_directory() {
         Some(tool(&cross, "x86_64-w64-mingw32-ar"))
     );
 }
+
+#[test]
+fn a_missing_mingw_names_an_install_the_host_has() {
+    let windows = mingw_install_advice("windows");
+    assert!(windows.contains("WinLibs") && !windows.contains("brew"), "{windows}");
+    assert!(mingw_install_advice("macos").contains("brew install mingw-w64"));
+    let linux = mingw_install_advice("linux");
+    assert!(linux.contains("mingw64-gcc-c++") && !linux.contains("brew"), "{linux}");
+
+    let message = ToolchainError::MissingMinGwTool {
+        name: "x86_64-w64-mingw32-gcc".to_owned(),
+    }
+    .to_string();
+    assert!(message.contains("`x86_64-w64-mingw32-gcc`"), "{message}");
+    assert!(
+        message.ends_with(mingw_install_advice(std::env::consts::OS)),
+        "{message}"
+    );
+}

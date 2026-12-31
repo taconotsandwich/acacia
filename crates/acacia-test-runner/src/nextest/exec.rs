@@ -77,7 +77,7 @@ pub(crate) fn discover_cargo_tests(
 
         let description = format!("list Cargo tests for package '{}'", plugin.declared.package_name);
         let output =
-            acacia_process_supervisor::run_captured(&mut command, &description, Some(deadline), &should_cancel)
+            acacia_process_supervisor::run_captured(&mut command, &description, Some(deadline), &should_cancel, &[])
                 .map_err(process_failure)?;
         if !output.status.success() {
             return Err(TestFailure::new(
@@ -217,25 +217,30 @@ fn run_package_group(
     }
 
     let description = format!("run Cargo tests for package '{}'", group.package_name);
-    let output =
-        match acacia_process_supervisor::run_captured(&mut command, &description, Some(deadline), &should_cancel) {
-            Ok(output) => output,
-            Err(error)
-                if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled && error.cleanup_complete =>
-            {
-                let mut results = Vec::with_capacity(group_cases.len());
-                for &(index, case) in group_cases {
-                    let result = canceled_result(case);
-                    event(TestEvent::Started {
-                        id: case.descriptor.id.clone(),
-                    });
-                    event(TestEvent::Finished { result: result.clone() });
-                    results.push((index, result));
-                }
-                return Ok(results);
+    let output = match acacia_process_supervisor::run_captured(
+        &mut command,
+        &description,
+        Some(deadline),
+        &should_cancel,
+        &[],
+    ) {
+        Ok(output) => output,
+        Err(error)
+            if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled && error.cleanup_complete =>
+        {
+            let mut results = Vec::with_capacity(group_cases.len());
+            for &(index, case) in group_cases {
+                let result = canceled_result(case);
+                event(TestEvent::Started {
+                    id: case.descriptor.id.clone(),
+                });
+                event(TestEvent::Finished { result: result.clone() });
+                results.push((index, result));
             }
-            Err(error) => return Err(process_failure(error)),
-        };
+            return Ok(results);
+        }
+        Err(error) => return Err(process_failure(error)),
+    };
 
     let stream_events = parse_libtest_json_stream(&output.stdout)?;
     if stream_events.is_empty() && !output.status.success() {

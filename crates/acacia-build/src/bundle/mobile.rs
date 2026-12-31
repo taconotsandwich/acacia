@@ -82,7 +82,7 @@ pub fn assemble_mobile_application(
         }
     };
     let output =
-        acacia_process_supervisor::run_captured(&mut command, "assemble mobile application", deadline, canceled)?;
+        acacia_process_supervisor::run_captured(&mut command, "assemble mobile application", deadline, canceled, &[])?;
     if !output.status.success() {
         return Err(crate::error::MobileBundleError::AssemblyNonZeroExit {
             status: output.status,
@@ -120,6 +120,7 @@ fn resolve_java_home(
         "resolve Gradle Java runtime",
         deadline,
         canceled,
+        &[],
     )?;
     if !output.status.success() {
         return Ok(None);

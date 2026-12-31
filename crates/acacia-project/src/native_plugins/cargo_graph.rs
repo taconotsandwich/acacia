@@ -51,6 +51,7 @@ fn resolve_with(
             &format!("resolve native script graph {}", plugin.key),
             deadline,
             should_cancel,
+            &[],
         )?;
         if !output.status.success() {
             return Err(error(String::from_utf8_lossy(&output.stderr).trim().to_owned()));

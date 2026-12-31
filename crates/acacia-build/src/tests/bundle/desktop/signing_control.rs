@@ -55,6 +55,7 @@ fn stalled_signing_tools_preserve_the_previous_bundle_and_leave_no_descendants()
             "qualify contained signing tool",
             Some(Instant::now() + Duration::from_secs(20)),
             &|| false,
+            &[],
         )
         .unwrap();
         assert!(

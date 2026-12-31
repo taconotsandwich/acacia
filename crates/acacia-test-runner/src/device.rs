@@ -235,9 +235,13 @@ fn simulator_entries(data: &serde_json::Value) -> Vec<&serde_json::Value> {
 }
 
 fn run(command: &mut Command, canceled: &Arc<AtomicBool>, deadline: Instant) -> Result<String, String> {
-    let output = acacia_process_supervisor::run_captured(command, "device test operation", Some(deadline), &|| {
-        canceled.load(Ordering::Acquire)
-    })
+    let output = acacia_process_supervisor::run_captured(
+        command,
+        "device test operation",
+        Some(deadline),
+        &|| canceled.load(Ordering::Acquire),
+        &[],
+    )
     .map_err(error)?;
     if !output.status.success() {
         return Err(format!(

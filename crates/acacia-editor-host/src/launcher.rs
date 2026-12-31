@@ -67,19 +67,20 @@ fn run_route_within(acacia: &Path, api: &str, arguments: &Value, limit: Duration
         kind: EditorHostErrorKind::Project,
         message,
     };
-    let output = run_captured(&mut command, &description, Some(Instant::now() + limit), &|| false).map_err(
-        |error| match error.kind {
-            ProcessRunErrorKind::Spawn => EditorHostError {
-                kind: EditorHostErrorKind::ExternalTool,
-                message: format!("Could not run {}: {error}", acacia.display()),
-            },
-            ProcessRunErrorKind::Deadline => failed(format!(
-                "`acacia run {api}` did not finish within {} s.",
-                limit.as_secs_f32()
-            )),
-            _ => failed(format!("`acacia run {api}` failed: {error}")),
-        },
-    )?;
+    let output =
+        run_captured(&mut command, &description, Some(Instant::now() + limit), &|| false, &[]).map_err(|error| {
+            match error.kind {
+                ProcessRunErrorKind::Spawn => EditorHostError {
+                    kind: EditorHostErrorKind::ExternalTool,
+                    message: format!("Could not run {}: {error}", acacia.display()),
+                },
+                ProcessRunErrorKind::Deadline => failed(format!(
+                    "`acacia run {api}` did not finish within {} s.",
+                    limit.as_secs_f32()
+                )),
+                _ => failed(format!("`acacia run {api}` failed: {error}")),
+            }
+        })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(failed(failure_reason(&stderr, api, output.status)));

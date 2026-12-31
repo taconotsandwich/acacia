@@ -26,10 +26,25 @@ pub fn editor_process_command(executable: &Path, project_path: &Path) -> Command
 #[derive(Debug, thiserror::Error)]
 pub enum ToolchainError {
     #[error(
-        "Windows cross-build requires the MinGW-w64 toolchain: `{name}` was not found on PATH or in the common \
-         Homebrew bin directories. Install it with `brew install mingw-w64`."
+        "a Windows build requires the MinGW-w64 toolchain: `{name}` was not found on PATH{}",
+        mingw_install_advice(std::env::consts::OS)
     )]
     MissingMinGwTool { name: String },
+}
+
+/// How `host_os`, a [`std::env::consts::OS`], gets the toolchain.
+fn mingw_install_advice(host_os: &str) -> &'static str {
+    match host_os {
+        "windows" => {
+            ". Unpack an x86_64 MinGW-w64 GCC with POSIX threads, SEH and the msvcrt runtime, such as a \
+             WinLibs release (https://winlibs.com), and add its `bin` folder to PATH."
+        }
+        "macos" => " or in the common Homebrew bin directories. Install it with `brew install mingw-w64`.",
+        _ => {
+            " or in /usr/bin. Install your distribution's MinGW-w64 GCC for C and C++, such as \
+             `mingw64-gcc-c++` on Fedora or `g++-mingw-w64-x86-64` on Debian and Ubuntu."
+        }
+    }
 }
 
 /// Resolve the same MinGW toolchain for cross-linking and runtime DLL staging.

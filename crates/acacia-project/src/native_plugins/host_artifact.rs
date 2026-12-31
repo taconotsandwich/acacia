@@ -84,7 +84,8 @@ pub(super) fn build_host_artifact(
             source: Box::new(source),
         })?;
     let mut command = importer_command(project_dir, &plugin, host_target, &target_dir, &build_dir, role)?;
-    let output = acacia_process_supervisor::run_captured(&mut command, "build native plugin", deadline, should_cancel)?;
+    let output =
+        acacia_process_supervisor::run_captured(&mut command, "build native plugin", deadline, should_cancel, &[])?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);

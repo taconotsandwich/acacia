@@ -87,6 +87,7 @@ fn multi_process_trace_helper() {
                     "captured child",
                     Some(Instant::now() + Duration::from_secs(10)),
                     &|| false,
+                    &[],
                 )
                 .expect("run_captured child");
                 assert!(output.status.success());
