@@ -102,7 +102,7 @@ Package: `acacia-animation2d`. Zone: tooling.
   `acacia-animation2d/authoring`, `acacia-animation-core`,
   `acacia-animation2d-import`, `acacia-asset`, `acacia-binary`, `acacia-core`,
   `acacia-curve`, `acacia-editor`, `acacia-import`, `acacia-loader`, `glam`, `image`, `serde`,
-  `serde_json`, `thiserror`, `toml`, `toml_edit`; `world-view` adds
+  `serde_json`, `toml`, `toml_edit`; `world-view` adds
   `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-editor`,
   `acacia-editor-host`, `acacia-loader`, `acacia-render2d`, `glam`,
   `serde_json`; `shell` combines `host`, `world-view`, `acacia-editor-build`

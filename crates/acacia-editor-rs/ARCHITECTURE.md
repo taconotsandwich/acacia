@@ -86,7 +86,7 @@ Package: none. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-asset` (`RuntimeRole` of a build profile), `acacia-editor-protocol`, `acacia-script-manifest`,
+- `acacia-editor-protocol`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `acacia-ui-api`, `acacia-value`,
   `acacia-binary`, `acacia-core`, `acacia-input-core`, `glam`,
   `schemars`, `thiserror`; optional `acacia-script-rs`, `acacia-script-rs-derive`, `acacia-script-host`,

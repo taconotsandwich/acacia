@@ -28,7 +28,6 @@ host = [
     "dep:image",
     "dep:serde",
     "dep:serde_json",
-    "dep:thiserror",
     "dep:toml",
     "dep:toml_edit",
 ]
@@ -99,7 +98,6 @@ glam = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-thiserror = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 toml_edit = { workspace = true, optional = true }
 

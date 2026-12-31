@@ -203,7 +203,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
  "toml",
  "toml_edit",
  "uuid",
@@ -1303,7 +1302,6 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-engine-packages",
- "acacia-script-host",
  "acacia-script-rs",
  "toml",
 ]
@@ -2670,7 +2668,6 @@ dependencies = [
 name = "acacia-editor-rs"
 version = "0.1.0"
 dependencies = [
- "acacia-asset",
  "acacia-binary",
  "acacia-core",
  "acacia-editor-protocol",
@@ -3382,7 +3379,6 @@ dependencies = [
  "acacia-value",
  "glam 0.34.2",
  "image",
- "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

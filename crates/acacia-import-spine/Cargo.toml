@@ -20,7 +20,6 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, featu
 acacia-value = { path = "../acacia-value", default-features = false, features = ["std"] }
 glam.workspace = true
 image.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

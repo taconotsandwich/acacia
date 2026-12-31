@@ -31,7 +31,6 @@ shell = [
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
-    "dep:acacia-script-host",
 ]
 # The Audio Graph window and its audition, which the acacia-graph package
 # enables: audio graphs import only with that package.
@@ -50,7 +49,6 @@ acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default
 acacia-audio-spatial-editor = { path = "../acacia-audio-spatial-editor", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
-acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
 
 [dev-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
