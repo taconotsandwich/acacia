@@ -114,9 +114,10 @@ fn the_lit_2d_guard_detects_new_producers_and_blended_normal_targets() {
     assert!(!clean.is_lit_2d_producer);
     assert_eq!(clean.blended_normal_targets, 0);
 
-    let new_normal_format = inspect_lit_2d_source(
-        "fn pipe() -> ColorTargetState { ColorTargetState { format: SPRITE_NORMAL_FORMAT, blend: None, write_mask: ColorWrites::ALL } }",
-    );
+    let new_normal_format = inspect_lit_2d_source(concat!(
+        "fn pipe() -> ColorTargetState { ColorTargetState { ",
+        "format: SPRITE_NORMAL_FORMAT, blend: None, write_mask: ColorWrites::ALL } }",
+    ));
     assert!(new_normal_format.is_lit_2d_producer);
     assert_eq!(new_normal_format.blended_normal_targets, 0);
 
@@ -128,15 +129,18 @@ fn the_lit_2d_guard_detects_new_producers_and_blended_normal_targets() {
     );
     assert!(new_contributor.is_lit_2d_producer);
 
-    let blended_normal = inspect_lit_2d_source(
-        "fn bad() -> ColorTargetState { ColorTargetState { format: acacia_render2d::pipeline::SPRITE_NORMAL_FORMAT, blend: Some(BlendState::ALPHA_BLENDING), write_mask: ColorWrites::ALL } }",
-    );
+    let blended_normal = inspect_lit_2d_source(concat!(
+        "fn bad() -> ColorTargetState { ColorTargetState { ",
+        "format: acacia_render2d::pipeline::SPRITE_NORMAL_FORMAT, ",
+        "blend: Some(BlendState::ALPHA_BLENDING), write_mask: ColorWrites::ALL } }",
+    ));
     assert!(blended_normal.is_lit_2d_producer);
     assert_eq!(blended_normal.blended_normal_targets, 1);
 
-    let test_only = inspect_lit_2d_source(
-        "#[cfg(test)] mod tests { fn t() { let _ = SPRITE_NORMAL_FORMAT; let _ = RenderDrawContributor2D::new(\"x\", a, b); } }",
-    );
+    let test_only = inspect_lit_2d_source(concat!(
+        "#[cfg(test)] mod tests { fn t() { let _ = SPRITE_NORMAL_FORMAT; ",
+        "let _ = RenderDrawContributor2D::new(\"x\", a, b); } }",
+    ));
     assert!(!test_only.is_lit_2d_producer);
     assert_eq!(test_only.blended_normal_targets, 0);
 }
