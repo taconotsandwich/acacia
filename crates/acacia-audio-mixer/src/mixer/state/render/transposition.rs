@@ -1,6 +1,7 @@
 use super::*;
 
 use acacia_audio_voice::voice::effect_modulation::Modulators;
+use acacia_audio_voice::voice::modulation::ModulationCombinationInternal;
 
 /// Controls follow emitted DSP frames, including silent frames during tape
 /// stops or source starvation. Source reads may consume many native frames
@@ -15,7 +16,7 @@ pub(super) fn prepare(
     let before = if voice.modulators.iter().flatten().any(|m| {
         matches!(
             m.target(),
-            acacia_audio_voice::voice::modulation::ModulationTarget::Transposition { .. }
+            acacia_audio_voice::voice::modulation::AudioModulationTarget::Transposition { .. }
         )
     }) {
         Some(voice.modulators)
@@ -34,7 +35,8 @@ pub(super) fn prepare(
         );
         for (slot, modulator) in voice.modulators.iter_mut().enumerate() {
             let Some(modulator) = modulator else { continue };
-            let acacia_audio_voice::voice::modulation::ModulationTarget::Transposition { amount } = modulator.target()
+            let acacia_audio_voice::voice::modulation::AudioModulationTarget::Transposition { amount } =
+                modulator.target()
             else {
                 continue;
             };

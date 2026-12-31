@@ -262,7 +262,7 @@ impl AudioState {
                 &mut tracked.modulators,
                 slot,
                 previous.kind,
-                |value| value.definition.target,
+                |value| value.definition.target(),
             );
         }
         tracked.effects[slot] = control;

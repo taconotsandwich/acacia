@@ -12,8 +12,7 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget, AudioModulator};
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
@@ -417,12 +416,14 @@ fn effects_modulators_and_key_off_apply_to_every_layer() {
     h.clip("long", 960);
     let mut definition = layered();
     definition.effects = vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()];
-    definition.modulators = vec![Modulator::volume(ModulatorSource::Random {
+    definition.modulators = vec![AudioModulator::Random {
         min: 0.5,
         max: 0.5,
         rate_hz: 0.0,
         seed: 42,
-    })];
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }];
     definition.timeline.loop_region = Some(Region {
         name: "hold".into(),
         start: 0.002,

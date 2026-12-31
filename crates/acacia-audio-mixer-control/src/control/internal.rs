@@ -9,7 +9,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::BusGraph;
-use acacia_audio_voice::voice::modulation::{AudioModulation, Modulator};
+use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulator};
 use acacia_audio_voice::voice::preset::AudioPreset;
 use std::sync::Arc;
 
@@ -125,7 +125,7 @@ pub trait AudioMixerInternal: Sized {
         &mut self,
         bus: AudioBusId,
         slot: usize,
-        modulator: Option<Modulator>,
+        modulator: Option<AudioModulator>,
     ) -> Result<Option<AudioModulation>, AudioError>;
 
     fn register_snapshot(&mut self, snapshot: &AudioSnapshot) -> Result<(), AudioError>;
@@ -263,7 +263,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         &mut self,
         bus: AudioBusId,
         slot: usize,
-        modulator: Option<Modulator>,
+        modulator: Option<AudioModulator>,
     ) -> Result<Option<AudioModulation>, AudioError> {
         AudioMixer::<H>::set_modulator(self, bus, slot, modulator)
     }

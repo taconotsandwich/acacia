@@ -96,18 +96,19 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
     let mut event = footstep_event();
     event
         .modulators
-        .push(acacia_audio_voice::voice::modulation::Modulator::effect_parameter(
-            0,
-            acacia_audio_effects::effects::AudioEffectKind::Custom,
-            0,
-            1.0,
-            acacia_audio_voice::voice::modulation::ModulatorSource::Random {
-                min: 1.0,
-                max: 1.0,
-                rate_hz: 0.0,
-                seed: 0,
+        .push(acacia_audio_voice::voice::modulation::AudioModulator::Random {
+            min: 1.0,
+            max: 1.0,
+            rate_hz: 0.0,
+            seed: 0,
+            target: acacia_audio_voice::voice::modulation::AudioModulationTarget::EffectParameter {
+                slot: 0,
+                effect: acacia_audio_effects::effects::AudioEffectKind::Custom,
+                parameter: 0,
+                amount: 1.0,
             },
-        ));
+            combination: acacia_audio_voice::voice::modulation::AudioModulationCombination::Add,
+        });
     let error = invalid_event_text(event.validate().unwrap_err());
     assert!(error.contains("modulators[0]"));
     assert!(error.contains("registered effect in its target slot"));

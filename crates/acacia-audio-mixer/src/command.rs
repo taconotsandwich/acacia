@@ -42,7 +42,7 @@ pub struct VoiceStart {
     pub ducking: DuckingRamp,
     pub key_off: bool,
     pub preset_pending: bool,
-    pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+    pub modulators: [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub effects: crate::effects::chain::EffectChain,
     pub sends:
@@ -343,7 +343,7 @@ pub enum AudioCommand {
     SetBusModulator {
         bus: AudioBusId,
         slot: usize,
-        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        modulator: Option<acacia_audio_voice::voice::modulation::AudioModulator>,
     },
     ControlBusModulator {
         bus: AudioBusId,
@@ -353,7 +353,7 @@ pub enum AudioCommand {
     SetVoiceModulator {
         voice_id: AudioVoiceId,
         slot: usize,
-        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        modulator: Option<acacia_audio_voice::voice::modulation::AudioModulator>,
         initial_control: Option<acacia_audio_voice::voice::modulation::ModulatorAction>,
         prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },
@@ -421,7 +421,7 @@ pub enum AudioCommand {
     },
     SetVoicePreset {
         time_stretch: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
-        modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+        modulators: [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
         voice_id: AudioVoiceId,
         effects: crate::effects::chain::EffectChain,
@@ -474,7 +474,7 @@ pub enum AudioCommand {
         effects: crate::effects::chain::EffectChain,
         sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-        modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
+        modulators: [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
         retired_sends: acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
     },

@@ -113,7 +113,7 @@ pub struct AudioPreset {
     pub effects: Vec<AudioEffectPreset>,
     pub sends: Vec<VoiceSend>,
     /// Slots in order; `None` preserves an empty slot without shifting later slots.
-    pub modulators: Vec<Option<crate::voice::modulation::Modulator>>,
+    pub modulators: Vec<Option<crate::voice::modulation::AudioModulator>>,
 }
 
 pub trait EffectDefinitionInternal: Sized {

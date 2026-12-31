@@ -16,8 +16,9 @@ Package: `acacia-audio`. Zone: runtime.
   `StreamingVoiceConsumer` ring, and `StreamDriver`, which decodes every
   open stream on the `acacia-audio-stream` worker thread.
 - Owns per-voice sources and processing: `Oscillator`, granular
-  playback, time stretch and transposition, and modulators (`Modulator`,
-  `ModulatorSource`, `ModulationTarget`) with sidechain inputs.
+  playback, time stretch and transposition, and modulators
+  (`AudioModulator`, `AudioModulationTarget`, `AudioModulationCombination`,
+  `AudioLfoWaveform`) with sidechain inputs.
 - Owns routing and presets: `VoiceSend` (`MAX_VOICE_SENDS`),
   `AudioPreset`, `AudioEffectPreset` and `EffectDefinition`.
 - Owns `AudioVoiceMonitor` meters and delivery, `GroupStart`, and
@@ -34,7 +35,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `stream::worker`, `stream::set` | `StreamDriver` (open, reopen, enqueue, `pump` on wasm32), `StreamOpen`; `StreamSet`, `StreamCounter`, `StreamPermit`, `StreamRequest` |
 | `stream::prefetch`, `stream::restart`, `stream::refill`, `stream::reclaim` | `AudioStreamPrefetch`, a resident first block; `RestartSignal`, `GraphStream`; refill budgets; `ReclaimDrainer` |
 | `stream::diagnostics` | `AudioDiagnostics`, `AudioDiagnosticsSnapshot` (rejected voices, dropped commands, deadline misses, render time) |
-| `voice::modulation`, `voice::effect_modulation`, `voice::sidechain` | `Modulator`, `ModulatorSource` (sidechain, LFO, AHDSR, random), `ModulationTarget`, `MAX_MODULATORS`; effect-bound modulators; `SidechainInputs`, `SidechainBus` |
+| `voice::modulation`, `voice::effect_modulation`, `voice::sidechain` | `AudioModulator` (LFO, AHDSR, random, sidechain), `AudioModulationTarget`, `AudioModulationCombination`, `AudioLfoWaveform`, `MAX_MODULATORS`, the engine traits `ModulatorInternal` and `ModulationCombinationInternal`; effect-bound modulators; `SidechainInputs`, `SidechainBus` |
 | `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `AudioOscillatorOptions`, `Oscillator`; `GranularOptions`, `GrainEnvelope` and the grain engine; `AudioTimeStretchOptions`, `AudioTimeStretchQuality`, `PreparedTimeStretch` |
 | `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `AudioEffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
 | `voice::monitor` | `AudioVoiceMonitor`, `AudioVoiceMonitorInternal`, `AudioVoiceStatus`, `AudioVoiceMarker`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
@@ -51,9 +52,10 @@ Package: `acacia-audio`. Zone: runtime.
 - `StreamDriver`: opens up to its capacity of streams and reserves as
   many again for replacements, since a seek or loop change opens one
   while the old stream still plays.
-- `Modulator`: a sample-rate control signal (`ModulatorSource`) driving
-  a `ModulationTarget`; one bound to an effect is retired when that
-  effect is removed or replaced.
+- `AudioModulator`: a sample-rate control signal, one variant per
+  source, that carries the `AudioModulationTarget` it drives and the
+  `AudioModulationCombination` it combines by, as the C# records do; one
+  bound to an effect is retired when that effect is removed or replaced.
 - `GroupStart`: holds every member at its initial frame until all
   producers are primed; only the render thread opens it.
 

@@ -1,4 +1,4 @@
-use super::{ModulationCombination, ModulationTarget};
+use super::{AudioModulationCombination, AudioModulationTarget, ModulationCombinationInternal};
 
 use crate::voice::effect_modulation::{Modulators, Target, target};
 
@@ -9,7 +9,7 @@ use acacia_audio_effects::AudioEffectKind;
 /// Prepared sample-rate control signals, shared by voice inserts and bus chains.
 #[derive(Debug, Default)]
 pub struct ModulationBlock {
-    targets: [Option<(ModulationTarget, ModulationCombination)>; MAX_MODULATORS],
+    targets: [Option<(AudioModulationTarget, AudioModulationCombination)>; MAX_MODULATORS],
     values: Vec<[f32; MAX_MODULATORS]>,
 }
 
@@ -58,10 +58,10 @@ impl ModulationBlock {
         }
     }
 
-    pub fn has(&self, target: ModulationTarget) -> bool {
+    pub fn has(&self, target: AudioModulationTarget) -> bool {
         self.targets.iter().flatten().any(|(candidate, _)| *candidate == target)
     }
-    pub fn apply(&self, target: ModulationTarget, frame: usize, base: f32) -> f64 {
+    pub fn apply(&self, target: AudioModulationTarget, frame: usize, base: f32) -> f64 {
         self.apply_matching(frame, base, |candidate| (candidate == target).then_some(1.0))
     }
 
@@ -74,7 +74,7 @@ impl ModulationBlock {
         })
     }
 
-    fn apply_matching(&self, frame: usize, base: f32, amount: impl Fn(ModulationTarget) -> Option<f32>) -> f64 {
+    fn apply_matching(&self, frame: usize, base: f32, amount: impl Fn(AudioModulationTarget) -> Option<f32>) -> f64 {
         self.targets
             .iter()
             .enumerate()

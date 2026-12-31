@@ -138,7 +138,7 @@ impl<'a> PresetInput<'a> {
         let modulators = unsafe { slice(raw.modulators, raw.modulator_count, 8)? };
         let mut bytes = effects.len() * size_of::<AudioEffectPreset>()
             + sends.len() * size_of::<VoiceSend>()
-            + modulators.len() * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
+            + modulators.len() * size_of::<Option<acacia_audio_voice::voice::modulation::AudioModulator>>();
         for effect in effects {
             // SAFETY: the caller's contract covers each effect's nested arrays.
             bytes += unsafe { validate_effect(effect)? };

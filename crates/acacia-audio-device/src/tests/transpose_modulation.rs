@@ -4,20 +4,22 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use super::*;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator,
 };
 
-fn constant(value: f32) -> ModulatorSource {
-    ModulatorSource::Random {
+fn constant(value: f32) -> AudioModulator {
+    AudioModulator::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
         seed: 0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
-fn preset(modulator: Modulator) -> AudioPreset {
+fn preset(modulator: AudioModulator) -> AudioPreset {
     AudioPreset {
         modulators: vec![Some(modulator)],
         ..Default::default()
@@ -37,8 +39,12 @@ fn transpose_modulation_combines_in_slot_order_after_automation_and_restores_bas
     f.audio.set_transpose_semitones(f.voice, -12.0).unwrap();
     let curve = f.schedule(&[point(0, 6.0)]).unwrap();
     let mut modulators = vec![
-        Some(Modulator::transposition(12.0, constant(0.5))),
-        Some(Modulator::transposition(1.0, constant(-1.0)).with_combination(ModulationCombination::Multiply)),
+        Some(
+            constant(0.5)
+                .with_target(AudioModulationTarget::Transposition { amount: 12.0 })
+                .with_combination(AudioModulationCombination::Add),
+        ),
+        Some(constant(-1.0).with_target(AudioModulationTarget::Transposition { amount: 1.0 })),
     ];
     f.audio
         .apply_preset(
@@ -51,7 +57,9 @@ fn transpose_modulation_combines_in_slot_order_after_automation_and_restores_bas
         .unwrap();
     assert_frequency(&mut f, 187.5);
     modulators.push(Some(
-        Modulator::transposition(12.0, constant(1.0)).with_combination(ModulationCombination::Replace),
+        constant(1.0)
+            .with_target(AudioModulationTarget::Transposition { amount: 12.0 })
+            .with_combination(AudioModulationCombination::Replace),
     ));
     f.audio
         .apply_preset(
@@ -63,7 +71,11 @@ fn transpose_modulation_combines_in_slot_order_after_automation_and_restores_bas
         )
         .unwrap();
     assert_frequency(&mut f, 750.0);
-    modulators.push(Some(Modulator::transposition(f32::MAX, constant(16.0))));
+    modulators.push(Some(
+        constant(16.0)
+            .with_target(AudioModulationTarget::Transposition { amount: f32::MAX })
+            .with_combination(AudioModulationCombination::Add),
+    ));
     f.audio
         .apply_preset(
             f.voice,
@@ -111,23 +123,24 @@ fn transpose_modulation_is_callback_independent_with_playback_rate_and_pcm_strea
                     f.voice,
                     &AudioPreset {
                         modulators: vec![
-                            Some(Modulator::transposition(
-                                12.0,
-                                ModulatorSource::Lfo {
-                                    waveform: LfoWaveform::Sine,
-                                    frequency_hz: 5.0,
-                                    phase: 0.25,
-                                    min: -1.0,
-                                    max: 1.0,
-                                },
-                            )),
-                            Some(Modulator::playback_rate(ModulatorSource::Lfo {
-                                waveform: LfoWaveform::Triangle,
+                            Some(AudioModulator::Lfo {
+                                waveform: AudioLfoWaveform::Sine,
+                                frequency_hz: 5.0,
+                                phase: 0.25,
+                                min: -1.0,
+                                max: 1.0,
+                                target: AudioModulationTarget::Transposition { amount: 12.0 },
+                                combination: AudioModulationCombination::Add,
+                            }),
+                            Some(AudioModulator::Lfo {
+                                waveform: AudioLfoWaveform::Triangle,
                                 frequency_hz: 7.0,
                                 phase: 0.0,
                                 min: 0.8,
                                 max: 1.2,
-                            })),
+                                target: AudioModulationTarget::PlaybackRate,
+                                combination: AudioModulationCombination::Multiply,
+                            }),
                         ],
                         ..Default::default()
                     },
@@ -156,7 +169,9 @@ fn transpose_modulation_is_callback_independent_with_playback_rate_and_pcm_strea
 
 #[test]
 fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
-    let modulator = Modulator::transposition(12.0, constant(1.0));
+    let modulator = constant(1.0)
+        .with_target(AudioModulationTarget::Transposition { amount: 12.0 })
+        .with_combination(AudioModulationCombination::Add);
     let preset = preset(modulator);
     {
         let mut f = Fixture::new(1, 0, 32_000);
@@ -216,7 +231,11 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
                 .apply_preset(
                     f.voice,
                     &AudioPreset {
-                        modulators: vec![Some(Modulator::transposition(amount, constant(1.0)))],
+                        modulators: vec![Some(
+                            constant(1.0)
+                                .with_target(AudioModulationTarget::Transposition { amount })
+                                .with_combination(AudioModulationCombination::Add)
+                        )],
                         ..Default::default()
                     },
                 )
@@ -234,16 +253,15 @@ fn transpose_modulation_phase_and_processor_freeze_during_pause() {
             8,
             0,
             24_000,
-            Some(preset(Modulator::transposition(
-                12.0,
-                ModulatorSource::Lfo {
-                    waveform: LfoWaveform::Saw,
-                    frequency_hz: 3.0,
-                    phase: 0.0,
-                    min: -1.0,
-                    max: 1.0,
-                },
-            ))),
+            Some(preset(AudioModulator::Lfo {
+                waveform: AudioLfoWaveform::Saw,
+                frequency_hz: 3.0,
+                phase: 0.0,
+                min: -1.0,
+                max: 1.0,
+                target: AudioModulationTarget::Transposition { amount: 12.0 },
+                combination: AudioModulationCombination::Add,
+            })),
         );
         let mut prefix = vec![0.0; 3_579];
         f.render(&mut prefix, 53);
@@ -286,16 +304,15 @@ fn transpose_modulation_advances_through_stream_starvation_and_tape_stop() {
             f.audio
                 .apply_preset(
                     f.voice,
-                    &preset(Modulator::transposition(
-                        12.0,
-                        ModulatorSource::Lfo {
-                            waveform: LfoWaveform::Saw,
-                            frequency_hz: RATE as f32 / 16_384.0,
-                            phase: if wait || (streaming && !primed) { 0.0 } else { 0.25 },
-                            min: -1.0,
-                            max: 1.0,
-                        },
-                    )),
+                    &preset(AudioModulator::Lfo {
+                        waveform: AudioLfoWaveform::Saw,
+                        frequency_hz: RATE as f32 / 16_384.0,
+                        phase: if wait || (streaming && !primed) { 0.0 } else { 0.25 },
+                        min: -1.0,
+                        max: 1.0,
+                        target: AudioModulationTarget::Transposition { amount: 12.0 },
+                        combination: AudioModulationCombination::Add,
+                    }),
                 )
                 .unwrap();
             if wait {
@@ -360,7 +377,11 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
             initial_control: None,
             voice_id: f.voice,
             slot: 0,
-            modulator: Some(Modulator::transposition(12.0, constant(1.0))),
+            modulator: Some(
+                constant(1.0)
+                    .with_target(AudioModulationTarget::Transposition { amount: 12.0 })
+                    .with_combination(AudioModulationCombination::Add),
+            ),
             prepared,
         };
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {

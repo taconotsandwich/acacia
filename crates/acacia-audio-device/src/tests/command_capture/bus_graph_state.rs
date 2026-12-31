@@ -16,11 +16,10 @@ use acacia_audio_mixer::mixer::{
     snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp},
 };
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_voice::voice::modulation::LfoWaveform;
-use acacia_audio_voice::voice::modulation::ModulationCombination;
-use acacia_audio_voice::voice::modulation::ModulationTarget;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::AudioLfoWaveform;
+use acacia_audio_voice::voice::modulation::AudioModulationCombination;
+use acacia_audio_voice::voice::modulation::AudioModulationTarget;
+use acacia_audio_voice::voice::modulation::AudioModulator;
 use acacia_audio_voice::voice::modulation::ModulatorState;
 
 fn graph() -> Box<BusGraph> {
@@ -109,37 +108,39 @@ fn graph() -> Box<BusGraph> {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    graph.buses[1].modulators[0] = Some(ModulatorState::new(Modulator::volume(ModulatorSource::Random {
+    graph.buses[1].modulators[0] = Some(ModulatorState::new(AudioModulator::Random {
         min: 0.53,
         max: 0.91,
         rate_hz: 771.3,
         seed: 713,
-    })));
-    graph.buses[1].modulators[1] = Some(ModulatorState::new(Modulator::volume(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Sine,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }));
+    graph.buses[1].modulators[1] = Some(ModulatorState::new(AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Sine,
         frequency_hz: 711.13,
         phase: 0.73,
         min: 0.3,
         max: 0.8,
-    })));
-    graph.buses[1].modulators[2] = Some(ModulatorState::new(Modulator {
-        target: ModulationTarget::EffectParameter {
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }));
+    graph.buses[1].modulators[2] = Some(ModulatorState::new(AudioModulator::Sidechain {
+        key_bus: AudioBusId(0),
+        attack: 0.001,
+        release: 0.03,
+        floor_db: -40.0,
+        ceiling_db: 0.0,
+        min: 0.0,
+        max: 1.0,
+        inverted: false,
+        target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            kind: AudioEffectKind::Gain,
-            index: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
             amount: -3.0,
         },
-        source: ModulatorSource::Sidechain {
-            key_bus: AudioBusId(0),
-            attack: 0.001,
-            release: 0.03,
-            floor_db: -40.0,
-            ceiling_db: 0.0,
-            min: 0.0,
-            max: 1.0,
-            invert: false,
-        },
-        combination: ModulationCombination::Add,
+        combination: AudioModulationCombination::Add,
     }));
     let bus = &mut graph.buses[1];
     bus.effects.sync_modulation(&bus.modulators);

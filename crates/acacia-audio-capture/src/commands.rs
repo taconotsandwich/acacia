@@ -217,7 +217,7 @@ value_commands! {
     SetBusModulator {
         bus: AudioBusId,
         slot: usize,
-        modulator: Option<acacia_audio_voice::voice::modulation::Modulator>,
+        modulator: Option<acacia_audio_voice::voice::modulation::AudioModulator>,
     },
     ControlBusModulator {
         bus: AudioBusId,

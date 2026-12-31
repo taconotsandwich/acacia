@@ -1,7 +1,7 @@
 use super::*;
 
-fn source(key: AudioBusId, min: f32) -> ModulatorSource {
-    ModulatorSource::Sidechain {
+fn source(key: AudioBusId, min: f32) -> AudioModulator {
+    AudioModulator::Sidechain {
         key_bus: key,
         attack: 0.0,
         release: 0.0,
@@ -9,7 +9,9 @@ fn source(key: AudioBusId, min: f32) -> ModulatorSource {
         ceiling_db: 0.0,
         min,
         max: 1.0,
-        invert: false,
+        inverted: false,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
@@ -27,20 +29,29 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                 h.play(AudioBusId(9), &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
                 let key = source(AudioBusId(9), 0.0);
                 let definition = match target {
-                    0 => Modulator::volume(key),
+                    0 => key,
                     1 => {
                         let gain = h
                             .mixer
                             .add_effect(AudioBusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
                             .unwrap();
-                        Modulator::effect_parameter(gain.slot, AudioEffectKind::Gain, 0, -20.0, key)
+                        key.with_target(AudioModulationTarget::EffectParameter {
+                            slot: gain.slot,
+                            effect: AudioEffectKind::Gain,
+                            parameter: 0,
+                            amount: -20.0,
+                        })
+                        .with_combination(AudioModulationCombination::Add)
                     }
                     _ => {
                         h.mixer.set_bus_muted(AudioBusId(1), true).unwrap();
                         h.mixer
                             .set_send(AudioBusId(1), AudioBusId(2), 0.5, AudioSendTap::PreFader)
                             .unwrap();
-                        Modulator::send(AudioBusId(2), AudioSendTap::PreFader, key)
+                        key.with_target(AudioModulationTarget::SendLevel {
+                            bus: AudioBusId(2),
+                            pre_fader: true,
+                        })
                     }
                 };
                 h.install(0, definition);
@@ -81,7 +92,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
 fn bus_modulation_self_feedback_is_delayed_and_missing_keys_are_silent() {
     let render = |chunk| {
         let mut h = Harness::new(config(), 64);
-        h.install(0, Modulator::volume(source(AudioBusId(1), 0.5)));
+        h.install(0, source(AudioBusId(1), 0.5));
         let mut output = [0.0; 64];
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -103,6 +114,6 @@ fn bus_modulation_self_feedback_is_delayed_and_missing_keys_are_silent() {
         assert_eq!(render(chunk), expected);
     }
     let mut h = Harness::new(config(), 64);
-    h.install(0, Modulator::volume(source(AudioBusId(999), 0.5)));
+    h.install(0, source(AudioBusId(999), 0.5));
     assert_eq!(h.samples::<8>(), [0.5; 8]);
 }

@@ -1,16 +1,18 @@
 use super::*;
 use acacia_audio_effects::AudioEffectKind;
 
-const LFO: ModulatorSource = ModulatorSource::Lfo {
-    waveform: LfoWaveform::Sine,
+const LFO: AudioModulator = AudioModulator::Lfo {
+    waveform: AudioLfoWaveform::Sine,
     frequency_hz: 2.0,
     phase: 0.0,
     min: 0.0,
     max: 1.0,
+    target: AudioModulationTarget::Volume,
+    combination: AudioModulationCombination::Multiply,
 };
 
-fn sidechain(invert: bool) -> ModulatorSource {
-    ModulatorSource::Sidechain {
+fn sidechain(invert: bool) -> AudioModulator {
+    AudioModulator::Sidechain {
         key_bus: acacia_audio_core::AudioBusId(3),
         attack: 0.0,
         release: 0.0,
@@ -18,13 +20,24 @@ fn sidechain(invert: bool) -> ModulatorSource {
         ceiling_db: 0.0,
         min: 0.25,
         max: 0.75,
-        invert,
+        inverted: invert,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
 #[test]
 fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
-    let effect = |slot, kind, index, amount| Modulator::effect_parameter(slot, kind, index, amount, LFO).validate();
+    let effect = |slot, kind, index, amount| {
+        LFO.with_target(AudioModulationTarget::EffectParameter {
+            slot,
+            effect: kind,
+            parameter: index,
+            amount,
+        })
+        .with_combination(AudioModulationCombination::Add)
+        .validate()
+    };
     for (slot, kind, index) in [
         (0, AudioEffectKind::MultibandDynamics, 0),
         (0, AudioEffectKind::Limiter, 0),
@@ -85,23 +98,25 @@ fn sidechain_levels_map_from_floor_to_ceiling_onto_the_output_range() {
         (4.0, 0.75, 0.25),
     ] {
         for (invert, expected) in [(false, plain), (true, inverted)] {
-            let mut state = ModulatorState::new(Modulator::volume(sidechain(invert)));
+            let mut state = ModulatorState::new(sidechain(invert));
             assert_eq!(state.next(48_000, input), expected, "{input} {invert}");
         }
     }
-    let mut state = ModulatorState::new(Modulator::volume(sidechain(false)));
+    let mut state = ModulatorState::new(sidechain(false));
     assert!((state.next(48_000, 0.1) - 0.5).abs() < 1e-5);
 }
 
 #[test]
 fn an_envelope_attacks_holds_decays_sustains_and_releases_in_seconds() {
-    let mut state = ModulatorState::new(Modulator::volume(ModulatorSource::Ahdsr {
+    let mut state = ModulatorState::new(AudioModulator::Ahdsr {
         attack: 0.5,
         hold: 0.25,
         decay: 0.5,
         sustain: 0.5,
         release: 1.0,
-    }));
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    });
     let mut values: Vec<f32> = (0..7).map(|_| state.next(4, 0.0)).collect();
     state.key_off();
     values.extend((0..6).map(|_| state.next(4, 0.0)));

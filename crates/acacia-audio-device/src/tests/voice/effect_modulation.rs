@@ -1,5 +1,4 @@
 use crate::AudioState;
-use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
@@ -7,8 +6,9 @@ use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind}
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::modulation::ModulatorInternal,
+    voice::preset::AudioPreset,
 };
 use std::sync::Arc;
 
@@ -22,31 +22,42 @@ struct Harness {
     voice: AudioVoiceId,
 }
 
-fn constant(value: f32) -> ModulatorSource {
-    ModulatorSource::Random {
+fn constant(value: f32) -> AudioModulator {
+    AudioModulator::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
         seed: 0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
-fn gain(amount: f32, source: ModulatorSource) -> Modulator {
-    Modulator::effect_parameter(0, AudioEffectKind::Gain, 0, amount, source)
+fn gain(amount: f32, source: AudioModulator) -> AudioModulator {
+    source
+        .with_target(AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Gain,
+            parameter: 0,
+            amount,
+        })
+        .with_combination(AudioModulationCombination::Add)
 }
 
-fn saw() -> ModulatorSource {
-    ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
+fn saw() -> AudioModulator {
+    AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
         frequency_hz: 250.0,
         phase: 0.0,
         min: 0.0,
         max: 1.0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
 impl Harness {
-    fn new(samples: &[f32], looping: bool, effects: Vec<AudioEffectConfig>, mods: Vec<Modulator>) -> Self {
+    fn new(samples: &[f32], looping: bool, effects: Vec<AudioEffectConfig>, mods: Vec<AudioModulator>) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,
@@ -156,13 +167,16 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
                 release_ms: 0.0,
                 hold_ms: 0.0,
             }],
-            vec![Modulator::effect_parameter(
-                0,
-                AudioEffectKind::Gate,
-                acacia_audio_effects::effects::Gate::HOLD_MS,
-                20.0,
-                constant(1.0),
-            )],
+            vec![
+                constant(1.0)
+                    .with_target(AudioModulationTarget::EffectParameter {
+                        slot: 0,
+                        effect: AudioEffectKind::Gate,
+                        parameter: acacia_audio_effects::effects::Gate::HOLD_MS,
+                        amount: 20.0,
+                    })
+                    .with_combination(AudioModulationCombination::Add),
+            ],
         );
         let mut output = [0.0; 128];
         for block in output.chunks_mut(chunk) {
@@ -268,13 +282,14 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
     for extend in [false, true] {
         for chunk in [1, 3, 64] {
             let modulation = |amount| {
-                Modulator::effect_parameter(
-                    0,
-                    AudioEffectKind::Delay,
-                    acacia_audio_effects::effects::Delay::TIME_MS,
-                    amount,
-                    constant(1.0),
-                )
+                constant(1.0)
+                    .with_target(AudioModulationTarget::EffectParameter {
+                        slot: 0,
+                        effect: AudioEffectKind::Delay,
+                        parameter: acacia_audio_effects::effects::Delay::TIME_MS,
+                        amount,
+                    })
+                    .with_combination(AudioModulationCombination::Add)
             };
             let mut h = Harness::new(
                 &[1.0],
@@ -345,27 +360,32 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         ),
     ] {
         assert!(
-            Modulator::effect_parameter(slot, kind, index, amount, constant(1.0))
+            constant(1.0)
+                .with_target(AudioModulationTarget::EffectParameter {
+                    slot,
+                    effect: kind,
+                    parameter: index,
+                    amount
+                })
+                .with_combination(AudioModulationCombination::Add)
                 .validate()
                 .is_err()
         );
     }
     for target in [
-        ModulationTarget::Volume,
-        ModulationTarget::PlaybackRate,
-        ModulationTarget::SendLevel {
+        AudioModulationTarget::Volume,
+        AudioModulationTarget::PlaybackRate,
+        AudioModulationTarget::SendLevel {
             bus: AudioBusId(0),
-            tap: AudioSendTap::PostFader,
+            pre_fader: false,
         },
     ] {
         assert!(
-            Modulator {
-                target,
-                combination: ModulationCombination::Multiply,
-                source: constant(-1.0)
-            }
-            .validate()
-            .is_err()
+            constant(-1.0)
+                .with_target(target)
+                .with_combination(AudioModulationCombination::Multiply)
+                .validate()
+                .is_err()
         );
     }
 }

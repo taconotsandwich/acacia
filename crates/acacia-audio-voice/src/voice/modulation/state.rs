@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct RecordedModulator {
-    pub definition: Modulator,
+    pub definition: AudioModulator,
     pub seconds_bits: u64,
     pub phase_bits: u64,
     pub random_state: u64,
@@ -46,7 +46,7 @@ impl RecordedModulator {
             || !(0.0..=1.0).contains(&self.attack_coefficient)
             || !(0.0..=1.0).contains(&self.release_coefficient)
             || self.release.is_some_and(|(start, value)| {
-                !matches!(self.definition.source, ModulatorSource::Ahdsr { .. })
+                !matches!(self.definition, AudioModulator::Ahdsr { .. })
                     || !(0.0..=seconds).contains(&f64::from_bits(start))
                     || !(0.0..=1.0).contains(&value)
             })

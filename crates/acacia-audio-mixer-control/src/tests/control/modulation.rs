@@ -3,10 +3,11 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
-use acacia_audio_voice::voice::modulation::{LfoWaveform, ModulationTarget, ModulatorSource};
+use acacia_audio_voice::voice::modulation::{
+    AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator,
+};
 
 struct Controls {
     mixer: AudioMixer<MixerHost>,
@@ -37,13 +38,15 @@ fn controls() -> Controls {
     }
 }
 
-fn lfo() -> ModulatorSource {
-    ModulatorSource::Lfo {
-        waveform: LfoWaveform::Sine,
+fn lfo() -> AudioModulator {
+    AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Sine,
         frequency_hz: 2.0,
         phase: 0.0,
         min: 0.5,
         max: 1.0,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
@@ -56,7 +59,14 @@ fn a_send_modulator_must_target_another_bus() {
         reverb,
     } = controls();
     assert!(matches!(
-        mixer.set_modulator(music, 0, Some(Modulator::send(music, AudioSendTap::PostFader, lfo()))),
+        mixer.set_modulator(
+            music,
+            0,
+            Some(lfo().with_target(AudioModulationTarget::SendLevel {
+                bus: music,
+                pre_fader: false
+            }))
+        ),
         Err(AudioError::InvalidParameter {
             name: "bus modulator",
             reason: "send destination must differ from its source",
@@ -65,14 +75,21 @@ fn a_send_modulator_must_target_another_bus() {
     assert!(mixer.modulator_handle(music, 0).unwrap().is_none());
     assert!(receiver.is_empty());
     let handle = mixer
-        .set_modulator(music, 0, Some(Modulator::send(reverb, AudioSendTap::PostFader, lfo())))
+        .set_modulator(
+            music,
+            0,
+            Some(lfo().with_target(AudioModulationTarget::SendLevel {
+                bus: reverb,
+                pre_fader: false,
+            })),
+        )
         .unwrap()
         .unwrap();
     assert_eq!(
-        mixer.modulator(handle).unwrap().target,
-        ModulationTarget::SendLevel {
+        mixer.modulator(handle).unwrap().target(),
+        AudioModulationTarget::SendLevel {
             bus: reverb,
-            tap: AudioSendTap::PostFader,
+            pre_fader: false
         }
     );
     assert!(matches!(
@@ -90,10 +107,7 @@ fn removing_a_modulator_empties_its_slot_and_retires_its_handle() {
         music,
         ..
     } = controls();
-    let handle = mixer
-        .set_modulator(music, 2, Some(Modulator::volume(lfo())))
-        .unwrap()
-        .unwrap();
+    let handle = mixer.set_modulator(music, 2, Some(lfo())).unwrap().unwrap();
     assert_eq!(mixer.modulator_handle(music, 2).unwrap(), Some(handle));
     receiver.try_recv().unwrap();
     assert!(mixer.set_modulator(music, 2, None).unwrap().is_none());

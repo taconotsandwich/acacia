@@ -5,7 +5,7 @@ use acacia_audio_mixer::effects::chain::EffectChain;
 use acacia_audio_mixer::effects::chain::EffectChainInternal;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
-use acacia_audio_voice::{voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend};
+use acacia_audio_voice::{voice::modulation::AudioModulator, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
 pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::options::AudioPlayOptions> {
     fn preset(&self) -> Option<&AudioPreset> {
@@ -43,7 +43,7 @@ impl PlayPresetOptions for PresetPlayOptions {
 #[cfg(feature = "convolution")]
 pub mod assets;
 pub struct PreparedPreset {
-    pub modulators: [Option<Modulator>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
+    pub modulators: [Option<AudioModulator>; acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub chain: EffectChain,
     pub controls: [Option<EffectControl>; MAX_EFFECTS],
     pub sends: [Option<VoiceSend>; MAX_VOICE_SENDS],
@@ -68,7 +68,7 @@ impl PreparedPreset {
             &acacia_audio_voice::voice::preset::AudioEffectPreset,
         ) -> Result<acacia_audio_mixer::effects::chain::PreparedEffect, AudioError>,
         memory: &AudioMemory,
-        mut validate_modulator: impl FnMut(&Modulator) -> Result<(), AudioError>,
+        mut validate_modulator: impl FnMut(&AudioModulator) -> Result<(), AudioError>,
         validate_sends: impl FnOnce(&[VoiceSend]) -> Result<(), AudioError>,
     ) -> Result<Self, AudioError> {
         if preset.effects.len() > MAX_EFFECTS

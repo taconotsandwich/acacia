@@ -17,7 +17,9 @@ use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_spatial::spatial::listeners::{AudioListenerBlend, AudioListenerSelection};
-use acacia_audio_voice::voice::modulation::{AudioModulatorOwner, LfoWaveform, Modulator, ModulatorSource};
+use acacia_audio_voice::voice::modulation::{
+    AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator, AudioModulatorOwner,
+};
 use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, AudioTimeStretchQuality};
@@ -38,6 +40,8 @@ use crate::{
 
 #[path = "script_instance/callbacks.rs"]
 mod callbacks;
+#[path = "script_instance/modulation.rs"]
+mod modulation;
 #[path = "script_instance/scripts.rs"]
 mod scripts;
 
@@ -774,13 +778,15 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         level: 0.4,
         tap: AudioSendTap::PostFader,
     }];
-    prog_def.modulators = vec![Modulator::volume(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Sine,
+    prog_def.modulators = vec![AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Sine,
         frequency_hz: 2.0,
         phase: 0.0,
         min: 0.5,
         max: 1.0,
-    })];
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    }];
     prog_def.time_stretch = AudioTimeStretchOptions {
         tempo: 1.0,
         transpose_semitones: 0.0,

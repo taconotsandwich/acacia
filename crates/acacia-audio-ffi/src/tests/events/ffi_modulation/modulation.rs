@@ -247,7 +247,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             let definition = modulators[0].expect("expected modulator");
             assert_eq!(time_stretch.is_some(), input.target == 5 && !transposition_prepared);
             transposition_prepared |= time_stretch.is_some();
-            assert_eq!(definition.combination as u8, input.combination);
+            assert_eq!(definition.combination() as u8, input.combination);
             assert_eq!(read(voice.0), Ok(input));
         }
         for input in [

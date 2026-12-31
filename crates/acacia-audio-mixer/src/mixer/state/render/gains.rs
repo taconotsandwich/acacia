@@ -10,7 +10,7 @@ use acacia_audio_spatial::VoicePathsInternal;
 mod tests;
 
 pub(super) fn advance_virtual_gains(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
-    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Pan);
+    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::AudioModulationTarget::Pan);
     voice.fade.advance_frames(shape.frames as u32);
     voice.seek_ramp.advance_frames(shape.frames as u32);
     for frame in 0..shape.frames {
@@ -33,7 +33,7 @@ pub(super) fn apply_voice_gains(
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
-    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Pan);
+    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::AudioModulationTarget::Pan);
     let speaker_output = scratch
         .speaker_output
         .as_ref()
@@ -235,7 +235,7 @@ fn pan_at(
     };
     acacia_audio_voice::voice::modulation::evaluate(
         modulators,
-        acacia_audio_voice::voice::modulation::ModulationTarget::Pan,
+        acacia_audio_voice::voice::modulation::AudioModulationTarget::Pan,
         f64::from(base),
         shape.sample_rate,
         inputs,
@@ -250,7 +250,10 @@ fn pan_balance_gains(pan: f32) -> (f32, f32) {
 }
 
 fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
-    let volume_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Volume);
+    let volume_modulated = has_modulation(
+        voice,
+        acacia_audio_voice::voice::modulation::AudioModulationTarget::Volume,
+    );
     scratch.pre_fader.extend_from_slice(&scratch.processed);
     for (index, frame) in scratch.processed.chunks_exact_mut(shape.channels).enumerate() {
         let base = f64::from(voice.volume_fade.advance())
@@ -263,7 +266,7 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
         let volume = if volume_modulated {
             acacia_audio_voice::voice::modulation::evaluate(
                 &mut voice.modulators,
-                acacia_audio_voice::voice::modulation::ModulationTarget::Volume,
+                acacia_audio_voice::voice::modulation::AudioModulationTarget::Volume,
                 base,
                 shape.sample_rate,
                 &scratch.sidechain_inputs,
@@ -281,7 +284,7 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
     }
 }
 
-fn has_modulation(voice: &ActiveVoice, target: acacia_audio_voice::voice::modulation::ModulationTarget) -> bool {
+fn has_modulation(voice: &ActiveVoice, target: acacia_audio_voice::voice::modulation::AudioModulationTarget) -> bool {
     voice
         .modulators
         .iter()

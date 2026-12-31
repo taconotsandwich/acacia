@@ -1,28 +1,34 @@
 use super::*;
 
-fn sources() -> [ModulatorSource; 4] {
+fn sources() -> [AudioModulator; 4] {
     [
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Sine,
+        AudioModulator::Lfo {
+            waveform: AudioLfoWaveform::Sine,
             frequency_hz: 13.71,
             phase: 0.314,
             min: 0.1,
             max: 0.8,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
-        ModulatorSource::Random {
+        AudioModulator::Random {
             min: 0.2,
             max: 0.9,
             rate_hz: 73.13,
             seed: 917,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
-        ModulatorSource::Ahdsr {
+        AudioModulator::Ahdsr {
             attack: 0.02,
             hold: 0.03,
             decay: 0.04,
             sustain: 0.6,
             release: 0.5,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
-        ModulatorSource::Sidechain {
+        AudioModulator::Sidechain {
             key_bus: acacia_audio_core::AudioBusId(9),
             attack: 0.013,
             release: 0.137,
@@ -30,7 +36,9 @@ fn sources() -> [ModulatorSource; 4] {
             ceiling_db: 0.0,
             min: 0.1,
             max: 0.9,
-            invert: true,
+            inverted: true,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         },
     ]
 }
@@ -39,7 +47,7 @@ fn sources() -> [ModulatorSource; 4] {
 fn modulator_snapshot_preserves_phase_random_release_and_sidechain_continuation() {
     for source in sources() {
         for frames in [0, 1, 37, 1200] {
-            let mut original = ModulatorState::new(Modulator::volume(source));
+            let mut original = ModulatorState::new(source);
             for frame in 0..frames {
                 original.next(1000, (frame as f32 * 0.013).sin().abs());
                 if frame == 31 {
@@ -68,7 +76,7 @@ fn modulator_snapshot_preserves_phase_random_release_and_sidechain_continuation(
 
 #[test]
 fn modulator_snapshot_rejects_invalid_phase_release_and_envelope_state() {
-    let original = ModulatorState::new(Modulator::volume(sources()[0])).snapshot();
+    let original = ModulatorState::new(sources()[0]).snapshot();
     for fault in 0..9 {
         let mut recorded = original;
         match fault {
@@ -80,11 +88,11 @@ fn modulator_snapshot_rejects_invalid_phase_release_and_envelope_state() {
             5 => recorded.attack_coefficient = f32::INFINITY,
             6 => recorded.release_coefficient = -0.1,
             7 => {
-                recorded.definition.source = sources()[2];
+                recorded.definition = sources()[2];
                 recorded.release = Some((1_f64.to_bits(), 0.5));
             }
             8 => {
-                recorded.definition.source = sources()[2];
+                recorded.definition = sources()[2];
                 recorded.release = Some((0, f32::NAN));
             }
             _ => unreachable!(),

@@ -313,7 +313,7 @@ fn render_voice_to_scratch(
             .modulators
             .iter()
             .flatten()
-            .any(|m| m.target() == acacia_audio_voice::voice::modulation::ModulationTarget::PlaybackRate)
+            .any(|m| m.target() == acacia_audio_voice::voice::modulation::AudioModulationTarget::PlaybackRate)
     {
         playback_rate::render_playback_rate_source(voice, source_shape, listener, speed_of_sound, scratch)
     } else {

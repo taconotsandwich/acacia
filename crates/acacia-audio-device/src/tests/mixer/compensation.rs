@@ -24,8 +24,9 @@ use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAud
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::AudioVoiceStatus, voice::source::AudioPlaybackState,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::monitor::AudioVoiceStatus,
+    voice::source::AudioPlaybackState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 #[cfg(feature = "dimension-3d")]
@@ -427,17 +428,18 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
                     level: 1.0,
                     tap: AudioSendTap::PostFader,
                 }],
-                modulators: vec![Some(Modulator::send(
-                    AudioBusId(29),
-                    AudioSendTap::PostFader,
-                    ModulatorSource::Lfo {
-                        waveform: LfoWaveform::Saw,
-                        frequency_hz: 250.0,
-                        phase: 0.0,
-                        min: 0.0,
-                        max: 1.0,
+                modulators: vec![Some(AudioModulator::Lfo {
+                    waveform: AudioLfoWaveform::Saw,
+                    frequency_hz: 250.0,
+                    phase: 0.0,
+                    min: 0.0,
+                    max: 1.0,
+                    target: AudioModulationTarget::SendLevel {
+                        bus: AudioBusId(29),
+                        pre_fader: false,
                     },
-                ))],
+                    combination: AudioModulationCombination::Multiply,
+                })],
                 ..Default::default()
             },
         )

@@ -1,4 +1,4 @@
-use super::{MAX_MODULATORS, ModulationTarget, ModulatorState};
+use super::{AudioModulationTarget, MAX_MODULATORS, ModulatorState};
 use serde::{Deserialize, Serialize};
 
 /// Applied in ascending slot order, after base values and clock automation.
@@ -8,14 +8,23 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum ModulationCombination {
+pub enum AudioModulationCombination {
     Multiply,
     Add,
     Replace,
 }
 
-impl ModulationCombination {
-    pub fn apply(self, base: f64, source: f64) -> f64 {
+/// How the mixer combines a signal with the value it moves.
+pub trait ModulationCombinationInternal: Copy {
+    /// `base` combined with `source`, saturated to finite f32 range.
+    fn apply(self, base: f64, source: f64) -> f64;
+
+    /// The range of `apply` over the corners of both ranges.
+    fn bounds(self, base: (f64, f64), source: (f64, f64)) -> (f64, f64);
+}
+
+impl ModulationCombinationInternal for AudioModulationCombination {
+    fn apply(self, base: f64, source: f64) -> f64 {
         let value = match self {
             Self::Multiply => base * source,
             Self::Add => base + source,
@@ -24,7 +33,7 @@ impl ModulationCombination {
         value.clamp(-f64::from(f32::MAX), f64::from(f32::MAX))
     }
 
-    pub fn bounds(self, base: (f64, f64), source: (f64, f64)) -> (f64, f64) {
+    fn bounds(self, base: (f64, f64), source: (f64, f64)) -> (f64, f64) {
         let values = [
             self.apply(base.0, source.0),
             self.apply(base.0, source.1),
@@ -39,7 +48,7 @@ impl ModulationCombination {
 }
 pub fn evaluate(
     modulators: &mut [Option<ModulatorState>; MAX_MODULATORS],
-    target: ModulationTarget,
+    target: AudioModulationTarget,
     base: f64,
     rate: u32,
     inputs: &crate::voice::sidechain::SidechainInputs,

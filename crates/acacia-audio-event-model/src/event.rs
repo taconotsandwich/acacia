@@ -2,6 +2,7 @@ use crate::automation::AutomationTargetEventInternal;
 use crate::command::EventCommandInternal as _;
 use crate::instrument::InstrumentInternal as _;
 use crate::transition::TransitionDestinationInternal as _;
+use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
@@ -63,7 +64,7 @@ pub struct AudioEvent {
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
-    pub modulators: Vec<acacia_audio_voice::voice::modulation::Modulator>,
+    pub modulators: Vec<acacia_audio_voice::voice::modulation::AudioModulator>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[doc(hidden)]
     pub sends: Vec<acacia_audio_voice::voice::routing::VoiceSend>,
@@ -272,11 +273,11 @@ impl AudioEvent {
         }
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
-            if let acacia_audio_voice::voice::modulation::ModulationTarget::EffectParameter {
+            if let acacia_audio_voice::voice::modulation::AudioModulationTarget::EffectParameter {
                 slot,
-                kind: acacia_audio_effects::effects::AudioEffectKind::Custom,
+                effect: acacia_audio_effects::effects::AudioEffectKind::Custom,
                 ..
-            } = modulator.target
+            } = modulator.target()
                 && self
                     .effects
                     .get(slot)

@@ -170,10 +170,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         assert_eq!(modulators[0], None);
         assert!(matches!(
             modulators[1],
-            Some(acacia_audio::Modulator {
-                source: acacia_audio::ModulatorSource::Random { seed: 123, .. },
-                ..
-            })
+            Some(acacia_audio::AudioModulator::Random { seed: 123, .. })
         ));
         preset.modulator_count = 0;
         assert_eq!(

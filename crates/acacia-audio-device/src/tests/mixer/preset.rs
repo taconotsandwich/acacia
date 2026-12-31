@@ -14,8 +14,9 @@ use acacia_audio_core::{AudioBusId, AudioError, RenderLimits, channels::AudioSpe
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::preset::AudioPreset,
+    voice::routing::VoiceSend,
 };
 
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -110,13 +111,15 @@ fn close(signal: &[f32], expected: f32) {
 fn bus_preset_installs_effects_modulators_and_sends_in_one_allocation_free_command() {
     let mut h = Harness::new(8);
     let mut preset = h.gain();
-    preset.modulators = vec![Some(Modulator::volume(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
+    preset.modulators = vec![Some(AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
         frequency_hz: 100.0,
         phase: 0.0,
         min: 0.5,
         max: 0.5,
-    }))];
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    })];
     h.mixer.apply_preset(h.dry, &preset).unwrap();
     assert_eq!(h.queue.len(), 1);
     let handle = h.mixer.effect_handle(h.dry, 0).unwrap();

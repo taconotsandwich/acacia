@@ -1,5 +1,5 @@
 use super::*;
-use ModulationCombination::{Add, Multiply, Replace};
+use AudioModulationCombination::{Add, Multiply, Replace};
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
@@ -7,7 +7,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
-use acacia_audio_voice::voice::modulation::Modulator;
+use acacia_audio_voice::voice::modulation::{AudioModulationTarget, AudioModulator};
 
 fn point(value: f32) -> [AutomationPoint; 1] {
     [AutomationPoint {
@@ -90,17 +90,14 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
 
 #[test]
 fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
-    let mut modulators = vec![
-        Some(Modulator::volume(constant(-0.25)).with_combination(Add)),
-        Some(Modulator::volume(constant(2.0))),
-    ];
+    let mut modulators = vec![Some(constant(-0.25).with_combination(Add)), Some(constant(2.0))];
     let mut h = Harness::new(&[0.1; 4], true, vec![], modulators.iter().flatten().copied().collect());
     let curve = h
         .audio
         .schedule_automation(ClockAutomationTarget::VoiceGain(h.voice), &point(0.5))
         .unwrap();
     assert!((h.sample() - 0.05).abs() < 1e-6);
-    modulators.push(Some(Modulator::volume(constant(0.75)).with_combination(Replace)));
+    modulators.push(Some(constant(0.75).with_combination(Replace)));
     h.audio
         .apply_preset(
             h.voice,
@@ -111,7 +108,7 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
         )
         .unwrap();
     assert!((h.sample() - 0.075).abs() < 1e-6);
-    modulators.push(Some(Modulator::volume(constant(-1.0)).with_combination(Add)));
+    modulators.push(Some(constant(-1.0).with_combination(Add)));
     h.audio
         .apply_preset(
             h.voice,
@@ -122,7 +119,7 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
         )
         .unwrap();
     assert_eq!(h.sample(), 0.0);
-    modulators.push(Some(Modulator::volume(constant(0.5)).with_combination(Add)));
+    modulators.push(Some(constant(0.5).with_combination(Add)));
     h.audio
         .apply_preset(
             h.voice,
@@ -147,7 +144,10 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
             level: 0.25,
             tap,
         };
-        let multiply = Modulator::send(AudioBusId(0), tap, constant(2.0));
+        let multiply = constant(2.0).with_target(AudioModulationTarget::SendLevel {
+            bus: AudioBusId(0),
+            pre_fader: tap == AudioSendTap::PreFader,
+        });
         let mut h = Harness::new(&[0.1; 4], true, vec![], vec![]);
         h.audio
             .apply_preset(
@@ -155,7 +155,14 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                 &AudioPreset {
                     sends: vec![send],
                     modulators: vec![
-                        Some(Modulator::send(AudioBusId(0), tap, constant(0.25)).with_combination(Add)),
+                        Some(
+                            constant(0.25)
+                                .with_target(AudioModulationTarget::SendLevel {
+                                    bus: AudioBusId(0),
+                                    pre_fader: tap == AudioSendTap::PreFader,
+                                })
+                                .with_combination(Add),
+                        ),
                         Some(multiply),
                     ],
                     ..Default::default()
@@ -182,7 +189,14 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                 &AudioPreset {
                     sends: vec![send],
                     modulators: vec![
-                        Some(Modulator::send(AudioBusId(0), tap, constant(0.125)).with_combination(Replace)),
+                        Some(
+                            constant(0.125)
+                                .with_target(AudioModulationTarget::SendLevel {
+                                    bus: AudioBusId(0),
+                                    pre_fader: tap == AudioSendTap::PreFader,
+                                })
+                                .with_combination(Replace),
+                        ),
                         Some(multiply),
                     ],
                     ..Default::default()
@@ -206,15 +220,15 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
 #[test]
 fn composed_delay_bounds_keep_the_entire_tail() {
     for chunk in [1, 3, 64] {
-        let delay = |amount, source, combination| {
-            Modulator::effect_parameter(
-                0,
-                AudioEffectKind::Delay,
-                acacia_audio_effects::effects::Delay::TIME_MS,
-                amount,
-                source,
-            )
-            .with_combination(combination)
+        let delay = |amount, source: AudioModulator, combination| {
+            source
+                .with_target(AudioModulationTarget::EffectParameter {
+                    slot: 0,
+                    effect: AudioEffectKind::Delay,
+                    parameter: acacia_audio_effects::effects::Delay::TIME_MS,
+                    amount,
+                })
+                .with_combination(combination)
         };
         let mut h = Harness::new(
             &[1.0],
@@ -246,10 +260,10 @@ fn composed_delay_bounds_keep_the_entire_tail() {
 #[test]
 fn combination_survives_authored_roundtrip_and_signed_addition_validation() {
     for combination in [Multiply, Add, Replace] {
-        let original = Modulator::volume(constant(0.5)).with_combination(combination);
+        let original = constant(0.5).with_combination(combination);
         let text = toml::to_string(&original).unwrap();
-        assert_eq!(toml::from_str::<Modulator>(&text).unwrap(), original);
-        let signed = Modulator::volume(constant(-1.0)).with_combination(combination);
+        assert_eq!(toml::from_str::<AudioModulator>(&text).unwrap(), original);
+        let signed = constant(-1.0).with_combination(combination);
         assert_eq!(signed.validate().is_ok(), combination == Add);
     }
 }

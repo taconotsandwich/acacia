@@ -17,8 +17,7 @@ use acacia_audio_mixer::{
     mixer::state::ActiveVoice,
 };
 use acacia_audio_voice::voice::group::GroupStart;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget, AudioModulator};
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
@@ -142,12 +141,14 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
                     }
                     .into(),
                 ],
-                modulators: vec![Some(Modulator::volume(ModulatorSource::Random {
+                modulators: vec![Some(AudioModulator::Random {
                     seed: 529,
                     rate_hz: 30.0,
                     min: 0.4,
                     max: 1.0,
-                }))],
+                    target: AudioModulationTarget::Volume,
+                    combination: AudioModulationCombination::Multiply,
+                })],
                 ..Default::default()
             }),
         };

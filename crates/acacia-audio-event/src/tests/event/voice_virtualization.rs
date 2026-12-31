@@ -309,7 +309,7 @@ fn a_bare_event_voice_reserves_its_modulator_table_and_one_float_per_marker() {
     let id = h.events.create(Arc::new(marked)).unwrap();
     let instance = h.events.instance(id).unwrap();
     let table = acacia_audio_voice::voice::modulation::MAX_MODULATORS
-        * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>();
+        * size_of::<Option<acacia_audio_voice::voice::modulation::AudioModulator>>();
 
     assert_eq!(super::storage_bytes(instance, false).unwrap(), table as u64);
     assert_eq!(

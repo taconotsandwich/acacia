@@ -44,6 +44,52 @@ fn public_control_signatures_use_audio_state() {
     let _: fn(&crate::SourceGraphNodeKind, DspLookupRef<'_>) -> InputPins = crate::SourceGraphNodeKind::input_pins;
 }
 
+#[test]
+fn a_script_builds_a_modulator_and_retargets_it_with_the_script_module_alone() {
+    use crate::script::{
+        AudioBusId, AudioEffectKind, AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget,
+        AudioModulator,
+    };
+    let lfo = AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Square,
+        frequency_hz: 4.0,
+        min: 0.0,
+        max: 1.0,
+        phase: 0.5,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
+    };
+    assert_eq!(lfo.target(), AudioModulationTarget::Volume);
+    assert_eq!(lfo.combination(), AudioModulationCombination::Multiply);
+    let send = AudioModulationTarget::SendLevel {
+        bus: AudioBusId::MUSIC,
+        pre_fader: true,
+    };
+    let retargeted = lfo.with_target(send).with_combination(AudioModulationCombination::Add);
+    assert_eq!(retargeted.target(), send);
+    assert_eq!(retargeted.combination(), AudioModulationCombination::Add);
+    let effect = AudioModulationTarget::EffectParameter {
+        slot: 1,
+        effect: AudioEffectKind::LowPass,
+        parameter: 0,
+        amount: 0.25,
+    };
+    let sidechain = AudioModulator::Sidechain {
+        key_bus: AudioBusId::VOICE,
+        floor_db: -48.0,
+        ceiling_db: 0.0,
+        attack: 0.01,
+        release: 0.1,
+        min: 0.0,
+        max: 1.0,
+        inverted: true,
+        target: effect,
+        combination: AudioModulationCombination::Replace,
+    };
+    assert_eq!(sidechain.target(), effect);
+    assert!(matches!(sidechain, AudioModulator::Sidechain { inverted: true, .. }));
+}
+
 /// What a script reads out of an audio error, naming only items of the script
 /// module and `std`.
 fn script_reading(error: &crate::script::AudioError) -> String {

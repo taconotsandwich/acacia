@@ -10,10 +10,11 @@ use acacia_audio_mixer::{
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::AudioVoiceMonitor,
-    voice::oscillator::AudioOscillatorOptions, voice::preset::AudioPreset, voice::source::VoiceSource,
-    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
+    voice::granular::GranularOptions, voice::modulation::AudioLfoWaveform,
+    voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
+    voice::modulation::AudioModulator, voice::monitor::AudioVoiceMonitor, voice::oscillator::AudioOscillatorOptions,
+    voice::preset::AudioPreset, voice::source::VoiceSource, voice::stream::StreamingVoiceProducer,
+    voice::stream::streaming_voice_with_latency,
 };
 use std::sync::Arc;
 
@@ -25,29 +26,33 @@ enum Source {
     Granular,
 }
 
-fn fixed(value: f32) -> Modulator {
-    Modulator::playback_rate(ModulatorSource::Random {
+fn fixed(value: f32) -> AudioModulator {
+    AudioModulator::Random {
         min: value,
         max: value,
         rate_hz: 0.0,
         seed: 123,
-    })
+        target: AudioModulationTarget::PlaybackRate,
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
-fn ramp() -> Modulator {
-    Modulator::playback_rate(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
+fn ramp() -> AudioModulator {
+    AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
         frequency_hz: 1000.0,
         phase: 0.0,
         min: 1.0,
         max: 2.0,
-    })
+        target: AudioModulationTarget::PlaybackRate,
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
 fn engine(
     source: Source,
     playback_rate: f32,
-    modulator: Option<Modulator>,
+    modulator: Option<AudioModulator>,
 ) -> (MixerEngine, AudioVoiceMonitor, Option<StreamingVoiceProducer>) {
     let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let data: Arc<[f32]> = (0..8192).map(|frame| (frame as f32 * 0.03).sin()).collect();
@@ -113,7 +118,7 @@ fn engine(
     (mixer, monitor, producer)
 }
 
-fn rendered(source: Source, playback_rate: f32, modulator: Option<Modulator>, chunk: usize) -> Vec<f32> {
+fn rendered(source: Source, playback_rate: f32, modulator: Option<AudioModulator>, chunk: usize) -> Vec<f32> {
     let (mut mixer, _, _producer) = engine(source, playback_rate, modulator);
     let mut output = vec![0.0; 1200];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -194,12 +199,14 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
             prepared: None,
             voice_id: AudioVoiceId(1),
             slot: 1,
-            modulator: Some(Modulator::volume(ModulatorSource::Random {
+            modulator: Some(AudioModulator::Random {
                 min: 0.5,
                 max: 0.5,
                 rate_hz: 0.0,
                 seed: 0,
-            })),
+                target: AudioModulationTarget::Volume,
+                combination: AudioModulationCombination::Multiply,
+            }),
         })
         .unwrap();
     let mut output = [0.0; 32];
@@ -311,13 +318,15 @@ fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_co
                 looping: true,
                 ..Default::default()
             };
-            start.modulators[0] = Some(Modulator::playback_rate(ModulatorSource::Lfo {
-                waveform: LfoWaveform::Sine,
+            start.modulators[0] = Some(AudioModulator::Lfo {
+                waveform: AudioLfoWaveform::Sine,
                 frequency_hz: 5.0,
                 phase: 0.0,
                 min: 0.8,
                 max: 1.2,
-            }));
+                target: AudioModulationTarget::PlaybackRate,
+                combination: AudioModulationCombination::Multiply,
+            });
             mixer
                 .apply_command(AudioCommand::PlayVoice {
                     voice_id: AudioVoiceId(id),
@@ -355,13 +364,15 @@ fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
         looping: true,
         ..Default::default()
     };
-    start.modulators[0] = Some(Modulator::playback_rate(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Square,
+    start.modulators[0] = Some(AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Square,
         frequency_hz: 1000.0,
         phase: 0.0,
         min: 1.0 / 16.0,
         max: 4.0,
-    }));
+        target: AudioModulationTarget::PlaybackRate,
+        combination: AudioModulationCombination::Multiply,
+    });
     mixer
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
@@ -390,7 +401,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
             let (mut mixer, _, _producer) = engine(
                 source,
                 1.5,
-                Some(fixed(-0.5).with_combination(ModulationCombination::Add)),
+                Some(fixed(-0.5).with_combination(AudioModulationCombination::Add)),
             );
             mixer
                 .apply_command(AudioCommand::SetVoiceModulator {
@@ -408,7 +419,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
                         prepared: None,
                         voice_id: AudioVoiceId(1),
                         slot: 2,
-                        modulator: Some(fixed(3.0).with_combination(ModulationCombination::Replace)),
+                        modulator: Some(fixed(3.0).with_combination(AudioModulationCombination::Replace)),
                     })
                     .unwrap();
             }

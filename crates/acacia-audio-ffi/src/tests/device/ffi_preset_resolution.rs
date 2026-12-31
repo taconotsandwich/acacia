@@ -310,14 +310,14 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
             pre_fader: 0,
         },
     ];
-    let modulation = acacia_audio_voice::voice::modulation::Modulator::volume(
-        acacia_audio_voice::voice::modulation::ModulatorSource::Random {
-            min: 0.25,
-            max: 0.75,
-            rate_hz: 2.0,
-            seed: 17,
-        },
-    );
+    let modulation = acacia_audio_voice::voice::modulation::AudioModulator::Random {
+        min: 0.25,
+        max: 0.75,
+        rate_hz: 2.0,
+        seed: 17,
+        target: acacia_audio_voice::voice::modulation::AudioModulationTarget::Volume,
+        combination: acacia_audio_voice::voice::modulation::AudioModulationCombination::Multiply,
+    };
     let mut modulators = [
         crate::device::modulation::encode(None),
         crate::device::modulation::encode(Some(modulation)),

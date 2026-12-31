@@ -7,8 +7,9 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
+    voice::modulation::AudioModulationTarget, voice::modulation::AudioModulator, voice::preset::AudioPreset,
+    voice::routing::VoiceSend,
 };
 use std::sync::Arc;
 
@@ -19,22 +20,23 @@ struct Harness {
     voice: AudioVoiceId,
 }
 
-fn saw(bus: u32, tap: AudioSendTap) -> Modulator {
-    Modulator::send(
-        AudioBusId(bus),
-        tap,
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
-            frequency_hz: 250.0,
-            phase: 0.0,
-            min: 0.0,
-            max: 1.0,
+fn saw(bus: u32, tap: AudioSendTap) -> AudioModulator {
+    AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
+        frequency_hz: 250.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+        target: AudioModulationTarget::SendLevel {
+            bus: AudioBusId(bus),
+            pre_fader: tap == AudioSendTap::PreFader,
         },
-    )
+        combination: AudioModulationCombination::Multiply,
+    }
 }
 
 impl Harness {
-    fn new(modulators: Vec<Option<Modulator>>, sends: Vec<VoiceSend>) -> Self {
+    fn new(modulators: Vec<Option<AudioModulator>>, sends: Vec<VoiceSend>) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,

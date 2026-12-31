@@ -8,13 +8,14 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
-    voice::modulation::ModulationCombination, voice::modulation::ModulationTarget, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
+    voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
+    voice::modulation::AudioModulator, voice::modulation::ModulatorInternal, voice::preset::AudioPreset,
+    voice::routing::VoiceSend,
 };
 use std::sync::Arc;
 
-fn source(invert: bool) -> ModulatorSource {
-    ModulatorSource::Sidechain {
+fn source(invert: bool) -> AudioModulator {
+    AudioModulator::Sidechain {
         key_bus: AudioBusId(9),
         attack: 0.0,
         release: 0.0,
@@ -22,7 +23,9 @@ fn source(invert: bool) -> ModulatorSource {
         ceiling_db: 0.0,
         min: 0.0,
         max: 1.0,
-        invert,
+        inverted: invert,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     }
 }
 
@@ -102,19 +105,20 @@ impl Harness {
     }
 }
 
-fn options(target: ModulationTarget, source: ModulatorSource) -> acacia_audio_mixer_control::preset::PresetPlayOptions {
+fn options(
+    target: AudioModulationTarget,
+    source: AudioModulator,
+) -> acacia_audio_mixer_control::preset::PresetPlayOptions {
     acacia_audio_mixer_control::preset::PresetPlayOptions {
         options: AudioPlayOptions::default(),
         preset: Some(AudioPreset {
-            modulators: vec![Some(Modulator {
-                target,
-                source,
-                combination: if matches!(target, ModulationTarget::EffectParameter { .. }) {
-                    ModulationCombination::Add
+            modulators: vec![Some(source.with_target(target).with_combination(
+                if matches!(target, AudioModulationTarget::EffectParameter { .. }) {
+                    AudioModulationCombination::Add
                 } else {
-                    ModulationCombination::Multiply
+                    AudioModulationCombination::Multiply
                 },
-            })],
+            ))],
             ..Default::default()
         }),
     }
@@ -124,7 +128,7 @@ fn options(target: ModulationTarget, source: ModulatorSource) -> acacia_audio_mi
 fn sidechain_volume_tracks_key_samples_with_fixed_latency_across_callback_sizes() {
     for invert in [false, true] {
         for chunk in [1, 3, 64, 512, 1200] {
-            let mut h = Harness::new(options(ModulationTarget::Volume, source(invert)), &[0.1; 4]);
+            let mut h = Harness::new(options(AudioModulationTarget::Volume, source(invert)), &[0.1; 4]);
             let mut output = [0.0; 1200];
             for block in output.chunks_mut(chunk) {
                 h.render(block);
@@ -143,7 +147,7 @@ fn sidechain_volume_tracks_key_samples_with_fixed_latency_across_callback_sizes(
 #[test]
 fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
     let render = |chunk| {
-        let source = ModulatorSource::Sidechain {
+        let source = AudioModulator::Sidechain {
             key_bus: AudioBusId(0),
             attack: 0.0,
             release: 0.0,
@@ -151,9 +155,11 @@ fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
             ceiling_db: 0.0,
             min: 0.5,
             max: 1.0,
-            invert: false,
+            inverted: false,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         };
-        let mut h = Harness::new(options(ModulationTarget::Volume, source), &[1.0; 4]);
+        let mut h = Harness::new(options(AudioModulationTarget::Volume, source), &[1.0; 4]);
         let mut output = [0.0; 512];
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -209,15 +215,15 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
     for send in [false, true] {
         for chunk in [1, 3, 64, 512] {
             let target = if send {
-                ModulationTarget::SendLevel {
+                AudioModulationTarget::SendLevel {
                     bus: AudioBusId(0),
-                    tap: AudioSendTap::PreFader,
+                    pre_fader: true,
                 }
             } else {
-                ModulationTarget::EffectParameter {
+                AudioModulationTarget::EffectParameter {
                     slot: 0,
-                    kind: AudioEffectKind::Gain,
-                    index: 0,
+                    effect: AudioEffectKind::Gain,
+                    parameter: 0,
                     amount: -20.0,
                 }
             };
@@ -258,7 +264,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
 #[test]
 fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() {
     let render = |chunk| {
-        let source = ModulatorSource::Sidechain {
+        let source = AudioModulator::Sidechain {
             key_bus: AudioBusId(9),
             attack: 0.004,
             release: 0.02,
@@ -266,10 +272,12 @@ fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() 
             ceiling_db: 0.0,
             min: 0.5,
             max: 2.0,
-            invert: false,
+            inverted: false,
+            target: AudioModulationTarget::Volume,
+            combination: AudioModulationCombination::Multiply,
         };
         let signal: Vec<_> = (0..97).map(|i| (i as f32 * 0.03).sin() * 0.1).collect();
-        let mut h = Harness::new(options(ModulationTarget::PlaybackRate, source), &signal);
+        let mut h = Harness::new(options(AudioModulationTarget::PlaybackRate, source), &signal);
         let monitor = h.audio.voice_monitor(h.voice).unwrap();
         let mut output = [0.0; 1200];
         for block in output.chunks_mut(chunk) {
@@ -289,7 +297,7 @@ fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() 
 
 #[test]
 fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
-    let source = ModulatorSource::Sidechain {
+    let source = AudioModulator::Sidechain {
         key_bus: AudioBusId(9),
         attack: 0.0,
         release: 0.1,
@@ -297,9 +305,11 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
         ceiling_db: 0.0,
         min: 0.0,
         max: 1.0,
-        invert: false,
+        inverted: false,
+        target: AudioModulationTarget::Volume,
+        combination: AudioModulationCombination::Multiply,
     };
-    let mut h = Harness::new(options(ModulationTarget::Volume, source), &[1.0; 4]);
+    let mut h = Harness::new(options(AudioModulationTarget::Volume, source), &[1.0; 4]);
     h.render(&mut [0.0; 78]);
     h.audio.pause(h.voice).unwrap();
     h.audio.pause(h.key).unwrap();
@@ -312,7 +322,7 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
         .apply_preset(
             h.voice,
             &AudioPreset {
-                modulators: vec![Some(Modulator::volume(ModulatorSource::Sidechain {
+                modulators: vec![Some(AudioModulator::Sidechain {
                     key_bus: AudioBusId(u32::MAX),
                     attack: 0.0,
                     release: 0.0,
@@ -320,8 +330,10 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
                     ceiling_db: 0.0,
                     min: 0.25,
                     max: 0.75,
-                    invert: false,
-                }))],
+                    inverted: false,
+                    target: AudioModulationTarget::Volume,
+                    combination: AudioModulationCombination::Multiply,
+                })],
                 ..Default::default()
             },
         )
@@ -332,7 +344,7 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
 
 #[test]
 fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
-    let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(Modulator::volume(source(false)));
+    let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(source(false));
     for (input, expected) in [
         (0.0, 0.0),
         (0.1, 0.0),
@@ -342,9 +354,9 @@ fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
     ] {
         assert!((state.next(1000, input) - expected).abs() < 1e-6);
     }
-    let encoded = toml::to_string(&Modulator::volume(source(true))).unwrap();
-    let decoded: Modulator = toml::from_str(&encoded).unwrap();
-    assert_eq!(decoded, Modulator::volume(source(true)));
+    let encoded = toml::to_string(&source(true)).unwrap();
+    let decoded: AudioModulator = toml::from_str(&encoded).unwrap();
+    assert_eq!(decoded, source(true));
     for (floor_db, ceiling_db, attack, release) in [
         (0.0, 0.0, 0.0, 0.0),
         (-121.0, 0.0, 0.0, 0.0),
@@ -354,7 +366,7 @@ fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
         (-20.0, 0.0, 0.0, f32::INFINITY),
     ] {
         assert!(
-            Modulator::volume(ModulatorSource::Sidechain {
+            AudioModulator::Sidechain {
                 key_bus: AudioBusId(9),
                 attack,
                 release,
@@ -362,8 +374,10 @@ fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
                 ceiling_db,
                 min: 0.0,
                 max: 1.0,
-                invert: false
-            })
+                inverted: false,
+                target: AudioModulationTarget::Volume,
+                combination: AudioModulationCombination::Multiply
+            }
             .validate()
             .is_err()
         );

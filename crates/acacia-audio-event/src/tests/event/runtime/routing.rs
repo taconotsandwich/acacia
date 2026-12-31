@@ -6,8 +6,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::modulation::ModulatorSource;
+use acacia_audio_voice::voice::modulation::{AudioModulationCombination, AudioModulationTarget, AudioModulator};
 use acacia_audio_voice::voice::routing::VoiceSend;
 
 fn harness(capacity: usize) -> Harness {
@@ -59,16 +58,17 @@ fn assert_level(output: &[f32], level: f32) {
 fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
     let mut h = harness(1);
     let mut definition = event();
-    definition.modulators = vec![Modulator::send(
-        AudioBusId(9),
-        AudioSendTap::PreFader,
-        ModulatorSource::Random {
-            min: 0.5,
-            max: 0.5,
-            rate_hz: 0.0,
-            seed: 0,
+    definition.modulators = vec![AudioModulator::Random {
+        min: 0.5,
+        max: 0.5,
+        rate_hz: 0.0,
+        seed: 0,
+        target: AudioModulationTarget::SendLevel {
+            bus: AudioBusId(9),
+            pre_fader: true,
         },
-    )];
+        combination: AudioModulationCombination::Multiply,
+    }];
     let id = h.events.create(Arc::new(definition)).unwrap();
     assert_eq!(
         h.events.send_level(id, AudioBusId(9), AudioSendTap::PreFader).unwrap(),

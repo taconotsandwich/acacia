@@ -5,7 +5,7 @@ use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_voice::voice::modulation::control::{invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::AudioModulatorOwner, voice::modulation::Modulator,
+    voice::modulation::AudioModulation, voice::modulation::AudioModulator, voice::modulation::AudioModulatorOwner,
     voice::modulation::ModulatorAction,
 };
 
@@ -31,7 +31,7 @@ impl AudioState {
     }
 
     /// Read the accepted definition, rejecting replaced or retired handles.
-    pub fn modulator(&self, handle: AudioModulation) -> Result<Modulator, AudioError> {
+    pub fn modulator(&self, handle: AudioModulation) -> Result<AudioModulator, AudioError> {
         let voice = handle.voice().ok_or_else(invalid_handle)?;
         validate_slot(handle.slot())?;
         handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot()])

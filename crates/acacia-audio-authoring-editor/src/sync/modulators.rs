@@ -1,7 +1,7 @@
 //! The modulator panel: what moves an event's sound on its own, from an LFO, an
 //! envelope, a random source or the level of another bus.
 
-use acacia_audio::{AudioBusId, AudioEvent, ModulationTarget, Modulator, ModulatorSource};
+use acacia_audio::{AudioBusId, AudioEvent, AudioModulationTarget, AudioModulator, AudioSendTap};
 use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use acacia_ui_api::UIEvent;
@@ -54,11 +54,11 @@ pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) ->
     let declared = |bus: AudioBusId| bus == MASTER_ID || buses.iter().any(|known| known.id == bus.0);
     let mut problems = Vec::new();
     for (index, modulator) in event.modulators.iter().enumerate() {
-        if let ModulatorSource::Sidechain { key_bus, .. } = modulator.source
+        if let AudioModulator::Sidechain { key_bus, .. } = *modulator
             && !declared(key_bus)
         {
             problems.push(Diagnostic::warning(
-                Some(&format!("modulators[{index}].source.key_bus")),
+                Some(&format!("modulators[{index}].key_bus")),
                 format!(
                     "Key bus {} is not declared in {MIXER_SETTINGS_PATH}, so this modulator hears silence.",
                     key_bus.0
@@ -66,8 +66,8 @@ pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) ->
             ));
         }
         let field = format!("modulators[{index}].target");
-        match modulator.target {
-            ModulationTarget::SendLevel { bus, .. } if !declared(bus) => {
+        match modulator.target() {
+            AudioModulationTarget::SendLevel { bus, .. } if !declared(bus) => {
                 problems.push(Diagnostic::warning(
                     Some(&field),
                     format!(
@@ -76,19 +76,23 @@ pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) ->
                     ),
                 ));
             }
-            ModulationTarget::SendLevel { bus, tap } => {
-                if !event.sends.iter().any(|send| send.bus == bus && send.tap == tap) {
+            AudioModulationTarget::SendLevel { bus, pre_fader } => {
+                if !event
+                    .sends
+                    .iter()
+                    .any(|send| send.bus == bus && (send.tap == AudioSendTap::PreFader) == pre_fader)
+                {
                     problems.push(Diagnostic::warning(
                         Some(&field),
                         format!(
                             "This event has no {} send to {}, so this modulator scales nothing until one is added.",
-                            name_of(&TAPS, tap),
+                            name_of(&TAPS, pre_fader),
                             bus_text(bus, buses)
                         ),
                     ));
                 }
             }
-            ModulationTarget::EffectParameter { slot, kind, .. } => {
+            AudioModulationTarget::EffectParameter { slot, effect: kind, .. } => {
                 let holds = event
                     .effects
                     .get(slot)
@@ -121,9 +125,9 @@ fn check_modulators(text: &str) -> Vec<Diagnostic> {
     modulator_problems(&event, &buses)
 }
 
-fn source_summary(source: &ModulatorSource, buses: &[AudioBusEntry]) -> String {
-    match *source {
-        ModulatorSource::Lfo {
+fn source_summary(modulator: &AudioModulator, buses: &[AudioBusEntry]) -> String {
+    match *modulator {
+        AudioModulator::Lfo {
             waveform,
             frequency_hz,
             min,
@@ -133,26 +137,27 @@ fn source_summary(source: &ModulatorSource, buses: &[AudioBusEntry]) -> String {
             "lfo {} {frequency_hz} Hz, {min} to {max}",
             name_of(&WAVEFORMS, waveform)
         ),
-        ModulatorSource::Ahdsr { .. } => "ahdsr".to_string(),
-        ModulatorSource::Random {
+        AudioModulator::Ahdsr { .. } => "ahdsr".to_string(),
+        AudioModulator::Random {
             min,
             max,
             rate_hz,
             seed,
+            ..
         } => format!("random {rate_hz} Hz, {min} to {max}, seed {seed}"),
-        ModulatorSource::Sidechain { key_bus, min, max, .. } => {
+        AudioModulator::Sidechain { key_bus, min, max, .. } => {
             format!("sidechain from {}, {min} to {max}", bus_text(key_bus, buses))
         }
     }
 }
 
 /// One line of the panel's list.
-pub(super) fn modulator_line(index: usize, modulator: &Modulator, buses: &[AudioBusEntry]) -> String {
+pub(super) fn modulator_line(index: usize, modulator: &AudioModulator, buses: &[AudioBusEntry]) -> String {
     format!(
         "{index}: {} -> {}, {}",
-        source_summary(&modulator.source, buses),
-        target_text(&modulator.target, buses),
-        name_of(&COMBINATIONS, modulator.combination)
+        source_summary(modulator, buses),
+        target_text(&modulator.target(), buses),
+        name_of(&COMBINATIONS, modulator.combination())
     )
 }
 

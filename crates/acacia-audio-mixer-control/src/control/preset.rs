@@ -41,8 +41,8 @@ impl<H: ControlHost> AudioMixer<H> {
             &self.memory,
             |modulator| {
                 modulator.validate_bus()?;
-                if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus: target, .. } =
-                    modulator.target
+                if let acacia_audio_voice::voice::modulation::AudioModulationTarget::SendLevel { bus: target, .. } =
+                    modulator.target()
                 {
                     self.bus_index(target)?;
                     if target == bus {

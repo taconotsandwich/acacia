@@ -1,4 +1,4 @@
-use super::{MAX_MODULATORS, Modulator};
+use super::{AudioModulator, MAX_MODULATORS};
 use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioVoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -66,12 +66,12 @@ impl AudioModulation {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ModulatorSlot {
     id: u64,
-    pub definition: Modulator,
+    pub definition: AudioModulator,
     control: ControlRequest,
 }
 
 impl ModulatorSlot {
-    pub fn new(definition: Modulator) -> Self {
+    pub fn new(definition: AudioModulator) -> Self {
         Self {
             id: next_id(),
             definition,
@@ -152,7 +152,7 @@ pub trait ModulatorHandleInternal: Sized {
     fn event(self) -> Option<AudioEventId>;
     /// The bus the modulator is installed on, when a bus owns it.
     fn bus(self) -> Option<AudioBusId>;
-    fn resolve(self, value: Option<ModulatorSlot>) -> Result<Modulator, AudioError>;
+    fn resolve(self, value: Option<ModulatorSlot>) -> Result<AudioModulator, AudioError>;
 }
 
 impl ModulatorHandleInternal for AudioModulation {
@@ -181,7 +181,7 @@ impl ModulatorHandleInternal for AudioModulation {
         (self.owner == AudioModulatorOwner::Bus).then_some(AudioBusId(self.owner_id))
     }
 
-    fn resolve(self, value: Option<ModulatorSlot>) -> Result<Modulator, AudioError> {
+    fn resolve(self, value: Option<ModulatorSlot>) -> Result<AudioModulator, AudioError> {
         value
             .filter(|value| value.id == self.id)
             .map(|value| value.definition)
@@ -190,13 +190,13 @@ impl ModulatorHandleInternal for AudioModulation {
 }
 
 pub trait ModulatorActionInternal: Sized {
-    fn validate(self, definition: Modulator) -> Result<(), AudioError>;
+    fn validate(self, definition: AudioModulator) -> Result<(), AudioError>;
 }
 
 impl ModulatorActionInternal for ModulatorAction {
-    fn validate(self, definition: Modulator) -> Result<(), AudioError> {
+    fn validate(self, definition: AudioModulator) -> Result<(), AudioError> {
         if matches!(self, Self::Release | Self::Restart { release: true })
-            && !matches!(definition.source, super::ModulatorSource::Ahdsr { .. })
+            && !matches!(definition, AudioModulator::Ahdsr { .. })
         {
             return Err(AudioError::InvalidParameter {
                 name: "modulator release",

@@ -1,8 +1,9 @@
 use super::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_voice::{
-    voice::modulation::AudioModulation, voice::modulation::LfoWaveform, voice::modulation::ModulationTarget,
-    voice::preset::AudioPreset,
+    voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulation,
+    voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
+    voice::modulation::AudioModulator, voice::preset::AudioPreset,
 };
 
 use acacia_audio_mixer_control::test_effect::TypedEffect;
@@ -17,23 +18,24 @@ fn custom_bus() -> Harness {
     h
 }
 
-fn definition(index: usize) -> Modulator {
-    Modulator::effect_parameter(
-        0,
-        AudioEffectKind::Custom,
-        index,
-        0.5,
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Saw,
-            frequency_hz: 250.0,
-            phase: 0.0,
-            min: 0.0,
-            max: 1.0,
+fn definition(index: usize) -> AudioModulator {
+    AudioModulator::Lfo {
+        waveform: AudioLfoWaveform::Saw,
+        frequency_hz: 250.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+        target: AudioModulationTarget::EffectParameter {
+            slot: 0,
+            effect: AudioEffectKind::Custom,
+            parameter: index,
+            amount: 0.5,
         },
-    )
+        combination: AudioModulationCombination::Add,
+    }
 }
 
-fn install(h: &mut Harness, definition: Modulator) -> Result<Option<AudioModulation>, AudioError> {
+fn install(h: &mut Harness, definition: AudioModulator) -> Result<Option<AudioModulation>, AudioError> {
     h.mixer.set_modulator(AudioBusId(0), 0, Some(definition))
 }
 
@@ -83,10 +85,12 @@ fn custom_modulation_rejects_non_float_missing_and_uninstalled_parameters_atomic
         assert_eq!(h.mixer.modulator(handle).unwrap(), definition(0));
         assert!(h.rx.is_empty());
     }
-    let mut absent = definition(0);
-    if let ModulationTarget::EffectParameter { slot, .. } = &mut absent.target {
-        *slot = 7;
-    }
+    let absent = definition(0).with_target(AudioModulationTarget::EffectParameter {
+        slot: 7,
+        effect: AudioEffectKind::Custom,
+        parameter: 0,
+        amount: 0.5,
+    });
     assert!(install(&mut h, absent).is_err());
     assert!(h.rx.is_empty());
     assert!((h.sample() - 0.1125).abs() < 1e-6);
@@ -104,12 +108,13 @@ fn custom_modulation_rejects_non_float_missing_and_uninstalled_parameters_atomic
 #[test]
 fn custom_modulation_clamps_to_processor_bounds_and_retires_with_its_effect() {
     let mut h = custom_bus();
-    let mut definition = definition(0);
-    definition.source = ModulatorSource::Random {
+    let definition = AudioModulator::Random {
         min: 16.0,
         max: 16.0,
         rate_hz: 0.0,
         seed: 0,
+        target: definition(0).target(),
+        combination: definition(0).combination(),
     };
     let handle = install(&mut h, definition).unwrap().unwrap();
     assert!((h.sample() - 0.4).abs() < 1e-6);
