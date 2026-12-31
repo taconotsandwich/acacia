@@ -7,7 +7,7 @@
 
 use crate::ffi_types::FfiTerrainSettings;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_terrain::Terrain3D;
 use acacia_terrain::engine::terrain3d::{
@@ -51,13 +51,16 @@ pub extern "C" fn acacia_terrain3d_get_settings(entity: FfiEntity, out: Out<'_, 
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Terrain3D>(acacia_core::Entity::from(entity), TERRAIN_KEY, MISSING) {
-            Ok(terrain) => {
-                out.write(to_ffi(terrain_settings(&terrain)));
+        read_component_with(
+            acacia_core::Entity::from(entity),
+            TERRAIN_KEY,
+            MISSING,
+            |terrain: &Terrain3D| {
+                out.write(to_ffi(terrain_settings(terrain)));
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

@@ -287,7 +287,7 @@ fn orthographic_conversion_preserves_right_extent_and_aspect() {
         }
         other => panic!("expected orthographic projection, got {other:?}"),
     }
-    let back = FfiCamera3D::from(cam);
+    let back = FfiCamera3D::from(&cam);
     assert!((back.aspect - 2.0).abs() < 1e-6);
 }
 

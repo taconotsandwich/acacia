@@ -18,6 +18,7 @@ use acacia_render3d::{
 use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{observed_overlay_value, with_alive_entity, write_overlaid_or_enqueue};
+use acacia_scripting_core::script_commands::{is_deferred, overlay_observe_value};
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
@@ -75,12 +76,22 @@ fn observed_property(
     property_check(&layouts, material, material_property_key_from_bits(bits), kind).map_err(refuse)
 }
 
-/// The set `entity` carries as the script sees it. A renderer added earlier
-/// in the dispatch has none in the world yet, and starts with an empty one.
-fn observed_overrides(world: &World, entity: Entity) -> MaterialOverrides {
-    observed_overlay_value(entity, OVERLAY_KEY)
-        .or_else(|| world.get_component::<MaterialOverrides>(entity).map(|set| set.clone()))
-        .unwrap_or_default()
+/// Run `read` on the set `entity` carries as the script sees it. A renderer
+/// added earlier in the dispatch has none in the world yet, and starts with an
+/// empty one.
+fn read_overrides<T>(world: &World, entity: Entity, read: impl FnOnce(&MaterialOverrides) -> T) -> T {
+    let observe = |pending: Option<&MaterialOverrides>| match pending {
+        Some(pending) => read(pending),
+        None => match world.get_component::<MaterialOverrides>(entity) {
+            Some(set) => read(&set),
+            None => read(&MaterialOverrides::default()),
+        },
+    };
+    if is_deferred() {
+        overlay_observe_value(entity, OVERLAY_KEY, observe)
+    } else {
+        observe(None)
+    }
 }
 
 /// The override of `kind` the script set for the key `bits`, if any.
@@ -91,8 +102,10 @@ fn observed_value(
     kind: MaterialPropertyKind,
 ) -> Result<Option<MaterialOverrideValue>, StatusCode> {
     let property = observed_property(world, entity, bits, kind)?;
-    let overrides = observed_overrides(world, entity);
-    override_value(&overrides, property, material_property_key_from_bits(bits), kind).map_err(refuse)
+    read_overrides(world, entity, |overrides| {
+        override_value(overrides, property, material_property_key_from_bits(bits), kind)
+    })
+    .map_err(refuse)
 }
 
 /// One checked change of an entity's `MaterialOverrides`.
@@ -121,7 +134,7 @@ fn edit_set(
     check: impl FnOnce(&World, Entity, &MaterialOverrides) -> Result<MaterialOverrideEdit, StatusCode>,
 ) -> StatusCode {
     let checked = with_alive_entity(Entity::from(entity), |world, entity| {
-        let mut pending = observed_overrides(world, entity);
+        let mut pending = read_overrides(world, entity, MaterialOverrides::clone);
         let edit = check(world, entity, &pending)?;
         edit.apply(&mut pending);
         Ok((edit, pending))

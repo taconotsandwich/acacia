@@ -43,21 +43,24 @@ fn missing<F: ScriptedComponent>() -> StatusCode {
     StatusCode::ComponentNotFound
 }
 
-/// The component a script sees: its own deferred write if it made one this
-/// dispatch, the component otherwise.
-fn read_component<F: ScriptedComponent>(entity: Entity) -> Result<F::Component, StatusCode> {
+/// Run `read` on the component a script sees: its own deferred write if it made
+/// one this dispatch, the component otherwise.
+fn read_component<F: ScriptedComponent, T>(
+    entity: Entity,
+    read: impl FnOnce(&F::Component) -> T,
+) -> Result<T, StatusCode> {
     read_world(|world| {
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        if let Some(pending) = script_commands::overlay_get_value::<F::Component>(entity, F::OVERLAY) {
-            return Ok(pending);
-        }
-        world
-            .get_component::<F::Component>(entity)
-            .map(|component| component.clone())
-            .ok_or_else(missing::<F>)
+        script_commands::overlay_observe_value(entity, F::OVERLAY, |pending: Option<&F::Component>| match pending {
+            Some(pending) => Ok(read(pending)),
+            None => {
+                let component = world.get_component::<F::Component>(entity).ok_or_else(missing::<F>)?;
+                Ok(read(&component))
+            }
+        })
     })
     .unwrap_or_else(|| Err(no_world()))
 }
@@ -90,9 +93,9 @@ where
     if out_data.is_null() {
         return report("out_data", ArgError::Null { len: None });
     }
-    match read_component::<F>(Entity::from(entity)) {
-        Ok(component) => {
-            out_data.write(F::from(&component));
+    match read_component::<F, _>(Entity::from(entity), |component| F::from(component)) {
+        Ok(data) => {
+            out_data.write(data);
             StatusCode::Ok
         }
         Err(status) => status,
@@ -122,7 +125,7 @@ where
         }
     };
     let entity = Entity::from(entity);
-    if let Err(status) = read_component::<F>(entity) {
+    if let Err(status) = read_component::<F, _>(entity, |_| ()) {
         return status;
     }
     write_component::<F>(entity, value)

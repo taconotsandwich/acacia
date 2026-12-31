@@ -10,7 +10,7 @@
 
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_render::{ColorVision, ColorVisionDeficiency, ColorVisionMode, engine};
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::{StatusCode, report};
 
 const COLOR_VISION_OVERLAY: &str = "color_vision";
@@ -23,13 +23,11 @@ fn read_color_vision<T>(out: Out<'_, T>, value: impl FnOnce(&ColorVision) -> T) 
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    match read_resource::<ColorVision>(COLOR_VISION_OVERLAY, MISSING_COLOR_VISION) {
-        Ok(vision) => {
-            out.write(value(&vision));
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    read_resource_with(COLOR_VISION_OVERLAY, MISSING_COLOR_VISION, |vision: &ColorVision| {
+        out.write(value(vision));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 fn index_of<T: Copy + Eq>(value: Option<T>, all: &[T]) -> i32 {

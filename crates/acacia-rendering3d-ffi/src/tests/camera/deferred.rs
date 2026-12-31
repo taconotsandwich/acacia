@@ -53,7 +53,7 @@
                     .unwrap()
                     .clone()
             });
-            let live_ffi = FfiCamera3D::from(live);
+            let live_ffi = FfiCamera3D::from(&live);
             assert_eq!(live_ffi.lens_field_of_view, 0.5, "live world must not be mutated");
 
             end_script_overlay();
@@ -175,7 +175,7 @@
                     .clone()
             });
             assert_eq!(
-                FfiCamera3D::from(before).lens_field_of_view,
+                FfiCamera3D::from(&before).lens_field_of_view,
                 0.5,
                 "live world must not be mutated before flush"
             );
@@ -190,7 +190,7 @@
                     .clone()
             });
             assert_eq!(
-                FfiCamera3D::from(after).lens_field_of_view,
+                FfiCamera3D::from(&after).lens_field_of_view,
                 1.3,
                 "next phase must observe the flushed camera write"
             );
@@ -220,7 +220,7 @@
                     .clone()
             });
             assert_eq!(
-                FfiCamera3D::from(live).lens_field_of_view,
+                FfiCamera3D::from(&live).lens_field_of_view,
                 1.1,
                 "live world reflects write immediately"
             );

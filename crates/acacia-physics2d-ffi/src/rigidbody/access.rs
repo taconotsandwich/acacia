@@ -27,9 +27,9 @@ pub(super) struct WrittenBody {
     pub(super) angular_velocity: Option<f32>,
 }
 
-/// The entity's `Rigidbody2D` as the script sees it.
-pub(super) fn require_rigidbody(entity: Entity) -> Result<Rigidbody2D, StatusCode> {
-    checked_write::read_component(entity, RIGIDBODY_OVERLAY_KEY, MISSING_RIGIDBODY)
+/// Run `read` on the entity's `Rigidbody2D` as the script sees it.
+pub(super) fn read_rigidbody<T>(entity: Entity, read: impl FnOnce(&Rigidbody2D) -> T) -> Result<T, StatusCode> {
+    checked_write::read_component_with(entity, RIGIDBODY_OVERLAY_KEY, MISSING_RIGIDBODY, read)
 }
 
 /// The physics world the entity's body lives in. It follows the component in
@@ -49,7 +49,7 @@ pub(super) fn read_body<T>(
     written: impl FnOnce(&WrittenBody) -> Option<T>,
     live: impl FnOnce(&PhysicsWorld2D) -> Option<T>,
 ) -> Result<Option<T>, StatusCode> {
-    require_rigidbody(entity)?;
+    read_rigidbody(entity, |_| ())?;
     if is_deferred()
         && let Some(Some(value)) = overlay_read_value(entity, BODY_OVERLAY_KEY, written)
     {
@@ -84,7 +84,7 @@ pub(super) fn write_resource<R: Resource>(
     missing: &'static str,
     apply: impl FnOnce(&mut R, WorldId2D) + Send + Sync + 'static,
 ) -> StatusCode {
-    let writable = require_rigidbody(entity).and_then(|_| {
+    let writable = read_rigidbody(entity, |_| ()).and_then(|()| {
         with_world_status(|world| match world.get_resource::<R>() {
             Some(_) => Ok(()),
             None => Err(missing_resource(missing)),

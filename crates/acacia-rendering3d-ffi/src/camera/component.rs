@@ -124,9 +124,9 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
                     let ffi_cam = if acacia_scripting_core::script_commands::is_deferred() {
                         crate::overlays::overlay_get_camera(e)
                             .map(ffi_from_pending_camera)
-                            .unwrap_or_else(|| FfiCamera3D::from(cam.clone()))
+                            .unwrap_or_else(|| FfiCamera3D::from(&*cam))
                     } else {
-                        FfiCamera3D::from(cam.clone())
+                        FfiCamera3D::from(&*cam)
                     };
                     out.write(ffi_cam);
                     StatusCode::Ok
@@ -297,8 +297,7 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
                     .or_else(|| {
                         world
                             .get_component::<acacia_render3d::Camera3D>(e)
-                            .map(|camera| camera.clone())
-                            .map(FfiCamera3D::from)
+                            .map(|camera| FfiCamera3D::from(&*camera))
                     })
                     .unwrap_or_default();
                 data.culling_mask = mask;

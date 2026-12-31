@@ -7,7 +7,7 @@ use acacia_core::{Color, Entity};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_line::LineRenderer;
 use acacia_line::engine;
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::validation::bool_from_u8;
 pub(super) use acacia_scripting_core::ffi::validation::require_finite_vec3;
@@ -22,8 +22,15 @@ pub use points::{
     acacia_line_renderer_set_point_count, acacia_line_renderer_set_position, acacia_line_renderer_set_positions,
 };
 
-fn read_line(entity: FfiEntity) -> Result<LineRenderer, StatusCode> {
-    read_component::<LineRenderer>(Entity::from(entity), LINE_RENDERER_OVERLAY_KEY, MISSING_LINE_RENDERER)
+/// Run `read` on the entity's `LineRenderer` as a script sees it.
+fn read_line(entity: FfiEntity, read: impl FnOnce(&LineRenderer) -> StatusCode) -> StatusCode {
+    read_component_with(
+        Entity::from(entity),
+        LINE_RENDERER_OVERLAY_KEY,
+        MISSING_LINE_RENDERER,
+        read,
+    )
+    .unwrap_or_else(|status| status)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -33,13 +40,10 @@ pub extern "C" fn acacia_line_renderer_get_start_width(entity: FfiEntity, out_wi
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                out_width.write(line.start_width());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            out_width.write(line.start_width());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -64,13 +68,10 @@ pub extern "C" fn acacia_line_renderer_get_end_width(entity: FfiEntity, out_widt
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                out_width.write(line.end_width());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            out_width.write(line.end_width());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -124,10 +125,9 @@ pub extern "C" fn acacia_line_renderer_get_start_color(
         if out_a.is_null() {
             return report("out_a", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => write_color_out(line.start_color(), out_r, out_g, out_b, out_a),
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            write_color_out(line.start_color(), out_r, out_g, out_b, out_a)
+        })
     })
 }
 
@@ -174,10 +174,9 @@ pub extern "C" fn acacia_line_renderer_get_end_color(
         if out_a.is_null() {
             return report("out_a", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => write_color_out(line.end_color(), out_r, out_g, out_b, out_a),
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            write_color_out(line.end_color(), out_r, out_g, out_b, out_a)
+        })
     })
 }
 
@@ -203,17 +202,14 @@ pub extern "C" fn acacia_line_renderer_get_corner_vertices(entity: FfiEntity, ou
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                let Ok(count) = i32::try_from(line.corner_vertices()) else {
-                    set_last_error("corner vertices exceeds i32");
-                    return StatusCode::InternalError;
-                };
-                out_count.write(count);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            let Ok(count) = i32::try_from(line.corner_vertices()) else {
+                set_last_error("corner vertices exceeds i32");
+                return StatusCode::InternalError;
+            };
+            out_count.write(count);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -238,17 +234,14 @@ pub extern "C" fn acacia_line_renderer_get_end_cap_vertices(entity: FfiEntity, o
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                let Ok(count) = i32::try_from(line.end_cap_vertices()) else {
-                    set_last_error("end cap vertices exceeds i32");
-                    return StatusCode::InternalError;
-                };
-                out_count.write(count);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            let Ok(count) = i32::try_from(line.end_cap_vertices()) else {
+                set_last_error("end cap vertices exceeds i32");
+                return StatusCode::InternalError;
+            };
+            out_count.write(count);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -273,13 +266,10 @@ pub extern "C" fn acacia_line_renderer_get_use_world_space(entity: FfiEntity, ou
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                out_value.write(u8::from(line.use_world_space()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            out_value.write(u8::from(line.use_world_space()));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -308,13 +298,10 @@ pub extern "C" fn acacia_line_renderer_get_alignment(entity: FfiEntity, out_valu
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                out_value.write(line.alignment() as i32);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            out_value.write(line.alignment() as i32);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -339,13 +326,10 @@ pub extern "C" fn acacia_line_renderer_get_texture_mode(entity: FfiEntity, out_v
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                out_value.write(line.texture_mode() as i32);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            out_value.write(line.texture_mode() as i32);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -370,13 +354,10 @@ pub extern "C" fn acacia_line_renderer_get_loop_line(entity: FfiEntity, out_valu
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_line(entity) {
-            Ok(line) => {
-                out_value.write(u8::from(line.loop_line()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_line(entity, |line| {
+            out_value.write(u8::from(line.loop_line()));
+            StatusCode::Ok
+        })
     })
 }
 

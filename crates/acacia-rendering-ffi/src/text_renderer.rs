@@ -4,13 +4,13 @@ use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, u
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_value, overlay_record_value, push_world_command,
+    is_deferred, overlay_observe_value, overlay_record_value, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const OVERLAY: &str = "acacia.render.TextRenderer";
 
-fn read_renderer(entity: Entity) -> Result<acacia_render::TextRenderer, StatusCode> {
+fn read_renderer<T>(entity: Entity, read: impl FnOnce(&acacia_render::TextRenderer) -> T) -> Result<T, StatusCode> {
     with_world(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
@@ -19,12 +19,12 @@ fn read_renderer(entity: Entity) -> Result<acacia_render::TextRenderer, StatusCo
             set_last_error("entity has no TextRenderer");
             return Err(StatusCode::ComponentNotFound);
         };
-        if is_deferred()
-            && let Some(pending) = overlay_get_value::<acacia_render::TextRenderer>(entity, OVERLAY)
-        {
-            return Ok(pending);
+        if !is_deferred() {
+            return Ok(read(&renderer));
         }
-        Ok(renderer.clone())
+        Ok(overlay_observe_value(entity, OVERLAY, |pending| {
+            read(pending.unwrap_or(&renderer))
+        }))
     })
     .unwrap_or(Err(StatusCode::InternalError))
 }
@@ -99,22 +99,21 @@ pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, 
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
-        let renderer = match read_renderer(Entity::from(entity)) {
-            Ok(renderer) => renderer,
-            Err(status) => return status,
-        };
-        out_data.write(FfiTextRenderer {
-            font_id: *renderer.font().value().as_bytes(),
-            font_size: renderer.font_size(),
-            color: renderer.color(),
-            sort_layer: renderer.sort_layer().index(),
-            sort_order: renderer.sort_order().value(),
-            visible: u8::from(renderer.visible()),
-            pixels_per_unit: renderer.pixels_per_unit(),
-            max_width: renderer.max_width(),
-            raster_mode: renderer.raster_mode() as u8,
-        });
-        StatusCode::Ok
+        read_renderer(Entity::from(entity), |renderer| {
+            out_data.write(FfiTextRenderer {
+                font_id: *renderer.font().value().as_bytes(),
+                font_size: renderer.font_size(),
+                color: renderer.color(),
+                sort_layer: renderer.sort_layer().index(),
+                sort_order: renderer.sort_order().value(),
+                visible: u8::from(renderer.visible()),
+                pixels_per_unit: renderer.pixels_per_unit(),
+                max_width: renderer.max_width(),
+                raster_mode: renderer.raster_mode() as u8,
+            });
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -131,7 +130,7 @@ pub extern "C" fn acacia_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTe
             Err(status) => return status,
         };
         let entity = Entity::from(entity);
-        let mut renderer = match read_renderer(entity) {
+        let mut renderer = match read_renderer(entity, Clone::clone) {
             Ok(renderer) => renderer,
             Err(status) => return status,
         };
@@ -166,11 +165,11 @@ pub unsafe extern "C" fn acacia_text_renderer_text_read(
                 return -1;
             }
         };
-        let Ok(renderer) = read_renderer(Entity::from(entity)) else {
-            return -1;
-        };
-        let copied = copy_exact(out, renderer.text().as_bytes());
-        i32::try_from(copied.required).unwrap_or(-1)
+        read_renderer(Entity::from(entity), |renderer| {
+            let copied = copy_exact(out, renderer.text().as_bytes());
+            i32::try_from(copied.required).unwrap_or(-1)
+        })
+        .unwrap_or(-1)
     })
 }
 
@@ -193,7 +192,7 @@ pub unsafe extern "C" fn acacia_text_renderer_text_set(
             Err(err) => return report("text", err),
         };
         let entity = Entity::from(entity);
-        let mut renderer = match read_renderer(entity) {
+        let mut renderer = match read_renderer(entity, Clone::clone) {
             Ok(renderer) => renderer,
             Err(status) => return status,
         };

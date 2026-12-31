@@ -37,7 +37,7 @@ Package: `acacia-cloth`. Zone: runtime.
    `acacia_scripting_core::checked_write` and `acacia_cloth::engine`, so
    deferred dispatch records an overlay clone and queues the live write
    while immediate calls land at once.
-3. A getter reads through `acacia_scripting_core::checked_write::read_component`
+3. A getter reads through `acacia_scripting_core::checked_write::read_component_with`
    under the overlay key the setters record, so a script reads back its own
    deferred write in the same dispatch and the authored value otherwise. The
    C# wrapper keeps no copy of a parameter.

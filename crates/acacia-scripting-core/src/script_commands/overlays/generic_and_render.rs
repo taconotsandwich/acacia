@@ -44,10 +44,23 @@ pub fn overlay_get_value<T: Clone + 'static>(entity: Entity, key: &'static str) 
     overlay_read_value(entity, key, T::clone)
 }
 
+/// Run `read` on the overlay value, if one of type `T` was recorded. `read` must
+/// not write an overlay.
 pub fn overlay_read_value<T: 'static, R>(entity: Entity, key: &'static str, read: impl FnOnce(&T) -> R) -> Option<R> {
-    TYPED_OVERLAY.with(|o| {
-        let map = o.borrow();
-        map.get(&(entity, key))?.downcast_ref::<T>().map(read)
+    overlay_observe_value(entity, key, |value| value.map(read))
+}
+
+/// Run `observe` on the overlay value of type `T`, or on `None` when there is
+/// none, for a read that falls back to the live value. `observe` must not write
+/// an overlay.
+pub fn overlay_observe_value<T: 'static, R>(
+    entity: Entity,
+    key: &'static str,
+    observe: impl FnOnce(Option<&T>) -> R,
+) -> R {
+    TYPED_OVERLAY.with(|overlay| {
+        let overlay = overlay.borrow();
+        observe(overlay.get(&(entity, key)).and_then(|value| value.downcast_ref::<T>()))
     })
 }
 

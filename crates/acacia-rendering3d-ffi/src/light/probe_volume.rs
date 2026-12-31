@@ -2,7 +2,7 @@ use crate::ffi_types::FfiProbeVolume;
 use crate::ffi_types::FfiProbeVolumeMode;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_light3d::{Light3DError, ProbeVolume, ProbeVolumeMode, engine};
-use acacia_scripting_core::checked_write::read_component;
+use acacia_scripting_core::checked_write::{read_component_with, write_component_overlay};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_commands;
@@ -42,23 +42,23 @@ fn write_field<V: Clone + Send + Sync + 'static>(
     clear_refused();
     let entity = entity.into();
     if script_commands::is_deferred() {
-        let mut current = match read_component::<ProbeVolume>(entity, KEY, MISSING) {
-            Ok(value) => value,
+        let checked = read_component_with(entity, KEY, MISSING, |volume: &ProbeVolume| {
+            check(volume).map(|validated| (!unchanged(volume, &validated)).then_some(validated))
+        });
+        let validated = match checked {
+            Ok(Ok(Some(validated))) => validated,
+            Ok(Ok(None)) => return StatusCode::Ok,
             Err(status) => return status,
-        };
-        let validated = match check(&current) {
-            Ok(validated) => validated,
-            Err(error) => {
+            Ok(Err(error)) => {
                 set_refused(Some(error));
                 set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
         };
-        if unchanged(&current, &validated) {
-            return StatusCode::Ok;
+        let shown = validated.clone();
+        if let Err(status) = write_component_overlay(entity, KEY, MISSING, |volume| apply(volume, shown)) {
+            return status;
         }
-        apply(&mut current, validated.clone());
-        script_commands::overlay_record_value(entity, KEY, current);
         script_commands::push_world_command(move |world| {
             if !world.is_alive(entity) {
                 return;
@@ -119,13 +119,11 @@ pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiPro
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<ProbeVolume>(entity.into(), KEY, MISSING) {
-            Ok(volume) => {
-                out.write(encode(&volume));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(entity.into(), KEY, MISSING, |volume: &ProbeVolume| {
+            out.write(encode(volume));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

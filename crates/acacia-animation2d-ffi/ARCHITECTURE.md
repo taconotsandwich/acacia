@@ -81,7 +81,9 @@ Package: `acacia-animation2d`. Zone: runtime.
   types are requestable), `src/tests/skeletal.rs` (skeletal exports, component
   probes, cross-world and unbound-finalizer `CustomSkin2D` lifecycle),
   `src/tests/parameters.rs` (parameter exports by interned name, the newest
-  deferred write winning, and the allocations of reads and writes), and
+  deferred write winning, and the allocations of reads and writes),
+  `src/tests/component_reads.rs` (the allocations of the other component reads
+  and of a deferred sprite play), and
   `src/tests/graph.rs` (`AnimationGraph2D` parameters, state channels,
   `Montage2D`, and deferred script overlay semantics).
 - `benches/animation2d_parameters.rs` (`scripting-animation2d-parameters` in

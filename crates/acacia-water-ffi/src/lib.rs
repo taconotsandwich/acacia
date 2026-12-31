@@ -14,7 +14,7 @@
 //! [`acacia_scripting_core::domain_ffi`] contract.
 
 use acacia_ffi_abi::{self as abi, ArgError, In, Out, required};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode, report};
@@ -168,17 +168,16 @@ pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, 
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
-        match read_component::<WaterSurface>(
+        read_component_with(
             acacia_core::Entity::from(entity),
             WATER_SURFACE_OVERLAY,
             WATER_SURFACE_MISSING,
-        ) {
-            Ok(surface) => {
-                out_data.write(FfiWaterSurface::from(&surface));
+            |surface: &WaterSurface| {
+                out_data.write(FfiWaterSurface::from(surface));
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -217,13 +216,16 @@ pub extern "C" fn acacia_water_buoyancy_get(entity: FfiEntity, out_data: Out<'_,
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
-        match read_component::<Buoyancy>(acacia_core::Entity::from(entity), BUOYANCY_OVERLAY, BUOYANCY_MISSING) {
-            Ok(buoyancy) => {
-                out_data.write(FfiBuoyancy::from(&buoyancy));
+        read_component_with(
+            acacia_core::Entity::from(entity),
+            BUOYANCY_OVERLAY,
+            BUOYANCY_MISSING,
+            |buoyancy: &Buoyancy| {
+                out_data.write(FfiBuoyancy::from(buoyancy));
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

@@ -6,7 +6,7 @@ use acacia_core::engine::{TextureRefWireError, asset_id_from_bytes, texture_ref_
 use acacia_core::{Color, TextureRef};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D, SpotLight2D};
-use acacia_scripting_core::checked_write::{read_component, write_component_with_status};
+use acacia_scripting_core::checked_write::{read_component_with, write_component_with_status};
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
@@ -201,13 +201,11 @@ where
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    match read_component::<C>(acacia_core::Entity::from(entity), overlay_key, missing) {
-        Ok(light) => {
-            out.write(encode(&light));
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    read_component_with(acacia_core::Entity::from(entity), overlay_key, missing, |light: &C| {
+        out.write(encode(light));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// Replace the entity's existing component `C` with what `decode` makes of

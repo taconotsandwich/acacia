@@ -130,8 +130,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 ## Testing
 
 - `src/tests/` mirrors the modules, on the `acacia-benchmark-support` counting allocator so a zone
-  query buffer test can refuse a capacity; `tests/integration/main.rs` runs
-  `production_script_invariants` and `script_spawn`; the `dispatch_index` bench drives the runners.
+  query buffer test can refuse a capacity; `tests/integration/main.rs` runs `production_script_invariants`
+  and `script_spawn`; the `dispatch_index` bench drives the runners and a resource read.
 - Curve exports compare against `acacia-curve`, `FloatCurve` included. Asset tests register the sole global
   `TextureInfo` query (first wins) and get a group error from a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`, `breadth.acacia-scripting-ffi.harness-authoring` (the

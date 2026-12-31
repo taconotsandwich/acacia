@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_terrain3d_write_heights(
                 set_last_error("terrain write_heights region exceeds tile resolution");
                 return StatusCode::InvalidArgument;
             }
-            let Some((child, handle)) = find_resident_tile(world, &parts.terrain, entity, x, y) else {
+            let Some((child, handle)) = find_resident_tile(world, entity, x, y) else {
                 set_last_error("terrain write_heights target tile is not resident");
                 return StatusCode::InvalidHandle;
             };
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn acacia_terrain3d_read_heights(
                 set_last_error("terrain read_heights region exceeds tile resolution");
                 return StatusCode::InvalidArgument;
             }
-            let Some((_child, handle)) = find_resident_tile(world, &parts.terrain, entity, x, y) else {
+            let Some((_child, handle)) = find_resident_tile(world, entity, x, y) else {
                 set_last_error("terrain read_heights target tile is not resident");
                 return StatusCode::InvalidHandle;
             };

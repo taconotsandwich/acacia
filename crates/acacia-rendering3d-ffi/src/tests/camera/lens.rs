@@ -52,7 +52,7 @@
                 camera.exposure().mode,
                 Some(acacia_render::camera::ExposureMode::Physical)
             );
-            assert_eq!(FfiCamera3D::from(camera), ffi);
+            assert_eq!(FfiCamera3D::from(&camera), ffi);
         })
         .expect("no world is bound");
     }

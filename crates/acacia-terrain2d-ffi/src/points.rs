@@ -3,16 +3,16 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use acacia_spline_ffi::FfiSplinePoint2D;
 
-use crate::access::{mutate, read};
+use crate::access::{mutate, read_terrain};
 use crate::types::{FfiShapePointStyle, copy_outline, invalid, point_styles, spline};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
     acacia_ffi_abi::guard(|| {
-        read(entity)
+        read_terrain(entity, |terrain| terrain.spline().points().len())
             .ok()
-            .and_then(|terrain| i32::try_from(terrain.spline().points().len()).ok())
+            .and_then(|count| i32::try_from(count).ok())
             .unwrap_or(-1)
     })
 }
@@ -35,17 +35,16 @@ pub extern "C" fn acacia_terrain2d_get_point(
         if index < 0 {
             return invalid("shape point index is out of range");
         }
-        let terrain = match read(entity) {
-            Ok(terrain) => terrain,
-            Err(status) => return status,
-        };
-        let index = index as usize;
-        let (Some(point), Some(style)) = (terrain.point(index), terrain.point_styles().get(index)) else {
-            return invalid("shape point index is out of range");
-        };
-        out_point.write(FfiSplinePoint2D::encode(&point));
-        out_style.write(FfiShapePointStyle::encode(style));
-        StatusCode::Ok
+        read_terrain(entity, |terrain| {
+            let index = index as usize;
+            let (Some(point), Some(style)) = (terrain.point(index), terrain.point_styles().get(index)) else {
+                return invalid("shape point index is out of range");
+            };
+            out_point.write(FfiSplinePoint2D::encode(&point));
+            out_style.write(FfiShapePointStyle::encode(style));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -129,29 +128,28 @@ pub unsafe extern "C" fn acacia_terrain2d_get_spline(
             Ok(slots) => slots,
             Err(err) => return report("out_styles", err),
         };
-        let terrain = match read(entity) {
-            Ok(terrain) => terrain,
-            Err(status) => return status,
-        };
-        let points = terrain.spline().points();
-        let styles = terrain.point_styles().values();
-        let Ok(count) = u32::try_from(points.len()) else {
-            return invalid("shape point count exceeds u32");
-        };
-        out_count.write(count);
-        out_closed.write(u8::from(terrain.spline().closed()));
-        let short = |slots: usize, buffer: bool| buffer && slots < points.len();
-        if short(point_slots.len(), !out_points.is_null()) || short(style_slots.len(), !out_styles.is_null()) {
-            set_last_error("InsufficientCapacity: insufficient shape point buffer capacity");
-            return StatusCode::InvalidArgument;
-        }
-        for (slot, point) in point_slots.iter_mut().zip(points) {
-            slot.write(FfiSplinePoint2D::encode(point));
-        }
-        for (slot, style) in style_slots.iter_mut().zip(styles) {
-            slot.write(FfiShapePointStyle::encode(style));
-        }
-        StatusCode::Ok
+        read_terrain(entity, |terrain| {
+            let points = terrain.spline().points();
+            let styles = terrain.point_styles().values();
+            let Ok(count) = u32::try_from(points.len()) else {
+                return invalid("shape point count exceeds u32");
+            };
+            out_count.write(count);
+            out_closed.write(u8::from(terrain.spline().closed()));
+            let short = |slots: usize, buffer: bool| buffer && slots < points.len();
+            if short(point_slots.len(), !out_points.is_null()) || short(style_slots.len(), !out_styles.is_null()) {
+                set_last_error("InsufficientCapacity: insufficient shape point buffer capacity");
+                return StatusCode::InvalidArgument;
+            }
+            for (slot, point) in point_slots.iter_mut().zip(points) {
+                slot.write(FfiSplinePoint2D::encode(point));
+            }
+            for (slot, style) in style_slots.iter_mut().zip(styles) {
+                slot.write(FfiShapePointStyle::encode(style));
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -195,22 +193,21 @@ pub unsafe extern "C" fn acacia_terrain2d_set_spline(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy: *mut f32, capacity: i32) -> i32 {
     acacia_ffi_abi::guard(|| {
-        let terrain = match read(entity) {
-            Ok(terrain) => terrain,
-            Err(_) => return -1,
-        };
-        // SAFETY: C# passes `out_xy` writable for `capacity` (x, y) pairs, or null
-        // to ask for the count.
-        let out_xy = match unsafe { query_out_slice(out_xy.cast::<[f32; 2]>(), capacity) } {
-            Ok(out_xy) => out_xy,
-            Err(err) => {
-                report("out_xy", err);
-                return -1;
-            }
-        };
-        let mut outline = Vec::new();
-        terrain.get_outline(&mut outline);
-        copy_outline(&outline, out_xy)
+        read_terrain(entity, |terrain| {
+            // SAFETY: C# passes `out_xy` writable for `capacity` (x, y) pairs, or null
+            // to ask for the count.
+            let out_xy = match unsafe { query_out_slice(out_xy.cast::<[f32; 2]>(), capacity) } {
+                Ok(out_xy) => out_xy,
+                Err(err) => {
+                    report("out_xy", err);
+                    return -1;
+                }
+            };
+            let mut outline = Vec::new();
+            terrain.get_outline(&mut outline);
+            copy_outline(&outline, out_xy)
+        })
+        .unwrap_or(-1)
     })
 }
 
@@ -221,13 +218,12 @@ pub extern "C" fn acacia_terrain2d_get_local_bounds(entity: FfiEntity, out_bound
         if out_bounds.is_null() {
             return report("out_bounds", ArgError::Null { len: None });
         }
-        let terrain = match read(entity) {
-            Ok(terrain) => terrain,
-            Err(status) => return status,
-        };
-        let bounds = terrain.local_bounds();
-        out_bounds.write([bounds.x, bounds.y, bounds.width, bounds.height]);
-        StatusCode::Ok
+        read_terrain(entity, |terrain| {
+            let bounds = terrain.local_bounds();
+            out_bounds.write([bounds.x, bounds.y, bounds.width, bounds.height]);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

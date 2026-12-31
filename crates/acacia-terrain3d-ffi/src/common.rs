@@ -53,7 +53,6 @@ pub(super) fn find_tile_child(
 }
 
 pub(super) struct ResidentTileTerrain {
-    pub(super) terrain: Terrain3D,
     pub(super) resolution: u32,
     pub(super) height_range: (f32, f32),
     pub(super) format: HeightmapFormat,
@@ -70,7 +69,7 @@ pub(super) fn resolve_resident_tile_terrain(
         set_last_error("terrain entity is dead");
         return Err(StatusCode::EntityDead);
     }
-    let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
+    let Some(terrain) = world.get_component::<Terrain3D>(e) else {
         set_last_error("entity has no Terrain3D component");
         return Err(StatusCode::ComponentNotFound);
     };
@@ -87,18 +86,15 @@ pub(super) fn resolve_resident_tile_terrain(
         resolution: terrain_engine::terrain_data_heightmap_resolution(&data),
         height_range: terrain_engine::terrain_data_height_range(&data),
         format: terrain_engine::terrain_data_heightmap_format(&data),
-        terrain,
     })
 }
 
 pub(super) fn find_resident_tile(
     world: &acacia_ecs::world::World,
-    terrain: &Terrain3D,
     entity: FfiEntity,
     x: u32,
     y: u32,
 ) -> Option<(acacia_core::Entity, acacia_loader::Handle<TerrainTileData>)> {
-    let _ = terrain;
     let e = acacia_core::Entity::from(entity);
     let coord = UVec2::new(x, y);
     let child = find_tile_child(world, e, coord)?;

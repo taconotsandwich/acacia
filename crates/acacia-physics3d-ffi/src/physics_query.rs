@@ -63,13 +63,15 @@ pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) ->
             return report("out_gravity", ArgError::Null { len: None });
         }
 
-        match checked_write::read_resource::<PhysicsSettings3D>(SETTINGS_OVERLAY_KEY, MISSING_SETTINGS) {
-            Ok(settings) => {
+        checked_write::read_resource_with(
+            SETTINGS_OVERLAY_KEY,
+            MISSING_SETTINGS,
+            |settings: &PhysicsSettings3D| {
                 out_gravity.write(settings.gravity.into());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

@@ -3,7 +3,7 @@ use acacia_animation_core::AnimationLodMode;
 use acacia_animation3d::{Animator3D, engine};
 use acacia_core::Entity;
 use acacia_ffi_abi::Out;
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 
 /// Read who sets the animator's bone LOD level (0 = view, 1 = manual).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -14,16 +14,19 @@ pub extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: Out<'_,
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
         }
-        match read_component::<Animator3D>(Entity::from(entity), ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D) {
-            Ok(animator) => {
+        read_component_with(
+            Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator: &Animator3D| {
                 out.write(match animator.lod_mode() {
                     AnimationLodMode::View => 0,
                     AnimationLodMode::Manual => 1,
                 });
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -62,13 +65,16 @@ pub extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out: Out<'_
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
         }
-        match read_component::<Animator3D>(Entity::from(entity), ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D) {
-            Ok(animator) => {
+        read_component_with(
+            Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator: &Animator3D| {
                 out.write(animator.lod_level());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

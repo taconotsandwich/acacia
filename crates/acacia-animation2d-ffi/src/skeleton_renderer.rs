@@ -4,7 +4,7 @@ use acacia_animation2d::{SkeletonRenderer, SkeletonRendererError, SlotTintOverri
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Color, Entity, TextureRef};
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::types::FfiTextureRef;
@@ -22,13 +22,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_color(entity: FfiEntity, out: Out
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(renderer.color());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(renderer.color());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -64,22 +62,20 @@ pub extern "C" fn acacia_skeleton_renderer_get_dark_color(
         if out_color.is_null() {
             return report("out_color", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                match renderer.dark_color() {
-                    Some(color) => {
-                        out_has.write(1);
-                        out_color.write(color);
-                    }
-                    None => {
-                        out_has.write(0);
-                        out_color.write(Color::BLACK);
-                    }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            match renderer.dark_color() {
+                Some(color) => {
+                    out_has.write(1);
+                    out_color.write(color);
                 }
-                StatusCode::Ok
+                None => {
+                    out_has.write(0);
+                    out_color.write(Color::BLACK);
+                }
             }
-            Err(status) => status,
-        }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -120,13 +116,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_fill(entity: FfiEntity, out: Out<
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(renderer.fill());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(renderer.fill());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -155,13 +149,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_sort_layer(entity: FfiEntity, out
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(renderer.sort_layer().index());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(renderer.sort_layer().index());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -186,13 +178,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_sort_order(entity: FfiEntity, out
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(renderer.sort_order().value());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(renderer.sort_order().value());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -217,13 +207,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_visible(entity: FfiEntity, out: O
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(u8::from(renderer.is_visible()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(u8::from(renderer.is_visible()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -252,13 +240,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_premultiplied_alpha(entity: FfiEn
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(u8::from(renderer.premultiplied_alpha()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(u8::from(renderer.premultiplied_alpha()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -290,13 +276,11 @@ pub extern "C" fn acacia_skeleton_renderer_get_texture_override(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                out.write(FfiTextureRef::from(renderer.texture_override()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            out.write(FfiTextureRef::from(renderer.texture_override()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -335,34 +319,32 @@ pub extern "C" fn acacia_skeleton_renderer_get_slot_tint_override(
         if out_has.is_null() || out_color.is_null() || out_has_dark.is_null() || out_dark.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => {
-                match renderer.slot_tint_override(slot) {
-                    Some(tint) => {
-                        out_has.write(1);
-                        out_color.write(tint.color);
-                        match tint.dark_color {
-                            Some(dark) => {
-                                out_has_dark.write(1);
-                                out_dark.write(dark);
-                            }
-                            None => {
-                                out_has_dark.write(0);
-                                out_dark.write(Color::BLACK);
-                            }
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            match renderer.slot_tint_override(slot) {
+                Some(tint) => {
+                    out_has.write(1);
+                    out_color.write(tint.color);
+                    match tint.dark_color {
+                        Some(dark) => {
+                            out_has_dark.write(1);
+                            out_dark.write(dark);
+                        }
+                        None => {
+                            out_has_dark.write(0);
+                            out_dark.write(Color::BLACK);
                         }
                     }
-                    None => {
-                        out_has.write(0);
-                        out_color.write(Color::WHITE);
-                        out_has_dark.write(0);
-                        out_dark.write(Color::BLACK);
-                    }
                 }
-                StatusCode::Ok
+                None => {
+                    out_has.write(0);
+                    out_color.write(Color::WHITE);
+                    out_has_dark.write(0);
+                    out_dark.write(Color::BLACK);
+                }
             }
-            Err(status) => status,
-        }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -462,31 +444,30 @@ pub unsafe extern "C" fn acacia_skeleton_renderer_get_separator_slots(
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }
-        let renderer = match read_component::<SkeletonRenderer>(Entity::from(entity), OVERLAY, MISSING) {
-            Ok(renderer) => renderer,
-            Err(status) => return status,
-        };
-        let slots = renderer.separator_slots();
-        out_len.write(slots.len() as u32);
-        if slots.is_empty() {
-            return StatusCode::Ok;
-        }
-        if out_ptr.is_null() {
-            return report("out_ptr", ArgError::Null { len: Some(slots.len()) });
-        }
-        // SAFETY: Caller guarantees `out_ptr` has `out_cap` writable `u16` slots.
-        let out = match unsafe { out_slice(out_ptr, out_cap) } {
-            Ok(slice) => slice,
-            Err(err) => return report("out_ptr", err),
-        };
-        if out.len() < slots.len() {
-            set_last_error("output buffer smaller than separator slot list");
-            return StatusCode::InvalidArgument;
-        }
-        for (dst, &src) in out.iter_mut().zip(slots) {
-            dst.write(src);
-        }
-        StatusCode::Ok
+        read_component_with(Entity::from(entity), OVERLAY, MISSING, |renderer: &SkeletonRenderer| {
+            let slots = renderer.separator_slots();
+            out_len.write(slots.len() as u32);
+            if slots.is_empty() {
+                return StatusCode::Ok;
+            }
+            if out_ptr.is_null() {
+                return report("out_ptr", ArgError::Null { len: Some(slots.len()) });
+            }
+            // SAFETY: Caller guarantees `out_ptr` has `out_cap` writable `u16` slots.
+            let out = match unsafe { out_slice(out_ptr, out_cap) } {
+                Ok(slice) => slice,
+                Err(err) => return report("out_ptr", err),
+            };
+            if out.len() < slots.len() {
+                set_last_error("output buffer smaller than separator slot list");
+                return StatusCode::InvalidArgument;
+            }
+            for (dst, &src) in out.iter_mut().zip(slots) {
+                dst.write(src);
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

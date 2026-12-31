@@ -16,7 +16,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec3;
 
 use crate::ffi_types::{FfiJoint3D, FfiJointKind3D};
-use crate::overlays::{overlay_get_joint, overlay_record_joint, overlay_record_joint_removed};
+use crate::overlays::{overlay_observe_joint, overlay_record_joint, overlay_record_joint_removed};
 
 const MISSING_JOINT: &str = "entity has no Joint3D";
 
@@ -54,22 +54,24 @@ fn missing_joint() -> StatusCode {
     StatusCode::ComponentNotFound
 }
 
-/// The entity's `Joint3D` as the script sees it.
-fn read_joint(entity: Entity) -> Result<Joint3D, StatusCode> {
+/// Run `read` on the entity's `Joint3D` as the script sees it.
+fn read_joint<T, F: FnOnce(&Joint3D) -> T>(entity: Entity, read: F) -> Result<T, StatusCode> {
     read_world(|world| {
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        if script_commands::is_deferred()
-            && let Some(pending) = overlay_get_joint(entity)
-        {
-            return pending.ok_or_else(missing_joint);
+        let live = |read: F| {
+            let joint = world.get_component::<Joint3D>(entity).ok_or_else(missing_joint)?;
+            Ok(read(&joint))
+        };
+        if !script_commands::is_deferred() {
+            return live(read);
         }
-        world
-            .get_component::<Joint3D>(entity)
-            .map(|joint| joint.clone())
-            .ok_or_else(missing_joint)
+        overlay_observe_joint(entity, |pending| match pending {
+            Some(joint) => joint.map(read).ok_or_else(missing_joint),
+            None => live(read),
+        })
     })
     .unwrap_or_else(|| Err(no_world()))
 }
@@ -285,7 +287,7 @@ pub extern "C" fn acacia_joint3d_get(entity: FfiEntity, out: Out<'_, FfiJoint3D>
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_joint(Entity::from(entity)).and_then(|joint| joint_to_ffi(&joint)) {
+        match read_joint(Entity::from(entity), joint_to_ffi).flatten() {
             Ok(ffi) => {
                 out.write(ffi);
                 StatusCode::Ok
@@ -310,7 +312,7 @@ pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint3D>
         };
         let entity = Entity::from(entity);
         if script_commands::is_deferred() {
-            let mut joint = match read_joint(entity) {
+            let mut joint = match read_joint(entity, Joint3D::clone) {
                 Ok(joint) => joint,
                 Err(status) => return status,
             };

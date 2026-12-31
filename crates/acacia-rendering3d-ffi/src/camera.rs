@@ -128,7 +128,7 @@ impl FfiExposureMetering {
 
 impl Default for FfiCamera3D {
     fn default() -> Self {
-        acacia_render3d::Camera3D::default().into()
+        Self::from(&acacia_render3d::Camera3D::default())
     }
 }
 
@@ -280,11 +280,11 @@ fn ffi_camera_from_parts(
     }
 }
 
-impl From<acacia_render3d::Camera3D> for FfiCamera3D {
-    fn from(cam: acacia_render3d::Camera3D) -> Self {
+impl From<&acacia_render3d::Camera3D> for FfiCamera3D {
+    fn from(cam: &acacia_render3d::Camera3D) -> Self {
         match cam.projection_type() {
             acacia_render3d::ProjectionType::Perspective { aspect } => {
-                ffi_camera_from_parts(&cam, aspect, 20.0, FfiProjectionType::PERSPECTIVE)
+                ffi_camera_from_parts(cam, aspect, 20.0, FfiProjectionType::PERSPECTIVE)
             }
             acacia_render3d::ProjectionType::Orthographic {
                 left,
@@ -292,7 +292,7 @@ impl From<acacia_render3d::Camera3D> for FfiCamera3D {
                 bottom,
                 top,
             } => ffi_camera_from_parts(
-                &cam,
+                cam,
                 ((right - left) / (top - bottom).max(1e-6)).max(1e-6),
                 (top - bottom).abs().max(1e-6),
                 FfiProjectionType::ORTHOGRAPHIC,
