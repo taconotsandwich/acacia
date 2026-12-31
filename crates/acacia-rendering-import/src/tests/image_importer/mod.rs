@@ -454,7 +454,7 @@ fn an_original_format_texture_keeps_its_source_pixels_and_alpha() {
 }
 
 #[test]
-fn webp_and_tiff_sources_import_with_their_exact_pixels() {
+fn webp_tiff_and_tga_sources_import_with_their_exact_pixels() {
     // No pixel is fully transparent, so a lossless encoder has no hidden
     // colour it may drop.
     let pixels: Vec<u8> = translucent_pixels(4, 2)
@@ -467,6 +467,7 @@ fn webp_and_tiff_sources_import_with_their_exact_pixels() {
         ("icon.webp", image::ImageFormat::WebP),
         ("icon.tif", image::ImageFormat::Tiff),
         ("icon.tiff", image::ImageFormat::Tiff),
+        ("icon.tga", image::ImageFormat::Tga),
     ] {
         let mut encoded = std::io::Cursor::new(Vec::new());
         RgbaImage::from_raw(4, 2, pixels.clone())
@@ -484,6 +485,19 @@ fn webp_and_tiff_sources_import_with_their_exact_pixels() {
         assert_eq!((texture.width(), texture.height()), (4, 2), "{file_name}");
         assert_eq!(acacia_image::engine::texture_data(&texture), pixels, "{file_name}");
     }
+}
+
+#[test]
+fn a_png_named_tga_imports_by_its_signature() {
+    let pixels = translucent_pixels(4, 2);
+
+    let texture = import_source(
+        "icon.tga",
+        &encode_png(&pixels, 4, 2),
+        acacia_asset::ImportTarget::default(),
+    );
+
+    assert_eq!(acacia_image::engine::texture_data(&texture), pixels);
 }
 
 #[test]
