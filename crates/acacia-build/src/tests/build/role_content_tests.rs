@@ -426,6 +426,38 @@ path = "Keyboard/Space"
         );
     }
 
+    /// No build packs an editor-only asset. A server's node drops its edge to
+    /// one of a type the server does not load, as it drops any edge to that
+    /// type; the client loads the type, so its build still refuses the edge.
+    #[test]
+    fn a_server_node_drops_its_edge_to_an_editor_only_asset_of_a_type_outside_the_role() {
+        let mut map = input_map_asset();
+        map.path = "Editor/controls.acaciadata";
+        let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
+            .with_payload(importer_output(&authored_camera_node(2.5)))
+            .depending_on(map.id);
+        let (map_id, node_id) = (map.id, node.id);
+        let assets = vec![map, node];
+
+        let server_dir = tempfile::tempdir().unwrap();
+        let (server_ctx, server_result) = build_project(server_dir.path(), RuntimeRole::Server, ALL_PACKAGES, &assets);
+        server_result.expect("a server drops a node's edge to an editor-only input map");
+        let server_catalog = catalog_of(&server_ctx);
+        assert!(server_catalog.resolve_id(map_id).is_none());
+        assert!(server_catalog.resolve_id(node_id).unwrap().dependencies.is_empty());
+
+        let client_dir = tempfile::tempdir().unwrap();
+        let (_, client_result) = build_project(client_dir.path(), RuntimeRole::Client, ALL_PACKAGES, &assets);
+        match content_group_error(client_result) {
+            crate::error::ContentGroupBuildError::UnpackedDependency {
+                asset_id, dependency, ..
+            } => {
+                assert_eq!((asset_id, dependency), (node_id, map_id));
+            }
+            other => panic!("expected UnpackedDependency, got: {other:?}"),
+        }
+    }
+
     #[test]
     fn a_server_running_only_tilemap_strips_the_camera_and_keeps_the_transform() {
         let node = FixtureAsset::new("worlds/main.acacia", NODE_ASSET_TYPE, "node")
