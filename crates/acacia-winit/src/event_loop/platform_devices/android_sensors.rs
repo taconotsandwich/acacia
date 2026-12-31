@@ -120,7 +120,7 @@ impl AndroidMotionSensors {
         }
     }
 
-    fn has_any_sensor(&self) -> bool {
+    pub(in super::super) fn has_any_sensor(&self) -> bool {
         !self.manager.is_null() && (!self.gyro.is_null() || !self.accel.is_null() || !self.rotation.is_null())
     }
 

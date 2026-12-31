@@ -47,7 +47,9 @@ extern "C" {
 /// Shared state bridged between `WinitInputProvider` (`Send`) and the
 /// single-threaded DOM listeners on the browser main thread.
 pub(in super::super) struct WebSensorBridgeState {
+    enabled: bool,
     permission: MotionSensorPermission,
+    needs_prompt: bool,
 }
 
 pub(in super::super) struct WebMotionSensorBackend {
@@ -56,9 +58,14 @@ pub(in super::super) struct WebMotionSensorBackend {
 }
 
 impl WebMotionSensorBackend {
-    pub(in super::super) fn new(event_proxy: EventLoopProxy<AcaciaEvent>) -> (Self, Arc<Mutex<WebSensorBridgeState>>) {
+    pub(in super::super) fn new(
+        event_proxy: EventLoopProxy<AcaciaEvent>,
+        needs_prompt: bool,
+    ) -> (Self, Arc<Mutex<WebSensorBridgeState>>) {
         let shared = Arc::new(Mutex::new(WebSensorBridgeState {
+            enabled: false,
             permission: MotionSensorPermission::Undetermined,
+            needs_prompt,
         }));
         (
             Self {
@@ -72,6 +79,20 @@ impl WebMotionSensorBackend {
 
 impl MotionSensorBackend for WebMotionSensorBackend {
     fn set_enabled(&mut self, enabled: bool) {
+        if let Ok(mut state) = self.shared.lock() {
+            state.enabled = enabled;
+            if enabled {
+                if state.permission == MotionSensorPermission::Undetermined {
+                    state.permission = if state.needs_prompt {
+                        MotionSensorPermission::Pending
+                    } else {
+                        MotionSensorPermission::Granted
+                    };
+                }
+            } else if state.permission == MotionSensorPermission::Pending {
+                state.permission = MotionSensorPermission::Undetermined;
+            }
+        }
         let _ = self
             .event_proxy
             .send_event(AcaciaEvent::WebMotionSensorsEnabled(enabled));
@@ -93,7 +114,6 @@ struct WebMotionInner {
     bridge_state: Arc<Mutex<WebSensorBridgeState>>,
     motion_listener: Option<Closure<dyn FnMut(web_sys::Event)>>,
     orientation_listener: Option<Closure<dyn FnMut(web_sys::Event)>>,
-    prompt_closures: Vec<Closure<dyn FnMut(JsValue)>>,
 }
 
 /// Browser main-thread owner of `devicemotion` and `deviceorientation`
@@ -104,8 +124,11 @@ pub(in super::super) struct WebMotionSensors {
 }
 
 impl WebMotionSensors {
-    pub(in super::super) fn new(input_queue: SharedInputQueue, bridge_state: Arc<Mutex<WebSensorBridgeState>>) -> Self {
-        let needs_prompt = browser_needs_permission_prompt();
+    pub(in super::super) fn new(
+        input_queue: SharedInputQueue,
+        bridge_state: Arc<Mutex<WebSensorBridgeState>>,
+        needs_prompt: bool,
+    ) -> Self {
         Self {
             inner: Rc::new(RefCell::new(WebMotionInner {
                 machine: WebSensorStateMachine::new(needs_prompt),
@@ -113,7 +136,6 @@ impl WebMotionSensors {
                 bridge_state,
                 motion_listener: None,
                 orientation_listener: None,
-                prompt_closures: Vec::new(),
             })),
         }
     }
@@ -146,8 +168,8 @@ impl WebMotionSensors {
 
     pub(in super::super) fn detach_all(&self) {
         let mut inner = self.inner.borrow_mut();
+        let _ = inner.machine.request_disable();
         detach_listeners(&mut inner);
-        inner.prompt_closures.clear();
         sync_permission(&inner);
     }
 
@@ -162,7 +184,6 @@ impl WebMotionSensors {
             WebSensorAction::DetachListeners => {
                 let mut inner = self.inner.borrow_mut();
                 detach_listeners(&mut inner);
-                inner.prompt_closures.clear();
                 sync_permission(&inner);
             }
             WebSensorAction::PromptPermission => self.start_permission_prompt(),
@@ -195,37 +216,47 @@ impl WebMotionSensors {
                 return;
             }
         };
-        let Some(promise) = promise.dyn_into::<JsValue>().ok() else {
-            return;
-        };
-        let this_ok = self.clone();
-        let on_ok = Closure::<dyn FnMut(JsValue)>::new(move |value: JsValue| {
+        let weak_ok = Rc::downgrade(&self.inner);
+        let on_ok = Closure::once_into_js(move |value: JsValue| {
+            let Some(inner_rc) = weak_ok.upgrade() else {
+                return;
+            };
+            let sensors = WebMotionSensors { inner: inner_rc };
             let granted = value.as_string().is_some_and(|state| state == "granted");
             let action = {
-                let mut inner = this_ok.inner.borrow_mut();
-                inner.prompt_closures.clear();
+                let mut inner = sensors.inner.borrow_mut();
                 let action = inner.machine.on_prompt_result(granted);
                 sync_permission(&inner);
                 action
             };
-            this_ok.apply_action(action);
+            sensors.apply_action(action);
         });
-        let this_err = self.clone();
-        let on_err = Closure::<dyn FnMut(JsValue)>::new(move |_error: JsValue| {
-            let mut inner = this_err.inner.borrow_mut();
-            inner.prompt_closures.clear();
+        let weak_err = Rc::downgrade(&self.inner);
+        let on_err = Closure::once_into_js(move |_error: JsValue| {
+            let Some(inner_rc) = weak_err.upgrade() else {
+                return;
+            };
+            let mut inner = inner_rc.borrow_mut();
             inner.machine.on_prompt_requires_gesture();
             sync_permission(&inner);
         });
         let js_promise: &JsPromise = promise.unchecked_ref();
-        let _ = js_promise.then2(on_ok.as_ref(), on_err.as_ref());
-        let mut inner = self.inner.borrow_mut();
-        inner.prompt_closures.push(on_ok);
-        inner.prompt_closures.push(on_err);
+        let _ = js_promise.then2(&on_ok, &on_err);
     }
 }
 
-fn browser_needs_permission_prompt() -> bool {
+pub(in super::super) fn browser_has_motion_sensors() -> bool {
+    let Some(window) = web_sys::window() else {
+        return false;
+    };
+    let globals: &GlobalSensors = window.unchecked_ref();
+    let has_motion = !globals.device_motion_event().is_undefined() && !globals.device_motion_event().is_null();
+    let has_orientation =
+        !globals.device_orientation_event().is_undefined() && !globals.device_orientation_event().is_null();
+    has_motion || has_orientation
+}
+
+pub(in super::super) fn browser_needs_permission_prompt() -> bool {
     let Some(window) = web_sys::window() else {
         return false;
     };
@@ -256,7 +287,11 @@ fn attach_listeners(inner: &mut WebMotionInner) {
     };
     if inner.motion_listener.is_none() {
         let queue = inner.input_queue.clone();
+        let bridge_state = inner.bridge_state.clone();
         let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+            if !bridge_state.lock().is_ok_and(|state| state.enabled) {
+                return;
+            }
             let Some(motion) = event.dyn_ref::<web_sys::DeviceMotionEvent>() else {
                 return;
             };
@@ -293,7 +328,11 @@ fn attach_listeners(inner: &mut WebMotionInner) {
     }
     if inner.orientation_listener.is_none() {
         let queue = inner.input_queue.clone();
+        let bridge_state = inner.bridge_state.clone();
         let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+            if !bridge_state.lock().is_ok_and(|state| state.enabled) {
+                return;
+            }
             let Some(orientation) = event.dyn_ref::<web_sys::DeviceOrientationEvent>() else {
                 return;
             };

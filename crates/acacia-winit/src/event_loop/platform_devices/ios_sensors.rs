@@ -113,6 +113,10 @@ impl IosMotionSensors {
         }
     }
 
+    pub(in super::super) fn is_available(&self) -> bool {
+        self.available && !self.manager.is_null()
+    }
+
     fn stop(&mut self) {
         if self.enabled && !self.manager.is_null() {
             // SAFETY: `self.manager` is a live retained `CMMotionManager`.

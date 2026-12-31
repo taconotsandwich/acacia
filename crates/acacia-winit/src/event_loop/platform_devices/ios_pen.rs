@@ -30,22 +30,22 @@ define_class!(
 
     impl AcaciaPencilRecognizer {
         #[unsafe(method(touchesBegan:withEvent:))]
-        fn touches_began(&self, touches: &NSSet<UITouch>, _event: &UIEvent) {
+        fn touches_began(&self, touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             self.handle_touches(touches, true);
         }
 
         #[unsafe(method(touchesMoved:withEvent:))]
-        fn touches_moved(&self, touches: &NSSet<UITouch>, _event: &UIEvent) {
+        fn touches_moved(&self, touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             self.handle_touches(touches, true);
         }
 
         #[unsafe(method(touchesEnded:withEvent:))]
-        fn touches_ended(&self, touches: &NSSet<UITouch>, _event: &UIEvent) {
+        fn touches_ended(&self, touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             self.handle_touches(touches, false);
         }
 
         #[unsafe(method(touchesCancelled:withEvent:))]
-        fn touches_cancelled(&self, touches: &NSSet<UITouch>, _event: &UIEvent) {
+        fn touches_cancelled(&self, touches: &NSSet<UITouch>, _event: Option<&UIEvent>) {
             self.handle_touches(touches, false);
         }
     }
@@ -69,8 +69,9 @@ impl AcaciaPencilRecognizer {
             let azimuth = touch.azimuthAngleInView(Some(&view)) as f32;
             let sample = pen_sample_from_ios_pencil(position, force, max_force, altitude, azimuth, in_contact, false);
             PEN_QUEUE.with_borrow(|slot| {
-                if let Some(input_queue) = slot {
-                    let mut queue = input_queue.lock().expect("input queue lock poisoned");
+                if let Some(input_queue) = slot
+                    && let Ok(mut queue) = input_queue.lock()
+                {
                     queue.ensure_device(pen_device_description());
                     sample.emit(|event| queue.push_control(event));
                 }
@@ -114,5 +115,6 @@ impl IosPenHook {
 impl Drop for IosPenHook {
     fn drop(&mut self) {
         self.view.removeGestureRecognizer(&self.recognizer);
+        PEN_QUEUE.with_borrow_mut(|slot| *slot = None);
     }
 }

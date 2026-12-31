@@ -114,9 +114,10 @@ unsafe extern "system" fn pen_subclass_proc(
                 );
                 // SAFETY: `ref_data` stays live while this subclass is installed.
                 let context = unsafe { &*(ref_data as *const SubclassContext) };
-                let mut queue = context.input_queue.lock().expect("input queue lock poisoned");
-                queue.ensure_device(pen_device_description());
-                sample.emit(|event| queue.push_control(event));
+                if let Ok(mut queue) = context.input_queue.lock() {
+                    queue.ensure_device(pen_device_description());
+                    sample.emit(|event| queue.push_control(event));
+                }
             }
         }
     }

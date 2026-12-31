@@ -124,28 +124,17 @@ fn windows_pen_decodes_pressure_tilt_rotation_eraser_barrel_and_hover() {
 }
 
 #[test]
-fn android_and_ios_pen_tilt_and_pressure_conversions_match_axes() {
-    let android_vertical = pen_sample_from_android_motion([5.0, 6.0], 0.4, 0.0, 0.0, false, 32 | 64, true, true);
-    assert_eq!(android_vertical.tilt, [0.0, 0.0]);
-    assert!(android_vertical.tip);
-    assert!(android_vertical.first_barrel);
-    assert!(android_vertical.second_barrel);
-    assert!((android_vertical.pressure - 0.4).abs() < 1e-6);
-
-    let right_45 = tilt_from_spherical(FRAC_PI_4, FRAC_PI_2);
-    assert!((right_45[0] - 0.5).abs() < 1e-5);
-    assert!(right_45[1].abs() < 1e-5);
-
-    let down_90 = tilt_from_spherical(FRAC_PI_2, PI);
-    assert!(down_90[0].abs() < 1e-5);
-    assert!((down_90[1] - 1.0).abs() < 1e-5);
-
+fn ios_pen_tilt_and_pressure_conversions_match_axes() {
     let ios_pencil = pen_sample_from_ios_pencil([30.0, 40.0], 2.0, 4.0, FRAC_PI_4, 0.0, true, false);
     assert!((ios_pencil.pressure - 0.5).abs() < 1e-6);
     assert!((ios_pencil.tilt[0] - 0.5).abs() < 1e-5);
     assert!(ios_pencil.tilt[1].abs() < 1e-5);
     assert!(ios_pencil.tip);
     assert!(!ios_pencil.hover);
+
+    let ios_down = pen_sample_from_ios_pencil([30.0, 40.0], 4.0, 4.0, 0.0, FRAC_PI_2, true, false);
+    assert!(ios_down.tilt[0].abs() < 1e-5);
+    assert!((ios_down.tilt[1] - 1.0).abs() < 1e-5);
 
     let ios_hover = pen_sample_from_ios_pencil([30.0, 40.0], 1.0, 4.0, FRAC_PI_2, 0.0, false, true);
     assert!(ios_hover.hover);
@@ -206,6 +195,16 @@ fn web_sensor_state_machine_defers_prompt_until_gesture_and_leaves_no_listeners_
     assert!(sm.listeners_attached());
     assert_eq!(sm.request_disable(), WebSensorAction::DetachListeners);
     assert!(!sm.listeners_attached());
+
+    // Repeated enable calls while a prompt is in flight must not re-arm another prompt.
+    let mut repeated = WebSensorStateMachine::new(true);
+    assert_eq!(repeated.request_enable(false), WebSensorAction::None);
+    assert_eq!(repeated.on_user_gesture(), WebSensorAction::PromptPermission);
+    assert_eq!(repeated.request_enable(false), WebSensorAction::None);
+    assert_eq!(repeated.request_enable(true), WebSensorAction::None);
+    assert_eq!(repeated.on_user_gesture(), WebSensorAction::None);
+    assert_eq!(repeated.on_prompt_result(true), WebSensorAction::AttachListeners);
+    assert!(repeated.listeners_attached());
 
     // Disabling while a prompt is in flight must not attach listeners when it resolves.
     let mut in_flight = WebSensorStateMachine::new(true);

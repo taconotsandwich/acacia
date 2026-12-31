@@ -271,38 +271,6 @@ pub(super) fn pen_sample_from_windows_pen(
     }
 }
 
-/// Decodes an Android `MotionEvent` stylus or eraser sample.
-#[cfg(test)]
-#[allow(clippy::too_many_arguments)]
-pub(super) fn pen_sample_from_android_motion(
-    position: [f32; 2],
-    pressure: f32,
-    tilt_rad: f32,
-    orientation_rad: f32,
-    is_eraser: bool,
-    button_state: i32,
-    in_contact: bool,
-    in_range: bool,
-) -> PenSample {
-    const BUTTON_STYLUS_PRIMARY: i32 = 32;
-    const BUTTON_STYLUS_SECONDARY: i32 = 64;
-
-    if !in_range && !in_contact {
-        return PenSample::released(position);
-    }
-    PenSample {
-        position: sanitize_vec2(position),
-        pressure: if in_contact { normalize_pressure(pressure) } else { 0.0 },
-        tilt: tilt_from_spherical(tilt_rad, orientation_rad),
-        twist: 0.0,
-        tip: in_contact && !is_eraser,
-        eraser: in_contact && is_eraser,
-        first_barrel: (button_state & BUTTON_STYLUS_PRIMARY) != 0,
-        second_barrel: (button_state & BUTTON_STYLUS_SECONDARY) != 0,
-        hover: in_range && !in_contact,
-    }
-}
-
 /// Decodes an iOS `UITouch` (`UITouchTypePencil`) sample.
 #[cfg(any(target_os = "ios", test))]
 pub(super) fn pen_sample_from_ios_pencil(
@@ -335,18 +303,6 @@ pub(super) fn pen_sample_from_ios_pencil(
         second_barrel: false,
         hover: hovering && !in_contact,
     }
-}
-
-/// Converts Android `AXIS_TILT` (0 perpendicular to `pi/2` flat) and
-/// `AXIS_ORIENTATION` (0 up, `+pi/2` right, `pi` down) to normalized tilt
-/// in `[-1, 1]`.
-#[cfg(test)]
-pub(super) fn tilt_from_spherical(tilt_rad: f32, orientation_rad: f32) -> [f32; 2] {
-    let tilt = f64::from(sanitize_finite(tilt_rad).clamp(0.0, FRAC_PI_2));
-    let orientation = f64::from(sanitize_finite(orientation_rad));
-    let (sin_t, cos_t) = tilt.sin_cos();
-    let (sin_o, cos_o) = orientation.sin_cos();
-    normalized_plane_tilt(sin_t * sin_o, -sin_t * cos_o, cos_t)
 }
 
 /// Converts iOS `altitudeAngle` (`pi/2` perpendicular to 0 flat) and
@@ -521,6 +477,7 @@ pub(super) struct WebSensorStateMachine {
     needs_prompt: bool,
     listeners_attached: bool,
     awaiting_gesture: bool,
+    prompt_in_flight: bool,
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -532,6 +489,7 @@ impl WebSensorStateMachine {
             needs_prompt,
             listeners_attached: false,
             awaiting_gesture: false,
+            prompt_in_flight: false,
         }
     }
 
@@ -562,8 +520,13 @@ impl WebSensorStateMachine {
             return WebSensorAction::None;
         }
         self.permission = MotionSensorPermission::Pending;
+        if self.prompt_in_flight {
+            self.awaiting_gesture = false;
+            return WebSensorAction::None;
+        }
         if in_user_gesture {
             self.awaiting_gesture = false;
+            self.prompt_in_flight = true;
             WebSensorAction::PromptPermission
         } else {
             self.awaiting_gesture = true;
@@ -573,8 +536,13 @@ impl WebSensorStateMachine {
 
     /// A user gesture arrived on the canvas; retries a deferred prompt once.
     pub(super) fn on_user_gesture(&mut self) -> WebSensorAction {
-        if self.enabled && self.awaiting_gesture && self.permission == MotionSensorPermission::Pending {
+        if self.enabled
+            && self.awaiting_gesture
+            && !self.prompt_in_flight
+            && self.permission == MotionSensorPermission::Pending
+        {
             self.awaiting_gesture = false;
+            self.prompt_in_flight = true;
             WebSensorAction::PromptPermission
         } else {
             WebSensorAction::None
@@ -583,6 +551,7 @@ impl WebSensorStateMachine {
 
     /// Browser refused to prompt because the call was outside a user gesture.
     pub(super) fn on_prompt_requires_gesture(&mut self) {
+        self.prompt_in_flight = false;
         if self.enabled && self.permission == MotionSensorPermission::Pending {
             self.awaiting_gesture = true;
         }
@@ -590,6 +559,7 @@ impl WebSensorStateMachine {
 
     /// Browser resolved `requestPermission()` with `granted`.
     pub(super) fn on_prompt_result(&mut self, granted: bool) -> WebSensorAction {
+        self.prompt_in_flight = false;
         self.awaiting_gesture = false;
         if !granted {
             self.permission = MotionSensorPermission::Denied;
