@@ -59216,6 +59216,126 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write how far in from each edge the platform leaves a runtime window free to draw, in physical pixels. Zero on every side for a window nothing is drawn over.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_safe_area_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_get_safe_area_by_id_native(ulong window_id, IntPtr out_safe_area);
+
+    internal static StatusCode acacia_window_get_safe_area_by_id(ulong window_id, IntPtr out_safe_area)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_safe_area_by_id_native(window_id, out_safe_area);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_safe_area_by_id_native(window_id, out_safe_area);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_safe_area_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write how many display cutouts a runtime window has, and copy them when all of them fit the capacity. A null buffer or a capacity below the count copies none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_display_cutouts_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_get_display_cutouts_by_id_native(ulong window_id, IntPtr out_rects, uint capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_window_get_display_cutouts_by_id(ulong window_id, IntPtr out_rects, uint capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_display_cutouts_by_id_native(window_id, out_rects, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_display_cutouts_by_id_native(window_id, out_rects, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_display_cutouts_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write how a runtime window's screen is turned: 0 portrait, 1 portrait upside down, 2 landscape left, 3 landscape right. A platform that does not say answers from the window's shape.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_orientation_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_get_orientation_by_id_native(ulong window_id, IntPtr out_orientation);
+
+    internal static StatusCode acacia_window_get_orientation_by_id(ulong window_id, IntPtr out_orientation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_orientation_by_id_native(window_id, out_orientation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_orientation_by_id_native(window_id, out_orientation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_orientation_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Write the orientations the platform lets a runtime window's screen turn to, as bits: 1 portrait, 2 portrait upside down, 4 landscape left, 8 landscape right.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_allowed_orientations_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_get_allowed_orientations_by_id_native(ulong window_id, IntPtr out_mask);
+
+    internal static StatusCode acacia_window_get_allowed_orientations_by_id(ulong window_id, IntPtr out_mask)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_allowed_orientations_by_id_native(window_id, out_mask);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_allowed_orientations_by_id_native(window_id, out_mask);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_allowed_orientations_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+    /// <summary>Hold a runtime window's screen to the orientations a mask names, in the bits acacia_window_get_allowed_orientations_by_id writes. A mask of no orientation is refused.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_allowed_orientations_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_window_set_allowed_orientations_by_id_native(ulong window_id, byte mask);
+
+    internal static StatusCode acacia_window_set_allowed_orientations_by_id(ulong window_id, byte mask)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_allowed_orientations_by_id_native(window_id, mask);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_allowed_orientations_by_id_native(window_id, mask);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_allowed_orientations_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Write the generation of the monitor list: 0 until the window backend first reports, then one more with each change.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_monitors_get_generation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

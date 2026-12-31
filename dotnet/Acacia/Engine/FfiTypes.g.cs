@@ -3222,6 +3222,24 @@ internal struct FfiWindowDescriptor
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiWindowSafeArea
+{
+    public float Top;
+    public float Right;
+    public float Bottom;
+    public float Left;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiWindowDisplayCutout
+{
+    public float X;
+    public float Y;
+    public float Width;
+    public float Height;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiMonitorInfo

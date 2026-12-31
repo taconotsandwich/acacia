@@ -478,3 +478,78 @@ params = [
     { name = "icon", type = "*const TextureRef" },
 ]
 doc = "Set a runtime window's icon from a TextureRef. Pass the empty reference to restore the platform default icon."
+
+[[types]]
+name = "WindowSafeArea"
+kind = "struct"
+csharp_name = "FfiWindowSafeArea"
+generate_ffi = true
+rust_module = "window"
+fields = [
+    { name = "top", type = "f32" },
+    { name = "right", type = "f32" },
+    { name = "bottom", type = "f32" },
+    { name = "left", type = "f32" },
+]
+doc = "How far in from each edge the platform leaves a window free to draw, in physical pixels."
+
+[[types]]
+name = "WindowDisplayCutout"
+kind = "struct"
+csharp_name = "FfiWindowDisplayCutout"
+generate_ffi = true
+rust_module = "window"
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "width", type = "f32" },
+    { name = "height", type = "f32" },
+]
+doc = "One part of a window the display cannot show, as a rectangle in physical pixels from the window's top-left corner."
+
+[[functions]]
+name = "acacia_window_get_safe_area_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_safe_area", type = "*mut WindowSafeArea", web_single_value = true },
+]
+doc = "Write how far in from each edge the platform leaves a runtime window free to draw, in physical pixels. Zero on every side for a window nothing is drawn over."
+
+[[functions]]
+name = "acacia_window_get_display_cutouts_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_rects", type = "*mut WindowDisplayCutout", web_length = "capacity" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+]
+doc = "Write how many display cutouts a runtime window has, and copy them when all of them fit the capacity. A null buffer or a capacity below the count copies none."
+
+[[functions]]
+name = "acacia_window_get_orientation_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_orientation", type = "*mut u8", web_single_value = true },
+]
+doc = "Write how a runtime window's screen is turned: 0 portrait, 1 portrait upside down, 2 landscape left, 3 landscape right. A platform that does not say answers from the window's shape."
+
+[[functions]]
+name = "acacia_window_get_allowed_orientations_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_mask", type = "*mut u8", web_single_value = true },
+]
+doc = "Write the orientations the platform lets a runtime window's screen turn to, as bits: 1 portrait, 2 portrait upside down, 4 landscape left, 8 landscape right."
+
+[[functions]]
+name = "acacia_window_set_allowed_orientations_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "mask", type = "u8" },
+]
+doc = "Hold a runtime window's screen to the orientations a mask names, in the bits acacia_window_get_allowed_orientations_by_id writes. A mask of no orientation is refused."

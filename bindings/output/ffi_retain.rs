@@ -4759,7 +4759,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_file_dialog_async_take();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_allowed_orientations_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_cursor_lock_mode_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_display_cutouts_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_dropped_file_by_id();
         #[cfg(feature = "acacia-window")]
@@ -4777,11 +4781,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_monitor_by_id();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_orientation_by_id();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_get_position_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_present_mode_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_presentation_wait_seconds_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_safe_area_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_scale_factor_by_id();
         #[cfg(feature = "acacia-window")]
@@ -4828,6 +4836,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_request_close_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_save_file_dialog_async_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_set_allowed_orientations_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_cursor_lock_mode_by_id();
         #[cfg(feature = "acacia-window")]
@@ -9731,7 +9741,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_file_dialog_async_take as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_allowed_orientations_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_display_cutouts_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_dropped_file_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
@@ -9749,11 +9763,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_monitor_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_orientation_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_position_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_present_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_presentation_wait_seconds_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_safe_area_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_scale_factor_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
@@ -9800,6 +9818,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_request_close_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_save_file_dialog_async_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_set_allowed_orientations_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_cursor_lock_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
