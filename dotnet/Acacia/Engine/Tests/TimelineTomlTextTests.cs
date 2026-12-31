@@ -294,7 +294,7 @@ public class TimelineTomlTextTests
 
     /// <summary>
     /// Round-trips the exact flat <c>.acaciadata</c> shape the editor's timeline writer
-    /// emits (acacia-editor, M1-M4): a root-level <c>type = "TimelineAsset"</c> envelope header
+    /// emits (acacia-editor, M1-M4): a root-level <c>type = "acacia.timeline.timeline"</c> envelope header
     /// followed by the timeline payload, with each track stamped a <c>binding</c> slot and
     /// each clip given a default keyframe ramp + <c>interpolation</c>. The asset layer
     /// splits the envelope <c>type</c> from the payload (see
@@ -307,7 +307,7 @@ public class TimelineTomlTextTests
     {
         // Verbatim shape of the acacia-editor writer output (ids made deterministic).
         const string toml = """
-            type = "TimelineAsset"
+            type = "acacia.timeline.timeline"
             schema = "acacia.timeline"
             duration = 10
             markers = []
@@ -336,7 +336,7 @@ public class TimelineTomlTextTests
 
         var root = TimelineTomlText.Parse(toml);
         // Envelope header is present and identifies the asset kind.
-        Assert.Equal("TimelineAsset", root["type"]);
+        Assert.Equal("acacia.timeline.timeline", root["type"]);
         // The asset layer hands the loader the payload without the envelope discriminator.
         root.Remove("type");
 

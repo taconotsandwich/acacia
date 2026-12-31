@@ -39,10 +39,10 @@ public class AssetCatalogTypeIdentityTests
         {
             Assert.True(
                 wrapper.IsClass
-                    && !wrapper.IsAbstract
+                    && (!wrapper.IsAbstract || wrapper == typeof(AcaciaDataAsset))
                     && !wrapper.ContainsGenericParameters
                     && typeof(Asset).IsAssignableFrom(wrapper),
-                $"{wrapper.FullName} must be a concrete Asset."
+                $"{wrapper.FullName} must be a concrete Asset, or the base every data asset has."
             );
             Assert.True(
                 key == "Material" || CatalogId.IsMatch(key),

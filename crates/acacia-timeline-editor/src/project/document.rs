@@ -209,7 +209,7 @@ pub(super) fn timeline_find_clip_mut<'a>(
 }
 
 /// Shared engine for the timeline structural-edit commands: open the
-/// `type = "TimelineAsset"` asset `asset_id` and journal what `mutate` does to it.
+/// `type = "acacia.timeline.timeline"` asset `asset_id` and journal what `mutate` does to it.
 pub(super) fn edit_timeline_document_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,

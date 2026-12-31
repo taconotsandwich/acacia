@@ -18,7 +18,7 @@ fn sprite_scene() -> NodeFile {
 }
 
 const TWO_D_AND_ENABLED: &str = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4.0
 
@@ -141,7 +141,7 @@ fn a_two_d_value_never_lands_on_a_node_of_another_dimension() {
 #[test]
 fn sample_timeline_table_scales_overlapping_blend_in_weight() {
     let document = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4.0
 
@@ -193,7 +193,7 @@ keyframes = [{ time = 0.0, value = [0.0, 10.0, 0.0] }, { time = 4.0, value = [0.
 #[test]
 fn a_scrub_applies_rotation_and_scale_tracks_to_3d_nodes() {
     let document = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4.0
 

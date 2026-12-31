@@ -14,7 +14,7 @@ const CUE: &str = "project://audio/cue.wav";
 const MUSIC: &str = "project://audio/music.ogg";
 const GLOW: &str = "project://textures/glow.png";
 
-const AUDIO: &str = r#"type = "TimelineAsset"
+const AUDIO: &str = r#"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4
 markers = []
@@ -61,7 +61,7 @@ name = "Music"
 tracks = ["track-music"]
 "#;
 
-const PLAIN: &str = r#"type = "TimelineAsset"
+const PLAIN: &str = r#"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4
 
@@ -124,7 +124,7 @@ tracks = ["track-position", "track-mode"]
 
 fn keyframes(spark: &str) -> String {
     format!(
-        r#"type = "TimelineAsset"
+        r#"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 2
 
@@ -404,7 +404,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
 
 #[test]
 fn timeline_clip_arrays_other_than_keyframes_are_not_scanned_as_references() {
-    let source = r#"type = "TimelineAsset"
+    let source = r#"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4
 
@@ -430,7 +430,7 @@ notes = [{ value = "project://assets/missing.txt" }]
 
 #[test]
 fn retired_ui_property_track_beside_valid_tracks_fails_analysis_and_execution() {
-    let document = r##"type = "TimelineAsset"
+    let document = r##"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4
 
@@ -486,7 +486,7 @@ duration = 1.0
 keyframes = [{ time = 0.0, value = 1.0 }]
 "##;
     let fixture = Fixture::new(document);
-    let expected = "TimelineAsset intro.acaciadata: track 'track-16', \
+    let expected = "acacia.timeline.timeline intro.acaciadata: track 'track-16', \
         clip 'clip-16' (tracks[2].clips[0]), clip 'clip-17' (tracks[2].clips[1]): \
         UiProperty clips were removed. Animate the element in CSS.";
 
@@ -508,7 +508,7 @@ keyframes = [{ time = 0.0, value = 1.0 }]
 
 #[test]
 fn empty_and_unnamed_retired_ui_property_tracks_report_explicit_diagnostics() {
-    let document = r#"type = "TimelineAsset"
+    let document = r#"type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 2
 
@@ -547,7 +547,7 @@ duration = 1.0
 fn timeline_action_variant_invalidates_older_cached_timeline_imports_only() {
     let fixture = Fixture::new(PLAIN);
     let analysis = fixture.analyze(&[]).unwrap();
-    let legacy_variant = format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset");
+    let legacy_variant = format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:acacia.timeline.timeline");
     assert_ne!(analysis.action_variant(), legacy_variant);
 
     let other_source = fixture.asset_root.join("other.acaciadata");

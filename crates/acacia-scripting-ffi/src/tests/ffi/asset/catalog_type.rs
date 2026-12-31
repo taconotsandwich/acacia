@@ -5,6 +5,7 @@ use crate::ffi::asset::catalog::{catalog_type_matches_request, is_known_requeste
 #[test]
 fn core_request_names_are_known_and_unknown_or_rust_type_names_never_match() {
     for name in [
+        "acacia.asset.data",
         "acacia.curve.floatcurve",
         "acacia.loader.bytes",
         "acacia.loader.text",

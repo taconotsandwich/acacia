@@ -228,7 +228,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     }
 
     private static string AudioDocument(string sound) => $$"""
-        type = "TimelineAsset"
+        type = "acacia.timeline.timeline"
         schema = "acacia.timeline"
         duration = 2
 
@@ -399,7 +399,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     public void RetiredUIPropertyTrack_FailsOnBothTomlTextAndBakedPaths()
     {
         const string toml = """
-            type = "TimelineAsset"
+            type = "acacia.timeline.timeline"
             schema = "acacia.timeline"
             duration = 2
 
@@ -443,7 +443,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     public void EmptyRetiredUIPropertyTrack_FailsExplicitlyOnBothPaths()
     {
         const string toml = """
-            type = "TimelineAsset"
+            type = "acacia.timeline.timeline"
             schema = "acacia.timeline"
             duration = 2
 

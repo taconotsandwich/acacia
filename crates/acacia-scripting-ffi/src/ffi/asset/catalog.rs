@@ -31,6 +31,8 @@ pub fn register_material_request_matcher<Owner: 'static>(matcher: MaterialReques
 /// every build. Optional packages register their own catalog ids through
 /// [`acacia_scripting_core::requested_assets::register`].
 const CORE_REQUESTED_TYPE_NAMES: &[&str] = &[
+    // The managed `AcaciaDataAsset`, the base of every data asset.
+    "acacia.asset.data",
     <acacia_curve::FloatCurve as acacia_core::Asset>::TYPE_NAME,
     <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME,
     <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME,

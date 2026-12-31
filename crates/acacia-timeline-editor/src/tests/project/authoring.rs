@@ -9,7 +9,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
     let (_, relative_path) = create_timeline_asset(&service, &mut state, "Opening", 8.5).unwrap();
     assert_eq!(relative_path, "assets/timelines/Opening.acaciadata");
     let source = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
-    assert!(source.contains("type = \"TimelineAsset\""));
+    assert!(source.contains("type = \"acacia.timeline.timeline\""));
     assert!(source.contains("duration = 8.5"));
 
     let asset = state
@@ -19,7 +19,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
         .find(|asset| asset.path == relative_path)
         .cloned()
         .unwrap();
-    assert_eq!(asset.kind, "TimelineAsset");
+    assert_eq!(asset.kind, "acacia.timeline.timeline");
     let rows = asset
         .inspector_fields
         .iter()
@@ -84,7 +84,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"TimelineAsset\"\n\
+        "type = \"acacia.timeline.timeline\"\n\
          duration = 4.0\n\n\
          [[tracks]]\n\
          id = \"t0\"\n\
@@ -166,7 +166,7 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     let relative_path = "assets/timelines/Precise.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-    std::fs::write(&source, "type = \"TimelineAsset\"\nduration = 1234.5678\n").unwrap();
+    std::fs::write(&source, "type = \"acacia.timeline.timeline\"\nduration = 1234.5678\n").unwrap();
     import_project_asset(&service, &mut state, relative_path, false).unwrap();
 
     let asset = state
@@ -222,7 +222,7 @@ fn read_timeline_tracks(source_file: &Path) -> (Vec<TimelineTrackView>, Vec<Time
 #[test]
 fn sample_timeline_table_evaluates_transform_position_curve() {
     let document = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 4.0
 bindings = [{ id = "Cube", kind = "Entity", required = true }]
@@ -272,7 +272,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 #[test]
 fn sample_timeline_table_skips_muted_and_unbound_tracks() {
     let document = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 2.0
 
@@ -310,7 +310,7 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 2.0, value = [2.0
 #[test]
 fn sample_timeline_table_evaluates_rotation_quaternion() {
     let document = r#"
-type = "TimelineAsset"
+type = "acacia.timeline.timeline"
 schema = "acacia.timeline"
 duration = 2.0
 

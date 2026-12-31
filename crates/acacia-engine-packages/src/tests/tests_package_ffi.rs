@@ -107,3 +107,22 @@ fn shared_ffi_crate_emits_one_register_call_under_union_guard() {
         "shared FFI crate must union all owning runtime and server features:\n{rendered}"
     );
 }
+
+/// A managed script may ask for an asset type only once it is registered, so
+/// a package without an `-ffi` crate has the runtime register its types.
+#[test]
+fn package_without_an_ffi_crate_registers_its_asset_types() {
+    let source = package_ffi_links::package_ffi_links_source();
+    assert_eq!(
+        source
+            .matches(
+                "    #[cfg(feature = \"acacia-timeline\")]\n    {\n        struct Package;\n        \
+                 acacia_scripting_core::requested_assets::register::<Package>(\
+                 &[\"acacia.timeline.timeline\"]);\n    }\n"
+            )
+            .count(),
+        1,
+        "{source}"
+    );
+    assert_eq!(source.matches("struct Package;").count(), 1, "{source}");
+}

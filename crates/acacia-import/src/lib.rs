@@ -61,7 +61,7 @@ pub fn start_importer_registry_fixture_with_config(
 
 /// The catalog type name of a timeline asset: the `type` header of the
 /// `.acaciadata` document the timeline importer bakes.
-pub const TIMELINE_ASSET_TYPE: &str = "TimelineAsset";
+pub const TIMELINE_ASSET_TYPE: &str = "acacia.timeline.timeline";
 
 pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;

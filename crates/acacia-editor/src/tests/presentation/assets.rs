@@ -101,7 +101,7 @@ fn asset_kind_icon_maps_known_kinds_to_heroicon_tokens() {
     assert_eq!(asset_kind_icon("Audio"), "musical-note");
     assert_eq!(asset_kind_icon("acacia.animation2d.spriteanimationclip"), "film");
     assert_eq!(asset_kind_icon("acacia.animation3d.animationclip3d"), "film");
-    assert_eq!(asset_kind_icon("TimelineAsset"), "film");
+    assert_eq!(asset_kind_icon("acacia.timeline.timeline"), "film");
     assert_eq!(asset_kind_icon("acacia.video.videoclip"), "video-camera");
     assert_eq!(asset_kind_icon("Material"), "swatch");
     assert_eq!(asset_kind_icon("acacia.node.nodeasset"), "globe-alt");
@@ -164,8 +164,13 @@ fn asset_icon_lets_a_concrete_kind_win_over_the_data_bucket() {
     )
     .with_data_type_name("acacia.animation3d.animationclip3d");
     assert_eq!(asset_icon(&clip3d), "film");
-    let timeline = AssetEntry::new("tl", "cutscene", "TimelineAsset", "timelines/cutscene.acaciadata")
-        .with_data_type_name("TimelineAsset");
+    let timeline = AssetEntry::new(
+        "tl",
+        "cutscene",
+        "acacia.timeline.timeline",
+        "timelines/cutscene.acaciadata",
+    )
+    .with_data_type_name("acacia.timeline.timeline");
     assert_eq!(asset_icon(&timeline), "film");
     let video = AssetEntry::new("v1", "intro", "acacia.video.videoclip", "videos/intro.avi")
         .with_data_type_name("acacia.video.videoclip");
@@ -258,7 +263,7 @@ fn acacia_data_ref_matches_all_data_assets() {
             .with_data_type_name("WeaponStatsData"),
         AssetEntry::new("tex", "Hero", "acacia.image.texture", "art/hero.png"),
     ];
-    assert_eq!(filtered_ids(&assets, "AcaciaDataAsset"), vec!["plain", "typed"]);
+    assert_eq!(filtered_ids(&assets, "acacia.asset.data"), vec!["plain", "typed"]);
 }
 
 #[test]

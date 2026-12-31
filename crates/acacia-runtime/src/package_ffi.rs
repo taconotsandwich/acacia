@@ -71,6 +71,11 @@ pub fn register() {
     acacia_particles3d_ffi::register();
     #[cfg(feature = "acacia-water")]
     acacia_water_ffi::register();
+    #[cfg(feature = "acacia-timeline")]
+    {
+        struct Package;
+        acacia_scripting_core::requested_assets::register::<Package>(&["acacia.timeline.timeline"]);
+    }
 }
 
 /// Run the package FFI registration an engine host runs when it builds
