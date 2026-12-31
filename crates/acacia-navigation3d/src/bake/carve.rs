@@ -324,7 +324,9 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
             }
         }
     }
-    let candidates: Vec<(u32, f32, f32, f32)> = used
+    // Sorted by x, so an edge reads only the candidates inside its x range.
+    // A candidate with no x order is inside every range.
+    let (mut candidates, unordered): (Vec<(u32, f32, f32, f32)>, Vec<(u32, f32, f32, f32)>) = used
         .iter()
         .enumerate()
         .filter_map(|(i, u)| {
@@ -335,7 +337,8 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
                 None
             }
         })
-        .collect();
+        .partition(|candidate| !candidate.1.is_nan());
+    candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
 
     // For each polygon, walk its edges and insert any candidate vertex
     // that lies strictly between the endpoints. Edges go from
@@ -386,7 +389,10 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
             let edge_y_mid = 0.5 * (v0.y + v1.y);
             // Gather (t, idx) for candidates on this edge.
             let mut hits: Vec<(f32, u32)> = Vec::new();
-            for &(ci, cx, cy, cz) in &candidates {
+            let first = candidates.partition_point(|candidate| candidate.1 < ex_min);
+            let end = candidates.partition_point(|candidate| candidate.1 <= ex_max || ex_max.is_nan());
+            let in_x_range = candidates.get(first..end).unwrap_or(&[]);
+            for &(ci, cx, cy, cz) in in_x_range.iter().chain(&unordered) {
                 if ci == v0_idx || ci == v1_idx {
                     continue;
                 }
@@ -414,6 +420,8 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
                 }
                 hits.push((t, ci));
             }
+            // Hits tied along the edge stay in vertex order.
+            hits.sort_unstable_by_key(|hit| hit.1);
             hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
             for (_, idx) in hits {
                 // Avoid inserting the same vertex twice (e.g. two
