@@ -9,6 +9,14 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <!-- The authoring calls an export only a native engine library has: a browser
+       build compiles the part that refuses the call in its place. -->
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <Compile Remove="ScriptHarnessAuthoring.Native.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaBrowser)' != 'true'">
+    <Compile Remove="ScriptHarnessAuthoring.Browser.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Engine/Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
     <ProjectReference Include="../../Testing/Acacia.Testing.csproj" AdditionalProperties="AcaciaEditor=true" />

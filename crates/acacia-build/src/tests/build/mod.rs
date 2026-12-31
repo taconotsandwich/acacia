@@ -325,8 +325,9 @@ fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
 /// An install's engine snapshot under `prefix`: the engine-build stamp, the
 /// repository's MSBuild props and SDK pin, and `Acacia.Engine` and
 /// `Acacia.Testing` projects small enough to build in a test. The engine
-/// compiles `ServerOnlyMarker` only under `ACACIA_SERVER`, and the test API
-/// `NativeOnlyMarker` only outside a browser build.
+/// compiles `ServerOnlyMarker` only under `ACACIA_SERVER`. The test API keeps
+/// `ScriptHarness` in every build, marked unsupported in a browser as the real
+/// one is, and gives it `NativeOnlyMarker` only outside a browser build.
 pub(super) fn fake_engine_snapshot(prefix: &Path) -> PathBuf {
     let snapshot = acacia_paths::install::Bundle::prefix(prefix.to_path_buf()).engine_source_dir();
     let checkout = acacia_paths::engine_source_root();
@@ -359,8 +360,9 @@ pub(super) fn fake_engine_snapshot(prefix: &Path) -> PathBuf {
          <Reference Include=\"Acacia.Engine\">\n      <HintPath>$(AcaciaTestingEngineDll)</HintPath>\n    \
          </Reference>\n  </ItemGroup>\n</Project>\n",
         "namespace Acacia.Testing;\npublic static class TestingMarker\n{\n    \
-         public static System.Type Engine => typeof(global::Acacia.EngineMarker);\n}\n#if NATIVE_PLAYER\n\
-         public static class NativeOnlyMarker { }\n#endif\n",
+         public static System.Type Engine => typeof(global::Acacia.EngineMarker);\n}\n\
+         [System.Runtime.Versioning.UnsupportedOSPlatform(\"browser\")]\npublic sealed class ScriptHarness\n{\n\
+         #if NATIVE_PLAYER\n    public void NativeOnlyMarker() { }\n#endif\n}\n",
     );
     snapshot
 }

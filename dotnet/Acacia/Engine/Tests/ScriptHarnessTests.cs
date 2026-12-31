@@ -44,6 +44,20 @@ public sealed partial class ScriptHarnessTests
             "acacia_node_create_with_dimension"
         );
 
+#if ACACIA_BROWSER
+    [Fact]
+    public void Browser_Build_Refuses_A_Harness_And_Its_Authoring()
+    {
+        var harness = Assert.Throws<PlatformNotSupportedException>(() => new ScriptHarness());
+        Assert.Contains("ScriptHarness is not supported in a browser build", harness.Message);
+
+        var authoring = Assert.Throws<PlatformNotSupportedException>(() =>
+            default(ScriptHarness)!.AddComponent<Zone2D>(null!)
+        );
+        Assert.Equal(harness.Message, authoring.Message);
+    }
+#endif
+
     [Fact]
     public void Attach_Runs_Awake_Then_OnEnable()
     {

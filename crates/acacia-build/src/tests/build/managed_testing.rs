@@ -184,6 +184,10 @@ fn a_browser_build_compiles_its_test_api_for_the_browser() {
     let holds = |name: &str| library.windows(name.len()).any(|bytes| bytes == name.as_bytes());
     assert!(holds("TestingMarker"));
     assert!(
+        holds("ScriptHarness") && holds("UnsupportedOSPlatformAttribute"),
+        "the browser test API lost the harness type a test names, or its mark"
+    );
+    assert!(
         !holds("NativeOnlyMarker"),
         "the test API was compiled for a native player"
     );

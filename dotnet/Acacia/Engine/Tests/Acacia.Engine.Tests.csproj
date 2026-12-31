@@ -16,27 +16,6 @@
     <DefineConstants>$(DefineConstants);ACACIA_ENGINE_PACKAGE_FILTERED;$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
   <Import Project="Acacia.Engine.Tests.PackageSources.props" />
-  <!-- A browser engine has no script harness, so the browser build of
-       Acacia.Testing leaves ScriptHarness out: the tests that drive one, and
-       the editor authoring for it, build only against a native engine. -->
-  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
-    <Compile Remove="Animation2DScriptApiTests.cs" />
-    <Compile Remove="CameraOutputApiTests.cs" />
-    <Compile Remove="Cinemachine/CameraBrain2DResolveTests.cs" />
-    <Compile Remove="Cinemachine/CameraBrainResolveTests.cs" />
-    <Compile Remove="InstancedMeshRendererTests.cs" />
-    <Compile Remove="Light2DExceptionTests.cs" />
-    <Compile Remove="Light3DExceptionTests.cs" />
-    <Compile Remove="ParallaxLayerTests.cs" />
-    <Compile Remove="ScriptHarnessClockScript.cs" />
-    <Compile Remove="ScriptHarnessLifecycleScript.cs" />
-    <Compile Remove="ScriptHarnessNodeCreatingScript.cs" />
-    <Compile Remove="ScriptHarnessTests.Rendering2D.cs" />
-    <Compile Remove="ScriptHarnessTests.cs" />
-    <Compile Remove="ScriptRuntimeFieldMapTests.cs" />
-    <Compile Remove="SpriteMaskTests.cs" />
-    <Compile Remove="SpriteRendererTests.cs" />
-  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.2" />
@@ -47,8 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
     <ProjectReference Include="../../Editor/Acacia.Editor.csproj" />
-    <ProjectReference Include="../../Editor/Testing/Acacia.Editor.Testing.csproj" AdditionalProperties="AcaciaEditor=true"
-                      Condition="'$(AcaciaBrowser)' != 'true'" />
+    <ProjectReference Include="../../Editor/Testing/Acacia.Editor.Testing.csproj" AdditionalProperties="AcaciaEditor=true" />
     <ProjectReference Include="../../Testing/Acacia.Testing.csproj" AdditionalProperties="AcaciaEditor=true" />
     <!--
       Reference the source generator project as an Analyzer so the
