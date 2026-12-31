@@ -336,7 +336,7 @@ internal static partial class EditorPluginBootstrap
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ExecuteStartupCommand))]
     public static unsafe int ExecuteStartupCommand(byte* commandIdPtr, int commandIdLen) =>
-        InvokeStartupString(commandIdPtr, commandIdLen, commandId => EditorCommands.Execute(commandId));
+        WithStartupSession(commandIdPtr, commandIdLen, (session, commandId) => session.ExecuteLocalCommand(commandId));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupHooks))]
     public static unsafe int RunStartupHooks(byte* hookPtr, int hookLen) =>

@@ -5,6 +5,7 @@ mod contract_snapshot;
 pub(crate) mod declaration_differential;
 mod lifecycle_reasons;
 mod project_reload;
+mod provider_order;
 mod rust_fixture;
 mod rust_producer;
 mod ticking;
@@ -142,7 +143,7 @@ impl DeclarationProducer for FixedJsonProducer {
         &self,
         _request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        _before_stop: &dyn Fn(),
+        _before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
         _after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let declarations = parse_declarations(self.0)?;

@@ -165,6 +165,7 @@ static FIXTURE_BUILD_PROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::BuildProcessor(EditorBuildProcessor {
         type_name: "Fixture.Build.StripDebugSymbols",
+        order: 0,
     }),
 };
 
@@ -174,6 +175,7 @@ static FIXTURE_ASSET_POSTPROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::AssetPostprocessor(EditorAssetPostprocessor {
         type_name: "Fixture.Assets.GenerateThumbnails",
+        order: 0,
     }),
 };
 

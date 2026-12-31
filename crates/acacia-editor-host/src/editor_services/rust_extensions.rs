@@ -11,7 +11,7 @@ pub(super) mod persistence;
 use super::EditorServices;
 use crate::{
     builds::BuildStage,
-    editor_events::{EditorCode, EditorEvent, PlayModeHook},
+    editor_events::{EditorCode, EditorEvent, ManagedProviderCode, PlayModeHook},
     import_watcher::ImportedAssetChanges,
     managed_editor::{ExtensionProvider, RustEditor},
 };
@@ -251,7 +251,7 @@ impl EditorServices {
         let code = ExtensionEditorCode {
             managed: invocations
                 .uses_coreclr()
-                .then(|| Rc::new(crate::editor_events::ManagedEditorCode) as Rc<dyn EditorCode>),
+                .then(|| Rc::new(crate::editor_events::ManagedEditorCode) as Rc<dyn ManagedProviderCode>),
             rust: self
                 .rust_providers()
                 .into_iter()
@@ -272,7 +272,7 @@ impl EditorServices {
 
 struct ExtensionEditorCode {
     /// The managed session's code, when the session runs C# editor code.
-    managed: Option<Rc<dyn EditorCode>>,
+    managed: Option<Rc<dyn ManagedProviderCode>>,
     /// The running Rust code of the package editors.
     rust: Vec<RustEditor>,
     /// The provider of each command, for the commands of a provider whose
@@ -310,7 +310,9 @@ fn strings(
 
 /// The commands a Rust editor's validators disable, and the validators
 /// that failed.
-fn validators(editor: &RustEditor) -> Result<(Vec<String>, Vec<String>), crate::editor_events::EditorCodeError> {
+pub(super) fn validators(
+    editor: &RustEditor,
+) -> Result<(Vec<String>, Vec<String>), crate::editor_events::EditorCodeError> {
     let state = editor.call("disabledCommands", Value::Null)?;
     Ok((
         strings(Ok(state["disabled"].clone()))?,
@@ -338,48 +340,32 @@ impl ExtensionEditorCode {
             source,
         )
     }
-
-    fn rust(&self, operation: &str, arguments: &Value, stop_on_failure: bool) -> Vec<String> {
-        let mut failures = Vec::new();
-        for editor in &self.rust {
-            failures.extend(
-                strings(editor.call(operation, arguments.clone())).unwrap_or_else(|error| vec![error.to_string()]),
-            );
-            if stop_on_failure && !failures.is_empty() {
-                break;
-            }
-        }
-        failures
-    }
-
-    fn collect(
-        &self,
-        managed: impl FnOnce(&dyn EditorCode) -> Result<Vec<String>, crate::editor_events::EditorCodeError>,
-        operation: &str,
-        arguments: Value,
-        stop_on_failure: bool,
-    ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
-        let mut values = Vec::new();
-        if let Some(code) = &self.managed {
-            values.extend(managed(code.as_ref()).unwrap_or_else(|error| vec![error.to_string()]));
-        }
-
-        if stop_on_failure && !values.is_empty() {
-            return Ok(values);
-        }
-        values.extend(self.rust(operation, &arguments, stop_on_failure));
-        Ok(values)
-    }
 }
 
 impl EditorCode for ExtensionEditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), crate::editor_events::EditorCodeError> {
-        let failures = self.collect(
-            |code| code.run_hooks(hook).map(|()| Vec::new()),
-            "hooks",
-            hook.name().into(),
-            false,
-        )?;
+        let mut failures = Vec::new();
+        for provider in ExtensionProvider::CODE_START_ORDER {
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    if let Some(code) = &self.managed
+                        && let Err(error) = code.run_hooks(hook)
+                    {
+                        failures.push(error.to_string());
+                    }
+                }
+                ExtensionProvider::Linked => {
+                    let argument = Value::String(hook.name().to_owned());
+                    for editor in &self.rust {
+                        failures.extend(
+                            strings(editor.call("hooks", argument.clone()))
+                                .unwrap_or_else(|error| vec![error.to_string()]),
+                        );
+                    }
+                }
+                ExtensionProvider::Native => {}
+            }
+        }
         Ok(acacia_editor_protocol::join_failures(failures)?)
     }
 
@@ -395,23 +381,33 @@ impl EditorCode for ExtensionEditorCode {
             self.native.raise(event);
         }
         let mut failures = Vec::new();
-        if let Some(code) = &self.managed
-            && code.has_subscribers(kind)
-            && let Err(error) = code.raise(event)
-        {
-            failures.push(error.to_string());
-        }
-        let subscribed_rust: Vec<_> = self
-            .rust
-            .iter()
-            .filter(|editor| editor.has_event_subscribers(kind))
-            .collect();
-        if !subscribed_rust.is_empty() {
-            let arguments: Value = serde_json::from_str(&event.to_json())?;
-            for editor in subscribed_rust {
-                failures.extend(
-                    strings(editor.call("event", arguments.clone())).unwrap_or_else(|error| vec![error.to_string()]),
-                );
+        for provider in ExtensionProvider::CODE_START_ORDER {
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    if let Some(code) = &self.managed
+                        && code.has_subscribers(kind)
+                        && let Err(error) = code.raise(event)
+                    {
+                        failures.push(error.to_string());
+                    }
+                }
+                ExtensionProvider::Linked => {
+                    let subscribed_rust: Vec<_> = self
+                        .rust
+                        .iter()
+                        .filter(|editor| editor.has_event_subscribers(kind))
+                        .collect();
+                    if !subscribed_rust.is_empty() {
+                        let arguments: Value = serde_json::from_str(&event.to_json())?;
+                        for editor in subscribed_rust {
+                            failures.extend(
+                                strings(editor.call("event", arguments.clone()))
+                                    .unwrap_or_else(|error| vec![error.to_string()]),
+                            );
+                        }
+                    }
+                }
+                ExtensionProvider::Native => {}
             }
         }
         Ok(acacia_editor_protocol::join_failures(failures)?)
@@ -422,23 +418,32 @@ impl EditorCode for ExtensionEditorCode {
     fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut disabled = Vec::new();
         let mut failures = Vec::new();
-        if let Some(code) = &self.managed {
-            match code.disabled_commands() {
-                Ok(commands) => disabled.extend(commands),
-                Err(error) => failures.push(self.unreadable(ExtensionProvider::CoreClr, &error, &mut disabled)),
-            }
-        }
-        for editor in &self.rust {
-            match validators(editor) {
-                Ok((commands, validator_failures)) => {
-                    disabled.extend(commands);
-                    failures.extend(
-                        validator_failures.into_iter().map(|failure| {
-                            acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions")
-                        }),
-                    );
+        for provider in ExtensionProvider::CODE_START_ORDER {
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    if let Some(code) = &self.managed {
+                        match code.disabled_commands() {
+                            Ok(commands) => disabled.extend(commands),
+                            Err(error) => {
+                                failures.push(self.unreadable(ExtensionProvider::CoreClr, &error, &mut disabled))
+                            }
+                        }
+                    }
                 }
-                Err(error) => failures.push(self.unreadable(editor.provider(), &error, &mut disabled)),
+                ExtensionProvider::Linked => {
+                    for editor in &self.rust {
+                        match validators(editor) {
+                            Ok((commands, validator_failures)) => {
+                                disabled.extend(commands);
+                                failures.extend(validator_failures.into_iter().map(|failure| {
+                                    acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions")
+                                }));
+                            }
+                            Err(error) => failures.push(self.unreadable(editor.provider(), &error, &mut disabled)),
+                        }
+                    }
+                }
+                ExtensionProvider::Native => {}
             }
         }
         if let Some(session) = self.session.upgrade()
@@ -454,24 +459,67 @@ impl EditorCode for ExtensionEditorCode {
     }
 
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
-        self.collect(
-            |code| code.run_build_processors(stage),
-            "buildProcessors",
-            serde_json::from_str(&stage.to_json())?,
-            matches!(stage, BuildStage::Preprocess(_)),
-        )
+        let stop_on_failure = matches!(stage, BuildStage::Preprocess(_));
+        let base_arguments: Value = serde_json::from_str(&stage.to_json())?;
+        let mut failures = Vec::new();
+        for processor in self.invocations.ordered_build_processors() {
+            let outcome = match processor.provider {
+                ExtensionProvider::CoreClr => match &self.managed {
+                    Some(code) => code
+                        .run_build_processor(stage, &processor.type_name)
+                        .unwrap_or_else(|error| vec![error.to_string()]),
+                    None => continue,
+                },
+                ExtensionProvider::Linked => {
+                    let Some(editor) = self.rust.iter().find(|editor| editor.provider() == processor.provider) else {
+                        continue;
+                    };
+                    let mut arguments = base_arguments.clone();
+                    if let Some(object) = arguments.as_object_mut() {
+                        object.insert("processor".to_owned(), Value::String(processor.type_name.clone()));
+                    }
+                    strings(editor.call("buildProcessors", arguments)).unwrap_or_else(|error| vec![error.to_string()])
+                }
+                ExtensionProvider::Native => continue,
+            };
+            failures.extend(outcome);
+            if stop_on_failure && !failures.is_empty() {
+                break;
+            }
+        }
+        Ok(failures)
     }
 
     fn run_asset_postprocessors(
         &self,
         changes: &ImportedAssetChanges,
     ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
-        self.collect(
-            |code| code.run_asset_postprocessors(changes),
-            "assetPostprocessors",
-            crate::editor_events::asset_changes_json(changes),
-            false,
-        )
+        let changes_json = crate::editor_events::asset_changes_json(changes);
+        let mut failures = Vec::new();
+        for processor in self.invocations.ordered_asset_postprocessors() {
+            let outcome = match processor.provider {
+                ExtensionProvider::CoreClr => match &self.managed {
+                    Some(code) => code
+                        .run_asset_postprocessor(changes, &processor.type_name)
+                        .unwrap_or_else(|error| vec![error.to_string()]),
+                    None => continue,
+                },
+                ExtensionProvider::Linked => {
+                    let Some(editor) = self.rust.iter().find(|editor| editor.provider() == processor.provider) else {
+                        continue;
+                    };
+                    let arguments = serde_json::json!({
+                        "changes": changes_json,
+                        "processor": processor.type_name,
+                    });
+                    strings(editor.call("assetPostprocessors", arguments))
+                        .unwrap_or_else(|error| vec![error.to_string()])
+                }
+                ExtensionProvider::Native => continue,
+            };
+            failures.extend(outcome);
+        }
+        Ok(failures)
     }
 }
 

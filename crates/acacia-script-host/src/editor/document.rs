@@ -78,10 +78,14 @@ pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel)
                     });
             }
             EditorDeclarationKind::BuildProcessor(processor) => {
-                document.build_processors.push(processor_of(processor.type_name));
+                document
+                    .build_processors
+                    .push(processor_of(processor.type_name, processor.order));
             }
             EditorDeclarationKind::AssetPostprocessor(processor) => {
-                document.asset_postprocessors.push(processor_of(processor.type_name));
+                document
+                    .asset_postprocessors
+                    .push(processor_of(processor.type_name, processor.order));
             }
             EditorDeclarationKind::Hook(hook) => document.hooks.push(hook_of(hook)),
             EditorDeclarationKind::GizmoDrawer(drawer) => document.gizmos.push(gizmo_of(drawer)),
@@ -108,6 +112,8 @@ pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel)
         }
     }
 
+    document.build_processors.sort_by_key(|processor| processor.order);
+    document.asset_postprocessors.sort_by_key(|processor| processor.order);
     document
         .hooks
         .sort_by_key(|hook| (hook_kind_index(&hook.kind), hook.order));
@@ -269,9 +275,10 @@ fn component_editor_of(editor: &EditorComponentEditor, level: DeclarationLevel) 
     }
 }
 
-fn processor_of(type_name: &str) -> ManagedTypeDeclaration {
+fn processor_of(type_name: &str, order: i32) -> ManagedTypeDeclaration {
     ManagedTypeDeclaration {
         type_name: type_name.to_string(),
+        order,
     }
 }
 

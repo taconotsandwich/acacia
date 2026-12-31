@@ -5,9 +5,10 @@ namespace Acacia.Editor;
 
 /// <summary>
 /// The <see cref="BuildProcessor"/> subclasses of the loaded editor code, in
-/// the order they run: <c>[ExecutionOrder]</c>, then the order the generated
+/// declaration order: <c>[ExecutionOrder]</c>, then the order the generated
 /// tables list them in, which is assembly reference order and then type full
-/// name.
+/// name. The native host loop drives execution order across providers and
+/// selects one processor per call.
 /// </summary>
 internal sealed class ManagedBuildProcessors
 {
@@ -20,68 +21,100 @@ internal sealed class ManagedBuildProcessors
 
     public static ManagedBuildProcessors Empty { get; } = new(Array.Empty<EditorBuildProcessorEntry>());
 
+    public IReadOnlyList<EditorBuildProcessorEntry> Entries => _processors;
+
     public IReadOnlyList<Type> Types => _processors.Select(entry => entry.ProcessorType).ToArray();
 
     /// <summary>
-    /// Run one stage the native editor sent: <c>preprocess</c> with the build,
-    /// or <c>postprocess</c> with its report. Returns the failures.
+    /// Run one stage for the single processor named by the required
+    /// <c>processor</c> field: <c>preprocess</c> with the build, or
+    /// <c>postprocess</c> with its report. Returns the failure, if any.
     /// </summary>
     public IReadOnlyList<string> Run(string stageJson)
     {
         using var document = JsonDocument.Parse(stageJson);
         var root = document.RootElement;
-        return root.GetProperty("stage").GetString() switch
+        var stage = root.GetProperty("stage").GetString();
+        if (stage is not ("preprocess" or "postprocess"))
         {
-            "preprocess" => Preprocess(PlayerBuildJson.Profile(root.GetProperty("build"))) is { } failure
+            throw new ArgumentException($"Unknown build processor stage '{stage}'.");
+        }
+
+        if (
+            !root.TryGetProperty("processor", out var processorElement)
+            || processorElement.ValueKind != JsonValueKind.String
+        )
+        {
+            throw new ArgumentException("Build processor selector must be a string.");
+        }
+
+        var processor = processorElement.GetString();
+        if (string.IsNullOrWhiteSpace(processor))
+        {
+            throw new ArgumentException("Build processor selector must not be empty.");
+        }
+
+        return stage switch
+        {
+            "preprocess" => Preprocess(PlayerBuildJson.Profile(root.GetProperty("build")), processor) is { } failure
                 ? new[] { failure }
                 : Array.Empty<string>(),
-            "postprocess" => Postprocess(PlayerBuildJson.Report(root.GetProperty("report"))),
-            var stage => throw new ArgumentException($"Unknown build processor stage '{stage}'."),
+            _ => Postprocess(PlayerBuildJson.Report(root.GetProperty("report")), processor),
         };
     }
 
     /// <summary>
-    /// Run each <see cref="BuildProcessor.OnPreprocessBuild"/> in order. The
-    /// first one that throws stops the rest and fails the build; the result
-    /// says which and why, and is null when all ran.
+    /// Run <see cref="BuildProcessor.OnPreprocessBuild"/> on the single
+    /// processor named by <paramref name="processor"/>; returns null on
+    /// success or a formatted failure message.
     /// </summary>
-    public string? Preprocess(BuildProfile profile)
+    public string? Preprocess(BuildProfile profile, string processor)
     {
-        foreach (var entry in _processors)
+        ArgumentException.ThrowIfNullOrWhiteSpace(processor);
+        var entry = Find(processor);
+        if (entry is null)
         {
-            try
-            {
-                entry.Create().OnPreprocessBuild(profile);
-            }
-            catch (Exception error)
-            {
-                return $"Build preprocessor {entry.ProcessorType.FullName} failed: {error.Message}";
-            }
+            return $"Build preprocessor {processor} was not found.";
         }
 
-        return null;
+        try
+        {
+            entry.Create().OnPreprocessBuild(profile);
+            return null;
+        }
+        catch (Exception error)
+        {
+            return $"Build preprocessor {entry.ProcessorType.FullName} failed: {error.Message}";
+        }
     }
 
     /// <summary>
-    /// Run every <see cref="BuildProcessor.OnPostprocessBuild"/> in order. The
-    /// build is over, so one that throws does not stop the rest; the result
-    /// lists the failures.
+    /// Run <see cref="BuildProcessor.OnPostprocessBuild"/> on the single
+    /// processor named by <paramref name="processor"/>; returns an empty list
+    /// on success or the formatted failure message.
     /// </summary>
-    public IReadOnlyList<string> Postprocess(BuildReport report)
+    public IReadOnlyList<string> Postprocess(BuildReport report, string processor)
     {
-        var failures = new List<string>();
-        foreach (var entry in _processors)
+        ArgumentException.ThrowIfNullOrWhiteSpace(processor);
+        var entry = Find(processor);
+        if (entry is null)
         {
-            try
-            {
-                entry.Create().OnPostprocessBuild(report);
-            }
-            catch (Exception error)
-            {
-                failures.Add($"Build postprocessor {entry.ProcessorType.FullName} failed: {error.Message}");
-            }
+            return new[] { $"Build postprocessor {processor} was not found." };
         }
 
-        return failures;
+        try
+        {
+            entry.Create().OnPostprocessBuild(report);
+            return Array.Empty<string>();
+        }
+        catch (Exception error)
+        {
+            return new[] { $"Build postprocessor {entry.ProcessorType.FullName} failed: {error.Message}" };
+        }
     }
+
+    private EditorBuildProcessorEntry? Find(string processor) =>
+        _processors.FirstOrDefault(entry =>
+            string.Equals(entry.ProcessorType.FullName ?? entry.ProcessorType.Name, processor, StringComparison.Ordinal)
+        );
 }

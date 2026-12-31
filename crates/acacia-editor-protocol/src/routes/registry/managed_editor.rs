@@ -199,7 +199,7 @@ crate::route_group! {
         kind: Command,
         scope: Window,
         agent: true,
-        description: "Run a command C# editor code registered.",
+        description: "Run a registered editor command across loaded providers.",
         arguments: [
             ("commandId", "string", false, "Id of the command to run without arguments. Give this or context."),
             (
@@ -213,7 +213,8 @@ crate::route_group! {
         requirements: [RouteRequirement::VisibleEditor],
         refresh: [],
         notes: [
-            "The command is C# code: it answers once the command returned, and an exception it throws is the error.",
+            "Dispatches to the provider (C#, linked package editor, or native plugin) that registered the command; \
+             a handler failure is returned as the error.",
         ],
     }
     EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS => CommandsGetRegisteredCommands {
@@ -221,7 +222,7 @@ crate::route_group! {
         kind: Query,
         scope: Window,
         agent: true,
-        description: "List the commands C# editor code registered.",
+        description: "List the editor commands registered across loaded providers.",
         arguments: [],
         result: "list<object { id: string, displayName: string, category: string, description: string }>",
         requirements: [RouteRequirement::VisibleEditor],
@@ -247,7 +248,7 @@ crate::route_group! {
         kind: Query,
         scope: Window,
         agent: true,
-        description: "List the menu items C# editor code registered.",
+        description: "List the menu items registered across loaded providers.",
         arguments: [],
         result: "list<object { path: string, commandId: string, order: i32 }>",
         requirements: [RouteRequirement::VisibleEditor],
@@ -259,7 +260,7 @@ crate::route_group! {
         kind: Query,
         scope: Window,
         agent: true,
-        description: "List the shortcuts C# editor code registered.",
+        description: "List the shortcuts registered across loaded providers.",
         arguments: [],
         result: "list<object { commandId: string, shortcut: string, context?: string }>",
         requirements: [RouteRequirement::VisibleEditor],

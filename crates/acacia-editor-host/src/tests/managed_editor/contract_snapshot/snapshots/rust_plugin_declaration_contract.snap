@@ -113,12 +113,14 @@ expression: document
   ],
   "buildProcessors": [
     {
-      "typeName": "Fixture.Build.StripDebugSymbols"
+      "typeName": "Fixture.Build.StripDebugSymbols",
+      "order": 0
     }
   ],
   "assetPostprocessors": [
     {
-      "typeName": "Fixture.Assets.GenerateThumbnails"
+      "typeName": "Fixture.Assets.GenerateThumbnails",
+      "order": 0
     }
   ],
   "hooks": [

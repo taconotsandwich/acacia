@@ -34,8 +34,18 @@ impl LinkedDeclarations {
 pub fn load_builtin_editor_declarations(
     linked: &LinkedDeclarations,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
+    load_builtin_editor_declarations_with(linked, &|| Ok(()), &|| Ok(super::NativeLibraries::new()))
+}
+
+/// [`load_builtin_editor_declarations`] with stop hooks run in
+/// [`ExtensionProvider::CODE_STOP_ORDER`] around the CoreCLR session swap.
+pub(crate) fn load_builtin_editor_declarations_with(
+    linked: &LinkedDeclarations,
+    before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    after_stop: &dyn Fn() -> Result<super::NativeLibraries, ManagedEditorLoadError>,
+) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let mut declarations = LoadedEditorDeclarations::from_provider(
-        super::bootstrap::coreclr_builtin_declarations()?,
+        super::bootstrap::coreclr_builtin_declarations_with(before_stop, after_stop)?,
         ExtensionProvider::CoreClr,
     );
 
@@ -55,10 +65,15 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
 }
 
 /// Lifecycle hooks run while loading or reloading project declarations.
+/// Providers stop in [`ExtensionProvider::CODE_STOP_ORDER`] (`Linked`, then
+/// `CoreClr`) once candidate validation passes, native plugins replace while
+/// no editor code runs, and providers start in
+/// [`ExtensionProvider::CODE_START_ORDER`] (`CoreClr`, then `Linked`).
 pub struct ReloadHooks<'a> {
-    /// Runs after candidate validation succeeds and before the previous managed session stops.
+    /// Runs after candidate validation succeeds and before any provider stops.
     pub before_stop: &'a dyn Fn(),
-    /// Runs once the previous managed session has stopped, to retire linked package editors.
+    /// Runs during the stop phase in [`ExtensionProvider::CODE_STOP_ORDER`],
+    /// before the previous managed session stops.
     pub retire_rust: &'a dyn Fn() -> Result<(), ManagedEditorLoadError>,
     /// Runs once between stopping old code and starting new code, returning the reloaded native plugins.
     pub replace_native_plugins: &'a dyn Fn() -> super::producer::NativeLibraries,
@@ -105,12 +120,22 @@ pub fn load_project_startup_declarations(
         }
         None => (None, None),
     };
-    let retired = std::cell::Cell::new(false);
+    let stopped = std::cell::Cell::new(false);
     let replaced = std::cell::Cell::new(false);
-    let retire_and_replace = || -> Result<super::producer::NativeLibraries, ManagedEditorLoadError> {
-        if !retired.replace(true) {
-            (hooks.retire_rust)()?;
+    let stop_before_coreclr = || -> Result<(), ManagedEditorLoadError> {
+        if !stopped.replace(true) {
+            (hooks.before_stop)();
+            for provider in ExtensionProvider::CODE_STOP_ORDER {
+                match provider {
+                    ExtensionProvider::Linked => (hooks.retire_rust)()?,
+                    ExtensionProvider::CoreClr => break,
+                    ExtensionProvider::Native => {}
+                }
+            }
         }
+        Ok(())
+    };
+    let replace_plugins = || -> Result<super::producer::NativeLibraries, ManagedEditorLoadError> {
         if replaced.replace(true) {
             Ok(Default::default())
         } else {
@@ -131,8 +156,8 @@ pub fn load_project_startup_declarations(
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
                     Ok(())
                 },
-                hooks.before_stop,
-                &retire_and_replace,
+                &stop_before_coreclr,
+                &replace_plugins,
             );
             match result {
                 Ok(document) => LoadedEditorDeclarations::from_provider(document, ExtensionProvider::CoreClr),
@@ -153,10 +178,8 @@ pub fn load_project_startup_declarations(
     declarations.append(linked, "managed editor", "package editors")?;
     declarations.window_state = saved_state;
     declarations.window_state_warnings = window_state_warnings;
-    if !retired.get() {
-        (hooks.before_stop)();
-    }
-    retire_and_replace()?;
+    stop_before_coreclr()?;
+    replace_plugins()?;
     Ok(declarations)
 }
 

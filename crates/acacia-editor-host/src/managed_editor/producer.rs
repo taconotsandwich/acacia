@@ -27,15 +27,16 @@ pub struct DeclarationLoadRequest<'a> {
 pub trait DeclarationProducer {
     /// Load (or reload) the startup declarations for `request`.
     /// A producer that runs code calls `before_stop` after candidate
-    /// validation passes and before stopping old code (marking the point of
-    /// no return), then calls `after_stop` once its old code has stopped and
-    /// before its new code starts, returning the libraries the new code can
-    /// import.
+    /// validation passes and before stopping its own old code (marking the
+    /// point of no return and stopping any providers that precede it in
+    /// [`super::ExtensionProvider::CODE_STOP_ORDER`]), then calls `after_stop`
+    /// once its old code has stopped and before its new code starts, returning
+    /// the libraries the new code can import.
     fn reload_declarations(
         &self,
         request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        before_stop: &dyn Fn(),
+        before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
         after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError>;
 
@@ -55,7 +56,7 @@ pub trait DeclarationProducer {
                 engine_packages,
             },
             validate,
-            &|| {},
+            &|| Ok(()),
             &|| Ok(NativeLibraries::new()),
         )
     }
@@ -70,7 +71,7 @@ impl DeclarationProducer for CoreClrDeclarationProducer {
         &self,
         request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        before_stop: &dyn Fn(),
+        before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
         after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         coreclr_startup_declarations(request, validate, before_stop, after_stop)

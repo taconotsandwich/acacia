@@ -410,7 +410,7 @@ public static class Zeta
         },
         None,
         &|_| Ok(()),
-        &|| {},
+        &|| Ok(()),
         &|| Ok(Default::default()),
     )
     .unwrap();
@@ -466,7 +466,7 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
             &self,
             _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-            _: &dyn Fn(),
+            _: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations {
@@ -561,12 +561,12 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
             &self,
             _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-            before_stop: &dyn Fn(),
+            before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
             after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations::default();
             validate(&candidate)?;
-            before_stop();
+            before_stop()?;
             after_stop()?;
             Err(ManagedEditorLoadError::BootstrapFailed {
                 code: -2,
@@ -618,12 +618,12 @@ fn before_stop_failure_falls_back_to_builtin_with_error_and_notification() {
             &self,
             _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-            before_stop: &dyn Fn(),
+            before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations::default();
             validate(&candidate)?;
-            before_stop();
+            before_stop()?;
             Err(ManagedEditorLoadError::BootstrapFailed {
                 code: -2,
                 detail: "managed stop failed".into(),
@@ -675,7 +675,7 @@ fn validation_failure_keeps_old_declarations_and_linked_editors_without_notifica
             &self,
             _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-            _: &dyn Fn(),
+            _: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
         ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
             let candidate = ManagedEditorDeclarations::default();
@@ -853,7 +853,7 @@ impl DeclarationProducer for CommitThrowsProducer {
         &self,
         request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        before_stop: &dyn Fn(),
+        before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
         after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let _load = super::bootstrap::STARTUP_LOAD_GATE
@@ -921,7 +921,7 @@ impl DeclarationProducer for CommitThrowsProducer {
             std::str::from_utf8(unsafe { std::slice::from_raw_parts(result_ptr, result_len as usize) }).unwrap();
         let candidate = super::declarations::parse_declarations(candidate_json).unwrap();
         validate(&candidate).unwrap();
-        before_stop();
+        before_stop().unwrap();
         assert_eq!(stop(), 0, "{}", super::bootstrap::read_error(runtime, &editor_dll));
         super::bootstrap::persist_captured_window_state(runtime, &editor_dll);
         let libraries = serde_json::to_vec(&after_stop().unwrap()).unwrap();

@@ -1,12 +1,23 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::routes::{
-    AssetsRoute, BuiltinRoute, LiveArguments, LiveRoute, Route, RouteArgumentError, RouteSpec, route_spec,
-    validate_argument_types, validate_live_arguments,
+    AssetsRoute, BuiltinRoute, LiveArguments, LiveRoute, ManagedEditorRoute, Route, RouteArgumentError, RouteSpec,
+    route_spec, validate_argument_types, validate_live_arguments,
 };
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_scripting_tools::RouteScope;
 
 use crate::editor_services::EditorServices;
+
+/// The five editor `Commands.*` routes served by the host across C#, linked
+/// package editors, and native plugins.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommandsRoute {
+    Execute,
+    GetRegisteredCommands,
+    Search,
+    GetRegisteredMenuItems,
+    GetRegisteredShortcuts,
+}
 
 /// What in an editor runs a route.
 enum RouteHandler {
@@ -14,6 +25,8 @@ enum RouteHandler {
     Live,
     /// The editor host, on the session.
     Host,
+    /// Host-served extension commands routes across C#, linked Rust, and native providers.
+    Commands(CommandsRoute),
     /// C# editor code.
     Managed,
     /// The session's board.
@@ -26,6 +39,19 @@ enum RouteHandler {
 fn route_handler(spec: &RouteSpec) -> Option<RouteHandler> {
     match spec.route {
         Route::Live(_) => Some(RouteHandler::Live),
+        Route::ManagedEditor(ManagedEditorRoute::CommandsExecute) => {
+            Some(RouteHandler::Commands(CommandsRoute::Execute))
+        }
+        Route::ManagedEditor(ManagedEditorRoute::CommandsGetRegisteredCommands) => {
+            Some(RouteHandler::Commands(CommandsRoute::GetRegisteredCommands))
+        }
+        Route::ManagedEditor(ManagedEditorRoute::CommandsSearch) => Some(RouteHandler::Commands(CommandsRoute::Search)),
+        Route::ManagedEditor(ManagedEditorRoute::CommandsGetRegisteredMenuItems) => {
+            Some(RouteHandler::Commands(CommandsRoute::GetRegisteredMenuItems))
+        }
+        Route::ManagedEditor(ManagedEditorRoute::CommandsGetRegisteredShortcuts) => {
+            Some(RouteHandler::Commands(CommandsRoute::GetRegisteredShortcuts))
+        }
         Route::ManagedEditor(_) => Some(RouteHandler::Managed),
         Route::Builtin(route) => Some(RouteHandler::Builtin(route)),
         Route::Project(_) => Some(RouteHandler::Worker),
@@ -66,7 +92,13 @@ fn serves_scope(services: &EditorServices, scope: RouteScope) -> bool {
 pub(crate) fn serves(services: &EditorServices, spec: &RouteSpec) -> bool {
     serves_scope(services, spec.scope)
         && match route_handler(spec) {
-            Some(RouteHandler::Live | RouteHandler::Host | RouteHandler::Builtin(_) | RouteHandler::Worker) => true,
+            Some(
+                RouteHandler::Live
+                | RouteHandler::Host
+                | RouteHandler::Commands(_)
+                | RouteHandler::Builtin(_)
+                | RouteHandler::Worker,
+            ) => true,
             Some(RouteHandler::Managed) => services.uses_managed_extensions(),
             None => false,
         }
@@ -85,6 +117,7 @@ pub(crate) fn scope_refusal(services: &EditorServices, name: &str, scope: RouteS
 pub enum ControlRoute {
     Live(LiveArguments),
     Host(&'static RouteSpec),
+    Commands(CommandsRoute),
     Managed,
     Builtin(BuiltinRoute),
     Worker(&'static RouteSpec),
@@ -106,6 +139,9 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
         }
         Some(RouteHandler::Host) => Ok(ControlRoute::Host(spec)),
         Some(RouteHandler::Live) => validate_live_arguments(spec, &request.arguments).map(ControlRoute::Live),
+        Some(RouteHandler::Commands(route)) => {
+            validate_argument_types(spec, &request.arguments).map(|()| ControlRoute::Commands(route))
+        }
         Some(RouteHandler::Managed) => {
             validate_argument_types(spec, &request.arguments).map(|()| ControlRoute::Managed)
         }

@@ -10,6 +10,10 @@ public sealed class ManagedAssetPostprocessorsTests
     private static readonly AssetId Gone = AssetId.Parse("5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f002");
     private static readonly AssetId Moved = AssetId.Parse("5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f003");
 
+    private static readonly string AtlasName = typeof(AtlasPostprocessor).FullName!;
+    private static readonly string RefuseName = typeof(RefusePostprocessor).FullName!;
+    private static readonly string ThumbnailsName = typeof(ThumbnailsPostprocessor).FullName!;
+
     private static string ChangesJson =>
         $$"""[{"kind":"imported","asset":"{{Hero}}","path":"assets/hero.test","oldPath":null},"""
         + $$"""{"kind":"deleted","asset":"{{Gone}}","path":"assets/gone.test","oldPath":null},"""
@@ -27,16 +31,26 @@ public sealed class ManagedAssetPostprocessorsTests
         );
 
     [Fact]
-    public void Postprocessors_AllRunInOrder_AndListEachFailure()
+    public void Entries_AreSortedByExecutionOrder_AndSinglePostprocessorFormatsFailure()
     {
         var postprocessors = Postprocessors();
-        Log.Clear();
-
-        var failures = postprocessors.Postprocess(
-            new AssetChanges(new[] { new AssetChangeEvent(AssetChangeKind.Imported, Hero, "assets/hero.test", null) })
+        Assert.Equal(
+            new[] { typeof(AtlasPostprocessor), typeof(RefusePostprocessor), typeof(ThumbnailsPostprocessor) },
+            postprocessors.Types
         );
+        Assert.Equal(new[] { -5, 0, 10 }, postprocessors.Entries.Select(entry => entry.Order).ToArray());
 
-        Assert.Equal(new[] { $"Asset postprocessor {typeof(RefusePostprocessor).FullName} failed: no room" }, failures);
+        Log.Clear();
+        var changes = new AssetChanges(
+            new[] { new AssetChangeEvent(AssetChangeKind.Imported, Hero, "assets/hero.test", null) }
+        );
+        var failures = new List<string>();
+        foreach (var entry in postprocessors.Entries)
+        {
+            failures.AddRange(postprocessors.Postprocess(changes, entry.PostprocessorType.FullName!));
+        }
+
+        Assert.Equal(new[] { $"Asset postprocessor {RefuseName} failed: no room" }, failures);
         Assert.Equal(new[] { "atlas 1", "refuse", "thumbnails" }, Log);
     }
 
@@ -46,7 +60,7 @@ public sealed class ManagedAssetPostprocessorsTests
         var postprocessors = Postprocessors();
         Log.Clear();
 
-        postprocessors.Run(ChangesJson);
+        Assert.Empty(postprocessors.Run($$"""{"changes":{{ChangesJson}},"processor":"{{AtlasName}}"}"""));
 
         var changes = Assert.IsType<AssetChanges>(AtlasPostprocessor.Last);
         AssertChanges(changes);
@@ -67,12 +81,44 @@ public sealed class ManagedAssetPostprocessorsTests
     }
 
     [Fact]
-    public void Run_RejectsBareIdsAndMovesWithoutTheirOldPath()
+    public void Run_RejectsBareArrayBareIdsAndMovesWithoutTheirOldPath()
     {
-        Assert.Throws<InvalidOperationException>(() => Postprocessors().Run("""{"imported":[],"removed":[]}"""));
+        var postprocessors = Postprocessors();
+        Assert.Throws<InvalidOperationException>(() => postprocessors.Run(ChangesJson));
+        Assert.Throws<InvalidOperationException>(() => postprocessors.Run("""{"imported":[],"removed":[]}"""));
+        var movedJson = $$"""{"kind":"moved","asset":"{{Moved}}","path":"assets/new.test","oldPath":null}""";
         Assert.Throws<ArgumentException>(() =>
-            Postprocessors().Run($$"""[{"kind":"moved","asset":"{{Moved}}","path":"assets/new.test","oldPath":null}]""")
+            postprocessors.Run($$"""{"changes":[{{movedJson}}],"processor":"{{AtlasName}}"}""")
         );
+    }
+
+    [Fact]
+    public void Run_RequiresValidProcessorSelector_AndReportsMissingPostprocessor()
+    {
+        var postprocessors = Postprocessors();
+        Log.Clear();
+
+        var failures = postprocessors.Run($$"""{"changes":{{ChangesJson}},"processor":"{{ThumbnailsName}}"}""");
+
+        Assert.Empty(failures);
+        Assert.Equal(new[] { "thumbnails" }, Log);
+
+        var missing = postprocessors.Run($$"""{"changes":{{ChangesJson}},"processor":"Missing.Postprocessor"}""");
+        Assert.Single(missing);
+        Assert.Contains("Missing.Postprocessor", missing[0]);
+
+        foreach (
+            var bad in new[]
+            {
+                $$"""{"changes":{{ChangesJson}}}""",
+                $$"""{"changes":{{ChangesJson}},"processor":null}""",
+                $$"""{"changes":{{ChangesJson}},"processor":42}""",
+                $$"""{"changes":{{ChangesJson}},"processor":"   "}""",
+            }
+        )
+        {
+            Assert.Throws<ArgumentException>(() => postprocessors.Run(bad));
+        }
     }
 
     // Listed out of order: the order, not the listing, decides.

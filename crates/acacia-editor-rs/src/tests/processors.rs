@@ -139,6 +139,7 @@ static PROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: env!("CARGO_CRATE_NAME"),
     kind: EditorDeclarationKind::BuildProcessor(EditorBuildProcessor {
         type_name: "fixture.processor",
+        order: 0,
     }),
 };
 
@@ -217,7 +218,10 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
     });
     assert_eq!(
         session
-            .call("buildProcessors", &json!({"stage": "preprocess", "build": build}))
+            .call(
+                "buildProcessors",
+                &json!({"stage": "preprocess", "build": build, "processor": "fixture.processor"}),
+            )
             .unwrap(),
         json!([])
     );
@@ -227,7 +231,10 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
     });
     assert_eq!(
         session
-            .call("buildProcessors", &json!({"stage": "postprocess", "report": report}))
+            .call(
+                "buildProcessors",
+                &json!({"stage": "postprocess", "report": report, "processor": "fixture.processor"}),
+            )
             .unwrap(),
         json!([])
     );
@@ -235,7 +242,15 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
         "kind": "imported", "asset": "00000000-0000-0000-0000-000000000001",
         "path": "assets/a.png", "oldPath": null
     }]);
-    assert_eq!(session.call("assetPostprocessors", &changes).unwrap(), json!([]));
+    assert_eq!(
+        session
+            .call(
+                "assetPostprocessors",
+                &json!({"changes": changes, "processor": "fixture.assets"}),
+            )
+            .unwrap(),
+        json!([])
+    );
     session
         .call("event", &json!({"kind": "assetsChanged", "changes": changes}))
         .unwrap();
@@ -348,7 +363,29 @@ impl AssetPostprocessor for Archive {
 }
 
 #[test]
-fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
+fn typed_processors_declare_order_run_selected_instances_and_require_selector() {
+    let stamp_name = concat!(module_path!(), "::Stamp");
+    let refuse_name = concat!(module_path!(), "::Refuse");
+    let archive_name = concat!(module_path!(), "::Archive");
+
+    // Declaration order preserves ExecutionOrder for both build processors and asset postprocessors.
+    let scope = crate::plugins::PluginScope::default();
+    let document = acacia_script_host::editor::document::declarations_from(&scope.declaration_values(), scope.level());
+    let build_names: Vec<_> = document
+        .build_processors
+        .iter()
+        .filter(|entry| [stamp_name, refuse_name, archive_name].contains(&entry.type_name.as_str()))
+        .map(|entry| (entry.type_name.as_str(), entry.order))
+        .collect();
+    assert_eq!(build_names, [(stamp_name, -20), (refuse_name, -10), (archive_name, 10)]);
+    let asset_names: Vec<_> = document
+        .asset_postprocessors
+        .iter()
+        .filter(|entry| [stamp_name, refuse_name, archive_name].contains(&entry.type_name.as_str()))
+        .map(|entry| (entry.type_name.as_str(), entry.order))
+        .collect();
+    assert_eq!(asset_names, [(stamp_name, -20), (refuse_name, -10), (archive_name, 10)]);
+
     let calls = Rc::new(RefCell::new(Vec::new()));
     let heard = Rc::clone(&calls);
     let fail = Rc::new(std::cell::Cell::new(false));
@@ -365,47 +402,121 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
         "id": "linux-dev", "name": "Linux", "target": "Linux", "configuration": "Debug",
         "role": "client", "outputPath": "out/linux", "startupNodeAsset": "", "development": true, "aot": false
     });
-    let preprocess = json!({"stage": "preprocess", "build": build});
-    assert_eq!(session.call("buildProcessors", &preprocess).unwrap(), json!([]));
-    assert_eq!(
-        calls.borrow().as_slice(),
-        ["typed.stamp.pre", "typed.refuse.pre", "typed.archive.pre"]
-    );
-    calls.borrow_mut().clear();
-    fail.set(true);
-    let failures = session.call("buildProcessors", &preprocess).unwrap();
-    assert_eq!(failures.as_array().unwrap().len(), 1);
-    assert!(failures[0].as_str().unwrap().contains("preprocess refused"));
-    assert_eq!(calls.borrow().as_slice(), ["typed.stamp.pre", "typed.refuse.pre"]);
-    calls.borrow_mut().clear();
     let failed_report = json!({
         "profile": "linux-dev", "result": "Failed", "outputPath": "out/linux",
         "durationMs": 4, "warnings": [], "errors": ["build error"]
     });
-    let failures = session
+    let changes = json!([{
+        "kind": "imported", "asset": "00000000-0000-0000-0000-000000000001",
+        "path": "assets/a.png", "oldPath": null
+    }]);
+
+    // Running each processor by selector constructs a fresh instance and runs only that processor.
+    for (name, _) in &build_names {
+        assert_eq!(
+            session
+                .call(
+                    "buildProcessors",
+                    &json!({"stage": "preprocess", "build": build, "processor": name}),
+                )
+                .unwrap(),
+            json!([])
+        );
+    }
+    assert_eq!(
+        calls.borrow().as_slice(),
+        ["typed.stamp.pre", "typed.refuse.pre", "typed.archive.pre"]
+    );
+
+    calls.borrow_mut().clear();
+    fail.set(true);
+    let pre_fail = session
         .call(
             "buildProcessors",
-            &json!({"stage": "postprocess", "report": failed_report}),
+            &json!({"stage": "preprocess", "build": build, "processor": refuse_name}),
         )
         .unwrap();
-    assert_eq!(failures.as_array().unwrap().len(), 1);
-    assert_eq!(
-        calls.borrow().as_slice(),
-        ["typed.stamp.post", "typed.refuse.post", "typed.archive.post"]
-    );
-    calls.borrow_mut().clear();
-    let failures = session
+    assert_eq!(pre_fail.as_array().unwrap().len(), 1);
+    assert!(pre_fail[0].as_str().unwrap().contains("preprocess refused"));
+    let post_fail = session
+        .call(
+            "buildProcessors",
+            &json!({"stage": "postprocess", "report": failed_report, "processor": refuse_name}),
+        )
+        .unwrap();
+    assert_eq!(post_fail.as_array().unwrap().len(), 1);
+    assert!(post_fail[0].as_str().unwrap().contains("postprocess refused"));
+    let asset_fail = session
         .call(
             "assetPostprocessors",
-            &json!([{
-                "kind": "imported", "asset": "00000000-0000-0000-0000-000000000001",
-                "path": "assets/a.png", "oldPath": null
-            }]),
+            &json!({"changes": changes, "processor": refuse_name}),
         )
         .unwrap();
-    assert_eq!(failures.as_array().unwrap().len(), 1);
+    assert_eq!(asset_fail.as_array().unwrap().len(), 1);
+    assert!(asset_fail[0].as_str().unwrap().contains("asset processing refused"));
     assert_eq!(
         calls.borrow().as_slice(),
-        ["typed.stamp.assets", "typed.refuse.assets", "typed.archive.assets"]
+        ["typed.refuse.pre", "typed.refuse.post", "typed.refuse.assets"]
     );
+
+    calls.borrow_mut().clear();
+    fail.set(false);
+    assert_eq!(
+        session
+            .call(
+                "buildProcessors",
+                &json!({"stage": "preprocess", "build": build, "processor": archive_name}),
+            )
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        session
+            .call(
+                "buildProcessors",
+                &json!({"stage": "postprocess", "report": failed_report, "processor": archive_name}),
+            )
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        session
+            .call(
+                "assetPostprocessors",
+                &json!({"changes": changes, "processor": archive_name}),
+            )
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        calls.borrow().as_slice(),
+        ["typed.archive.pre", "typed.archive.post", "typed.archive.assets"]
+    );
+
+    let missing = session
+        .call(
+            "buildProcessors",
+            &json!({"stage": "preprocess", "build": build, "processor": "missing::Processor"}),
+        )
+        .unwrap();
+    assert_eq!(missing.as_array().unwrap().len(), 1);
+    assert!(missing[0].as_str().unwrap().contains("missing::Processor"));
+
+    // Missing/null/invalid processor selectors and bare-array asset payloads are refused.
+    for bad in [
+        json!({"stage": "preprocess", "build": build}),
+        json!({"stage": "preprocess", "build": build, "processor": null}),
+        json!({"stage": "preprocess", "build": build, "processor": 42}),
+        json!({"stage": "preprocess", "build": build, "processor": "   "}),
+    ] {
+        assert!(session.call("buildProcessors", &bad).is_err(), "{bad}");
+    }
+    for bad in [
+        changes.clone(),
+        json!({"changes": changes}),
+        json!({"changes": changes, "processor": null}),
+        json!({"changes": changes, "processor": 42}),
+    ] {
+        assert!(session.call("assetPostprocessors", &bad).is_err(), "{bad}");
+    }
 }

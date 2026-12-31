@@ -7,6 +7,7 @@ using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
@@ -110,6 +111,26 @@ internal static partial class NativeEditorHostWire
             ),
 #endif
             EditorOperation typed => OperationWireValue(typed, entities),
+            CommandContext typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["commandId"] = typed.CommandId is not null
+                        ? EditorHostWireValue.String(typed.CommandId)
+                        : EditorHostWireValue.Null(),
+                    ["arguments"] = typed.Arguments is not null
+                        ? EditorHostWireValue.Object(
+                            typed.Arguments.ToDictionary(
+                                entry => entry.Key,
+                                entry =>
+                                    entry.Value is not null
+                                        ? EditorHostWireValue.String(entry.Value)
+                                        : EditorHostWireValue.Null(),
+                                StringComparer.Ordinal
+                            )
+                        )
+                        : EditorHostWireValue.Null(),
+                }
+            ),
             EditorImage typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {

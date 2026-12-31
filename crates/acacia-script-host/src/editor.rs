@@ -326,6 +326,8 @@ pub struct EditorFieldDrawer {
 pub struct EditorBuildProcessor {
     /// The processor's type name, as the build pipeline reports it.
     pub type_name: &'static str,
+    /// Execution order among build processors; lower runs first.
+    pub order: i32,
 }
 
 /// An asset-pipeline postprocessor declaration.
@@ -333,6 +335,8 @@ pub struct EditorBuildProcessor {
 pub struct EditorAssetPostprocessor {
     /// The postprocessor's type name.
     pub type_name: &'static str,
+    /// Execution order among asset postprocessors; lower runs first.
+    pub order: i32,
 }
 
 /// A function the editor runs at one code or play-mode lifecycle point.

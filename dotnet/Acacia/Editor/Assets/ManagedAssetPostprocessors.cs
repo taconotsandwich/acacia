@@ -4,8 +4,9 @@ namespace Acacia.Editor.Assets;
 
 /// <summary>
 /// The <see cref="AssetPostprocessor"/> subclasses of the loaded editor code,
-/// in the order they run: <c>[ExecutionOrder]</c>, then the order the
-/// generated tables list them in.
+/// in declaration order: <c>[ExecutionOrder]</c>, then the order the
+/// generated tables list them in. The native host loop drives execution order
+/// across providers and selects one postprocessor per call.
 /// </summary>
 internal sealed class ManagedAssetPostprocessors
 {
@@ -18,35 +19,75 @@ internal sealed class ManagedAssetPostprocessors
 
     public static ManagedAssetPostprocessors Empty { get; } = new(Array.Empty<EditorAssetPostprocessorEntry>());
 
+    public IReadOnlyList<EditorAssetPostprocessorEntry> Entries => _postprocessors;
+
     public IReadOnlyList<Type> Types => _postprocessors.Select(entry => entry.PostprocessorType).ToArray();
 
-    /// <summary>Run every postprocessor with the changes the native editor sent; returns the failures.</summary>
+    /// <summary>
+    /// Run the single postprocessor named by the required <c>processor</c>
+    /// field with the <c>changes</c> array the native editor sent; returns the
+    /// failure, if any.
+    /// </summary>
     public IReadOnlyList<string> Run(string changesJson)
     {
         using var document = JsonDocument.Parse(changesJson);
-        return Postprocess(AssetChangesJson.Changes(document.RootElement));
+        var root = document.RootElement;
+        if (
+            root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("changes", out var changesElement)
+            || changesElement.ValueKind != JsonValueKind.Array
+        )
+        {
+            throw new InvalidOperationException(
+                "Asset postprocessor input must be a JSON object with a 'changes' array."
+            );
+        }
+
+        if (
+            !root.TryGetProperty("processor", out var processorElement)
+            || processorElement.ValueKind != JsonValueKind.String
+        )
+        {
+            throw new ArgumentException("Asset postprocessor selector must be a string.");
+        }
+
+        var processor = processorElement.GetString();
+        if (string.IsNullOrWhiteSpace(processor))
+        {
+            throw new ArgumentException("Asset postprocessor selector must not be empty.");
+        }
+
+        return Postprocess(AssetChangesJson.Changes(changesElement), processor);
     }
 
     /// <summary>
-    /// Run each <see cref="AssetPostprocessor.OnPostprocessAllAssets"/> in
-    /// order. One that throws does not stop the rest; the result lists the
-    /// failures.
+    /// Run <see cref="AssetPostprocessor.OnPostprocessAllAssets"/> on the
+    /// single postprocessor named by <paramref name="processor"/>; returns an
+    /// empty list on success or the formatted failure message.
     /// </summary>
-    public IReadOnlyList<string> Postprocess(AssetChanges changes)
+    public IReadOnlyList<string> Postprocess(AssetChanges changes, string processor)
     {
-        var failures = new List<string>();
-        foreach (var entry in _postprocessors)
+        ArgumentException.ThrowIfNullOrWhiteSpace(processor);
+        var entry = _postprocessors.FirstOrDefault(candidate =>
+            string.Equals(
+                candidate.PostprocessorType.FullName ?? candidate.PostprocessorType.Name,
+                processor,
+                StringComparison.Ordinal
+            )
+        );
+        if (entry is null)
         {
-            try
-            {
-                entry.Create().OnPostprocessAllAssets(changes);
-            }
-            catch (Exception error)
-            {
-                failures.Add($"Asset postprocessor {entry.PostprocessorType.FullName} failed: {error.Message}");
-            }
+            return new[] { $"Asset postprocessor {processor} was not found." };
         }
 
-        return failures;
+        try
+        {
+            entry.Create().OnPostprocessAllAssets(changes);
+            return Array.Empty<string>();
+        }
+        catch (Exception error)
+        {
+            return new[] { $"Asset postprocessor {entry.PostprocessorType.FullName} failed: {error.Message}" };
+        }
     }
 }

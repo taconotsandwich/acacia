@@ -88,6 +88,16 @@ fn registry_resolves_live_host_managed_and_missing_routes() {
         Ok(ControlRoute::Managed)
     ));
     assert!(matches!(
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.Commands.GetRegisteredCommands","arguments":{}}"#),
+        Ok(ControlRoute::Commands(CommandsRoute::GetRegisteredCommands))
+    ));
+    assert!(matches!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.Window.Commands.Execute","arguments":{"commandId":"menu:Test/Run"}}"#
+        ),
+        Ok(ControlRoute::Commands(CommandsRoute::Execute))
+    ));
+    assert!(matches!(
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Status","arguments":{}}"#),
         Ok(ControlRoute::Builtin(BuiltinRoute::Status))
     ));

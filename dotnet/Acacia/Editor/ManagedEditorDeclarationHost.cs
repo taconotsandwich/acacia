@@ -178,7 +178,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         return EditorHostResponse.Success();
     }
 
-    private IReadOnlyList<CommandDescriptor> Commands() =>
+    internal IReadOnlyList<CommandDescriptor> Commands() =>
         _commands
             .Values.Select(registration => registration.Descriptor)
             .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
@@ -231,7 +231,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         });
     }
 
-    private IReadOnlyList<MenuItemDescriptor> MenuItems() =>
+    internal IReadOnlyList<MenuItemDescriptor> MenuItems() =>
         _menuItemsByPath.Values.OrderBy(item => item.Order).ThenBy(item => item.Path, StringComparer.Ordinal).ToArray();
 
     internal IDisposable RegisterShortcut(ShortcutBinding shortcut)
@@ -284,7 +284,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         });
     }
 
-    private IReadOnlyList<ShortcutBinding> Shortcuts() =>
+    internal IReadOnlyList<ShortcutBinding> Shortcuts() =>
         _shortcutsByCommand
             .Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal)
             .ThenBy(shortcut => shortcut.Context, StringComparer.Ordinal)

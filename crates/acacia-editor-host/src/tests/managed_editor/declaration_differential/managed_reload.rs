@@ -77,7 +77,7 @@ fn native_plugins_change_between_the_old_code_stopping_and_the_new_code_starting
                 ..Default::default()
             },
             &|_| Ok(()),
-            &|| {},
+            &|| Ok(()),
             &|| {
                 let order = std::fs::read_to_string(&marker).unwrap();
                 std::fs::write(&marker, format!("{order}plugins replaced\n")).unwrap();

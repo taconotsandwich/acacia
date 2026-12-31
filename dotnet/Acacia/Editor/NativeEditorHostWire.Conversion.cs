@@ -4,6 +4,7 @@ using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
@@ -462,6 +463,21 @@ internal static partial class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<EnginePackageInfo>))
         {
             return value.AsList().Select(EnginePackageInfoValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<CommandDescriptor>))
+        {
+            return value.AsList().Select(CommandDescriptorValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<MenuItemDescriptor>))
+        {
+            return value.AsList().Select(MenuItemDescriptorValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ShortcutBinding>))
+        {
+            return value.AsList().Select(ShortcutBindingValue).ToArray();
         }
 
         throw new InvalidOperationException($"response type {expectedType.FullName} is not supported");

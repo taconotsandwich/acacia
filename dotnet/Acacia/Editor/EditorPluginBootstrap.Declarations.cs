@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
@@ -14,21 +15,22 @@ namespace Acacia.Editor;
 internal static partial class EditorPluginBootstrap
 {
     private static EditorStartupDeclarations CreateDeclarations(
+        ManagedEditorDeclarationHost declarations,
         IReadOnlyList<Assembly> pluginAssemblies,
         IReadOnlyList<EditorHookEntry> hooks,
         IReadOnlyList<GizmoDrawerEntry> gizmos,
         IReadOnlyList<SettingsPageEntry> settingsPages,
         ComponentEditorRegistry inspectors,
-        IReadOnlyList<Type> buildProcessors,
-        IReadOnlyList<Type> assetPostprocessors,
+        IReadOnlyList<EditorBuildProcessorEntry> buildProcessors,
+        IReadOnlyList<EditorAssetPostprocessorEntry> assetPostprocessors,
         ManagedGraphExtensionHost graphs,
         IReadOnlyList<RouteDeclaration> routes
     ) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredMenuItems().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredShortcuts().Select(ToDto).ToArray(),
+            declarations.Commands().Select(ToDto).ToArray(),
+            declarations.MenuItems().Select(ToDto).ToArray(),
+            declarations.Shortcuts().Select(ToDto).ToArray(),
             EditorCreateMenu.GetNodeEntries().Select(ToDto).ToArray(),
             EditorTools.GetRegisteredTools().Select(ToDto).ToArray(),
             AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
@@ -115,7 +117,11 @@ internal static partial class EditorPluginBootstrap
     private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
         new(component.StableId, component.DisplayName);
 
-    private static ManagedTypeDeclaration ToTypeDto(Type type) => new(type.FullName ?? type.Name);
+    private static ManagedTypeDeclaration ToTypeDto(EditorBuildProcessorEntry entry) =>
+        new(entry.ProcessorType.FullName ?? entry.ProcessorType.Name, entry.Order);
+
+    private static ManagedTypeDeclaration ToTypeDto(EditorAssetPostprocessorEntry entry) =>
+        new(entry.PostprocessorType.FullName ?? entry.PostprocessorType.Name, entry.Order);
 
     private static EditorHookDeclaration ToDto(EditorHookEntry hook) =>
         new(JsonNamingPolicy.CamelCase.ConvertName(hook.Hook.ToString()), hook.TypeName, hook.MethodName, hook.Order);

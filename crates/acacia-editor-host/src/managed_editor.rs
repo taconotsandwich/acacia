@@ -19,7 +19,7 @@ pub mod fixture;
 mod invocations;
 mod snapshots;
 mod window_state;
-pub(crate) use snapshots::{ManagedWindowSnapshot, managed_declarations, window_snapshot};
+pub(crate) use snapshots::{ManagedWindowSnapshot, declaration_revision, managed_declarations, window_snapshot};
 pub(crate) use window_state::WindowStateRead;
 pub use window_state::{EditorWindowStateLocation, ManagedWindowStateInput};
 pub(crate) use window_state::{read_project_window_state, read_rust_window_state, write_rust_window_state};
@@ -56,6 +56,7 @@ pub use producer::{
     CoreClrDeclarationProducer, DeclarationLoadRequest, DeclarationProducer, NativeLibraries,
     default_declaration_producer,
 };
+pub(crate) use project::load_builtin_editor_declarations_with;
 pub use project::{
     LinkedDeclarations, ReloadHooks, apply_declared_tools, apply_startup_component_editors,
     apply_startup_settings_pages, load_builtin_editor_declarations, load_project_editor_declarations,

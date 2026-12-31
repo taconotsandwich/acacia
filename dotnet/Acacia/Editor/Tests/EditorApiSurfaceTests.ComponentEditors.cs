@@ -161,11 +161,17 @@ public sealed partial class EditorApiSurfaceTests
                     {"target":"macos","label":"macOS","profile":"dev","role":"client",
                     "outputPath":"","startupNodeAsset":"","aot":false}
                     """;
-                Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
+                var buildProcessor = typeof(SampleBuildProcessor).FullName!;
+                Assert.Empty(
+                    session.RunBuildProcessors(
+                        $$"""{"stage":"preprocess","build":{{build}},"processor":"{{buildProcessor}}"}"""
+                    )
+                );
                 Assert.Empty(
                     session.RunBuildProcessors(
                         $$"""{"stage":"postprocess","build":{{build}}"""
-                            + $$""","result":"succeeded","durationMs":125,"errors":[]}"""
+                            + ""","result":"succeeded","durationMs":125,"errors":[]"""
+                            + $$""","processor":"{{buildProcessor}}"}"""
                     )
                 );
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
@@ -174,12 +180,13 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Contains(session.AssetPostprocessorTypes, type =>
                     type.FullName == typeof(SampleAssetPostprocessor).FullName
                 );
+                var assetPostprocessor = typeof(SampleAssetPostprocessor).FullName!;
                 Assert.Empty(
                     session.RunAssetPostprocessors(
-                        $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/"""
+                        $$"""{"changes":[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/"""
                             + """first.test","oldPath":null},"""
                             + $$"""{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/"""
-                            + """second.test","oldPath":null}]"""
+                            + $$"""second.test","oldPath":null}],"processor":"{{assetPostprocessor}}"}"""
                     )
                 );
                 Assert.Equal(

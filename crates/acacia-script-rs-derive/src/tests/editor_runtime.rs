@@ -104,4 +104,5 @@ fn processor_emits_declaration_and_callbacks() {
     assert!(tokens.contains("impl BuildProcessor for MyBuildProcessor"), "{tokens}");
     assert!(tokens.contains("\"buildPreprocess\""), "{tokens}");
     assert!(tokens.contains("run_preprocessor"), "{tokens}");
+    assert!(tokens.contains("order : 3"), "{tokens}");
 }
