@@ -6,7 +6,7 @@ use crate::NavPath3D;
 use crate::nav_mesh::NavMeshPolygon3D;
 use crate::pathfind::astar::polygon_centroid;
 
-use super::format::{NavMeshTile, PORTAL_EDGE_EPS, TilePortal};
+use super::format::NavMeshTile;
 use super::mesh::TiledNavMesh;
 use super::query::TiledPoly;
 
@@ -17,50 +17,9 @@ pub(super) struct CrossTileCorridor {
     cost: f32,
 }
 
-/// Resolve the destination polygon of a portal in the neighbor tile. Matches
-/// by edge endpoints within [`PORTAL_EDGE_EPS`]. Returns `None` when the
-/// neighbor tile is not loaded or no matching edge is found (the latter is
-/// a partition consistency error).
-fn resolve_portal_destination(tiled: &TiledNavMesh, portal: &TilePortal) -> Option<u32> {
-    let neighbor = tiled.tile(portal.to_tile)?;
-    let polygons = neighbor.mesh.polygons();
-    let vertices = neighbor.mesh.vertices();
-    let ea = portal.edge_a;
-    let eb = portal.edge_b;
-    for (idx, poly) in polygons.iter().enumerate() {
-        let take = poly.vertex_count.min(6) as usize;
-        for slot in 0..take {
-            let v0 = poly.vertex_indices[slot];
-            let v1 = poly.vertex_indices[(slot + 1) % take];
-            if v0 == NavMeshPolygon3D::SENTINEL || v1 == NavMeshPolygon3D::SENTINEL {
-                continue;
-            }
-            let p0 = match vertices.get(v0 as usize) {
-                Some(v) => *v,
-                None => continue,
-            };
-            let p1 = match vertices.get(v1 as usize) {
-                Some(v) => *v,
-                None => continue,
-            };
-            // Edges are stored CCW on each side, so the matching edge on the
-            // neighbor is (p1, p0) reversed. Accept either orientation to
-            // tolerate minor inconsistencies.
-            if (vec3_close(p0, eb) && vec3_close(p1, ea)) || (vec3_close(p0, ea) && vec3_close(p1, eb)) {
-                return Some(idx as u32);
-            }
-        }
-    }
-    None
-}
-
-fn vec3_close(a: Vec3, b: Vec3) -> bool {
-    (a.x - b.x).abs() <= PORTAL_EDGE_EPS && (a.y - b.y).abs() <= PORTAL_EDGE_EPS && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
-}
-
 /// Cross-tile A*. The open set is keyed by `(tile, poly)`; neighbors come
-/// from in-tile polygon links plus resolved portal links if the neighbor
-/// tile is loaded. Returns `None` when both endpoints are not reachable
+/// from in-tile polygon links plus the portal links the tiled navmesh keeps
+/// for the loaded tiles. Returns `None` when both endpoints are not reachable
 /// across the loaded set.
 pub(super) fn cross_tile_corridor(
     tiled: &TiledNavMesh,
@@ -135,7 +94,7 @@ pub(super) fn cross_tile_corridor(
         if current.node == goal {
             return Some(reconstruct_cross_tile(&came_from, goal, current.g));
         }
-        let tile = match tiled.tile(current.node.tile) {
+        let (tile, portal_targets) = match tiled.tile_with_portal_targets(current.node.tile) {
             Some(t) => t,
             None => continue,
         };
@@ -194,8 +153,11 @@ pub(super) fn cross_tile_corridor(
 
         // Portal neighbors: every portal originating at the current polygon
         // crosses into a (possibly loaded) neighbor tile.
-        for portal in tile.portals.iter().filter(|p| p.from_poly == current.node.poly) {
-            let to_poly = match resolve_portal_destination(tiled, portal) {
+        for (portal, target) in tile.portals.iter().zip(portal_targets.iter()) {
+            if portal.from_poly != current.node.poly {
+                continue;
+            }
+            let to_poly = match *target {
                 Some(p) => p,
                 None => continue, // unloaded neighbor or partition error
             };
