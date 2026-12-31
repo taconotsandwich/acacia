@@ -74,6 +74,12 @@ impl MountedUIInstance {
         }
     }
 
+    /// Whether the compositor carries the opacity of any entity of this
+    /// canvas, read without visiting one.
+    pub fn any_composited(&self) -> bool {
+        self.marks.composited()
+    }
+
     /// Whether any live entity in this document is waiting for `flags`.
     ///
     /// The canvas counts the marks of every entity made for it, in the

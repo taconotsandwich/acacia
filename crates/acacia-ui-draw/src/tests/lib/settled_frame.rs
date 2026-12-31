@@ -82,7 +82,7 @@ fn carry(world: &mut World, node: Entity, opacity: Option<f32>) {
     world
         .get_component_mut::<UIComputedStyle>(node)
         .expect("the element is styled")
-        .compositor_opacity = opacity;
+        .set_compositor_opacity(opacity);
 }
 
 /// The overlay entry `canvas` draws.

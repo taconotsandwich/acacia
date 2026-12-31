@@ -99,7 +99,7 @@ pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 
         inline_layout: &state.inline_layout,
     };
     let anew = || (CanvasPlans::of(view, state), Scrollers::of(scroll_view, state.root()));
-    if composited(view) {
+    if state.any_composited() {
         return read(state, scroll_view, &anew(), position);
     }
     let planned_from = PlannedFrom {
@@ -138,11 +138,6 @@ pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 
     }
     kept.at.push((key, landing));
     landing
-}
-
-/// Whether an element of the canvas has an opacity the compositor carries.
-fn composited(view: UITreeView<'_, '_>) -> bool {
-    view.pre_order().any(|node| view.compositor_opacity(node).is_some())
 }
 
 fn read(

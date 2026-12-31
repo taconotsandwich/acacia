@@ -165,7 +165,7 @@ impl UIAppHarness {
         self.app
             .world
             .get::<acacia_ui_mount::UIComputedStyle>(node)
-            .and_then(|style| style.compositor_opacity)
+            .and_then(|style| style.compositor_opacity())
     }
 
     pub(super) fn width_px(&self, selector: &str) -> f32 {

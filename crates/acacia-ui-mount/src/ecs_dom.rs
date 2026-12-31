@@ -299,7 +299,7 @@ impl<'a, 'w> UITreeView<'a, 'w> {
 
     #[inline]
     pub fn compositor_opacity(self, entity: Entity) -> Option<f32> {
-        self.styles.get(entity).and_then(|s| s.compositor_opacity)
+        self.styles.get(entity).and_then(|s| s.compositor_opacity())
     }
 
     /// Parent UI element entity within this document, stopping at [`Self::root`].

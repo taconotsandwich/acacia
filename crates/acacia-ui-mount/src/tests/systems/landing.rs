@@ -190,7 +190,7 @@ fn an_opacity_the_compositor_carries_keeps_nothing() {
     world
         .get_component_mut::<UIComputedStyle>(panel)
         .expect("styled")
-        .compositor_opacity = Some(0.5);
+        .set_compositor_opacity(Some(0.5));
 
     ask(&world, canvas, ON_PANEL);
     ask(&world, canvas, ON_PANEL);
@@ -299,7 +299,7 @@ fn an_opacity_the_compositor_carries_keeps_no_plan() {
     world
         .get_component_mut::<UIComputedStyle>(panel)
         .expect("styled")
-        .compositor_opacity = Some(0.5);
+        .set_compositor_opacity(Some(0.5));
 
     ask(&world, canvas, [61.0, 50.0]);
     ask(&world, canvas, [62.0, 50.0]);

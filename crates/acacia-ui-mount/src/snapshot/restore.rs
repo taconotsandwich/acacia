@@ -135,7 +135,7 @@ fn populate(
             return Err(invalid("duplicate compositor opacity"));
         }
         if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node) {
-            style.compositor_opacity = Some(opacity);
+            style.set_compositor_opacity(Some(opacity));
         }
     }
     if previous.external_css_keys == state.external_css_keys {

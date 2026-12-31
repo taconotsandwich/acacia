@@ -319,8 +319,9 @@ impl UIText {
 /// entity.
 ///
 /// The computed style is written only through the methods here: each says
-/// to the canvas when it changes a longhand the stacking plan reads.
-#[derive(Component, Clone, Debug)]
+/// to the canvas when it changes a longhand the stacking plan reads. The
+/// canvas also counts the entities whose opacity the compositor carries.
+#[derive(Component, Debug)]
 #[component(clone = skip)]
 pub struct UIComputedStyle {
     computed: ComputedStyle,
@@ -337,7 +338,7 @@ pub struct UIComputedStyle {
     /// Resolved `::placeholder` colour, if authored.
     pub placeholder_color: Option<Color>,
     /// Compositor-promoted opacity override driven by active motion.
-    pub compositor_opacity: Option<f32>,
+    compositor_opacity: Option<f32>,
 }
 
 impl UIComputedStyle {
@@ -356,6 +357,20 @@ impl UIComputedStyle {
             placeholder_color: None,
             compositor_opacity: None,
         }
+    }
+
+    /// The opacity the compositor carries for this entity while motion drives
+    /// it, written there without a mark on the entity.
+    pub fn compositor_opacity(&self) -> Option<f32> {
+        self.compositor_opacity
+    }
+
+    /// Hand the opacity of this entity to the compositor, or take it back
+    /// with `None`.
+    pub fn set_compositor_opacity(&mut self, opacity: Option<f32>) {
+        self.marks
+            .composited_moved(self.compositor_opacity.is_some(), opacity.is_some());
+        self.compositor_opacity = opacity;
     }
 
     /// The computed style of this entity.
@@ -418,6 +433,30 @@ impl UIComputedStyle {
                 self.computed.material_properties.remove(name);
             }
         }
+    }
+}
+
+impl Clone for UIComputedStyle {
+    /// A copy carries the compositor opacity of the original, and is counted
+    /// for it.
+    fn clone(&self) -> Self {
+        self.marks.composited_moved(false, self.compositor_opacity.is_some());
+        Self {
+            computed: self.computed.clone(),
+            marks: Arc::clone(&self.marks),
+            cascaded_overflow: self.cascaded_overflow,
+            structural_matches: self.structural_matches.clone(),
+            styled: self.styled,
+            selection_style: self.selection_style,
+            placeholder_color: self.placeholder_color,
+            compositor_opacity: self.compositor_opacity,
+        }
+    }
+}
+
+impl Drop for UIComputedStyle {
+    fn drop(&mut self) {
+        self.marks.composited_moved(self.compositor_opacity.is_some(), false);
     }
 }
 
@@ -529,11 +568,14 @@ impl UIPartStyles {
 /// The canvas also counts here how often something its boxes stack by
 /// changed: a longhand the stacking plan reads, a scroll offset, an entity
 /// that came, went or was copied, a derived box, an attribute, and a layout
-/// mark set or taken, since the layout pass between the two moves boxes.
+/// mark set or taken, since the layout pass between the two moves boxes. And
+/// it counts the entities whose opacity the compositor carries, which moves
+/// without a mark.
 #[derive(Debug, Default)]
 pub struct UIMarkCounts {
     marked: [AtomicU32; 4],
     restacks: AtomicU64,
+    composited: AtomicU32,
 }
 
 impl UIMarkCounts {
@@ -562,6 +604,19 @@ impl UIMarkCounts {
     /// How often something the boxes of the canvas stack by has changed.
     pub(crate) fn restacks(&self) -> u64 {
         self.restacks.load(Ordering::Relaxed)
+    }
+
+    /// Whether the compositor carries the opacity of any entity.
+    pub(crate) fn composited(&self) -> bool {
+        self.composited.load(Ordering::Relaxed) != 0
+    }
+
+    fn composited_moved(&self, from: bool, to: bool) {
+        if to && !from {
+            self.composited.fetch_add(1, Ordering::Relaxed);
+        } else if from && !to {
+            self.composited.fetch_sub(1, Ordering::Relaxed);
+        }
     }
 
     /// Count a change to something the boxes of the canvas stack by.
