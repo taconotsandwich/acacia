@@ -80,6 +80,9 @@ macro_rules! define_rapier_core_impl {
             event_collision_pairs_scratch: HashSet<[u64; 2]>,
             event_trigger_pairs_scratch: HashSet<[u64; 2]>,
             cleanup_tracked_entities: Vec<Entity>,
+            /// The bodies that hold a force or torque after a step, kept so the
+            /// list holds its capacity.
+            forced_bodies: Vec<RigidBodyHandle>,
         }
 
         impl Default for RapierCore {
@@ -113,6 +116,7 @@ macro_rules! define_rapier_core_impl {
                     event_collision_pairs_scratch: HashSet::new(),
                     event_trigger_pairs_scratch: HashSet::new(),
                     cleanup_tracked_entities: Vec::new(),
+                    forced_bodies: Vec::new(),
                 }
             }
 
@@ -408,6 +412,8 @@ macro_rules! define_rapier_core_impl {
                 }
             }
 
+            /// Step the simulation once under `gravity`. The forces and torques
+            /// the bodies took into the step are gone after it.
             pub fn step_pipeline(&mut self, gravity: Vector) {
                 self.step_start_velocities.clear();
                 for (handle, body) in self.rigid_body_set.iter() {
@@ -431,6 +437,29 @@ macro_rules! define_rapier_core_impl {
                     &(),
                     &(),
                 );
+                self.reset_applied_forces();
+            }
+
+            /// Clear the forces and torques the bodies took into the last step,
+            /// so each acts for one step. Only a body that holds one is borrowed
+            /// mutably: Rapier takes a mutably borrowed body as changed by the
+            /// user and goes over it again in its next step.
+            fn reset_applied_forces(&mut self) {
+                let bodies = &mut self.rigid_body_set;
+                self.forced_bodies.extend(
+                    bodies
+                        .iter()
+                        .filter(|(_, body)| {
+                            body.user_force() != Vector::default() || body.user_torque() != AngVector::default()
+                        })
+                        .map(|(handle, _)| handle),
+                );
+                for handle in self.forced_bodies.drain(..) {
+                    if let Some(body) = bodies.get_mut(handle) {
+                        body.reset_forces(false);
+                        body.reset_torques(false);
+                    }
+                }
             }
 
             /// Linear velocity the body of `collider` had as the last step

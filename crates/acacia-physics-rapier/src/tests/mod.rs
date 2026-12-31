@@ -76,6 +76,38 @@ mod dim2_tests {
     }
 
     #[test]
+    fn a_force_and_a_torque_act_for_one_step_2d() {
+        let mut core = RapierCore::new();
+        let pushed = Entity::new(1, 1);
+        let handle = core.insert_body(pushed, RigidBodyBuilder::dynamic().gravity_scale(0.0).build());
+        core.insert_collider(pushed, ColliderBuilder::ball(0.5).build(), handle);
+        let body = core.body_mut(pushed).expect("the body was inserted");
+        body.add_force(Vector::new(60.0, 0.0), true);
+        body.add_torque(6.0, true);
+
+        core.step_pipeline(Vector::ZERO);
+        let body = core.body(pushed).expect("the body was inserted");
+        let (velocity, spin) = (body.linvel(), body.angvel());
+        assert!(
+            velocity.x > 0.0 && spin > 0.0,
+            "the step pushes and turns the body, got {velocity:?} and {spin}"
+        );
+        assert_eq!(
+            (body.user_force(), body.user_torque()),
+            (Vector::ZERO, 0.0),
+            "the step leaves no force or torque on the body"
+        );
+
+        core.step_pipeline(Vector::ZERO);
+        let body = core.body(pushed).expect("the body was inserted");
+        assert_eq!(
+            (body.linvel(), body.angvel()),
+            (velocity, spin),
+            "nothing pushes or turns the body through the second step"
+        );
+    }
+
+    #[test]
     fn depenetrate_2d_engulfed_fallback() {
         let mut core = RapierCore::new();
         let floor = Entity::new(10, 1);
@@ -341,6 +373,45 @@ mod dim3_tests {
         assert!(core.lookup_joint(kept).is_some());
         assert_eq!(core.joint_count(), 1);
         assert_eq!(core.body_count(), 2, "a live body keeps its place");
+    }
+
+    #[test]
+    fn a_force_and_a_torque_act_for_one_step_3d() {
+        let mut core = RapierCore::new();
+        let pushed = Entity::new(1, 1);
+        let handle = core.insert_body(pushed, RigidBodyBuilder::dynamic().gravity_scale(0.0).build());
+        core.insert_collider(pushed, ColliderBuilder::ball(0.5).build(), handle);
+        let body = core.body_mut(pushed).expect("the body was inserted");
+        body.add_force(Vector::new(60.0, 0.0, 0.0), true);
+        body.add_torque(Vector::new(0.0, 6.0, 0.0), true);
+
+        core.step_pipeline(Vector::ZERO);
+        let body = core.body(pushed).expect("the body was inserted");
+        let (velocity, spin) = (body.linvel(), body.angvel());
+        assert!(
+            velocity.x > 0.0 && spin.y > 0.0,
+            "the step pushes and turns the body, got {velocity:?} and {spin:?}"
+        );
+        assert_eq!(
+            (body.user_force(), body.user_torque()),
+            (Vector::ZERO, Vector::ZERO),
+            "the step leaves no force or torque on the body"
+        );
+
+        core.step_pipeline(Vector::ZERO);
+        let body = core.body(pushed).expect("the body was inserted");
+        assert_eq!(
+            body.linvel(),
+            velocity,
+            "nothing pushes the body through the second step"
+        );
+        // Rapier takes the spin through the world-space inertia in every step,
+        // which rounds it; a torque that stayed would add all of `spin` again.
+        assert!(
+            (body.angvel() - spin).length() < spin.length() * 1.0e-5,
+            "nothing turns the body through the second step: {spin:?} became {:?}",
+            body.angvel()
+        );
     }
 
     #[test]

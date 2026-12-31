@@ -49,10 +49,9 @@ Package: `acacia-physics3d`. Zone: runtime.
    `CharacterMove` moves character controllers; in `PreRender`,
    `PhysicsDebugDraw3D` fills the debug buffer.
 3. Each step copies the configured timestep, solver iterations and CCD
-   switch into Rapier's integration parameters, steps, then clears the
-   forces and torques of the bodies that hold one. The other bodies are
-   not borrowed mutably: Rapier goes over every mutably borrowed body
-   again in its next step.
+   switch into Rapier's integration parameters, then steps through
+   `RapierCore::step_pipeline`, which clears the forces and torques the
+   bodies took into the step.
 
 ## Invariants and decisions
 

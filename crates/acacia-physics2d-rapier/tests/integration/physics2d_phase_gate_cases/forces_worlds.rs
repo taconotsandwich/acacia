@@ -91,16 +91,12 @@ fn force_buffer_force_produces_analytical_delta_v() {
 
     app.update();
 
-    // ForceBuffer2D buffers one `add(Force)` per tick which translates to a
-    // single `body.add_force` call. In rapier 2D 0.32, `user_force` persists
-    // across `pipeline.step` calls (it is only reset via `reset_forces`), so
-    // a single buffer entry models a continuous force held over `ticks`
-    // outer steps. (Re-adding each tick would multiply the force linearly —
-    // not the analytical "constant force" we want to verify.)
-    app.world
-        .resource_mut::<ForceBuffer2D>()
-        .add_force(e, Vec2::new(force_x, 0.0));
+    // A buffered force acts for one step, so holding it constant means adding
+    // it again before every step.
     for _ in 0..ticks {
+        app.world
+            .resource_mut::<ForceBuffer2D>()
+            .add_force(e, Vec2::new(force_x, 0.0));
         app.update();
     }
 
