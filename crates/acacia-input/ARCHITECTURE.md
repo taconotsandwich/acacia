@@ -32,7 +32,7 @@ Package: `acacia-input`. Zone: runtime.
 | `rebind`, `fixed`, `controls`, `action_reads` | Interactive rebinding; `InputBindingOverrides`, a user's binding paths and per-action `InputProcessorOverrides` (scale, invert, dead zone), applied to the user's effective maps and saved as one TOML document of `[overrides]` and `[processors]`; fixed-step frame history and readers, a Rust script's being an `InputFixedStepReader`; the handle types `#[controls]` emits, each naming one user (the primary one when generated) and its declared `InputValueType`, and what a script reads and sets through them: value, phase, history, bindings and processor overrides |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
 | `gesture`, `multi_tap`, `ui_bridge`, `script_cursor`, `ui_actions`, `text_edit_keys`, `text_session` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling, prompt lookup and the active device kind, which without a scheme is that of the device the user pressed last (`UserState`'s, found as scheme detection finds presses); the check and apply of the cursor shape and picture a script asks for, which stands as the script's one request among those a window's cursor resolves from, below the UI's; the default "UI" map; keys a text claim keeps; the text input sessions both script languages open, which claim text, block gameplay keys, read an Enter or Escape outside a composition as a submit or a cancel (`read_text_keys`, after each poll) unless the UI claims its on-screen keyboard open for them, which takes both keys, and give the window claim (`text_input_claim`: where the newest session composes and the kind of text it asks for) and the newest session the on-screen keyboard opens for (`newest_text_session`) |
-| `provider_gilrs`, `provider_conformance` | `GilrsProvider`, and `GilrsProvider::without_haptics` for a reader that moves no motor, for which gilrs starts no force feedback thread; descriptor checks any provider can run |
+| `provider_gilrs`, `provider_conformance` | `GilrsProvider`, and `GilrsProvider::without_haptics` for a reader that moves no motor, for which gilrs starts no force feedback thread; `haptics` keeps a pad's two motor effects and retunes them in place, `outputs` routes trigger and light bar requests to the backend a build has; descriptor checks any provider can run |
 | `src/engine.rs`, `src/script.rs` | Cross-crate engine plumbing (`InputState`, context/scheme/rebind/override helpers, `check_set_cursor`, `apply_set_cursor`, `clear_cursor_request`, `check_set_cursor_icon`, `apply_set_cursor_icon`, `withdraw_cursor_picture`); explicit opt-in script API re-exports |
 
 ## Key types
@@ -102,24 +102,19 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 13. The rumble setting covers every user's motor, motor curve, trigger motor and trigger effect calls: off, they
    check their arguments and reach no device, and turning it off stops every held device; its strength multiplies
    their intensities and effect strengths. The light bar is outside it, and play's end restores it.
-14. Processor overrides leave the authored maps unchanged and live in their user's effective maps. A dead zone
-   replaces the inner bound of each authored `Deadzone` and `StickDeadzone` of the action's bindings in place (a
-   `StickDeadzone` it reaches keeps 1 as its outer bound); invert and scale follow every authored processor as one
-   `Scale` (Axis actions) or `ScaleVector2` (Vector2 actions) appended to each binding's chain.
+15. A pad output the build or the pad lacks is no error: the request is ignored and one warning per pad and output
+   says so. Trigger motors are driven on no pad, and no backend drives trigger effects or the light bar.
 
 ## Dependencies
 
-- `acacia-input-core` for the shared vocabulary; `acacia-core` for the
-  `RingBuffer` that keeps each action's intents; `glam` for gesture
-  vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
-  resources and engine events; `acacia-binary` for settings values;
-  `acacia-input-macros`, `toml` and `acacia-curve` (the `Curve` processor's
-  response curve, motor curves) under `action-maps`; `gilrs` under `gilrs`.
-- Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`,
-  `acacia-input-ffi` or `acacia-input-editor`, which depend on it.
-- Dependents: `acacia-runtime`, `acacia`, `acacia-window` (`input-injection`),
-  `acacia-window-script` (`input`), `acacia-ui`, `acacia-ui-input`,
-  `acacia-input-ffi`, `acacia-input-editor`, `acacia-editor`, `acacia-build`.
+- `acacia-input-core` for the shared vocabulary; `acacia-core` for the `RingBuffer` that keeps each action's
+  intents; `glam` for gesture vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins, resources and
+  engine events; `acacia-binary` for settings values; `acacia-input-macros`, `toml` and `acacia-curve` (the `Curve`
+  processor's response curve, motor curves) under `action-maps`; `gilrs` under `gilrs`.
+- Must not depend on `acacia-window`, `acacia-ui-api`, `acacia-ui`, `acacia-input-ffi` or `acacia-input-editor`,
+  which depend on it.
+- Dependents: `acacia-runtime`, `acacia`, `acacia-window` (`input-injection`), `acacia-window-script` (`input`),
+  `acacia-ui`, `acacia-ui-input`, `acacia-input-ffi`, `acacia-input-editor`, `acacia-editor`, `acacia-build`.
 
 ## Features
 
@@ -130,14 +125,12 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `src/tests/plugin/` covers the poll
-  end to end and `src/tests/raw_only/` runs without `action-maps`.
-- `tests/integration/`: `steady_state_poll` counts string allocations,
-  `input_phase_gate` holds insta snapshots in
-  `tests/integration/snapshots/`, `provider_conformance_feature` checks
-  `test-support`.
-- `tests/controls_diagnostics.rs` is a trybuild compile-fail test on
-  `tests/fixtures/controls/`.
+- `src/tests/` mirrors the modules; `src/tests/plugin/` covers the poll end to end and `src/tests/raw_only/` runs
+  without `action-maps`. `src/tests/provider_gilrs/` drives the pad outputs with recording motors
+  and a recording output backend.
+- `tests/integration/`: `steady_state_poll` counts string allocations, `input_phase_gate` holds insta snapshots in
+  `tests/integration/snapshots/`, `provider_conformance_feature` checks `test-support`.
+- `tests/controls_diagnostics.rs` is a trybuild compile-fail test on `tests/fixtures/controls/`.
 - `benches/input_frame.rs` counts frames of an app with a 100-action map and up to two users.
 - Steps: `breadth.acacia-input` (`authoring`, `test-support`), `quality.input-controls-diagnostics`.
 

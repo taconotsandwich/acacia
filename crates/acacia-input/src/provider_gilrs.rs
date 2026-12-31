@@ -7,9 +7,13 @@ use crate::hash::HashMap;
 use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
 use crate::provider::{ControlInfo, InputDeviceDescription, InputProvider, RawInputEvent};
 use crate::raw::TextInputEvent;
-use crate::types::{GamepadModel, InputControlBindingKind, InputValue};
+use crate::types::{GamepadModel, GamepadTrigger, InputControlBindingKind, InputTriggerEffect, InputValue};
+use acacia_core::Color;
 
 mod haptics;
+mod outputs;
+
+use outputs::{PadChange, PadOutputBackend};
 
 pub struct GilrsProvider {
     // Browser gamepads are created, polled, and dropped on winit's JS thread.
@@ -19,24 +23,27 @@ pub struct GilrsProvider {
     #[cfg(not(target_arch = "wasm32"))]
     gilrs: Mutex<gilrs::Gilrs>,
     pads: Pads<gilrs::GamepadId>,
-    effects: HashMap<InputDeviceId, gilrs::ff::Effect>,
+    haptics: haptics::PadHaptics<gilrs::ff::Effect>,
 }
 
 impl GilrsProvider {
     pub fn new() -> Result<Self, Box<gilrs::Error>> {
-        Self::build(gilrs::GilrsBuilder::new())
+        Self::build(gilrs::GilrsBuilder::new(), None)
     }
 
-    /// A provider that reads the pads and moves none of their motors. gilrs
-    /// starts no force feedback thread for it; that thread wakes twenty times
-    /// a second for as long as the process lives, whether or not an effect
-    /// plays.
+    /// A provider that reads the pads and moves none of their motors, trigger
+    /// effects or light bars. gilrs starts no force feedback thread for it;
+    /// that thread wakes twenty times a second for as long as the process
+    /// lives, whether or not an effect plays.
     pub fn without_haptics() -> Result<Self, Box<gilrs::Error>> {
-        Self::build(gilrs::GilrsBuilder::new().with_force_feedback(false))
+        Self::build(gilrs::GilrsBuilder::new().with_force_feedback(false), None)
     }
 
-    fn build(builder: gilrs::GilrsBuilder) -> Result<Self, Box<gilrs::Error>> {
-        let gilrs_instance = builder.build().map_err(Box::new)?;
+    fn build(
+        builder: gilrs::GilrsBuilder,
+        output_backend: Option<Box<dyn PadOutputBackend>>,
+    ) -> Result<Self, Box<gilrs::Error>> {
+        let mut gilrs_instance = builder.build().map_err(Box::new)?;
         let mut pads = Pads::new();
         for (gid, gamepad) in gilrs_instance.gamepads() {
             if gamepad.is_connected() {
@@ -44,16 +51,19 @@ impl GilrsProvider {
                     gid,
                     gamepad.name().to_string(),
                     model_from_names(gamepad.name(), gamepad.os_name()),
+                    gamepad.vendor_id().zip(gamepad.product_id()),
                 );
             }
         }
+        let mut haptics = haptics::PadHaptics::new(output_backend);
+        haptics.sync(&mut haptics::GilrsMotors(&mut gilrs_instance), &mut pads);
         #[cfg(target_arch = "wasm32")]
         let gilrs_instance = send_wrapper::SendWrapper::new(gilrs_instance);
 
         Ok(Self {
             gilrs: Mutex::new(gilrs_instance),
             pads,
-            effects: HashMap::default(),
+            haptics,
         })
     }
 }
@@ -73,14 +83,7 @@ impl InputProvider for GilrsProvider {
             }
         }
         self.pads.map_poll(pad_events, events, controls);
-        self.effects.retain(|device, effect| {
-            if self.pads.models.contains_key(device) {
-                true
-            } else {
-                let _ = effect.stop();
-                false
-            }
-        });
+        self.haptics.sync(&mut haptics::GilrsMotors(gilrs), &mut self.pads);
     }
 
     fn devices(&self) -> &[InputDeviceDescription] {
@@ -100,30 +103,26 @@ impl InputProvider for GilrsProvider {
     }
 
     fn set_haptics(&mut self, device_id: InputDeviceId, low: f32, high: f32, duration_secs: f32) {
-        self.stop_haptics(device_id);
-        let Some(request) = haptics::rumble_request(&self.pads, device_id, low, high, duration_secs) else {
-            return;
-        };
-        let gilrs = self.gilrs.get_mut().unwrap();
-        if !gilrs.gamepad(request.pad).is_ff_supported() {
-            return;
-        }
-        let mut builder = gilrs::ff::EffectBuilder::new();
-        for motor in request.motors {
-            builder.add_effect(motor);
-        }
-        let Ok(effect) = builder.gamepads(&[request.pad]).repeat(request.repeat).finish(gilrs) else {
-            return;
-        };
-        if effect.play().is_ok() {
-            self.effects.insert(device_id, effect);
-        }
+        let motors = &mut haptics::GilrsMotors(self.gilrs.get_mut().unwrap());
+        self.haptics
+            .set_motors(motors, &self.pads, device_id, (low, high), duration_secs);
     }
 
     fn stop_haptics(&mut self, device_id: InputDeviceId) {
-        if let Some(effect) = self.effects.remove(&device_id) {
-            let _ = effect.stop();
-        }
+        let motors = &mut haptics::GilrsMotors(self.gilrs.get_mut().unwrap());
+        self.haptics.stop(motors, device_id);
+    }
+
+    fn set_trigger_haptics(&mut self, device_id: InputDeviceId, _left: f32, _right: f32, _duration_secs: f32) {
+        self.haptics.set_trigger_haptics(device_id);
+    }
+
+    fn set_trigger_effect(&mut self, device_id: InputDeviceId, trigger: GamepadTrigger, effect: InputTriggerEffect) {
+        self.haptics.set_trigger_effect(device_id, trigger, effect);
+    }
+
+    fn set_light_bar_color(&mut self, device_id: InputDeviceId, color: Color) {
+        self.haptics.set_light_bar_color(device_id, color);
     }
 }
 
@@ -134,7 +133,12 @@ impl InputProvider for GilrsProvider {
 /// on gilrs events, whose pad ids only gilrs can create.
 #[derive(Debug, Clone, PartialEq)]
 enum PadEvent {
-    Connected { name: String, model: GamepadModel },
+    Connected {
+        name: String,
+        model: GamepadModel,
+        /// The pad's USB vendor and product id, when it reports them.
+        ids: Option<(u16, u16)>,
+    },
     Disconnected,
     Button(gilrs::Button, bool),
     Axis(gilrs::Axis, f32),
@@ -145,6 +149,7 @@ fn pad_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId, event: gilrs::EventType
         gilrs::EventType::Connected => Some(PadEvent::Connected {
             name: gilrs.gamepad(id).name().to_string(),
             model: model_from_names(gilrs.gamepad(id).name(), gilrs.gamepad(id).os_name()),
+            ids: gilrs.gamepad(id).vendor_id().zip(gilrs.gamepad(id).product_id()),
         }),
         gilrs::EventType::Disconnected => Some(PadEvent::Disconnected),
         gilrs::EventType::ButtonChanged(button, value, _) => button_changed(button, value),
@@ -160,6 +165,8 @@ struct Pads<K> {
     devices: Vec<InputDeviceDescription>,
     ids: HashMap<K, InputDeviceId>,
     models: HashMap<InputDeviceId, GamepadModel>,
+    /// The pads that came or went since the provider last took them.
+    changes: Vec<PadChange>,
     next_device_id: u32,
 }
 
@@ -169,11 +176,12 @@ impl<K: Copy + Eq + Hash> Pads<K> {
             devices: Vec::new(),
             ids: HashMap::default(),
             models: HashMap::default(),
+            changes: Vec::new(),
             next_device_id: 100,
         }
     }
 
-    fn connect(&mut self, pad: K, name: String, model: GamepadModel) {
+    fn connect(&mut self, pad: K, name: String, model: GamepadModel, ids: Option<(u16, u16)>) {
         if self.ids.contains_key(&pad) {
             return;
         }
@@ -181,6 +189,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         self.next_device_id += 1;
         self.ids.insert(pad, device_id);
         self.models.insert(device_id, model);
+        self.changes.push(PadChange::Connected { device: device_id, ids });
         self.devices.push(InputDeviceDescription {
             id: device_id,
             layout: "Gamepad".into(),
@@ -200,6 +209,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         if let Some(device_id) = self.ids.remove(&pad) {
             self.devices.retain(|device| device.id != device_id);
             self.models.remove(&device_id);
+            self.changes.push(PadChange::Disconnected(device_id));
         }
     }
 
@@ -216,8 +226,8 @@ impl<K: Copy + Eq + Hash> Pads<K> {
     ) {
         for (pad, event) in pad_events {
             let (path, value) = match event {
-                PadEvent::Connected { name, model } => {
-                    self.connect(pad, name, model);
+                PadEvent::Connected { name, model, ids } => {
+                    self.connect(pad, name, model, ids);
                     continue;
                 }
                 PadEvent::Disconnected => {
