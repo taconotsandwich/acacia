@@ -19,16 +19,18 @@ pub(super) fn run_desktop(
     inspect: Option<&RunInspectConfig>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let executable = build_player(project, profile, target, cancellation)?;
+    let executable = build_player(project, profile, target, None, cancellation)?;
     run_executable(&executable, smoke, inspect, cancellation)
 }
 
-/// Build the player of `target`, until the run is cancelled, and find its
-/// executable. A target this host cannot run fails before the build.
+/// Build the player of `target`, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own, and find its executable. A
+/// target this host cannot run fails before the build.
 pub(super) fn build_player(
     project: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<PathBuf, RunError> {
     if !target.is_native_host() {
@@ -38,7 +40,7 @@ pub(super) fn build_player(
             host_arch: std::env::consts::ARCH,
         });
     }
-    let paths = build_client(project, profile, target, cancellation)?;
+    let paths = build_client(project, profile, target, bundle_dir, cancellation)?;
     paths.bundle_executable().ok_or(RunError::UnsupportedTarget { target })
 }
 

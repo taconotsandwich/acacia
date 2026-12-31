@@ -28,7 +28,7 @@ use super::{
 };
 use crate::{
     error::RunError,
-    run::{SERVER_SHUTDOWN, browser, build_game},
+    run::{GameSource, RunFolder, SERVER_SHUTDOWN, browser},
 };
 
 /// A Play plan whose caller runs the game of one instance itself, in place of
@@ -90,45 +90,39 @@ impl CompanionPlan {
     /// Build what the companions run and `builds` does not hold yet, until
     /// `cancellation` is set.
     pub fn build(&self, builds: &mut GameBuilds, cancellation: &Arc<AtomicBool>) -> Result<CompanionLaunch, RunError> {
-        let GameBuilds {
-            project_dir,
-            profile,
-            target,
-            overrides,
-            products,
-        } = builds;
-        self.launch(products, |role, runs_on| {
-            build_game(project_dir, *profile, *target, overrides, cancellation, role, runs_on)
+        self.launch(builds, |source, role, runs_on, bundle_dir| {
+            source.build(role, runs_on, bundle_dir, cancellation)
         })
     }
 
-    /// The companions with what they run, which `build` makes if `products`
-    /// does not hold it.
+    /// The companions with what they run, which `build` makes as
+    /// [`GameBuilds::alone`] has it make a game.
     pub(super) fn launch(
         &self,
-        products: &mut Products,
-        mut build: impl FnMut(RuntimeRole, InstanceTarget) -> Result<PathBuf, RunError>,
+        builds: &mut GameBuilds,
+        mut build: impl FnMut(&GameSource, RuntimeRole, InstanceTarget, &Path) -> Result<PathBuf, RunError>,
     ) -> Result<CompanionLaunch, RunError> {
         let companions = self
             .companions
             .iter()
-            .map(|instance| Ok((instance.clone(), products.of(instance, &mut build)?)))
+            .map(|instance| Ok((instance.clone(), builds.product(instance, &mut build)?)))
             .collect::<Result<_, RunError>>()?;
         Ok(CompanionLaunch {
             replaced: Some(self.replaced.clone()),
             companions,
             headless_browser: self.headless_browser.clone(),
+            _folder: Arc::clone(&builds.folder),
         })
     }
 }
 
 /// The games of a project that its Play plans run on this host, each pair of
-/// role and target built once.
+/// role and target built once, and the folder of the run that they start
+/// from. The folder goes once these builds and every launch of them have gone,
+/// and the companions of each launch have ended.
 pub struct GameBuilds {
-    project_dir: PathBuf,
-    profile: BuildProfile,
-    target: TargetPlatform,
-    overrides: EnvOverrides,
+    source: GameSource,
+    folder: Arc<RunFolder>,
     products: Products,
 }
 
@@ -136,10 +130,13 @@ impl GameBuilds {
     /// No game of the project yet. `target` names this host.
     pub fn new(project_dir: &Path, profile: BuildProfile, target: TargetPlatform, overrides: EnvOverrides) -> Self {
         Self {
-            project_dir: project_dir.to_owned(),
-            profile,
-            target,
-            overrides,
+            source: GameSource {
+                project_dir: project_dir.to_owned(),
+                profile,
+                target,
+                overrides,
+            },
+            folder: Arc::new(RunFolder::new(project_dir)),
             products: Products::default(),
         }
     }
@@ -157,15 +154,42 @@ impl GameBuilds {
         check_instance(is_web(instance), instance)?;
         let headless_page = is_web(instance) && !is_page_in_window(instance);
         let headless_browser = headless_page.then(HeadlessBrowser::locate).transpose()?;
+        self.alone(instance, headless_browser, |source, role, runs_on, bundle_dir| {
+            source.build(role, runs_on, bundle_dir, cancellation)
+        })
+    }
+
+    /// The game `instance` alone. If no game of its role and target is held
+    /// yet, `build` makes it from the source of the run with its bundle in the
+    /// folder it is given, the run's own.
+    pub(super) fn alone(
+        &mut self,
+        instance: &ResolvedInstance,
+        headless_browser: Option<PathBuf>,
+        build: impl FnOnce(&GameSource, RuntimeRole, InstanceTarget, &Path) -> Result<PathBuf, RunError>,
+    ) -> Result<CompanionLaunch, RunError> {
+        Ok(CompanionLaunch {
+            replaced: None,
+            companions: vec![(instance.clone(), self.product(instance, build)?)],
+            headless_browser,
+            _folder: Arc::clone(&self.folder),
+        })
+    }
+
+    /// What `instance` runs, which `build` makes as [`Self::alone`] has it make
+    /// a game.
+    fn product(
+        &mut self,
+        instance: &ResolvedInstance,
+        build: impl FnOnce(&GameSource, RuntimeRole, InstanceTarget, &Path) -> Result<PathBuf, RunError>,
+    ) -> Result<PathBuf, RunError> {
         let Self {
-            project_dir,
-            profile,
-            target,
-            overrides,
+            source,
+            folder,
             products,
         } = self;
-        CompanionLaunch::alone(instance, products, headless_browser, |role, runs_on| {
-            build_game(project_dir, *profile, *target, overrides, cancellation, role, runs_on)
+        products.of(instance, |role, runs_on| {
+            build(source, role, runs_on, &folder.bundle_dir(role, runs_on))
         })
     }
 }
@@ -177,24 +201,12 @@ pub struct CompanionLaunch {
     replaced: Option<ResolvedInstance>,
     companions: Vec<(ResolvedInstance, PathBuf)>,
     headless_browser: Option<PathBuf>,
+    /// The folder of the run that the games start from, held while a launch
+    /// or a start of it lasts.
+    _folder: Arc<RunFolder>,
 }
 
 impl CompanionLaunch {
-    /// The game `instance` alone, which `build` makes if `products` does not
-    /// hold it.
-    pub(super) fn alone(
-        instance: &ResolvedInstance,
-        products: &mut Products,
-        headless_browser: Option<PathBuf>,
-        build: impl FnOnce(RuntimeRole, InstanceTarget) -> Result<PathBuf, RunError>,
-    ) -> Result<Self, RunError> {
-        Ok(Self {
-            replaced: None,
-            companions: vec![(instance.clone(), products.of(instance, build)?)],
-            headless_browser,
-        })
-    }
-
     /// The companions that a start runs, in the order of their plan.
     pub fn instances(&self) -> impl Iterator<Item = &ResolvedInstance> {
         self.companions.iter().map(|(instance, _)| instance)
@@ -215,8 +227,15 @@ impl CompanionLaunch {
         let supervisor = thread::Builder::new()
             .name("acacia-plan-companions".into())
             .spawn(move || {
-                let launches: Vec<InstanceLaunch> = launch
-                    .companions
+                // `_folder`, the folder the games start from, is held until
+                // they have ended.
+                let CompanionLaunch {
+                    replaced,
+                    companions,
+                    headless_browser,
+                    _folder,
+                } = launch;
+                let launches: Vec<InstanceLaunch> = companions
                     .iter()
                     .map(|(instance, product)| InstanceLaunch {
                         instance,
@@ -225,9 +244,9 @@ impl CompanionLaunch {
                     .collect();
                 accompany(
                     &launches,
-                    launch.replaced.as_ref(),
+                    replaced.as_ref(),
                     &browser::open_page,
-                    launch.headless_browser.as_deref(),
+                    headless_browser.as_deref(),
                     SERVER_SHUTDOWN,
                     &caller,
                 );

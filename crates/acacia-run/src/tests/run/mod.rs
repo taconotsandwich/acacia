@@ -219,6 +219,7 @@ fn a_cancelled_run_builds_nothing() {
         project.path(),
         BuildProfile::Dev,
         TargetPlatform::detect_host(),
+        None,
         &cancellation,
     )
     .unwrap_err();

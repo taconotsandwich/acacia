@@ -33,6 +33,7 @@ use crate::error::RunError;
 mod android;
 mod browser;
 mod desktop;
+mod folder;
 mod ios;
 mod plan;
 mod web;
@@ -41,6 +42,7 @@ mod web_relay;
 pub use plan::companions::{CompanionEvent, CompanionLaunch, CompanionPlan, Companions, GameBuilds};
 
 use android::run_android;
+use folder::RunFolder;
 use ios::run_ios_simulator;
 #[cfg(test)]
 use ios::{SimctlDevice, parse_simctl_devices};
@@ -135,14 +137,17 @@ pub fn cmd_run_server(
     inspect: Option<&str>,
     cancellation: Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let executable = build_server(project_dir, profile, target, overrides, &cancellation)?;
+    let executable = build_server(project_dir, profile, target, overrides, None, &cancellation)?
+        .linked_executable()
+        .ok_or(RunError::ServerExecutableUnavailable { target })?;
     run_server_executable(&executable, inspect, &cancellation)
 }
 
 /// Run every instance of the project's Play plan `plan` until the plan ends: a
 /// native one as a process of its own on this host, which `target` names, and a
 /// web one as a page in the default browser, or in a browser of its own without
-/// a window if its view is headless.
+/// a window if its view is headless. Each starts from a bundle in a folder of
+/// the run's own.
 pub fn cmd_run_plan(
     project_dir: &Path,
     profile: BuildProfile,
@@ -155,8 +160,15 @@ pub fn cmd_run_plan(
     let smoke = smoke_duration(smoke_seconds)?;
     let plan = plan::resolve_plan(&ProjectManifest::load(project_dir)?, plan)?;
     let headless_browser = plan::headless_browser(&plan, HeadlessBrowser::locate)?;
+    let source = GameSource {
+        project_dir: project_dir.to_owned(),
+        profile,
+        target,
+        overrides,
+    };
+    let folder = RunFolder::new(project_dir);
     let launches = plan::build_roles(&plan, |role, runs_on| {
-        build_game(project_dir, profile, target, &overrides, &cancellation, role, runs_on)
+        source.build(role, runs_on, &folder.bundle_dir(role, runs_on), &cancellation)
     })?;
     let output = plan::supervisor::Output {
         stdout: &mut io::stdout(),
@@ -173,35 +185,65 @@ pub fn cmd_run_plan(
     )
 }
 
-/// Build what the instances of a plan with this role and target run: an
-/// executable of `target`, which names this host, or a Web bundle.
-fn build_game(
-    project_dir: &Path,
+/// What the games of a run are built from: the project, its profile, the target
+/// that names this host and the overrides of its servers.
+struct GameSource {
+    project_dir: PathBuf,
     profile: BuildProfile,
     target: TargetPlatform,
-    overrides: &EnvOverrides,
-    cancellation: &Arc<AtomicBool>,
-    role: RuntimeRole,
-    runs_on: InstanceTarget,
-) -> Result<PathBuf, RunError> {
-    match (role, runs_on) {
-        (RuntimeRole::Client, InstanceTarget::Web) => web::build_bundle(project_dir, profile, cancellation),
-        (RuntimeRole::Client, InstanceTarget::Native) => {
-            desktop::build_player(project_dir, profile, target, cancellation)
+    overrides: EnvOverrides,
+}
+
+impl GameSource {
+    /// Build what the instances of a plan with this role and target run, with
+    /// its bundle in `bundle_dir`, until the run is cancelled, and find it
+    /// there: an executable of the host's target, or a Web bundle.
+    fn build(
+        &self,
+        role: RuntimeRole,
+        runs_on: InstanceTarget,
+        bundle_dir: &Path,
+        cancellation: &Arc<AtomicBool>,
+    ) -> Result<PathBuf, RunError> {
+        let Self {
+            project_dir,
+            profile,
+            target,
+            overrides,
+        } = self;
+        let bundle_dir = Some(bundle_dir.to_owned());
+        match (role, runs_on) {
+            (RuntimeRole::Client, InstanceTarget::Web) => {
+                web::build_bundle(project_dir, *profile, bundle_dir, cancellation)
+            }
+            (RuntimeRole::Client, InstanceTarget::Native) => {
+                desktop::build_player(project_dir, *profile, *target, bundle_dir, cancellation)
+            }
+            (RuntimeRole::Server, _) => build_server(
+                project_dir,
+                *profile,
+                *target,
+                overrides.clone(),
+                bundle_dir,
+                cancellation,
+            )?
+            .bundle_executable()
+            .ok_or(RunError::ServerExecutableUnavailable { target: *target }),
         }
-        (RuntimeRole::Server, _) => build_server(project_dir, profile, target, overrides.clone(), cancellation),
     }
 }
 
-/// Build the server of `target`, until the run is cancelled, and find its
-/// executable. A target this host cannot run fails before the build.
+/// Build the server of `target`, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own. A target this host cannot run
+/// fails before the build.
 fn build_server(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     overrides: EnvOverrides,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
-) -> Result<PathBuf, RunError> {
+) -> Result<BuildPaths, RunError> {
     if !target.supports_server_build() {
         return Err(RunError::ServerUnsupportedTarget { target });
     }
@@ -218,13 +260,17 @@ fn build_server(
 
     let options = BuildOptions {
         overrides,
+        bundle_dir,
         cancellation: Some(Arc::clone(cancellation)),
         ..Default::default()
     };
-    let paths = cmd_build_with_options(project_dir, profile, target, RuntimeRole::Server, options)?;
-    paths
-        .linked_executable()
-        .ok_or(RunError::ServerExecutableUnavailable { target })
+    Ok(cmd_build_with_options(
+        project_dir,
+        profile,
+        target,
+        RuntimeRole::Server,
+        options,
+    )?)
 }
 
 fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation: &AtomicBool) -> Result<(), RunError> {
@@ -272,14 +318,17 @@ fn wait_for_server(mut server: Child, cancellation: &AtomicBool, shutdown: Durat
     }
 }
 
-/// Build the client of `target`, until the run is cancelled.
+/// Build the client of `target`, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own.
 fn build_client(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<BuildPaths, BuildError> {
     let options = BuildOptions {
+        bundle_dir,
         cancellation: Some(Arc::clone(cancellation)),
         ..Default::default()
     };
