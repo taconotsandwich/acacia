@@ -48,7 +48,9 @@ Package: `acacia-terrain3d`. Zone: runtime.
    fills only an empty unlisted cell, becomes `Active` at once and sets
    `TerrainTile::scripted`; updating a listed cell changes the running copy
    only, and release takes only script-created tiles. Height sampling
-   never returns the collider's hole sentinel.
+   never returns the collider's hole sentinel. A tile write takes its
+   hole flags as one byte a texel, row by row, and reads any byte but 0
+   as a hole; `Terrain3D.cs` sends 1 or 0.
 6. `acacia_terrain3d_get_physics` reads `Terrain3D::friction`,
    `restitution` and `collision_filter`, the accessors Rust scripts
    call, so both languages read one implementation. `FfiTerrainPhysics`
@@ -73,8 +75,9 @@ Package: `acacia-terrain3d`. Zone: runtime.
   settings, arguments. `domain_table_registers_every_no_mangle_export`
   holds invariant 1.
 - `tests/terrain_scripting/` drives the terrain sampling, physics,
-  settings and streaming-source exports from C# via
-  `acacia-script-cs::test_harness` and `ScriptTestAssembly`.
+  settings, streaming-source and tile exports from C# via
+  `acacia-script-cs::test_harness` and `ScriptTestAssembly`; `holes.rs`
+  compares the hole flags a script writes with each tile's `HoleMask`.
 - Steps: `breadth.acacia-terrain3d-ffi` (with `authoring`),
   `fast.bindgen-consistency`.
 

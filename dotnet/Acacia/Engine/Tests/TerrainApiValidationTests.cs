@@ -215,6 +215,23 @@ public class TerrainApiValidationTests
     }
 
     [Fact]
+    public void HoleFlags_AreOneByteOfZeroOrOneATexel()
+    {
+        Assert.Empty(TerrainComponent.HoleFlags(ReadOnlySpan<bool>.Empty));
+        Assert.Equal(new byte[] { 1, 1, 1 }, TerrainComponent.HoleFlags(new[] { true, true, true }));
+        Assert.Equal(new byte[] { 0, 0, 0 }, TerrainComponent.HoleFlags(new bool[3]));
+        Assert.Equal(
+            new byte[] { 1, 0, 0, 1, 1, 0, 1, 0, 0 },
+            TerrainComponent.HoleFlags(new[] { true, false, false, true, true, false, true, false, false })
+        );
+
+        // A bool is true for any bits but zero; the C ABI is given exactly 1 for it.
+        byte[] raw = [2, 0, 255, 1, 0x80];
+        ReadOnlySpan<bool> holes = MemoryMarshal.Cast<byte, bool>(raw.AsSpan());
+        Assert.Equal(new byte[] { 1, 0, 1, 1, 1 }, TerrainComponent.HoleFlags(holes));
+    }
+
+    [Fact]
     public void CreateTile_AcceptsContentAtTheTileResolution()
     {
         var content = new TerrainTileContent

@@ -33,6 +33,7 @@ const SAME_AS_OF: i32 = 2;
 const SAMPLED: i32 = 4;
 const READ_CONFIG: i32 = 8;
 
+mod holes;
 mod physics;
 mod settings;
 mod streaming_source;

@@ -21,7 +21,8 @@ use glam::UVec2;
 /// in row-major order (required). `splats_ptr` is optional RGBA8 layer
 /// weights at the splatmap resolution (`splats_len == 0` for the default
 /// single full-weight base layer). `holes_ptr` is an optional
-/// `resolution * resolution` array of `bool` hole flags (`holes_len == 0`
+/// `resolution * resolution` array of hole flags in row-major order, one
+/// byte a texel: 0 for ground, any other value for a hole (`holes_len == 0`
 /// for no holes).
 ///
 /// Returns [`StatusCode::Ok`] on success. Status codes:
@@ -36,7 +37,7 @@ use glam::UVec2;
 /// `heights_ptr` must point to `heights_len` readable `f32`s.
 /// `splats_ptr` must point to `splats_len` readable `u8`s (or be null
 /// when `splats_len == 0`). `holes_ptr` must point to `holes_len`
-/// readable `bool`s (or be null when `holes_len == 0`).
+/// readable `u8`s (or be null when `holes_len == 0`).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
