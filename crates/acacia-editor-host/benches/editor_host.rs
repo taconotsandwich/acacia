@@ -121,13 +121,14 @@ fn suite(c: &mut Criterion<Instructions>) {
                     [0.0, 0.0, 0.0, 1.0],
                     [1.0, 1.0, 1.0],
                 );
-                let refresh = state.render.refresh_editor(&mut state.session, &moved.refresh_hints);
-                (moved.is_success(), refresh)
+                let hints = state.render.refresh_editor(&mut state.session, &moved.refresh_hints);
+                (moved.is_success(), hints)
             },
-            |state, (moved, refresh)| {
+            |state, (moved, hints)| {
                 assert!(moved, "the preview moves the node");
-                assert!(refresh.hints.contains(&EditorRefreshHint::World));
-                let node = refresh.snapshot.nodes.iter().find(|node| node.id == state.moved);
+                assert!(hints.contains(&EditorRefreshHint::World));
+                let nodes = state.session.editor_state().expanded_nodes();
+                let node = nodes.iter().find(|node| node.id == state.moved);
                 assert_eq!(node.map(|node| node.position), Some(DRAGGED_TO));
             },
         );

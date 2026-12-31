@@ -317,9 +317,12 @@ impl WorldViews {
 /// The selection the host mirrors into a World View: the selected nodes in
 /// the order the host keeps them, with the active node moved last.
 pub fn view_selection(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Vec<String> {
-    let active = snapshot.selected_node_id.as_str();
-    let mut nodes: Vec<String> = snapshot
-        .selected_node_ids
+    active_last(&snapshot.selected_node_ids, &snapshot.selected_node_id)
+}
+
+/// `selected` with the `active` node moved last; an empty `active` adds none.
+pub(crate) fn active_last(selected: &[String], active: &str) -> Vec<String> {
+    let mut nodes: Vec<String> = selected
         .iter()
         .filter(|node| node.as_str() != active)
         .cloned()
