@@ -85,3 +85,42 @@ fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
         workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
     );
 }
+
+#[test]
+fn a_built_weaver_runs_under_the_lock_of_the_root_it_lies_in() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = |name: &str, content: &str| {
+        let path = directory.path().join(name);
+        std::fs::write(&path, content).unwrap();
+        path
+    };
+    let assembly = file("Game.dll", "not an assembly");
+    let list = file("assemblies.txt", &assembly.display().to_string());
+    let tools = acacia_project::scaffold::EnginePaths {
+        engine_dll: directory.path().join("Acacia.Engine.dll"),
+        source_generator_dll: None,
+        weaver_dll: Some(file("Acacia.Weaver.dll", "not an assembly")),
+        editor_dll: None,
+    };
+    let extract = |root: Option<&Path>| {
+        crate::project::build::run_script_metadata_extraction(
+            &file("Game.csproj", "<Project />"),
+            directory.path(),
+            &list,
+            &tools,
+            root,
+            &BuildCancelHandle::new(),
+        )
+        .unwrap_err()
+    };
+
+    let root = assembly.join("root");
+    let error = extract(Some(&root));
+    let EditorProjectError::DotnetUnavailable(message) = &error else {
+        panic!("a weaver ran without the lock of its root: {error}");
+    };
+    assert!(message.contains(&root.display().to_string()), "{message}");
+
+    let error = extract(None);
+    assert!(matches!(error, EditorProjectError::ScriptMetadataFailed(_)), "{error}");
+}

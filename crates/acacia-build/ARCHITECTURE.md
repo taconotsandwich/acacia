@@ -104,6 +104,7 @@ native build step outputs), and optionally measure the bundle. The import servic
    source's `Cargo.lock`. The size report never fails a build.
 7. A managed engine build passes the `EngineBuildSettings` root in the engine output root as
    `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); no output root fails it (`BuildError::Paths`).
+   Metadata extraction with a checkout's weaver holds the whole engine's, where that weaver lies.
 8. App-host test builds and managed importer builds compile project scripts with the editor-flavor settings and
    reference `Acacia.Editor.dll`. Test builds' assembly list and weaver outputs use the editor paths from `acacia-paths`.
 9. A settings file stages only if `acacia_engine_packages::engine_packages_read_settings` says the role's packages read it.

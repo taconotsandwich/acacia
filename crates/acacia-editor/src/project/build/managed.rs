@@ -346,11 +346,16 @@ pub(in crate::project) fn ensure_editor_engine_dll(
 /// resolved path, so callers (namely [`super::run_build_scripts_blocking`]) can
 /// report the exact assembly the build produced without re-deriving the
 /// `AssemblyName` convention a second time.
-pub(super) fn run_script_metadata_extraction(
+///
+/// `weaver_output_root` is the output root that holds the weaver when a
+/// checkout built it: another build may write it, so the run holds its lock.
+/// A prebuilt weaver has none.
+pub(in crate::project) fn run_script_metadata_extraction(
     csproj: &Path,
     output_dir: &Path,
     metadata_assembly_list: &Path,
     tools: &scaffold::EnginePaths,
+    weaver_output_root: Option<&Path>,
     cancel: &BuildCancelHandle,
 ) -> Result<PathBuf, EditorProjectError> {
     if cancel.is_cancelled() {
@@ -385,6 +390,9 @@ pub(super) fn run_script_metadata_extraction(
         .arg("--binary-output-dir")
         .arg(output_dir)
         .env("PWD", output_dir);
+    let _weaver_output_lock = weaver_output_root
+        .map(|root| lock_output_root(cancel, root))
+        .transpose()?;
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;
