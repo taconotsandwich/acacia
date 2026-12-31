@@ -3545,6 +3545,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-cloth"]]
+files = [
+  "ClothTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-cloth"], ["acacia-compute"], ["acacia-rendering2d"], ["acacia-ui"]]
 files = [
   "RenderingApiValidationTests.cs",

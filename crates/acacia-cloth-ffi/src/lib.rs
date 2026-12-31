@@ -1,7 +1,7 @@
 //! FFI exports for the `Cloth` component acacia-cloth owns.
 //!
-//! Scripts tune the solver -- stiffness, damping, friction, gravity, collision
-//! distances and substep count. The colliders a cloth collides with are
+//! Scripts read and tune the solver -- stiffness, damping, friction, gravity,
+//! collision distances and substep count. The colliders a cloth collides with are
 //! authored on the component as references to `Collider3D` entities, not set
 //! from here. Every entry point validates its arguments before it touches the
 //! world, so a rejected call leaves
@@ -26,11 +26,29 @@ pub use config::{
     acacia_cloth_set_world_collision_distance,
 };
 
+mod get;
+pub use get::{
+    acacia_cloth_get_bend_stiffness, acacia_cloth_get_damping, acacia_cloth_get_external_acceleration,
+    acacia_cloth_get_friction, acacia_cloth_get_gravity, acacia_cloth_get_self_collision_distance,
+    acacia_cloth_get_solver_frequency, acacia_cloth_get_stretch_stiffness, acacia_cloth_get_use_gravity,
+    acacia_cloth_get_world_collision_distance,
+};
+
 mod component_probe;
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "cloth",
     exports: [
+        acacia_cloth_get_bend_stiffness,
+        acacia_cloth_get_damping,
+        acacia_cloth_get_external_acceleration,
+        acacia_cloth_get_friction,
+        acacia_cloth_get_gravity,
+        acacia_cloth_get_self_collision_distance,
+        acacia_cloth_get_solver_frequency,
+        acacia_cloth_get_stretch_stiffness,
+        acacia_cloth_get_use_gravity,
+        acacia_cloth_get_world_collision_distance,
         acacia_cloth_set_bend_stiffness,
         acacia_cloth_set_damping,
         acacia_cloth_set_external_acceleration,

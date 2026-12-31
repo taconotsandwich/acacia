@@ -91,3 +91,97 @@ params = [
     { name = "freq", type = "u32" },
 ]
 doc = "Set the solver frequency (number of substeps per simulation tick)."
+
+[[functions]]
+name = "acacia_cloth_get_stretch_stiffness"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the stretch stiffness of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_get_bend_stiffness"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the bend stiffness of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_get_damping"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the damping factor of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_get_external_acceleration"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+    { name = "out_z", type = "*mut f32" },
+]
+doc = "Read the external acceleration vector applied to the cloth."
+
+[[functions]]
+name = "acacia_cloth_get_gravity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+    { name = "out_z", type = "*mut f32" },
+]
+doc = "Read the gravity vector applied to the cloth while gravity is on."
+
+[[functions]]
+name = "acacia_cloth_get_use_gravity"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read whether gravity is applied to the cloth: 1 when it is, else 0."
+
+[[functions]]
+name = "acacia_cloth_get_friction"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the friction coefficient of the cloth (0..1)."
+
+[[functions]]
+name = "acacia_cloth_get_self_collision_distance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the self-collision distance. 0 means self-collision is off."
+
+[[functions]]
+name = "acacia_cloth_get_world_collision_distance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut f32" },
+]
+doc = "Read the world collision skin thickness."
+
+[[functions]]
+name = "acacia_cloth_get_solver_frequency"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Read the solver frequency (number of substeps per simulation tick)."
