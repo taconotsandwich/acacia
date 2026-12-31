@@ -138,6 +138,9 @@ gate that passes has compared something.
   a smoke run, and the `all` set against baselines with noisy timing limits and the
   values `run`, `show` and `compare` print (`command-workload.py`).
 - Steps: `fast.dev-tests-bench`; no breadth step (`NAMED_STEP_PACKAGES`).
+  The tier `bench` runs the tool: `bench.smoke` is `smoke all`, and
+  `bench.gate-instructions` is `gate instructions` against the baseline
+  `main`, optional: a machine without it counts the step as unavailable.
 
 ## Entry points
 
