@@ -23,8 +23,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `lib.rs` | `ProcessContainment` (`spawn`, `request_stop`, `terminate`, `is_empty`, `host_guarantee`), `write_executable`, `ProcessSpawnError` and `ProcessSpawnStage`, `ProcessContainmentGuarantee`, `process_is_running`, `child_has_exited`, `wait_error_means_reaped`, bounded abort and reap |
-| `unix`, `windows` | The platform halves: a separate process group with group signals through `rustix`, and the writer of an executable file; a suspended start, a job object with kill on close, then resume through `windows-sys` |
+| `lib.rs` | `ProcessContainment` (`spawn`, `spawn_bound_to_parent`, `request_stop`, `terminate`, `is_empty`, `host_guarantee`), `write_executable`, `ProcessSpawnError` and `ProcessSpawnStage`, `ProcessContainmentGuarantee`, `process_is_running`, `child_has_exited`, `wait_error_means_reaped`, bounded abort and reap |
+| `unix`, `windows` | The platform halves: a separate process group with group signals through `rustix`, the `sh` that kills a group once this process is gone, and the writer of an executable file; a suspended start, a job object with kill on close, then resume through `windows-sys` |
 | `command` | `run_captured`, `check_cancellation`, `lock_file`, `lock_file_shared`, `ProcessRunError` and `ProcessRunErrorKind` |
 | `capture` | `BoundedPipeCapture`, `BoundedPipeOutput`, `PipeCaptureError`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
 | `line_channel` | `LineChannel`, `LineChannelError`, `LineChannelCleanup`, `LineChannelCleanupError`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves, `stderr` the reader of a child's standard error (`StderrLines`, `MAX_STDERR_LINES`, `MAX_STDERR_LINE_BYTES`) |
@@ -39,7 +39,8 @@ Package: none. Zone: tooling.
   `ProcessGroupOnly` on Unix, where a descendant that starts its own
   session escapes. `request_stop` asks the tree to end by itself: `SIGTERM`
   to the group on Unix, nothing on Windows, where a contained process gets
-  the Ctrl-C of the console it shares. `terminate` ends it.
+  the Ctrl-C of the console it shares. `terminate` ends it. A tree from
+  `spawn_bound_to_parent` also ends when this process is killed.
 - `ProcessRunError`: kind (canceled, deadline, spawn, capture, wait,
   descendants), captured output and `cleanup_complete`; it serializes
   with serde.
@@ -125,6 +126,7 @@ tree, reap the root and finish the readers.
   Windows containment halves (`unix.rs`, `windows.rs`) with helper child
   processes.
 - `tests/integration/` checks containment against real process trees,
+  among them one whose parent is killed,
   who still reads standard input and what still reaches standard output
   once they are taken (`standard_streams.rs`), the standard error lines of
   a child that ends (`stderr_lines.rs`) and, in `trace.rs`, stderr

@@ -1,9 +1,9 @@
 use std::{
     fs::{self, File, Permissions},
-    io::{self, Read},
+    io::{self, Read, Write},
     os::unix::{fs::PermissionsExt, process::CommandExt},
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, ChildStdin, Command, Stdio},
 };
 
 use rustix::{
@@ -142,6 +142,46 @@ impl ProcessGroup {
 
     pub(super) fn describe_remaining(&self) -> String {
         describe_process_group(self.id)
+    }
+}
+
+/// What `sh` runs to watch for the end of the process that started a group:
+/// a line on its standard input lets it go, and the end of that input without
+/// one has it kill the group named by its first argument.
+const PARENT_WATCH_SCRIPT: &str = "if read -r line; then exit 0; fi; kill -s KILL -- \"-$1\"";
+
+/// Ends a process group once the process that started it is gone, however it
+/// went. A `sh` of a group of its own reads a pipe that only this process
+/// writes to: the end of this process closes the pipe, and `sh` kills the
+/// group. Dropping the watch lets `sh` go without that.
+#[derive(Debug)]
+pub(super) struct ParentWatch {
+    release: Option<ChildStdin>,
+    watcher: Child,
+}
+
+impl ParentWatch {
+    pub(super) fn start(group: &ProcessGroup) -> io::Result<Self> {
+        let mut watcher = Command::new("/bin/sh")
+            .args(["-c", PARENT_WATCH_SCRIPT, "sh"])
+            .arg(group.id.as_raw_nonzero().to_string())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+            .map_err(|error| io::Error::new(error.kind(), format!("start sh: {error}")))?;
+        let release = watcher.stdin.take();
+        Ok(Self { release, watcher })
+    }
+}
+
+impl Drop for ParentWatch {
+    fn drop(&mut self) {
+        if let Some(mut release) = self.release.take() {
+            let _ = release.write_all(b"\n");
+        }
+        let _ = self.watcher.wait();
     }
 }
 

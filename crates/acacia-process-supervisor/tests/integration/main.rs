@@ -72,6 +72,15 @@ fn process_tree_helper() {
         fs::write(pid_file, leaf.id().to_string()).unwrap();
         return;
     }
+    if role == "bound-parent" {
+        let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("parent requires a PID file"));
+        let (leaf, _containment) =
+            ProcessContainment::spawn_bound_to_parent(&mut helper_command("leaf", None)).unwrap();
+        fs::write(pid_file, format!("{} {}", std::process::id(), leaf.id())).unwrap();
+        loop {
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
     assert_eq!(role, "root");
     let pid_file = PathBuf::from(std::env::var_os(HELPER_PID_FILE_ENV).expect("root helper requires a PID file"));
     let mut leaf = Command::new(std::env::current_exe().unwrap())
@@ -129,6 +138,36 @@ fn containment_terminates_the_root_and_its_descendant() {
         wait_until_process_is_gone(process_id);
     }
     wait_until_containment_is_empty(&tree.containment);
+}
+
+#[test]
+fn a_tree_bound_to_its_parent_ends_when_the_parent_is_killed() {
+    let temporary = tempfile::tempdir().unwrap();
+    let pid_file = temporary.path().join("bound.pids");
+    let mut parent = helper_command("bound-parent", Some(&pid_file)).spawn().unwrap();
+    let process_ids = wait_for_process_ids(&pid_file);
+    let mut leaf = EscapedProcessGuard::new(process_ids[1]);
+    assert_eq!(process_ids[0], parent.id());
+    assert!(process_exists(process_ids[1]));
+
+    parent.kill().unwrap();
+    parent.wait().unwrap();
+
+    wait_until_process_is_gone(process_ids[1]);
+    leaf.cleanup().unwrap();
+}
+
+#[test]
+fn a_tree_whose_containment_is_dropped_runs_on_and_is_not_bound_any_more() {
+    let mut command = helper_command("leaf", None);
+    let (mut child, containment) = ProcessContainment::spawn_bound_to_parent(&mut command).unwrap();
+
+    drop(containment);
+
+    let still_runs = !child_has_exited(&mut child).unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(still_runs, "ending the watch ended the tree");
 }
 
 #[test]
