@@ -32,10 +32,13 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`, under the same feature as its definition.
-2. Property and parameter writes during script dispatch (`is_deferred`)
-   validate immediately through `checked_write`, update the `Animator3D`
-   overlay so same-frame reads observe them, and queue via
-   `push_world_command`. Other deferred writes become an
+2. Property writes during script dispatch (`is_deferred`) validate
+   immediately through `checked_write`, update the `Animator3D` overlay
+   so same-frame reads observe them, and queue via `push_world_command`.
+   Parameter writes and reads (`parameters/access.rs`) borrow the
+   animator: a deferred set queues its name and value and notes the
+   value in a per-entity overlay of its own, which a parameter read
+   consults before the animator. Other deferred writes become an
    `AnimationCommand` for `commands::apply`. A deferred play writes its
    handle at once (`engine::animator_issue_playback`), so handles keep
    call order; a refused play still gets a handle that reads `Rejected`.

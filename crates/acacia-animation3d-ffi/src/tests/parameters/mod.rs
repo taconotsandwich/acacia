@@ -17,6 +17,8 @@ use crate::acacia_animator3d_get_speed;
 use acacia_ffi_abi::Out;
 use acacia_scripting_ffi::domain_commands::clear_domain_commands;
 
+mod access;
+
 fn world_with_animator() -> (World, FfiEntity) {
     let mut world = World::new();
     world.register_component::<Animator3D>("Animator3D");
