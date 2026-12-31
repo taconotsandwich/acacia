@@ -7,10 +7,10 @@ use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_and_normalize_field_value;
-use super::field_kinds::is_unsettable_enum;
+use super::field_kinds::{GROUP_SET, is_unsettable, is_unsettable_table};
 use super::field_path::{
-    ComponentArrayOp, array_at_path, default_array_element, field_path_value, remove_field_path_value,
-    resolve_leaf_descriptor, resolve_leaf_type, set_field_path_value,
+    ComponentArrayOp, array_at_path, default_array_element, default_value_for_field, field_path_value,
+    remove_field_path_value, resolve_leaf_descriptor, resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
 use super::reference_field_commands::ReferenceFieldOwner;
@@ -88,6 +88,16 @@ impl EditorState {
             ));
         };
 
+        if let Some(text) = text.filter(|text| !text.trim().is_empty())
+            && let Some(group) = self
+                .find_component_descriptor(component)
+                .and_then(|descriptor| resolve_leaf_descriptor(&descriptor.fields, &segments))
+                .filter(|leaf| is_unsettable_table(leaf))
+                .cloned()
+        {
+            return self.set_unset_group(node_id, component, field, &segments, &group, text);
+        }
+
         if let Some(meta) = self.expansion.get(node_id).cloned() {
             let Some(text) = text else {
                 return Err(invalid_component_input(
@@ -114,7 +124,7 @@ impl EditorState {
             .find_component_descriptor(component)
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
         if text.is_some_and(|text| text.trim().is_empty())
-            && resolve_leaf_descriptor(&descriptor.fields, &segments).is_some_and(is_unsettable_enum)
+            && resolve_leaf_descriptor(&descriptor.fields, &segments).is_some_and(is_unsettable)
         {
             let currently_set = self.nodes[index]
                 .components
@@ -184,6 +194,62 @@ impl EditorState {
         if let Some(stored) = next_node.components.get(component) {
             validate_tags(Path::new(&self.project_path), component, stored)?;
         }
+        self.commit_world_owner_field_edit(index, next_node, component, field)
+    }
+
+    /// Sets `group`, a table of `component` that declares no default, on a
+    /// node that leaves it unset: the table takes its settings' defaults, and
+    /// a node instance stores it as an override. A group that is set keeps
+    /// what it holds.
+    fn set_unset_group(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        segments: &[FieldPathSeg],
+        group: &FieldDescriptor,
+        text: &str,
+    ) -> Result<(), EditorStateError> {
+        if text.trim() != GROUP_SET {
+            return Err(invalid_component_input(
+                component,
+                field,
+                text,
+                "a group of settings is either 'Set' or empty",
+            ));
+        }
+        if let Some(meta) = self.expansion.get(node_id).cloned() {
+            if segments.len() > 1 {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    text,
+                    "nested field editing on node instances is not supported yet",
+                ));
+            }
+            let set = self
+                .expanded_nodes
+                .iter()
+                .find(|node| node.id == node_id)
+                .and_then(|node| node.components.get(component))
+                .and_then(acacia_binary::Value::as_table)
+                .is_some_and(|table| table.contains_key(field));
+            if set {
+                return Ok(());
+            }
+            return self.set_instance_override_value(&meta, component, field, default_value_for_field(group));
+        }
+        let index = self.resolve_world_node_index(node_id)?;
+        let descriptor = self
+            .find_component_descriptor(component)
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        let mut next_node = self.nodes[index].clone();
+        let table = ensure_component_table(&mut next_node.components, component);
+        if field_path_value(table, segments).is_some() {
+            return Ok(());
+        }
+        materialize_field_path(table, &descriptor.fields, segments)
+            .map_err(|message| invalid_component_input(component, field, text, message))?;
         self.commit_world_owner_field_edit(index, next_node, component, field)
     }
 

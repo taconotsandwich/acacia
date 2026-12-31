@@ -4,5 +4,6 @@
 mod camera_asset_fields;
 mod camera_renderers;
 mod camera_rows;
+mod light_rows;
 mod live_camera_targets;
 mod renderer_defaults;

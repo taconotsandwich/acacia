@@ -16,7 +16,7 @@ pub(in crate::host::routes::inspection) fn property_value_for_component_field(
     default: Option<&DescriptorValue>,
     refs: Option<&SerializedReferenceTable>,
 ) -> EditorHostValue {
-    if stored.is_none() && default.is_none() && matches!(ty, FieldType::Enum { .. }) {
+    if stored.is_none() && default.is_none() && matches!(ty, FieldType::Enum { .. } | FieldType::Table { .. }) {
         return property_null_value();
     }
     property_value_for_field(ty, stored, default, refs)

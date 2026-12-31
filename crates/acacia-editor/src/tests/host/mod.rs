@@ -118,6 +118,8 @@ mod undo_node_records;
 mod undo_operations;
 #[path = "undo_scope.rs"]
 mod undo_scope;
+#[path = "unset_groups.rs"]
+mod unset_groups;
 #[path = "world_assets_ui.rs"]
 mod world_assets_ui;
 

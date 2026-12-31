@@ -14,8 +14,9 @@ use super::reference_field_commands::{
 };
 use super::{
     DISABLED_COMPONENT_KEY, EditorState, Node, asset_type_for_field, editor_kind_for_descriptor_field,
-    editor_kind_for_field, field_label, is_unsettable_enum, ordered, place_in_foldouts, reference_picker_display,
-    reference_type_option_values, resolve_layer_names, unsettable_enum_picker,
+    editor_kind_for_field, field_label, is_unsettable_table, ordered, place_in_foldouts, reference_picker_display,
+    reference_type_option_values, resolve_layer_names, unsettable_display, unsettable_enum_picker,
+    unsettable_table_picker,
 };
 
 pub(super) struct DescriptorFieldRender<'a> {
@@ -122,12 +123,9 @@ impl EditorState {
                                 baseline_stored,
                                 field.default_value.as_ref(),
                             )
+                            .or_else(|| unsettable_display(field, baseline_stored))
                             .unwrap_or_else(|| {
-                                if baseline_stored.is_none() && is_unsettable_enum(field) {
-                                    "Not set".to_string()
-                                } else {
-                                    format_component_field(&field.ty, baseline_stored, field.default_value.as_ref())
-                                }
+                                format_component_field(&field.ty, baseline_stored, field.default_value.as_ref())
                             });
                             if baseline == value {
                                 (false, None)
@@ -217,13 +215,8 @@ impl EditorState {
             let stored_cow = stored_for(field);
             let stored = stored_cow.as_deref();
             let value = reference_picker_display(&field.ty, &node.refs, stored, field.default_value.as_ref())
-                .unwrap_or_else(|| {
-                    if !is_script && stored.is_none() && is_unsettable_enum(field) {
-                        "Not set".to_string()
-                    } else {
-                        format_component_field(&field.ty, stored, field.default_value.as_ref())
-                    }
-                });
+                .or_else(|| unsettable_display(field, stored).filter(|_| !is_script))
+                .unwrap_or_else(|| format_component_field(&field.ty, stored, field.default_value.as_ref()));
             let name = field_label(field);
             let (editor_kind, mut enum_variants, editable) = editor_kind_for_descriptor_field(field);
             let mut option_values = reference_type_option_values(&field.ty);
@@ -335,15 +328,32 @@ impl EditorState {
 
             if let FieldType::Table { fields: children } = &field.ty {
                 on_table(&mut fields, field, stored);
+                let unsettable = !is_script && is_unsettable_table(field);
+                if unsettable {
+                    let (is_overridden, revert_value) = scalar_override(field, &value);
+                    let mut row = InspectorField::new(render.group, name, value);
+                    row.component = render.owner_name.to_string();
+                    row.field_key = field.name.clone();
+                    row.editor_kind = "enum".to_string();
+                    (row.enum_variants, row.option_values) = unsettable_table_picker();
+                    row.editable = true;
+                    row.is_overridden = is_overridden;
+                    row.revert_value = revert_value;
+                    row.hints = FieldHints::of(field);
+                    fields.push(row);
+                }
                 append_table_fields(
                     &mut fields,
-                    render.group,
-                    render.owner_name,
+                    TableRows {
+                        group: render.group,
+                        component: render.owner_name,
+                        project: Path::new(&self.project_path),
+                        is_script,
+                        unset: unsettable && stored.is_none(),
+                    },
                     &field.name,
                     children,
                     stored,
-                    Path::new(&self.project_path),
-                    is_script,
                 );
                 continue;
             }
@@ -477,47 +487,58 @@ fn meta_refs<'a>(state: &'a EditorState, node: &'a Node) -> &'a acacia_node::Ser
         .unwrap_or(&node.refs)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What the rows of one table field share.
+#[derive(Clone, Copy)]
+pub(super) struct TableRows<'a> {
+    pub(super) group: &'a str,
+    pub(super) component: &'a str,
+    pub(super) project: &'a Path,
+    pub(super) is_script: bool,
+    /// The table is a group of settings its component leaves unset: its
+    /// rows show no value, since none of the group's own defaults is in use.
+    pub(super) unset: bool,
+}
+
 pub(super) fn append_table_fields(
     out: &mut Vec<InspectorField>,
-    group: &str,
-    component: &str,
+    rows: TableRows<'_>,
     path: &str,
     fields: &[FieldDescriptor],
     stored: Option<&acacia_binary::Value>,
-    project: &Path,
-    is_script: bool,
 ) {
     for field in ordered(fields.iter().filter(|field| field.visibility.editor_visible)) {
         let key = format!("{path}.{}", field.name);
         let value = stored.and_then(|value| value.get(&field.name));
         if let FieldType::Table { fields } = &field.ty {
-            append_table_fields(out, group, component, &key, fields, value, project, is_script);
+            append_table_fields(out, rows, &key, fields, value);
             continue;
         }
         let (kind, mut variants, editable) = editor_kind_for_descriptor_field(field);
         let mut option_values = Vec::new();
-        if !is_script && let Some((labels, values)) = unsettable_enum_picker(field) {
+        if !rows.is_script
+            && let Some((labels, values)) = unsettable_enum_picker(field)
+        {
             variants = labels;
             option_values = values;
         }
         if kind == "flags" {
-            variants = resolve_layer_names(project, field);
+            variants = resolve_layer_names(rows.project, field);
         }
-        let formatted = if !is_script && value.is_none() && is_unsettable_enum(field) {
-            "Not set".to_string()
-        } else {
-            format_component_field(&field.ty, value, field.default_value.as_ref())
-        };
-        let mut row = InspectorField::new(group, field_label(field), formatted);
-        row.raw_value = raw_number_field(&field.ty, value, field.default_value.as_ref());
-        row.component = component.to_string();
+        let unset_enum = unsettable_display(field, value).filter(|_| !rows.is_script);
+        let mut row = InspectorField::new(rows.group, field_label(field), "");
+        if let Some(label) = unset_enum {
+            row.value = label;
+        } else if !rows.unset {
+            row.value = format_component_field(&field.ty, value, field.default_value.as_ref());
+            row.raw_value = raw_number_field(&field.ty, value, field.default_value.as_ref());
+        }
+        row.component = rows.component.to_string();
         row.field_key = key;
         row.editor_kind = kind.to_string();
         row.enum_variants = variants;
         row.option_values = option_values;
         row.editable = editable;
-        row.is_script = is_script;
+        row.is_script = rows.is_script;
         row.hints = FieldHints::of(field);
         row.asset_type = asset_type_for_field(&field.ty);
         out.push(row);
