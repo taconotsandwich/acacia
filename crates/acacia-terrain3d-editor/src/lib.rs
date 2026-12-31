@@ -14,9 +14,13 @@ pub mod brush;
 pub mod create;
 #[cfg(feature = "host")]
 mod host;
+#[cfg(any(feature = "host", feature = "world-view"))]
+pub mod raycast;
 pub mod routes;
 #[cfg(feature = "shell")]
 mod shell;
+#[cfg(feature = "world-view")]
+mod world_view;
 
 /// Registers 3D terrain editor routes and providers into `registry`.
 pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
@@ -28,5 +32,7 @@ pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
         registry.add(create::NEW_TEMPLATE);
         host::register(registry);
     }
+    #[cfg(feature = "world-view")]
+    world_view::register(registry);
     let _ = registry;
 }

@@ -520,6 +520,7 @@ _lint-editor *args:
         --features acacia-ui-editor/host \
         --features acacia-tilemap2d-editor/host \
         --features acacia-terrain3d-editor/host \
+        --features acacia-terrain3d-editor/world-view \
         --features acacia-tilemap2d-editor/world-view \
         --features acacia-tilemap3d-editor/host \
         --features acacia-tilemap3d-editor/world-view \

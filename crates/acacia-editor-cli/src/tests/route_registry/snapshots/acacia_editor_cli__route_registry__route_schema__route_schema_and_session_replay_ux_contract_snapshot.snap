@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 289,
-  "registeredRouteCount": 289,
+  "describedRouteCount": 290,
+  "registeredRouteCount": 290,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -828,6 +828,40 @@ expression: value
         "acacia-terrain3d"
       ],
       "result": "command result",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Terrain3D.Query",
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "origin",
+          "required": true,
+          "type": "vec3"
+        },
+        {
+          "name": "direction",
+          "required": true,
+          "type": "vec3"
+        },
+        {
+          "name": "maxDistance",
+          "required": false,
+          "type": "f32"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project",
+        "active-world",
+        "acacia-terrain3d"
+      ],
+      "result": "query result object { hit, position?, normal?, distance?, height? }",
       "scope": "session"
     },
     {
