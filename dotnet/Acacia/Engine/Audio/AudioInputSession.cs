@@ -229,32 +229,22 @@ public sealed unsafe class AudioInputSession : IDisposable
     /// </summary>
     public AudioVoice Monitor(AudioInputMonitorOptions options)
     {
-        AudioGuards.RequireNonNegative(options.Volume, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.Volume)}");
-        AudioGuards.RequireFade(options.FadeIn, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
-        if (options.LatencyMs == 0)
-            throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(AudioInputMonitorOptions.LatencyMs)}",
-                options.LatencyMs,
-                "LatencyMs must be longer than zero."
-            );
-
+        AudioGuards.RequireParameter(options.LatencyMs != 0, "latency_ms", "must be longer than zero");
         if (options.Drift is { } drift)
         {
-            if (
-                !float.IsFinite(drift.MaxCorrectionPpm)
-                || drift.MaxCorrectionPpm < 1f
-                || drift.MaxCorrectionPpm > 10_000f
-            )
-                throw new ArgumentOutOfRangeException(
-                    nameof(options),
-                    "Drift correction must be finite and in 1..=10000 ppm."
-                );
-            if (!float.IsFinite(drift.ResponseSeconds) || drift.ResponseSeconds < 0.1f || drift.ResponseSeconds > 60f)
-                throw new ArgumentOutOfRangeException(
-                    nameof(options),
-                    "Drift response must be finite and in 0.1..=60 seconds."
-                );
+            AudioGuards.RequireParameter(
+                drift.MaxCorrectionPpm is >= 1f and <= 10_000f,
+                "max_correction_ppm",
+                "must be finite and in 1..=10000"
+            );
+            AudioGuards.RequireParameter(
+                drift.ResponseSeconds is >= 0.1f and <= 60f,
+                "response_seconds",
+                "must be finite and in 0.1..=60"
+            );
         }
+        AudioGuards.RequireNonNegativeParameter(options.Volume, "volume");
+        AudioGuards.RequireFade(options.FadeIn, $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}");
         uint fadeMs = AudioGuards.SecondsToMilliseconds(
             options.FadeIn.Seconds,
             $"{nameof(options)}.{nameof(AudioInputMonitorOptions.FadeIn)}"
@@ -283,8 +273,7 @@ public sealed unsafe class AudioInputSession : IDisposable
     /// <summary>Stop the monitor voice behind <paramref name="fade"/>. The capture keeps running.</summary>
     public void StopMonitor(AudioFade fade = default)
     {
-        AudioGuards.RequireFade(fade, nameof(fade));
-        uint fadeMs = AudioGuards.SecondsToMilliseconds(fade.Seconds, nameof(fade));
+        uint fadeMs = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         AudioInterop.Check(
             NativeMethods.acacia_audio_input_stop_monitor(RequireSession(), fadeMs, (byte)fade.Shape),
             "Audio input monitor stop failed"

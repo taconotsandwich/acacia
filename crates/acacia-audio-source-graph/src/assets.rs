@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_binary::{Value, binary_value};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use super::GraphLayout;
+use super::AudioGraphLayout;
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::GraphError;
 
@@ -77,16 +77,16 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         processors: Option<&dyn AudioEffectLookup>,
         sample_rate: u32,
         resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
-    ) -> Result<GraphLayout, GraphError> {
+    ) -> Result<AudioGraphLayout, GraphError> {
         self.check_assets(self.validate(processors)?, sample_rate, resolve)
     }
 
     pub(super) fn check_assets(
         &self,
-        layout: GraphLayout,
+        layout: AudioGraphLayout,
         sample_rate: u32,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
-    ) -> Result<GraphLayout, GraphError> {
+    ) -> Result<AudioGraphLayout, GraphError> {
         if sample_rate == 0 {
             return Err(GraphError::new(None, None, "mixer sample rate must be positive"));
         }

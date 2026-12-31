@@ -12,7 +12,7 @@ use crate::mixer::topology::BusRoute;
 
 use acacia_audio_capture_api::FadeState;
 
-use crate::{BusHdrInspection, HdrConfig, HdrReleaseMode};
+use crate::{AudioHdrConfig, AudioHdrReleaseMode, BusHdrInspection};
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemory};
 
@@ -24,12 +24,12 @@ const SETTLED_DB: f32 = 0.001;
 const LINEAR_RELEASE_DB: f32 = 10.0;
 
 /// A cleared window lets go of its remaining reduction within one hop.
-const LET_GO: HdrConfig = HdrConfig {
+const LET_GO: AudioHdrConfig = AudioHdrConfig {
     threshold_db: 0.0,
     ratio: 1.0,
     attack_seconds: 0.0,
     release_seconds: 0.0,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 
 /// A bus's window as the render last ran it, for the control thread to read.
@@ -42,7 +42,7 @@ pub struct HdrMeter {
 }
 
 impl HdrMeter {
-    fn publish(&self, config: Option<HdrConfig>, reduction_db: f32) {
+    fn publish(&self, config: Option<AudioHdrConfig>, reduction_db: f32) {
         let (threshold_db, ratio) = config.map_or((0.0, 0.0), |config| (config.threshold_db, config.ratio));
         self.threshold_db.store(threshold_db.to_bits(), Ordering::Relaxed);
         self.ratio.store(ratio.to_bits(), Ordering::Relaxed);
@@ -72,7 +72,7 @@ enum WindowGain {
 
 #[derive(Debug, Clone, Copy)]
 struct Window {
-    config: Option<HdrConfig>,
+    config: Option<AudioHdrConfig>,
     reduction_db: f32,
     gain: WindowGain,
 }
@@ -123,7 +123,7 @@ impl Window {
     }
 }
 
-fn target_reduction(config: &HdrConfig, level: f32) -> f32 {
+fn target_reduction(config: &AudioHdrConfig, level: f32) -> f32 {
     if level > 0.0 {
         (20.0 * level.min(f32::MAX).log10() - config.threshold_db).max(0.0) * (1.0 - 1.0 / config.ratio)
     } else {
@@ -133,16 +133,16 @@ fn target_reduction(config: &HdrConfig, level: f32) -> f32 {
 
 /// Move a reduction toward `target` in closed form, so a level that holds still
 /// lands in the same place however the time is cut into hops.
-fn step(config: &HdrConfig, current: f32, target: f32, seconds: f32) -> f32 {
+fn step(config: &AudioHdrConfig, current: f32, target: f32, seconds: f32) -> f32 {
     let next = if target > current {
         approach(current, target, seconds, config.attack_seconds)
     } else {
         match config.release_mode {
-            HdrReleaseMode::Exponential => approach(current, target, seconds, config.release_seconds),
-            HdrReleaseMode::Linear if config.release_seconds > 0.0 => {
+            AudioHdrReleaseMode::Exponential => approach(current, target, seconds, config.release_seconds),
+            AudioHdrReleaseMode::Linear if config.release_seconds > 0.0 => {
                 (current - LINEAR_RELEASE_DB * seconds / config.release_seconds).max(target)
             }
-            HdrReleaseMode::Linear => target,
+            AudioHdrReleaseMode::Linear => target,
         }
     };
     if (next - target).abs() < SETTLED_DB {
@@ -244,7 +244,7 @@ impl HdrWindows {
         self.active
     }
 
-    pub fn config(&self, bus: usize) -> Option<HdrConfig> {
+    pub fn config(&self, bus: usize) -> Option<AudioHdrConfig> {
         self.windows[bus].config
     }
 
@@ -252,7 +252,7 @@ impl HdrWindows {
         self.windows[bus].reduction_db
     }
 
-    pub fn restore(&mut self, bus: usize, config: Option<HdrConfig>, reduction_db: f32) {
+    pub fn restore(&mut self, bus: usize, config: Option<AudioHdrConfig>, reduction_db: f32) {
         let window = &mut self.windows[bus];
         window.config = config;
         window.reduction_db = reduction_db;
@@ -319,7 +319,7 @@ impl VoiceWindows<'_> {
 }
 
 impl BusGraph {
-    pub(crate) fn set_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) {
+    pub(crate) fn set_hdr(&mut self, bus: AudioBusId, config: Option<AudioHdrConfig>) {
         if let Some(index) = self.layout.index(bus) {
             self.hdr.windows[index].config = config;
             self.hdr.active = true;

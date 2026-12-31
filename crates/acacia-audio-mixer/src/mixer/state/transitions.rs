@@ -58,7 +58,7 @@ impl MixerEngine {
             self.diagnostics.reject_voice();
             if !group.overlap {
                 for &id in &group.old {
-                    self.stop_voice(id, AudioFade::NONE, now);
+                    self.stop_voice(id, AudioFade::IMMEDIATE, now);
                 }
             }
             self.reclaimer
@@ -184,7 +184,7 @@ impl MixerEngine {
             let mut group = self.transitions[index].take().expect("ready transition");
             if !group.overlap {
                 for &id in &group.old {
-                    self.stop_voice(id, AudioFade::NONE, sample);
+                    self.stop_voice(id, AudioFade::IMMEDIATE, sample);
                 }
             }
             if group.start.cancelled() {

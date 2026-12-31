@@ -3,7 +3,7 @@ use crate::{analyzers::BorrowedAnalyzer, effects::BorrowedEffectChain};
 use acacia_audio_analysis::MAX_BUS_ANALYZERS;
 use acacia_audio_capture_api::RecordedFade;
 use acacia_audio_clock::clock::deadline::ReplaySchedule;
-use acacia_audio_clock::{AutomationCurve, AutomationPoint};
+use acacia_audio_clock::{AudioAutomationPoint, AutomationCurve};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::sidechain::SidechainHistory;
@@ -17,7 +17,7 @@ pub struct BorrowedBusGraph<'a>(&'a BusGraph, bool);
 
 type BorrowedBus<'a> = RecordedBus<
     BorrowedEffectChain<'a>,
-    &'a [AutomationPoint],
+    &'a [AudioAutomationPoint],
     [Option<BorrowedAnalyzer<'a>>; MAX_BUS_ANALYZERS],
     &'a SnapshotMix,
     &'a [f32],
@@ -130,7 +130,7 @@ impl RecordedBusGraph {
 impl<'a> BorrowedBus<'a> {
     fn capture(
         bus: &'a Bus,
-        hdr: Option<acacia_audio_mixer::HdrConfig>,
+        hdr: Option<acacia_audio_mixer::AudioHdrConfig>,
         hdr_reduction_db: f32,
         checkpoint: bool,
     ) -> Option<Self> {

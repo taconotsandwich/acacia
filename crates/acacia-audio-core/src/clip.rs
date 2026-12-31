@@ -66,13 +66,16 @@ impl AudioClip {
         }
     }
 
-    pub fn ambisonic_format(&self) -> Option<crate::AmbisonicFormat> {
+    pub fn ambisonic_format(&self) -> Option<crate::AudioAmbisonicFormat> {
         self.metadata.ambisonic_format
     }
 
     /// Label the four PCM channels as a soundfield, or clear the label to
     /// restore ordinary channel mixing. Samples are shared without conversion.
-    pub fn with_ambisonic_format(mut self, format: Option<crate::AmbisonicFormat>) -> Result<Self, crate::AudioError> {
+    pub fn with_ambisonic_format(
+        mut self,
+        format: Option<crate::AudioAmbisonicFormat>,
+    ) -> Result<Self, crate::AudioError> {
         if format.is_some() && self.channels != 4 {
             return Err(crate::channels::invalid("ambisonic clips require four channels"));
         }

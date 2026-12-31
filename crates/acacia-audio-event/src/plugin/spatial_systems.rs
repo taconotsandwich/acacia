@@ -401,7 +401,7 @@ pub(super) fn audio_source_cleanup(
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .filter(|voice| voice.state != acacia_audio_voice::voice::source::AudioPlaybackState::Inactive)
+                .filter(|voice| voice.state != acacia_audio_voice::voice::source::AudioPlaybackState::Invalid)
                 .map(|voice| voice.id),
         );
         velocity_cache

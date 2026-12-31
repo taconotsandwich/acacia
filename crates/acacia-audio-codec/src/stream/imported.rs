@@ -14,7 +14,7 @@ pub struct ImportedAudioBytes {
     pub sample_rate: u32,
     pub channels: u16,
     pub frames: u64,
-    pub ambisonic_format: Option<acacia_audio_core::AmbisonicFormat>,
+    pub ambisonic_format: Option<acacia_audio_core::AudioAmbisonicFormat>,
     pub encoded: Arc<[u8]>,
 }
 
@@ -33,7 +33,7 @@ pub fn write_imported_audio_header(
     channels: u16,
     frames: u64,
     encoded_len: usize,
-    ambisonic_format: Option<acacia_audio_core::AmbisonicFormat>,
+    ambisonic_format: Option<acacia_audio_core::AudioAmbisonicFormat>,
     out: &mut Vec<u8>,
 ) -> Result<(), AudioError> {
     if ambisonic_format.is_some() && channels != 4 {
@@ -80,8 +80,8 @@ fn parse_imported_audio_inner(bytes: &[u8]) -> Result<ImportedAudioBytes, AudioE
     let frames = read_u64(bytes, 24)?;
     let ambisonic_format = match read_u32(bytes, 36)? {
         0 => None,
-        1 => Some(acacia_audio_core::AmbisonicFormat::Ambix),
-        2 => Some(acacia_audio_core::AmbisonicFormat::Fuma),
+        1 => Some(acacia_audio_core::AudioAmbisonicFormat::Ambix),
+        2 => Some(acacia_audio_core::AudioAmbisonicFormat::Fuma),
         value => {
             return Err(AudioError::Decode(format!("unsupported ambisonic format {value}")));
         }

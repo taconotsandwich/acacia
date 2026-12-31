@@ -3,14 +3,14 @@ use serde::{Deserialize, Serialize};
 use super::{AudioLiveContext, AudioLiveEditResult, unavailable};
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::schema::hdr::HdrConfig;
+use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MixLiveEdit {
     BusHdr {
         bus: AudioBusId,
-        config: Option<HdrConfig>,
+        config: Option<AudioHdrConfig>,
     },
     /// Start reading the bus's spectrum into the inspection; a tap already
     /// running there is replaced.

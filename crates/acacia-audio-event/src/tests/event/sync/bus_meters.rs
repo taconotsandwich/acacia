@@ -1,5 +1,5 @@
-use acacia_audio_analysis::EnvelopeMode;
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeMode;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::command_capture::AudioCommandReplay;
@@ -22,17 +22,17 @@ const CENTRE: f32 = std::f32::consts::FRAC_1_SQRT_2;
 /// How far one sine period's ripple may move a settled reading.
 const TOLERANCE_DB: f32 = 0.05;
 
-const PEAK: EnvelopeOptions = EnvelopeOptions {
+const PEAK: AudioEnvelopeOptions = AudioEnvelopeOptions {
     attack_ms: 0.0,
     release_ms: 1000.0,
     hop_size: 256,
-    mode: EnvelopeMode::Peak,
+    mode: AudioEnvelopeMode::Peak,
 };
-const RMS: EnvelopeOptions = EnvelopeOptions {
+const RMS: AudioEnvelopeOptions = AudioEnvelopeOptions {
     attack_ms: 50.0,
     release_ms: 50.0,
     hop_size: 256,
-    mode: EnvelopeMode::Rms,
+    mode: AudioEnvelopeMode::Rms,
 };
 
 fn loudness(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
@@ -47,7 +47,7 @@ fn loudness(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
     }
 }
 
-fn meter(bus: &str, envelope: EnvelopeOptions) -> AudioBusMeter {
+fn meter(bus: &str, envelope: AudioEnvelopeOptions) -> AudioBusMeter {
     AudioBusMeter {
         bus: bus.into(),
         parameter: "loudness".into(),
@@ -55,7 +55,7 @@ fn meter(bus: &str, envelope: EnvelopeOptions) -> AudioBusMeter {
     }
 }
 
-fn metered(bus: &str, envelope: EnvelopeOptions) -> AudioBusBindings {
+fn metered(bus: &str, envelope: AudioEnvelopeOptions) -> AudioBusBindings {
     AudioBusBindings {
         parameters: vec![loudness(AudioEventParameterFlags::GLOBAL)],
         meters: vec![meter(bus, envelope)],
@@ -135,7 +135,7 @@ fn the_reading_does_not_depend_on_block_size() {
         let mut h = Harness::new();
         play(&mut h, &sine(0.25), "SFX");
         h.events
-            .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+            .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
             .unwrap();
         h.tick();
         render_blocks(&mut h, 12_288, block);
@@ -165,7 +165,7 @@ fn the_reading_falls_after_the_voice_stops() {
         )
         .unwrap();
     h.events
-        .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
         .unwrap();
     h.tick();
     render_blocks(&mut h, 4_608, 256);
@@ -189,7 +189,7 @@ fn silence_reads_the_bottom_of_the_range() {
                 },
                 ..loudness(AudioEventParameterFlags::GLOBAL)
             }],
-            meters: vec![meter("SFX", EnvelopeOptions::default())],
+            meters: vec![meter("SFX", AudioEnvelopeOptions::default())],
             ..Default::default()
         })
         .unwrap();
@@ -205,7 +205,7 @@ fn a_meter_costs_one_command_to_start_and_none_to_read() {
     let mut h = Harness::new();
     play_on(&mut h, "SFX");
     h.events
-        .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
         .unwrap();
     assert_eq!(sent_by_tick(&mut h), 1);
     h.render(1024);
@@ -222,7 +222,7 @@ fn a_running_envelope_is_read_and_left_running() {
     let mut h = Harness::new();
     play_on(&mut h, "SFX");
     let bus = h.mixer.find_bus("SFX").unwrap();
-    let theirs = EnvelopeOptions {
+    let theirs = AudioEnvelopeOptions {
         attack_ms: 0.0,
         ..Default::default()
     };
@@ -244,7 +244,7 @@ fn a_replaced_table_stops_the_envelope_it_started() {
     let mut h = Harness::new();
     let bus = h.mixer.find_bus("SFX").unwrap();
     h.events
-        .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
         .unwrap();
     h.tick();
     assert!(h.mixer.envelope_running(bus));
@@ -267,7 +267,7 @@ fn a_stopped_envelope_restarts() {
     let mut h = Harness::new();
     let bus = h.mixer.find_bus("SFX").unwrap();
     h.events
-        .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
         .unwrap();
     h.tick();
     h.mixer.stop_envelope(bus).unwrap();
@@ -293,14 +293,14 @@ fn bad_meters_are_rejected_by_name() {
     let parameters = vec![loudness(AudioEventParameterFlags::GLOBAL), labeled, second];
     let named = |bus: &str, parameter: &str| AudioBusMeter {
         parameter: parameter.into(),
-        ..meter(bus, EnvelopeOptions::default())
+        ..meter(bus, AudioEnvelopeOptions::default())
     };
     let bad_hop = AudioBusMeter {
-        envelope: EnvelopeOptions {
+        envelope: AudioEnvelopeOptions {
             hop_size: 0,
             ..Default::default()
         },
-        ..meter("SFX", EnvelopeOptions::default())
+        ..meter("SFX", AudioEnvelopeOptions::default())
     };
     let mut h = Harness::new();
     for (meters, expected) in [
@@ -331,7 +331,7 @@ fn bad_meters_are_rejected_by_name() {
         .events
         .set_audio_bus_bindings(AudioBusBindings {
             parameters: vec![loudness(AudioEventParameterFlags::OWNER)],
-            meters: vec![meter("SFX", EnvelopeOptions::default())],
+            meters: vec![meter("SFX", AudioEnvelopeOptions::default())],
             ..Default::default()
         })
         .unwrap_err()
@@ -343,7 +343,7 @@ fn bad_meters_are_rejected_by_name() {
 fn an_unknown_bus_reports_on_its_row() {
     let mut h = Harness::new();
     h.events
-        .set_audio_bus_bindings(metered("Nowhere", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("Nowhere", AudioEnvelopeOptions::default()))
         .unwrap();
     assert_eq!(sent_by_tick(&mut h), 0);
     let error = h.events.audio_bus_meter_error(0).unwrap().unwrap();
@@ -352,7 +352,7 @@ fn an_unknown_bus_reports_on_its_row() {
     assert_eq!(reading(&h), -100.0);
 
     h.events
-        .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
         .unwrap();
     h.tick();
     assert_eq!(h.events.audio_bus_meter_error(0), Some(None));
@@ -431,7 +431,7 @@ fn replay_matches_the_metered_render() {
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
             bindings: vec![duck],
-            ..metered("SFX", EnvelopeOptions::default())
+            ..metered("SFX", AudioEnvelopeOptions::default())
         })
         .unwrap();
     h.tick();
@@ -470,7 +470,7 @@ fn a_metered_bus_costs_the_callback_no_allocation() {
         h.engine.render(&mut output, 256, 2, 48_000);
     });
     h.events
-        .set_audio_bus_bindings(metered("SFX", EnvelopeOptions::default()))
+        .set_audio_bus_bindings(metered("SFX", AudioEnvelopeOptions::default()))
         .unwrap();
     h.tick();
     h.drain();
@@ -488,7 +488,7 @@ fn a_table_without_meters_still_loads_and_meters_round_trip() {
     assert!(table.meters.is_empty());
 
     let row: AudioBusMeter = serde_json::from_str(r#"{"bus":"SFX","parameter":"loudness"}"#).unwrap();
-    assert_eq!(row.envelope, EnvelopeOptions::default());
+    assert_eq!(row.envelope, AudioEnvelopeOptions::default());
 
     let table = metered("SFX", RMS);
     let text = serde_json::to_string(&table).unwrap();
@@ -502,7 +502,7 @@ fn inspection_lists_meters_and_live_edits_reach_them() {
         "operation": "sync",
         "edit": {
             "operation": "set_bus_bindings",
-            "bindings": metered("Nowhere", EnvelopeOptions::default()),
+            "bindings": metered("Nowhere", AudioEnvelopeOptions::default()),
         },
     }))
     .unwrap();

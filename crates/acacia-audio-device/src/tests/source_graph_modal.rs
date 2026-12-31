@@ -5,7 +5,9 @@ use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::
 use acacia_audio_core::{AudioMemory, channels::AudioSpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::{AudioSourceGraph, GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
+use acacia_audio_source_graph::{
+    AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraph, AudioSourceGraphOptions,
+};
 
 use acacia_audio_source_graph::modal::{Modal, ModalMaterial, ModalMode, ModalOptions, ModeState};
 use realfft::RealFftPlanner;
@@ -54,8 +56,8 @@ fn one_mode(frequency: f32, decay: f32, gain: f32) -> ModalOptions {
     authored(&[ModalMode { frequency, decay, gain }])
 }
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 
 /// A bank struck once on the first frame.
@@ -78,7 +80,7 @@ fn struck_by_inputs(options: ModalOptions) -> AudioSourceGraphDefinition {
             2,
             SourceGraphNodeKind::Input {
                 name: "strike".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -86,8 +88,8 @@ fn struck_by_inputs(options: ModalOptions) -> AudioSourceGraphDefinition {
             3,
             SourceGraphNodeKind::Input {
                 name: "velocity".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .connect(pin(2, "out"), pin(1, "strike"))
@@ -102,7 +104,7 @@ fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourc
             &AudioMemory::default(),
             None,
             SAMPLE_RATE,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds,
                 control_capacity: 16,
             },
@@ -115,8 +117,12 @@ fn render_at(graph: &AudioSourceGraphDefinition, frames: usize, playback_rate: f
     let graph = prepared(graph, 0.0);
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
+    let mut sample = [0.0];
     (0..frames)
-        .map(|frame| renderer.sample(frame as u64, playback_rate).0[0])
+        .map(|frame| {
+            renderer.sample(frame as u64, playback_rate, &mut sample);
+            sample[0]
+        })
         .collect()
 }
 
@@ -282,7 +288,7 @@ fn mixed(strikes: &[(u64, f32)], frames: usize, block: usize) -> Vec<f32> {
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     for (frame, velocity) in strikes {
         audio
-            .set_graph_value(voice, "velocity", GraphValue::Float(*velocity), *frame)
+            .set_graph_value(voice, "velocity", AudioGraphValue::Float(*velocity), *frame)
             .unwrap();
         audio.trigger_graph(voice, "strike", *frame).unwrap();
     }
@@ -356,8 +362,9 @@ fn the_finished_pin_fires_once_when_the_bank_falls_silent_and_ends_the_graph() {
     let graph = prepared(&graph, 0.0);
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
+    let mut sample = [0.0];
     let ended = (0..24_000u64)
-        .find(|frame| renderer.sample(*frame, 1.0).1)
+        .find(|frame| renderer.sample(*frame, 1.0, &mut sample).0)
         .expect("the graph did not finish");
     // The n-th rotation leaves the power at this, and it runs on frame n - 1.
     let radius = (-1000f64.ln() / (f64::from(decay) * RATE)).exp();
@@ -403,10 +410,16 @@ fn strikes_are_ignored_while_draining_and_the_ring_carries_on() {
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     for frame in 0..4_800 {
-        renderer.sample(frame, 1.0);
+        renderer.sample(frame, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     renderer.begin_tail();
-    let tail: Vec<f32> = (4_800..14_400).map(|frame| renderer.sample(frame, 1.0).0[0]).collect();
+    let mut sample = [0.0];
+    let tail: Vec<f32> = (4_800..14_400)
+        .map(|frame| {
+            renderer.sample(frame, 1.0, &mut sample);
+            sample[0]
+        })
+        .collect();
     let levels: Vec<f64> = tail
         .as_chunks::<960>()
         .0

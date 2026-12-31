@@ -1,5 +1,5 @@
 pub mod automation;
-pub use automation::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
+pub use automation::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 pub mod beat_clock;
 pub mod deadline;
 pub use deadline::{AudioScheduledTime, MusicalTime};

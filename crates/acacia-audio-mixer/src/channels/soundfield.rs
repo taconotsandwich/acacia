@@ -1,8 +1,8 @@
 use acacia_audio_core::AmbisonicFormatInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioSpeakerLayout};
+use acacia_audio_core::{AudioAmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioSpeakerLayout};
 use acacia_audio_spatial::{
-    AmbisonicOptions, AmbisonicSpace, AudioListenerSelection, ListenerSet, PreparedSpatialParams,
+    AudioAmbisonicOptions, AudioAmbisonicSpace, AudioListenerSelection, ListenerSet, PreparedSpatialParams,
 };
 use glam::{Mat3, Quat, Vec3};
 
@@ -15,7 +15,7 @@ mod paths;
 
 #[derive(Debug)]
 pub struct PreparedAmbisonic {
-    pub options: AmbisonicOptions,
+    pub options: AudioAmbisonicOptions,
     pub source_rotation: Quat,
     decoder: AudioChannelMixMatrix,
     matrix: AudioChannelMixMatrix,
@@ -27,7 +27,7 @@ pub struct PreparedAmbisonic {
 
 impl PreparedAmbisonic {
     pub fn new(
-        options: AmbisonicOptions,
+        options: AudioAmbisonicOptions,
         output: &AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<Self>, AudioError> {
@@ -40,7 +40,7 @@ impl PreparedAmbisonic {
         Ok(Box::new(Self {
             options,
             source_rotation: Quat::IDENTITY,
-            decoder: AmbisonicFormat::Ambix.decoding_matrix(output)?,
+            decoder: AudioAmbisonicFormat::Ambix.decoding_matrix(output)?,
             matrix: AudioChannelMixMatrix::new(4, output.channels() as u16, vec![0.0; output.channels() * 4])?,
             gain: 0.0,
             filter: Default::default(),
@@ -98,7 +98,7 @@ impl PreparedAmbisonic {
             .sum();
         self.gain = total.min(f64::from(f32::MAX)) as f32;
         let basis = Mat3::from_cols(Vec3::Z, Vec3::X, Vec3::Y);
-        let orientation = if self.options.space == AmbisonicSpace::World {
+        let orientation = if self.options.space == AudioAmbisonicSpace::World {
             self.source_rotation * self.options.rotation
         } else {
             self.options.rotation
@@ -106,7 +106,7 @@ impl PreparedAmbisonic {
         let source = Mat3::from_quat(orientation) * basis;
         let mut gains = [0.0f64; 18 * 4];
         for (index, listener, weight) in selected.iter() {
-            let listener_basis = if self.options.space == AmbisonicSpace::Listener {
+            let listener_basis = if self.options.space == AudioAmbisonicSpace::Listener {
                 basis
             } else {
                 let forward = listener.state.forward.as_dvec3().normalize();
@@ -169,11 +169,11 @@ mod tests;
 mod memory_tests;
 
 pub trait PreparedAmbisonicControlInternal {
-    fn options(&self) -> AmbisonicOptions;
+    fn options(&self) -> AudioAmbisonicOptions;
     fn set_source_rotation(&mut self, rotation: Quat);
 }
 impl PreparedAmbisonicControlInternal for PreparedAmbisonic {
-    fn options(&self) -> AmbisonicOptions {
+    fn options(&self) -> AudioAmbisonicOptions {
         self.options
     }
     fn set_source_rotation(&mut self, rotation: Quat) {

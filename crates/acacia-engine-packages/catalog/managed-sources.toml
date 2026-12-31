@@ -1081,6 +1081,7 @@ files = [
   "Audio/AudioLfoWaveform.cs",
   "Audio/AudioModulationCombination.cs",
   "Audio/AudioModulationTarget.cs",
+  "Audio/AudioModulationTargetKind.cs",
   "Audio/AudioModulator.cs",
   "Audio/AudioRandomModulator.cs",
   "Audio/AudioSidechainModulator.cs",

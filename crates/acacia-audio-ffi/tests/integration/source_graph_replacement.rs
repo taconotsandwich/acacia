@@ -1,4 +1,4 @@
-use acacia_audio::{AudioSourceGraphDefinition, GraphPin, SourceGraphNodeKind};
+use acacia_audio::{AudioGraphPin, AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -44,7 +44,7 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
                 options: Default::default(),
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
     let (mut old, mut new, mut voice) = (0, 0, 0);
     enter_world(&mut world, |_| {

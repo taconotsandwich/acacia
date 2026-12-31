@@ -8,12 +8,12 @@ pub mod monitor;
 #[cfg(not(feature = "test-support"))]
 mod monitor;
 pub use engine::Granulator;
-pub use monitor::{GranularMonitor, GranularStatus};
+pub use monitor::{AudioGranularStatus, GranularMonitor};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 #[serde(rename_all = "snake_case")]
-pub enum GrainEnvelope {
+pub enum AudioGrainEnvelope {
     #[default]
     Hann,
     Triangle,
@@ -26,7 +26,7 @@ pub enum GrainEnvelope {
 /// zero playback rate scrubs a fixed position, and negative rates scan backward.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct GranularOptions {
+pub struct AudioGranularOptions {
     /// Preallocated voices within this generator, 1..=1024. Immutable after start.
     pub max_grains: u16,
     pub grains_per_second: f32,
@@ -43,11 +43,11 @@ pub struct GranularOptions {
     pub probability: f32,
     pub playback_rate: f32,
     pub looping: bool,
-    pub envelope: GrainEnvelope,
+    pub envelope: AudioGrainEnvelope,
     pub seed: u32,
 }
 
-impl Default for GranularOptions {
+impl Default for AudioGranularOptions {
     fn default() -> Self {
         Self {
             max_grains: 64,
@@ -64,13 +64,13 @@ impl Default for GranularOptions {
             probability: 1.0,
             playback_rate: 1.0,
             looping: true,
-            envelope: GrainEnvelope::Hann,
+            envelope: AudioGrainEnvelope::Hann,
             seed: 0x9E37_79B9,
         }
     }
 }
 
-impl GranularOptions {
+impl AudioGranularOptions {
     pub fn validate(self) -> Result<(), AudioError> {
         if !(1..=1024).contains(&self.max_grains) {
             return Err(invalid("max_grains", "must be in 1..=1024"));

@@ -38,7 +38,7 @@ const BLOCKS_PER_SECOND: u32 = 10;
 /// relative to full scale after K-weighting; minus infinity means nothing
 /// loud enough to measure has been heard.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LoudnessSnapshot {
+pub struct AudioLoudnessSnapshot {
     /// The last 400 ms.
     pub momentary_lufs: f32,
     /// The last 3 s.
@@ -69,7 +69,7 @@ pub struct LoudnessSnapshot {
     pub sequence: u64,
 }
 
-impl Default for LoudnessSnapshot {
+impl Default for AudioLoudnessSnapshot {
     fn default() -> Self {
         Self {
             momentary_lufs: f32::NEG_INFINITY,
@@ -92,12 +92,12 @@ impl Default for LoudnessSnapshot {
 /// Counts include windows above -70 LUFS before the relative gate. The last
 /// bin also includes levels above the finite histogram range.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct LoudnessHistogram {
-    pub snapshot: LoudnessSnapshot,
+pub struct AudioLoudnessHistogram {
+    pub snapshot: AudioLoudnessSnapshot,
     pub counts: Vec<u64>,
 }
 
-impl LoudnessHistogram {
+impl AudioLoudnessHistogram {
     pub const MIN_LUFS: f32 = histogram::MIN_LUFS;
     pub const BIN_WIDTH_LU: f32 = histogram::BIN_WIDTH_LU;
     pub const BIN_COUNT: usize = BINS;
@@ -154,7 +154,7 @@ impl LoudnessShared {
 
     /// The latest reading; `None` while nothing has been published or
     /// when the writer kept overtaking the read.
-    pub fn read(&self) -> Option<LoudnessSnapshot> {
+    pub fn read(&self) -> Option<AudioLoudnessSnapshot> {
         if self.sequence.load(Ordering::Acquire) == 0 {
             return None;
         }
@@ -173,12 +173,12 @@ impl LoudnessShared {
         None
     }
 
-    fn copy_snapshot(&self, sequence: u64) -> LoudnessSnapshot {
+    fn copy_snapshot(&self, sequence: u64) -> AudioLoudnessSnapshot {
         let levels = self
             .levels
             .each_ref()
             .map(|value| f32::from_bits(value.load(Ordering::Relaxed)));
-        LoudnessSnapshot {
+        AudioLoudnessSnapshot {
             momentary_lufs: levels[0],
             short_term_lufs: levels[1],
             integrated_lufs: levels[2],
@@ -194,7 +194,7 @@ impl LoudnessShared {
         }
     }
 
-    pub fn read_histogram(&self, out: &mut LoudnessHistogram) -> bool {
+    pub fn read_histogram(&self, out: &mut AudioLoudnessHistogram) -> bool {
         if self.sequence.load(Ordering::Acquire) == 0 {
             return false;
         }
@@ -237,8 +237,8 @@ fn channel_weights(layout: &acacia_audio_core::AudioSpeakerLayout) -> [f64; MAX_
             return 0.0;
         }
         match layout.speakers().map(|speakers| speakers[index]) {
-            Some(acacia_audio_core::Speaker::LowFrequency) => 0.0,
-            Some(acacia_audio_core::Speaker::SideLeft | acacia_audio_core::Speaker::SideRight) => 1.41,
+            Some(acacia_audio_core::AudioSpeaker::LowFrequency) => 0.0,
+            Some(acacia_audio_core::AudioSpeaker::SideLeft | acacia_audio_core::AudioSpeaker::SideRight) => 1.41,
             _ => 1.0,
         }
     })

@@ -15,7 +15,12 @@ public class AudioEffectParameterTests
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetBooleanParameter(-1, true));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetBooleanParameter(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetDataParameter(-1, []));
-        Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetDataParameter(0, new byte[65_537]));
+        Assert.Equal(
+            "invalid audio parameter effect parameter: parameter type mismatch, non-finite value, or oversized data",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () => effect.SetDataParameter(0, new byte[65_537]))
+                .Message
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetDataParameter(-1));
         Assert.Throws<InvalidOperationException>(() => effect.ParameterCount);
         Assert.Throws<InvalidOperationException>(() => effect.GetParameterInfo(0));

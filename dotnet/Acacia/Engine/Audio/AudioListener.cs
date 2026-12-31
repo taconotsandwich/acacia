@@ -22,20 +22,27 @@ public readonly record struct AudioListener
 
     internal FfiAudioListener ToNative()
     {
-        RuntimeReferenceGuards.RequireFiniteComponents(Position, nameof(Position));
-        RuntimeReferenceGuards.RequireFiniteComponents(Forward, nameof(Forward));
-        RuntimeReferenceGuards.RequireFiniteComponents(Up, nameof(Up));
-        RuntimeReferenceGuards.RequireFiniteComponents(Velocity, nameof(Velocity));
-        AudioGuards.RequireNonNegative(Volume, nameof(Volume));
-        AudioGuards.RequireNonNegative(Weight, nameof(Weight));
         double forwardLength =
             (double)Forward.X * Forward.X + (double)Forward.Y * Forward.Y + (double)Forward.Z * Forward.Z;
         double upLength = (double)Up.X * Up.X + (double)Up.Y * Up.Y + (double)Up.Z * Up.Z;
         double x = (double)Forward.Y * Up.Z - (double)Forward.Z * Up.Y;
         double y = (double)Forward.Z * Up.X - (double)Forward.X * Up.Z;
         double z = (double)Forward.X * Up.Y - (double)Forward.Y * Up.X;
-        if (forwardLength == 0 || upLength == 0 || x * x + y * y + z * z < 1e-12 * forwardLength * upLength)
-            throw new ArgumentException("Listener orientation requires nonparallel, nonzero axes.");
+        AudioGuards.RequireParameter(
+            IsFinite(Position)
+                && IsFinite(Forward)
+                && IsFinite(Up)
+                && IsFinite(Velocity)
+                && forwardLength != 0
+                && upLength != 0
+                && x * x + y * y + z * z >= 1e-12 * forwardLength * upLength
+                && float.IsFinite(Volume)
+                && Volume >= 0f
+                && float.IsFinite(Weight)
+                && Weight >= 0f,
+            "listener",
+            "pose must be finite with nonparallel orientation axes; volume and weight must be finite and nonnegative"
+        );
         return new()
         {
             PositionX = Position.X,
@@ -67,4 +74,7 @@ public readonly record struct AudioListener
             Weight = value.Weight,
             Enabled = value.Enabled != 0,
         };
+
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 }

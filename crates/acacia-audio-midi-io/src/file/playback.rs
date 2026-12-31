@@ -70,7 +70,7 @@ impl MidiFilePlayback {
         })
     }
 
-    pub fn timeline(&self) -> &MidiFileTimeline {
+    pub fn get_timeline(&self) -> &MidiFileTimeline {
         &self.cursor.timeline
     }
 
@@ -123,7 +123,7 @@ impl MidiFilePlayback {
             self.fixed_start
                 .unwrap_or_else(|| self.at.dsp_sample())
                 .checked_add(shift)
-                .and_then(|start| start.checked_add(self.timeline().duration_frames() - self.cursor.offset))
+                .and_then(|start| start.checked_add(self.get_timeline().duration_frames() - self.cursor.offset))
                 .ok_or_else(|| invalid("resumed file exceeds the DSP sample range"))?;
             self.shift = shift;
             self.paused_at = None;
@@ -136,14 +136,14 @@ impl MidiFilePlayback {
     /// at the current (or locally paused) DSP position. Seeking re-arms EOF.
     pub fn seek(&mut self, frame: u64) -> Result<(), AudioError> {
         self.require_open()?;
-        if frame > self.timeline().duration_frames() {
+        if frame > self.get_timeline().duration_frames() {
             return Err(invalid("seek exceeds the file duration"));
         }
         let now = self.paused_at.unwrap_or_else(|| self.runtime.clock.current_samples());
         let previous = self.start()?;
         let start = previous.max(now);
         start
-            .checked_add(self.timeline().duration_frames() - frame)
+            .checked_add(self.get_timeline().duration_frames() - frame)
             .ok_or_else(|| invalid("seeked file exceeds the DSP sample range"))?;
         self.cursor.seek(frame)?;
         self.fixed_start = Some(start);

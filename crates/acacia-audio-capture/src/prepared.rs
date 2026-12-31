@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub enum RecordedPreparedCommand<
     E = RecordedEffect,
     C = Box<RecordedEffectChain>,
-    P = Vec<acacia_audio_clock::AutomationPoint>,
+    P = Vec<acacia_audio_clock::AudioAutomationPoint>,
     T = RecordedTimeStretch,
     M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
     R = Box<
@@ -54,7 +54,7 @@ pub enum RecordedPreparedCommand<
         prepared: Option<T>,
     },
     SetAutomation {
-        target: acacia_audio_clock::ClockAutomationTarget,
+        target: acacia_audio_clock::AudioAutomationTarget,
         points: P,
         prepared: Option<T>,
     },
@@ -70,7 +70,7 @@ pub enum RecordedPreparedCommand<
 pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     BorrowedEffect<'a>,
     BorrowedEffectChain<'a>,
-    &'a [acacia_audio_clock::AutomationPoint],
+    &'a [acacia_audio_clock::AudioAutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
     acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
     &'a [Option<acacia_audio_voice::voice::modulation::AudioModulator>;
@@ -247,7 +247,7 @@ impl RecordedPreparedCommand {
                 prepared,
             } => {
                 target.validate_points(points)?;
-                if let acacia_audio_clock::ClockAutomationTarget::EffectParameter { effect, index } = target
+                if let acacia_audio_clock::AudioAutomationTarget::EffectParameter { effect, index } = target
                     && (effect.slot >= acacia_audio_effects::MAX_EFFECTS
                         || *index >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS)
                 {

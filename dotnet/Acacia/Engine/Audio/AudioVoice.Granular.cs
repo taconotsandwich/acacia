@@ -44,10 +44,14 @@ public readonly partial struct AudioVoice
     /// <summary>Move future grain origins, optionally interpolating. Existing grains finish normally.</summary>
     public void SeekGranular(double seconds, float interpolationSeconds = 0)
     {
-        if (!double.IsFinite(seconds) || seconds < 0)
-            throw new ArgumentOutOfRangeException(nameof(seconds));
-        if (!float.IsFinite(interpolationSeconds) || interpolationSeconds < 0 || interpolationSeconds > 600)
-            throw new ArgumentOutOfRangeException(nameof(interpolationSeconds));
+        AudioGuards.RequireParameter(
+            double.IsFinite(seconds)
+                && seconds >= 0
+                && float.IsFinite(interpolationSeconds)
+                && interpolationSeconds is >= 0 and <= 600,
+            "granular seek",
+            "requires a position inside the clip and interpolation in 0..=600 seconds"
+        );
         AudioInterop.Check(
             NativeMethods.acacia_audio_voice_seek_granular(Id.NativeValue, seconds, interpolationSeconds),
             "Granular seek failed"

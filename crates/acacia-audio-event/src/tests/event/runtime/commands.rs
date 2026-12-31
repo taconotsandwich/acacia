@@ -71,7 +71,9 @@ fn command_launch_survives_source_release_and_retires_at_playback_end() {
     asset(&mut h, "sound", definition(Instrument::Single { clip: "tone".into() }));
     let source = begin(&mut h, launch("sound"));
     h.events.release(source).unwrap();
-    h.mixer.set_bus_volume(AudioBusId(0), 1.0, AudioFade::NONE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(0), 1.0, AudioFade::IMMEDIATE)
+        .unwrap();
     h.tick();
     assert!(h.events.instance(source).is_none());
     let sound = launched(&h, "sound");
@@ -121,7 +123,7 @@ fn command_target_selection_uses_asset_identity_and_updates_every_matching_insta
         &mut h,
         command(EventCommand::StopEvent {
             event: "target".into(),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         }),
     );
     h.tick();
@@ -221,7 +223,7 @@ fn command_loading_failure_and_stop_before_load_leave_no_launched_event() {
     let id = begin(&mut h, launch("pending"));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Playing);
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.events.instances.len(), 1);
@@ -270,7 +272,7 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
             );
             assert_eq!(h.audio.voice_pool.virtual_count(), 0);
         }
-        h.events.stop_all(AudioFade::NONE).unwrap();
+        h.events.stop_all(AudioFade::IMMEDIATE).unwrap();
         h.tick();
         h.tick();
         assert_eq!(h.events.instances.len(), 1);
@@ -329,7 +331,7 @@ gain = 0.5
     assert!(
         EventCommand::StopEvent {
             event: "".into(),
-            fade: AudioFade::NONE
+            fade: AudioFade::IMMEDIATE
         }
         .validate()
         .is_err()
@@ -399,7 +401,7 @@ fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
         &mut h,
         command(EventCommand::StopEvent {
             event: "snapshot".into(),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         }),
     );
     h.tick();

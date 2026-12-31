@@ -8,7 +8,7 @@ public readonly record struct AudioAutomationPoint(ulong DspSample, float Value,
 {
     internal FfiAudioAutomationPoint ToNative()
     {
-        RuntimeReferenceGuards.RequireFinite(Value, nameof(Value));
+        AudioGuards.RequireParameter(float.IsFinite(Value), "automation points", "automation value must be finite");
         if (!EnumGuards.IsDefined(Shape))
             throw new ArgumentOutOfRangeException(nameof(Shape));
         return new FfiAudioAutomationPoint

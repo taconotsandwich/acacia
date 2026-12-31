@@ -32,7 +32,7 @@ fn take_analyzer(receiver: &crossbeam_channel::Receiver<AudioCommand>) -> Option
 #[test]
 fn the_game_reads_the_onsets_the_tap_published_and_can_reset_them() {
     let (mut mixer, receiver) = controls();
-    let options = OnsetOptions {
+    let options = AudioOnsetOptions {
         window_size: 256,
         hop_size: HOP,
         ..Default::default()

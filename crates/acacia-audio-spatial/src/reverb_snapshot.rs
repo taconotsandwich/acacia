@@ -6,9 +6,9 @@ use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_core::Entity;
 use serde::{Deserialize, Serialize};
 
-use crate::AudioRoom;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::GeometryDimension;
+use crate::AudioGeometryDimension;
+use crate::AudioRoom;
 use crate::reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES, invalid_send};
 use crate::spatial::listeners::{ListenerSet, MAX_LISTENERS};
 
@@ -749,7 +749,7 @@ impl PreparedAudioReverbZones {
                 let filter = listeners.zone_filter(slot);
                 let listener_bit = 1u8 << slot;
                 match filter.dimension {
-                    GeometryDimension::TwoD => {
+                    AudioGeometryDimension::TwoD => {
                         #[cfg(feature = "dimension-2d")]
                         evaluate_dimension_with(
                             &self.dim_2d,
@@ -766,7 +766,7 @@ impl PreparedAudioReverbZones {
                             None::<&mut fn(&NormalizedItem, f64)>,
                         );
                     }
-                    GeometryDimension::ThreeD => {
+                    AudioGeometryDimension::ThreeD => {
                         #[cfg(feature = "dimension-3d")]
                         evaluate_dimension_with(
                             &self.dim_3d,

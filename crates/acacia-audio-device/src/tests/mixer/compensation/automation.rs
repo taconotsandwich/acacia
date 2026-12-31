@@ -12,12 +12,12 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
             // Each curve uses the absolute clock at its own processing stage.
             let origin = if voice_send { 0 } else { 5 };
             let points = [
-                AutomationPoint {
+                AudioAutomationPoint {
                     dsp_sample: origin,
                     value: 0.0,
                     shape: FadeShape::Linear,
                 },
-                AutomationPoint {
+                AudioAutomationPoint {
                     dsp_sample: origin + 16,
                     value: 1.0,
                     shape: FadeShape::Linear,
@@ -39,7 +39,7 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                     .unwrap();
                 h.audio
                     .schedule_automation(
-                        ClockAutomationTarget::VoiceSend {
+                        AudioAutomationTarget::VoiceSend {
                             voice,
                             bus: AudioBusId(29),
                             tap,
@@ -51,7 +51,7 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                 h.mixer.set_send(AudioBusId(11), AudioBusId(29), 1.0, tap).unwrap();
                 h.mixer
                     .schedule_automation(
-                        ClockAutomationTarget::BusSend {
+                        AudioAutomationTarget::BusSend {
                             source: AudioBusId(11),
                             destination: AudioBusId(29),
                             tap,

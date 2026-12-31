@@ -1,4 +1,4 @@
-use acacia_audio::{AudioSourceGraphDefinition, GraphPin, GraphSignal, GraphValue, SourceGraphNodeKind};
+use acacia_audio::{AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_ffi::ffi_types::{FfiAudioGraphClip, FfiAudioMemoryUsage};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -72,7 +72,7 @@ fn program_memory_ffi_admits_without_world_and_rejects_released_owners() {
                 options: Default::default(),
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
     let memory = written(|out| acacia_audio_memory_create(out)).unwrap();
     assert_eq!(
@@ -145,12 +145,12 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
             2,
             SourceGraphNodeKind::Input {
                 name: "play".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
-        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "play"))
-        .output("audio", GraphPin::new(1, "audio"));
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(1, "play"))
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
     let binding = FfiAudioGraphClip {
         key: b"stream".as_ptr(),
@@ -228,7 +228,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
             2,
             SourceGraphNodeKind::Input {
                 name: "play".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -236,8 +236,8 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
             3,
             SourceGraphNodeKind::Input {
                 name: "gain".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(4, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
@@ -245,7 +245,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
             5,
             SourceGraphNodeKind::Input {
                 name: "integer".into(),
-                signal: GraphSignal::Integer,
+                signal: AudioGraphSignal::Integer,
                 default: None,
             },
         )
@@ -253,14 +253,14 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
             6,
             SourceGraphNodeKind::Input {
                 name: "boolean".into(),
-                signal: GraphSignal::Boolean,
+                signal: AudioGraphSignal::Boolean,
                 default: None,
             },
         )
-        .connect(GraphPin::new(2, "out"), GraphPin::new(1, "play"))
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(4, "audio"))
-        .connect(GraphPin::new(3, "out"), GraphPin::new(4, "gain"))
-        .output("audio", GraphPin::new(4, "audio"));
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(1, "play"))
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(4, "audio"))
+        .connect(AudioGraphPin::new(3, "out"), AudioGraphPin::new(4, "gain"))
+        .output("audio", AudioGraphPin::new(4, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
     let config = acacia_audio::AudioMixerSettings {
         mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
@@ -374,7 +374,7 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(45, "audio"));
+        .output("audio", AudioGraphPin::new(45, "audio"));
     let bytes = graph.to_runtime_bytes().unwrap();
     let expected =
         acacia_binary::binary_value::encode(&acacia_binary::to_value(graph.validate(None).unwrap()).unwrap()).unwrap();

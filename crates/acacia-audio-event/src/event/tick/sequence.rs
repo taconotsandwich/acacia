@@ -137,7 +137,7 @@ impl AudioEvents {
         let request = ChildRequest {
             event,
             parameters: &BTreeMap::new(),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
             at: Some(at),
         };
         if !self.reselect_child(id, instance, tick, request)? {

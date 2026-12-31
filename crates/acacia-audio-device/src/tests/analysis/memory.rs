@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioAnalyzer, EnvelopeAnalyzer, EnvelopeOptions, EnvelopeShared, LoudnessAnalyzer, LoudnessShared,
+    AudioAnalyzer, AudioEnvelopeOptions, EnvelopeAnalyzer, EnvelopeShared, LoudnessAnalyzer, LoudnessShared,
 };
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
@@ -29,7 +29,7 @@ fn fixed_analyzers_keep_shared_results_charged_after_reclamation() {
             let reading = Reading::Loudness(analyzer.shared());
             (Box::new(analyzer), reading)
         } else {
-            let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48_000, Some(&memory)).unwrap();
+            let analyzer = EnvelopeAnalyzer::new(&AudioEnvelopeOptions::default(), 48_000, Some(&memory)).unwrap();
             let reading = Reading::Envelope(analyzer.shared());
             (Box::new(analyzer), reading)
         };
@@ -54,7 +54,7 @@ fn start(mixer: &mut AudioMixer, loudness: bool) -> Result<(), AudioError> {
     if loudness {
         mixer.start_loudness(AudioBusId(0))
     } else {
-        mixer.start_envelope(AudioBusId(0), &EnvelopeOptions::default())
+        mixer.start_envelope(AudioBusId(0), &AudioEnvelopeOptions::default())
     }
 }
 

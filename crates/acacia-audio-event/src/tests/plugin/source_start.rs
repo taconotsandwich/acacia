@@ -46,7 +46,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         acacia_loader::engine::handle_set_loaded(
             &handle,
             AudioClip::buffered(vec![0.25; 128].into(), 48_000, 4, 32, 0.0)
-                .with_ambisonic_format(Some(acacia_audio_core::AmbisonicFormat::Ambix))
+                .with_ambisonic_format(Some(acacia_audio_core::AudioAmbisonicFormat::Ambix))
                 .unwrap(),
         );
         let entity = app.world.spawn();

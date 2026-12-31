@@ -57,7 +57,7 @@ fn play(stream: &mut AudioDecodeStream, voice_id: AudioVoiceId) -> MixerEngine {
                 start_frame: 0,
                 looping: false,
                 loop_region: None,
-                fade_in: AudioFade::NONE,
+                fade_in: AudioFade::IMMEDIATE,
                 volume: 1.0,
                 playback_rate: 1.0,
                 pan: 0.0,

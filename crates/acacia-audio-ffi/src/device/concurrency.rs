@@ -12,7 +12,7 @@ use acacia_ffi_abi::{self as abi, In};
 /// readable bytes, for this call.
 pub unsafe fn resolve_options(
     options: In<'_, FfiAudioConcurrencyOptions>,
-) -> Result<acacia_audio_core::ConcurrencyOptions, AudioError> {
+) -> Result<acacia_audio_core::AudioConcurrencyOptions, AudioError> {
     let Some(options) = options else {
         return Ok(Default::default());
     };
@@ -34,7 +34,7 @@ pub unsafe fn resolve_options(
             std::str::from_utf8(bytes).map_err(|_| AudioError::InvalidEvent("concurrency name is not UTF-8".into()))?;
         names.push(name.to_owned());
     }
-    let resolved = acacia_audio_core::ConcurrencyOptions {
+    let resolved = acacia_audio_core::AudioConcurrencyOptions {
         groups: names,
         owner: options.owner,
         protected: options.protect_from_stealing != 0,

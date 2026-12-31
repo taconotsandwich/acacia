@@ -1,32 +1,38 @@
 use crate::channels::matrix::ChannelMixMatrixInternal;
-use crate::{AudioChannelMixMatrix, AudioSpeakerLayout, Speaker};
+use crate::{AudioChannelMixMatrix, AudioSpeaker, AudioSpeakerLayout};
 
 #[test]
 fn wave_masks_preserve_speaker_order_and_reject_ambiguous_counts() {
     let side = AudioSpeakerLayout::from_wave_mask(0x60f, 6).unwrap();
     let rear = AudioSpeakerLayout::from_wave_mask(0x3f, 6).unwrap();
     assert_eq!(side, AudioSpeakerLayout::surround_5_1());
-    assert_eq!(rear.speakers().unwrap()[4], Speaker::BackLeft);
+    assert_eq!(rear.speakers().unwrap()[4], AudioSpeaker::BackLeft);
     assert_eq!(side.wave_mask(), Some(0x60f));
     assert_eq!(rear.wave_mask(), Some(0x3f));
     assert!(AudioSpeakerLayout::from_wave_mask(0x60f, 8).is_err());
     assert!(AudioSpeakerLayout::from_wave_mask(1 << 31, 1).is_err());
     assert!(AudioSpeakerLayout::from_wave_mask(0, 0).is_err());
-    assert!(AudioSpeakerLayout::from_wave_mask(0, 6).unwrap().speakers().is_none());
-    let swapped = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
+    let discrete = AudioSpeakerLayout::from_wave_mask(0, 6).unwrap();
+    assert!(discrete.speakers().is_none());
+    assert!(discrete.is_discrete());
+    assert!(!side.is_discrete());
+    let most = AudioSpeakerLayout::MAX_CHANNELS as u16;
+    assert!(AudioSpeakerLayout::from_wave_mask(0, most).is_ok());
+    assert!(AudioSpeakerLayout::from_wave_mask(0, most + 1).is_err());
+    let swapped = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap();
     assert_eq!(swapped.wave_mask(), None);
-    assert!(AudioSpeakerLayout::new(vec![Speaker::FrontLeft; 2]).is_err());
+    assert!(AudioSpeakerLayout::new(vec![AudioSpeaker::FrontLeft; 2]).is_err());
 }
 
 #[test]
 fn named_channels_are_reordered_and_lfe_is_not_folded_into_stereo() {
     let input = AudioSpeakerLayout::new(vec![
-        Speaker::LowFrequency,
-        Speaker::FrontRight,
-        Speaker::FrontCenter,
-        Speaker::SideLeft,
-        Speaker::FrontLeft,
-        Speaker::SideRight,
+        AudioSpeaker::LowFrequency,
+        AudioSpeaker::FrontRight,
+        AudioSpeaker::FrontCenter,
+        AudioSpeaker::SideLeft,
+        AudioSpeaker::FrontLeft,
+        AudioSpeaker::SideRight,
     ])
     .unwrap();
     let matrix = AudioChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::stereo());
@@ -37,7 +43,7 @@ fn named_channels_are_reordered_and_lfe_is_not_folded_into_stereo() {
     let half = std::f32::consts::FRAC_1_SQRT_2;
     assert!((output[0] - (1.0 + 12.0 * half)).abs() < 1e-5);
     assert!((output[1] - (2.0 + 20.0 * half)).abs() < 1e-5);
-    let output_layout = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
+    let output_layout = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap();
     let mut swapped = [0.0; 2];
     AudioChannelMixMatrix::for_layouts(&input, &output_layout)
         .process(&[1000.0, 2.0, 4.0, 8.0, 1.0, 16.0], &mut swapped)
@@ -175,7 +181,7 @@ fn serialization_revalidates_layouts_and_matrices() {
 
 #[test]
 fn height_and_rear_center_fold_into_the_nearest_available_speaker_layer() {
-    use Speaker::*;
+    use AudioSpeaker::*;
     let input = AudioSpeakerLayout::new(vec![TopFrontLeft, TopBackRight, BackCenter]).unwrap();
     let matrix = AudioChannelMixMatrix::for_layouts(&input, &AudioSpeakerLayout::surround_7_1());
     let mut output = [0.0; 8];

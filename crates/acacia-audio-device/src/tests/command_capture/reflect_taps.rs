@@ -25,11 +25,11 @@ fn a_tap_outlasts_the_source_and_then_the_voice_ends() {
     prepare(&scene.run, storage(limits()));
     set_taps(&scene.run, voice, &[tap(1_000)]);
     scene.run.render(990);
-    assert!(scene.run.audio.voice_state(voice) != AudioPlaybackState::Inactive);
+    assert!(scene.run.audio.voice_state(voice) != AudioPlaybackState::Invalid);
     scene.run.render(200);
     assert!(magnitude(at(&scene.run.samples, 1_000)) > 0.0);
     scene.run.render(256);
-    assert_eq!(scene.run.audio.voice_state(voice), AudioPlaybackState::Inactive);
+    assert_eq!(scene.run.audio.voice_state(voice), AudioPlaybackState::Invalid);
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn a_full_voice_table_makes_room_when_a_voice_has_gone() {
     let first = scene.play(&impulse(), SOURCE, false);
     set_taps(&scene.run, first, &[tap(16)]);
     scene.run.render(256);
-    assert_eq!(scene.run.audio.voice_state(first), AudioPlaybackState::Inactive);
+    assert_eq!(scene.run.audio.voice_state(first), AudioPlaybackState::Invalid);
 
     let second = scene.play(&impulse(), SOURCE, false);
     set_taps(&scene.run, second, &[tap(16)]);

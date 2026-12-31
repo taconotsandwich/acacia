@@ -14,12 +14,12 @@ public readonly record struct AudioEventPlayOptions
     {
         Listeners?.Validate();
         if (Volume is { } volume)
-            AudioGuards.RequireNonNegative(volume, nameof(Volume));
+            AudioEventInstance.RequireVolume(volume);
         if (PlaybackRate is { } playbackRate)
-            AudioGuards.RequirePositive(playbackRate, nameof(PlaybackRate));
-        AudioClock.Validate(Quantize);
+            AudioEventInstance.RequirePlaybackRate(playbackRate);
         TimeStretch?.Validate();
         if (Placement is { } placement)
-            AudioGuards.RequirePlacement(placement, nameof(Placement));
+            AudioEventInstance.RequirePlacement(placement, nameof(Placement));
+        AudioClock.Validate(Quantize);
     }
 }

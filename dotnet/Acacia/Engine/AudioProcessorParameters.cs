@@ -12,17 +12,43 @@ internal sealed class AudioProcessorParameters : IDisposable
 
     internal AudioProcessorParameters(ReadOnlySpan<AudioEffectParameterInfo> parameters)
     {
-        if (parameters.Length > 64)
-            throw new ArgumentOutOfRangeException(nameof(parameters), "Processors support up to 64 parameters.");
+        AudioGuards.RequireParameter(
+            parameters.Length <= 64,
+            "native audio processor",
+            "too many processor parameters"
+        );
+        byte[][] names = new byte[parameters.Length][];
+        for (int index = 0; index < parameters.Length; index++)
+        {
+            var parameter = parameters[index];
+            ArgumentNullException.ThrowIfNull(parameter);
+            ArgumentNullException.ThrowIfNull(parameter.Shape);
+            ArgumentNullException.ThrowIfNull(parameter.Name);
+            names[index] = RuntimeReferenceGuards.StrictUtf8.GetBytes(parameter.Name);
+            RequireMetadata(names[index].Length <= 256);
+            if (parameter.Shape is AudioEffectParameterShape.Data data)
+            {
+                AudioGuards.RequireParameter(
+                    data.MaxBytes is >= 0 and <= 65_536,
+                    "native audio processor",
+                    "invalid processor data capacity"
+                );
+                RequireMetadata(data.Default.Length <= data.MaxBytes);
+            }
+        }
         try
         {
             var values = new FfiAudioProcessorParameter[parameters.Length];
             for (int index = 0; index < values.Length; index++)
             {
                 var parameter = parameters[index];
-                ArgumentNullException.ThrowIfNull(parameter);
-                ArgumentNullException.ThrowIfNull(parameter.Shape);
-                byte[] name = AudioProcessors.NameBytes(parameter.Name);
+                byte[] name = names[index];
+                AudioGuards.RequireParameter(
+                    name.Length != 0 && !name.AsSpan().Contains((byte)0),
+                    "effect parameter",
+                    "parameter name must contain 1..256 bytes without NUL"
+                );
+                ArgumentException.ThrowIfNullOrWhiteSpace(parameter.Name);
                 var value = new FfiAudioProcessorParameter { Name = Pin(name), NameLen = (uint)name.Length };
                 switch (parameter.Shape)
                 {
@@ -48,11 +74,6 @@ internal sealed class AudioProcessorParameters : IDisposable
                         value.Info = new() { Shape = 2, BoolDefault = boolean.Default ? (byte)1 : (byte)0 };
                         break;
                     case AudioEffectParameterShape.Data data:
-                        if (data.MaxBytes is < 0 or > 65_536 || data.Default.Length > data.MaxBytes)
-                            throw new ArgumentOutOfRangeException(
-                                nameof(parameters),
-                                "Invalid bounded data parameter size."
-                            );
                         value.Info = new() { Shape = 3, DataMaxBytes = (uint)data.MaxBytes };
                         byte[] bytes = data.Default.ToArray();
                         value.DataDefault = Pin(bytes);
@@ -72,6 +93,9 @@ internal sealed class AudioProcessorParameters : IDisposable
             throw;
         }
     }
+
+    private static void RequireMetadata(bool valid) =>
+        AudioGuards.RequireParameter(valid, "native audio processor", "invalid processor metadata buffer");
 
     private IntPtr Pin(Array value)
     {

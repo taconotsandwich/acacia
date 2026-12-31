@@ -215,7 +215,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
         AudioLiveEdit::VoiceVolume {
             voice: AudioVoiceId(999),
             volume: 0.5,
-            fade: AudioFade::NONE
+            fade: AudioFade::IMMEDIATE
         }
         .apply(&mut context)
         .is_err()
@@ -275,8 +275,8 @@ fn an_event_label_edit_selects_that_label_and_refuses_an_unknown_one() {
             }],
             automation: Vec::new(),
             timeline: Timeline::default(),
-            fade_in: AudioFade::NONE,
-            fade_out: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
+            fade_out: AudioFade::IMMEDIATE,
         }))
         .unwrap();
     assert_eq!(events.parameter_label(id, "surface"), Some("wood"));

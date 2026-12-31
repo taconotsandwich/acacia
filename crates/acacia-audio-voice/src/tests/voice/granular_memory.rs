@@ -4,7 +4,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn granular_storage_refuses_before_allocation_and_monitor_retains_its_reservation() {
     let clip = AudioClip::buffered(vec![0.3; 73].into(), 24_000, 1, 73, 73.0 / 24_000.0);
-    let options = GranularOptions::default();
+    let options = AudioGranularOptions::default();
     let memory = AudioMemory::default();
     let dsp = Some(AudioMemoryCategory::Dsp);
     memory.set_limit(dsp, 0).unwrap();

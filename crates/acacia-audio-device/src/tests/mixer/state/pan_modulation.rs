@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AutomationCurve;
-use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_voice::{
     voice::modulation::AudioLfoWaveform, voice::modulation::AudioModulationCombination,
@@ -34,7 +34,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
             curve: AutomationCurve::new(&[point(0, 0.25)], &acacia_audio_core::AudioMemory::default()).unwrap(),
         })
         .unwrap();
@@ -195,7 +195,7 @@ fn pan_replacement_and_removal_reveal_automation_then_latest_base() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
             curve: AutomationCurve::default(),
         })
         .unwrap();

@@ -104,13 +104,17 @@ impl MixerGraphClip {
     pub(crate) fn stop(&mut self) {
         self.playing = false;
     }
-    pub fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+    /// Writes the next frame into `output`, one sample per channel of the
+    /// clip; channels past the clip's own are silent.
+    pub fn sample(&mut self, dsp_sample: u64, rate: f32, output: &mut [f32]) -> (bool, u64) {
         if !self.playing || rate <= 0.0 || !rate.is_finite() {
-            return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], false, 0);
+            output.fill(0.0);
+            return (false, 0);
         }
         if matches!(&self.voice.sample_source, VoiceSampleSource::Buffer(data) if data.is_empty()) {
             self.playing = false;
-            return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0);
+            output.fill(0.0);
+            return (true, 0);
         }
         let channels = usize::from(self.voice.clip_channels);
         let rate = f64::from(self.voice.clip_sample_rate) * f64::from(rate.min(4.0));
@@ -142,11 +146,10 @@ impl MixerGraphClip {
             source::SourceRenderResult::Skipped => (false, 0),
         };
         self.playing &= !finished;
-        let mut output = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
-        for (value, sample) in output.iter_mut().zip(&self.scratch.channel_matched) {
-            *value = *sample;
-        }
-        (output, finished, underruns)
+        let rendered = output.len().min(self.scratch.channel_matched.len());
+        output[..rendered].copy_from_slice(&self.scratch.channel_matched[..rendered]);
+        output[rendered..].fill(0.0);
+        (finished, underruns)
     }
 }
 
@@ -159,8 +162,8 @@ impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
         MixerGraphClip::stop(self);
     }
 
-    fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
-        MixerGraphClip::sample(self, dsp_sample, rate)
+    fn sample(&mut self, dsp_sample: u64, rate: f32, output: &mut [f32]) -> (bool, u64) {
+        MixerGraphClip::sample(self, dsp_sample, rate, output)
     }
 
     fn source(&self) -> acacia_audio_source_graph::runtime::clip::GraphClipSource<'_> {

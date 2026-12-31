@@ -19,7 +19,7 @@ impl AudioFade {
             })
         }
     }
-    pub const NONE: Self = Self {
+    pub const IMMEDIATE: Self = Self {
         seconds: 0.0,
         shape: FadeShape::Linear,
     };

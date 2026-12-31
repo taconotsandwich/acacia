@@ -74,7 +74,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
     engine.apply_command(receiver.recv().unwrap()).unwrap();
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
-    assert_eq!(state.voice_state(first), AudioPlaybackState::Inactive);
+    assert_eq!(state.voice_state(first), AudioPlaybackState::Invalid);
     state.reconcile_voices();
     assert_eq!(state.voice_pool.virtual_count(), 0);
     assert!(state.voice_monitor(first).is_none());

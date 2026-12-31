@@ -14,8 +14,10 @@ pub mod spatial;
 mod spatial_params;
 
 pub use acacia_zone::ZoneLayerMask;
-pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
-pub use geometry::{AudioGeometryOcclusion, GeometryDimension, GeometryOcclusionState, GeometryOcclusionStatus};
+pub use ambisonic::{AudioAmbisonicOptions, AudioAmbisonicSpace};
+pub use geometry::{
+    AudioGeometryDimension, AudioGeometryOcclusion, AudioGeometryOcclusionState, AudioGeometryOcclusionStatus,
+};
 pub use reverb_inspect::{ListenerReverbInspection, ReverbZoneContribution};
 pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES};
 pub use reverb_snapshot::{
@@ -40,7 +42,7 @@ pub use spatial::listeners::{
 pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{
     ListenerState,
-    attenuation::{Attenuation, AudioAttenuationMode},
+    attenuation::{AudioAttenuation, AudioAttenuationMode},
     cone::AudioCone,
     doppler::doppler_pitch,
     occlusion::AudioOcclusion,

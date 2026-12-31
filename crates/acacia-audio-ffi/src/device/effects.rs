@@ -183,10 +183,10 @@ pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandl
                 .effect(AudioEffect::from_ffi(effect)?)
                 .ok_or_else(missing_effect)?;
             Ok(match effect.load_state {
-                acacia_audio_mixer_control::control::EffectLoadState::Ready => 0,
-                acacia_audio_mixer_control::control::EffectLoadState::NeedsImpulse => 1,
-                acacia_audio_mixer_control::control::EffectLoadState::Loading => 2,
-                acacia_audio_mixer_control::control::EffectLoadState::Failed(_) => 3,
+                acacia_audio_mixer_control::control::AudioEffectLoadState::Ready => 0,
+                acacia_audio_mixer_control::control::AudioEffectLoadState::NeedsImpulse => 1,
+                acacia_audio_mixer_control::control::AudioEffectLoadState::Loading => 2,
+                acacia_audio_mixer_control::control::AudioEffectLoadState::Failed(_) => 3,
             })
         })
         .unwrap_or(-1)
@@ -208,7 +208,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
                 .effect(AudioEffect::from_ffi(effect)?)
                 .ok_or_else(missing_effect)?;
             let message = match &effect.load_state {
-                acacia_audio_mixer_control::control::EffectLoadState::Failed(message) => message.as_ref(),
+                acacia_audio_mixer_control::control::AudioEffectLoadState::Failed(message) => message.as_ref(),
                 _ => "",
             };
             // SAFETY: the caller passes `out` as null or writable for `capacity`

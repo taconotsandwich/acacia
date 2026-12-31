@@ -1,11 +1,11 @@
-use acacia_audio_core::{channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip};
+use acacia_audio_core::{channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
 use crossbeam_channel::Receiver;
 
 use super::*;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
-use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "cap.rs"]
@@ -98,13 +98,13 @@ fn a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size
     let speakers = layout.speakers().unwrap();
     let left = speakers
         .iter()
-        .position(|speaker| *speaker == Speaker::FrontLeft)
+        .position(|speaker| *speaker == AudioSpeaker::FrontLeft)
         .unwrap();
     let lfe = speakers
         .iter()
-        .position(|speaker| *speaker == Speaker::LowFrequency)
+        .position(|speaker| *speaker == AudioSpeaker::LowFrequency)
         .unwrap();
-    let direction = ambisonic_direction((Speaker::FrontLeft).position(true)).unwrap();
+    let direction = ambisonic_direction((AudioSpeaker::FrontLeft).position(true)).unwrap();
     for value in HIGHER_ORDERS {
         let (clip, tone) = encoded_clip(AmbisonicOrder(value), direction);
         let render = |block: usize| {
@@ -167,7 +167,7 @@ fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    ambisonic: Some(AmbisonicOptions::default()),
+                    ambisonic: Some(AudioAmbisonicOptions::default()),
                     ..looping()
                 },
             )
@@ -193,7 +193,7 @@ fn rotating_a_playing_soundfield_moves_its_output() {
         .speakers()
         .unwrap()
         .iter()
-        .position(|speaker| *speaker == Speaker::SideLeft)
+        .position(|speaker| *speaker == AudioSpeaker::SideLeft)
         .unwrap();
     let (clip, _) = encoded_clip(AmbisonicOrder(3), Vec3::X);
     let mut harness = Harness::new(layout.clone());
@@ -263,7 +263,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
                 &clip,
                 AmbisonicOrder(3),
                 &AudioPlayOptions {
-                    ambisonic: Some(AmbisonicOptions::default()),
+                    ambisonic: Some(AudioAmbisonicOptions::default()),
                     ..looping()
                 }
             )

@@ -152,7 +152,7 @@ impl AudioEvents {
         let request = ChildRequest {
             event: next.event,
             parameters: &next.playlist.child.parameters,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
             at: None,
         };
         if !self.reselect_child(id, instance, tick, request)? {
@@ -216,7 +216,7 @@ impl AudioEvents {
         let entry = MusicEntry {
             event: next.event,
             seconds: next.seconds,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
             at: at.clone(),
         };
         let child = self.start_music_child(id, instance, next.definition, entry, &next.playlist.child.parameters)?;
@@ -260,10 +260,10 @@ impl AudioEvents {
         }
         let playing = instance.nested.children.current;
         if let Some(playing) = playing.and_then(|id| self.instances.get_mut(&id)) {
-            stop_event_voices_at(playing, tick.audio, &held.at, AudioFade::NONE)?;
+            stop_event_voices_at(playing, tick.audio, &held.at, AudioFade::IMMEDIATE)?;
         }
         if clock >= held.at.dsp_sample() {
-            self.replace_child(instance, held.child, AudioFade::NONE)?;
+            self.replace_child(instance, held.child, AudioFade::IMMEDIATE)?;
             self.instances.get_mut(&held.child).expect("held segment").music.held = false;
             let run = playlist_run(instance);
             run.held = None;

@@ -91,7 +91,7 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
     h.tick();
     assert_eq!(memory.usage(None).reserved_bytes, pending);
     assert!(h.events.instance(id).unwrap().error().is_none());
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert!(h.events.instance(id).unwrap().pending_layers.is_empty());

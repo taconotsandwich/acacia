@@ -13,7 +13,7 @@ use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAud
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::{
-    GeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
+    AudioGeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
     spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerZoneFilter,
     spatial::occlusion::AudioOcclusion,
@@ -138,7 +138,7 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
     run.audio
         .try_send(AudioCommand::StopVoice {
             voice_id: second,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     run.render(19);
@@ -221,7 +221,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 .set_listener_zone_filter(
                     2,
                     ListenerZoneFilter {
-                        dimension: GeometryDimension::ThreeD,
+                        dimension: AudioGeometryDimension::ThreeD,
                         layers: 0x0F,
                     },
                 )

@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{
-    AudioError, channels::AmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
+    AudioError, channels::AudioAmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_spatial::{
@@ -13,7 +13,7 @@ use acacia_audio_spatial::{
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
-use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_audio_voice::{voice::stream::streaming_voice_with_latency, voice::time_stretch::AudioTimeStretchOptions};
 use crossbeam_channel::Receiver;
 use glam::Vec3;
@@ -150,7 +150,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
     audio.set_listener_occlusion(voice, 7, None).unwrap();
     render(&mut mixer, &rx, &mut output);
     assert_eq!(audio.voice_listener_occlusion(voice, 7).unwrap(), None);
-    audio.stop(voice, AudioFade::NONE).unwrap();
+    audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     assert!(audio.voice_listener_occlusion(voice, 7).is_err());
     assert!(audio.set_listener_occlusion(voice, 7, None).is_err());
 }
@@ -192,18 +192,18 @@ fn point_listener_occlusion_leaves_the_clear_path_and_manual_filter_independent(
 
 #[test]
 fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
-    for format in [AmbisonicFormat::Ambix, AmbisonicFormat::Fuma] {
+    for format in [AudioAmbisonicFormat::Ambix, AudioAmbisonicFormat::Fuma] {
         for stream in [false, true] {
             for tempo in [1.0, 1.25] {
                 let (mut audio, mut mixer, rx) = engine(16);
                 listeners(&audio, true);
                 let frame = match format {
-                    AmbisonicFormat::Ambix => [1.0, 1.0, 0.0, 0.0],
-                    AmbisonicFormat::Fuma => [std::f32::consts::FRAC_1_SQRT_2, 0.0, 1.0, 0.0],
+                    AudioAmbisonicFormat::Ambix => [1.0, 1.0, 0.0, 0.0],
+                    AudioAmbisonicFormat::Fuma => [std::f32::consts::FRAC_1_SQRT_2, 0.0, 1.0, 0.0],
                 };
                 let source = clip(&frame);
                 let options = AudioPlayOptions {
-                    ambisonic: Some(AmbisonicOptions {
+                    ambisonic: Some(AudioAmbisonicOptions {
                         format,
                         ..Default::default()
                     }),
@@ -262,7 +262,7 @@ fn listener_occlusion_removed_slots_reset_their_filter_history() {
         .play(
             &clip(&[1.0, 1.0, 0.0, 0.0]),
             &AudioPlayOptions {
-                ambisonic: Some(AmbisonicOptions::default()),
+                ambisonic: Some(AudioAmbisonicOptions::default()),
                 listeners: selection(),
                 ..Default::default()
             },
@@ -305,7 +305,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                 .play(
                     &source,
                     &AudioPlayOptions {
-                        ambisonic: Some(AmbisonicOptions::default()),
+                        ambisonic: Some(AudioAmbisonicOptions::default()),
                         ..Default::default()
                     },
                 )
@@ -332,10 +332,10 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                 None
             };
             mixer.apply_command(command).unwrap();
-            audio.set_tape_speed(voice, 0.75, AudioFade::NONE).unwrap();
+            audio.set_tape_speed(voice, 0.75, AudioFade::IMMEDIATE).unwrap();
             audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
             let mut expected = vec![0.0; channels];
-            AmbisonicFormat::Ambix
+            AudioAmbisonicFormat::Ambix
                 .decoding_matrix(&layout)
                 .unwrap()
                 .process(&frame, &mut expected)

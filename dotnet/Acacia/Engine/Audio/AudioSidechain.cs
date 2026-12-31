@@ -18,13 +18,17 @@ internal readonly record struct AudioSidechain
 
     internal FfiAudioSidechain ToNative()
     {
-        RuntimeReferenceGuards.RequireFinite(ThresholdDb, nameof(ThresholdDb));
-        RuntimeReferenceGuards.RequireFinite(Ratio, nameof(Ratio));
-        ArgumentOutOfRangeException.ThrowIfLessThan(Ratio, 1f);
-        AudioGuards.RequireNonNegative(AttackSeconds, nameof(AttackSeconds));
-        AudioGuards.RequireNonNegative(ReleaseSeconds, nameof(ReleaseSeconds));
-        RuntimeReferenceGuards.RequireFinite(AttackSeconds * 1000f, nameof(AttackSeconds));
-        RuntimeReferenceGuards.RequireFinite(ReleaseSeconds * 1000f, nameof(ReleaseSeconds));
+        AudioGuards.RequireParameter(
+            float.IsFinite(ThresholdDb)
+                && float.IsFinite(Ratio)
+                && Ratio >= 1f
+                && float.IsFinite(AttackSeconds * 1000f)
+                && AttackSeconds >= 0f
+                && float.IsFinite(ReleaseSeconds * 1000f)
+                && ReleaseSeconds >= 0f,
+            "sidechain",
+            "invalid key, parameters, or routing cycle"
+        );
         return new FfiAudioSidechain
         {
             ThresholdDb = ThresholdDb,

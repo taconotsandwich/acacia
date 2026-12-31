@@ -9,7 +9,7 @@ use acacia_audio_source_graph::runtime::prepare::storage::Storage;
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{buffer::DspBuffer, vector::DspVec};
-use acacia_audio_source_graph::{GraphSignal, GraphValue};
+use acacia_audio_source_graph::{AudioGraphSignal, AudioGraphValue};
 use std::sync::Arc;
 pub struct ReplayContext {
     #[cfg(feature = "test-support")]
@@ -115,7 +115,7 @@ impl GraphReplayRegistry {
                 continue;
             };
             if layouts[index].1.inputs.get(record.input).map(|pin| pin.signal)
-                != Some(record.value.map_or(GraphSignal::Trigger, GraphValue::signal))
+                != Some(record.value.map_or(AudioGraphSignal::Trigger, AudioGraphValue::signal))
             {
                 return Err(super::replay::invalid(
                     "recorded graph input has an invalid pin or type",
@@ -171,7 +171,7 @@ fn validate_record(record: &RecordedGraphInput, sequence: usize) -> Result<(), A
     if record.sequence != sequence as u64
         || record.id == 0
         || record.graph_id == 0
-        || matches!(record.value, Some(GraphValue::Float(value)) if !value.is_finite())
+        || matches!(record.value, Some(AudioGraphValue::Float(value)) if !value.is_finite())
     {
         return Err(super::replay::invalid("invalid recorded graph input"));
     }

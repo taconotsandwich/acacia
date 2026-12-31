@@ -7,7 +7,9 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::collections::BTreeSet;
 
 use super::{PreparedNode, Program, Sample};
-use crate::{GraphConnection, GraphInterfacePin, GraphNodeLayout, GraphNodePin, GraphOutput, SourceGraphNode};
+use crate::{
+    AudioGraphInterfacePin, AudioGraphNodeLayout, AudioGraphNodePin, GraphConnection, GraphOutput, SourceGraphNode,
+};
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
 
@@ -161,14 +163,14 @@ impl Storage {
             add((output.name.len() as u64).saturating_mul(2));
             add((output.source.pin.len() as u64).saturating_mul(2));
         }
-        add(array::<GraphNodeLayout>(n));
+        add(array::<AudioGraphNodeLayout>(n));
         add(array::<u32>(n));
-        add(growing_array::<GraphInterfacePin>(inputs));
-        add(growing_array::<GraphInterfacePin>(o));
+        add(growing_array::<AudioGraphInterfacePin>(inputs));
+        add(growing_array::<AudioGraphInterfacePin>(o));
         // Pin vectors in the retained layout are exact clones. Names are static
         // or formatted in_{u16}/param_{index}; sixteen bytes covers their capacity.
         let pins = pin_inputs.saturating_add(pin_outputs);
-        add(array::<GraphNodePin>(pins));
+        add(array::<AudioGraphNodePin>(pins));
         add(pins.saturating_mul(16));
         add(array::<PreparedNode>(n));
         add(array::<Option<usize>>(pin_inputs));
@@ -186,7 +188,7 @@ impl Storage {
         add(tree_bytes::<&str, ()>(inputs.saturating_add(o)));
         add(tree_bytes::<(usize, &str), ()>(e));
         add(tree_bytes::<(u32, &str), usize>(pin_outputs));
-        add(array::<Vec<GraphNodePin>>(n.saturating_mul(2)));
+        add(array::<Vec<AudioGraphNodePin>>(n.saturating_mul(2)));
         add(growing_array::<(usize, usize)>(e));
         // DependencyGraph temporarily owns both adjacency sets and vectors.
         let forest_nodes = n.saturating_add(e / 5).saturating_mul(2);

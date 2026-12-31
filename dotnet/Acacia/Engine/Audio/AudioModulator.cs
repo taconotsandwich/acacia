@@ -22,9 +22,11 @@ public abstract record AudioModulator
         value.TargetEffect = (byte)Target.Effect;
         value.TargetParameter = (ushort)Target.Parameter;
         value.Amount = Target.Amount;
-        value.Target = Target.Kind;
+        value.Target = (byte)Target.Kind;
         value.TargetBus = Target.Bus.Value;
-        value.TargetPreFader = Target.Kind == 2 && Target.PreFader ? (byte)1 : (byte)0;
+        value.TargetPreFader = Target is { Kind: AudioModulationTargetKind.SendLevel, PreFader: true }
+            ? (byte)1
+            : (byte)0;
         return value;
     }
 
@@ -35,12 +37,8 @@ public abstract record AudioModulator
             case AudioLfoModulator lfo:
                 if (!EnumGuards.IsDefined(lfo.Waveform))
                     throw new ArgumentOutOfRangeException(nameof(lfo.Waveform));
-                Range(lfo.FrequencyHz, 0, 1000, nameof(lfo.FrequencyHz));
-                if (lfo.FrequencyHz == 0)
-                    throw new ArgumentOutOfRangeException(nameof(lfo.FrequencyHz));
-                Range(lfo.Phase, 0, 1, nameof(lfo.Phase));
-                if (lfo.Phase == 1)
-                    throw new ArgumentOutOfRangeException(nameof(lfo.Phase));
+                Signal(lfo.FrequencyHz is > 0 and <= 1000);
+                Signal(lfo.Phase is >= 0 and < 1);
                 Bounds(lfo.Min, lfo.Max);
                 return new FfiAudioModulator
                 {
@@ -52,11 +50,11 @@ public abstract record AudioModulator
                     Max = lfo.Max,
                 };
             case AudioAhdsrModulator envelope:
-                Range(envelope.Attack, 0, 86400, nameof(envelope.Attack));
-                Range(envelope.Hold, 0, 86400, nameof(envelope.Hold));
-                Range(envelope.Decay, 0, 86400, nameof(envelope.Decay));
-                Range(envelope.Release, 0, 86400, nameof(envelope.Release));
-                Range(envelope.Sustain, 0, 1, nameof(envelope.Sustain));
+                Range(envelope.Attack, 0, 86400);
+                Range(envelope.Hold, 0, 86400);
+                Range(envelope.Decay, 0, 86400);
+                Range(envelope.Release, 0, 86400);
+                Range(envelope.Sustain, 0, 1);
                 return new FfiAudioModulator
                 {
                     Kind = 2,
@@ -67,12 +65,11 @@ public abstract record AudioModulator
                     Release = envelope.Release,
                 };
             case AudioSidechainModulator sidechain:
-                Range(sidechain.Attack, 0, 86400, nameof(sidechain.Attack));
-                Range(sidechain.Release, 0, 86400, nameof(sidechain.Release));
-                Range(sidechain.FloorDb, -120, 24, nameof(sidechain.FloorDb));
-                Range(sidechain.CeilingDb, -120, 24, nameof(sidechain.CeilingDb));
-                if (sidechain.FloorDb >= sidechain.CeilingDb)
-                    throw new ArgumentOutOfRangeException(nameof(sidechain.CeilingDb));
+                Range(sidechain.Attack, 0, 86400);
+                Range(sidechain.Release, 0, 86400);
+                Range(sidechain.FloorDb, -120, 24);
+                Range(sidechain.CeilingDb, -120, 24);
+                Signal(sidechain.FloorDb < sidechain.CeilingDb);
                 Bounds(sidechain.Min, sidechain.Max);
                 return new FfiAudioModulator
                 {
@@ -87,7 +84,7 @@ public abstract record AudioModulator
                     SourceInverted = sidechain.Inverted ? (byte)1 : (byte)0,
                 };
             case AudioRandomModulator random:
-                Range(random.RateHz, 0, 1000, nameof(random.RateHz));
+                Range(random.RateHz, 0, 1000);
                 Bounds(random.Min, random.Max);
                 return new FfiAudioModulator
                 {
@@ -140,24 +137,30 @@ public abstract record AudioModulator
 
     private void Bounds(float min, float max)
     {
-        Range(
-            min,
-            Target.Kind is 3 or 4 or 5 || Combination == AudioModulationCombination.Add ? -16 : 0,
-            16,
-            nameof(min)
+        Range(min, -16, 16);
+        Range(max, min, 16);
+        AudioGuards.RequireParameter(
+            min >= 0
+                || Target.Kind
+                    is AudioModulationTargetKind.EffectParameter
+                        or AudioModulationTargetKind.Pan
+                        or AudioModulationTargetKind.Transposition
+                || Combination == AudioModulationCombination.Add,
+            "modulator",
+            "volume, playback_rate and send replacement values or multipliers must be non-negative"
         );
-        Range(max, min, 16, nameof(max));
     }
 
-    private static void Range(float value, float min, float max, string name)
-    {
-        if (!float.IsFinite(value) || value < min || value > max)
-            throw new ArgumentOutOfRangeException(name, value, $"Expected a finite value in {min}..{max}.");
-    }
+    private static void Range(float value, float min, float max) =>
+        Signal(float.IsFinite(value) && value >= min && value <= max);
 
-    internal static void ValidateSlot(int slot)
-    {
-        if (slot is < 0 or >= 8)
-            throw new ArgumentOutOfRangeException(nameof(slot));
-    }
+    private static void Signal(bool valid) =>
+        AudioGuards.RequireParameter(
+            valid,
+            "modulator",
+            "invalid modulation bounds, frequency, phase or envelope duration/level"
+        );
+
+    internal static void ValidateSlot(int slot) =>
+        AudioGuards.RequireParameter(slot is >= 0 and < 8, "modulator slot", "must be in 0..8");
 }

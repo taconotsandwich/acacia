@@ -36,7 +36,7 @@ impl PreparedConfig {
         }
         bytes.count::<u8>(config.output_device.as_ref().map_or(0, String::len))?;
         if let Some(speakers) = config.mix_layout.as_ref().and_then(|layout| layout.speakers()) {
-            bytes.count::<acacia_audio_core::Speaker>(speakers.len())?;
+            bytes.count::<acacia_audio_core::AudioSpeaker>(speakers.len())?;
         }
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes.0 as u64)?;
         Ok(Self {

@@ -65,8 +65,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
     /// </summary>
     public AudioClipAnalysisProgress Step(int maxFrames = 1024)
     {
-        if (maxFrames is < 1 or > 65536)
-            throw new ArgumentOutOfRangeException(nameof(maxFrames));
+        AudioGuards.RequireParameter(maxFrames is >= 1 and <= 65536, "max_frames", "must be in 1..=65536");
         FfiAudioClipAnalysisProgress value;
         AudioInterop.Check(
             NativeMethods.acacia_audio_analysis_step(RequireHandle(), (uint)maxFrames, (IntPtr)(&value)),

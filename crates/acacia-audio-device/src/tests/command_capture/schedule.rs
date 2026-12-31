@@ -86,8 +86,8 @@ fn command_capture_replay_retimes_shared_musical_starts_and_stops() {
     run.audio
         .stop_at(first, stop.clone(), AudioFade::linear(0.001))
         .unwrap();
-    run.audio.stop_at(second, stop, AudioFade::NONE).unwrap();
-    run.audio.stop_at(absolute, 910.into(), AudioFade::NONE).unwrap();
+    run.audio.stop_at(second, stop, AudioFade::IMMEDIATE).unwrap();
+    run.audio.stop_at(absolute, 910.into(), AudioFade::IMMEDIATE).unwrap();
     run.render(120);
     clock.set_bpm(60.0).unwrap();
     run.render(420);
@@ -119,7 +119,7 @@ fn command_capture_replay_does_not_overwrite_a_queued_tempo_edit_with_old_start_
     assert!(run.samples[..960].iter().all(|sample| *sample == 0.0));
     assert!(run.samples[960..].iter().any(|sample| sample.abs() > 0.01));
     run.audio
-        .stop_at(voice, start.offset_frames(300), AudioFade::NONE)
+        .stop_at(voice, start.offset_frames(300), AudioFade::IMMEDIATE)
         .unwrap();
     run.render(300);
     capture.stop();

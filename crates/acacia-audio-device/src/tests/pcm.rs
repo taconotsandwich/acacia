@@ -49,7 +49,7 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.25,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     let install_first = receiver.try_recv().unwrap();

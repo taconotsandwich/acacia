@@ -1,6 +1,6 @@
 use super::SpeakerInternal;
 use super::SpeakerLayoutInternal;
-use crate::{AudioChannelMixMatrix, AudioError, AudioSpeakerLayout, Speaker};
+use crate::{AudioChannelMixMatrix, AudioError, AudioSpeaker, AudioSpeakerLayout};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum AmbisonicFormat {
+pub enum AudioAmbisonicFormat {
     /// ACN channel order W,Y,Z,X with SN3D normalization.
     #[default]
     Ambix,
@@ -17,7 +17,7 @@ pub enum AmbisonicFormat {
     Fuma,
 }
 
-impl AmbisonicFormat {
+impl AudioAmbisonicFormat {
     pub fn from_id(id: u8) -> Result<Self, AudioError> {
         match id {
             0 => Ok(Self::Ambix),
@@ -61,7 +61,7 @@ impl AmbisonicFormat {
             .ok_or_else(|| invalid("ambisonic decoding requires named speaker positions"))?;
         let full_range = speakers
             .iter()
-            .filter(|speaker| **speaker != Speaker::LowFrequency)
+            .filter(|speaker| **speaker != AudioSpeaker::LowFrequency)
             .count();
         if full_range == 0 {
             return Err(invalid("ambisonic decoding requires a full-range speaker"));
@@ -69,7 +69,7 @@ impl AmbisonicFormat {
         let mut gains = vec![0.0; speakers.len() * 4];
         let has_rears = speakers
             .iter()
-            .any(|speaker| matches!(speaker, Speaker::BackLeft | Speaker::BackRight));
+            .any(|speaker| matches!(speaker, AudioSpeaker::BackLeft | AudioSpeaker::BackRight));
         for (row, speaker) in speakers.iter().enumerate() {
             let Some(position) = speaker.position(has_rears) else {
                 continue;
@@ -77,7 +77,10 @@ impl AmbisonicFormat {
             let (omni, direction) = if full_range == 1 {
                 (1.0, Vec3::ZERO)
             } else if layout.stereo_pair().is_some() {
-                (0.5, Vec3::Y * if *speaker == Speaker::FrontLeft { 0.5 } else { -0.5 })
+                (
+                    0.5,
+                    Vec3::Y * if *speaker == AudioSpeaker::FrontLeft { 0.5 } else { -0.5 },
+                )
             } else {
                 let gain = 1.0 / full_range as f32;
                 (gain, Vec3::new(position.z, -position.x, position.y) * gain)
@@ -128,7 +131,7 @@ pub trait AmbisonicFormatInternal {
     fn components(self, frame: [f32; 4]) -> (f32, Vec3);
 }
 
-impl AmbisonicFormatInternal for AmbisonicFormat {
+impl AmbisonicFormatInternal for AudioAmbisonicFormat {
     fn components(self, frame: [f32; 4]) -> (f32, Vec3) {
         match self {
             Self::Ambix => (frame[0], Vec3::new(frame[3], frame[1], frame[2])),

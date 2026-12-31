@@ -9,12 +9,17 @@ public sealed class AudioChannelMixMatrix
 
     public AudioChannelMixMatrix(int inputChannels, int outputChannels, ReadOnlySpan<float> gains)
     {
-        AudioSpeakerLayout.RequireChannels(inputChannels);
-        AudioSpeakerLayout.RequireChannels(outputChannels);
-        if (gains.Length != inputChannels * outputChannels)
-            throw new ArgumentException("Matrix requires one gain per input/output connection.", nameof(gains));
+        bool valid =
+            inputChannels is >= 1 and <= AudioSpeakerLayout.MaxChannels
+            && outputChannels is >= 1 and <= AudioSpeakerLayout.MaxChannels
+            && gains.Length == inputChannels * outputChannels;
         foreach (float gain in gains)
-            RuntimeReferenceGuards.RequireFinite(gain, nameof(gains));
+            valid &= float.IsFinite(gain);
+        AudioGuards.RequireParameter(
+            valid,
+            "channel layout",
+            "matrix requires 1..=64 input/output channels and exactly one finite gain per connection"
+        );
         InputChannels = inputChannels;
         OutputChannels = outputChannels;
         _gains = gains.ToArray();
@@ -25,8 +30,12 @@ public sealed class AudioChannelMixMatrix
         get => _gains[Index(output, input)];
         set
         {
-            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            _gains[Index(output, input)] = value;
+            AudioGuards.RequireParameter(
+                output >= 0 && output < OutputChannels && input >= 0 && input < InputChannels && float.IsFinite(value),
+                "channel layout",
+                "matrix channel index must be in range and gain must be finite"
+            );
+            _gains[output * InputChannels + input] = value;
         }
     }
 
@@ -61,12 +70,13 @@ public sealed class AudioChannelMixMatrix
 
     public unsafe void Process(ReadOnlySpan<float> input, Span<float> output)
     {
-        if (
-            input.Length % InputChannels != 0
-            || output.Length % OutputChannels != 0
-            || input.Length / InputChannels != output.Length / OutputChannels
-        )
-            throw new ArgumentException("Input and output must contain the same number of complete frames.");
+        AudioGuards.RequireParameter(
+            input.Length % InputChannels == 0
+                && output.Length % OutputChannels == 0
+                && input.Length / InputChannels == output.Length / OutputChannels,
+            "channel layout",
+            "matrix input and output must contain the same number of complete frames"
+        );
         if (input.Overlaps(output) || Gains.Overlaps(output))
             throw new ArgumentException("Output must not overlap input or matrix gains.", nameof(output));
         fixed (float* gainsPointer = _gains)

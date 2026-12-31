@@ -8,7 +8,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioClipMetadata, AudioCodec, AudioError, AudioMemory};
 use acacia_audio_mixer::AudioTransitionLatePolicy;
 use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
-use acacia_audio_source_graph::{GraphPin, MixerHost};
+use acacia_audio_source_graph::{AudioGraphPin, MixerHost};
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, VoiceSend};
 
@@ -58,7 +58,7 @@ fn oscillator() -> RecordedGraph {
                 options: Default::default(),
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     graph(definition)
 }
 
@@ -75,7 +75,7 @@ fn streaming() -> RecordedGraph {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let mut recorded = graph(definition);
     recorded.clips.insert(
         "loop".into(),
@@ -181,7 +181,7 @@ fn transition(sample_rate: u32) -> RecordedTransition {
         voices: Vec::new(),
         old: Vec::new(),
         at: 0,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: AudioTransitionLatePolicy::default(),
         overlap: false,
         bridge: None,

@@ -68,9 +68,9 @@ impl PendingControls {
                 .ok_or(AudioProcessorSnapshotError::InvalidState)?;
             let value = event.value.prepare(expected)?;
             let control = match value {
-                Sample::Float(value) if value.is_finite() => Some(GraphValue::Float(value)),
-                Sample::Integer(value) => Some(GraphValue::Integer(value)),
-                Sample::Boolean(value) => Some(GraphValue::Boolean(value)),
+                Sample::Float(value) if value.is_finite() => Some(AudioGraphValue::Float(value)),
+                Sample::Integer(value) => Some(AudioGraphValue::Integer(value)),
+                Sample::Boolean(value) => Some(AudioGraphValue::Boolean(value)),
                 Sample::Trigger(true) => None,
                 _ => return Err(AudioProcessorSnapshotError::InvalidState),
             };

@@ -72,7 +72,7 @@ pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
         history: usize,
     },
     Granular {
-        options: acacia_audio_voice::voice::granular::GranularOptions,
+        options: acacia_audio_voice::voice::granular::AudioGranularOptions,
         playing: bool,
         history: usize,
     },
@@ -108,7 +108,7 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
                 bypass: *bypass,
                 history: BorrowedNodeSnapshot::new(effect.as_ref())?.byte_len(),
             },
-            NodeState::Clip(clip) => Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len()),
+            NodeState::Clip { clip, .. } => Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len()),
             // Delay history already contains sample bits; its borrowed view
             // serializes those words directly through the node wrapper below.
             NodeState::Delay(_) => return Err(AudioProcessorSnapshotError::Unsupported),
@@ -191,7 +191,7 @@ impl SavedNode {
                 effect.restore_snapshot(take(bytes, history)?)?;
                 *target = bypass;
             }
-            (Self::Clip(history), NodeState::Clip(clip)) => clip.load_snapshot(take(bytes, history)?)?,
+            (Self::Clip(history), NodeState::Clip { clip, .. }) => clip.load_snapshot(take(bytes, history)?)?,
             (Self::Delay(history), NodeState::Delay(delay)) => delay.restore_recorded(history)?,
             (Self::OnStart(value), NodeState::OnStart(target)) => *target = value,
             (Self::Interval(phase), NodeState::Interval { phase: target, period })
@@ -227,7 +227,7 @@ pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedNodeSnapshot<'_
         NodeState::Oscillator { source, .. } => BorrowedNodeSnapshot::oscillator(source).map(Some),
         NodeState::Granular { source, .. } => BorrowedNodeSnapshot::granular(source).map(Some),
         NodeState::Effect { effect, .. } => BorrowedNodeSnapshot::new(effect.as_ref()).map(Some),
-        NodeState::Clip(clip) => BorrowedNodeSnapshot::graph_clip(clip.as_ref()).map(Some),
+        NodeState::Clip { clip, .. } => BorrowedNodeSnapshot::graph_clip(clip.as_ref()).map(Some),
         _ => Ok(None),
     }
 }

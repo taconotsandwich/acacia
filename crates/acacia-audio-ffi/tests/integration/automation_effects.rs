@@ -1,5 +1,5 @@
 use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, play};
-use acacia_audio::{AudioCommand, AudioEffectKind, AudioEffectTargetKind, ClockAutomationTarget};
+use acacia_audio::{AudioAutomationTarget, AudioCommand, AudioEffectKind, AudioEffectTargetKind};
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -72,7 +72,7 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
             else {
                 panic!("expected effect automation command")
             };
-            let ClockAutomationTarget::EffectParameter {
+            let AudioAutomationTarget::EffectParameter {
                 effect: resolved,
                 index,
             } = resolved

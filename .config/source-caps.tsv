@@ -118,7 +118,7 @@ crates/acacia-audio-monitor-editor/src/tests/live/views/voice_graph.rs	-	1
 crates/acacia-audio-session-editor/src/tests/document.rs	-	1
 crates/acacia-audio-session-editor/tests/integration/play/output.rs	-	1
 crates/acacia-audio-session-editor/tests/integration/play/reflect_document.rs	-	1
-crates/acacia-audio-source-graph/src/validation.rs	-	3
+crates/acacia-audio-source-graph/src/validation.rs	-	2
 crates/acacia-audio-spatial/src/spatial/hrtf/dataset.rs	-	1
 crates/acacia-audio-spatial/src/spatial/listeners.rs	-	1
 crates/acacia-audio-spatial/src/tests/spatial/doppler/mod.rs	-	1

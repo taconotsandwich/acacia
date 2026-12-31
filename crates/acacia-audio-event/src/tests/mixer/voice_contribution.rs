@@ -12,7 +12,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioBusConfig, config::AudioMixerSettings,
-    schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
+    schema::hdr::AudioHdrConfig, schema::hdr::AudioHdrReleaseMode, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
@@ -179,7 +179,7 @@ fn volume_moves_the_gain_and_the_meter_together() {
     let quiet = 0.25 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(voice), quiet, 0.5 * quiet, 0.5 * quiet);
 
-    mix.audio.set_volume(voice, 0.5, AudioFade::NONE).unwrap();
+    mix.audio.set_volume(voice, 0.5, AudioFade::IMMEDIATE).unwrap();
     mix.render(BLOCK);
     let louder = 0.5 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(voice), louder, 0.5 * louder, 0.5 * louder);
@@ -260,12 +260,12 @@ fn a_voice_that_has_only_played_silence_has_no_section() {
 #[test]
 fn an_hdr_window_lands_in_the_gain_and_the_meter() {
     // Full-scale controls sit 12 dB over this window, so it holds 9 dB.
-    let window = HdrConfig {
+    let window = AudioHdrConfig {
         threshold_db: -12.0,
         ratio: 4.0,
         attack_seconds: 0.0,
         release_seconds: 0.0,
-        release_mode: HdrReleaseMode::Exponential,
+        release_mode: AudioHdrReleaseMode::Exponential,
     };
     let mut mix = Mix::new();
     mix.audio.set_bus_hdr(MASTER, Some(window)).unwrap();
@@ -371,7 +371,7 @@ fn a_virtual_voice_reads_zero_and_its_level_again_on_return() {
     let quieter = 0.25 * FRAC_1_SQRT_2;
     assert_reads(&mix.reading(high), FRAC_1_SQRT_2, quieter, quieter);
 
-    mix.audio.stop(high, AudioFade::NONE).unwrap();
+    mix.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
     mix.render(BLOCK);
     assert_reads(&mix.reading(low), FRAC_1_SQRT_2, level, level);
 }
@@ -485,7 +485,7 @@ fn the_section_stays_out_of_the_json_until_a_voice_sounds() {
     let parsed: AudioInspection = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(parsed.mix.unwrap().voices, [mix.reading(voice)]);
 
-    mix.audio.stop(voice, AudioFade::NONE).unwrap();
+    mix.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     mix.render(BLOCK);
     assert!(!has_section(&json(&mix)), "a stopped voice is gone");
 }
@@ -531,12 +531,12 @@ fn metering_allocates_nothing_on_the_render_path() {
     mix.audio
         .set_bus_hdr(
             MASTER,
-            Some(HdrConfig {
+            Some(AudioHdrConfig {
                 threshold_db: -12.0,
                 ratio: 4.0,
                 attack_seconds: 0.0,
                 release_seconds: 0.1,
-                release_mode: HdrReleaseMode::Exponential,
+                release_mode: AudioHdrReleaseMode::Exponential,
             }),
         )
         .unwrap();
@@ -553,7 +553,7 @@ fn metering_allocates_nothing_on_the_render_path() {
         .collect();
     mix.render(1_024);
     mix.audio.pause(voices[4]).unwrap();
-    mix.audio.stop(voices[5], AudioFade::NONE).unwrap();
+    mix.audio.stop(voices[5], AudioFade::IMMEDIATE).unwrap();
     let mut output = vec![0.0; 2_048];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mix.commands();

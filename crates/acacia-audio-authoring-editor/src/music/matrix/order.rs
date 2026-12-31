@@ -41,7 +41,7 @@ fn moves(rule: &MusicTransitionRule) -> String {
         MusicSync::NextCue { name } => format!("at the next cue '{name}'"),
         MusicSync::ExitCue => "at the exit cue".to_owned(),
     };
-    let fades = if rule.fade_out == AudioFade::NONE && rule.fade_in == AudioFade::NONE {
+    let fades = if rule.fade_out == AudioFade::IMMEDIATE && rule.fade_in == AudioFade::IMMEDIATE {
         "with no fades".to_owned()
     } else {
         format!(

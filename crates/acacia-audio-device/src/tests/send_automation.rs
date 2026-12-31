@@ -4,7 +4,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
-use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
@@ -54,8 +54,10 @@ impl Harness {
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut state = AudioState::new(tx, &config);
         let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-        mixer.set_bus_volume(AudioBusId(10), 0.0, AudioFade::NONE).unwrap();
-        mixer.set_bus_volume(AudioBusId(11), 0.25, AudioFade::NONE).unwrap();
+        mixer.set_bus_volume(AudioBusId(10), 0.0, AudioFade::IMMEDIATE).unwrap();
+        mixer
+            .set_bus_volume(AudioBusId(11), 0.25, AudioFade::IMMEDIATE)
+            .unwrap();
         let clip = AudioClip::buffered(Arc::from([0.25; 4]), 1_000, 1, 4, 0.004);
         let voice = state
             .play(
@@ -80,15 +82,15 @@ impl Harness {
         h.drain();
         h
     }
-    fn target(&self, voice: bool, tap: AudioSendTap) -> ClockAutomationTarget {
+    fn target(&self, voice: bool, tap: AudioSendTap) -> AudioAutomationTarget {
         if voice {
-            ClockAutomationTarget::VoiceSend {
+            AudioAutomationTarget::VoiceSend {
                 voice: self.voice,
                 bus: AudioBusId(29),
                 tap,
             }
         } else {
-            ClockAutomationTarget::BusSend {
+            AudioAutomationTarget::BusSend {
                 source: AudioBusId(11),
                 destination: AudioBusId(29),
                 tap,
@@ -132,24 +134,24 @@ impl Harness {
     }
     fn schedule(
         &mut self,
-        target: ClockAutomationTarget,
-        points: &[AutomationPoint],
-    ) -> Result<AutomationHandle, AudioError> {
-        if matches!(target, ClockAutomationTarget::VoiceSend { .. }) {
+        target: AudioAutomationTarget,
+        points: &[AudioAutomationPoint],
+    ) -> Result<AudioAutomation, AudioError> {
+        if matches!(target, AudioAutomationTarget::VoiceSend { .. }) {
             self.state.schedule_automation(target, points)
         } else {
             self.mixer.schedule_automation(target, points)
         }
     }
-    fn points(&self, handle: AutomationHandle) -> Result<&[AutomationPoint], AudioError> {
-        if matches!(handle.target(), ClockAutomationTarget::VoiceSend { .. }) {
+    fn points(&self, handle: AudioAutomation) -> Result<&[AudioAutomationPoint], AudioError> {
+        if matches!(handle.target(), AudioAutomationTarget::VoiceSend { .. }) {
             self.state.automation_points(handle)
         } else {
             self.mixer.automation_points(handle)
         }
     }
-    fn cancel(&mut self, handle: AutomationHandle) -> Result<(), AudioError> {
-        if matches!(handle.target(), ClockAutomationTarget::VoiceSend { .. }) {
+    fn cancel(&mut self, handle: AudioAutomation) -> Result<(), AudioError> {
+        if matches!(handle.target(), AudioAutomationTarget::VoiceSend { .. }) {
             self.state.cancel_automation(handle)
         } else {
             self.mixer.cancel_automation(handle)
@@ -173,8 +175,8 @@ impl Harness {
     }
 }
 
-fn point(dsp_sample: u64, value: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample,
         value,
         shape: FadeShape::Linear,

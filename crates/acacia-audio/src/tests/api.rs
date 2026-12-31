@@ -40,7 +40,7 @@ fn public_control_signatures_use_audio_state() {
         AudioProcessorRegistry::unregister;
     let _: fn(&crate::RecordedGraph) -> &crate::AudioSourceGraphDefinition = |graph| &graph.definition;
     type DspLookupRef<'a> = Option<&'a dyn acacia_audio_source_graph::AudioEffectLookup>;
-    type InputPins = Result<Vec<acacia_audio_source_graph::GraphNodePin>, AudioError>;
+    type InputPins = Result<Vec<acacia_audio_source_graph::AudioGraphNodePin>, AudioError>;
     let _: fn(&crate::SourceGraphNodeKind, DspLookupRef<'_>) -> InputPins = crate::SourceGraphNodeKind::input_pins;
 }
 

@@ -11,7 +11,7 @@ use super::worker::StreamOpen;
 use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
 use acacia_audio_codec::stream::source::StreamSource;
 
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioCodec, AudioError};
 /// One render-thread writer requests restarts; the worker publishes a matching
 /// acknowledgement only after seeking and flushing. Old replies never expose
@@ -64,7 +64,7 @@ impl RestartSignal {
 pub struct GraphStreamContext<'a> {
     pub driver: &'a StreamDriver,
     pub memory: &'a acacia_audio_core::AudioMemory,
-    pub buffers: StreamBufferOptions,
+    pub buffers: AudioStreamBufferOptions,
 }
 
 pub enum GraphStream {
@@ -126,7 +126,7 @@ pub(super) fn decode_prefix(
     codec: AudioCodec,
     source: &StreamSource,
     frames: usize,
-    buffers: StreamBufferOptions,
+    buffers: AudioStreamBufferOptions,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<DecodedPrefix, AudioError> {
     let mut decoder = PreparedDecoder::new(

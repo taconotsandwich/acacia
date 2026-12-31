@@ -105,8 +105,7 @@ public sealed unsafe class MidiInput : IDisposable
         lock (_handle.Gate)
         {
             int count = Read(destination, out var info);
-            if (count > destination.Length)
-                throw new ArgumentException("MIDI destination is too short.", nameof(destination));
+            AudioGuards.RequireParameter(count <= destination.Length, "MIDI", "MIDI input destination is too short");
             return count == 0 ? null : MidiInputEventInfo.FromNative(info);
         }
     }

@@ -61,10 +61,14 @@ public sealed unsafe class MidiSampleBank : IDisposable
         ArgumentNullException.ThrowIfNull(instruments);
         ArgumentNullException.ThrowIfNull(memory);
         var limits = (options ?? new MidiBankOptions()).ToNative();
-        if (samples.Count == 0 || samples.Count > limits.MaxSamples)
-            throw new ArgumentOutOfRangeException(nameof(samples));
-        if (instruments.Count == 0 || instruments.Count > limits.MaxInstruments)
-            throw new ArgumentOutOfRangeException(nameof(instruments));
+        AudioGuards.RequireParameter(
+            samples.Count > 0
+                && samples.Count <= limits.MaxSamples
+                && instruments.Count > 0
+                && instruments.Count <= limits.MaxInstruments,
+            "MIDI sample bank",
+            "sample or instrument count is empty or exceeds its budget"
+        );
         ulong[] handles = new ulong[samples.Count];
         for (int index = 0; index < handles.Length; index++)
         {
@@ -80,14 +84,17 @@ public sealed unsafe class MidiSampleBank : IDisposable
             ArgumentNullException.ThrowIfNull(instrument);
             ArgumentNullException.ThrowIfNull(instrument.Name);
             ArgumentNullException.ThrowIfNull(instrument.Regions);
-            if (
-                instrument.Regions.Count == 0
-                || (ulong)regions.Count + (uint)instrument.Regions.Count > limits.MaxRegions
-            )
-                throw new ArgumentOutOfRangeException(nameof(instruments), "Region count exceeds the bank budget.");
             int nameLength = Encoding.UTF8.GetByteCount(instrument.Name);
-            if (nameLength > 4096)
-                throw new ArgumentException("Instrument name exceeds 4096 UTF-8 bytes.", nameof(instruments));
+            AudioGuards.RequireParameter(
+                nameLength <= 4096 && instrument.Regions.Count != 0,
+                "MIDI sample bank",
+                "invalid instrument locale, name or empty region list"
+            );
+            AudioGuards.RequireParameter(
+                (ulong)regions.Count + (uint)instrument.Regions.Count <= limits.MaxRegions,
+                "MIDI sample bank",
+                "sample-bank region budget exceeded"
+            );
             byte[] name = Encoding.UTF8.GetBytes(instrument.Name);
             definitions[index] = new()
             {

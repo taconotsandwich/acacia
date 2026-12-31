@@ -58,7 +58,7 @@ pub(super) fn new_switch(event: &AudioEvent) -> Instrument {
         parameter,
         cases: Vec::new(),
         default_event: None,
-        crossfade: AudioFade::NONE,
+        crossfade: AudioFade::IMMEDIATE,
         child: ChildOptions::default(),
     })
 }

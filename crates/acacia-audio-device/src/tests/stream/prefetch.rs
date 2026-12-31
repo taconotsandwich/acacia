@@ -2,7 +2,7 @@ use crate::AudioState;
 #[cfg(test)]
 use acacia_audio_clock::DspClock;
 use acacia_audio_codec::StreamBufferOptionsInternal;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 #[cfg(feature = "wav")]
 use acacia_audio_codec::stream::source::StreamSource;
 #[cfg(feature = "wav")]
@@ -35,8 +35,8 @@ const RATE: u32 = 1000;
 /// A 256 frame ring at `RATE`, and a block of half that.
 const BLOCK: usize = 128;
 
-fn buffers() -> StreamBufferOptions {
-    StreamBufferOptions {
+fn buffers() -> AudioStreamBufferOptions {
+    AudioStreamBufferOptions {
         ring_ms: 256,
         decode_frames: 128,
         refill_percent: 100,

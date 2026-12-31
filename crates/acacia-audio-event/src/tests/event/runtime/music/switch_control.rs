@@ -400,7 +400,7 @@ fn stopping_during_a_move_takes_it_along() {
         if bridged {
             render_to(&mut h, 30_000, 480);
         }
-        h.events.stop(root, AudioFade::NONE).unwrap();
+        h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
         settle(&mut h);
         assert_eq!(h.events.state(root), EventState::Stopped, "{bridged}");
         assert_eq!(h.events.instances.len(), 1, "{bridged}");

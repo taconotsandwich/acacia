@@ -180,7 +180,16 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     public void FadeVolumeTo(float volume, AudioFade fade)
     {
-        AudioGuards.RequireNonNegative(volume, nameof(volume));
+        AudioGuards.RequireParameter(
+            float.IsFinite(volume) && volume >= 0,
+            "volume",
+            "must be finite and non-negative"
+        );
+        AudioGuards.RequireParameter(
+            float.IsFinite(fade.Seconds) && fade.Seconds >= 0,
+            "fade",
+            "must be finite and non-negative"
+        );
         AudioGuards.RequireFade(fade, nameof(fade));
         StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(
             Id.Value,
@@ -288,7 +297,11 @@ public sealed class AudioBus : IEquatable<AudioBus>
     internal void SetSend(AudioBus target, float level, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);
-        AudioGuards.RequireNonNegative(level, nameof(level));
+        AudioGuards.RequireParameter(
+            float.IsFinite(level) && level >= 0,
+            "send",
+            "invalid send, cycle, or send capacity exhausted"
+        );
         AudioInterop.Check(
             NativeMethods.acacia_audio_bus_set_send(Id.Value, target.Id.Value, level, preFader ? (byte)1 : (byte)0),
             "Audio send change failed"
@@ -298,7 +311,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     internal void ApplyPreset(AudioPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
-        using var scope = new AudioPresetScope(preset);
+        using var scope = new AudioPresetScope(preset, bus: true);
         AudioInterop.Check(
             NativeMethods.acacia_audio_bus_apply_preset(Id.Value, scope.Pointer),
             "Audio bus preset application failed"

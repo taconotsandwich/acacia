@@ -13,7 +13,7 @@ impl Update for MixerControls {
         }
         let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
         let bus = mixer.find_bus("Music").unwrap_or(AudioBusId::MUSIC);
-        match mixer.set_bus_volume(bus, 0.5, AudioFade::NONE) {
+        match mixer.set_bus_volume(bus, 0.5, AudioFade::IMMEDIATE) {
             Ok(()) => {}
             Err(AudioError::InvalidBus(name)) => panic!("the mixer has no bus {name}"),
             Err(error) => panic!("{error}"),

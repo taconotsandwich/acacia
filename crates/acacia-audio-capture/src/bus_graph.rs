@@ -1,5 +1,5 @@
 use super::{RecordedAnalyzer, RecordedEffectChain, RecordedFade, RecordedSnapshotMix};
-use acacia_audio_clock::AutomationPoint;
+use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_mixer::AudioMixerSettings;
 use acacia_audio_mixer::config::{BusSend, SidechainDuck};
 
@@ -12,7 +12,7 @@ use acacia_audio_voice::voice::modulation::{MAX_MODULATORS, RecordedModulator};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedBus<
     E = RecordedEffectChain,
-    P = Vec<AutomationPoint>,
+    P = Vec<AudioAutomationPoint>,
     A = Vec<Option<RecordedAnalyzer>>,
     M = RecordedSnapshotMix,
     L = Vec<f32>,
@@ -30,7 +30,7 @@ pub struct RecordedBus<
     pub duck_gain: f32,
     pub sidechain_levels: RecordedSidechainHistory<L>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hdr: Option<acacia_audio_mixer::HdrConfig>,
+    pub hdr: Option<acacia_audio_mixer::AudioHdrConfig>,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub hdr_reduction_db: f32,
 }
@@ -52,7 +52,7 @@ pub struct RecordedBusGraph<
     V = Vec<RecordedVca>,
     S = Vec<Option<BusSend>>,
     D = Vec<Option<SidechainDuck>>,
-    P = Vec<Vec<AutomationPoint>>,
+    P = Vec<Vec<AudioAutomationPoint>>,
 > {
     pub config: C,
     pub limits: RenderLimits,

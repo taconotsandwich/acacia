@@ -39,11 +39,11 @@ internal sealed class AudioPlayScope : IDisposable
         try
         {
             AudioGuards.RequirePlayOptions(options, nameof(options));
-            if (options.Ambisonic is not null && (options.MixMatrix is not null || options.Spatializer is not null))
-                throw new ArgumentException(
-                    "Ambisonic playback owns decoding and cannot use a custom matrix or point spatializer.",
-                    nameof(options)
-                );
+            AudioGuards.RequireParameter(
+                options.Ambisonic is null || (options.MixMatrix is null && options.Spatializer is null),
+                "channel layout",
+                "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix"
+            );
             float[]? positions = options.MarkerPositions?.ToArray();
             AudioAttenuationPoint[]? curve = options.Attenuation?.Curve?.ToArray();
             AudioScheduledTime? at = options.StartAt;

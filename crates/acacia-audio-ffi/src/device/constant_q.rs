@@ -11,11 +11,11 @@ use super::FFI_ERROR_BOOL;
 use super::mixer;
 use crate::value;
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::ConstantQSnapshot;
+use acacia_audio_analysis::AudioConstantQSnapshot;
 
 #[cfg(feature = "analysis")]
 thread_local! {
-    static SCRATCH: RefCell<ConstantQSnapshot> = RefCell::new(ConstantQSnapshot::default());
+    static SCRATCH: RefCell<AudioConstantQSnapshot> = RefCell::new(AudioConstantQSnapshot::default());
 }
 
 #[cfg(not(feature = "analysis"))]
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_audio_mixer_start_constant_q(
                 Ok(window) => window,
                 Err(error) => return error,
             };
-            let options = acacia_audio_analysis::ConstantQOptions {
+            let options = acacia_audio_analysis::AudioConstantQOptions {
                 min_hz,
                 bands: bands as usize,
                 bands_per_octave: bands_per_octave as usize,

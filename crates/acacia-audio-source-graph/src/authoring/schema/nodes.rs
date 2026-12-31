@@ -8,7 +8,7 @@ use acacia_graph::{GraphMapValue, GraphValue, NodeKindDescriptor, PropertyDescri
 use super::{Keys, choice, count, flag, float, key_ref, node_kind, optional, ports, required};
 use crate::{GraphMath, ModalOptions, WindOptions};
 use acacia_audio_core::AudioWaveform;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 const SIGNALS: [(&str, &str); 5] = [
@@ -47,7 +47,7 @@ const MATH_OPERATIONS: [(&str, &str); 6] = [
 ];
 
 /// The properties that shape a signal: which one, and its channels when it is
-/// audio. A runtime `GraphSignal` holds both.
+/// audio. A runtime `AudioGraphSignal` holds both.
 fn signal_properties() -> Vec<PropertyDescriptor> {
     vec![
         choice("signal", "Signal", &SIGNALS, Keys::SIGNAL_FLOAT),
@@ -82,7 +82,7 @@ fn oscillator_properties() -> Vec<PropertyDescriptor> {
 }
 
 fn granular_properties() -> Vec<PropertyDescriptor> {
-    let defaults = GranularOptions::default();
+    let defaults = AudioGranularOptions::default();
     let mut properties = vec![
         required("clip", "Clip", Keys::TYPE_ASSET, None),
         optional(

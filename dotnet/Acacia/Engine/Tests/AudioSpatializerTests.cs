@@ -19,14 +19,18 @@ public sealed class AudioSpatializerTests
     public void InvalidNamesAreRejectedBeforeNativeCalls()
     {
         foreach (string name in new[] { "", " ", new string('耳', 86) })
-            Assert.Throws<ArgumentException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = new AudioSpatializer(name) })
             );
-        Assert.Throws<ArgumentException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = default(AudioSpatializer) })
         );
         foreach (string name in new[] { "", " " })
-            Assert.Throws<ArgumentException>(() => Audio.Audio.SetDefaultSpatializer(new AudioSpatializer(name)));
-        Assert.Throws<ArgumentException>(() => Audio.Audio.SetDefaultSpatializer(default(AudioSpatializer)));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+                Audio.Audio.SetDefaultSpatializer(new AudioSpatializer(name))
+            );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            Audio.Audio.SetDefaultSpatializer(default(AudioSpatializer))
+        );
     }
 }

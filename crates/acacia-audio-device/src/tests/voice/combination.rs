@@ -1,16 +1,16 @@
 use super::*;
 use AudioModulationCombination::{Add, Multiply, Replace};
+use acacia_audio_clock::AudioAutomationPoint;
+use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::AutomationPoint;
-use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_voice::voice::modulation::{AudioModulationTarget, AudioModulator};
 
-fn point(value: f32) -> [AutomationPoint; 1] {
-    [AutomationPoint {
+fn point(value: f32) -> [AudioAutomationPoint; 1] {
+    [AudioAutomationPoint {
         dsp_sample: 0,
         value,
         shape: FadeShape::Linear,
@@ -32,7 +32,7 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(ClockAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
+            .schedule_automation(AudioAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
             .unwrap();
         let mut output = [0.0; 128];
         for block in output.chunks_mut(chunk) {
@@ -54,7 +54,7 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(ClockAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
+            .schedule_automation(AudioAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
             .unwrap();
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -94,7 +94,7 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
     let mut h = Harness::new(&[0.1; 4], true, vec![], modulators.iter().flatten().copied().collect());
     let curve = h
         .audio
-        .schedule_automation(ClockAutomationTarget::VoiceGain(h.voice), &point(0.5))
+        .schedule_automation(AudioAutomationTarget::VoiceGain(h.voice), &point(0.5))
         .unwrap();
     assert!((h.sample() - 0.05).abs() < 1e-6);
     modulators.push(Some(constant(0.75).with_combination(Replace)));
@@ -172,7 +172,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
         let curve = h
             .audio
             .schedule_automation(
-                ClockAutomationTarget::VoiceSend {
+                AudioAutomationTarget::VoiceSend {
                     voice: h.voice,
                     bus: AudioBusId(0),
                     tap,

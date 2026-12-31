@@ -49,7 +49,7 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::Immediate,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: AudioTransitionLatePolicy::WaitForReady,
     });
     let data = Arc::new(data);

@@ -6,7 +6,12 @@ fn shared_layout_admits_before_cloning_and_remains_charged_until_final_release()
     for layout in [
         AudioSpeakerLayout::mono(),
         AudioSpeakerLayout::discrete(64).unwrap(),
-        AudioSpeakerLayout::new(vec![Speaker::TopFrontRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::new(vec![
+            AudioSpeaker::TopFrontRight,
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::LowFrequency,
+        ])
+        .unwrap(),
     ] {
         let config = AudioMixerSettings {
             mix_layout: Some(layout),

@@ -121,13 +121,13 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                             AudioSendTap::PreFader
                         };
                         let expected = if kind == 3 {
-                            ClockAutomationTarget::VoiceSend {
+                            AudioAutomationTarget::VoiceSend {
                                 voice,
                                 bus: AudioBusId(29),
                                 tap,
                             }
                         } else {
-                            ClockAutomationTarget::BusSend {
+                            AudioAutomationTarget::BusSend {
                                 source: AudioBusId(11),
                                 destination: AudioBusId(29),
                                 tap,

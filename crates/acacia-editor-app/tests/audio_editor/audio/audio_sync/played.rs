@@ -45,7 +45,7 @@ fn set_points(document: &mut EventDocument, points: &str, shown: &str) {
 
 /// Stop `id` and wait until `voices` voices remain.
 fn stop(stage: &mut Stage, id: AudioEventId, voices: usize) {
-    stage.events().stop(id, AudioFade::NONE).unwrap();
+    stage.events().stop(id, AudioFade::IMMEDIATE).unwrap();
     stage.rest(1_024);
     stage.settle_voices(voices);
 }

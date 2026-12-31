@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_device::AudioConcurrencyDecision;
 use acacia_audio_device::AudioConcurrencyDecisionKind;
 use acacia_audio_device::AudioConcurrencyPlayback;
@@ -11,7 +11,7 @@ use acacia_audio_device::ConcurrencyDiagnostics;
 use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
@@ -43,7 +43,7 @@ fn rejection_notices_identify_the_policy_and_attempt_without_mutating_playback()
                 &*clip,
                 &AudioPlayOptions {
                     priority: 200,
-                    concurrency: ConcurrencyOptions {
+                    concurrency: AudioConcurrencyOptions {
                         groups: vec!["shared".into()],
                         protected,
                         ..Default::default()
@@ -94,7 +94,7 @@ fn stealing_notices_are_committed_once_and_keep_the_victims_owner() {
     start(&mut h, first);
     let clip = h.clips["tone"].get().unwrap();
     let options = AudioPlayOptions {
-        concurrency: ConcurrencyOptions {
+        concurrency: AudioConcurrencyOptions {
             groups: vec!["shared".into()],
             owner: 99,
             ..Default::default()
@@ -135,7 +135,7 @@ fn a_later_group_veto_reports_only_rejection_and_event_limits_have_their_own_sco
         .configure_concurrency("steal", settings(AudioConcurrencyRule::StopOldest))
         .unwrap();
     h.audio
-        .configure_concurrency("reject", ConcurrencySettings::default())
+        .configure_concurrency("reject", AudioConcurrencySettings::default())
         .unwrap();
     let first = create(&mut h, "a", &["steal"]);
     let second = create(&mut h, "b", &["reject"]);

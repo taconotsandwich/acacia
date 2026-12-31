@@ -11,12 +11,15 @@ public readonly record struct AudioFileRecordingOptions
     internal void Validate()
     {
         EnumGuards.ThrowIfUndefined(Format, nameof(Format));
-        if (BufferMs is 0 or > 10_000)
-            throw new ArgumentOutOfRangeException(nameof(BufferMs), "Queue duration must be in 1..=10000 ms.");
-        if (MaxFrames == 0 || MaxFrames > (uint.MaxValue - 60ul) / (Format == AudioCaptureFormat.Int16 ? 2ul : 4ul))
-            throw new ArgumentOutOfRangeException(
-                nameof(MaxFrames),
-                "Frames must fit a positive RIFF WAVE file at the source channel count."
-            );
+        AudioGuards.RequireParameter(
+            MaxFrames != 0 && MaxFrames <= (uint.MaxValue - 60ul) / (Format == AudioCaptureFormat.Int16 ? 2ul : 4ul),
+            "file_recording",
+            "max_frames must be positive and fit a RIFF WAVE file"
+        );
+        AudioGuards.RequireParameter(
+            BufferMs is >= 1 and <= 10_000,
+            "file_recording",
+            "buffer_ms must be in 1..=10000"
+        );
     }
 }

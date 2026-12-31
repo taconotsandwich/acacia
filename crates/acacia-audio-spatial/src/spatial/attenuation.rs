@@ -14,13 +14,13 @@ pub enum AudioAttenuationMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Attenuation {
+pub struct AudioAttenuation {
     pub min_distance: f32,
     pub max_distance: f32,
     pub model: AudioAttenuationMode,
 }
 
-impl Default for Attenuation {
+impl Default for AudioAttenuation {
     fn default() -> Self {
         Self {
             min_distance: 1.0,

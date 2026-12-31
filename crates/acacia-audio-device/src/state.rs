@@ -49,7 +49,7 @@ pub struct TrackedVoice {
         [Option<acacia_audio_spatial::spatial::occlusion::AudioOcclusion>;
             acacia_audio_spatial::spatial::listeners::MAX_LISTENERS],
     >,
-    pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_spatial::AmbisonicOptions>>,
+    pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_spatial::AudioAmbisonicOptions>>,
     #[cfg(feature = "test-support")]
     /// What a fold returns the voice to; the mixer holds only the last swap.
     pub named_spatializer: Option<output::objects::NamedSpatializer>,

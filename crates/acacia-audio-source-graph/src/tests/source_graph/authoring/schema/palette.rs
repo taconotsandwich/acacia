@@ -10,11 +10,11 @@ use acacia_graph::{
 };
 
 use super::{AudioGraphSchema, Keys};
-use crate::SourceGraphOptions;
+use crate::AudioSourceGraphOptions;
 use crate::authoring::AudioGraphCompiler;
 use crate::authoring::keys::{AUDIO_GRAPH_DOMAIN_VERSION, audio_graph_domain};
 use crate::authoring::lower::{edge_kind_for, lower_node, signal_type};
-use crate::{AudioSourceGraphDefinition, GraphPin, ModalOptions, SourceGraphNodeKind};
+use crate::{AudioGraphPin, AudioSourceGraphDefinition, ModalOptions, SourceGraphNodeKind};
 use acacia_audio_core::AudioMemory;
 
 struct Accept;
@@ -204,7 +204,7 @@ fn runtime_node_ids_count_document_nodes_from_one() {
     let ids: Vec<u32> = definition.nodes.iter().map(|node| node.id).collect();
     assert_eq!(ids, [1]);
     assert_eq!(definition.outputs.len(), 1);
-    assert_eq!(definition.outputs[0].source, GraphPin::new(1, "out"));
+    assert_eq!(definition.outputs[0].source, AudioGraphPin::new(1, "out"));
 }
 
 #[test]
@@ -232,7 +232,7 @@ fn an_empty_graph_warns_and_prepares_as_silence() {
             &AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| None,
         )
         .unwrap();

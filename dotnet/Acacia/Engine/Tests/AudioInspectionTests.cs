@@ -118,8 +118,11 @@ public sealed class AudioInspectionTests
     public void InspectionRejectsUnavailableRuntimeMalformedAndOversizeSnapshots()
     {
         Assert.Throws<InvalidOperationException>(AudioInspection.Capture);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInspection.FromJson([]));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        Assert.Equal(
+            "invalid audio parameter inspection: invalid inspection JSON or snapshot exceeds 16 MiB",
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioInspection.FromJson([])).Message
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioInspection.FromJson(new byte[AudioInspection.MaxBytes + 1])
         );
         Assert.ThrowsAny<JsonException>(() => AudioInspection.FromJson("invalid"u8));

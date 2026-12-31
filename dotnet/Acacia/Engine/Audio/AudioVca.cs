@@ -21,7 +21,16 @@ public sealed class AudioVca : IEquatable<AudioVca>
 
     public void FadeVolumeTo(float volume, AudioFade fade)
     {
-        AudioGuards.RequireNonNegative(volume, nameof(volume));
+        AudioGuards.RequireParameter(
+            float.IsFinite(volume) && volume >= 0,
+            "volume",
+            "must be finite and non-negative"
+        );
+        AudioGuards.RequireParameter(
+            float.IsFinite(fade.Seconds) && fade.Seconds >= 0,
+            "fade",
+            "must be finite and non-negative"
+        );
         AudioGuards.RequireFade(fade, nameof(fade));
         AudioInterop.Check(
             NativeMethods.acacia_audio_vca_set_volume(

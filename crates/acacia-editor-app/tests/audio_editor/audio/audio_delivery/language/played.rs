@@ -46,7 +46,7 @@ fn heard(stage: &mut Stage, line: &str) -> Vec<f32> {
     }
     assert_eq!(stage.voices(), 1, "the line started no voice");
     let output = stage.output(HEARD);
-    stage.events().stop(id, AudioFade::NONE).unwrap();
+    stage.events().stop(id, AudioFade::IMMEDIATE).unwrap();
     for _ in 0..STOP_ROUNDS {
         stage.output(HEARD);
     }

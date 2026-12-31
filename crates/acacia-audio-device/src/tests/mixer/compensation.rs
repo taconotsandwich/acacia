@@ -4,10 +4,10 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_core::channels::Speaker;
+use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 
-use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -301,7 +301,7 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     for voice in high {
-        h.audio.stop(voice, AudioFade::NONE).unwrap();
+        h.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     }
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(h.render::<1>(), [0.25]);
@@ -343,7 +343,7 @@ fn compensation_freezes_voice_delay_on_pause_and_clears_it_on_seek_or_reuse() {
     assert_eq!(h.render::<7>(), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]);
     h.audio.seek(voice, 0.004).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
-    h.audio.stop(voice, AudioFade::NONE).unwrap();
+    h.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     h.play(&[0.0; 16], 0, false);
     assert_eq!(h.render::<16>(), [0.0; 16]);
 }
@@ -417,7 +417,9 @@ fn runtime_restart_disables_compensation_and_discards_old_delay_history() {
 fn compensation_delays_the_send_envelope_together_with_its_samples() {
     let mut h = Harness::new();
     h.mixer.set_latency_compensation(8).unwrap();
-    h.mixer.set_bus_volume(AudioBusId(11), 0.0, AudioFade::NONE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(11), 0.0, AudioFade::IMMEDIATE)
+        .unwrap();
     let voice = h.play(&[0.25; 16], 11, false);
     h.audio
         .apply_preset(
@@ -460,8 +462,8 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
     for layout in [
         AudioSpeakerLayout::mono(),
         AudioSpeakerLayout::surround_7_1_4(),
-        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-        AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontCenter, AudioSpeaker::LowFrequency]).unwrap(),
     ] {
         let channels = layout.channels();
         let mut h = Harness::with_layout(layout);

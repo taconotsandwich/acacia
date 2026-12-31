@@ -53,7 +53,7 @@ impl VoicePool {
 
     /// Allocate a new voice and return its ID.
     ///
-    /// If the number of active (non-Inactive) voices has reached `max_virtual_voices`,
+    /// If the number of active (playing or paused) voices has reached `max_virtual_voices`,
     /// the lowest-priority voice is evicted to make room -- but only if the incoming
     /// voice has higher priority than the weakest existing voice. Returns `AudioError::NoVoiceSlot` if
     /// the pool is full and the incoming voice would not outrank any existing voice.
@@ -69,7 +69,7 @@ impl VoicePool {
     pub fn virtual_count(&self) -> usize {
         self.virtual_voices
             .iter()
-            .filter(|v| v.state != AudioPlaybackState::Inactive)
+            .filter(|v| v.state != AudioPlaybackState::Invalid)
             .count()
     }
 }
@@ -101,7 +101,7 @@ impl VoicePoolInternal for VoicePool {
                 .virtual_voices
                 .iter()
                 .enumerate()
-                .filter(|(_, v)| v.state != AudioPlaybackState::Inactive && !v.protected)
+                .filter(|(_, v)| v.state != AudioPlaybackState::Invalid && !v.protected)
                 .min_by_key(|(_, v)| v.priority)
                 .ok_or(AudioError::NoVoiceSlot)?;
             // Only evict if the incoming voice has strictly higher priority.

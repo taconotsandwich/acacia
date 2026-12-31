@@ -64,7 +64,7 @@ impl AudioInputInternal for AudioInput {
             .collect();
         AudioInputInspection {
             permission: self.permission(),
-            error: self.error().map(str::to_owned),
+            error: self.permission_error().map(str::to_owned),
             sessions,
         }
     }

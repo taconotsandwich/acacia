@@ -147,8 +147,8 @@ fn base_event(name: &str, bus: &str, instrument: Instrument) -> AudioEvent {
         sends: Vec::new(),
         effects: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 
@@ -497,7 +497,7 @@ fn create_play_and_release_lifecycle() {
 
         // A copy names the same instance, so a stop through it stops the original.
         let copy = created;
-        copy.stop(ctx, AudioFade::NONE).unwrap();
+        copy.stop(ctx, AudioFade::IMMEDIATE).unwrap();
         assert_eq!(created.state(ctx).unwrap(), EventState::Stopping);
 
         created.release(ctx).unwrap();
@@ -549,7 +549,7 @@ fn a_stop_with_the_default_fade_fades_over_a_tenth_of_a_second() {
     rig.tick_audio(256);
     rig.harness.ctx(rig.node, |ctx| {
         default_stop.stop_default(ctx).unwrap();
-        explicit_stop.stop(ctx, AudioFade::NONE).unwrap();
+        explicit_stop.stop(ctx, AudioFade::IMMEDIATE).unwrap();
     });
     // 4,800 frames are the tenth of a second: the unfaded stop is over after
     // the first block, the default one only once the fade ran out.
@@ -593,7 +593,7 @@ fn a_handle_of_an_instance_the_engine_released_answers_released() {
         let child = parent.child(ctx).unwrap().expect("nested child spawned");
         assert!(child.is_runtime_owned(ctx).unwrap());
         assert!(!child.is_released(ctx));
-        parent.stop(ctx, AudioFade::NONE).unwrap();
+        parent.stop(ctx, AudioFade::IMMEDIATE).unwrap();
         child
     });
     for _ in 0..4 {

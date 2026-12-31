@@ -36,7 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `stream::prefetch`, `stream::restart`, `stream::refill`, `stream::reclaim` | `AudioStreamPrefetch`, a resident first block; `RestartSignal`, `GraphStream`; refill budgets; `ReclaimDrainer` |
 | `stream::diagnostics` | `AudioDiagnostics`, `AudioDiagnosticsSnapshot` (rejected voices, dropped commands, deadline misses, render time) |
 | `voice::modulation`, `voice::effect_modulation`, `voice::sidechain` | `AudioModulator` (LFO, AHDSR, random, sidechain), `AudioModulationTarget`, `AudioModulationCombination`, `AudioLfoWaveform`, `MAX_MODULATORS`, the engine traits `ModulatorInternal` and `ModulationCombinationInternal`; effect-bound modulators; `SidechainInputs`, `SidechainBus` |
-| `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `AudioOscillatorOptions`, `Oscillator`; `GranularOptions`, `GrainEnvelope` and the grain engine; `AudioTimeStretchOptions`, `AudioTimeStretchQuality`, `PreparedTimeStretch` |
+| `voice::oscillator`, `voice::granular`, `voice::time_stretch` | `AudioOscillatorOptions`, `Oscillator`; `AudioGranularOptions`, `AudioGrainEnvelope` and the grain engine; `AudioTimeStretchOptions`, `AudioTimeStretchQuality`, `PreparedTimeStretch` |
 | `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `AudioEffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
 | `voice::monitor` | `AudioVoiceMonitor`, `AudioVoiceMonitorInternal`, `AudioVoiceStatus`, `AudioVoiceMarker`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
 | `drift` | `AudioInputDriftOptions`, `AudioInputDriftStatus`, `DriftMeter` |

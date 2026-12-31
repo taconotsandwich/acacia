@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
 use crate::AudioMixerSettings;
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeaker, AudioSpeakerLayout};
 
 /// Retained render metadata shared by the mixer, control state and output.
 #[derive(Debug)]
@@ -20,7 +20,7 @@ impl PreparedLayout {
     }
 
     fn copy(layout: &AudioSpeakerLayout, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
-        let speakers = layout.speakers().map_or(0, <[Speaker]>::len);
+        let speakers = layout.speakers().map_or(0, <[AudioSpeaker]>::len);
         Self::build(speakers, memory, || Ok(layout.clone()))
     }
     pub fn for_channels(channels: u16, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
@@ -36,7 +36,7 @@ impl PreparedLayout {
         memory: &AudioMemory,
         create: impl FnOnce() -> Result<AudioSpeakerLayout, AudioError>,
     ) -> Result<Arc<Self>, AudioError> {
-        let bytes = acacia_audio_core::memory::arc_storage_bytes::<Self>() + speakers * size_of::<Speaker>();
+        let bytes = acacia_audio_core::memory::arc_storage_bytes::<Self>() + speakers * size_of::<AudioSpeaker>();
         let reservation = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         Ok(Arc::new(Self {
             layout: create()?,

@@ -70,7 +70,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     let spatial = inspect.spatial.as_ref().expect("spatial inspection present");
     assert_eq!(spatial.listeners.len(), 1);
     let l0 = &spatial.listeners[0];
-    assert_eq!(l0.dimension, GeometryDimension::ThreeD);
+    assert_eq!(l0.dimension, AudioGeometryDimension::ThreeD);
     assert_eq!(l0.zone_layers, 0b01);
     assert_eq!(l0.winning_room.as_deref(), Some("Hall"));
     assert_eq!(l0.room_priority, Some(5));

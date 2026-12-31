@@ -21,21 +21,21 @@ public readonly record struct AudioPlacement
         Entity = entity;
     }
 
-    public static AudioPlacement At2D(Vector2 position)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        return new AudioPlacement(KindAt2D, new Vector3(position.X, position.Y, 0f), default);
-    }
+    public static AudioPlacement At2D(Vector2 position) =>
+        RequireFinite(new AudioPlacement(KindAt2D, new Vector3(position.X, position.Y, 0f), default));
 
-    public static AudioPlacement At3D(Vector3 position)
-    {
-        RuntimeReferenceGuards.RequireFiniteComponents(position, nameof(position));
-        return new AudioPlacement(KindAt3D, position, default);
-    }
+    public static AudioPlacement At3D(Vector3 position) =>
+        RequireFinite(new AudioPlacement(KindAt3D, position, default));
 
     public static AudioPlacement Attached2D(Entity entity) => new AudioPlacement(KindAttached2D, default, entity);
 
     public static AudioPlacement Attached3D(Entity entity) => new AudioPlacement(KindAttached3D, default, entity);
+
+    private static AudioPlacement RequireFinite(AudioPlacement placement)
+    {
+        AudioGuards.RequireParameter(AudioGuards.IsFinitePosition(placement), "position", "must be finite");
+        return placement;
+    }
 
     internal FfiAudioPlacement ToFfi() =>
         new()

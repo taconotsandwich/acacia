@@ -8,7 +8,7 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
     let source = graph(0.5, "gain", 4);
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let mut control = renderer.control.take().unwrap();
-    control.send("gain", Some(GraphValue::Float(0.25)), 2).unwrap();
+    control.send("gain", Some(AudioGraphValue::Float(0.25)), 2).unwrap();
     let ready = Arc::new(AtomicBool::new(false));
     let gate = Arc::new(
         acacia_audio_voice::voice::group::GroupStart::new(
@@ -60,8 +60,8 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
                     autoplay: true,
                 },
             )
-            .output("audio", GraphPin::new(1, "audio"))
-            .output("finished", GraphPin::new(1, "finished"));
+            .output("audio", AudioGraphPin::new(1, "audio"))
+            .output("finished", AudioGraphPin::new(1, "finished"));
         // Buffered nodes use resident PCM length; advisory frame metadata may
         // be unknown. Replay must not introduce a stricter source contract.
         let clip = Arc::new(AudioClip::buffered(samples.into(), 48000, 1, 0, 0.0));
@@ -70,7 +70,7 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
                 &acacia_audio_core::AudioMemory::default(),
                 None,
                 48000,
-                SourceGraphOptions {
+                AudioSourceGraphOptions {
                     tail_seconds: 0.0,
                     ..Default::default()
                 },
@@ -107,7 +107,7 @@ fn command_capture_stop_keeps_graph_inputs_in_an_already_captured_callback() {
     capture.stop();
     assert!(run.audio.capture_commands(Default::default()).is_err());
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.25), 8)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.25), 8)
         .unwrap();
     assert_eq!(capture.snapshot().status.accepted_graph_inputs, 1);
     assert_eq!(capture.snapshot().status.pending_render_blocks, 1);
@@ -118,7 +118,7 @@ fn command_capture_stop_keeps_graph_inputs_in_an_already_captured_callback() {
     assert_eq!(log.status.applied_graph_inputs, 1);
     assert_eq!(replay(log, &[5]), run.samples);
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(1.0), 16)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(1.0), 16)
         .unwrap();
     assert_eq!(capture.snapshot().status.accepted_graph_inputs, 1);
     let next = run.audio.capture_commands(Default::default()).unwrap();

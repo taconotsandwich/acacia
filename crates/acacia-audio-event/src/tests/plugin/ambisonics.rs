@@ -1,11 +1,11 @@
 use super::*;
-use acacia_audio_core::{AmbisonicFormat, AudioClip};
+use acacia_audio_core::{AudioAmbisonicFormat, AudioClip};
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
-use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
+use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
 use glam::{Quat, Vec3};
 
 fn scene() -> (App, Entity, AudioClip) {
@@ -23,7 +23,7 @@ fn scene() -> (App, Entity, AudioClip) {
     app.world.add_component(entity, acacia_ecs::WorldTransform3D::default());
     app.run_once();
     let clip = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(4096).into(), 48_000, 4, 4096, 0.0)
-        .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+        .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
         .unwrap();
     (app, entity, clip)
 }
@@ -52,7 +52,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     );
     app.run_once();
     let clip = AudioClip::buffered([1.0, 1.0, 0.0, 0.0].repeat(128).into(), 48_000, 4, 128, 0.0)
-        .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+        .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
         .unwrap();
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
         .play(
@@ -156,9 +156,9 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
             &clip,
             &AudioPlayOptions {
                 placement: Some(AudioPlacement::Attached3D(entity)),
-                ambisonic: Some(AmbisonicOptions {
+                ambisonic: Some(AudioAmbisonicOptions {
                     rotation: left,
-                    space: AmbisonicSpace::Listener,
+                    space: AudioAmbisonicSpace::Listener,
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -190,7 +190,7 @@ fn source_rotation_queue_retries_publish_the_latest_observation() {
             &clip,
             &AudioPlayOptions {
                 placement: Some(AudioPlacement::Attached3D(entity)),
-                ambisonic: Some(AmbisonicOptions::default()),
+                ambisonic: Some(AudioAmbisonicOptions::default()),
                 ..Default::default()
             },
         )

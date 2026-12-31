@@ -7,20 +7,20 @@ use acacia_audio_effects::AudioProcessorSnapshotError;
 
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
-struct State<O = ConstantQOptions, R = Vec<f32>> {
+struct State<O = AudioConstantQOptions, R = Vec<f32>> {
     options: O,
     sample_rate: u32,
     window: WindowState<R>,
 }
 
 impl ConstantQAnalyzer {
-    fn options(&self) -> &ConstantQOptions {
+    fn options(&self) -> &AudioConstantQOptions {
         let RecordedAnalysisDefinition::ConstantQ { options, .. } = self.recording.definition() else {
             unreachable!()
         };
         options
     }
-    fn snapshot(&self) -> State<&ConstantQOptions, &[f32]> {
+    fn snapshot(&self) -> State<&AudioConstantQOptions, &[f32]> {
         State {
             options: self.options(),
             sample_rate: self.shared.sample_rate,

@@ -1,15 +1,15 @@
 use acacia_audio_core::clip::AudioClip;
 #[cfg(feature = "convolution")]
-use acacia_audio_core::{AudioChannelMixMatrix, AudioCodec, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioCodec, AudioSpeaker, AudioSpeakerLayout};
 
 use crate::AudioPlayable;
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 
 use super::*;
 #[cfg(feature = "convolution")]
@@ -114,7 +114,7 @@ fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
 fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
     for layout in [
         AudioSpeakerLayout::stereo(),
-        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
         AudioSpeakerLayout::discrete(12).unwrap(),
         AudioSpeakerLayout::discrete(64).unwrap(),
     ] {
@@ -335,8 +335,8 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
                 3,
                 SourceGraphNodeKind::Input {
                     name: "parameter".into(),
-                    signal: GraphSignal::Float,
-                    default: Some(GraphValue::Float(kind.params()[0].float_bounds().unwrap().2)),
+                    signal: AudioGraphSignal::Float,
+                    default: Some(AudioGraphValue::Float(kind.params()[0].float_bounds().unwrap().2)),
                 },
             )
             .connect(pin(1, "audio"), pin(2, "audio"))
@@ -363,7 +363,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             .set_graph_value(
                 voice,
                 "parameter",
-                GraphValue::Float(kind.params()[0].float_bounds().unwrap().0),
+                AudioGraphValue::Float(kind.params()[0].float_bounds().unwrap().0),
                 32,
             )
             .unwrap();
@@ -388,7 +388,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
 #[test]
 fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
     let data = clip(&[0.1; 512], 1);
-    let granular = GranularOptions {
+    let granular = AudioGranularOptions {
         grain_seconds: 0.001,
         playback_rate: 0.0,
         ..Default::default()

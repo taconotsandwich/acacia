@@ -37,7 +37,7 @@ pub mod offline;
 #[cfg(not(feature = "test-support"))]
 mod offline;
 pub mod snapshot;
-pub use envelope::{EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions, EnvelopeShared, EnvelopeSnapshot};
+pub use envelope::{AudioEnvelopeMode, AudioEnvelopeOptions, AudioEnvelopeSnapshot, EnvelopeAnalyzer, EnvelopeShared};
 pub use offline::{AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState};
 #[cfg(feature = "analysis")]
 #[cfg(feature = "test-support")]
@@ -52,10 +52,10 @@ pub mod spectrum;
 #[cfg(not(feature = "test-support"))]
 mod spectrum;
 #[cfg(feature = "analysis")]
-pub use constant_q::{ConstantQAnalyzer, ConstantQOptions, ConstantQShared, ConstantQSnapshot};
-pub use loudness::{LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot};
+pub use constant_q::{AudioConstantQOptions, AudioConstantQSnapshot, ConstantQAnalyzer, ConstantQShared};
+pub use loudness::{AudioLoudnessHistogram, AudioLoudnessSnapshot, LoudnessAnalyzer, LoudnessShared};
 #[cfg(feature = "analysis")]
-pub use onset::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetShared, OnsetSnapshot};
+pub use onset::{AudioOnsetEvent, AudioOnsetOptions, AudioOnsetSnapshot, OnsetAnalyzer, OnsetShared};
 #[cfg(feature = "analysis")]
 pub use spectrum::{
     AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow, MAX_SPECTRUM_WINDOW, MIN_SPECTRUM_WINDOW,
@@ -65,7 +65,7 @@ pub use spectrum::{
 #[derive(Debug, Clone, PartialEq)]
 pub enum RecordedAnalysisDefinition {
     Envelope {
-        options: EnvelopeOptions,
+        options: AudioEnvelopeOptions,
         sample_rate: u32,
     },
     Loudness {
@@ -79,12 +79,12 @@ pub enum RecordedAnalysisDefinition {
     },
     #[cfg(feature = "analysis")]
     ConstantQ {
-        options: ConstantQOptions,
+        options: AudioConstantQOptions,
         sample_rate: u32,
     },
     #[cfg(feature = "analysis")]
     Onset {
-        options: OnsetOptions,
+        options: AudioOnsetOptions,
         sample_rate: u32,
     },
 }

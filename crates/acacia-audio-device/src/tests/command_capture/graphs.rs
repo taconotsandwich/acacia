@@ -4,19 +4,19 @@ use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::AudioCommandDisposition;
+use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 use acacia_audio_source_graph::GraphInputDisposition;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraphOptions;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
@@ -40,8 +40,8 @@ pub(super) fn graph(value: f32, name: &str, capacity: u32) -> AudioSourceGraph {
             2,
             SourceGraphNodeKind::Input {
                 name: name.into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
@@ -49,20 +49,20 @@ pub(super) fn graph(value: f32, name: &str, capacity: u32) -> AudioSourceGraph {
             4,
             SourceGraphNodeKind::Input {
                 name: "play".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(3, "audio"))
-        .connect(GraphPin::new(2, "out"), GraphPin::new(3, "gain"))
-        .connect(GraphPin::new(4, "out"), GraphPin::new(1, "play"))
-        .output("audio", GraphPin::new(3, "audio"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(3, "audio"))
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(3, "gain"))
+        .connect(AudioGraphPin::new(4, "out"), AudioGraphPin::new(1, "play"))
+        .output("audio", AudioGraphPin::new(3, "audio"));
     definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds: 4.0 / 48000.0,
                 control_capacity: capacity,
             },
@@ -95,25 +95,25 @@ fn command_capture_replay_preserves_graph_input_order_late_controls_and_voice_pa
         )
         .unwrap();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.25), 19)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.25), 19)
         .unwrap();
     run.audio.trigger_graph(voice, "play", 5).unwrap();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.5), 7)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.5), 7)
         .unwrap();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.75), 7)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.75), 7)
         .unwrap();
     run.render(13);
     run.audio.pause(voice).unwrap();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(1.0), 14)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(1.0), 14)
         .unwrap();
     run.render(11);
     run.audio.resume(voice).unwrap();
     run.render(20);
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.1), 1)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.1), 1)
         .unwrap();
     run.render(65);
     run.audio.key_off(voice).unwrap();
@@ -140,22 +140,22 @@ fn command_capture_replay_rebuilds_graph_replacement_assets_and_crossfade_tails(
     let new = graph(0.75, "new", 8);
     let voice = run.audio.play(&old, &AudioPlayOptions::default()).unwrap();
     run.audio
-        .set_graph_value(voice, "old", GraphValue::Float(0.5), 3)
+        .set_graph_value(voice, "old", AudioGraphValue::Float(0.5), 3)
         .unwrap();
     run.audio
-        .set_graph_value(voice, "old", GraphValue::Float(0.0), 9999)
+        .set_graph_value(voice, "old", AudioGraphValue::Float(0.0), 9999)
         .unwrap();
     run.render(7);
     run.audio
         .replace_graph(voice, &new, 11, AudioFade::linear(4.0 / 48000.0))
         .unwrap();
     run.audio
-        .set_graph_value(voice, "new", GraphValue::Float(0.4), 14)
+        .set_graph_value(voice, "new", AudioGraphValue::Float(0.4), 14)
         .unwrap();
     run.render(35);
-    run.audio.replace_graph(voice, &old, 43, AudioFade::NONE).unwrap();
+    run.audio.replace_graph(voice, &old, 43, AudioFade::IMMEDIATE).unwrap();
     run.audio
-        .set_graph_value(voice, "old", GraphValue::Float(0.7), 44)
+        .set_graph_value(voice, "old", AudioGraphValue::Float(0.7), 44)
         .unwrap();
     run.render(131);
     capture.stop();
@@ -188,7 +188,7 @@ fn command_capture_graph_inputs_share_capture_budget_and_exclude_refused_writes(
         .unwrap();
     run.audio.trigger_graph(voice, "play", 5).unwrap();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.5), 6)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.5), 6)
         .unwrap();
     assert!(matches!(
         run.audio.trigger_graph(voice, "play", 7),
@@ -232,20 +232,20 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let mut expected = Vec::new();
     for tick in 0..64 {
         if tick == 17 {
-            control.send("gain", Some(GraphValue::Float(0.5)), 0).unwrap();
+            control.send("gain", Some(AudioGraphValue::Float(0.5)), 0).unwrap();
         }
         if tick == 31 {
-            control.send("gain", Some(GraphValue::Float(0.25)), 19).unwrap();
+            control.send("gain", Some(AudioGraphValue::Float(0.25)), 19).unwrap();
         }
-        let mut sample = 0.0;
+        let mut sample = [0.0];
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            sample = graph.sample(tick, 1.0).0[0]
+            graph.sample(tick, 1.0, &mut sample);
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-        expected.push(sample);
+        expected.push(sample[0]);
     }
-    control.send("gain", Some(GraphValue::Float(0.0)), 64).unwrap();
-    control.send("gain", Some(GraphValue::Float(1.0)), 65).unwrap();
+    control.send("gain", Some(AudioGraphValue::Float(0.0)), 64).unwrap();
+    control.send("gain", Some(AudioGraphValue::Float(1.0)), 65).unwrap();
     capture.stop();
     let mut log = capture.snapshot();
     assert_eq!(log.graph_inputs[0].submitted_dsp_sample, 0);
@@ -280,7 +280,13 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     replay_memory.set_limit(None, u64::MAX).unwrap();
     let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();
     let prepared = Arc::clone(&replayed.program);
-    let actual: Vec<_> = (0..64).map(|tick| replayed.sample(tick, 1.0).0[0]).collect();
+    let mut sample = [0.0];
+    let actual: Vec<_> = (0..64)
+        .map(|tick| {
+            replayed.sample(tick, 1.0, &mut sample);
+            sample[0]
+        })
+        .collect();
     assert_eq!(actual, expected);
     assert_eq!(&actual[..17], &[0.5; 17]);
     assert_eq!(&actual[17..31], &[0.25; 14]);
@@ -308,7 +314,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     drop(control);
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for tick in 64..70 {
-            graph.sample(tick, 1.0);
+            graph.sample(tick, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -323,7 +329,7 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
         .play(&graph(0.25, "gain", 8), &AudioPlayOptions::default())
         .unwrap();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.5), 3)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.5), 3)
         .unwrap();
     run.audio.trigger_graph(voice, "play", 9999).unwrap();
     run.render(16);
@@ -333,7 +339,7 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
     assert_eq!(replay(log.clone(), &[7]), run.samples);
     let captured_samples = run.samples.clone();
     run.audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.7), 17)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.7), 17)
         .unwrap();
     run.render(10000);
     let settled = capture.snapshot();
@@ -367,7 +373,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
             1,
             SourceGraphNodeKind::Granular {
                 clip: "grain".into(),
-                options: GranularOptions {
+                options: AudioGranularOptions {
                     seed: 957,
                     grains_per_second: 500.0,
                     ..Default::default()
@@ -398,9 +404,9 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
                 channels: 2,
             },
         )
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(3, "audio"))
-        .connect(GraphPin::new(2, "value"), GraphPin::new(3, "gain"))
-        .connect(GraphPin::new(3, "audio"), GraphPin::new(4, "audio"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(3, "audio"))
+        .connect(AudioGraphPin::new(2, "value"), AudioGraphPin::new(3, "gain"))
+        .connect(AudioGraphPin::new(3, "audio"), AudioGraphPin::new(4, "audio"));
     #[cfg(feature = "convolution")]
     definition
         .node(
@@ -415,22 +421,22 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
                 channels: 2,
             },
         )
-        .connect(GraphPin::new(4, "audio"), GraphPin::new(5, "audio"));
+        .connect(AudioGraphPin::new(4, "audio"), AudioGraphPin::new(5, "audio"));
     definition.output(
         "audio",
-        GraphPin::new(if cfg!(feature = "convolution") { 5 } else { 4 }, "audio"),
+        AudioGraphPin::new(if cfg!(feature = "convolution") { 5 } else { 4 }, "audio"),
     );
     let graph = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |name| {
                 Some(Arc::new(if name == "ir" {
                     AudioClip::buffered(vec![0.3, 0.8, -0.1, 0.2].into(), 48000, 2, 2, 2.0 / 48000.0)
                         .with_speaker_layout(
-                            AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+                            AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap(),
                         )
                         .unwrap()
                 } else {

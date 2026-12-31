@@ -1,8 +1,8 @@
 //! Concurrency groups: what a plan writes, how a group reads, and what conflicts.
 
 use acacia_audio::{
-    AudioConcurrencyRule, AudioEvent, AudioFade, AudioMixerSettings, ConcurrencyDucking, ConcurrencySettings,
-    DuckingMode, FadeShape,
+    AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioEvent, AudioFade,
+    AudioMixerSettings, FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
@@ -20,7 +20,7 @@ const NAMELESS: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[concurrency]]\nn
 
 const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\npriority = 128\nmax_instances = 1\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 
-const SETTINGS: ConcurrencySettings = ConcurrencySettings {
+const SETTINGS: AudioConcurrencySettings = AudioConcurrencySettings {
     max_count: 3,
     rule: AudioConcurrencyRule::StopOldest,
     limit_to_owner: true,
@@ -29,9 +29,9 @@ const SETTINGS: ConcurrencySettings = ConcurrencySettings {
         seconds: 0.5,
         shape: FadeShape::SCurve,
     },
-    ducking: ConcurrencyDucking {
+    ducking: AudioConcurrencyDucking {
         volume_scale: 0.5,
-        mode: DuckingMode::Priority,
+        mode: AudioDuckingMode::Priority,
         attack_seconds: 0.125,
         recovery_seconds: 0.75,
         can_recover: false,
@@ -90,13 +90,13 @@ fn a_new_group_is_planned_whole_and_a_declared_one_in_place() {
 
 #[test]
 fn what_the_runtime_refuses_plans_nothing() {
-    let zero = ConcurrencySettings {
+    let zero = AudioConcurrencySettings {
         max_count: 0,
         ..SETTINGS
     };
     assert!(plan_set_group(BARE, "Steps", zero).is_err());
-    let loud = ConcurrencySettings {
-        ducking: ConcurrencyDucking {
+    let loud = AudioConcurrencySettings {
+        ducking: AudioConcurrencyDucking {
             volume_scale: 2.0,
             ..SETTINGS.ducking
         },
@@ -126,7 +126,7 @@ fn removing_needs_the_group_and_names_its_place() {
 fn a_group_reads_as_the_file_holds_it_and_defaults_when_it_does_not() {
     let config = load_mixer(HELD).unwrap();
     assert_eq!(group_settings(&config, "Steps").max_count, 2);
-    assert_eq!(group_settings(&config, "Wind"), ConcurrencySettings::default());
+    assert_eq!(group_settings(&config, "Wind"), AudioConcurrencySettings::default());
     assert_eq!(groups_text(BARE), "No concurrency groups.");
     assert_eq!(
         groups_text(HELD),
@@ -167,14 +167,14 @@ fn the_names_the_page_takes_are_the_files() {
         parse_steal_shape("sudden"),
         Err(MixerPlanError::InvalidNamedValue { .. })
     ));
-    assert_eq!(parse_ducking_mode("distance").unwrap(), DuckingMode::Distance);
+    assert_eq!(parse_ducking_mode("distance").unwrap(), AudioDuckingMode::Distance);
     assert!(matches!(
         parse_ducking_mode("sudden"),
         Err(MixerPlanError::InvalidNamedValue { .. })
     ));
 }
 
-fn group(settings: ConcurrencySettings) -> ConcurrencyGroupConfig {
+fn group(settings: AudioConcurrencySettings) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {
         name: "Steps".to_string(),
         settings,
@@ -188,7 +188,7 @@ fn joining(groups: &[&str], max_instances: u8) -> AudioEvent {
     event
 }
 
-fn problems(settings: ConcurrencySettings, events: &[AudioEvent]) -> Vec<String> {
+fn problems(settings: AudioConcurrencySettings, events: &[AudioEvent]) -> Vec<String> {
     let config = AudioMixerSettings {
         concurrency: vec![group(settings)],
         virtual_voices: 8,
@@ -204,7 +204,7 @@ fn problems(settings: ConcurrencySettings, events: &[AudioEvent]) -> Vec<String>
 #[test]
 fn settings_that_work_against_each_other_show() {
     let step = joining(&["Steps"], 1);
-    let quiet = ConcurrencySettings {
+    let quiet = AudioConcurrencySettings {
         max_count: 2,
         ..Default::default()
     };
@@ -215,9 +215,9 @@ fn settings_that_work_against_each_other_show() {
     );
 
     for (settings, shown) in [
-        (ConcurrencySettings { max_count: 9, ..quiet }, "above the 8 voices"),
+        (AudioConcurrencySettings { max_count: 9, ..quiet }, "above the 8 voices"),
         (
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 steal_fade: AudioFade {
                     seconds: 0.5,
                     shape: FadeShape::Linear,
@@ -227,9 +227,9 @@ fn settings_that_work_against_each_other_show() {
             "its steal fade never runs",
         ),
         (
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 1,
-                ducking: ConcurrencyDucking {
+                ducking: AudioConcurrencyDucking {
                     volume_scale: 0.5,
                     ..Default::default()
                 },
@@ -238,8 +238,8 @@ fn settings_that_work_against_each_other_show() {
             "nothing to duck",
         ),
         (
-            ConcurrencySettings {
-                ducking: ConcurrencyDucking {
+            AudioConcurrencySettings {
+                ducking: AudioConcurrencyDucking {
                     attack_seconds: 0.5,
                     ..Default::default()
                 },
@@ -248,8 +248,8 @@ fn settings_that_work_against_each_other_show() {
             "so nothing ducks",
         ),
         (
-            ConcurrencySettings {
-                ducking: ConcurrencyDucking {
+            AudioConcurrencySettings {
+                ducking: AudioConcurrencyDucking {
                     volume_scale: 0.5,
                     recovery_seconds: 0.5,
                     can_recover: false,
@@ -268,7 +268,7 @@ fn settings_that_work_against_each_other_show() {
 
 #[test]
 fn groups_and_events_that_do_not_meet_show() {
-    let quiet = ConcurrencySettings {
+    let quiet = AudioConcurrencySettings {
         max_count: 2,
         ..Default::default()
     };
@@ -288,7 +288,7 @@ fn groups_and_events_that_do_not_meet_show() {
     assert!(lines[0].contains("A limit of 4 cannot be reached"), "{lines:?}");
 
     // Per owner, the group's count is not the whole game's.
-    let owned = ConcurrencySettings {
+    let owned = AudioConcurrencySettings {
         limit_to_owner: true,
         ..quiet
     };

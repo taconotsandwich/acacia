@@ -39,8 +39,13 @@ public class AudioCaptureTests
         Assert.Throws<ArgumentException>(() =>
             AudioMixer.StartCapture(AudioBusId.Master, "   ", new AudioCaptureOptions())
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions { BufferMs = 0 })
+        Assert.Equal(
+            "invalid audio parameter buffer_ms: must be longer than zero",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () =>
+                    AudioMixer.StartCapture(AudioBusId.Master, "take.wav", new AudioCaptureOptions { BufferMs = 0 })
+                )
+                .Message
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             AudioMixer.StartCapture(

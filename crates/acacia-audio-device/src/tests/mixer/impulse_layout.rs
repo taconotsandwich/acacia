@@ -1,6 +1,6 @@
 use crate::{Audio, AudioMixer, AudioState};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeaker, AudioSpeakerLayout};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -89,7 +89,7 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
     let limits = RenderLimits::new(8, 2);
     for layout in [
         AudioSpeakerLayout::mono(),
-        AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontCenter, AudioSpeaker::LowFrequency]).unwrap(),
     ] {
         assert!(
             prepare_impulse_clip(
@@ -164,7 +164,7 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
 
 #[test]
 fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server() {
-    use acacia_audio_mixer_control::control::EffectLoadState;
+    use acacia_audio_mixer_control::control::AudioEffectLoadState;
     let config = AudioMixerSettings {
         mix_layout: Some(AudioSpeakerLayout::stereo()),
         ..Default::default()
@@ -194,8 +194,10 @@ fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server
 
     schedule.run_once(&mut world);
 
-    let failed =
-        |state: &EffectLoadState| matches!(state, EffectLoadState::Failed(reason) if reason.contains("missing-room"));
+    let failed = |state: &AudioEffectLoadState| match state {
+        AudioEffectLoadState::Failed(reason) => reason.contains("missing-room"),
+        _ => false,
+    };
     let mixer = world.resource::<AudioMixer>();
     let bus_state = &mixer.effect(bus_effect).unwrap().load_state;
     assert!(failed(bus_state), "{bus_state:?}");

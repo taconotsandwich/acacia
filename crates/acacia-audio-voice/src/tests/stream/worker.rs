@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::AudioMemory;
 use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
@@ -52,7 +52,7 @@ fn clip(frames: usize) -> StreamOpen {
         codec: AudioCodec::Wav,
         source_rate: 48_000,
         channels: 1,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 20,
             decode_frames: 1024,
             ..Default::default()

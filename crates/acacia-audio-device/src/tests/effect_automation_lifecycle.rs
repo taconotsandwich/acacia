@@ -21,12 +21,12 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
                 fade_out_seconds: 0.0,
             })
             .unwrap();
-        h.mixer.activate_snapshot("quiet", AudioFade::NONE).unwrap();
+        h.mixer.activate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
         h.mixer.update_snapshots().unwrap();
         h.set(0, 6.0);
         assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
         if deactivate_first {
-            h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
+            h.mixer.deactivate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
             h.mixer.update_snapshots().unwrap();
             assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
         }
@@ -37,7 +37,7 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
             h.replace_gain();
             assert!(h.points(handle).is_err());
             assert!((h.sample() - 0.1 * db(-12.0)).abs() < 1e-6);
-            h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
+            h.mixer.deactivate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
             h.mixer.update_snapshots().unwrap();
             assert!((h.sample() - 0.1 * db(2.0)).abs() < 1e-6);
         }

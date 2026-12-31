@@ -27,10 +27,10 @@ pub mod playback;
 pub mod replacement;
 #[cfg(not(feature = "test-support"))]
 mod replacement;
-pub use replacement::GraphReplacementState;
+pub use replacement::AudioGraphReplacementState;
 #[doc(hidden)]
 pub mod runtime;
-pub use playback::{AudioSourceGraph, SourceGraphOptions};
+pub use playback::{AudioSourceGraph, AudioSourceGraphOptions};
 #[cfg(feature = "test-support")]
 pub mod structure;
 #[cfg(not(feature = "test-support"))]
@@ -44,10 +44,10 @@ pub mod wind;
 #[cfg(not(feature = "test-support"))]
 mod wind;
 pub use assets::SourceGraphLoader;
-pub use pins::GraphNodePin;
-pub use validation::GraphInterfacePin;
-pub use validation::GraphLayout;
-pub use validation::GraphNodeLayout;
+pub use pins::AudioGraphNodePin;
+pub use validation::AudioGraphInterfacePin;
+pub use validation::AudioGraphLayout;
+pub use validation::AudioGraphNodeLayout;
 pub use wind::WindOptions;
 
 pub const MAX_GRAPH_NODES: usize = 512;
@@ -59,7 +59,7 @@ pub const MAX_GRAPH_DELAY_SAMPLES: usize = 16_777_216;
 /// sample; triggers carry at most one pulse per sample. No implicit conversions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub enum GraphSignal {
+pub enum AudioGraphSignal {
     Audio { channels: u16 },
     Float,
     Integer,
@@ -69,18 +69,18 @@ pub enum GraphSignal {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case", deny_unknown_fields)]
-pub enum GraphValue {
+pub enum AudioGraphValue {
     Float(f32),
     Integer(i32),
     Boolean(bool),
 }
 
-impl GraphValue {
-    pub fn signal(self) -> GraphSignal {
+impl AudioGraphValue {
+    pub fn signal(self) -> AudioGraphSignal {
         match self {
-            Self::Float(_) => GraphSignal::Float,
-            Self::Integer(_) => GraphSignal::Integer,
-            Self::Boolean(_) => GraphSignal::Boolean,
+            Self::Float(_) => AudioGraphSignal::Float,
+            Self::Integer(_) => AudioGraphSignal::Integer,
+            Self::Boolean(_) => AudioGraphSignal::Boolean,
         }
     }
 }
@@ -98,12 +98,12 @@ pub enum GraphMath {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct GraphPin {
+pub struct AudioGraphPin {
     pub node: u32,
     pub pin: String,
 }
 
-impl GraphPin {
+impl AudioGraphPin {
     pub fn new(node: u32, pin: impl Into<String>) -> Self {
         Self { node, pin: pin.into() }
     }
@@ -112,15 +112,15 @@ impl GraphPin {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GraphConnection {
-    pub from: GraphPin,
-    pub to: GraphPin,
+    pub from: AudioGraphPin,
+    pub to: AudioGraphPin,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GraphOutput {
     pub name: String,
-    pub source: GraphPin,
+    pub source: AudioGraphPin,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

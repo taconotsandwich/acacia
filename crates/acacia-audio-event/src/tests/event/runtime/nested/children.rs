@@ -115,7 +115,7 @@ fn stopping_parent_waits_for_retiring_children() {
     let new = replace(&mut h, root, single("new"), fade());
     h.tick();
     h.render(1);
-    h.events.stop(root, AudioFade::NONE).unwrap();
+    h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -213,7 +213,9 @@ fn retiring_and_reaping_do_not_allocate() {
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let growth = instance.nested.children.retiring.prepare_growth(1, &memory).unwrap();
         instance.nested.children.retiring.commit_growth(growth);
-        h.events.replace_child(&mut instance, next, AudioFade::NONE).unwrap();
+        h.events
+            .replace_child(&mut instance, next, AudioFade::IMMEDIATE)
+            .unwrap();
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(instance.nested.children.retiring.capacity(), capacity);

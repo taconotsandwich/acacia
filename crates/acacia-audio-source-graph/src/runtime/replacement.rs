@@ -6,7 +6,7 @@ use std::sync::{
 
 use super::{GraphRenderer, controls::GraphControl};
 
-use crate::GraphReplacementState;
+use crate::AudioGraphReplacementState;
 use acacia_audio_capture_api::FadeState;
 use acacia_audio_clock::AudioFade;
 
@@ -81,7 +81,7 @@ impl GraphReplacement {
     pub fn reject(&self) {
         self.status
             .value
-            .store(GraphReplacementState::Rejected as u8, Ordering::Release);
+            .store(AudioGraphReplacementState::Rejected as u8, Ordering::Release);
     }
 
     pub fn begin_tail(&mut self) {
@@ -91,9 +91,9 @@ impl GraphReplacement {
     pub fn restore_history(&mut self, fade: FadeState, started: bool, complete: bool) {
         self.status.value.store(
             if started {
-                GraphReplacementState::Active as u8
+                AudioGraphReplacementState::Active as u8
             } else {
-                GraphReplacementState::Pending as u8
+                AudioGraphReplacementState::Pending as u8
             },
             Ordering::Release,
         );
@@ -169,39 +169,41 @@ impl GraphVoice {
             replacement.renderer.begin_tail();
         }
     }
-    pub fn sample(
-        &mut self,
-        sample: u64,
-        playback_rate: f32,
-    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+    /// Writes the next frame into `output`, one sample per channel of the
+    /// voice, and returns whether the voice ended and the frames its clips
+    /// lacked. Channels past the voice's own are silent.
+    pub fn sample(&mut self, sample: u64, playback_rate: f32, output: &mut [f32]) -> (bool, u64) {
         let Some(replacement) = &mut self.replacement else {
-            return self.current.sample(sample, playback_rate);
+            return self.current.sample(sample, playback_rate, output);
         };
         if replacement.complete {
-            return self.current.sample(sample, playback_rate);
+            return self.current.sample(sample, playback_rate, output);
         }
         if !replacement.started {
             if sample < replacement.at {
-                let (audio, _, missing) = self.current.sample(sample, playback_rate);
-                return (audio, false, missing);
+                let (_, missing) = self.current.sample(sample, playback_rate, output);
+                return (false, missing);
             }
             std::mem::swap(&mut self.current, &mut replacement.renderer);
             replacement.started = true;
             replacement
                 .status
                 .value
-                .store(GraphReplacementState::Active as u8, Ordering::Release);
+                .store(AudioGraphReplacementState::Active as u8, Ordering::Release);
         }
         let weight = replacement.fade.advance();
         if !replacement.fade.active {
             replacement.renderer.begin_tail();
         }
-        let (old, old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate);
-        let (new, new_ended, new_missing) = self.current.sample(sample, playback_rate);
+        let mut old = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let old = &mut old[..output.len().min(acacia_audio_core::MAX_AUDIO_CHANNELS)];
+        let (old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate, old);
+        let (new_ended, new_missing) = self.current.sample(sample, playback_rate, output);
         replacement.complete = !replacement.fade.active && old_ended;
-        let audio = std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);
+        for (value, old) in output.iter_mut().zip(old.iter()) {
+            *value = *old * (1.0 - weight) + *value * weight;
+        }
         (
-            audio,
             replacement.complete && new_ended,
             old_missing.saturating_add(new_missing),
         )
@@ -219,7 +221,7 @@ impl GraphVoice {
         retired
             .status
             .value
-            .store(GraphReplacementState::Complete as u8, Ordering::Release);
+            .store(AudioGraphReplacementState::Complete as u8, Ordering::Release);
         Some(retired)
     }
 }
@@ -265,7 +267,7 @@ impl GraphReplacementInternal for GraphReplacement {
             at,
             requested_fade: fade,
             status: Arc::new(ReplacementStatus {
-                value: AtomicU8::new(GraphReplacementState::Pending as u8),
+                value: AtomicU8::new(AudioGraphReplacementState::Pending as u8),
                 _storage: status_storage,
             }),
             fade: FadeState::new_fade_in(duration, fade.shape),

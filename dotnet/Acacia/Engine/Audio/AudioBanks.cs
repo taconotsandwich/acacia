@@ -40,14 +40,18 @@ public static class AudioBanks
         return AudioSampleMemory.FromNative(value).ResidentBytes;
     }
 
-    internal static byte[] Name(string value)
+    internal static byte[] Name(string value) =>
+        Name(value, "names require 1..=256 UTF-8 bytes without control characters");
+
+    /// <summary>The name of an entry to look up: no entry holds a name the bank refuses, so Rust misses it.</summary>
+    internal static byte[] EntryName(string value) => Name(value, "unknown bank asset");
+
+    private static byte[] Name(string value, string reason)
     {
-        ArgumentException.ThrowIfNullOrEmpty(value);
-        if (value.Any(char.IsControl))
-            throw new ArgumentException("Audio bank names cannot contain control characters.", nameof(value));
+        ArgumentNullException.ThrowIfNull(value);
+        AudioGuards.RequireParameter(value.Length != 0 && !value.Any(char.IsControl), "audio bank", reason);
         byte[] utf8 = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
-        if (utf8.Length > 256)
-            throw new ArgumentException("Audio bank names are limited to 256 UTF-8 bytes.", nameof(value));
+        AudioGuards.RequireParameter(utf8.Length <= 256, "audio bank", reason);
         return utf8;
     }
 }

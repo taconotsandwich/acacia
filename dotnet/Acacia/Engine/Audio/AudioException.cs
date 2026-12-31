@@ -35,6 +35,32 @@ public sealed class AudioException : InvalidOperationException
         return Create(error, NativeErrors.Describe(operation));
     }
 
+    /// <summary>
+    /// The refusal of an argument the Rust twin refuses with <see cref="AudioError.InvalidParameter"/>, in the
+    /// words of its message.
+    /// </summary>
+    internal static AudioException InvalidParameter(string name, string reason) =>
+        new(AudioError.InvalidParameter, $"invalid audio parameter {name}: {reason}");
+
+    /// <summary>
+    /// The refusal of an argument the Rust twin refuses with <see cref="AudioError.InvalidEvent"/>, in the words of
+    /// its message.
+    /// </summary>
+    internal static AudioException InvalidEvent(string message) =>
+        new(AudioError.InvalidEvent, $"invalid audio event: {message}");
+
+    /// <summary>
+    /// The refusal of an argument the Rust twin refuses with <see cref="AudioError.InvalidGraph"/>, in the words of
+    /// its message.
+    /// </summary>
+    internal static AudioException InvalidGraph(string message) => new(AudioError.InvalidGraph, message);
+
+    /// <summary>
+    /// The refusal of a bus name the Rust twin refuses with <see cref="AudioError.InvalidBus"/>, in the words of its
+    /// message.
+    /// </summary>
+    internal static AudioException InvalidBus(string bus) => new(AudioError.InvalidBus, $"invalid bus: {bus}");
+
     // The callers read the error before the message, because taking the message clears it.
     private static InvalidOperationException Create(byte error, string message) =>
         error == NoError ? new InvalidOperationException(message) : new AudioException((AudioError)error, message);

@@ -40,7 +40,7 @@ fn transition(old: usize) -> AudioCommand {
         at: 0,
         fade_at: None,
         fade_ready: false,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: crate::AudioTransitionLatePolicy::WaitForReady,
         overlap: false,
         bridge: None,
@@ -90,7 +90,7 @@ fn a_loop_region_ends_inside_the_clip_counted_in_frames() {
 fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
     use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
     use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphReplacementInternal};
-    use acacia_audio_source_graph::{AudioSourceGraphDefinition, GraphPin, SourceGraphNodeKind};
+    use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraphDefinition, SourceGraphNodeKind};
 
     let memory = AudioMemory::default();
     let replacement = |rate| {
@@ -102,7 +102,7 @@ fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
                     options: Default::default(),
                 },
             )
-            .output("audio", GraphPin::new(1, "audio"));
+            .output("audio", AudioGraphPin::new(1, "audio"));
         let graph = definition
             .prepare(&memory, None, rate, Default::default(), |_| None)
             .unwrap();
@@ -110,7 +110,7 @@ fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
         drop(renderer.take_control());
         AudioCommand::ReplaceSourceGraph {
             voice_id: AudioVoiceId(1),
-            replacement: GraphReplacement::new(renderer, 0, AudioFade::NONE).unwrap(),
+            replacement: GraphReplacement::new(renderer, 0, AudioFade::IMMEDIATE).unwrap(),
         }
     };
     let engine = engine();

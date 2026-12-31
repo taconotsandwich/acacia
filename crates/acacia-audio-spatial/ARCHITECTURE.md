@@ -12,7 +12,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 - Owns the listener model: `ListenerSet` with `MAX_LISTENERS` slots,
   `AudioListenerSelection` masks, `AudioListenerBlend` and `ListenerZoneFilter`.
-- Owns per-voice spatial parameters (`SpatialParams`, `Attenuation`,
+- Owns per-voice spatial parameters (`SpatialParams`, `AudioAttenuation`,
   `AudioCone`, `AudioOcclusion`) and the math that turns them into
   gain, pan and pitch.
 - Owns the spatializers: constant-power panning, the measured
@@ -30,7 +30,7 @@ Package: `acacia-audio`. Zone: runtime.
 |---|---|
 | `schema` | Scene components: `AudioListener2D`, `AudioListener3D`, `AudioRoom`, `AudioPortal`, `AudioDiffractionSettings`, `AudioSurface`, `AudioSurfaceMaterial`, `AudioReflectSettings`, `MultiPositionEmitter`, `MultiPositionMode` |
 | `spatial::listeners` | `AudioListener`, `ListenerSet`, `AudioListenerSelection`, `AudioListenerBlend`, `ListenerZoneFilter`, `ListenerMix`, `listener_gain`; `descriptors` |
-| `spatial::attenuation`, `spatial::cone`, `spatial::doppler`, `spatial::panning` | `Attenuation`, `AudioAttenuationMode` (including a custom curve); `AudioCone`; `doppler_pitch`; `constant_power_pan`, `compute_pan_angle` |
+| `spatial::attenuation`, `spatial::cone`, `spatial::doppler`, `spatial::panning` | `AudioAttenuation`, `AudioAttenuationMode` (including a custom curve); `AudioCone`; `doppler_pitch`; `constant_power_pan`, `compute_pan_angle` |
 | `spatial::hrtf` | `AudioSpatializer`, `HrtfSpatializer`, `PanningSpatializer`, `build`; `HrtfDataset`, `HrtfMeasurement`, `MeasuredHrtf` (`hrtf`) |
 | `spatial::speakers`, `spatial::speaker_output` | `SpeakerPanner` over a layout's speaker triangles and pairs; `SpeakerOutput` with LFE and stereo mixdown matrices |
 | `spatial::occlusion` | `AudioOcclusion`, `OcclusionFilter`, `RecordedOcclusionFilter` |
@@ -38,7 +38,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `spatial::rooms` | `RoomGraph` over `Space2D` or `Space3D`, `RoomPortalInfo`; `route` (`RoomRoute`), `reflections`, `emitters`, `descriptors` (dimension features) |
 | `spatial::paths` | `VoicePath`, `VoiceTap`, `VoicePaths`, `accumulate` |
 | `reverb_send`, `reverb_snapshot`, `reverb_inspect` | `AudioReverbSend`, `AudioZoneBindings`, `MAX_REVERB_BUSES`; `compile_audio_reverb_zones`, `PreparedAudioReverbZones`, `RecordedAudioReverbZones`, `ZoneMix`; `ListenerReverbInspection` |
-| `geometry`, `ambisonic` | `AudioGeometryOcclusion`, `GeometryOcclusionState`, `GeometryDimension`; `AmbisonicOptions`, `AmbisonicSpace` |
+| `geometry`, `ambisonic` | `AudioGeometryOcclusion`, `AudioGeometryOcclusionState`, `AudioGeometryDimension`; `AudioAmbisonicOptions`, `AudioAmbisonicSpace` |
 | `spatial_params`, `spatial::prepared_attenuation` | `SpatialParams`, `PreparedSpatialParams`; `PreparedAttenuation`, attenuation admitted into reserved storage |
 
 ## Key types

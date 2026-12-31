@@ -95,7 +95,7 @@ fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
     let mut audio = app.world.resource_mut::<Audio>();
     let state = AudioState::of_mut(&mut audio);
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
-    state.stop(voice, AudioFade::NONE).unwrap();
+    state.stop(voice, AudioFade::IMMEDIATE).unwrap();
     let monitor = state.voice_monitor(voice).expect("a voice just played is tracked");
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
 

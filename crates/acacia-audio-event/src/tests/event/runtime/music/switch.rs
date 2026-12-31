@@ -37,8 +37,8 @@ fn rule(from: MusicRuleMatch, to: MusicRuleMatch, sync: MusicSync) -> MusicTrans
         from,
         to,
         sync,
-        fade_out: AudioFade::NONE,
-        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::IMMEDIATE,
+        fade_in: AudioFade::IMMEDIATE,
         bridge: None,
         destination_marker: None,
     }
@@ -541,7 +541,7 @@ fn a_stopped_switch_starts_again_from_its_default_label() {
     let data = every_move(MusicSync::NextBeat);
     let (root, _) = move_at(&mut h, data, 9_600, "stone", BEAT, 480);
     assert_eq!(child_name(&h, root).as_deref(), Some("stone"));
-    h.events.stop(root, AudioFade::NONE).unwrap();
+    h.events.stop(root, AudioFade::IMMEDIATE).unwrap();
     settle(&mut h);
     assert_eq!(h.events.state(root), EventState::Stopped);
 

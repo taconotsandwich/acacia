@@ -20,8 +20,8 @@ fn definition(name: &str) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: AudioFade::NONE,
-        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::IMMEDIATE,
+        fade_out: AudioFade::IMMEDIATE,
     }
 }
 
@@ -47,7 +47,7 @@ fn an_event_member_is_named_by_its_definition_and_a_voice_member_is_unnamed() {
     assert_eq!(event.event_name(), Some("footstep"));
 
     let memory = acacia_audio_core::AudioMemory::default();
-    let voice = member(MemberSource::voice(&ConcurrencyOptions::default(), &memory).unwrap());
+    let voice = member(MemberSource::voice(&AudioConcurrencyOptions::default(), &memory).unwrap());
     assert_eq!(voice.event_name(), None);
 }
 
@@ -55,7 +55,7 @@ fn an_event_member_is_named_by_its_definition_and_a_voice_member_is_unnamed() {
 fn a_voice_member_reserves_its_group_names_until_it_drops() {
     let memory = acacia_audio_core::AudioMemory::default();
     let dsp = Some(acacia_audio_core::AudioMemoryCategory::Dsp);
-    let options = ConcurrencyOptions {
+    let options = AudioConcurrencyOptions {
         groups: vec!["ab".into(), "cde".into()],
         ..Default::default()
     };
@@ -69,7 +69,7 @@ fn a_voice_member_reserves_its_group_names_until_it_drops() {
 
 #[test]
 fn a_retrigger_window_rounds_its_seconds_up_to_whole_frames() {
-    let settings = |retrigger_seconds| ConcurrencySettings {
+    let settings = |retrigger_seconds| AudioConcurrencySettings {
         retrigger_seconds,
         ..Default::default()
     };

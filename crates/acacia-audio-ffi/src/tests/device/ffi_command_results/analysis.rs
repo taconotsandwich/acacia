@@ -41,7 +41,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     run.control
         .start_envelope(
             AudioBusId(0),
-            &EnvelopeOptions {
+            &AudioEnvelopeOptions {
                 hop_size: 17,
                 ..Default::default()
             },
@@ -63,7 +63,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     run.control
         .start_constant_q(
             AudioBusId(0),
-            &ConstantQOptions {
+            &AudioConstantQOptions {
                 min_hz: 1500.0,
                 bands: 1,
                 hop_size: 47,
@@ -74,7 +74,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     run.control
         .start_onset(
             AudioBusId(0),
-            &OnsetOptions {
+            &AudioOnsetOptions {
                 event_capacity: 1,
                 ..Default::default()
             },
@@ -87,7 +87,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
                 .set_volume(
                     voice,
                     if block == 2 { 0.0 } else { 1.0 },
-                    acacia_audio_clock::AudioFade::NONE,
+                    acacia_audio_clock::AudioFade::IMMEDIATE,
                 )
                 .unwrap();
         }

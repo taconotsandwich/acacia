@@ -5,8 +5,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioFade, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions,
-    AudioPlugin, AudioSpeakerLayout, HdrConfig, HdrReleaseMode, engine::AudioState,
+    Audio, AudioClip, AudioFade, AudioHdrConfig, AudioHdrReleaseMode, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, engine::AudioState,
 };
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -32,31 +32,31 @@ const VIEW_BUS: &str = "Window";
 const OFFSETS_DB: [f32; 5] = [-12.0, -6.0, 0.0, 6.0, 12.0];
 
 /// The window the mixer declares on `bus`, which may be Master.
-pub fn window_of(config: &AudioMixerSettings, bus: &str) -> Result<Option<HdrConfig>, MixerPlanError> {
+pub fn window_of(config: &AudioMixerSettings, bus: &str) -> Result<Option<AudioHdrConfig>, MixerPlanError> {
     if bus == MASTER_BUS {
         return Ok(config.master.hdr);
     }
     Ok(config.buses[bus_index(config, bus)?].hdr)
 }
 
-fn mode_text(mode: HdrReleaseMode) -> &'static str {
+fn mode_text(mode: AudioHdrReleaseMode) -> &'static str {
     match mode {
-        HdrReleaseMode::Exponential => "exponential",
-        HdrReleaseMode::Linear => "linear",
+        AudioHdrReleaseMode::Exponential => "exponential",
+        AudioHdrReleaseMode::Linear => "linear",
     }
 }
 
 /// Parse a release mode, which is one of the file's names for it.
-pub fn parse_release_mode(text: &str) -> Result<HdrReleaseMode, MixerPlanError> {
+pub fn parse_release_mode(text: &str) -> Result<AudioHdrReleaseMode, MixerPlanError> {
     match text {
-        "exponential" => Ok(HdrReleaseMode::Exponential),
-        "linear" => Ok(HdrReleaseMode::Linear),
+        "exponential" => Ok(AudioHdrReleaseMode::Exponential),
+        "linear" => Ok(AudioHdrReleaseMode::Linear),
         _ => Err(MixerPlanError::InvalidReleaseMode { value: text.to_owned() }),
     }
 }
 
 /// Give `bus` this window, which is one undo step however many values it takes.
-pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<FieldEdit>, MixerPlanError> {
+pub fn plan_set_window(text: &str, bus: &str, window: &AudioHdrConfig) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut edits = Vec::new();
     let mut config;
     let declared;
@@ -104,7 +104,7 @@ pub fn plan_remove_window(text: &str, bus: &str) -> Result<Vec<FieldEdit>, Mixer
     Ok(vec![FieldEdit::set(path, "")])
 }
 
-fn describe(window: &HdrConfig) -> String {
+fn describe(window: &AudioHdrConfig) -> String {
     format!(
         "threshold {} dB, ratio {}, attack {} s, release {} s {}",
         window.threshold_db,
@@ -193,12 +193,12 @@ impl ViewMix {
         Ok(10.0 * (energy / block.len() as f32).log10())
     }
 
-    fn with_window(&mut self, window: Option<HdrConfig>) -> Result<f32, MixerPlanError> {
+    fn with_window(&mut self, window: Option<AudioHdrConfig>) -> Result<f32, MixerPlanError> {
         AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).set_bus_hdr(self.bus, window)?;
         self.level_db()
     }
 
-    fn point(&mut self, window: HdrConfig, input_db: f32) -> Result<WindowPoint, MixerPlanError> {
+    fn point(&mut self, window: AudioHdrConfig, input_db: f32) -> Result<WindowPoint, MixerPlanError> {
         let gain = 10.0_f32.powf(input_db / 20.0);
         AudioState::of_mut(&mut self.app.world.resource_mut::<Audio>()).set_volume(
             self.voice,
@@ -218,9 +218,9 @@ impl ViewMix {
 
 /// Levels around the threshold, as the runtime holds them once `window` has
 /// settled. Attack and release shape only how it gets there.
-pub fn window_view(window: &HdrConfig) -> Result<Vec<WindowPoint>, MixerPlanError> {
+pub fn window_view(window: &AudioHdrConfig) -> Result<Vec<WindowPoint>, MixerPlanError> {
     window.validate()?;
-    let settled = HdrConfig {
+    let settled = AudioHdrConfig {
         attack_seconds: 0.0,
         release_seconds: 0.0,
         ..*window
@@ -234,7 +234,7 @@ pub fn window_view(window: &HdrConfig) -> Result<Vec<WindowPoint>, MixerPlanErro
     points
 }
 
-pub fn window_view_text(window: &HdrConfig) -> Result<String, MixerPlanError> {
+pub fn window_view_text(window: &AudioHdrConfig) -> Result<String, MixerPlanError> {
     let mut lines = vec![describe(window), "Level in, held down by, level out:".to_string()];
     lines.extend(window_view(window)?.iter().map(|point| {
         format!(

@@ -177,7 +177,7 @@ fn modulator_controls_preserve_pause_and_fail_without_changing_queue_or_identity
     f.audio.resume(f.voice).unwrap();
     assert_eq!(f.render(1, 1), vec![0.0]);
     for _ in 0..8 {
-        f.audio.set_volume(f.voice, 1.0, AudioFade::NONE).unwrap();
+        f.audio.set_volume(f.voice, 1.0, AudioFade::IMMEDIATE).unwrap();
     }
     assert!(matches!(
         f.audio.restart_modulator(f.handle),

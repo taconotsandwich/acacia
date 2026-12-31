@@ -31,7 +31,7 @@ fn take_analyzer(receiver: &crossbeam_channel::Receiver<AudioCommand>) -> Option
 #[test]
 fn the_game_reads_the_envelope_the_tap_published_and_can_reset_it() {
     let (mut mixer, receiver) = controls();
-    let options = EnvelopeOptions {
+    let options = AudioEnvelopeOptions {
         attack_ms: 0.0,
         release_ms: 1000.0,
         hop_size: 4,
@@ -44,7 +44,7 @@ fn the_game_reads_the_envelope_the_tap_published_and_can_reset_it() {
     analyzer.analyze(&[0.5; 4], 1, RATE, 0);
     assert_eq!(
         mixer.envelope(AudioBusId(0)),
-        Some(EnvelopeSnapshot {
+        Some(AudioEnvelopeSnapshot {
             level: 0.5,
             sample_rate: RATE,
             dsp_sample: 4,
@@ -56,7 +56,7 @@ fn the_game_reads_the_envelope_the_tap_published_and_can_reset_it() {
     analyzer.analyze(&[0.0; 4], 1, RATE, 4);
     assert_eq!(
         mixer.envelope(AudioBusId(0)),
-        Some(EnvelopeSnapshot {
+        Some(AudioEnvelopeSnapshot {
             level: 0.0,
             sample_rate: RATE,
             dsp_sample: 8,

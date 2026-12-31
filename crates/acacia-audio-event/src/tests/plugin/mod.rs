@@ -407,7 +407,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     while let Ok(cmd) = rx.try_recv() {
         if let AudioCommand::StopVoice { voice_id, fade } = cmd {
             stopped_ids.push(voice_id);
-            assert_eq!(fade, AudioFade::NONE);
+            assert_eq!(fade, AudioFade::IMMEDIATE);
         }
     }
     assert_eq!(stopped_ids.len(), 2);

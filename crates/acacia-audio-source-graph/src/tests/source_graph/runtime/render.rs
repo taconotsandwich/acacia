@@ -1,10 +1,10 @@
 use super::*;
 use crate::capture::{GraphInputApplication, GraphInputDisposition, RecordedGraphInput, ReplayGraphInputs};
 use crate::runtime::replacement::{GraphReplacement, GraphReplacementInternal, GraphVoice, GraphVoiceInternal};
-use crate::{GraphPin, SourceGraphOptions};
+use crate::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioMemory;
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 const RATE: u32 = 48_000;
@@ -21,7 +21,7 @@ fn instantiate(graph: &AudioSourceGraphDefinition, rate: u32) -> Box<GraphRender
     ));
     let memory = AudioMemory::default();
     graph
-        .prepare(&memory, None, rate, SourceGraphOptions::default(), |name| {
+        .prepare(&memory, None, rate, AudioSourceGraphOptions::default(), |name| {
             (name == "grains").then(|| grains.clone())
         })
         .unwrap()
@@ -38,7 +38,7 @@ fn oscillator() -> AudioSourceGraphDefinition {
                 options: AudioOscillatorOptions::default(),
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     graph
 }
 
@@ -54,17 +54,17 @@ fn gained(gain: SourceGraphNodeKind) -> AudioSourceGraphDefinition {
         )
         .node(2, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .node(3, gain)
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(2, "audio"))
-        .connect(GraphPin::new(3, "out"), GraphPin::new(2, "gain"))
-        .output("audio", GraphPin::new(2, "audio"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(2, "audio"))
+        .connect(AudioGraphPin::new(3, "out"), AudioGraphPin::new(2, "gain"))
+        .output("audio", AudioGraphPin::new(2, "audio"));
     graph
 }
 
 fn input(default: f32) -> SourceGraphNodeKind {
     SourceGraphNodeKind::Input {
         name: "gain".into(),
-        signal: GraphSignal::Float,
-        default: Some(GraphValue::Float(default)),
+        signal: AudioGraphSignal::Float,
+        default: Some(AudioGraphValue::Float(default)),
     }
 }
 
@@ -75,16 +75,22 @@ fn granular() -> AudioSourceGraphDefinition {
             1,
             SourceGraphNodeKind::Granular {
                 clip: "grains".into(),
-                options: GranularOptions::default(),
+                options: AudioGranularOptions::default(),
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     graph
 }
 
 fn render(renderer: &mut GraphRenderer, frames: std::ops::Range<u64>, channel: usize) -> Vec<f32> {
-    frames.map(|frame| renderer.sample(frame, 1.0).0[channel]).collect()
+    let mut output = vec![0.0; renderer.channels()];
+    frames
+        .map(|frame| {
+            renderer.sample(frame, 1.0, &mut output);
+            output[channel]
+        })
+        .collect()
 }
 
 fn scaled(gain: f32) -> Vec<f32> {
@@ -103,17 +109,17 @@ fn a_divide_node_drives_a_gain_with_its_quotient() {
         .node(
             4,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Float(6.0),
+                value: AudioGraphValue::Float(6.0),
             },
         )
         .node(
             5,
             SourceGraphNodeKind::Constant {
-                value: GraphValue::Float(3.0),
+                value: AudioGraphValue::Float(3.0),
             },
         )
-        .connect(GraphPin::new(4, "out"), GraphPin::new(3, "a"))
-        .connect(GraphPin::new(5, "out"), GraphPin::new(3, "b"));
+        .connect(AudioGraphPin::new(4, "out"), AudioGraphPin::new(3, "a"))
+        .connect(AudioGraphPin::new(5, "out"), AudioGraphPin::new(3, "b"));
     assert_eq!(render(&mut instantiate(&graph, RATE), 0..64, 0), scaled(2.0));
 }
 
@@ -133,7 +139,7 @@ fn a_replayed_input_lands_on_its_recorded_sample() {
         graph_id: renderer.id(),
         input: 0,
         at: 4,
-        value: Some(GraphValue::Float(1.0)),
+        value: Some(AudioGraphValue::Float(1.0)),
         submitted_dsp_sample: 0,
         disposition: GraphInputDisposition::Applied,
         application: Some(GraphInputApplication {
@@ -182,7 +188,7 @@ fn a_replacement_must_match_the_voice_rate_and_channels() {
     let replacement = |graph: AudioSourceGraphDefinition, rate| {
         let mut renderer = instantiate(&graph, rate);
         drop(GraphRendererControlInternal::take_control(renderer.as_mut()));
-        GraphReplacement::new(renderer, 0, acacia_audio_clock::AudioFade::NONE).unwrap()
+        GraphReplacement::new(renderer, 0, acacia_audio_clock::AudioFade::IMMEDIATE).unwrap()
     };
     assert!(voice.replace(replacement(granular(), RATE)).is_err());
     assert!(voice.replace(replacement(oscillator(), 44_100)).is_err());
@@ -199,30 +205,37 @@ fn echoed() -> AudioSourceGraphDefinition {
         .node(
             3,
             SourceGraphNodeKind::Delay {
-                signal: GraphSignal::Audio { channels: 2 },
+                signal: AudioGraphSignal::Audio { channels: 2 },
                 frames: 3,
             },
         )
         .node(4, SourceGraphNodeKind::Mix { channels: 2, inputs: 2 })
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(2, "audio"))
-        .connect(GraphPin::new(2, "audio"), GraphPin::new(3, "in"))
-        .connect(GraphPin::new(2, "audio"), GraphPin::new(4, "in_0"))
-        .connect(GraphPin::new(3, "out"), GraphPin::new(4, "in_1"))
-        .output("audio", GraphPin::new(4, "audio"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(2, "audio"))
+        .connect(AudioGraphPin::new(2, "audio"), AudioGraphPin::new(3, "in"))
+        .connect(AudioGraphPin::new(2, "audio"), AudioGraphPin::new(4, "in_0"))
+        .connect(AudioGraphPin::new(3, "out"), AudioGraphPin::new(4, "in_1"))
+        .output("audio", AudioGraphPin::new(4, "audio"));
     graph
 }
 
 #[test]
 fn a_stereo_mix_sums_each_channel_of_this_sample_and_leaves_the_rest_silent() {
     let mut source = instantiate(&granular(), RATE);
-    let dry: Vec<_> = (0..512).map(|frame| source.sample(frame, 1.0).0).collect();
+    let dry: Vec<_> = (0..512)
+        .map(|frame| {
+            let mut output = [0.0; 2];
+            source.sample(frame, 1.0, &mut output);
+            output
+        })
+        .collect();
     assert!(dry.iter().any(|frame| frame[0] != 0.0 || frame[1] != 0.0));
     let mut renderer = instantiate(&echoed(), RATE);
     for (index, now) in dry.iter().enumerate() {
         let late = index
             .checked_sub(3)
             .map_or([0.0; 2], |index| [dry[index][0], dry[index][1]]);
-        let (frame, ended, underruns) = renderer.sample(index as u64, 1.0);
+        let mut frame = [f32::NAN; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let (ended, underruns) = renderer.sample(index as u64, 1.0, &mut frame);
         for channel in 0..2 {
             let expected = 0.0 + now[channel] * 0.5 + late[channel] * 0.5;
             assert_eq!(

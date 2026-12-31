@@ -13,7 +13,7 @@ use acacia_audio_codec::stream::buffers::threshold_frames;
 use super::restart::decode_prefix;
 use super::worker::StreamOpen;
 use crate::voice::stream::StreamingVoiceProducer;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioCodec, AudioError, AudioMemory};
 
@@ -165,11 +165,11 @@ pub fn fill(open: &StreamOpen, producer: &mut StreamingVoiceProducer) -> u64 {
 }
 
 pub trait AudioStreamPrefetchInternal: Sized {
-    fn new(clip: &AudioClip, buffers: StreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError>;
+    fn new(clip: &AudioClip, buffers: AudioStreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError>;
 }
 
 impl AudioStreamPrefetchInternal for AudioStreamPrefetch {
-    fn new(clip: &AudioClip, buffers: StreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError> {
+    fn new(clip: &AudioClip, buffers: AudioStreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError> {
         buffers.validate()?;
         let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
             return Err(AudioError::InvalidParameter {

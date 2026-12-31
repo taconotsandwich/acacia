@@ -6,8 +6,8 @@ use acacia_audio_capture::RecordedAnalyzerDefinition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
+use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -76,7 +76,7 @@ fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32], chunk: usize) 
 
 #[test]
 fn command_capture_replays_bus_and_voice_recordings_pauses_limits_layout_and_stops() {
-    let layout = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
+    let layout = AudioSpeakerLayout::new(vec![AudioSpeaker::FrontRight, AudioSpeaker::FrontLeft]).unwrap();
     let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,

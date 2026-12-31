@@ -1,7 +1,7 @@
 use super::speakers::SpeakerPanner;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{
-    AudioChannelMixMatrix, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, Speaker,
+    AudioChannelMixMatrix, AudioError, AudioMemory, AudioMemoryCategory, AudioSpeaker, AudioSpeakerLayout,
 };
 
 #[derive(Debug)]
@@ -21,7 +21,7 @@ impl SpeakerOutput {
         };
         // Both matrices overlap; each temporary stereo layout is released
         // before the next is built. Layouts have at most eighteen speakers.
-        let bytes = 4 * layout.channels() * size_of::<f32>() + 2 * size_of::<Speaker>();
+        let bytes = 4 * layout.channels() * size_of::<f32>() + 2 * size_of::<AudioSpeaker>();
         let _temporary = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let to_stereo = AudioChannelMixMatrix::for_layouts(layout, &AudioSpeakerLayout::stereo());
         let panner = SpeakerPanner::new(layout, memory)?;
@@ -29,23 +29,25 @@ impl SpeakerOutput {
         Ok(Some(Self {
             channels: layout.channels(),
             panner,
-            lfe: speakers.iter().position(|speaker| *speaker == Speaker::LowFrequency),
+            lfe: speakers
+                .iter()
+                .position(|speaker| *speaker == AudioSpeaker::LowFrequency),
             sides: std::array::from_fn(|index| match speakers.get(index) {
                 Some(
-                    Speaker::FrontLeft
-                    | Speaker::BackLeft
-                    | Speaker::SideLeft
-                    | Speaker::FrontLeftOfCenter
-                    | Speaker::TopFrontLeft
-                    | Speaker::TopBackLeft,
+                    AudioSpeaker::FrontLeft
+                    | AudioSpeaker::BackLeft
+                    | AudioSpeaker::SideLeft
+                    | AudioSpeaker::FrontLeftOfCenter
+                    | AudioSpeaker::TopFrontLeft
+                    | AudioSpeaker::TopBackLeft,
                 ) => -1,
                 Some(
-                    Speaker::FrontRight
-                    | Speaker::BackRight
-                    | Speaker::SideRight
-                    | Speaker::FrontRightOfCenter
-                    | Speaker::TopFrontRight
-                    | Speaker::TopBackRight,
+                    AudioSpeaker::FrontRight
+                    | AudioSpeaker::BackRight
+                    | AudioSpeaker::SideRight
+                    | AudioSpeaker::FrontRightOfCenter
+                    | AudioSpeaker::TopFrontRight
+                    | AudioSpeaker::TopBackRight,
                 ) => 1,
                 _ => 0,
             }),
@@ -106,7 +108,7 @@ fn stereo_output(layout: &AudioSpeakerLayout, panner: &SpeakerPanner) -> [[f32; 
         .unwrap()
         .iter()
         .enumerate()
-        .filter(|(_, speaker)| **speaker != Speaker::LowFrequency)
+        .filter(|(_, speaker)| **speaker != AudioSpeaker::LowFrequency)
         .map(|(index, _)| index);
     if let (Some(channel), None) = (full_range.next(), full_range.next()) {
         output[channel] = [0.5; 2];

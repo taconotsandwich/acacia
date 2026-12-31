@@ -3,7 +3,7 @@ use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_core::channels::AmbisonicFormat;
+use acacia_audio_core::channels::AudioAmbisonicFormat;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioClipData;
@@ -12,9 +12,9 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::VoiceStart};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
-use acacia_audio_source_graph::GraphPin;
-use acacia_audio_source_graph::SourceGraphOptions;
-use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_source_graph::AudioGraphPin;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -27,7 +27,7 @@ use glam::{Quat, Vec3};
 
 fn options() -> AudioPlayOptions {
     AudioPlayOptions {
-        ambisonic: Some(AmbisonicOptions::default()),
+        ambisonic: Some(AudioAmbisonicOptions::default()),
         ..Default::default()
     }
 }
@@ -148,7 +148,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     let source = clip(4, 48_000);
     let invalid = AudioPlayOptions {
         mix_matrix: Some(
-            AmbisonicFormat::Ambix
+            AudioAmbisonicFormat::Ambix
                 .decoding_matrix(&AudioSpeakerLayout::stereo())
                 .unwrap(),
         ),
@@ -194,14 +194,14 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     );
     let mut output = [0.0; 16];
     render(&mut mixer, &rx, &mut output);
-    audio.stop(voice, AudioFade::NONE).unwrap();
+    audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     assert!(audio.set_ambisonic_rotation(voice, rotation).is_err());
     assert!(audio.voice_ambisonic_options(voice).is_err());
 }
 
 #[test]
 fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
-    for format in [AmbisonicFormat::Ambix, AmbisonicFormat::Fuma] {
+    for format in [AudioAmbisonicFormat::Ambix, AudioAmbisonicFormat::Fuma] {
         for stream in [false, true] {
             for rate in [48_000, 32_000] {
                 for tempo in [1.0, 1.25] {
@@ -209,7 +209,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                         let (mut audio, mut mixer, rx) = engine(16);
                         let source = clip(4, rate);
                         let mut writer = None;
-                        let ambisonic = soundfield.then_some(AmbisonicOptions {
+                        let ambisonic = soundfield.then_some(AudioAmbisonicOptions {
                             format,
                             ..Default::default()
                         });
@@ -383,13 +383,13 @@ fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe()
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| Some(source.clone()),
         )
         .unwrap();
@@ -422,7 +422,7 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
     let original = AudioClip::buffered([1.0, 1.0, 0.0, 0.0].repeat(64).into(), 48_000, 4, 64, 0.0);
     let tagged = original
         .clone()
-        .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+        .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
         .unwrap();
     let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&original.data, &tagged.data) else {
         unreachable!()
@@ -434,14 +434,14 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
     assert!(cleared.clone().with_speaker_layout(AudioSpeakerLayout::quad()).is_ok());
     assert!(
         clip(2, 48_000)
-            .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+            .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
             .is_err()
     );
     let (mut audio, mut mixer, rx) = engine(8);
     let voice = audio.play(&tagged, &AudioPlayOptions::default()).unwrap();
     assert_eq!(
         audio.voice_ambisonic_options(voice).unwrap().unwrap().format,
-        AmbisonicFormat::Ambix
+        AudioAmbisonicFormat::Ambix
     );
     let mut output = [0.0; 16];
     render(&mut mixer, &rx, &mut output);

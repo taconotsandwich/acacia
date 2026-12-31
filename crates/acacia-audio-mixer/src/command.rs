@@ -81,7 +81,7 @@ impl Default for DuckingRamp {
         Self {
             initial: 1.0,
             target: 1.0,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
             dsp_sample: 0,
         }
     }
@@ -113,7 +113,7 @@ impl Default for VoiceStart {
             start_frame: 0,
             looping: false,
             loop_region: None,
-            fade_in: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
@@ -264,7 +264,7 @@ pub enum AudioCommand {
     },
     SetGranular {
         voice_id: AudioVoiceId,
-        options: acacia_audio_voice::voice::granular::GranularOptions,
+        options: acacia_audio_voice::voice::granular::AudioGranularOptions,
     },
     SeekGranular {
         voice_id: AudioVoiceId,
@@ -336,7 +336,7 @@ pub enum AudioCommand {
         dsp_sample: u64,
     },
     SetAutomation {
-        target: acacia_audio_clock::ClockAutomationTarget,
+        target: acacia_audio_clock::AudioAutomationTarget,
         curve: acacia_audio_clock::AutomationCurve,
         prepared: Option<Box<acacia_audio_voice::voice::time_stretch::PreparedTimeStretch>>,
     },

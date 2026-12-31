@@ -127,8 +127,21 @@ public sealed class AudioLiveUpdateTests
             .GetProperty("noise_seed")
             .GetUInt32();
         Assert.Equal(uint.MaxValue, noiseSeed);
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidGraph, () =>
             new AudioLiveEdit.GraphDefinition(new AudioVoiceId(8), 1, graph, options: new() { ControlCapacity = 0 })
+        );
+        Assert.Equal(
+            "invalid audio parameter seconds: must be finite and non-negative",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () =>
+                    new AudioLiveEdit.GraphDefinition(
+                        new AudioVoiceId(8),
+                        1,
+                        graph,
+                        fade: new AudioFade { Seconds = float.NaN }
+                    )
+                )
+                .Message
         );
     }
 
@@ -175,6 +188,9 @@ public sealed class AudioLiveUpdateTests
             AudioLiveCodec.WriteEdit(new AudioLiveEdit.VoicePause(AudioVoiceId.Empty, true))
         );
         Assert.Throws<InvalidOperationException>(() => new AudioLiveTarget(AudioVoiceId.Empty));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioLiveCodec.WriteEdit(new AudioLiveEdit.VoiceStop(new AudioVoiceId(8), new AudioFade { Seconds = -1 }))
+        );
         Assert.Throws<ArgumentException>(() =>
             AudioLiveCodec.WriteEdit(
                 new AudioLiveEdit.EventLabel(3, "mood", new string('x', AudioLiveEdit.MaximumEditBytes))

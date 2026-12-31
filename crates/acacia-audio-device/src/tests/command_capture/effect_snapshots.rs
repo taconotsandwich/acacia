@@ -2,11 +2,11 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedPreparedCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
+use acacia_audio_clock::AudioAutomationPoint;
+use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AutomationCurve;
-use acacia_audio_clock::AutomationPoint;
-use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -30,12 +30,12 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
         0,
         &mut AutomationCurve::new(
             &[
-                AutomationPoint {
+                AudioAutomationPoint {
                     dsp_sample: 0,
                     value: min * 0.8 + max * 0.2,
                     shape: FadeShape::Linear,
                 },
-                AutomationPoint {
+                AudioAutomationPoint {
                     dsp_sample: 300,
                     value: min * 0.6 + max * 0.4,
                     shape: FadeShape::Linear,
@@ -115,7 +115,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             };
             run.audio
                 .try_send(AudioCommand::SetAutomation {
-                    target: ClockAutomationTarget::EffectParameter {
+                    target: AudioAutomationTarget::EffectParameter {
                         effect: AudioEffect {
                             target_kind: target,
                             slot,

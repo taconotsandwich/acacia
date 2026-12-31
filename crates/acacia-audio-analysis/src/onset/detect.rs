@@ -1,4 +1,4 @@
-use super::{OnsetEvent, OnsetOptions, OnsetShared, OnsetSnapshot};
+use super::{AudioOnsetEvent, AudioOnsetOptions, AudioOnsetSnapshot, OnsetShared};
 use std::sync::Arc;
 #[cfg(feature = "test-support")]
 pub mod snapshot;
@@ -33,16 +33,16 @@ pub(super) struct Detector {
     last_onset: Option<u64>,
     count: u64,
     dropped: u64,
-    events: crossbeam_channel::Sender<OnsetEvent>,
+    events: crossbeam_channel::Sender<AudioOnsetEvent>,
     shared: Arc<OnsetShared>,
 }
 
 impl Detector {
     pub(super) fn new(
-        options: &OnsetOptions,
+        options: &AudioOnsetOptions,
         sample_rate: u32,
         history: usize,
-        events: crossbeam_channel::Sender<OnsetEvent>,
+        events: crossbeam_channel::Sender<AudioOnsetEvent>,
         shared: Arc<OnsetShared>,
     ) -> Self {
         Self {
@@ -103,7 +103,7 @@ impl Detector {
         self.history[self.history_head] = flux;
         self.history_head = (self.history_head + 1) % self.history.len();
         self.held = (self.held + 1).min(self.history.len());
-        self.shared.publish(OnsetSnapshot {
+        self.shared.publish(AudioOnsetSnapshot {
             flux,
             threshold,
             rms,
@@ -130,7 +130,7 @@ impl Detector {
             {
                 self.count = self.count.saturating_add(1);
                 self.last_onset = Some(candidate.center);
-                let event = OnsetEvent {
+                let event = AudioOnsetEvent {
                     dsp_sample: candidate.center,
                     strength: candidate.flux,
                     sample_rate: self.sample_rate,
@@ -171,7 +171,7 @@ impl Detector {
         self.count = 0;
         self.dropped = 0;
         self.shared.clear_events();
-        self.shared.publish(OnsetSnapshot {
+        self.shared.publish(AudioOnsetSnapshot {
             sample_rate: self.sample_rate,
             dsp_sample,
             ..Default::default()

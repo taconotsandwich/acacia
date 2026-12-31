@@ -76,7 +76,7 @@ fn a_2d_ray_runs_a_unit_direction_from_the_listener_to_the_source() {
         listener_index: 0,
         source_entity: None,
         options: acacia_audio_spatial::geometry::AudioGeometryOcclusion {
-            dimension: GeometryDimension::TwoD,
+            dimension: AudioGeometryDimension::TwoD,
             layer_mask: 1,
             ..Default::default()
         },

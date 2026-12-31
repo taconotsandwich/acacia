@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraphOptions};
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use std::sync::Arc;
 
@@ -23,8 +23,8 @@ mod replacement;
 #[path = "source_graph_wide.rs"]
 mod wide;
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 fn clip(data: &[f32], channels: u16) -> Arc<AudioClip> {
     Arc::new(AudioClip::buffered(
@@ -35,8 +35,8 @@ fn clip(data: &[f32], channels: u16) -> Arc<AudioClip> {
         data.len() as f64 / f64::from(channels) / 48_000.0,
     ))
 }
-fn options(tail_frames: u32) -> SourceGraphOptions {
-    SourceGraphOptions {
+fn options(tail_frames: u32) -> AudioSourceGraphOptions {
+    AudioSourceGraphOptions {
         tail_seconds: tail_frames as f32 / 48_000.0,
         control_capacity: 8,
     }
@@ -57,7 +57,7 @@ fn playback() -> AudioSourceGraphDefinition {
             2,
             SourceGraphNodeKind::Input {
                 name: "play".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -65,8 +65,8 @@ fn playback() -> AudioSourceGraphDefinition {
             3,
             SourceGraphNodeKind::Input {
                 name: "gain".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(4, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
@@ -74,7 +74,7 @@ fn playback() -> AudioSourceGraphDefinition {
             5,
             SourceGraphNodeKind::Input {
                 name: "done".into(),
-                signal: GraphSignal::Trigger,
+                signal: AudioGraphSignal::Trigger,
                 default: None,
             },
         )
@@ -131,22 +131,26 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     // Deliberately submit out of timestamp order. Equal-time writes keep their order.
-    audio.set_graph_value(voice, "gain", GraphValue::Float(0.0), 9).unwrap();
-    audio.trigger_graph(voice, "play", 5).unwrap();
-    audio.set_graph_value(voice, "gain", GraphValue::Float(0.5), 7).unwrap();
     audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.25), 7)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.0), 9)
+        .unwrap();
+    audio.trigger_graph(voice, "play", 5).unwrap();
+    audio
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.5), 7)
+        .unwrap();
+    audio
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.25), 7)
         .unwrap();
     audio.trigger_graph(voice, "done", 12).unwrap();
     assert!(
         audio
-            .set_graph_value(voice, "gain", GraphValue::Boolean(true), 0)
+            .set_graph_value(voice, "gain", AudioGraphValue::Boolean(true), 0)
             .is_err()
     );
     assert!(audio.trigger_graph(voice, "gain", 0).is_err());
     assert!(
         audio
-            .set_graph_value(voice, "gain", GraphValue::Float(f32::NAN), 0)
+            .set_graph_value(voice, "gain", AudioGraphValue::Float(f32::NAN), 0)
             .is_err()
     );
     let mut output = [0.0; 16];
@@ -170,7 +174,7 @@ fn graph_pause_keeps_future_controls_reserved_and_resume_applies_overdue_control
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 control_capacity: 2,
                 ..options(0)
             },
@@ -181,7 +185,7 @@ fn graph_pause_keeps_future_controls_reserved_and_resume_applies_overdue_control
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio.trigger_graph(voice, "play", 10).unwrap();
     audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.5), 20)
+        .set_graph_value(voice, "gain", AudioGraphValue::Float(0.5), 20)
         .unwrap();
     apply(&mut mixer, &rx);
     render(&mut mixer, &mut [0.0; 4]);
@@ -250,7 +254,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
             render(&mut mixer, &mut block);
             output.extend(block);
         }
-        audio.stop(voice, AudioFade::NONE).unwrap();
+        audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
         apply(&mut mixer, &rx);
         output
     };
@@ -286,7 +290,7 @@ fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocati
         .node(
             2,
             SourceGraphNodeKind::Delay {
-                signal: GraphSignal::Audio { channels: 1 },
+                signal: AudioGraphSignal::Audio { channels: 1 },
                 frames: 2,
             },
         )
@@ -345,11 +349,11 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
             .is_err()
     );
     for settings in [
-        SourceGraphOptions {
+        AudioSourceGraphOptions {
             tail_seconds: f32::NAN,
             ..options(0)
         },
-        SourceGraphOptions {
+        AudioSourceGraphOptions {
             control_capacity: 0,
             ..options(0)
         },

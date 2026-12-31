@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_effects::AudioProcessorSnapshotError;
 #[derive(Serialize, Deserialize)]
 struct State<G> {
-    options: GranularOptions,
+    options: AudioGranularOptions,
     channels: usize,
     rate: u32,
     samples: usize,

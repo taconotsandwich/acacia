@@ -12,9 +12,13 @@ public readonly record struct AudioSourceGraphOptions
 
     internal void Validate()
     {
-        if (!float.IsFinite(TailSeconds) || TailSeconds is < 0 or > 600)
-            throw new ArgumentOutOfRangeException(nameof(TailSeconds));
-        if (ControlCapacity is < 1 or > 4096)
-            throw new ArgumentOutOfRangeException(nameof(ControlCapacity));
+        AudioGuards.RequireGraph(
+            TailSeconds is >= 0f and <= 600f,
+            "source graph definition: tail duration must be finite and in 0..=600 seconds"
+        );
+        AudioGuards.RequireGraph(
+            ControlCapacity is >= 1 and <= 4096,
+            "source graph definition: control capacity must be in 1..=4096"
+        );
     }
 }

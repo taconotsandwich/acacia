@@ -1,7 +1,9 @@
 //! The concurrency page: a group reaches the file and comes back from it, one edit
 //! is one undo step, and what conflicts shows.
 
-use acacia_audio::{AudioConcurrencyRule, AudioFade, ConcurrencyDucking, ConcurrencySettings, DuckingMode, FadeShape};
+use acacia_audio::{
+    AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioFade, FadeShape,
+};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
@@ -31,7 +33,7 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = 
 
 const NONE: &str = "No concurrency groups.";
 const SHOWN: &str = "Steps: at most 2, stop_oldest, per owner, retrigger 0.25 s, steal fade 0.5 s s_curve, ducks by 0.5 on priority, attack 0.125 s, recovery 0.75 s";
-const SETTINGS: ConcurrencySettings = ConcurrencySettings {
+const SETTINGS: AudioConcurrencySettings = AudioConcurrencySettings {
     max_count: 2,
     rule: AudioConcurrencyRule::StopOldest,
     limit_to_owner: true,
@@ -40,9 +42,9 @@ const SETTINGS: ConcurrencySettings = ConcurrencySettings {
         seconds: 0.5,
         shape: FadeShape::SCurve,
     },
-    ducking: ConcurrencyDucking {
+    ducking: AudioConcurrencyDucking {
         volume_scale: 0.5,
-        mode: DuckingMode::Priority,
+        mode: AudioDuckingMode::Priority,
         attack_seconds: 0.125,
         recovery_seconds: 0.75,
         can_recover: true,
@@ -61,7 +63,7 @@ fn concurrency_page() -> Documents {
     editor
 }
 
-fn on_disk(editor: &Documents) -> Vec<(String, ConcurrencySettings)> {
+fn on_disk(editor: &Documents) -> Vec<(String, AudioConcurrencySettings)> {
     load_mixer(&editor.disk(MIXER_PATH))
         .unwrap()
         .concurrency
@@ -131,7 +133,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.type_into(RETRIGGER, "");
     editor.click(SET);
     editor.settle("the count moves", |editor| editor.shown(GROUPS).contains("at most 4"));
-    let expected = ConcurrencySettings {
+    let expected = AudioConcurrencySettings {
         max_count: 4,
         ..SETTINGS
     };

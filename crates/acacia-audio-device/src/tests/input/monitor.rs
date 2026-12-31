@@ -28,13 +28,13 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.audio
         .configure_concurrency(
             "live",
-            acacia_audio_mixer::event::concurrency::ConcurrencySettings {
+            acacia_audio_mixer::event::concurrency::AudioConcurrencySettings {
                 rule: acacia_audio_mixer::event::concurrency::AudioConcurrencyRule::StopOldest,
                 ..Default::default()
             },
         )
         .unwrap();
-    let concurrency = acacia_audio_core::ConcurrencyOptions {
+    let concurrency = acacia_audio_core::AudioConcurrencyOptions {
         groups: vec!["live".into()],
         protected: true,
         ..Default::default()
@@ -48,7 +48,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     assert!(
         rig.audio
             .play_pcm_stream(acacia_audio_pcm::push::AudioPcmStreamOptions {
-                concurrency: acacia_audio_core::ConcurrencyOptions {
+                concurrency: acacia_audio_core::AudioConcurrencyOptions {
                     protected: false,
                     ..concurrency.clone()
                 },
@@ -61,7 +61,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     assert_ne!(first, second);
     rig.apply_commands();
     assert!(rig.audio.remove_concurrency("live").is_err());
-    rig.input.stop_monitor(&mut rig.audio, AudioFade::NONE).unwrap();
+    rig.input.stop_monitor(&mut rig.audio, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
     let stream = rig
         .audio
@@ -163,7 +163,7 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     rig.writer.write(&sine(LATENCY_FRAMES, 440.0, RATE, 1));
     rig.render(BLOCK, 1);
 
-    rig.input.stop_monitor(&mut rig.audio, AudioFade::NONE).unwrap();
+    rig.input.stop_monitor(&mut rig.audio, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
     let output = rig.render(BLOCK, 1);
 
@@ -172,7 +172,7 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     AudioState::of_mut(&mut rig.audio).reconcile_voices();
-    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Inactive);
+    assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Invalid);
     rig.input.lock().reap_monitor();
     assert_eq!(rig.input.lock().retired.len(), 1, "the mixer still holds the ring");
     assert_eq!(rig.mixer.drain_reclaims(), 1);
@@ -224,7 +224,7 @@ fn a_lost_device_ends_the_monitor_with_the_capture() {
 fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
     let mut rig = rig(RATE, 1);
     let voice = rig.monitor(LATENCY_MS);
-    rig.audio.stop(voice, AudioFade::NONE).unwrap();
+    rig.audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
     rig.render(BLOCK, 1);
     assert_eq!(rig.mixer.drain_reclaims(), 1);
@@ -252,7 +252,7 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
         Err(AudioError::InvalidParameter { name: "input", .. })
     ));
     assert_eq!(idle.monitor_voice(), None);
-    idle.stop_monitor(&mut audio, AudioFade::NONE).unwrap();
+    idle.stop_monitor(&mut audio, AudioFade::IMMEDIATE).unwrap();
 
     let (_writer, reader) = ring(RING_FRAMES, 1, &clock(RATE));
     let mut input = AudioInputSession::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
@@ -293,7 +293,7 @@ fn a_monitor_voice_has_no_clip_to_seek_or_loop() {
             })
         ));
     }
-    rig.audio.set_volume(voice, 0.5, AudioFade::NONE).unwrap();
+    rig.audio.set_volume(voice, 0.5, AudioFade::IMMEDIATE).unwrap();
     assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Playing);
 }
 
@@ -369,7 +369,7 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     assert!(rig.commands.is_empty());
     rig.writer.write(&[0.25; LATENCY_FRAMES]);
     assert_eq!(rig.render(BLOCK, 1), vec![0.25; BLOCK]);
-    rig.input.stop_monitor(&mut rig.audio, AudioFade::NONE).unwrap();
+    rig.input.stop_monitor(&mut rig.audio, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
     rig.input.lock().reap_monitor();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);

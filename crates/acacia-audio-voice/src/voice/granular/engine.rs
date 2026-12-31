@@ -14,7 +14,7 @@ struct Grain {
     age: u32,
     frames: u32,
     gains: [f32; 2],
-    envelope: GrainEnvelope,
+    envelope: AudioGrainEnvelope,
     looping: bool,
 }
 
@@ -25,7 +25,7 @@ pub struct Granulator {
     data: Arc<[f32]>,
     channels: usize,
     rate: u32,
-    options: GranularOptions,
+    options: AudioGranularOptions,
     grains: DspBuffer<Option<Grain>>,
     position: f64,
     seek_target: f64,
@@ -48,7 +48,7 @@ impl Granulator {
     fn frames(&self) -> f64 {
         (self.data.len() / self.channels) as f64
     }
-    pub fn set_options(&mut self, options: GranularOptions) {
+    pub fn set_options(&mut self, options: AudioGranularOptions) {
         if options.max_grains != self.options.max_grains {
             return;
         }
@@ -90,7 +90,7 @@ impl Granulator {
     }
 
     pub fn publish(&self) {
-        self.monitor.publish(GranularStatus {
+        self.monitor.publish(AudioGranularStatus {
             playhead_seconds: self.position / f64::from(self.rate),
             active_grains: self.grains.iter().filter(|g| g.is_some()).count() as u32,
             dropped_grains: self.dropped,
@@ -116,10 +116,10 @@ impl Granulator {
             };
             let phase = f64::from(grain.age) / f64::from(grain.frames - 1);
             let window = match grain.envelope {
-                GrainEnvelope::Hann => (0.5 - 0.5 * (std::f64::consts::TAU * phase).cos()) as f32,
-                GrainEnvelope::Triangle => (1.0 - (2.0 * phase - 1.0).abs()) as f32,
-                GrainEnvelope::Sine => (std::f64::consts::PI * phase).sin() as f32,
-                GrainEnvelope::Trapezoid => (phase.min(1.0 - phase) * 4.0).min(1.0) as f32,
+                AudioGrainEnvelope::Hann => (0.5 - 0.5 * (std::f64::consts::TAU * phase).cos()) as f32,
+                AudioGrainEnvelope::Triangle => (1.0 - (2.0 * phase - 1.0).abs()) as f32,
+                AudioGrainEnvelope::Sine => (std::f64::consts::PI * phase).sin() as f32,
+                AudioGrainEnvelope::Trapezoid => (phase.min(1.0 - phase) * 4.0).min(1.0) as f32,
             };
             for (channel, value) in output.iter_mut().enumerate() {
                 *value += sample(
@@ -230,9 +230,9 @@ pub trait GranulatorInternal: Sized {
 
     fn monitor(&self) -> GranularMonitor;
 
-    fn new(clip: &AudioClip, options: GranularOptions, memory: &AudioMemory) -> Result<Box<Self>, AudioError>;
+    fn new(clip: &AudioClip, options: AudioGranularOptions, memory: &AudioMemory) -> Result<Box<Self>, AudioError>;
 
-    fn options(&self) -> GranularOptions;
+    fn options(&self) -> AudioGranularOptions;
 }
 
 impl GranulatorInternal for Granulator {
@@ -244,7 +244,7 @@ impl GranulatorInternal for Granulator {
         self.monitor.clone()
     }
 
-    fn new(clip: &AudioClip, options: GranularOptions, memory: &AudioMemory) -> Result<Box<Self>, AudioError> {
+    fn new(clip: &AudioClip, options: AudioGranularOptions, memory: &AudioMemory) -> Result<Box<Self>, AudioError> {
         options.validate()?;
         let data = validate_clip(clip)?;
         let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
@@ -269,7 +269,7 @@ impl GranulatorInternal for Granulator {
         }))
     }
 
-    fn options(&self) -> GranularOptions {
+    fn options(&self) -> AudioGranularOptions {
         self.options
     }
 }

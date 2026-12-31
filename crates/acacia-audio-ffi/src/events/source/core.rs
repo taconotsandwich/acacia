@@ -144,7 +144,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     spatializer: &[u8],
     preset: Option<crate::device::preset::PresetInput<'_>>,
     markers: &[f32],
-    concurrency: acacia_audio_core::ConcurrencyOptions,
+    concurrency: acacia_audio_core::AudioConcurrencyOptions,
     mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],

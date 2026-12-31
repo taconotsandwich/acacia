@@ -103,8 +103,8 @@ impl AudioPcmStreamBackend for PcmStreamBackend {
 }
 
 impl AudioState {
-    pub fn stream_buffers(&self) -> acacia_audio_codec::stream::buffers::StreamBufferOptions {
-        acacia_audio_codec::stream::buffers::StreamBufferOptions {
+    pub fn stream_buffers(&self) -> acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
+        acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
             ring_ms: self.runtime_config.stream_ring_ms,
             decode_frames: self.runtime_config.stream_decode_frames,
             read_chunk_bytes: self.runtime_config.stream_read_chunk_bytes,
@@ -118,7 +118,7 @@ impl AudioState {
     /// pending until unread frames drain; external PCM writers are independent.
     pub fn set_stream_buffers(
         &mut self,
-        options: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+        options: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
         if let Some(driver) = &self.streams {
@@ -132,7 +132,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn stream_buffer_status(&self) -> acacia_audio_codec::stream::buffers::StreamBufferStatus {
+    pub fn stream_buffer_status(&self) -> acacia_audio_codec::stream::buffers::AudioStreamBufferStatus {
         self.diagnostics.stream_buffers()
     }
 

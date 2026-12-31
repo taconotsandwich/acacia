@@ -5,7 +5,9 @@ use glam::{DVec3, Quat, Vec3};
 
 use crate::AmbisonicOrder;
 use acacia_audio_core::channels::ambisonics::normalize_rotation;
-use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{
+    AudioAmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeaker, AudioSpeakerLayout,
+};
 use acacia_audio_spatial::spatial::speakers::SpeakerPanner;
 
 /// Virtual speakers of the all-round decoder, enough to resolve fifth order.
@@ -20,7 +22,7 @@ impl AmbisonicOrder {
     pub fn encoding_matrix(self, direction: Vec3) -> Result<AudioChannelMixMatrix, AudioError> {
         self.validate()?;
         if self.0 == 1 {
-            return AmbisonicFormat::Ambix.encoding_matrix(direction);
+            return AudioAmbisonicFormat::Ambix.encoding_matrix(direction);
         }
         let direction = direction
             .is_finite()
@@ -37,7 +39,7 @@ impl AmbisonicOrder {
     }
 
     /// Decode an ACN/SN3D soundfield to named speakers. First order is exactly
-    /// [`AmbisonicFormat::decoding_matrix`]. Higher orders sample the field at
+    /// [`AudioAmbisonicFormat::decoding_matrix`]. Higher orders sample the field at
     /// virtual speakers with max-rE weights and pan those over the layout, at
     /// the mean energy of the first-order decoder, so raising the order keeps
     /// the level. A single full-range speaker uses W. LFE remains silent.
@@ -53,7 +55,7 @@ impl AmbisonicOrder {
     ) -> Result<AudioChannelMixMatrix, AudioError> {
         self.validate()?;
         let rotation = normalize_rotation(rotation)?;
-        let first = AmbisonicFormat::Ambix.decoding_matrix(layout)?;
+        let first = AudioAmbisonicFormat::Ambix.decoding_matrix(layout)?;
         if self.0 == 1 {
             return rotate_first_order(&first, rotation);
         }
@@ -63,7 +65,7 @@ impl AmbisonicOrder {
         let channels = usize::from(self.channel_count());
         let full_range = speakers
             .iter()
-            .filter(|speaker| **speaker != Speaker::LowFrequency)
+            .filter(|speaker| **speaker != AudioSpeaker::LowFrequency)
             .count();
         let gains = if full_range == 1 {
             omnidirectional(&first, channels)
@@ -191,7 +193,7 @@ fn omnidirectional(first: &AudioChannelMixMatrix, channels: usize) -> Vec<f32> {
 }
 
 fn rotate_first_order(decoder: &AudioChannelMixMatrix, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
-    let turn = AmbisonicFormat::Ambix.rotation_matrix(rotation)?;
+    let turn = AudioAmbisonicFormat::Ambix.rotation_matrix(rotation)?;
     let mut gains = vec![0.0; decoder.gains().len()];
     for (speaker, row) in decoder
         .gains()

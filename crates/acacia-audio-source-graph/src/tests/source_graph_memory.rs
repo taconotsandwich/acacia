@@ -1,7 +1,7 @@
 use super::*;
 use crate::runtime::replacement::GraphReplacementInternal;
 use crate::runtime::replacement::GraphVoiceInternal;
-use crate::{GraphPin, SourceGraphOptions};
+use crate::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -17,7 +17,7 @@ fn program() -> crate::AudioSourceGraph {
         .node(
             2,
             SourceGraphNodeKind::Delay {
-                signal: GraphSignal::Audio { channels: 1 },
+                signal: AudioGraphSignal::Audio { channels: 1 },
                 frames: 7,
             },
         )
@@ -25,19 +25,19 @@ fn program() -> crate::AudioSourceGraph {
             3,
             SourceGraphNodeKind::Input {
                 name: "frequency".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(440.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(440.0)),
             },
         )
-        .connect(GraphPin::new(3, "out"), GraphPin::new(1, "frequency"))
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(2, "in"))
-        .output("audio", GraphPin::new(2, "out"));
+        .connect(AudioGraphPin::new(3, "out"), AudioGraphPin::new(1, "frequency"))
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(2, "in"))
+        .output("audio", AudioGraphPin::new(2, "out"));
     graph
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 control_capacity: 2,
                 ..Default::default()
             },
@@ -86,9 +86,16 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
     memory.set_limit(None, 2 * bytes).unwrap();
     let mut second = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 2 * bytes);
+    let channels = first.channels();
+    let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+    let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
     let operations = measure_memory_operations(|| {
         for sample in 0..128 {
-            assert_eq!(first.sample(sample, 1.0), second.sample(sample, 1.0));
+            assert_eq!(
+                first.sample(sample, 1.0, &mut expected[..channels]),
+                second.sample(sample, 1.0, &mut actual[..channels])
+            );
+            assert_eq!(expected, actual);
         }
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -150,7 +157,7 @@ fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_prepar
                 ));
             } else {
                 assert!(matches!(
-                    GraphReplacement::new(renderer, 0, acacia_audio_clock::AudioFade::NONE),
+                    GraphReplacement::new(renderer, 0, acacia_audio_clock::AudioFade::IMMEDIATE),
                     Err(AudioError::MemoryBudget { .. })
                 ));
             }
@@ -180,7 +187,7 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
     for drop_control_first in [false, true] {
         let renderer = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
         let retained = memory.usage(None).reserved_bytes;
-        let replacement = GraphReplacement::new(renderer, 17, acacia_audio_clock::AudioFade::NONE).unwrap();
+        let replacement = GraphReplacement::new(renderer, 17, acacia_audio_clock::AudioFade::IMMEDIATE).unwrap();
         assert_eq!(
             memory.usage(None).reserved_bytes,
             retained + size_of::<GraphReplacement>() as u64 + status_bytes
@@ -188,7 +195,7 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
         let control = Arc::clone(&replacement.status);
         assert_eq!(
             control.value.load(Ordering::Acquire),
-            crate::GraphReplacementState::Pending as u8
+            crate::AudioGraphReplacementState::Pending as u8
         );
         if drop_control_first {
             drop(control);
@@ -202,7 +209,7 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
             assert_eq!(memory.usage(None).reserved_bytes, status_bytes);
             assert_eq!(
                 control.value.load(Ordering::Acquire),
-                crate::GraphReplacementState::Rejected as u8
+                crate::AudioGraphReplacementState::Rejected as u8
             );
             drop(control);
         }

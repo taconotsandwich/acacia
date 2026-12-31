@@ -1,13 +1,13 @@
 use crate::AudioPcmFormat;
 use acacia_audio_capture_api::AudioStreamCursor;
 use acacia_audio_clock::AudioFade;
-use acacia_audio_core::{AudioBusId, AudioError, AudioRenderState, AudioVoiceId, ConcurrencyOptions};
-use acacia_audio_spatial::AmbisonicOptions;
+use acacia_audio_core::{AudioBusId, AudioConcurrencyOptions, AudioError, AudioRenderState, AudioVoiceId};
+use acacia_audio_spatial::AudioAmbisonicOptions;
 
 #[derive(Debug, Clone)]
 pub struct AudioPcmStreamOptions {
-    pub ambisonic: Option<AmbisonicOptions>,
-    pub concurrency: ConcurrencyOptions,
+    pub ambisonic: Option<AudioAmbisonicOptions>,
+    pub concurrency: AudioConcurrencyOptions,
     pub sample_rate: u32,
     pub channels: u16,
     /// Ring capacity in milliseconds. Playback starts when a quarter is full,
@@ -30,7 +30,7 @@ impl Default for AudioPcmStreamOptions {
             bus: AudioBusId(0),
             volume: 1.0,
             priority: 128,
-            fade_in: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
         }
     }
 }

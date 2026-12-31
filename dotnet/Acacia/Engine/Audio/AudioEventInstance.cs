@@ -224,7 +224,7 @@ public sealed partial class AudioEventInstance : IDisposable
         }
         set
         {
-            AudioGuards.RequireNonNegative(value, nameof(value));
+            RequireVolume(value);
             ThrowIfReleased();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_volume(Id, value),
@@ -253,9 +253,12 @@ public sealed partial class AudioEventInstance : IDisposable
     /// </summary>
     public void SetSnapshotIntensity(float intensity, AudioFade fade)
     {
-        if (!float.IsFinite(intensity) || intensity < 0 || intensity > 1)
-            throw new ArgumentOutOfRangeException(nameof(intensity));
-        AudioGuards.RequireFade(fade, nameof(fade));
+        AudioGuards.RequireParameter(
+            intensity is >= 0f and <= 1f,
+            "event",
+            "snapshot intensity must be finite and in 0..=1"
+        );
+        _ = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(
             NativeMethods.acacia_audio_event_set_snapshot_intensity(Id, intensity, fade.Seconds, (byte)fade.Shape),
@@ -272,7 +275,7 @@ public sealed partial class AudioEventInstance : IDisposable
         }
         set
         {
-            AudioGuards.RequirePositive(value, nameof(value));
+            RequirePlaybackRate(value);
             ThrowIfReleased();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_playback_rate(Id, value),
@@ -326,8 +329,7 @@ public sealed partial class AudioEventInstance : IDisposable
         get => TimeStretch.Tempo;
         set
         {
-            if (!float.IsFinite(value) || value < 0.25f || value > 4)
-                throw new ArgumentOutOfRangeException(nameof(value));
+            AudioGuards.RequireParameter(value is >= 0.25f and <= 4f, "tempo", "must be finite and in 0.25..=4.0");
             ThrowIfReleased();
             AudioInterop.Check(NativeMethods.acacia_audio_event_set_tempo(Id, value), "Tempo update failed");
         }
@@ -338,8 +340,11 @@ public sealed partial class AudioEventInstance : IDisposable
         get => TimeStretch.TransposeSemitones;
         set
         {
-            if (!float.IsFinite(value) || value < -24 || value > 24)
-                throw new ArgumentOutOfRangeException(nameof(value));
+            AudioGuards.RequireParameter(
+                value is >= -24f and <= 24f,
+                "transposition",
+                "must be finite and in -24..=24 semitones"
+            );
             ThrowIfReleased();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_transpose_semitones(Id, value),
@@ -398,7 +403,11 @@ public sealed partial class AudioEventInstance : IDisposable
         }
         set
         {
-            AudioGuards.RequireNonNegative(value, nameof(value));
+            AudioGuards.RequireParameter(
+                double.IsFinite(value) && value >= 0.0,
+                "event",
+                "timeline position must be finite and non-negative"
+            );
             ThrowIfReleased();
             AudioInterop.Check(
                 NativeMethods.acacia_audio_event_set_timeline_position(Id, value),
@@ -475,6 +484,7 @@ public sealed partial class AudioEventInstance : IDisposable
 
     public void Stop(AudioFade fade)
     {
+        AudioGuards.RequireParameter(float.IsFinite(fade.Seconds) && fade.Seconds >= 0f, "event", "invalid stop fade");
         AudioGuards.RequireFade(fade, nameof(fade));
         ThrowIfReleased();
         AudioInterop.Check(
@@ -536,7 +546,7 @@ public sealed partial class AudioEventInstance : IDisposable
     public unsafe void SetParameter(AudioParameter parameter, float value)
     {
         byte[] bytes = parameter.Utf8();
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        AudioGuards.RequireParameter(float.IsFinite(value), "event", "parameter must be finite");
         ThrowIfReleased();
         fixed (byte* data = bytes)
             AudioInterop.Check(
@@ -556,6 +566,8 @@ public sealed partial class AudioEventInstance : IDisposable
     public unsafe void SetParameterLabel(AudioParameter parameter, string label)
     {
         byte[] names = parameter.Utf8();
+        ArgumentNullException.ThrowIfNull(label);
+        AudioGuards.RequireParameter(label.Length != 0, "event", "unknown parameter label");
         byte[] labels = RuntimeReferenceGuards.GetUtf8Bytes(label, nameof(label));
         ThrowIfReleased();
         fixed (byte* nameData = names)
@@ -574,7 +586,7 @@ public sealed partial class AudioEventInstance : IDisposable
 
     public unsafe void SetPlacement(AudioPlacement placement)
     {
-        AudioGuards.RequirePlacement(placement, nameof(placement));
+        RequirePlacement(placement, nameof(placement));
         ThrowIfReleased();
         FfiAudioPlacement ffi = placement.ToFfi();
         TransformFrameCache.CommitPendingWrites();
@@ -619,6 +631,26 @@ public sealed partial class AudioEventInstance : IDisposable
         if (!float.IsFinite(value))
             throw AudioException.Failure("Audio parameter read failed");
         return value;
+    }
+
+    internal static void RequireVolume(float value) =>
+        AudioGuards.RequireParameter(
+            float.IsFinite(value) && value >= 0f,
+            "event",
+            "volume must be finite and non-negative"
+        );
+
+    internal static void RequirePlaybackRate(float value) =>
+        AudioGuards.RequireParameter(
+            float.IsFinite(value) && value > 0f,
+            "event",
+            "playback_rate must be finite and positive"
+        );
+
+    internal static void RequirePlacement(AudioPlacement placement, string name)
+    {
+        AudioGuards.RequireParameter(AudioGuards.IsFinitePosition(placement), "event", "event position must be finite");
+        AudioGuards.RequirePlacement(placement, name);
     }
 
     private void ThrowIfReleased() => ObjectDisposedException.ThrowIf(IsReleased, this);
@@ -711,13 +743,18 @@ public sealed partial class AudioEventInstance : IDisposable
     public unsafe void SetEffectParameter(int slot, int index, AudioEffectParameterValue value)
     {
         ValidateEffectSlot(slot);
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
+        ValidateEffectParameterIndex(index);
         ArgumentNullException.ThrowIfNull(value);
-        if (value is AudioEffectParameterValue.Float number)
-            RuntimeReferenceGuards.RequireFinite(number.Value, nameof(value));
-        if (value is AudioEffectParameterValue.Data payload)
-            ArgumentOutOfRangeException.ThrowIfGreaterThan(payload.Value.Length, 65_536);
+        AudioGuards.RequireParameter(
+            value switch
+            {
+                AudioEffectParameterValue.Float number => float.IsFinite(number.Value),
+                AudioEffectParameterValue.Data payload => payload.Value.Length <= 65_536,
+                _ => true,
+            },
+            "effect parameter",
+            "parameter type mismatch, non-finite value, or oversized data"
+        );
         ThrowIfReleased();
         StatusCode status;
         switch (value)
@@ -760,8 +797,7 @@ public sealed partial class AudioEventInstance : IDisposable
     private unsafe FfiAudioEffectParameterInfo ReadEffectParameterInfo(int slot, int index)
     {
         ValidateEffectSlot(slot);
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
+        ValidateEffectParameterIndex(index);
         ThrowIfReleased();
         FfiAudioEffectParameterInfo info;
         AudioInterop.Check(
@@ -822,9 +858,10 @@ public sealed partial class AudioEventInstance : IDisposable
         );
     }
 
-    private static void ValidateEffectSlot(int slot)
-    {
-        if (slot is < 0 or >= 8)
-            throw new ArgumentOutOfRangeException(nameof(slot));
-    }
+    private static void ValidateEffectSlot(int slot) => RequireEffect(slot is >= 0 and < 8);
+
+    private static void ValidateEffectParameterIndex(int index) => RequireEffect(index is >= 0 and < 64);
+
+    private static void RequireEffect(bool valid) =>
+        AudioGuards.RequireParameter(valid, "event effect", "unknown effect slot or parameter, or invalid typed value");
 }

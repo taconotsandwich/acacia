@@ -18,7 +18,7 @@ const MAX_WINDOW: usize = 65_536;
 const MAX_COEFFICIENTS: usize = 1_048_576;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ConstantQOptions {
+pub struct AudioConstantQOptions {
     pub min_hz: f32,
     pub bands: usize,
     pub bands_per_octave: usize,
@@ -27,7 +27,7 @@ pub struct ConstantQOptions {
     pub window: AudioSpectrumWindow,
 }
 
-impl Default for ConstantQOptions {
+impl Default for AudioConstantQOptions {
     fn default() -> Self {
         Self {
             min_hz: 55.0,
@@ -40,7 +40,7 @@ impl Default for ConstantQOptions {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct ConstantQSnapshot {
+pub struct AudioConstantQSnapshot {
     /// Sine amplitudes, normalized by each band's window gain.
     pub magnitudes: Vec<f32>,
     /// Radians relative to the last sample analyzed (dsp_sample - 1).
@@ -54,7 +54,7 @@ pub struct ConstantQSnapshot {
     pub sequence: u64,
 }
 
-impl ConstantQSnapshot {
+impl AudioConstantQSnapshot {
     pub fn band_hz(&self, band: usize) -> f32 {
         if self.bands_per_octave == 0 {
             return 0.0;
@@ -87,7 +87,7 @@ pub struct ConstantQShared {
 
 impl ConstantQShared {
     fn new(
-        options: &ConstantQOptions,
+        options: &AudioConstantQOptions,
         sample_rate: u32,
         window_size: usize,
         reservation: Option<acacia_audio_core::memory::MemoryReservation>,
@@ -119,7 +119,7 @@ impl ConstantQShared {
         self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
-    pub fn read_into(&self, out: &mut ConstantQSnapshot) -> bool {
+    pub fn read_into(&self, out: &mut AudioConstantQSnapshot) -> bool {
         if self.sequence.load(Ordering::Acquire) == 0 {
             return false;
         }
@@ -173,7 +173,7 @@ pub(crate) struct ConstantQShape {
     total: usize,
 }
 
-impl ConstantQOptions {
+impl AudioConstantQOptions {
     pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
         self.shape(sample_rate).map(|_| ())
     }
@@ -219,7 +219,7 @@ impl ConstantQOptions {
 
 impl ConstantQAnalyzer {
     pub fn new(
-        options: &ConstantQOptions,
+        options: &AudioConstantQOptions,
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {

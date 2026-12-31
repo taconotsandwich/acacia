@@ -174,7 +174,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
     apply(&mut mixer, &rx);
     assert!((render(&mut mixer, 1)[0] - 0.5).abs() < 1e-6);
     assert_eq!(audio.oscillator(voice).unwrap().frequency, 2000.0);
-    audio.stop(voice, AudioFade::NONE).unwrap();
+    audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     apply(&mut mixer, &rx);
     assert!(render(&mut mixer, 20).iter().all(|sample| *sample == 0.0));
 }

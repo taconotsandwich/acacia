@@ -12,7 +12,7 @@ fn switch(cases: Vec<SwitchCase>) -> SwitchContainer {
         parameter: "surface".into(),
         cases,
         default_event: None,
-        crossfade: AudioFade::NONE,
+        crossfade: AudioFade::IMMEDIATE,
         child: ChildOptions::default(),
     }
 }

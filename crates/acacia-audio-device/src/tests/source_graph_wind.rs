@@ -8,7 +8,8 @@ use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{
-    AudioSourceGraph, GraphPin, GraphReplacementState, GraphSignal, GraphValue, SourceGraphOptions,
+    AudioGraphPin, AudioGraphReplacementState, AudioGraphSignal, AudioGraphValue, AudioSourceGraph,
+    AudioSourceGraphOptions,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -39,13 +40,13 @@ fn calm() -> WindOptions {
 fn input(name: &str, value: f32) -> SourceGraphNodeKind {
     SourceGraphNodeKind::Input {
         name: name.into(),
-        signal: GraphSignal::Float,
-        default: Some(GraphValue::Float(value)),
+        signal: AudioGraphSignal::Float,
+        default: Some(AudioGraphValue::Float(value)),
     }
 }
 
-fn pin(node: u32, name: &str) -> GraphPin {
-    GraphPin::new(node, name)
+fn pin(node: u32, name: &str) -> AudioGraphPin {
+    AudioGraphPin::new(node, name)
 }
 
 /// Wind with both value pins driven by named inputs starting at these values.
@@ -67,7 +68,7 @@ fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourc
             &AudioMemory::default(),
             None,
             SAMPLE_RATE,
-            SourceGraphOptions {
+            AudioSourceGraphOptions {
                 tail_seconds,
                 control_capacity: 8,
             },
@@ -80,8 +81,12 @@ fn render_at(graph: &AudioSourceGraphDefinition, frames: usize, playback_rate: f
     let graph = prepared(graph, 0.0);
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
+    let mut sample = [0.0];
     (0..frames)
-        .map(|frame| renderer.sample(frame as u64, playback_rate).0[0])
+        .map(|frame| {
+            renderer.sample(frame as u64, playback_rate, &mut sample);
+            sample[0]
+        })
         .collect()
 }
 
@@ -296,14 +301,17 @@ fn draining_fades_without_a_click_and_the_tail_finishes() {
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let mut before = Vec::new();
+    let mut sample = [0.0];
     for frame in 0..SETTLE {
-        before.push(renderer.sample(frame as u64, 1.0).0[0]);
+        renderer.sample(frame as u64, 1.0, &mut sample);
+        before.push(sample[0]);
     }
     renderer.begin_tail();
     let mut after = Vec::new();
     let mut finished = false;
     for frame in 0..12_000 {
-        let (value, ended, _) = renderer.sample((SETTLE + frame) as u64, 1.0);
+        let mut value = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let (ended, _) = renderer.sample((SETTLE + frame) as u64, 1.0, &mut value);
         after.push(value[0]);
         finished |= ended;
     }
@@ -354,7 +362,7 @@ fn mixed_with_pin_moves(frames: usize, block: usize) -> Vec<f32> {
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     audio
-        .set_graph_value(voice, "speed", GraphValue::Float(0.9), frames as u64 / 2)
+        .set_graph_value(voice, "speed", AudioGraphValue::Float(0.9), frames as u64 / 2)
         .unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; frames];
@@ -406,11 +414,11 @@ fn rendering_allocates_nothing() {
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
-            renderer.sample(frame, 1.0);
+            renderer.sample(frame, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
         renderer.begin_tail();
         for frame in 4_800..9_600 {
-            renderer.sample(frame, 1.0);
+            renderer.sample(frame, 1.0, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -443,7 +451,7 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
 
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
-    audio.replace_graph(voice, &new, 1_000, AudioFade::NONE).unwrap();
+    audio.replace_graph(voice, &new, 1_000, AudioFade::IMMEDIATE).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_000];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));
@@ -451,12 +459,12 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
 
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
-        GraphReplacementState::Complete
+        AudioGraphReplacementState::Complete
     );
     assert_eq!(&output[..1_000], &alone(&old)[..1_000]);
     assert_eq!(&output[1_000..], &alone(&new)[..3_000]);
     audio
-        .set_graph_value(voice, "speed", GraphValue::Float(0.9), 4_100)
+        .set_graph_value(voice, "speed", AudioGraphValue::Float(0.9), 4_100)
         .expect("the replacement's own pins answer");
 }
 
@@ -484,7 +492,7 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
     assert!(output[8_000..].iter().any(|sample| sample.abs() > 0.01));
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
-        GraphReplacementState::Complete
+        AudioGraphReplacementState::Complete
     );
 }
 
@@ -494,7 +502,7 @@ fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     let mut original =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&source, None, &AudioMemory::default()).unwrap();
     for frame in 0..2_711 {
-        original.sample(frame, 0.791);
+        original.sample(frame, 0.791, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     let size = original.snapshot_size().unwrap();
     let mut bytes = vec![0; size];
@@ -514,14 +522,12 @@ fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
             restored.begin_tail();
         }
         let rate = if frame < 5_000 { 1.319 } else { 0.713 };
-        let expected = original.sample(frame, rate);
-        let actual = restored.sample(frame, rate);
-        assert_eq!(
-            actual.0.map(f32::to_bits),
-            expected.0.map(f32::to_bits),
-            "frame {frame}"
-        );
-        assert_eq!((actual.1, actual.2), (expected.1, expected.2));
+        let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+        let expected_end = original.sample(frame, rate, &mut expected);
+        let actual_end = restored.sample(frame, rate, &mut actual);
+        assert_eq!(actual.map(f32::to_bits), expected.map(f32::to_bits), "frame {frame}");
+        assert_eq!(actual_end, expected_end);
     }
 
     let mut trailing = bytes.clone();

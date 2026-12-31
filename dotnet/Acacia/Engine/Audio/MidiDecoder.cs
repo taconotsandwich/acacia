@@ -12,8 +12,11 @@ public sealed unsafe class MidiDecoder : IDisposable
 
     public MidiDecoder(int maxMessageBytes = 4096)
     {
-        if (maxMessageBytes is < 3 or > MidiMessage.MaxBytes)
-            throw new ArgumentOutOfRangeException(nameof(maxMessageBytes));
+        AudioGuards.RequireParameter(
+            maxMessageBytes is >= 3 and <= MidiMessage.MaxBytes,
+            "MIDI",
+            "decoder capacity must be 3..=1048576 bytes"
+        );
         _buffer = new byte[maxMessageBytes];
         ulong handle;
         AudioInterop.Check(

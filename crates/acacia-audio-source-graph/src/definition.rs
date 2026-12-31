@@ -8,12 +8,12 @@ use acacia_core::{Asset, Resource};
 pub enum SourceGraphNodeKind<H: ControlHost> {
     Input {
         name: String,
-        signal: GraphSignal,
+        signal: AudioGraphSignal,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        default: Option<GraphValue>,
+        default: Option<AudioGraphValue>,
     },
     Constant {
-        value: GraphValue,
+        value: AudioGraphValue,
     },
     Oscillator {
         options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
@@ -28,7 +28,7 @@ pub enum SourceGraphNodeKind<H: ControlHost> {
     },
     Granular {
         clip: String,
-        options: acacia_audio_voice::voice::granular::GranularOptions,
+        options: acacia_audio_voice::voice::granular::AudioGranularOptions,
         #[serde(default = "enabled")]
         autoplay: bool,
     },
@@ -50,12 +50,12 @@ pub enum SourceGraphNodeKind<H: ControlHost> {
     /// Emits true when a is greater than b.
     Greater,
     Select {
-        signal: GraphSignal,
+        signal: AudioGraphSignal,
     },
     /// Separates graph execution into read-old-state and write-new-state phases.
     /// At least one frame is required, including for value and trigger feedback.
     Delay {
-        signal: GraphSignal,
+        signal: AudioGraphSignal,
         frames: u32,
     },
     OnStart,
@@ -68,7 +68,7 @@ pub enum SourceGraphNodeKind<H: ControlHost> {
     },
     TriggerGate,
     SampleHold {
-        initial: GraphValue,
+        initial: AudioGraphValue,
     },
     /// Band-passed noise whose center and level follow a speed value pin.
     Wind {
@@ -128,12 +128,12 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         self
     }
 
-    pub fn connect(&mut self, from: GraphPin, to: GraphPin) -> &mut Self {
+    pub fn connect(&mut self, from: AudioGraphPin, to: AudioGraphPin) -> &mut Self {
         self.connections.push(GraphConnection { from, to });
         self
     }
 
-    pub fn output(&mut self, name: impl Into<String>, source: GraphPin) -> &mut Self {
+    pub fn output(&mut self, name: impl Into<String>, source: AudioGraphPin) -> &mut Self {
         self.outputs.push(GraphOutput {
             name: name.into(),
             source,

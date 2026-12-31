@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessSnapshot};
+use acacia_audio_analysis::{AudioLoudnessHistogram, AudioLoudnessSnapshot, LoudnessAnalyzer};
 
 /// The analyzer slot the loudness tap takes on every bus.
 const LOUDNESS_SLOT: usize = 1;
@@ -59,19 +59,19 @@ impl<H: ControlHost> AudioMixer<H> {
 
     /// The newest reading of the bus, or `None` while no tap runs or none
     /// has completed a block yet.
-    pub fn loudness(&self, bus: AudioBusId) -> Option<LoudnessSnapshot> {
+    pub fn loudness(&self, bus: AudioBusId) -> Option<AudioLoudnessSnapshot> {
         self.bus(bus)
             .and_then(|info| info.loudness.as_ref())
             .and_then(|shared| shared.read())
     }
 
-    pub fn loudness_histogram(&self, bus: AudioBusId) -> Option<LoudnessHistogram> {
-        let mut histogram = LoudnessHistogram::default();
+    pub fn loudness_histogram(&self, bus: AudioBusId) -> Option<AudioLoudnessHistogram> {
+        let mut histogram = AudioLoudnessHistogram::default();
         self.read_loudness_histogram(bus, &mut histogram).then_some(histogram)
     }
 
     /// Reuse the histogram buffer, with a snapshot from the same publication.
-    pub fn read_loudness_histogram(&self, bus: AudioBusId, histogram: &mut LoudnessHistogram) -> bool {
+    pub fn read_loudness_histogram(&self, bus: AudioBusId, histogram: &mut AudioLoudnessHistogram) -> bool {
         self.bus(bus)
             .and_then(|info| info.loudness.as_ref())
             .is_some_and(|shared| shared.read_histogram(histogram))

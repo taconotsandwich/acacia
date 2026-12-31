@@ -4,7 +4,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 use crate::value;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_device::AudioState;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_audio_set_stream_buffers(options: In<'_, FfiAudioStream
             Ok(options) => options,
             Err(err) => return report("options", err),
         };
-        let options = StreamBufferOptions {
+        let options = AudioStreamBufferOptions {
             ring_ms: options.ring_ms,
             decode_frames: options.decode_frames,
             read_chunk_bytes: options.read_chunk_bytes,

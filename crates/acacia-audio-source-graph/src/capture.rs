@@ -1,4 +1,4 @@
-use crate::GraphValue;
+use crate::AudioGraphValue;
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -30,7 +30,7 @@ pub struct RecordedGraphInput {
     pub graph_id: u64,
     pub input: usize,
     pub at: u64,
-    pub value: Option<GraphValue>,
+    pub value: Option<AudioGraphValue>,
     pub submitted_dsp_sample: u64,
     pub disposition: GraphInputDisposition,
     pub application: Option<GraphInputApplication>,
@@ -108,7 +108,7 @@ pub trait GraphInputCapture: Send + Sync {
 #[derive(Debug, Clone, Copy)]
 struct ReplayInput {
     input: usize,
-    value: Option<GraphValue>,
+    value: Option<AudioGraphValue>,
     application: GraphInputApplication,
 }
 
@@ -145,7 +145,7 @@ impl ReplayGraphInputs {
         })
     }
 
-    fn next(&mut self, tick: u64, dsp_sample: u64, order: u64) -> Option<(usize, Option<GraphValue>)> {
+    fn next(&mut self, tick: u64, dsp_sample: u64, order: u64) -> Option<(usize, Option<AudioGraphValue>)> {
         let next = self.inputs.get(self.cursor)?;
         if next.application.sample_index > tick {
             return None;
@@ -169,7 +169,7 @@ impl ReplayGraphInputs {
         tick: u64,
         dsp_sample: u64,
         order: &mut u64,
-        mut set: impl FnMut(usize, Option<GraphValue>),
+        mut set: impl FnMut(usize, Option<AudioGraphValue>),
     ) {
         while let Some((index, value)) = self.next(tick, dsp_sample, *order) {
             set(index, value);
@@ -208,7 +208,7 @@ impl ReplayGraphInputs {
         id: u64,
         at: u64,
         input: usize,
-        value: Option<GraphValue>,
+        value: Option<AudioGraphValue>,
         tick: u64,
     ) -> Result<bool, acacia_audio_effects::AudioProcessorSnapshotError> {
         let Ok(index) = self.recorded.binary_search_by_key(&id, |record| record.id) else {
@@ -216,7 +216,7 @@ impl ReplayGraphInputs {
         };
         let record = &self.recorded[index];
         let equal = match (record.value, value) {
-            (Some(GraphValue::Float(a)), Some(GraphValue::Float(b))) => a.to_bits() == b.to_bits(),
+            (Some(AudioGraphValue::Float(a)), Some(AudioGraphValue::Float(b))) => a.to_bits() == b.to_bits(),
             (a, b) => a == b,
         };
         if record.at != at

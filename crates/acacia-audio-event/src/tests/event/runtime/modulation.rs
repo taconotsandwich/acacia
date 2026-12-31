@@ -28,7 +28,7 @@ fn event_modulator_handles_survive_stop_start_and_reject_release() {
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(1);
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

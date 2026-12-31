@@ -304,7 +304,7 @@ fn a_transition_keeps_each_voice_on_its_layer() {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::NextBeat,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: AudioTransitionLatePolicy::default(),
     }];
     let id = begin(&mut h, event);
@@ -346,7 +346,7 @@ fn a_blend_under_a_sequence_under_a_random_container_reads_its_own_parameter() {
         sequence: Some(SequenceSettings {
             mode: SequenceMode::Continuous,
             loop_count: 2,
-            item_crossfade: AudioFade::NONE,
+            item_crossfade: AudioFade::IMMEDIATE,
         }),
     });
     sequence.name = "sequence".into();

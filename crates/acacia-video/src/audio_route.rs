@@ -97,7 +97,7 @@ pub(crate) fn route_audio_and_master(
                 .try_send(AudioCommand::SetVoiceVolume {
                     voice_id: AudioVoiceId(voice),
                     volume,
-                    fade: AudioFade::NONE,
+                    fade: AudioFade::IMMEDIATE,
                 })
                 .is_ok()
         {
@@ -176,7 +176,7 @@ fn start_stream_voice(
             start_frame: 0,
             looping: session.looping(),
             loop_region: None,
-            fade_in: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
             volume,
             playback_rate: speed,
             pan: 0.0,
@@ -295,7 +295,7 @@ pub(crate) fn stop_audio(session: &mut PlaybackSession, audio_state: Option<&Aud
         if audio_state
             .try_send(AudioCommand::StopVoice {
                 voice_id: AudioVoiceId(voice),
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             })
             .is_err()
         {

@@ -98,6 +98,7 @@ public readonly record struct AudioBank(ulong Value)
         where T : Asset
     {
         ulong bank = RequireId();
+        byte[] utf8 = AudioBanks.EntryName(name);
         AudioBankAssetKind kind =
             typeof(T) == typeof(AudioClipAsset) ? AudioBankAssetKind.Clip
             : typeof(T) == typeof(AudioEventAsset) ? AudioBankAssetKind.Event
@@ -105,8 +106,7 @@ public readonly record struct AudioBank(ulong Value)
             : typeof(T) == typeof(AudioSnapshotAsset) ? AudioBankAssetKind.Snapshot
             : typeof(T) == typeof(AudioLanguageVariantsAsset) ? AudioBankAssetKind.LanguageVariants
             : typeof(T) == typeof(AudioSurfaceMaterialAsset) ? AudioBankAssetKind.SurfaceMaterial
-            : throw new ArgumentException("Type is not an audio bank asset.");
-        byte[] utf8 = AudioBanks.Name(name);
+            : throw AudioException.InvalidParameter("audio bank", "bank asset type does not match");
         byte* bytes = stackalloc byte[16];
         ulong handle;
         fixed (byte* text = utf8)
@@ -146,7 +146,7 @@ public readonly record struct AudioBank(ulong Value)
     public unsafe AudioBankAssetKind AssetKind(string name)
     {
         ulong id = RequireId();
-        byte[] utf8 = AudioBanks.Name(name);
+        byte[] utf8 = AudioBanks.EntryName(name);
         byte kind;
         fixed (byte* text = utf8)
             AudioInterop.Check(
@@ -162,7 +162,7 @@ public readonly record struct AudioBank(ulong Value)
     public unsafe void RemoveAsset(string name)
     {
         ulong id = RequireId();
-        byte[] utf8 = AudioBanks.Name(name);
+        byte[] utf8 = AudioBanks.EntryName(name);
         fixed (byte* text = utf8)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_bank_remove_asset(id, (IntPtr)text, utf8.Length),
@@ -173,7 +173,7 @@ public readonly record struct AudioBank(ulong Value)
     public unsafe string AssetReference(string name)
     {
         ulong id = RequireId();
-        byte[] utf8 = AudioBanks.Name(name);
+        byte[] utf8 = AudioBanks.EntryName(name);
         return AudioInterop.ReadText(0, (_, buffer, length) =>
         {
             fixed (byte* text = utf8)
@@ -189,9 +189,9 @@ public readonly record struct AudioBank(ulong Value)
     public unsafe void LoadClip(string name, string path, AudioBankLoadOptions options)
     {
         ulong id = RequireId();
+        byte[] key = AudioBanks.Name(name);
         options.Validate();
         ArgumentException.ThrowIfNullOrEmpty(path);
-        byte[] key = AudioBanks.Name(name);
         byte[] file = RuntimeReferenceGuards.StrictUtf8.GetBytes(path);
         fixed (byte* keyPtr = key)
         fixed (byte* pathPtr = file)
@@ -215,10 +215,10 @@ public readonly record struct AudioBank(ulong Value)
     public unsafe void LoadClip(string name, ReadOnlySpan<byte> encoded, AudioBankLoadOptions options)
     {
         ulong id = RequireId();
+        byte[] key = AudioBanks.Name(name);
         options.Validate();
         if (encoded.IsEmpty)
             throw new ArgumentException("Encoded audio is empty.", nameof(encoded));
-        byte[] key = AudioBanks.Name(name);
         fixed (byte* keyPtr = key)
         fixed (byte* data = encoded)
             AudioInterop.Check(

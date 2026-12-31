@@ -158,7 +158,7 @@ impl BindingsPanel {
 
     fn set_meter(&self, document: &mut DocumentSession) -> Result<(), String> {
         let bus = self.typed(METER_BUS);
-        let defaults = acacia_audio::EnvelopeOptions::default();
+        let defaults = acacia_audio::AudioEnvelopeOptions::default();
         let edits = plan_set_meter(
             document.text(),
             bus,

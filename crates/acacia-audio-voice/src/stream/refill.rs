@@ -28,7 +28,7 @@ pub(super) struct DecodedStream {
     requested_capacity: usize,
     replacement: Option<crate::voice::stream::resize::PreparedStreamBuffer>,
     restart: Option<(std::sync::Arc<super::restart::RestartSignal>, u64, u64)>,
-    buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+    buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
     producer: StreamingVoiceProducer,
     decoder: Option<Box<dyn AudioDecoder>>,
     looping: bool,
@@ -47,7 +47,7 @@ impl DecodedStream {
         looping: bool,
         loop_region: Option<Range<u64>>,
         mut producer: StreamingVoiceProducer,
-        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
+        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions,
         input: DecodeInput,
         diagnostics: &AudioDiagnostics,
     ) -> Self {

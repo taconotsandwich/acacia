@@ -2,8 +2,8 @@
 //! limit, and how the rest duck. Which groups an event joins is the event's own.
 
 use acacia_audio::{
-    AudioConcurrencyRule, AudioEvent, AudioMixerSettings, ConcurrencyDucking, ConcurrencySettings, DuckingMode,
-    FadeShape,
+    AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioEvent,
+    AudioMixerSettings, FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
@@ -44,12 +44,12 @@ pub fn parse_steal_shape(text: &str) -> Result<FadeShape, MixerPlanError> {
     named(text, "a fade shape", SHAPES)
 }
 
-pub fn parse_ducking_mode(text: &str) -> Result<DuckingMode, MixerPlanError> {
+pub fn parse_ducking_mode(text: &str) -> Result<AudioDuckingMode, MixerPlanError> {
     named(text, "a ducking mode", MODES)
 }
 
 /// What the mixer declares for `name`, or what a new group starts from.
-pub fn group_settings(config: &AudioMixerSettings, name: &str) -> ConcurrencySettings {
+pub fn group_settings(config: &AudioMixerSettings, name: &str) -> AudioConcurrencySettings {
     config
         .concurrency
         .iter()
@@ -81,7 +81,11 @@ fn undeclared_tables(text: &str, index: usize) -> Result<Vec<FieldEdit>, MixerPl
 
 /// Give the group `name` these settings, declaring it if the mixer does not. One
 /// undo step, however many values it takes.
-pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> Result<Vec<FieldEdit>, MixerPlanError> {
+pub fn plan_set_group(
+    text: &str,
+    name: &str,
+    settings: AudioConcurrencySettings,
+) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let declared = config.concurrency.iter().position(|group| group.name == name);
     let index = declared.unwrap_or(config.concurrency.len());
@@ -156,7 +160,7 @@ fn describe(group: &ConcurrencyGroupConfig) -> String {
         ));
     }
     let ducking = settings.ducking;
-    if ducking != ConcurrencyDucking::default() {
+    if ducking != AudioConcurrencyDucking::default() {
         parts.push(format!(
             "ducks by {} on {}, attack {} s, recovery {} s{}",
             ducking.volume_scale,

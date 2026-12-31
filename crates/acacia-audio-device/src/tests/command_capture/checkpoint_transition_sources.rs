@@ -120,7 +120,7 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
     renderer.control.take();
     let mut graph = GraphVoice::new(renderer).unwrap();
     for at in 0..131 {
-        graph.sample(at, 0.7);
+        graph.sample(at, 0.7, &mut [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
     }
     let (mut transition, ready, _) = transitions::waiting(old, 80, false, AudioTransitionLatePolicy::WaitForReady);
     transition.voices[0] = Some(

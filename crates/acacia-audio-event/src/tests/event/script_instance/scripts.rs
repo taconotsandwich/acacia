@@ -22,7 +22,9 @@ impl Update for HeldEventScript {
     fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
         self.frames += 1;
         if self.frames == 3 {
-            self.instance.stop(ctx, AudioFade::NONE).expect("stop the held event");
+            self.instance
+                .stop(ctx, AudioFade::IMMEDIATE)
+                .expect("stop the held event");
         }
     }
 }
@@ -91,7 +93,7 @@ impl Update for DeclaredAudioEventScript {
             return;
         }
         if !self.markers.is_empty() && self.stops == 0 && self.instance.state(ctx).unwrap() == EventState::Playing {
-            self.instance.stop(ctx, AudioFade::NONE).unwrap();
+            self.instance.stop(ctx, AudioFade::IMMEDIATE).unwrap();
         }
     }
 }

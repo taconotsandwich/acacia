@@ -28,14 +28,15 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 pub use channels::{
-    AmbisonicFormat, AudioChannelMixMatrix, AudioSpeakerLayout, MAX_AUDIO_CHANNELS, PreparedMixMatrix, Speaker,
+    AudioAmbisonicFormat, AudioChannelMixMatrix, AudioSpeaker, AudioSpeakerLayout, MAX_AUDIO_CHANNELS,
+    PreparedMixMatrix,
 };
 pub use clip::generated::WaveformInternal;
 pub use clip::{
     AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue, AudioSampleLoop,
     AudioWaveform,
 };
-pub use concurrency::ConcurrencyOptions;
+pub use concurrency::AudioConcurrencyOptions;
 pub use error::{AudioError, AudioInputPermission, GraphError};
 pub use memory::samples::AudioSampleMemory;
 pub use memory::{AudioMemory, AudioMemoryCategory, AudioMemoryUsage};

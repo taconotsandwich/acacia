@@ -1,8 +1,8 @@
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioError;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::SourceGraphOptions;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 use super::*;
 
@@ -40,7 +40,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
                     &AudioMemory::default(),
                     None,
                     SAMPLE_RATE,
-                    SourceGraphOptions::default(),
+                    AudioSourceGraphOptions::default(),
                     |_| None,
                 ),
                 Err(AudioError::InvalidGraph(_))
@@ -51,7 +51,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     let kind = SourceGraphNodeKind::Wind {
         options: WindOptions::default(),
     };
-    let names = |pins: Vec<acacia_audio_source_graph::GraphNodePin>| {
+    let names = |pins: Vec<acacia_audio_source_graph::AudioGraphNodePin>| {
         pins.into_iter()
             .map(|pin| (pin.name, pin.signal, pin.required))
             .collect::<Vec<_>>()
@@ -59,12 +59,12 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     assert_eq!(
         names(kind.input_pins(None).unwrap()),
         [
-            ("speed".to_string(), GraphSignal::Float, false),
-            ("intensity".to_string(), GraphSignal::Float, false),
+            ("speed".to_string(), AudioGraphSignal::Float, false),
+            ("intensity".to_string(), AudioGraphSignal::Float, false),
         ]
     );
     assert_eq!(
         names(kind.output_pins()),
-        [("audio".to_string(), GraphSignal::Audio { channels: 1 }, false)]
+        [("audio".to_string(), AudioGraphSignal::Audio { channels: 1 }, false)]
     );
 }

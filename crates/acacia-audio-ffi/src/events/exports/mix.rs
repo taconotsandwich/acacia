@@ -2,7 +2,7 @@ use acacia_scripting_core::StatusCode;
 
 use crate::device::voice::with_audio_state_mut;
 use acacia_audio_core::{AudioBusId, AudioError};
-use acacia_audio_mixer::{schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode};
+use acacia_audio_mixer::{schema::hdr::AudioHdrConfig, schema::hdr::AudioHdrReleaseMode};
 
 /// `enabled` zero clears the window and the other values are not read.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -21,14 +21,14 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
             let config = if enabled == 0 {
                 None
             } else {
-                Some(HdrConfig {
+                Some(AudioHdrConfig {
                     threshold_db,
                     ratio,
                     attack_seconds,
                     release_seconds,
                     release_mode: match release_mode {
-                        0 => HdrReleaseMode::Linear,
-                        1 => HdrReleaseMode::Exponential,
+                        0 => AudioHdrReleaseMode::Linear,
+                        1 => AudioHdrReleaseMode::Exponential,
                         _ => {
                             return Err(AudioError::InvalidParameter {
                                 name: "HDR release mode",

@@ -12,10 +12,12 @@ public readonly record struct AudioTimeStretchOptions(
 
     internal void Validate()
     {
-        if (!float.IsFinite(Tempo) || Tempo < 0.25f || Tempo > 4)
-            throw new ArgumentOutOfRangeException(nameof(Tempo));
-        if (!float.IsFinite(TransposeSemitones) || TransposeSemitones < -24 || TransposeSemitones > 24)
-            throw new ArgumentOutOfRangeException(nameof(TransposeSemitones));
+        AudioGuards.RequireParameter(Tempo is >= 0.25f and <= 4f, "tempo", "must be finite and in 0.25..=4.0");
+        AudioGuards.RequireParameter(
+            TransposeSemitones is >= -24f and <= 24f,
+            "transposition",
+            "must be finite and in -24..=24 semitones"
+        );
         if (Quality > AudioTimeStretchQuality.HighQuality)
             throw new ArgumentOutOfRangeException(nameof(Quality));
     }

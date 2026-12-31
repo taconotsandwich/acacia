@@ -30,7 +30,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
                     &layers,
                     false,
                     false,
-                    AudioFade::NONE,
+                    AudioFade::IMMEDIATE,
                     Default::default(),
                     acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
                     false,
@@ -151,7 +151,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
                             bus: acacia_audio_core::AudioBusId(0),
                             volume: 1.0,
                             priority: 128,
-                            fade_in: AudioFade::NONE,
+                            fade_in: AudioFade::IMMEDIATE,
                         },
                     )
                     .map(drop)

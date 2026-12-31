@@ -122,7 +122,7 @@ impl FormatAdapter {
         let channels = usize::from(source.channels);
         let matrix_bytes = channels * usize::from(destination.channels) * size_of::<f32>();
         let layout_bytes = if destination_layout.is_none() && destination.channels <= 2 {
-            usize::from(destination.channels) * size_of::<acacia_audio_core::Speaker>()
+            usize::from(destination.channels) * size_of::<acacia_audio_core::AudioSpeaker>()
         } else {
             0
         };

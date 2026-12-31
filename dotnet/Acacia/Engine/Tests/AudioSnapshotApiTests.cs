@@ -8,9 +8,37 @@ public class AudioSnapshotApiTests
     [Fact]
     public void SnapshotControlsValidateArgumentsAndReportUnavailableRuntime()
     {
-        Assert.Throws<ArgumentException>(() => AudioMixer.ActivateSnapshot("", 0));
+        Assert.Equal(
+            "invalid audio event: unknown snapshot ''",
+            AudioExceptionTests.Refused(AudioError.InvalidEvent, () => AudioMixer.ActivateSnapshot("", 0)).Message
+        );
+        Assert.Equal(
+            "invalid audio event: unknown active snapshot ''",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidEvent, () => AudioMixer.DeactivateSnapshot("", AudioFade.Immediate))
+                .Message
+        );
+        Assert.Throws<ArgumentException>(() => AudioMixer.ActivateSnapshot(" ", AudioFade.Immediate));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.ActivateSnapshot("room", float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.DeactivateSnapshot("room", -1));
+        foreach (float seconds in new[] { float.NaN, -1f })
+        {
+            var fade = new AudioFade { Seconds = seconds };
+            Assert.Equal(
+                "invalid audio parameter seconds: must be finite and non-negative",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () => AudioMixer.ActivateSnapshot("", fade))
+                    .Message
+            );
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => AudioMixer.DeactivateSnapshot("room", fade));
+            Assert.Equal(
+                "invalid audio parameter fade: must be finite and non-negative",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () => AudioMixer.MasterBus.FadeVolumeTo(1, fade))
+                    .Message
+            );
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new AudioVca(0).FadeVolumeTo(1, fade));
+        }
         Assert.Throws<ArgumentException>(() => AudioMixer.IsSnapshotActive(" "));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.RegisterSnapshot(null!));
         Assert.Throws<ArgumentException>(() => AudioMixer.RegisterSnapshot(new AudioSnapshotAsset(AssetId.Empty, 1)));
@@ -28,6 +56,9 @@ public class AudioSnapshotApiTests
         Assert.Throws<InvalidOperationException>(() => snapshot.FadeOutSeconds);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             AudioMixer.ActivateSnapshot(snapshot, AudioFade.Linear(float.NaN))
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioMixer.ActivateSnapshot(snapshot, new AudioFade { Seconds = float.NaN })
         );
     }
 }

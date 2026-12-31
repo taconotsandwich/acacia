@@ -14,7 +14,7 @@ pub(crate) enum StartSource<'a> {
     ),
     Graph(&'a acacia_audio_source_graph::AudioSourceGraph),
     Oscillator(AudioOscillatorOptions),
-    Granular(&'a AudioClip, acacia_audio_voice::voice::granular::GranularOptions),
+    Granular(&'a AudioClip, acacia_audio_voice::voice::granular::AudioGranularOptions),
 }
 
 impl<'a> StartSource<'a> {
@@ -28,7 +28,7 @@ impl<'a> StartSource<'a> {
                 .outputs
                 .iter()
                 .find_map(|pin| match (&*pin.name, pin.signal) {
-                    ("audio", acacia_audio_source_graph::GraphSignal::Audio { channels }) => Some(channels),
+                    ("audio", acacia_audio_source_graph::AudioGraphSignal::Audio { channels }) => Some(channels),
                     _ => None,
                 })
                 .expect("prepared graph has an audio output"),

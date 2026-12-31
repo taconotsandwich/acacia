@@ -1,6 +1,6 @@
+use super::AudioGraphSignal;
+use super::AudioGraphValue;
 use super::AudioSourceGraphDefinition;
-use super::GraphSignal;
-use super::GraphValue;
 use super::SourceGraphNodeKind;
 use acacia_audio_core::GraphError;
 
@@ -48,13 +48,13 @@ enum Sample {
 }
 
 impl Sample {
-    fn zero(signal: GraphSignal) -> Self {
+    fn zero(signal: AudioGraphSignal) -> Self {
         match signal {
-            GraphSignal::Audio { .. } => Self::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]),
-            GraphSignal::Float => Self::Float(0.0),
-            GraphSignal::Integer => Self::Integer(0),
-            GraphSignal::Boolean => Self::Boolean(false),
-            GraphSignal::Trigger => Self::Trigger(false),
+            AudioGraphSignal::Audio { .. } => Self::Audio([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]),
+            AudioGraphSignal::Float => Self::Float(0.0),
+            AudioGraphSignal::Integer => Self::Integer(0),
+            AudioGraphSignal::Boolean => Self::Boolean(false),
+            AudioGraphSignal::Trigger => Self::Trigger(false),
         }
     }
     fn float(&self) -> f32 {
@@ -64,21 +64,25 @@ impl Sample {
     fn boolean(&self) -> bool {
         matches!(self, Self::Boolean(true) | Self::Trigger(true))
     }
-    fn audio(&self) -> [f32; acacia_audio_core::MAX_AUDIO_CHANNELS] {
-        if let Self::Audio(value) = self {
-            *value
-        } else {
-            [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]
-        }
+    /// Copies the first channels of an audio frame into `output`; a scalar,
+    /// and every channel past the frame, is silence.
+    fn audio_into(&self, output: &mut [f32]) {
+        let Self::Audio(frame) = self else {
+            output.fill(0.0);
+            return;
+        };
+        let channels = output.len().min(frame.len());
+        output[..channels].copy_from_slice(&frame[..channels]);
+        output[channels..].fill(0.0);
     }
 }
 
-impl From<GraphValue> for Sample {
-    fn from(value: GraphValue) -> Self {
+impl From<AudioGraphValue> for Sample {
+    fn from(value: AudioGraphValue) -> Self {
         match value {
-            GraphValue::Float(value) => Self::Float(value),
-            GraphValue::Integer(value) => Self::Integer(value),
-            GraphValue::Boolean(value) => Self::Boolean(value),
+            AudioGraphValue::Float(value) => Self::Float(value),
+            AudioGraphValue::Integer(value) => Self::Integer(value),
+            AudioGraphValue::Boolean(value) => Self::Boolean(value),
         }
     }
 }
@@ -92,12 +96,15 @@ struct Node {
 #[derive(Debug)]
 enum NodeState {
     Input(usize),
-    Constant(GraphValue),
+    Constant(AudioGraphValue),
     Oscillator {
         source: acacia_audio_voice::voice::oscillator::Oscillator,
         options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions,
     },
-    Clip(Box<dyn clip::GraphClip>),
+    Clip {
+        clip: Box<dyn clip::GraphClip>,
+        channels: usize,
+    },
     Granular {
         source: Box<acacia_audio_voice::voice::granular::Granulator>,
         playing: bool,
@@ -151,7 +158,7 @@ pub struct GraphRenderer {
     delays: DspBuffer<usize>,
     values: DspBuffer<Sample>,
     input_values: DspBuffer<Sample>,
-    input_signals: DspBuffer<GraphSignal>,
+    input_signals: DspBuffer<AudioGraphSignal>,
     output: usize,
     completion: Option<usize>,
     channels: usize,

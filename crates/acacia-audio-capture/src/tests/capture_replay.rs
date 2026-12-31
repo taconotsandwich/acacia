@@ -330,7 +330,7 @@ fn a_bus_graph_whose_master_lost_its_name_is_not_captured() {
 
 #[test]
 fn a_graph_voice_recorded_without_its_graph_history_is_refused() {
-    use acacia_audio_source_graph::GraphPin;
+    use acacia_audio_source_graph::AudioGraphPin;
     use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 
     let (log, _) = session();
@@ -352,7 +352,7 @@ fn a_graph_voice_recorded_without_its_graph_history_is_refused() {
                 options: Default::default(),
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     voice.playback.source = crate::RecordedSource::Graph {
         graph: Box::new(crate::RecordedGraph {
             id: 9,
@@ -411,7 +411,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
     use acacia_audio_source_graph::runtime::replacement::{
         GraphReplacement, GraphReplacementInternal, GraphVoice, GraphVoiceInternal,
     };
-    use acacia_audio_source_graph::{AudioSourceGraph, GraphPin};
+    use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraph};
     use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
     fn tone(memory: &AudioMemory, frequency: f64) -> AudioSourceGraph {
@@ -426,7 +426,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
                     },
                 },
             )
-            .output("audio", GraphPin::new(1, "audio"));
+            .output("audio", AudioGraphPin::new(1, "audio"));
         definition
             .prepare(memory, None, 48_000, Default::default(), |_| None)
             .unwrap()

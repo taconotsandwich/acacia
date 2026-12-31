@@ -228,7 +228,7 @@ impl AudioEvents {
             let waiting = entry.last_start.is_some_and(|start| start > clock);
             if waiting
                 && self.instances.contains_key(&child)
-                && let Err(error) = self.stop(child, AudioFade::NONE)
+                && let Err(error) = self.stop(child, AudioFade::IMMEDIATE)
             {
                 entry.error = Some(error.to_string());
             }

@@ -12,10 +12,15 @@ public class AudioModulationTests
         var bus = new AudioBus(AudioBusId.Master);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => bus.SetModulator(slot, null));
-            Assert.Throws<ArgumentOutOfRangeException>(() => bus.GetModulator(slot));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bus.SetModulator(slot, null));
+            Assert.Equal(
+                "invalid audio parameter modulator slot: must be in 0..8",
+                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bus.GetModulator(slot)).Message
+            );
         }
-        Assert.Throws<ArgumentOutOfRangeException>(() => bus.SetModulator(0, new AudioRandomModulator(1, 0)));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            bus.SetModulator(0, new AudioRandomModulator(1, 0))
+        );
         Assert.Throws<InvalidOperationException>(() => bus.SetModulator(0, null));
         Assert.Throws<InvalidOperationException>(() => bus.GetModulator(0));
         var handle = AudioModulation
@@ -96,15 +101,15 @@ public class AudioModulationTests
         var instance = new AudioEventInstance(42);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectKind(slot));
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectParameter(slot, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectParameter(slot, 0, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectBypass(slot));
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectBypass(slot, false));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectKind(slot));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectParameter(slot, 0));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectParameter(slot, 0, 0));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectBypass(slot));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectBypass(slot, false));
         }
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetEffectParameter(0, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectParameter(0, -1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetEffectParameter(0, 0, float.NaN));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectParameter(0, -1));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectParameter(0, -1, 0));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.SetEffectParameter(0, 0, float.NaN));
         Assert.Throws<InvalidOperationException>(() => instance.EffectCount);
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectKind(0));
         Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameter(0, 0));
@@ -135,7 +140,7 @@ public class AudioModulationTests
     {
         var instance = new AudioEventInstance(42);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetModulator(slot));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetModulator(slot));
         Assert.Throws<InvalidOperationException>(() => instance.GetModulator(0));
         instance.Invalidate();
         Assert.Throws<ObjectDisposedException>(() => instance.GetModulator(0));
@@ -189,23 +194,56 @@ public class AudioModulationTests
     }
 
     [Fact]
+    public void EachTargetNamesItsKindAndCarriesItToNative()
+    {
+        foreach (
+            (AudioModulationTarget target, AudioModulationTargetKind kind, byte native) in new[]
+            {
+                (default(AudioModulationTarget), AudioModulationTargetKind.Volume, (byte)0),
+                (AudioModulationTarget.Volume, AudioModulationTargetKind.Volume, (byte)0),
+                (AudioModulationTarget.PlaybackRate, AudioModulationTargetKind.PlaybackRate, (byte)1),
+                (AudioModulationTarget.SendLevel(new AudioBusId(9)), AudioModulationTargetKind.SendLevel, (byte)2),
+                (
+                    AudioModulationTarget.EffectParameter(0, AudioEffectKind.Gain, 0, 1),
+                    AudioModulationTargetKind.EffectParameter,
+                    (byte)3
+                ),
+                (AudioModulationTarget.Pan, AudioModulationTargetKind.Pan, (byte)4),
+                (AudioModulationTarget.Transposition(), AudioModulationTargetKind.Transposition, (byte)5),
+            }
+        )
+        {
+            Assert.Equal(kind, target.Kind);
+            FfiAudioModulator value = new AudioRandomModulator(0, 1) { Target = target }.ToNative();
+            Assert.Equal(native, value.Target);
+            Assert.Equal(kind, AudioModulator.FromNative(value)!.Target.Kind);
+        }
+    }
+
+    [Fact]
     public void EffectModulationRejectsInvalidTargetsAndBipolarMultipliers()
     {
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                AudioModulationTarget.EffectParameter(slot, AudioEffectKind.Gain, 0, 1)
+            Assert.Equal(
+                "invalid audio parameter effect modulator: requires slot 0..8, finite amount and a valid parameter "
+                    + "index; latency-changing lookahead is not modulatable",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () =>
+                        AudioModulationTarget.EffectParameter(slot, AudioEffectKind.Gain, 0, 1)
+                    )
+                    .Message
             );
         foreach (AudioEffectKind kind in new[] { (AudioEffectKind)255 })
             Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.EffectParameter(0, kind, 0, 1));
         foreach (int parameter in new[] { -1, 65536 })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 AudioModulationTarget.EffectParameter(0, AudioEffectKind.Gain, parameter, 1)
             );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioModulationTarget.EffectParameter(0, AudioEffectKind.Limiter, 1, 1)
         );
         foreach (float amount in new[] { float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                 AudioModulationTarget.EffectParameter(0, AudioEffectKind.Gain, 0, amount)
             );
         foreach (
@@ -216,8 +254,14 @@ public class AudioModulationTests
                 AudioModulationTarget.SendLevel(new AudioBusId(9)),
             }
         )
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new AudioRandomModulator(-1, 1) { Target = target }.ToNative()
+            Assert.Equal(
+                "invalid audio parameter modulator: volume, playback_rate and send replacement values or "
+                    + "multipliers must be non-negative",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () =>
+                        new AudioRandomModulator(-1, 1) { Target = target }.ToNative()
+                    )
+                    .Message
             );
     }
 
@@ -233,7 +277,7 @@ public class AudioModulationTests
         Assert.Equal((byte)AudioEffectKind.Custom, native.TargetEffect);
         Assert.Equal((ushort)63, native.TargetParameter);
         Assert.Equal(definition, AudioModulator.FromNative(native));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioModulationTarget.EffectParameter(0, AudioEffectKind.Custom, 64, 1)
         );
         Assert.Throws<InvalidOperationException>(() => new AudioBus(AudioBusId.Master).SetModulator(0, definition));
@@ -249,7 +293,6 @@ public class AudioModulationTests
             new AudioSidechainModulator(new AudioBusId(42), -20, 25),
             new AudioSidechainModulator(new AudioBusId(42), Attack: -1),
             new AudioSidechainModulator(new AudioBusId(42), Release: float.NaN),
-            new AudioLfoModulator((AudioLfoWaveform)4, 1),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 0),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 1001),
             new AudioLfoModulator(AudioLfoWaveform.Sine, 1, Phase: 1),
@@ -262,9 +305,18 @@ public class AudioModulationTests
             new AudioRandomModulator(0, 1, float.NaN),
         ];
         foreach (AudioModulator value in invalid)
-            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioBus(AudioBusId.Master).SetModulator(0, value));
+            Assert.Equal(
+                "invalid audio parameter modulator: invalid modulation bounds, frequency, phase or envelope "
+                    + "duration/level",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () => new AudioBus(AudioBusId.Master).SetModulator(0, value))
+                    .Message
+            );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioBus(AudioBusId.Master).SetModulator(0, new AudioLfoModulator((AudioLfoWaveform)4, 1))
+        );
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-            Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).GetModulator(slot));
+            AudioExceptionTests.Refused(AudioError.InvalidParameter, () => default(AudioVoice).GetModulator(slot));
         Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).GetModulator(0));
     }
 
@@ -281,7 +333,7 @@ public class AudioModulationTests
             if (combination == AudioModulationCombination.Add)
                 Assert.Equal(-0.5f, signed.ToNative().Min);
             else
-                Assert.Throws<ArgumentOutOfRangeException>(() => signed.ToNative());
+                AudioExceptionTests.Refused(AudioError.InvalidParameter, () => signed.ToNative());
         }
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AudioRandomModulator(0, 1) { Combination = (AudioModulationCombination)3 }.ToNative()
@@ -327,8 +379,13 @@ public class AudioModulationTests
             Assert.Equal(modulator, AudioModulator.FromNative(native));
         }
         foreach (float amount in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() => AudioModulationTarget.Transposition(amount));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Assert.Equal(
+                "invalid audio parameter transposition modulator: amount must be finite",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () => AudioModulationTarget.Transposition(amount))
+                    .Message
+            );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioModulator.FromNative(
                 new FfiAudioModulator
                 {

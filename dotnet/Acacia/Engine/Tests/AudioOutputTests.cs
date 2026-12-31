@@ -19,8 +19,20 @@ public class AudioOutputTests
     [Fact]
     public void SwitchOutputDevice_BlankId_ThrowsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentException>(() => Audio.Audio.SwitchOutputDevice(""));
-        Assert.Throws<ArgumentException>(() => Audio.Audio.SwitchOutputDevice("   "));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SwitchOutputDevice(""));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SwitchOutputDevice("   "));
+        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.OpenSecondaryOutput("", "Master"));
+        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.OpenSecondaryOutput("phones", ""));
+        AudioExceptionTests.Refused(AudioError.InvalidEvent, () =>
+            Audio.Audio.OpenSecondaryOutput("phones", "Master", "")
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            Audio.Audio.OpenSecondaryOutput("phones", "Master", "   ")
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => Audio.Audio.SetSecondaryOutputVolume("", 0f));
+        AudioExceptionTests.Refused(AudioError.InvalidEvent, () => Audio.Audio.SetAudioObjects("", 4));
+        AudioExceptionTests.Refused(AudioError.InvalidBus, () => Audio.Audio.SetAudioObjects(" ", 4));
+        AudioExceptionTests.Refused(AudioError.InvalidBus, () => Audio.Audio.StartHapticBus("", 0));
     }
 
     [Fact]

@@ -1,9 +1,9 @@
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::AudioFade;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::{GraphPin, GraphReplacementState, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioGraphPin, AudioGraphReplacementState, AudioSourceGraphOptions};
 use acacia_audio_voice::stream::restart::GraphStream;
 use acacia_audio_voice::stream::restart::GraphStreamContext;
 use acacia_audio_voice::stream::restart::RestartSignal;
@@ -31,7 +31,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
     let context = GraphStreamContext {
         driver: &driver,
         memory: &memory,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 100,
             ..Default::default()
         },
@@ -132,7 +132,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 100,
             decode_frames: 128,
             ..Default::default()
@@ -147,7 +147,8 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             source.restart();
             for value in &mut actual {
-                let (frame, finished, missing) = source.sample(0, 1.0);
+                let mut frame = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+                let (finished, missing) = source.sample(0, 1.0, &mut frame);
                 assert!(!finished);
                 assert_eq!(missing, 0);
                 *value = frame[0];
@@ -165,7 +166,8 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
                 std::time::Instant::now() < deadline,
                 "stream worker did not make progress"
             );
-            let (frame, finished, missing) = source.sample(actual.len() as u64, 1.0);
+            let mut frame = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (finished, missing) = source.sample(actual.len() as u64, 1.0, &mut frame);
             if missing != 0 {
                 std::thread::sleep(std::time::Duration::from_millis(1));
                 continue;
@@ -196,7 +198,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 100,
             decode_frames: 128,
             ..Default::default()
@@ -209,7 +211,8 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while rendered < frames * 3 {
             assert!(std::time::Instant::now() < deadline);
-            let (value, finished, missing) = source.sample(rendered as u64, 1.0);
+            let mut value = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (finished, missing) = source.sample(rendered as u64, 1.0, &mut value);
             if missing != 0 {
                 std::thread::sleep(std::time::Duration::from_millis(1));
                 continue;
@@ -219,10 +222,9 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
             rendered += 1;
         }
         if frames == 0 {
-            assert_eq!(
-                source.sample(0, 1.0),
-                ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], true, 0)
-            );
+            let mut value = [f32::NAN; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            assert_eq!(source.sample(0, 1.0, &mut value), (true, 0));
+            assert_eq!(value, [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS]);
         }
     }
     driver.shutdown();
@@ -242,13 +244,13 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| Some(Arc::new(clip.clone())),
         )
         .unwrap();
@@ -273,7 +275,7 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(output, expected[..32]);
-    audio.stop(voice, AudioFade::NONE).unwrap();
+    audio.stop(voice, AudioFade::IMMEDIATE).unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(rx.recv().unwrap()).unwrap();
     });
@@ -333,7 +335,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 20,
             decode_frames: 128,
             ..Default::default()
@@ -356,7 +358,8 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
         let mut rendered = 0;
         loop {
             assert!(std::time::Instant::now() < deadline);
-            let (actual, ended, missing) = streamed.sample(rendered, playback_rate);
+            let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (ended, missing) = streamed.sample(rendered, playback_rate, &mut actual);
             // The offline loop may outrun the worker. This fixture is strictly
             // positive, so silence identifies a missing output frame even when
             // a sub-unity rate has not accumulated one whole missing source frame.
@@ -364,7 +367,8 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
                 std::thread::sleep(std::time::Duration::from_millis(1));
                 continue;
             }
-            let (expected, expected_end, _) = buffered.sample(rendered, playback_rate);
+            let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (expected_end, _) = buffered.sample(rendered, playback_rate, &mut expected);
             assert!(
                 (actual[0] - expected[0]).abs() < 1e-6,
                 "playback_rate {playback_rate}, frame {rendered}: {actual:?} vs {expected:?}"
@@ -393,13 +397,13 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| Some(Arc::new(clip.clone())),
         )
         .unwrap();
@@ -414,12 +418,12 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
-        audio.replace_graph(voice, &graph, 0, AudioFade::NONE),
+        audio.replace_graph(voice, &graph, 0, AudioFade::IMMEDIATE),
         Err(AudioError::NoVoiceSlot)
     ));
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
-        GraphReplacementState::Idle
+        AudioGraphReplacementState::Idle
     );
     mixer.apply_command(rx.recv().unwrap()).unwrap();
     let mut output = [0.0; 32];
@@ -443,7 +447,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
     let context = GraphStreamContext {
         driver: &driver,
         memory: &memory,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 100,
             ..Default::default()
         },

@@ -3,19 +3,19 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
-use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
-use acacia_audio_mixer::event::ducking::DuckingMode;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
+use acacia_audio_mixer::event::ducking::AudioConcurrencyDucking;
+use acacia_audio_mixer::event::ducking::AudioDuckingMode;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 
-fn configure(h: &mut Harness, group: &str, mode: DuckingMode, recover: bool) {
+fn configure(h: &mut Harness, group: &str, mode: AudioDuckingMode, recover: bool) {
     h.audio
         .configure_concurrency(
             group,
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 4,
-                ducking: ConcurrencyDucking {
+                ducking: AudioConcurrencyDucking {
                     volume_scale: 0.5,
                     mode,
                     attack_seconds: 0.01,
@@ -56,7 +56,7 @@ fn close(actual: f32, expected: f32) {
 fn age_ducking_compounds_then_recovers_with_independent_sample_ramps() {
     let mut h = Harness::new(64);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Age, true);
+    configure(&mut h, "shared", AudioDuckingMode::Age, true);
     let a = begin(&mut h, "a", &["shared"]);
     h.render(8);
     let b = begin(&mut h, "b", &["shared"]);
@@ -75,7 +75,7 @@ fn age_ducking_compounds_then_recovers_with_independent_sample_ramps() {
     close(voice(&h, a).ducking_fade.current, 0.25);
     close(voice(&h, a).volume_fade.current, 0.0);
     h.events.set_volume(a, 0.8).unwrap();
-    h.events.stop(c, AudioFade::NONE).unwrap();
+    h.events.stop(c, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(480);
     close(voice(&h, a).ducking_fade.current, 0.375);
@@ -91,16 +91,16 @@ fn age_ducking_compounds_then_recovers_with_independent_sample_ramps() {
 fn no_recovery_keeps_the_lowest_scale_until_the_event_restarts() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Age, false);
+    configure(&mut h, "shared", AudioDuckingMode::Age, false);
     let a = begin(&mut h, "a", &["shared"]);
     let b = begin(&mut h, "b", &["shared"]);
     h.render(480);
     close(voice(&h, a).ducking_fade.current, 0.5);
-    h.events.stop(b, AudioFade::NONE).unwrap();
+    h.events.stop(b, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(960);
     close(voice(&h, a).ducking_fade.current, 0.5);
-    h.events.stop(a, AudioFade::NONE).unwrap();
+    h.events.stop(a, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -114,8 +114,8 @@ fn no_recovery_keeps_the_lowest_scale_until_the_event_restarts() {
 fn priority_ranking_and_multiple_groups_multiply_without_changing_user_volume() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    configure(&mut h, "age", DuckingMode::Age, true);
-    configure(&mut h, "priority", DuckingMode::Priority, true);
+    configure(&mut h, "age", AudioDuckingMode::Age, true);
+    configure(&mut h, "priority", AudioDuckingMode::Priority, true);
     let high = create(&mut h, "high", &["age", "priority"], 200);
     h.events.start(high, Quantization::Immediate).unwrap();
     let low = create(&mut h, "low", &["age", "priority"], 100);
@@ -137,7 +137,7 @@ fn priority_ranking_and_multiple_groups_multiply_without_changing_user_volume() 
 fn distance_ranking_updates_when_sources_move() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Distance, true);
+    configure(&mut h, "shared", AudioDuckingMode::Distance, true);
     let near = create(&mut h, "near", &["shared"], 128);
     let far = create(&mut h, "far", &["shared"], 128);
     h.events
@@ -168,8 +168,8 @@ fn failed_admission_never_ducks_existing_members() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
-                ducking: ConcurrencyDucking {
+            AudioConcurrencySettings {
+                ducking: AudioConcurrencyDucking {
                     volume_scale: 0.0,
                     ..Default::default()
                 },
@@ -190,7 +190,7 @@ fn scheduled_and_paused_voices_use_the_current_clock_gain_on_the_first_audible_f
     for scheduled in [true, false] {
         let mut h = Harness::new(32);
         h.clip("tone", 48_000);
-        configure(&mut h, "shared", DuckingMode::Age, true);
+        configure(&mut h, "shared", AudioDuckingMode::Age, true);
         h.engine.advance_clock(1);
         let a = create(&mut h, "a", &["shared"], 128);
         h.events
@@ -227,7 +227,7 @@ fn scheduled_and_paused_voices_use_the_current_clock_gain_on_the_first_audible_f
 fn late_ducking_commands_catch_up_instead_of_restarting_the_fade() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Age, true);
+    configure(&mut h, "shared", AudioDuckingMode::Age, true);
     let a = begin(&mut h, "a", &["shared"]);
     h.render(8);
     let b = create(&mut h, "b", &["shared"], 128);
@@ -247,7 +247,7 @@ fn late_ducking_commands_catch_up_instead_of_restarting_the_fade() {
 fn dsp_clock_pause_freezes_ducking_and_owner_scopes_stay_independent() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Age, true);
+    configure(&mut h, "shared", AudioDuckingMode::Age, true);
     let mut options = h.audio.get_concurrency("shared").unwrap();
     options.limit_to_owner = true;
     h.audio.configure_concurrency("shared", options).unwrap();
@@ -273,7 +273,7 @@ fn dsp_clock_pause_freezes_ducking_and_owner_scopes_stay_independent() {
 fn nested_ducking_controls_the_child_without_overwriting_parent_or_child_volume() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Age, true);
+    configure(&mut h, "shared", AudioDuckingMode::Age, true);
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, definition(Instrument::Single { clip: "tone".into() }));
@@ -312,10 +312,10 @@ fn quietest_stealing_uses_gain_before_ducking_to_avoid_feedback() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 2,
                 rule: AudioConcurrencyRule::StopQuietest,
-                ducking: ConcurrencyDucking {
+                ducking: AudioConcurrencyDucking {
                     volume_scale: 0.1,
                     ..Default::default()
                 },
@@ -338,7 +338,7 @@ fn quietest_stealing_uses_gain_before_ducking_to_avoid_feedback() {
 fn seeking_during_a_duck_preserves_the_clocked_gain_on_replacement_voices() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    configure(&mut h, "shared", DuckingMode::Age, true);
+    configure(&mut h, "shared", AudioDuckingMode::Age, true);
     let a = begin(&mut h, "a", &["shared"]);
     h.render(8);
     let b = create(&mut h, "b", &["shared"], 128);

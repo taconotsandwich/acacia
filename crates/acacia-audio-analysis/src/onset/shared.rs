@@ -1,4 +1,4 @@
-use super::{OnsetEvent, OnsetSnapshot};
+use super::{AudioOnsetEvent, AudioOnsetSnapshot};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
 #[derive(Debug)]
@@ -8,7 +8,7 @@ pub struct OnsetShared {
     sample_rate: AtomicU32,
     counters: [AtomicU64; 4],
     pub(super) reset: AtomicBool,
-    events: crossbeam_channel::Receiver<OnsetEvent>,
+    events: crossbeam_channel::Receiver<AudioOnsetEvent>,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
@@ -63,7 +63,7 @@ impl OnsetShared {
     }
 
     pub(super) fn new(
-        events: crossbeam_channel::Receiver<OnsetEvent>,
+        events: crossbeam_channel::Receiver<AudioOnsetEvent>,
         reservation: Option<acacia_audio_core::memory::MemoryReservation>,
     ) -> Self {
         Self {
@@ -77,7 +77,7 @@ impl OnsetShared {
         }
     }
 
-    pub(super) fn publish(&self, snapshot: OnsetSnapshot) {
+    pub(super) fn publish(&self, snapshot: AudioOnsetSnapshot) {
         let sequence = self.sequence.load(Ordering::Relaxed);
         self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
@@ -100,7 +100,7 @@ impl OnsetShared {
         self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
-    pub fn read(&self) -> Option<OnsetSnapshot> {
+    pub fn read(&self) -> Option<AudioOnsetSnapshot> {
         for _ in 0..1024 {
             let before = self.sequence.load(Ordering::Acquire);
             if before == 0 {
@@ -118,7 +118,7 @@ impl OnsetShared {
             let sample_rate = self.sample_rate.load(Ordering::Relaxed);
             fence(Ordering::Acquire);
             if self.sequence.load(Ordering::Relaxed) == before {
-                return Some(OnsetSnapshot {
+                return Some(AudioOnsetSnapshot {
                     flux: levels[0],
                     threshold: levels[1],
                     rms: levels[2],
@@ -134,7 +134,7 @@ impl OnsetShared {
         None
     }
 
-    pub fn poll(&self) -> Option<OnsetEvent> {
+    pub fn poll(&self) -> Option<AudioOnsetEvent> {
         self.events.try_recv().ok()
     }
     pub fn request_reset(&self) {

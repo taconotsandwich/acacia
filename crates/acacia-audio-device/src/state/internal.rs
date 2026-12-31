@@ -15,7 +15,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_mixer_control::inspection::AudioVoiceInspection;
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_spatial::spatial::paths::VoiceTap;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom;
@@ -100,7 +100,7 @@ pub trait AudioStateInternal: Sized {
         voice: AudioVoiceId,
         graph_id: u64,
         name: &str,
-        value: Option<GraphValue>,
+        value: Option<AudioGraphValue>,
         at: u64,
     ) -> Result<(), AudioError>;
 
@@ -361,7 +361,7 @@ impl AudioStateInternal for AudioState {
         voice: AudioVoiceId,
         graph_id: u64,
         name: &str,
-        value: Option<GraphValue>,
+        value: Option<AudioGraphValue>,
         at: u64,
     ) -> Result<(), AudioError> {
         AudioState::send_graph_edit(self, voice, graph_id, name, value, at)

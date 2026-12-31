@@ -8,8 +8,8 @@ use serde::de::DeserializeOwned;
 use crate::value;
 use acacia_audio_core::GraphError;
 use acacia_audio_device::AudioSourceGraphDefinition;
+use acacia_audio_source_graph::AudioGraphPin;
 use acacia_audio_source_graph::GraphComposition;
-use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphPreset;
 
 const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
@@ -21,7 +21,7 @@ struct ComposeRequest {
     subgraph: AudioSourceGraphDefinition,
     namespace: String,
     #[serde(default)]
-    bindings: BTreeMap<String, GraphPin>,
+    bindings: BTreeMap<String, AudioGraphPin>,
     #[serde(default)]
     preset: GraphPreset,
 }

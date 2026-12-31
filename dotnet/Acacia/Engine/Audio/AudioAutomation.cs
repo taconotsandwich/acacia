@@ -46,7 +46,7 @@ public readonly record struct AudioAutomation
     public unsafe void RemovePoints(ulong first, ulong last)
     {
         FfiAudioAutomationTarget target = Target.ToNative();
-        ArgumentOutOfRangeException.ThrowIfLessThan(last, first);
+        AudioGuards.RequireParameter(last >= first, "automation points", "automation range must be ordered");
         AudioInterop.Check(
             NativeMethods.acacia_audio_automation_remove_points((IntPtr)(&target), _id, first, last),
             "Automation point removal failed"

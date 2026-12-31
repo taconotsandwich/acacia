@@ -2,17 +2,17 @@ use super::definition::SourceGraphNodeKind;
 use crate::{AudioEffectLookup, EffectPresetDefinitionInternal};
 use acacia_audio_clock::ports::ControlHost;
 
-use super::GraphSignal;
+use super::AudioGraphSignal;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GraphNodePin {
+pub struct AudioGraphNodePin {
     pub name: String,
-    pub signal: GraphSignal,
+    pub signal: AudioGraphSignal,
     pub required: bool,
 }
 
-fn pin(name: impl Into<String>, signal: GraphSignal, required: bool) -> GraphNodePin {
-    GraphNodePin {
+fn pin(name: impl Into<String>, signal: AudioGraphSignal, required: bool) -> AudioGraphNodePin {
+    AudioGraphNodePin {
         name: name.into(),
         signal,
         required,
@@ -23,7 +23,7 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
     pub fn input_pins(
         &self,
         processors: Option<&dyn AudioEffectLookup>,
-    ) -> Result<Vec<GraphNodePin>, acacia_audio_core::AudioError> {
+    ) -> Result<Vec<AudioGraphNodePin>, acacia_audio_core::AudioError> {
         let schema = match self {
             Self::Effect { effect, .. } => Some(effect.resolve_parameters(processors)?),
             _ => None,
@@ -34,8 +34,8 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
     pub(super) fn input_pins_with(
         &self,
         parameters: &[acacia_audio_effects::AudioEffectParameterInfo],
-    ) -> Vec<GraphNodePin> {
-        use GraphSignal::{Audio, Boolean, Float, Trigger};
+    ) -> Vec<AudioGraphNodePin> {
+        use AudioGraphSignal::{Audio, Boolean, Float, Trigger};
         match self {
             Self::Input { .. } | Self::Constant { .. } | Self::OnStart => Vec::new(),
             Self::Oscillator { .. } => {
@@ -89,8 +89,8 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
         }
     }
 
-    pub fn output_pins(&self) -> Vec<GraphNodePin> {
-        use GraphSignal::{Audio, Boolean, Float, Trigger};
+    pub fn output_pins(&self) -> Vec<AudioGraphNodePin> {
+        use AudioGraphSignal::{Audio, Boolean, Float, Trigger};
         match self {
             Self::Input { signal, .. } | Self::Select { signal } | Self::Delay { signal, .. } => {
                 vec![pin("out", *signal, false)]
@@ -124,11 +124,11 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
     }
 }
 
-pub(super) fn parameter_signal(shape: &acacia_audio_effects::AudioEffectParameterShape) -> Option<GraphSignal> {
+pub(super) fn parameter_signal(shape: &acacia_audio_effects::AudioEffectParameterShape) -> Option<AudioGraphSignal> {
     match shape {
-        acacia_audio_effects::AudioEffectParameterShape::Float { .. } => Some(GraphSignal::Float),
-        acacia_audio_effects::AudioEffectParameterShape::Integer { .. } => Some(GraphSignal::Integer),
-        acacia_audio_effects::AudioEffectParameterShape::Boolean { .. } => Some(GraphSignal::Boolean),
+        acacia_audio_effects::AudioEffectParameterShape::Float { .. } => Some(AudioGraphSignal::Float),
+        acacia_audio_effects::AudioEffectParameterShape::Integer { .. } => Some(AudioGraphSignal::Integer),
+        acacia_audio_effects::AudioEffectParameterShape::Boolean { .. } => Some(AudioGraphSignal::Boolean),
         acacia_audio_effects::AudioEffectParameterShape::Data { .. } => None,
     }
 }

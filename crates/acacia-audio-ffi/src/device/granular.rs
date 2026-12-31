@@ -14,25 +14,25 @@ use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_voice::{voice::granular::GrainEnvelope, voice::granular::GranularOptions};
+use acacia_audio_voice::{voice::granular::AudioGrainEnvelope, voice::granular::AudioGranularOptions};
 /// The grain configuration a script passed as `arg`, refused when null or
 /// out of range.
 pub(crate) fn resolve(
     arg: &'static str,
     options: In<'_, FfiAudioGranularOptions>,
-) -> Result<GranularOptions, StatusCode> {
+) -> Result<AudioGranularOptions, StatusCode> {
     let options = abi::required(options).map_err(|err| report(arg, err))?;
     let envelope = match options.envelope {
-        0 => GrainEnvelope::Hann,
-        1 => GrainEnvelope::Triangle,
-        2 => GrainEnvelope::Sine,
-        3 => GrainEnvelope::Trapezoid,
+        0 => AudioGrainEnvelope::Hann,
+        1 => AudioGrainEnvelope::Triangle,
+        2 => AudioGrainEnvelope::Sine,
+        3 => AudioGrainEnvelope::Trapezoid,
         _ => return Err(value::invalid("unknown grain envelope")),
     };
     if options.looping > 1 {
         return Err(value::invalid("granular looping must be 0 or 1"));
     }
-    let resolved = GranularOptions {
+    let resolved = AudioGranularOptions {
         grains_per_second: options.grains_per_second,
         grain_seconds: options.grain_seconds,
         duration_spread: options.duration_spread,

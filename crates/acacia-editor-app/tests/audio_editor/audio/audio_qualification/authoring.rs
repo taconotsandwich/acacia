@@ -1,7 +1,7 @@
 //! An event on the mix, made from the hub, and a source graph auditioned as it
 //! is edited: each played from the file its window saved.
 
-use acacia_audio::{AudioSourceGraphDefinition, SourceGraphOptions};
+use acacia_audio::{AudioSourceGraphDefinition, AudioSourceGraphOptions};
 use acacia_audio_source_graph::AudioEffectLookup;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_graph::GraphSourceDocument;
@@ -67,7 +67,7 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
                     .ok()
                     .map(|processors| processors as &dyn AudioEffectLookup),
                 state.clock_handle().sample_rate(),
-                SourceGraphOptions::default(),
+                AudioSourceGraphOptions::default(),
                 |_| None,
             )
             .unwrap()

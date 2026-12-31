@@ -11,7 +11,7 @@
 
 use crate::AudioOutputFormat;
 use acacia_audio_clock::AudioFade;
-use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioVoiceId, ConcurrencyOptions};
+use acacia_audio_core::{AudioBusId, AudioConcurrencyOptions, AudioError, AudioMemory, AudioVoiceId};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
@@ -28,9 +28,9 @@ const RING_LATENCY_FACTOR: u32 = 4;
 
 /// How a live stream starts.
 pub struct StreamPlay {
-    pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
+    pub ambisonic: Option<acacia_audio_spatial::AudioAmbisonicOptions>,
     pub retiring: Option<AudioVoiceId>,
-    pub concurrency: ConcurrencyOptions,
+    pub concurrency: AudioConcurrencyOptions,
     pub bus: AudioBusId,
     pub volume: f32,
     pub priority: u8,
@@ -55,7 +55,7 @@ pub trait MonitorHost {
 /// How to play the microphone back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioInputMonitorOptions {
-    pub concurrency: ConcurrencyOptions,
+    pub concurrency: AudioConcurrencyOptions,
     /// The bus the voice plays on, with its effects and meters.
     pub bus: AudioBusId,
     pub volume: f32,
@@ -77,7 +77,7 @@ impl Default for AudioInputMonitorOptions {
             bus: AudioBusId(0),
             volume: 1.0,
             priority: 128,
-            fade_in: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
             latency_ms: 20,
             drift: Some(AudioInputDriftOptions::default()),
         }
@@ -162,7 +162,7 @@ impl SessionState {
         let Some(voice) = self.monitor_voice() else {
             return Ok(());
         };
-        if audio.voice_state(voice) != AudioPlaybackState::Inactive {
+        if audio.voice_state(voice) != AudioPlaybackState::Invalid {
             audio.stop(voice, fade)?;
         }
         self.retire_monitor();

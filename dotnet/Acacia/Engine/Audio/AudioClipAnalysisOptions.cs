@@ -18,8 +18,11 @@ public sealed record AudioClipAnalysisOptions
 
     internal FfiAudioClipAnalysisOptions ToNative()
     {
-        if (EndFrame is ulong end && end < StartFrame)
-            throw new ArgumentOutOfRangeException(nameof(EndFrame), "EndFrame must be at least StartFrame.");
+        AudioGuards.RequireParameter(
+            EndFrame is not ulong end || end >= StartFrame,
+            "offline analysis range",
+            "must be ordered source frames within the clip"
+        );
         FfiAudioClipAnalysisOptions value = new()
         {
             Flags = (Loudness ? 1u : 0u) | (EndFrame.HasValue ? 32u : 0u),
@@ -36,8 +39,11 @@ public sealed record AudioClipAnalysisOptions
         }
         if (Spectrum is { } spectrum)
         {
-            if (spectrum.MaxHz is float maximum && (!float.IsFinite(maximum) || maximum < spectrum.MinHz))
-                throw new ArgumentOutOfRangeException(nameof(Spectrum), "MaxHz must be finite and at least MinHz.");
+            AudioGuards.RequireParameter(
+                spectrum.MaxHz is not float maximum || (float.IsFinite(maximum) && maximum >= spectrum.MinHz),
+                "frequency_range",
+                "must be finite and within 0..=Nyquist, with min <= max"
+            );
             value.Flags |= 4;
             value.SpectrumWindowSize = Unsigned(spectrum.WindowSize, nameof(spectrum.WindowSize));
             value.SpectrumHopSize = Unsigned(spectrum.HopSize, nameof(spectrum.HopSize));

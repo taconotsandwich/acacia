@@ -39,7 +39,7 @@ fn jump_to(target: &str, sync: MusicSync, quantization: Quantization) -> EventTr
         conditions: Vec::new(),
         automatic: false,
         quantization,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: AudioTransitionLatePolicy::default(),
     }
 }

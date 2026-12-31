@@ -143,7 +143,7 @@ fn component_cleanup_frees_voices() {
         if let AudioCommand::StopVoice { voice_id, fade } = cmd {
             stop_count += 1;
             stopped_ids.push(voice_id);
-            assert_eq!(fade, AudioFade::NONE);
+            assert_eq!(fade, AudioFade::IMMEDIATE);
         }
     }
     assert_eq!(stop_count, 2);

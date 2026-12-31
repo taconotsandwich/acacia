@@ -36,7 +36,7 @@ impl MixerEngine {
         if let Some(voice) = self.voice_mut(&id) {
             voice.report(AudioRenderState::Evicted, sample);
         }
-        self.stop_voice(id, AudioFade::NONE, sample);
+        self.stop_voice(id, AudioFade::IMMEDIATE, sample);
     }
 
     /// Stop `voice_id` now. A scheduled voice never starts; an active one

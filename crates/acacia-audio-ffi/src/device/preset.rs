@@ -65,12 +65,12 @@ pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
 }
 
 fn load_code(target: acacia_audio_clock::AudioEffectTargetKind) -> i32 {
-    use acacia_audio_mixer_control::control::EffectLoadState;
+    use acacia_audio_mixer_control::control::AudioEffectLoadState;
     read_load(target, |state| match state {
-        EffectLoadState::Ready => 0,
-        EffectLoadState::NeedsImpulse => 1,
-        EffectLoadState::Loading => 2,
-        EffectLoadState::Failed(_) => 3,
+        AudioEffectLoadState::Ready => 0,
+        AudioEffectLoadState::NeedsImpulse => 1,
+        AudioEffectLoadState::Loading => 2,
+        AudioEffectLoadState::Failed(_) => 3,
     })
     .unwrap_or(-1)
 }
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(voice: u32, out: *m
 unsafe fn load_error(target: acacia_audio_clock::AudioEffectTargetKind, out: *mut u8, capacity: i32) -> i32 {
     read_load(target, |state| {
         let message = match state {
-            acacia_audio_mixer_control::control::EffectLoadState::Failed(message) => message.as_ref(),
+            acacia_audio_mixer_control::control::AudioEffectLoadState::Failed(message) => message.as_ref(),
             _ => "",
         };
         // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -113,7 +113,7 @@ unsafe fn load_error(target: acacia_audio_clock::AudioEffectTargetKind, out: *mu
 
 fn read_load<T>(
     target: acacia_audio_clock::AudioEffectTargetKind,
-    read: impl FnOnce(&acacia_audio_mixer_control::control::EffectLoadState) -> T,
+    read: impl FnOnce(&acacia_audio_mixer_control::control::AudioEffectLoadState) -> T,
 ) -> Option<T> {
     use acacia_scripting_core::ffi::access::read_resource_optional;
     let value = match target {

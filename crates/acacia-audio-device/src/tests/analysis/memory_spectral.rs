@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioAnalyzer, AudioSpectrumOptions, AudioSpectrumSnapshot, ConstantQAnalyzer, ConstantQOptions, ConstantQShared,
-    ConstantQSnapshot, SpectrumAnalyzer, SpectrumShared,
+    AudioAnalyzer, AudioConstantQOptions, AudioConstantQSnapshot, AudioSpectrumOptions, AudioSpectrumSnapshot,
+    ConstantQAnalyzer, ConstantQShared, SpectrumAnalyzer, SpectrumShared,
 };
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
@@ -15,8 +15,8 @@ fn spectrum_options() -> AudioSpectrumOptions {
     }
 }
 
-fn constant_q_options() -> ConstantQOptions {
-    ConstantQOptions {
+fn constant_q_options() -> AudioConstantQOptions {
+    AudioConstantQOptions {
         min_hz: 500.0,
         bands: 12,
         hop_size: 64,
@@ -57,7 +57,7 @@ impl Reading {
     fn ready(&self) -> bool {
         match self {
             Self::Spectrum(value) => value.read_into(&mut AudioSpectrumSnapshot::default()),
-            Self::ConstantQ(value) => value.read_into(&mut ConstantQSnapshot::default()),
+            Self::ConstantQ(value) => value.read_into(&mut AudioConstantQSnapshot::default()),
         }
     }
 }

@@ -1,6 +1,6 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, AudioVoiceId};
-use acacia_audio_source_graph::GraphValue;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
 use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
 
@@ -23,7 +23,7 @@ impl AudioState {
     pub fn graph_replacement_state(
         &self,
         voice: AudioVoiceId,
-    ) -> Result<acacia_audio_source_graph::GraphReplacementState, AudioError> {
+    ) -> Result<acacia_audio_source_graph::AudioGraphReplacementState, AudioError> {
         self.tracked(voice)?
             .graph
             .as_ref()
@@ -42,7 +42,7 @@ impl AudioState {
         &mut self,
         voice: AudioVoiceId,
         name: &str,
-        value: GraphValue,
+        value: AudioGraphValue,
         at: u64,
     ) -> Result<(), AudioError> {
         self.graph_control(voice)?.send(None, name, Some(value), at)
@@ -100,7 +100,7 @@ impl AudioState {
             .find(|pin| pin.name == "audio")
             .map(|pin| pin.signal);
         if channels
-            != Some(acacia_audio_source_graph::GraphSignal::Audio {
+            != Some(acacia_audio_source_graph::AudioGraphSignal::Audio {
                 channels: control.channels as u16,
             })
         {
@@ -131,7 +131,7 @@ impl AudioState {
         voice: AudioVoiceId,
         graph_id: u64,
         name: &str,
-        value: Option<GraphValue>,
+        value: Option<AudioGraphValue>,
         at: u64,
     ) -> Result<(), AudioError> {
         self.graph_control(voice)?.send(Some(graph_id), name, value, at)

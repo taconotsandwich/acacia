@@ -158,7 +158,7 @@ fn every_notice_reaches_a_script_that_never_touches_its_instance_again() {
 
     let instance = instance_of(&mut rig, node);
     rig.harness
-        .ctx(rig.node, |ctx| instance.stop(ctx, AudioFade::NONE).unwrap());
+        .ctx(rig.node, |ctx| instance.stop(ctx, AudioFade::IMMEDIATE).unwrap());
     for _ in 0..4 {
         rig.frame(256);
     }
@@ -326,7 +326,7 @@ fn an_instance_the_engine_released_tells_its_stop_and_then_drops_its_callbacks()
     assert_eq!(registrations(&mut rig), 2);
 
     rig.harness
-        .ctx(rig.node, |ctx| parent.stop(ctx, AudioFade::NONE).unwrap());
+        .ctx(rig.node, |ctx| parent.stop(ctx, AudioFade::IMMEDIATE).unwrap());
     for _ in 0..4 {
         rig.frame(256);
     }

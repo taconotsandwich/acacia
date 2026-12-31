@@ -6,10 +6,10 @@ use crate::AudioBusBindings;
 use crate::AudioBusMeter;
 use crate::AudioEventParameterFlags;
 use crate::AudioEventParameterInfo;
+use crate::AudioHdrConfig;
+use crate::AudioHdrReleaseMode;
 use crate::Automation;
 use crate::AutomationTarget;
-use crate::HdrConfig;
-use crate::HdrReleaseMode;
 use crate::ParameterKind;
 use crate::config::{
     AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSendTap, AudioSidechainConfig,
@@ -145,8 +145,8 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         effects: chain.to_vec(),
         ..Default::default()
     }));
-    let window = HdrConfig {
-        release_mode: HdrReleaseMode::Linear,
+    let window = AudioHdrConfig {
+        release_mode: AudioHdrReleaseMode::Linear,
         ..Default::default()
     };
     buses[0].hdr = Some(window);
@@ -174,7 +174,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         }],
         concurrency: vec![crate::config::ConcurrencyGroupConfig {
             name: "Steps".to_string(),
-            settings: crate::ConcurrencySettings::default(),
+            settings: crate::AudioConcurrencySettings::default(),
         }],
         ..Default::default()
     };

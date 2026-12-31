@@ -1,4 +1,4 @@
-use super::{AudioMixer, EffectLoadState, Sidechain};
+use super::{AudioEffectLoadState, AudioMixer, Sidechain};
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap};
@@ -101,7 +101,7 @@ pub trait AudioMixerInternal: Sized {
     fn apply_preset(&mut self, bus: AudioBusId, preset: &AudioPreset) -> Result<(), AudioError>;
 
     /// Current asset load state of a bus's pending preset.
-    fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState>;
+    fn preset_load_state(&self, bus: AudioBusId) -> Option<&AudioEffectLoadState>;
 
     fn set_send(
         &mut self,
@@ -233,7 +233,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::apply_preset(self, bus, preset)
     }
 
-    fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState> {
+    fn preset_load_state(&self, bus: AudioBusId) -> Option<&AudioEffectLoadState> {
         AudioMixer::<H>::preset_load_state(self, bus)
     }
 

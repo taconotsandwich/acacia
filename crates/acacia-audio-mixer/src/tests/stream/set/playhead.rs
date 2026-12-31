@@ -34,7 +34,7 @@ fn open(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                 decode_frames: 1024,
                 // The synchronous fixture refills between 64-frame callbacks; its
                 // 100-frame ring must target enough PCM to cover the whole callback.

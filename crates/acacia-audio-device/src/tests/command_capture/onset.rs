@@ -3,7 +3,7 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::OnsetOptions;
+use acacia_audio_analysis::AudioOnsetOptions;
 use acacia_audio_analysis::{OnsetAnalyzer, OnsetShared};
 use acacia_audio_capture::RecordedAnalyzerDefinition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
@@ -26,7 +26,7 @@ fn bursts() -> AudioClip {
 
 fn attach(run: &Run, capacity: usize) -> Arc<OnsetShared> {
     let analyzer = OnsetAnalyzer::new(
-        &OnsetOptions {
+        &AudioOnsetOptions {
             event_capacity: capacity,
             ..Default::default()
         },

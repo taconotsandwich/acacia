@@ -31,7 +31,7 @@ internal static class AudioProcessors
         bool dsp
     )
     {
-        byte[] bytes = NameBytes(name);
+        byte[] bytes = ProcessorName(name);
         using var table = new AudioProcessorParameters(parameters);
         var handle = RuntimeGCHandle.Alloc(factory);
         try
@@ -86,7 +86,19 @@ internal static class AudioProcessors
         }
     }
 
-    internal static byte[] NameBytes(string name)
+    private static byte[] ProcessorName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
+        AudioGuards.RequireParameter(
+            !string.IsNullOrWhiteSpace(name) && bytes.Length <= 256 && !name.Contains('\0'),
+            "native audio processor",
+            "processor name must contain 1..256 bytes without NUL"
+        );
+        return bytes;
+    }
+
+    private static byte[] NameBytes(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));

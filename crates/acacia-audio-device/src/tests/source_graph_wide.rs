@@ -1,10 +1,10 @@
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioGraphReplacementState;
+use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
-use acacia_audio_source_graph::GraphReplacementState;
-use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::GraphValue;
 
 use super::*;
 
@@ -13,7 +13,7 @@ fn wide_gain_mix_select_and_delay_keep_channel_values_and_exact_timing() {
     for channels in [12, 64] {
         let width = usize::from(channels);
         let source: Vec<_> = (0..8 * width).map(|index| index as f32 * 0.001).collect();
-        let signal = GraphSignal::Audio { channels };
+        let signal = AudioGraphSignal::Audio { channels };
         let mut graph = AudioSourceGraphDefinition::default();
         graph
             .node(
@@ -32,7 +32,7 @@ fn wide_gain_mix_select_and_delay_keep_channel_values_and_exact_timing() {
             .node(
                 6,
                 SourceGraphNodeKind::Constant {
-                    value: GraphValue::Boolean(true),
+                    value: AudioGraphValue::Boolean(true),
                 },
             )
             .connect(pin(1, "audio"), pin(2, "audio"))
@@ -139,7 +139,7 @@ fn wide_graph_replacement_crossfades_every_channel_and_reclaims_off_thread() {
         }
         assert_eq!(
             audio.graph_replacement_state(voice).unwrap(),
-            GraphReplacementState::Complete
+            AudioGraphReplacementState::Complete
         );
         assert_eq!(mixer.drain_reclaims(), 1);
     }

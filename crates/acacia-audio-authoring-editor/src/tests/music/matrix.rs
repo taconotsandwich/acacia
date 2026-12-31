@@ -104,8 +104,8 @@ pub(super) fn rule(from: MusicRuleMatch, to: MusicRuleMatch) -> MusicTransitionR
         from,
         to,
         sync: MusicSync::Immediate,
-        fade_out: AudioFade::NONE,
-        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::IMMEDIATE,
+        fade_in: AudioFade::IMMEDIATE,
         bridge: None,
         destination_marker: None,
     }

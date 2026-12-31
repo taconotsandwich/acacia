@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioBusId, AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioFade,
-    AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, HdrConfig, VcaId,
+    AudioHdrConfig, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, VcaId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -161,7 +161,7 @@ fn window_edit(bus: AudioBusId, text: &str) -> Result<AudioLiveEdit, RemoteMixEr
     let words: Vec<&str> = text.split_whitespace().collect();
     let window = match words.as_slice() {
         ["off"] => None,
-        [threshold_db, ratio, attack_seconds, release_seconds, release_mode] => Some(HdrConfig {
+        [threshold_db, ratio, attack_seconds, release_seconds, release_mode] => Some(AudioHdrConfig {
             threshold_db: parsed(threshold_db)?,
             ratio: parsed(ratio)?,
             attack_seconds: parsed(attack_seconds)?,
@@ -184,12 +184,12 @@ impl Control {
             What::Bus(bus) => Ok(AudioLiveEdit::BusVolume {
                 bus: *bus,
                 volume: db_to_linear(parsed(value)?),
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             }),
             What::Vca(vca) => Ok(AudioLiveEdit::VcaVolume {
                 vca: *vca,
                 volume: db_to_linear(parsed(value)?),
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             }),
             What::Send { source, target, tap } => Ok(AudioLiveEdit::BusSend {
                 source: *source,
@@ -230,7 +230,7 @@ impl Control {
             What::Voice(voice) => Ok(AudioLiveEdit::VoiceVolume {
                 voice: *voice,
                 volume: parsed(value)?,
-                fade: AudioFade::NONE,
+                fade: AudioFade::IMMEDIATE,
             }),
         }
     }

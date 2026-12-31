@@ -245,7 +245,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
     };
     let stop = |event: &str| EventCommand::StopEvent {
         event: event.into(),
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
     };
     let global = || EventCommand::SetGlobalParameter {
         parameter: "gain".into(),
@@ -263,7 +263,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::Immediate,
-        fade: AudioFade::NONE,
+        fade: AudioFade::IMMEDIATE,
         late_policy: AudioTransitionLatePolicy::default(),
     };
     let cases = [
@@ -384,8 +384,8 @@ fn asset_reference_walks_agree_on_every_container_and_stinger() {
         from: MusicRuleMatch::Any,
         to: MusicRuleMatch::Any,
         sync: MusicSync::Immediate,
-        fade_out: AudioFade::NONE,
-        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::IMMEDIATE,
+        fade_in: AudioFade::IMMEDIATE,
         bridge: bridge.map(str::to_owned),
         destination_marker: None,
     };
@@ -395,7 +395,7 @@ fn asset_reference_walks_agree_on_every_container_and_stinger() {
                 parameter: "surface".into(),
                 cases: vec![case("grass"), case("stone")],
                 default_event: Some("default".into()),
-                crossfade: AudioFade::NONE,
+                crossfade: AudioFade::IMMEDIATE,
                 child: ChildOptions::default(),
             }),
             vec!["grass event", "stone event", "default"],

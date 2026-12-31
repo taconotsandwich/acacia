@@ -1,13 +1,13 @@
 use super::*;
 use crate::FadeShape;
-use crate::clock::AutomationPoint;
+use crate::clock::AudioAutomationPoint;
 use acacia_audio_core::AudioMemory;
 
-fn points(values: &[f32]) -> Vec<AutomationPoint> {
+fn points(values: &[f32]) -> Vec<AudioAutomationPoint> {
     values
         .iter()
         .enumerate()
-        .map(|(index, &value)| AutomationPoint {
+        .map(|(index, &value)| AudioAutomationPoint {
             dsp_sample: index as u64,
             value,
             shape: FadeShape::Linear,
@@ -15,12 +15,12 @@ fn points(values: &[f32]) -> Vec<AutomationPoint> {
         .collect()
 }
 
-fn assert_range(target: ClockAutomationTarget, admitted: &[f32], refused: &[f32]) {
+fn assert_range(target: AudioAutomationTarget, admitted: &[f32], refused: &[f32]) {
     let memory = AudioMemory::default();
     assert!(target.validate_points(&points(admitted)).is_ok(), "{target:?}");
     let curve = AutomationCurve::new(&points(admitted), &memory).unwrap();
     assert!(
-        ClockAutomationValidationInternal::validate(target, &curve).is_ok(),
+        AudioAutomationValidationInternal::validate(target, &curve).is_ok(),
         "{target:?}"
     );
     for &value in refused {
@@ -37,7 +37,7 @@ fn assert_range(target: ClockAutomationTarget, admitted: &[f32], refused: &[f32]
         if value.is_finite() {
             let curve = AutomationCurve::new(&points(&[value]), &memory).unwrap();
             assert!(
-                ClockAutomationValidationInternal::validate(target, &curve).is_err(),
+                AudioAutomationValidationInternal::validate(target, &curve).is_err(),
                 "{target:?} {value}"
             );
         }
@@ -48,14 +48,14 @@ fn assert_range(target: ClockAutomationTarget, admitted: &[f32], refused: &[f32]
 fn each_target_admits_its_own_value_range() {
     let (voice, bus) = (AudioVoiceId(1), AudioBusId(2));
     let gains = [
-        ClockAutomationTarget::VoiceGain(voice),
-        ClockAutomationTarget::BusGain(bus),
-        ClockAutomationTarget::VoiceSend {
+        AudioAutomationTarget::VoiceGain(voice),
+        AudioAutomationTarget::BusGain(bus),
+        AudioAutomationTarget::VoiceSend {
             voice,
             bus,
             tap: AudioSendTap::PostFader,
         },
-        ClockAutomationTarget::BusSend {
+        AudioAutomationTarget::BusSend {
             source: bus,
             destination: AudioBusId(3),
             tap: AudioSendTap::PreFader,
@@ -64,9 +64,9 @@ fn each_target_admits_its_own_value_range() {
     for target in gains {
         assert_range(target, &[0.0, 1.0, f32::MAX], &[-0.001, f32::NAN]);
     }
-    assert_range(ClockAutomationTarget::VoicePan(voice), &[-1.0, 0.0, 1.0], &[-1.5, 1.5]);
+    assert_range(AudioAutomationTarget::VoicePan(voice), &[-1.0, 0.0, 1.0], &[-1.5, 1.5]);
     assert_range(
-        ClockAutomationTarget::VoiceTransposition(voice),
+        AudioAutomationTarget::VoiceTransposition(voice),
         &[-24.0, 0.0, 24.0],
         &[-24.5, 24.5],
     );
@@ -76,7 +76,7 @@ fn each_target_admits_its_own_value_range() {
         generation: 1,
     };
     assert_range(
-        ClockAutomationTarget::EffectParameter { effect, index: 0 },
+        AudioAutomationTarget::EffectParameter { effect, index: 0 },
         &[-1.0e6, 0.0, 1.0e6],
         &[f32::NAN, f32::INFINITY],
     );

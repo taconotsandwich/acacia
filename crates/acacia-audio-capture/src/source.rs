@@ -33,7 +33,7 @@ pub struct RecordedVoiceStart<
     P = acacia_audio_spatial::SpatialParams,
 > {
     pub effects: E,
-    pub ambisonic: Option<(acacia_audio_spatial::AmbisonicOptions, glam::Quat)>,
+    pub ambisonic: Option<(acacia_audio_spatial::AudioAmbisonicOptions, glam::Quat)>,
     pub mix_matrix: Option<M>,
     pub default_mix_matrix: Option<M>,
     pub time_stretch: Option<T>,
@@ -272,7 +272,7 @@ pub enum RecordedSource<
         samples: Vec<f32>,
         sample_rate: u32,
         channels: u16,
-        options: acacia_audio_voice::voice::granular::GranularOptions,
+        options: acacia_audio_voice::voice::granular::AudioGranularOptions,
     },
 }
 #[derive(Serialize)]
@@ -319,7 +319,7 @@ pub(super) enum BorrowedSource<'a> {
         samples: &'a [f32],
         sample_rate: u32,
         channels: u16,
-        options: acacia_audio_voice::voice::granular::GranularOptions,
+        options: acacia_audio_voice::voice::granular::AudioGranularOptions,
     },
 }
 

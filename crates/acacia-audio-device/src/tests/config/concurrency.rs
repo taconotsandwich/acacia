@@ -5,14 +5,14 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{config::AudioMixerSettings, config::ConcurrencyGroupConfig};
 use acacia_audio_mixer::{
-    event::concurrency::AudioConcurrencyRule, event::concurrency::ConcurrencySettings,
-    event::ducking::ConcurrencyDucking, event::ducking::DuckingMode,
+    event::concurrency::AudioConcurrencyRule, event::concurrency::AudioConcurrencySettings,
+    event::ducking::AudioConcurrencyDucking, event::ducking::AudioDuckingMode,
 };
 
 fn group(name: &str) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {
         name: name.to_string(),
-        settings: ConcurrencySettings::default(),
+        settings: AudioConcurrencySettings::default(),
     }
 }
 
@@ -27,7 +27,7 @@ fn mixer(concurrency: Vec<ConcurrencyGroupConfig>) -> AudioMixerSettings {
 fn settings_round_trip_every_value_of_a_group() {
     let config = mixer(vec![ConcurrencyGroupConfig {
         name: "Steps".to_string(),
-        settings: ConcurrencySettings {
+        settings: AudioConcurrencySettings {
             max_count: 3,
             rule: AudioConcurrencyRule::StopLowestPriorityThenPreventNew,
             limit_to_owner: true,
@@ -36,9 +36,9 @@ fn settings_round_trip_every_value_of_a_group() {
                 seconds: 0.5,
                 shape: FadeShape::SCurve,
             },
-            ducking: ConcurrencyDucking {
+            ducking: AudioConcurrencyDucking {
                 volume_scale: 0.5,
-                mode: DuckingMode::Priority,
+                mode: AudioDuckingMode::Priority,
                 attack_seconds: 0.125,
                 recovery_seconds: 0.75,
                 can_recover: false,
@@ -73,12 +73,12 @@ fn a_group_may_leave_out_what_has_a_default() {
 
 #[test]
 fn settings_refuse_what_the_runtime_would_with_the_field_named() {
-    let zero = ConcurrencySettings {
+    let zero = AudioConcurrencySettings {
         max_count: 0,
         ..Default::default()
     };
-    let loud = ConcurrencySettings {
-        ducking: ConcurrencyDucking {
+    let loud = AudioConcurrencySettings {
+        ducking: AudioConcurrencyDucking {
             volume_scale: 2.0,
             ..Default::default()
         },

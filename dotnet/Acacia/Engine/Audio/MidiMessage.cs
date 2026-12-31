@@ -12,15 +12,17 @@ public sealed class MidiMessage
 
     public unsafe MidiMessage(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length is 0 or > MaxBytes)
-            throw new ArgumentOutOfRangeException(nameof(bytes));
+        AudioGuards.RequireParameter(
+            bytes.Length is >= 1 and <= MaxBytes,
+            "MIDI",
+            "message length must be 1..=1048576 bytes"
+        );
         _bytes = bytes.ToArray();
         fixed (byte* data = _bytes)
-        {
-            StatusCode status = NativeMethods.acacia_audio_midi_message_validate((IntPtr)data, _bytes.Length);
-            if (status != StatusCode.Ok)
-                throw new ArgumentException(NativeErrors.Describe("Invalid MIDI message", status), nameof(bytes));
-        }
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_midi_message_validate((IntPtr)data, _bytes.Length),
+                "Invalid MIDI message"
+            );
     }
 
     private MidiMessage(byte[] bytes) => _bytes = bytes;

@@ -111,8 +111,8 @@ fn typed_rules(first: &str, second: &str) -> Vec<MusicTransitionRule> {
         from,
         to,
         sync,
-        fade_out: AudioFade::NONE,
-        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::IMMEDIATE,
+        fade_in: AudioFade::IMMEDIATE,
         bridge: None,
         destination_marker: None,
     };

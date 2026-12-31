@@ -18,7 +18,7 @@ fn authored() -> AudioEvent {
     });
     transition.bridge_seconds = Some(0.002);
     transition.quantization = Quantization::NextTick;
-    transition.fade = AudioFade::NONE;
+    transition.fade = AudioFade::IMMEDIATE;
     data
 }
 
@@ -127,7 +127,7 @@ fn stopping_during_a_bridge_cancels_the_prepared_destination() {
     h.render(64);
     h.tick();
     assert!(!h.events.cancel_transition(id).unwrap());
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     assert!(h.render(512).iter().all(|value| *value == 0.0));
     h.tick();

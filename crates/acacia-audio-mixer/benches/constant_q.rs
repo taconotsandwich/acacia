@@ -1,13 +1,13 @@
 use std::hint::black_box;
 
-use acacia_audio_analysis::{AudioAnalyzer, ConstantQAnalyzer, ConstantQOptions};
+use acacia_audio_analysis::{AudioAnalyzer, AudioConstantQOptions, ConstantQAnalyzer};
 use acacia_benchmark_support::{Instructions, criterion_case};
 use criterion::{Criterion, criterion_main};
 
 const RATE: u32 = 48_000;
 
 fn benchmark_suite(criterion: &mut Criterion<Instructions>) {
-    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
+    let mut analyzer = ConstantQAnalyzer::new(&AudioConstantQOptions::default(), RATE, None).unwrap();
     let samples: Vec<f32> = (0..RATE)
         .map(|frame| (0.5 * (std::f64::consts::TAU * 440.0 * f64::from(frame) / f64::from(RATE) + 0.3).cos()) as f32)
         .collect();

@@ -28,22 +28,21 @@ public readonly record struct AudioGranularOptions
 
     internal FfiAudioGranularOptions ToNative()
     {
-        if (MaxGrains is < 1 or > 1024)
-            throw new ArgumentOutOfRangeException(nameof(MaxGrains));
+        AudioGuards.RequireParameter(MaxGrains is >= 1 and <= 1024, "max_grains", "must be in 1..=1024");
         if (!EnumGuards.IsDefined(Envelope))
             throw new ArgumentOutOfRangeException(nameof(Envelope));
-        Range(GrainsPerSecond, 0f, 1000f, nameof(GrainsPerSecond));
-        Range(GrainSeconds, 0.001f, 10f, nameof(GrainSeconds));
-        Range(DurationSpread, 0f, 1f, nameof(DurationSpread));
-        Range(PositionSpreadSeconds, 0f, 600f, nameof(PositionSpreadSeconds));
-        Range(GrainPitch, -4f, 4f, nameof(GrainPitch));
-        Range(PitchSpreadSemitones, 0f, 48f, nameof(PitchSpreadSemitones));
-        Range(Pan, -1f, 1f, nameof(Pan));
-        Range(PanSpread, 0f, 1f, nameof(PanSpread));
-        Range(Volume, 0f, 4f, nameof(Volume));
-        Range(VolumeSpread, 0f, 4f, nameof(VolumeSpread));
-        Range(Probability, 0f, 1f, nameof(Probability));
-        Range(PlaybackRate, -16f, 16f, nameof(PlaybackRate));
+        Range(GrainsPerSecond, 0f, 1000f, "grains_per_second");
+        Range(GrainSeconds, 0.001f, 10f, "grain_seconds");
+        Range(DurationSpread, 0f, 1f, "duration_spread");
+        Range(PositionSpreadSeconds, 0f, 600f, "position_spread_seconds");
+        Range(GrainPitch, -4f, 4f, "grain_pitch");
+        Range(PitchSpreadSemitones, 0f, 48f, "pitch_spread_semitones");
+        Range(Pan, -1f, 1f, "pan");
+        Range(PanSpread, 0f, 1f, "pan_spread");
+        Range(Volume, 0f, 4f, "volume");
+        Range(VolumeSpread, 0f, 4f, "volume_spread");
+        Range(Probability, 0f, 1f, "probability");
+        Range(PlaybackRate, -16f, 16f, "playback_rate");
         return new FfiAudioGranularOptions
         {
             GrainsPerSecond = GrainsPerSecond,
@@ -86,9 +85,10 @@ public readonly record struct AudioGranularOptions
             Looping = value.Looping != 0,
         };
 
-    private static void Range(float value, float min, float max, string name)
-    {
-        if (!float.IsFinite(value) || value < min || value > max)
-            throw new ArgumentOutOfRangeException(name);
-    }
+    private static void Range(float value, float min, float max, string name) =>
+        AudioGuards.RequireParameter(
+            float.IsFinite(value) && value >= min && value <= max,
+            name,
+            "is outside the finite granular parameter range"
+        );
 }

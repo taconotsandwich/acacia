@@ -12,11 +12,12 @@ use acacia_audio_spatial::{
 
 use acacia_audio_clock::AudioScheduledTime;
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_core::ConcurrencyOptions;
+use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::{
-    event::concurrency::AudioConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::AudioPlacement,
+    event::concurrency::AudioConcurrencyRule, event::concurrency::AudioConcurrencySettings,
+    state::options::AudioPlacement,
 };
 
 fn listener(x: f32) -> AudioListener {
@@ -109,7 +110,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     engine.advance_clock(100);
     engine.render(&mut [0.0; 2], 1, 2, 48_000);
     assert_eq!(engine.active_voices.get(&voice).unwrap().listeners, selection);
-    state.stop(voice, AudioFade::NONE).unwrap();
+    state.stop(voice, AudioFade::IMMEDIATE).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     assert!(state.voice_listeners(voice).is_err());
     assert!(state.set_voice_listeners(voice, selection).is_err());
@@ -129,7 +130,7 @@ fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_com
     assert!(rx.is_empty());
 
     let custom = ListenerZoneFilter {
-        dimension: acacia_audio_spatial::GeometryDimension::TwoD,
+        dimension: acacia_audio_spatial::AudioGeometryDimension::TwoD,
         layers: 0x05,
     };
     state.set_listener_zone_filter(2, custom).unwrap();
@@ -153,7 +154,7 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
     state
         .configure_concurrency(
             "space",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
                 ..Default::default()
             },
@@ -161,7 +162,7 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
         .unwrap();
     state.set_listener(7, Some(listener(100.0))).unwrap();
     let mut options = AudioPlayOptions {
-        concurrency: ConcurrencyOptions {
+        concurrency: AudioConcurrencyOptions {
             groups: vec!["space".into()],
             ..Default::default()
         },
@@ -193,14 +194,14 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     state
         .configure_concurrency(
             "space",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 rule: AudioConcurrencyRule::StopFarthestThenPreventNew,
                 ..Default::default()
             },
         )
         .unwrap();
     let mut options = AudioPlayOptions {
-        concurrency: ConcurrencyOptions {
+        concurrency: AudioConcurrencyOptions {
             groups: vec!["space".into()],
             ..Default::default()
         },

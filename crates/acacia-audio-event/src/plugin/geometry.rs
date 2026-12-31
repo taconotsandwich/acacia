@@ -6,7 +6,9 @@ use acacia_app::Time;
 use acacia_audio_device::state::geometry::GeometryRay;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_spatial::spatial::paths::accumulate;
-use acacia_audio_spatial::{geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::AudioOcclusion};
+use acacia_audio_spatial::{
+    geometry::AudioGeometryDimension, schema::AudioSurface, spatial::occlusion::AudioOcclusion,
+};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut};
 use acacia_loader::AssetServer;
@@ -43,7 +45,7 @@ pub(super) fn update(
         let owner = listeners.owner(ray.listener_index);
         let blocked = ray.options.blocked;
         match ray.options.dimension {
-            GeometryDimension::TwoD => {
+            AudioGeometryDimension::TwoD => {
                 #[cfg(feature = "physics-2d")]
                 {
                     physics_2d
@@ -62,7 +64,7 @@ pub(super) fn update(
                     None
                 }
             }
-            GeometryDimension::ThreeD => {
+            AudioGeometryDimension::ThreeD => {
                 #[cfg(feature = "physics-3d")]
                 {
                     physics_3d.as_deref().map(|world| {

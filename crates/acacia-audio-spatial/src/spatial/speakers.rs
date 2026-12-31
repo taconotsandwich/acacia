@@ -1,5 +1,5 @@
 use acacia_audio_core::channels::SpeakerInternal;
-use acacia_audio_core::{AudioError, AudioMemory, AudioSpeakerLayout, Speaker};
+use acacia_audio_core::{AudioError, AudioMemory, AudioSpeaker, AudioSpeakerLayout};
 
 mod storage;
 use glam::{Mat3, Vec3};
@@ -35,7 +35,7 @@ impl SpeakerPanner {
         ordered.sort_unstable_by_key(|(_, speaker)| *speaker as u8);
         let has_rears = ordered
             .iter()
-            .any(|(_, speaker)| matches!(speaker, Speaker::BackLeft | Speaker::BackRight));
+            .any(|(_, speaker)| matches!(speaker, AudioSpeaker::BackLeft | AudioSpeaker::BackRight));
         let mut points = storage.vector(ordered.len())?;
         for &(channel, speaker) in &ordered {
             if let Some(direction) = speaker.position(has_rears) {

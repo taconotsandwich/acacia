@@ -3,12 +3,12 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedMixerCommand;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::AudioAutomationPoint;
+use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
-use acacia_audio_clock::AutomationPoint;
-use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
@@ -26,12 +26,12 @@ use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInter
 fn curve(first: f32, last: f32) -> AutomationCurve {
     AutomationCurve::new(
         &[
-            AutomationPoint {
+            AudioAutomationPoint {
                 dsp_sample: 17,
                 value: first,
                 shape: FadeShape::SCurve,
             },
-            AutomationPoint {
+            AudioAutomationPoint {
                 dsp_sample: 417,
                 value: last,
                 shape: FadeShape::Linear,
@@ -42,7 +42,7 @@ fn curve(first: f32, last: f32) -> AutomationCurve {
     .unwrap()
 }
 
-fn clear(run: &Run, target: ClockAutomationTarget) {
+fn clear(run: &Run, target: AudioAutomationTarget) {
     run.audio
         .try_send(AudioCommand::SetAutomation {
             target,
@@ -52,8 +52,8 @@ fn clear(run: &Run, target: ClockAutomationTarget) {
         .unwrap();
 }
 
-fn effect_target(target: AudioEffectTargetKind) -> ClockAutomationTarget {
-    ClockAutomationTarget::EffectParameter {
+fn effect_target(target: AudioEffectTargetKind) -> AudioAutomationTarget {
+    AudioAutomationTarget::EffectParameter {
         effect: AudioEffect {
             target_kind: target,
             slot: 0,
@@ -149,7 +149,7 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
             3 => effect.controls[0].automation[0].value = f32::INFINITY,
             4 => {
                 effect.controls[0].automation = vec![
-                    AutomationPoint {
+                    AudioAutomationPoint {
                         dsp_sample: 0,
                         value: 0.0,
                         shape: FadeShape::Linear,
@@ -235,10 +235,10 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
         })
         .unwrap();
     run.render(73);
-    clear(&run, ClockAutomationTarget::BusGain(AudioBusId(41)));
+    clear(&run, AudioAutomationTarget::BusGain(AudioBusId(41)));
     clear(
         &run,
-        ClockAutomationTarget::BusSend {
+        AudioAutomationTarget::BusSend {
             source: AudioBusId(41),
             destination: AudioBusId(9),
             tap: AudioSendTap::PreFader,
@@ -321,10 +321,10 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
         .unwrap();
     run.render(3073);
     for target in [
-        ClockAutomationTarget::VoiceGain(AudioVoiceId(90)),
-        ClockAutomationTarget::VoicePan(AudioVoiceId(90)),
-        ClockAutomationTarget::VoiceTransposition(AudioVoiceId(90)),
-        ClockAutomationTarget::VoiceSend {
+        AudioAutomationTarget::VoiceGain(AudioVoiceId(90)),
+        AudioAutomationTarget::VoicePan(AudioVoiceId(90)),
+        AudioAutomationTarget::VoiceTransposition(AudioVoiceId(90)),
+        AudioAutomationTarget::VoiceSend {
             voice: AudioVoiceId(90),
             bus: AudioBusId(9),
             tap: AudioSendTap::PostFader,

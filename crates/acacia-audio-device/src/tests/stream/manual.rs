@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
-use acacia_audio_codec::stream::buffers::StreamBufferOptions;
+use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::clip::AudioClip;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
@@ -23,7 +23,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     let context = GraphStreamContext {
         memory: &acacia_audio_core::AudioMemory::default(),
         driver: &driver,
-        buffers: StreamBufferOptions {
+        buffers: AudioStreamBufferOptions {
             ring_ms: 1,
             decode_frames: 128,
             ..Default::default()
@@ -46,8 +46,10 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
         buffered.restart();
         let mut finished = false;
         for frame in 0..10_000 {
-            let (actual, ended, missing) = streamed.sample(frame, 1.3);
-            let (expected, expected_end, _) = buffered.sample(frame, 1.3);
+            let mut actual = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (ended, missing) = streamed.sample(frame, 1.3, &mut actual);
+            let mut expected = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (expected_end, _) = buffered.sample(frame, 1.3, &mut expected);
             assert_eq!(missing, 0, "frame {frame}");
             assert!(
                 (actual[0] - expected[0]).abs() < 1e-6,

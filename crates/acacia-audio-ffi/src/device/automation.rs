@@ -1,17 +1,17 @@
 use crate::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
-use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 use super::status_from_audio_error;
 use crate::value::{self, invalid};
-use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 
-pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
-    Ok(AutomationPoint {
+pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AudioAutomationPoint, StatusCode> {
+    Ok(AudioAutomationPoint {
         dsp_sample: point.dsp_sample,
         value: point.value,
         shape: crate::conversions::fade::resolve_fade(0.0, point.shape)
@@ -20,7 +20,7 @@ pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint,
     })
 }
 
-fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AutomationPoint>, StatusCode> {
+fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AudioAutomationPoint>, StatusCode> {
     if points.len() > AutomationCurve::MAX_POINTS {
         return Err(invalid("too many automation points"));
     }
@@ -30,7 +30,7 @@ fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AutomationPo
 /// The target a script passed, refused when null, when a gain or pan target
 /// carries send routing fields, or when a non-effect target carries effect
 /// identity fields. Tap zero is post-fader, one pre-fader.
-fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutomationTarget, StatusCode> {
+fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<AudioAutomationTarget, StatusCode> {
     let target = abi::required(target).map_err(|err| report("target", err))?;
     let owner = target.owner;
     if !matches!(target.kind, 5 | 6) && (target.generation != 0 || target.slot != 0 || target.index != 0) {
@@ -40,16 +40,16 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
         return Err(invalid("voice controls and bus gain do not accept send routing fields"));
     }
     match target.kind {
-        0 => Ok(ClockAutomationTarget::VoiceGain(AudioVoiceId(owner))),
-        1 => Ok(ClockAutomationTarget::VoicePan(AudioVoiceId(owner))),
-        2 => Ok(ClockAutomationTarget::BusGain(AudioBusId(owner))),
-        7 => Ok(ClockAutomationTarget::VoiceTransposition(AudioVoiceId(owner))),
-        3 => Ok(ClockAutomationTarget::VoiceSend {
+        0 => Ok(AudioAutomationTarget::VoiceGain(AudioVoiceId(owner))),
+        1 => Ok(AudioAutomationTarget::VoicePan(AudioVoiceId(owner))),
+        2 => Ok(AudioAutomationTarget::BusGain(AudioBusId(owner))),
+        7 => Ok(AudioAutomationTarget::VoiceTransposition(AudioVoiceId(owner))),
+        3 => Ok(AudioAutomationTarget::VoiceSend {
             voice: AudioVoiceId(owner),
             bus: AudioBusId(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
-        4 => Ok(ClockAutomationTarget::BusSend {
+        4 => Ok(AudioAutomationTarget::BusSend {
             source: AudioBusId(owner),
             destination: AudioBusId(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
@@ -63,7 +63,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
             {
                 return Err(invalid("invalid effect automation target"));
             }
-            Ok(ClockAutomationTarget::EffectParameter {
+            Ok(AudioAutomationTarget::EffectParameter {
                 effect: acacia_audio_clock::AudioEffect {
                     target_kind: if target.kind == 5 {
                         acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId(owner))
@@ -81,7 +81,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
 }
 
 fn change<T>(
-    target: ClockAutomationTarget,
+    target: AudioAutomationTarget,
     voice: impl FnOnce(&mut AudioState) -> Result<T, AudioError>,
     bus: impl FnOnce(&mut AudioMixer) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
@@ -100,14 +100,14 @@ fn change<T>(
 fn edit(
     target: In<'_, FfiAudioAutomationTarget>,
     id: u64,
-    voice: impl FnOnce(&mut AudioState, AutomationHandle) -> Result<(), AudioError>,
-    bus: impl FnOnce(&mut AudioMixer, AutomationHandle) -> Result<(), AudioError>,
+    voice: impl FnOnce(&mut AudioState, AudioAutomation) -> Result<(), AudioError>,
+    bus: impl FnOnce(&mut AudioMixer, AudioAutomation) -> Result<(), AudioError>,
 ) -> StatusCode {
     let target = match resolve_target(target) {
         Ok(target) => target,
         Err(error) => return error,
     };
-    let handle = AutomationHandle::from_parts(id, target);
+    let handle = AudioAutomation::from_parts(id, target);
     change(target, |state| voice(state, handle), |mixer| bus(mixer, handle))
         .map_or_else(|error| error, |()| StatusCode::Ok)
 }
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_audio_automation_schedule(
                 |state| state.schedule_automation(target, &points),
                 |mixer| mixer.schedule_automation(target, &points),
             )
-            .map(AutomationHandle::id),
+            .map(AudioAutomation::id),
         )
     })
 }
@@ -269,8 +269,8 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
         let Ok(target) = resolve_target(target) else {
             return -1;
         };
-        let handle = AutomationHandle::from_parts(id, target);
-        let copy = |points: &[AutomationPoint]| {
+        let handle = AudioAutomation::from_parts(id, target);
+        let copy = |points: &[AudioAutomationPoint]| {
             if let Some(front) = out.get_mut(..points.len()) {
                 for (slot, point) in front.iter_mut().zip(points) {
                     slot.write(FfiAudioAutomationPoint {

@@ -18,7 +18,7 @@ const LISTENER: Vec3 = Vec3::new(-4.0, 0.0, 1.0);
 const SOURCE: Vec3 = Vec3::new(0.0, 2.0, 0.0);
 const WALL_LAYER: u8 = 3;
 const CLIP_FRAMES: usize = 32_768;
-const DIMENSIONS: [GeometryDimension; 2] = [GeometryDimension::TwoD, GeometryDimension::ThreeD];
+const DIMENSIONS: [AudioGeometryDimension; 2] = [AudioGeometryDimension::TwoD, AudioGeometryDimension::ThreeD];
 
 /// A material's occlusion and obstruction, in percent.
 const THIN: [u8; 2] = [20, 0];
@@ -53,13 +53,13 @@ impl AssetLoader for MaterialLoader {
     }
 }
 
-fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) -> Entity {
+fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer: u8) -> Entity {
     let filter = CollisionFilter {
         membership: 1 << layer,
         ..Default::default()
     };
     match dimension {
-        GeometryDimension::TwoD => {
+        AudioGeometryDimension::TwoD => {
             let entity = create_node(&mut app.world, NodeDimension::D2);
             app.world
                 .get_component_mut::<Transform2D>(entity)
@@ -77,7 +77,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
             );
             entity
         }
-        GeometryDimension::ThreeD => {
+        AudioGeometryDimension::ThreeD => {
             let entity = create_node(&mut app.world, NodeDimension::D3);
             app.world
                 .get_component_mut::<Transform3D>(entity)
@@ -100,7 +100,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
 
 struct Scene {
     app: App,
-    dimension: GeometryDimension,
+    dimension: AudioGeometryDimension,
     source: Entity,
 }
 
@@ -111,7 +111,7 @@ struct Playing {
 
 impl Scene {
     /// A source and a listener, each with a collider of its own.
-    fn new(dimension: GeometryDimension) -> Self {
+    fn new(dimension: AudioGeometryDimension) -> Self {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.world.resource_mut::<AssetServer>().register_loader(MaterialLoader);
@@ -126,11 +126,11 @@ impl Scene {
             ..Default::default()
         };
         match dimension {
-            GeometryDimension::TwoD => {
+            AudioGeometryDimension::TwoD => {
                 app.world.add_component(listener, AudioListener2D::default());
                 app.world.add_component(source, AudioSource2D { settings });
             }
-            GeometryDimension::ThreeD => {
+            AudioGeometryDimension::ThreeD => {
                 app.world.add_component(listener, AudioListener3D::default());
                 app.world.add_component(source, AudioSource3D { settings });
             }
@@ -168,8 +168,8 @@ impl Scene {
                 &clip,
                 &AudioPlayOptions {
                     placement: Some(match self.dimension {
-                        GeometryDimension::TwoD => AudioPlacement::Attached2D(self.source),
-                        GeometryDimension::ThreeD => AudioPlacement::Attached3D(self.source),
+                        AudioGeometryDimension::TwoD => AudioPlacement::Attached2D(self.source),
+                        AudioGeometryDimension::ThreeD => AudioPlacement::Attached3D(self.source),
                     }),
                     listeners: selection(),
                     ..Default::default()
@@ -204,7 +204,7 @@ impl Playing {
         let audio_audio = self.scene.app.world.resource::<Audio>();
         let audio = AudioState::of(&audio_audio);
         let state = audio.voice_geometry_occlusion(self.voice).unwrap().unwrap();
-        assert_eq!(state.status, GeometryOcclusionStatus::Ready);
+        assert_eq!(state.status, AudioGeometryOcclusionStatus::Ready);
         let loss = audio.voice_listener_occlusion(self.voice, 0).unwrap();
         assert_eq!(state.blocked_listeners != 0, loss.is_some());
         loss

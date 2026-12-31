@@ -6,7 +6,7 @@ fn speaker_directions_select_their_channel_and_never_lfe() {
     for layout in [
         AudioSpeakerLayout::surround_5_1(),
         AudioSpeakerLayout::surround_7_1_4(),
-        AudioSpeakerLayout::new(Speaker::ALL.to_vec()).unwrap(),
+        AudioSpeakerLayout::new(AudioSpeaker::ALL.to_vec()).unwrap(),
     ] {
         let panner = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
         for point in &panner.points {
@@ -22,7 +22,7 @@ fn speaker_directions_select_their_channel_and_never_lfe() {
         }
     }
     let lfe = SpeakerPanner::new(
-        &AudioSpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap(),
+        &AudioSpeakerLayout::new(vec![AudioSpeaker::LowFrequency]).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -34,7 +34,7 @@ fn panning_keeps_unit_power_and_reconstructs_directions_inside_the_speaker_hull(
     for layout in [
         AudioSpeakerLayout::surround_5_1(),
         AudioSpeakerLayout::surround_7_1_4(),
-        AudioSpeakerLayout::new(Speaker::ALL.to_vec()).unwrap(),
+        AudioSpeakerLayout::new(AudioSpeaker::ALL.to_vec()).unwrap(),
     ] {
         let panner = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
         let height = layout.channels() > 6;
@@ -70,8 +70,8 @@ fn panning_keeps_unit_power_and_reconstructs_directions_inside_the_speaker_hull(
 
 #[test]
 fn reordering_speakers_preserves_panning_without_callback_allocations() {
-    let layout = AudioSpeakerLayout::new(Speaker::ALL.to_vec()).unwrap();
-    let reversed = AudioSpeakerLayout::new(Speaker::ALL.into_iter().rev().collect()).unwrap();
+    let layout = AudioSpeakerLayout::new(AudioSpeaker::ALL.to_vec()).unwrap();
+    let reversed = AudioSpeakerLayout::new(AudioSpeaker::ALL.into_iter().rev().collect()).unwrap();
     let original = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
     let reordered = SpeakerPanner::new(&reversed, &acacia_audio_core::AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
@@ -92,8 +92,8 @@ fn reordering_speakers_preserves_panning_without_callback_allocations() {
 fn sparse_layouts_and_outside_directions_stay_finite_and_normalized() {
     let layouts = [
         AudioSpeakerLayout::mono(),
-        AudioSpeakerLayout::new(vec![Speaker::TopFrontLeft, Speaker::TopFrontRight]).unwrap(),
-        AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::BackCenter]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::TopFrontLeft, AudioSpeaker::TopFrontRight]).unwrap(),
+        AudioSpeakerLayout::new(vec![AudioSpeaker::FrontCenter, AudioSpeaker::BackCenter]).unwrap(),
     ];
     for layout in layouts {
         let panner = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
@@ -108,7 +108,7 @@ fn sparse_layouts_and_outside_directions_stay_finite_and_normalized() {
 #[test]
 fn panner_preparation_admits_buffers_before_allocation_and_cleans_partial_failure() {
     use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-    let layout = AudioSpeakerLayout::new(Speaker::ALL.to_vec()).unwrap();
+    let layout = AudioSpeakerLayout::new(AudioSpeaker::ALL.to_vec()).unwrap();
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
     let mut result = None;

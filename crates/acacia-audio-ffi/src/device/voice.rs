@@ -103,7 +103,7 @@ pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
             let voice_id = AudioVoiceId(voice_id);
             if !state.has_voice(voice_id) {
                 2
-            } else if state.voice_state(voice_id) == AudioPlaybackState::Inactive {
+            } else if state.voice_state(voice_id) == AudioPlaybackState::Invalid {
                 1
             } else {
                 0
@@ -160,11 +160,11 @@ pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
                 return 0;
             }
             match state.voice_state(voice_id) {
+                AudioPlaybackState::Invalid => 0,
                 AudioPlaybackState::Playing => 1,
                 AudioPlaybackState::Paused => 2,
                 AudioPlaybackState::Stopping => 3,
                 AudioPlaybackState::Virtualized => 4,
-                AudioPlaybackState::Inactive => 5,
             }
         })
         .unwrap_or(0)

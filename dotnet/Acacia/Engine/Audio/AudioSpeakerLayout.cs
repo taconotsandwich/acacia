@@ -10,16 +10,18 @@ public sealed class AudioSpeakerLayout
 
     public AudioSpeakerLayout(ReadOnlySpan<AudioSpeaker> speakers)
     {
-        if (speakers.Length is < 1 or > 18)
-            throw new ArgumentOutOfRangeException(nameof(speakers));
+        AudioGuards.RequireParameter(
+            speakers.Length is >= 1 and <= 18,
+            "channel layout",
+            "speaker layout must contain 1..=18 unique speakers"
+        );
         uint mask = 0;
         foreach (AudioSpeaker speaker in speakers)
         {
             if (speaker > AudioSpeaker.TopBackRight)
                 throw new ArgumentOutOfRangeException(nameof(speakers));
             uint bit = 1u << (int)speaker;
-            if ((mask & bit) != 0)
-                throw new ArgumentException("Speaker positions must be unique.", nameof(speakers));
+            AudioGuards.RequireParameter((mask & bit) == 0, "channel layout", "speaker layout contains a duplicate");
             mask |= bit;
         }
         _speakers = speakers.ToArray();
@@ -109,11 +111,12 @@ public sealed class AudioSpeakerLayout
         }
     }
 
-    internal static void RequireChannels(int channels)
-    {
-        if (channels is < 1 or > MaxChannels)
-            throw new ArgumentOutOfRangeException(nameof(channels));
-    }
+    internal static void RequireChannels(int channels) =>
+        AudioGuards.RequireParameter(
+            channels is >= 1 and <= MaxChannels,
+            "channel layout",
+            "channel count must be in 1..=64"
+        );
 
     internal unsafe FfiAudioSpeakerLayout ToNative()
     {

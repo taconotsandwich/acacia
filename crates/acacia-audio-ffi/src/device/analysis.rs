@@ -10,14 +10,14 @@ use acacia_scripting_core::error_buffer::report;
 
 use super::{FFI_ERROR_BOOL, mixer};
 use crate::value;
+use acacia_audio_analysis::{AudioLoudnessHistogram, AudioLoudnessSnapshot};
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
-use acacia_audio_analysis::{LoudnessHistogram, LoudnessSnapshot};
 use acacia_audio_core::AudioBusId;
 
 thread_local! {
     /// The histogram a read lands in before it is copied out.
-    static LOUDNESS_SCRATCH: RefCell<LoudnessHistogram> = RefCell::new(LoudnessHistogram::default());
+    static LOUDNESS_SCRATCH: RefCell<AudioLoudnessHistogram> = RefCell::new(AudioLoudnessHistogram::default());
 }
 
 #[cfg(feature = "analysis")]
@@ -282,7 +282,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
     })
 }
 
-pub fn ffi_loudness(reading: LoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
+pub fn ffi_loudness(reading: AudioLoudnessSnapshot) -> FfiAudioLoudnessSnapshot {
     FfiAudioLoudnessSnapshot {
         momentary_lufs: reading.momentary_lufs,
         short_term_lufs: reading.short_term_lufs,

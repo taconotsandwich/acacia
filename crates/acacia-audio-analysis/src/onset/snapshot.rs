@@ -7,7 +7,7 @@ use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
-struct State<D = OnsetOptions, S = Vec<u8>, R = Vec<f32>> {
+struct State<D = AudioOnsetOptions, S = Vec<u8>, R = Vec<f32>> {
     options: D,
     spectrum: S,
     detector: detect::State<R>,
@@ -16,10 +16,10 @@ struct State<D = OnsetOptions, S = Vec<u8>, R = Vec<f32>> {
     next_sample: Option<u64>,
 }
 
-type BorrowedState<'a> = State<&'a OnsetOptions, snapshot::BorrowedAnalyzerSnapshot<'a>, &'a [f32]>;
+type BorrowedState<'a> = State<&'a AudioOnsetOptions, snapshot::BorrowedAnalyzerSnapshot<'a>, &'a [f32]>;
 
 impl OnsetAnalyzer {
-    fn options(&self) -> &OnsetOptions {
+    fn options(&self) -> &AudioOnsetOptions {
         let RecordedAnalysisDefinition::Onset { options, .. } = self.detector.recording.definition() else {
             unreachable!("onset recipe");
         };

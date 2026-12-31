@@ -2,7 +2,7 @@
 //! only what the project itself names: no bus id, effect slot, voice or event
 //! handle fits in one, so none can outlive the run that handed it out.
 
-use acacia_audio::HdrConfig;
+use acacia_audio::AudioHdrConfig;
 use acacia_audio::{
     AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEventId,
     AudioEventInspection, AudioInspection, AudioLiveEdit, AudioSendTap, ParameterKind,
@@ -96,7 +96,7 @@ impl RemoteTarget {
 #[derive(Clone, Debug, PartialEq)]
 pub enum RemoteValue {
     Number(f64),
-    Window(Option<HdrConfig>),
+    Window(Option<AudioHdrConfig>),
 }
 
 impl RemoteValue {
@@ -323,7 +323,7 @@ fn map_mix(mix: &AudioInspection, edit: &Value) -> Option<Mapped> {
         return None;
     }
     let bus: AudioBusId = serde_json::from_value(edit.get("bus")?.clone()).ok()?;
-    let window: Option<HdrConfig> = serde_json::from_value(edit.get("config")?.clone()).ok()?;
+    let window: Option<AudioHdrConfig> = serde_json::from_value(edit.get("config")?.clone()).ok()?;
     Some(bus_target(mix, bus, |bus| {
         (RemoteTarget::BusWindow { bus }, RemoteValue::Window(window))
     }))

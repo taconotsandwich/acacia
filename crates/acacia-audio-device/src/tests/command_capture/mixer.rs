@@ -6,9 +6,9 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedMixerCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
+use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
-use acacia_audio_clock::AutomationPoint;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -119,7 +119,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
         .try_send(AudioCommand::SetVcaVolume {
             vca: 0,
             volume: 0.2,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     run.render(159);
@@ -474,12 +474,12 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
     .unwrap();
     let mut curve = AutomationCurve::new(
         &[
-            AutomationPoint {
+            AudioAutomationPoint {
                 dsp_sample: 0,
                 value: -30.0,
                 shape: FadeShape::Linear,
             },
-            AutomationPoint {
+            AudioAutomationPoint {
                 dsp_sample: 64,
                 value: -3.0,
                 shape: FadeShape::Linear,

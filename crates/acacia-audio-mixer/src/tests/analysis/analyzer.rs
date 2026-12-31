@@ -109,7 +109,7 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(1),
             volume: 0.5,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     let seen = Arc::new(Seen::default());

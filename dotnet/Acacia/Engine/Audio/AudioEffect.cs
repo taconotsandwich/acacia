@@ -76,7 +76,7 @@ public readonly partial record struct AudioEffect
     public void SetParameter(int index, float value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+        RequireParameterValue(float.IsFinite(value));
         AudioInterop.Check(
             NativeMethods.acacia_audio_effect_set_param(RequireHandle(), (uint)index, value),
             "Audio effect parameter change failed"
@@ -259,8 +259,7 @@ public readonly partial record struct AudioEffect
     public unsafe void SetDataParameter(int index, ReadOnlySpan<byte> value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        if (value.Length > 65_536)
-            throw new ArgumentOutOfRangeException(nameof(value), "Audio parameter data exceeds 65536 bytes.");
+        RequireParameterValue(value.Length <= 65_536);
         fixed (byte* data = value)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_effect_set_param_data(
@@ -300,4 +299,11 @@ public readonly partial record struct AudioEffect
             throw new InvalidOperationException("Audio parameter data changed during the read.");
         return data;
     }
+
+    private static void RequireParameterValue(bool valid) =>
+        AudioGuards.RequireParameter(
+            valid,
+            "effect parameter",
+            "parameter type mismatch, non-finite value, or oversized data"
+        );
 }

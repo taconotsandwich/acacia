@@ -154,7 +154,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
                 bus: AudioBusId(0),
                 volume: 1.0,
                 priority: 128,
-                fade_in: AudioFade::NONE,
+                fade_in: AudioFade::IMMEDIATE,
             },
         )
         .unwrap();
@@ -206,7 +206,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.audio.add_effect(voice, &delay(6.0)).unwrap();
     h.render::<2>();
-    h.audio.stop_at(voice, (19).into(), AudioFade::NONE).unwrap();
+    h.audio.stop_at(voice, (19).into(), AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(
         monitor.read(),
@@ -300,7 +300,7 @@ fn installing_rendering_and_retiring_voice_effects_never_allocate_or_free() {
 #[cfg(feature = "convolution")]
 #[test]
 fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure() {
-    use acacia_audio_mixer_control::control::EffectLoadState;
+    use acacia_audio_mixer_control::control::AudioEffectLoadState;
     let mut h = Harness::with_layout(1, AudioSpeakerLayout::stereo());
     let voice = h.play(&[1.0], false);
     h.drain();
@@ -322,11 +322,14 @@ fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure()
         assert_eq!(path, "room");
         Ok(asset.clone())
     });
-    assert_eq!(h.audio.effect(handle).unwrap().load_state, EffectLoadState::Loading);
+    assert_eq!(
+        h.audio.effect(handle).unwrap().load_state,
+        AudioEffectLoadState::Loading
+    );
     h.drain();
     h.audio
         .update_impulse_responses(|_| panic!("prepared impulse must survive queue pressure"));
-    assert_eq!(h.audio.effect(handle).unwrap().load_state, EffectLoadState::Ready);
+    assert_eq!(h.audio.effect(handle).unwrap().load_state, AudioEffectLoadState::Ready);
     h.drain();
     let mut output = [0.0; 8];
     h.engine.render(&mut output, 4, 2, 1_000);

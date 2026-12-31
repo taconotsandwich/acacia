@@ -33,7 +33,7 @@ fn switch() -> Instrument {
             event: "soft".into(),
         }],
         default_event: None,
-        crossfade: AudioFade::NONE,
+        crossfade: AudioFade::IMMEDIATE,
         child: Default::default(),
     })
 }

@@ -102,10 +102,10 @@ impl AudioState {
     pub fn preset_load_state(
         &self,
         voice: AudioVoiceId,
-    ) -> Option<&acacia_audio_mixer_control::control::EffectLoadState> {
+    ) -> Option<&acacia_audio_mixer_control::control::AudioEffectLoadState> {
         self.tracked_voices
             .get(&voice)
-            .map(|_| &acacia_audio_mixer_control::control::EffectLoadState::Ready)
+            .map(|_| &acacia_audio_mixer_control::control::AudioEffectLoadState::Ready)
     }
 }
 pub(in crate::state) struct PresetApplication {

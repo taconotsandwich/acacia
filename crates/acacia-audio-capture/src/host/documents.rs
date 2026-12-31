@@ -177,7 +177,7 @@ impl<H: ControlHost> Rehost
                 RecordedMixerVoice<
                     RecordedPreparedVoice<
                         RecordedPlayback<AudioSourceGraphDefinition<H>>,
-                        Vec<AutomationPoint>,
+                        Vec<AudioAutomationPoint>,
                         Vec<u32>,
                         super::RecordedAnalyzer,
                         Vec<u8>,
@@ -205,7 +205,7 @@ impl<H: ControlHost> Rehost
                 RecordedMixerVoice<
                     RecordedPreparedVoice<
                         RecordedPlayback<AudioSourceGraphDefinition<T>>,
-                        Vec<AutomationPoint>,
+                        Vec<AudioAutomationPoint>,
                         Vec<u32>,
                         super::RecordedAnalyzer,
                         Vec<u8>,
@@ -255,7 +255,7 @@ impl<H: ControlHost> Rehost
                     RecordedMixerVoice<
                         RecordedPreparedVoice<
                             RecordedPlayback<AudioSourceGraphDefinition<T>>,
-                            Vec<AutomationPoint>,
+                            Vec<AudioAutomationPoint>,
                             Vec<u32>,
                             super::RecordedAnalyzer,
                             Vec<u8>,
@@ -305,7 +305,7 @@ impl<H: ControlHost> Rehost
     for RecordedMixerVoice<
         RecordedPreparedVoice<
             RecordedPlayback<AudioSourceGraphDefinition<H>>,
-            Vec<AutomationPoint>,
+            Vec<AudioAutomationPoint>,
             Vec<u32>,
             super::RecordedAnalyzer,
             Vec<u8>,
@@ -316,7 +316,7 @@ impl<H: ControlHost> Rehost
     type Projected<T: ControlHost> = RecordedMixerVoice<
         RecordedPreparedVoice<
             RecordedPlayback<AudioSourceGraphDefinition<T>>,
-            Vec<AutomationPoint>,
+            Vec<AudioAutomationPoint>,
             Vec<u32>,
             super::RecordedAnalyzer,
             Vec<u8>,
@@ -332,7 +332,7 @@ impl<H: ControlHost> Rehost
         RecordedMixerVoice::<
             RecordedPreparedVoice<
                 RecordedPlayback<AudioSourceGraphDefinition<T>>,
-                Vec<AutomationPoint>,
+                Vec<AudioAutomationPoint>,
                 Vec<u32>,
                 super::RecordedAnalyzer,
                 Vec<u8>,

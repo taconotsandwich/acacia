@@ -100,7 +100,7 @@ fn a_saved_hdr_window_lowers_its_bus_and_lets_go_at_its_release() {
     );
     assert!((reduction(&stage) - HOLDS_DB).abs() < 0.01);
 
-    stage.events().stop(id, AudioFade::NONE).unwrap();
+    stage.events().stop(id, AudioFade::IMMEDIATE).unwrap();
     let frames = (HOLDS_DB / RELEASE_DB_PER_FRAME) as usize;
     let heard = stage.play(frames + 2_048);
     let from = rises_from(&heard);
@@ -166,7 +166,7 @@ fn a_saved_meter_reads_its_bus_into_its_parameter() {
     let other = stage.start(&elsewhere, 1);
     stage.rest(4_096);
     assert_eq!(reading(&mut stage), -100.0, "another bus reads nothing");
-    stage.events().stop(other, AudioFade::NONE).unwrap();
+    stage.events().stop(other, AudioFade::IMMEDIATE).unwrap();
     stage.rest(1_024);
     stage.settle_voices(0);
 
@@ -184,7 +184,7 @@ fn a_saved_meter_reads_its_bus_into_its_parameter() {
     assert!(row.started_envelope);
     assert_eq!(row.error, None);
 
-    stage.events().stop(id, AudioFade::NONE).unwrap();
+    stage.events().stop(id, AudioFade::IMMEDIATE).unwrap();
     stage.rest(24_000);
     assert!(reading(&mut stage) < expected - 30.0, "it falls with the bus");
 }

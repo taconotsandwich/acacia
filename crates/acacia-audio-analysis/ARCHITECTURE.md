@@ -26,11 +26,11 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `analyzer` | `AudioAnalyzer`, `MAX_BUS_ANALYZERS`, `AnalyzerSlots`, `empty_slots` |
-| `envelope` | `EnvelopeAnalyzer`, `EnvelopeOptions`, `EnvelopeMode` (peak or RMS), `EnvelopeShared`, `EnvelopeSnapshot` |
-| `loudness` | `LoudnessAnalyzer`, `LoudnessShared`, `LoudnessSnapshot`, `LoudnessHistogram`; `filter` (K-weighting), `integrate` (gating), `histogram` |
+| `envelope` | `EnvelopeAnalyzer`, `AudioEnvelopeOptions`, `AudioEnvelopeMode` (peak or RMS), `EnvelopeShared`, `AudioEnvelopeSnapshot` |
+| `loudness` | `LoudnessAnalyzer`, `LoudnessShared`, `AudioLoudnessSnapshot`, `AudioLoudnessHistogram`; `filter` (K-weighting), `integrate` (gating), `histogram` |
 | `spectrum` | `SpectrumAnalyzer`, `AudioSpectrumOptions`, `AudioSpectrumWindow`, `SpectrumShared`, `MIN_SPECTRUM_WINDOW`, `MAX_SPECTRUM_WINDOW` (`analysis`) |
 | `constant_q` | `ConstantQAnalyzer` with per-band kernels built on the control thread (`analysis`) |
-| `onset` | `OnsetAnalyzer`, `OnsetOptions`, `OnsetEvent`; `shared` and `detect` hold the event queue and peak picking (`analysis`) |
+| `onset` | `OnsetAnalyzer`, `AudioOnsetOptions`, `AudioOnsetEvent`; `shared` and `detect` hold the event queue and peak picking (`analysis`) |
 | `offline` | `AudioClipAnalysis`, `AudioClipAnalysisOptions`, `AudioClipAnalysisProgress`, `AudioClipAnalysisState`; `taps` drives the analyzers |
 | `memory`, `snapshot` | The `Analysis` memory reservation split between a tap and its shared half; `postcard` snapshots of tap state |
 | `src/lib.rs` | `RecordedAnalysisDefinition` and `AnalysisRecording`, what command capture records about a tap |
@@ -45,7 +45,7 @@ Package: `acacia-audio`. Zone: runtime.
   sequence lock; a reader that finds the writer inside retries up to a
   bound and then gives up instead of waiting.
 - `OnsetShared`: snapshots plus a bounded `crossbeam-channel` queue of
-  `OnsetEvent`s; events that do not fit are counted as dropped.
+  `AudioOnsetEvent`s; events that do not fit are counted as dropped.
 - `AudioClipAnalysis`: `step` decodes at most 65536 frames per call so a
   caller can bound its work or move it to a worker; `progress` reports
   frames, peak and RMS.

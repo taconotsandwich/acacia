@@ -4,10 +4,10 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AudioBusId, AudioReflectSettings, AudioVoiceId, BusHdrInspection, GeometryDimension, HdrConfig, HdrReleaseMode,
-    ListenerReverbBusTarget, ListenerReverbZoneContribution, ListenerSpatialInspection, MixInspection,
-    ReflectInspection, ReverbBusSlotInspection, RoomPortalInspection, RoomPortalRouteInspection, SpatialInspection,
-    VoiceContributionInspection, VoicePathInspection,
+    AudioBusId, AudioGeometryDimension, AudioHdrConfig, AudioHdrReleaseMode, AudioReflectSettings, AudioVoiceId,
+    BusHdrInspection, ListenerReverbBusTarget, ListenerReverbZoneContribution, ListenerSpatialInspection,
+    MixInspection, ReflectInspection, ReverbBusSlotInspection, RoomPortalInspection, RoomPortalRouteInspection,
+    SpatialInspection, VoiceContributionInspection, VoicePathInspection,
 };
 use acacia_zone_editor::debugger::report::{ZoneDebugDimension, ZoneDebugQueryRequest};
 use serde_json::json;
@@ -18,12 +18,12 @@ use acacia_audio_session_editor::live::LiveStatus;
 
 const MASTER: AudioBusId = AudioBusId(0);
 /// Full-scale controls sit 12 dB over this window, so it holds 9 dB.
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.0,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 
 fn close(actual: f32, expected: f32) {
@@ -201,12 +201,12 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             index: 0,
             enabled: true,
             position: [3.0, 4.0, 5.0],
-            dimension: GeometryDimension::ThreeD,
+            dimension: AudioGeometryDimension::ThreeD,
             zone_layers: 0b101,
             winning_room: Some("Cathedral".to_owned()),
             room_priority: Some(12),
             contributions: vec![ListenerReverbZoneContribution {
-                dimension: GeometryDimension::ThreeD,
+                dimension: AudioGeometryDimension::ThreeD,
                 bus: AudioBusId(9),
                 bus_name: "ReverbHall".to_owned(),
                 bus_slot: 0,
@@ -262,7 +262,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
             },
         ],
         portals: vec![RoomPortalInspection {
-            dimension: GeometryDimension::ThreeD,
+            dimension: AudioGeometryDimension::ThreeD,
             name: "Archway".to_owned(),
             front_room: Some("Cathedral".to_owned()),
             back_room: None,
@@ -272,7 +272,7 @@ fn voice_graph_and_profiler_render_listener_sends_bus_slots_fades_rooms_portals_
         portal_routes: vec![RoomPortalRouteInspection {
             voice: AudioVoiceId(7),
             listener: 0,
-            dimension: GeometryDimension::ThreeD,
+            dimension: AudioGeometryDimension::ThreeD,
             source_room: None,
             listener_room: Some("Cathedral".to_owned()),
             portals: vec!["Archway".to_owned()],

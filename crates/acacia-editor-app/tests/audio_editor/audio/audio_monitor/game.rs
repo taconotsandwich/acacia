@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
     Audio, AudioBusId, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioFade,
-    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceId,
-    HdrConfig, engine::AudioState,
+    AudioHdrConfig, AudioLiveCaptureHost, AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
+    AudioVoiceId, engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
@@ -176,7 +176,7 @@ impl Game {
         });
     }
 
-    pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) {
+    pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<AudioHdrConfig>) {
         self.with_world(|world| {
             AudioState::of_mut(&mut world.resource_mut::<Audio>())
                 .set_bus_hdr(bus, config)
@@ -211,7 +211,7 @@ impl Game {
     pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
         self.with_world(|world| {
             AudioState::of_mut(&mut world.resource_mut::<Audio>())
-                .stop(voice, AudioFade::NONE)
+                .stop(voice, AudioFade::IMMEDIATE)
                 .unwrap()
         });
     }

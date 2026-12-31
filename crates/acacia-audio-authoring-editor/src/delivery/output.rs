@@ -4,7 +4,7 @@
 //! them.
 
 use acacia_audio::{
-    AmbisonicOrder, AudioMixerSettings, AudioObjectConfig, AudioSpatializer, EnvelopeMode, EnvelopeOptions,
+    AmbisonicOrder, AudioEnvelopeMode, AudioEnvelopeOptions, AudioMixerSettings, AudioObjectConfig, AudioSpatializer,
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_ui_api::UIEvent;
@@ -172,17 +172,17 @@ impl OutputPanel {
 
     fn haptic_row(&self) -> Result<HapticBusRow, PanelError> {
         let mode = match self.input(HAPTIC_MODE) {
-            "" | "Peak" => EnvelopeMode::Peak,
-            "Rms" => EnvelopeMode::Rms,
+            "" | "Peak" => AudioEnvelopeMode::Peak,
+            "Rms" => AudioEnvelopeMode::Rms,
             other => return Err(PanelError::InvalidInput(format!("'{other}' is not Peak or Rms."))),
         };
-        let blank = EnvelopeOptions::default();
+        let blank = AudioEnvelopeOptions::default();
         Ok(HapticBusRow {
             bus: self.input(HAPTIC_BUS).to_owned(),
             device: self.inputs.parse_or(HAPTIC_DEVICE, 0, "a device number")?,
             low_gain: self.inputs.parse_or(HAPTIC_LOW, 1.0, "a gain")?,
             high_gain: self.inputs.parse_or(HAPTIC_HIGH, 1.0, "a gain")?,
-            envelope: EnvelopeOptions {
+            envelope: AudioEnvelopeOptions {
                 attack_ms: self.inputs.parse_or(HAPTIC_ATTACK, blank.attack_ms, "a time in ms")?,
                 release_ms: self.inputs.parse_or(HAPTIC_RELEASE, blank.release_ms, "a time in ms")?,
                 hop_size: self.inputs.parse_or(HAPTIC_HOP, blank.hop_size, "a number of frames")?,

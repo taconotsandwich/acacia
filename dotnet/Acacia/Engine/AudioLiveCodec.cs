@@ -207,7 +207,7 @@ internal static class AudioLiveCodec
 
     private static void Fade(Utf8JsonWriter w, AudioFade fade)
     {
-        AudioGuards.RequireFade(fade, nameof(fade));
+        _ = AudioGuards.FadeMilliseconds(fade, nameof(fade));
         w.WriteStartObject("fade");
         w.WriteNumber("seconds", fade.Seconds);
         w.WriteString("shape", JsonNamingPolicy.SnakeCaseLower.ConvertName(fade.Shape.ToString()));

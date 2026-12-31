@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum GeometryDimension {
+pub enum AudioGeometryDimension {
     TwoD = 2,
     #[default]
     ThreeD = 3,
@@ -14,7 +14,7 @@ pub enum GeometryDimension {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioGeometryOcclusion {
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub layer_mask: u32,
     pub include_triggers: bool,
     pub blocked: AudioOcclusion,
@@ -29,7 +29,7 @@ pub struct AudioGeometryOcclusion {
 impl Default for AudioGeometryOcclusion {
     fn default() -> Self {
         Self {
-            dimension: GeometryDimension::ThreeD,
+            dimension: AudioGeometryDimension::ThreeD,
             layer_mask: u32::MAX,
             include_triggers: false,
             blocked: AudioOcclusion {
@@ -54,7 +54,7 @@ impl AudioGeometryOcclusion {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
-pub enum GeometryOcclusionStatus {
+pub enum AudioGeometryOcclusionStatus {
     #[default]
     Pending,
     Ready,
@@ -63,15 +63,15 @@ pub enum GeometryOcclusionStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GeometryOcclusionState {
+pub struct AudioGeometryOcclusionState {
     pub options: AudioGeometryOcclusion,
-    pub status: GeometryOcclusionStatus,
+    pub status: AudioGeometryOcclusionStatus,
     pub checked_listeners: u8,
     pub blocked_listeners: u8,
 }
 
 pub struct GeometryVoice {
-    pub state: GeometryOcclusionState,
+    pub state: AudioGeometryOcclusionState,
     #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
     pub elapsed: f64,
 }
@@ -79,9 +79,9 @@ pub struct GeometryVoice {
 impl GeometryVoice {
     pub fn new(options: AudioGeometryOcclusion) -> Self {
         Self {
-            state: GeometryOcclusionState {
+            state: AudioGeometryOcclusionState {
                 options,
-                status: GeometryOcclusionStatus::Pending,
+                status: AudioGeometryOcclusionStatus::Pending,
                 checked_listeners: 0,
                 blocked_listeners: 0,
             },
@@ -105,8 +105,8 @@ pub trait GeometryOcclusionOptionsInternal: Sized {
 impl GeometryOcclusionOptionsInternal for AudioGeometryOcclusion {
     fn require_support(self) -> Result<(), AudioError> {
         let supported = match self.dimension {
-            GeometryDimension::TwoD => cfg!(feature = "physics-2d"),
-            GeometryDimension::ThreeD => cfg!(feature = "physics-3d"),
+            AudioGeometryDimension::TwoD => cfg!(feature = "physics-2d"),
+            AudioGeometryDimension::ThreeD => cfg!(feature = "physics-3d"),
         };
         if supported {
             Ok(())

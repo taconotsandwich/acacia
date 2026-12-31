@@ -3,7 +3,7 @@ use crate::{MixerCaptureDocument, RecordedGraph, RecordedGraphReplacement};
 use acacia_audio_capture_api::AudioCommandRecord;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
-use acacia_audio_source_graph::{GraphInputApplication, GraphPin};
+use acacia_audio_source_graph::{AudioGraphPin, GraphInputApplication};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 type MixerSourceGraphDefinition = AudioSourceGraphDefinition<acacia_audio_source_graph::MixerHost>;
@@ -21,14 +21,14 @@ fn fixture() -> AudioCommandCaptureLog<MixerCaptureDocument> {
             2,
             SourceGraphNodeKind::Input {
                 name: "gain".into(),
-                signal: GraphSignal::Float,
-                default: Some(GraphValue::Float(1.0)),
+                signal: AudioGraphSignal::Float,
+                default: Some(AudioGraphValue::Float(1.0)),
             },
         )
         .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
-        .connect(GraphPin::new(1, "audio"), GraphPin::new(3, "audio"))
-        .connect(GraphPin::new(2, "out"), GraphPin::new(3, "gain"))
-        .output("audio", GraphPin::new(3, "audio"));
+        .connect(AudioGraphPin::new(1, "audio"), AudioGraphPin::new(3, "audio"))
+        .connect(AudioGraphPin::new(2, "out"), AudioGraphPin::new(3, "gain"))
+        .output("audio", AudioGraphPin::new(3, "audio"));
     AudioCommandCaptureLog {
         checkpoint: None,
         analyzer_observations: Vec::new(),
@@ -67,7 +67,7 @@ fn fixture() -> AudioCommandCaptureLog<MixerCaptureDocument> {
             graph_id: 9,
             input: 0,
             at: 3,
-            value: Some(GraphValue::Float(0.25)),
+            value: Some(AudioGraphValue::Float(0.25)),
             submitted_dsp_sample: 0,
             disposition: GraphInputDisposition::Applied,
             application: Some(GraphInputApplication {
@@ -97,7 +97,7 @@ fn replay_input_storage_follows_the_last_consumer_without_callback_allocations()
     assert!(memory.usage(None).reserved_bytes > 0);
     assert!(
         inputs
-            .contains_pending(7, 3, 0, Some(GraphValue::Float(0.25)), 0)
+            .contains_pending(7, 3, 0, Some(AudioGraphValue::Float(0.25)), 0)
             .unwrap()
     );
     let mut actual = None;
@@ -105,7 +105,7 @@ fn replay_input_storage_follows_the_last_consumer_without_callback_allocations()
     let operations =
         measure_memory_operations(|| inputs.apply(5, 5, &mut order, |index, value| actual = Some((index, value))));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert_eq!(actual, Some((0, Some(GraphValue::Float(0.25)))));
+    assert_eq!(actual, Some((0, Some(AudioGraphValue::Float(0.25)))));
     assert_eq!(order, 3);
     assert!(!inputs.failed());
     drop(inputs);

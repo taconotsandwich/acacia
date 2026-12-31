@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioSourceGraphDefinition, GraphPin, GraphSignal, GraphValue, SourceGraphNodeKind as Kind};
+use acacia_audio::{
+    AudioGraphPin, AudioGraphSignal, AudioGraphValue, AudioSourceGraphDefinition, SourceGraphNodeKind as Kind,
+};
 
 use acacia_audio_ffi::*;
 
@@ -15,7 +17,7 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
         definition: AudioSourceGraphDefinition,
         subgraph: AudioSourceGraphDefinition,
         namespace: String,
-        bindings: BTreeMap<String, GraphPin>,
+        bindings: BTreeMap<String, AudioGraphPin>,
     }
     let mut definition = AudioSourceGraphDefinition::default();
     definition.node(
@@ -30,14 +32,14 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
             1,
             Kind::Input {
                 name: "in".into(),
-                signal: GraphSignal::Audio { channels: 1 },
+                signal: AudioGraphSignal::Audio { channels: 1 },
                 default: None,
             },
         )
         .node(2, Kind::Gain { channels: 1, gain: 0.5 })
-        .connect(GraphPin::new(1, "out"), GraphPin::new(2, "audio"))
-        .output("audio", GraphPin::new(2, "audio"));
-    let bindings = BTreeMap::from([("in".into(), GraphPin::new(10, "audio"))]);
+        .connect(AudioGraphPin::new(1, "out"), AudioGraphPin::new(2, "audio"))
+        .output("audio", AudioGraphPin::new(2, "audio"));
+    let bindings = BTreeMap::from([("in".into(), AudioGraphPin::new(10, "audio"))]);
     let mut expected = definition.clone();
     expected
         .compose("copy", &subgraph, &bindings, &BTreeMap::new())
@@ -97,7 +99,7 @@ fn preset_ffi_copies_typed_defaults_and_rejects_wrong_types() {
     #[derive(serde::Serialize)]
     struct Request {
         definition: AudioSourceGraphDefinition,
-        preset: BTreeMap<String, GraphValue>,
+        preset: BTreeMap<String, AudioGraphValue>,
     }
     let mut definition = AudioSourceGraphDefinition::default();
     definition
@@ -105,12 +107,12 @@ fn preset_ffi_copies_typed_defaults_and_rejects_wrong_types() {
             1,
             Kind::Input {
                 name: "value".into(),
-                signal: GraphSignal::Integer,
+                signal: AudioGraphSignal::Integer,
                 default: None,
             },
         )
-        .output("value", GraphPin::new(1, "out"));
-    for value in [GraphValue::Integer(42), GraphValue::Float(42.0)] {
+        .output("value", AudioGraphPin::new(1, "out"));
+    for value in [AudioGraphValue::Integer(42), AudioGraphValue::Float(42.0)] {
         let preset = BTreeMap::from([("value".into(), value)]);
         let request = encode(&Request {
             definition: definition.clone(),
@@ -127,7 +129,7 @@ fn preset_ffi_copies_typed_defaults_and_rejects_wrong_types() {
                 output.len() as u32,
             )
         };
-        if matches!(value, GraphValue::Integer(_)) {
+        if matches!(value, AudioGraphValue::Integer(_)) {
             assert!(count > 0);
             assert_eq!(
                 AudioSourceGraphDefinition::from_runtime_bytes(&output[..count as usize]).unwrap(),

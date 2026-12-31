@@ -207,7 +207,7 @@ impl Audition {
                 state.send_midi(self.voice, event.message, at).map_err(described)?;
             }
         }
-        Ok(state.voice_state(self.voice) != AudioPlaybackState::Inactive)
+        Ok(state.voice_state(self.voice) != AudioPlaybackState::Invalid)
     }
 
     /// Let go of every note on every channel, whatever the pedals say, and give

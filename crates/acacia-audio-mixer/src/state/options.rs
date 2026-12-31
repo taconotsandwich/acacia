@@ -1,6 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioBusId;
-use acacia_audio_spatial::Attenuation;
+use acacia_audio_spatial::AudioAttenuation;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
@@ -22,9 +22,9 @@ pub enum AudioPlacement {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioPlayOptions {
-    pub ambisonic: Option<acacia_audio_spatial::AmbisonicOptions>,
+    pub ambisonic: Option<acacia_audio_spatial::AudioAmbisonicOptions>,
     pub mix_matrix: Option<acacia_audio_core::AudioChannelMixMatrix>,
-    pub concurrency: acacia_audio_core::ConcurrencyOptions,
+    pub concurrency: acacia_audio_core::AudioConcurrencyOptions,
     pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub spatializer: Option<String>,
     pub listeners: acacia_audio_spatial::AudioListenerSelection,
@@ -42,7 +42,7 @@ pub struct AudioPlayOptions {
     pub use_clip_markers: bool,
     pub priority: u8,
     pub fade_in: AudioFade,
-    pub attenuation: Option<Attenuation>,
+    pub attenuation: Option<AudioAttenuation>,
     pub cone: Option<acacia_audio_spatial::AudioCone>,
     pub occlusion: acacia_audio_spatial::AudioOcclusion,
     pub placement: Option<AudioPlacement>,
@@ -69,7 +69,7 @@ impl Default for AudioPlayOptions {
             marker_positions: Vec::new(),
             use_clip_markers: true,
             priority: 128,
-            fade_in: AudioFade::NONE,
+            fade_in: AudioFade::IMMEDIATE,
             attenuation: None,
             cone: None,
             occlusion: Default::default(),

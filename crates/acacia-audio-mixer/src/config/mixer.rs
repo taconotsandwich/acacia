@@ -5,7 +5,7 @@ use super::SecondaryOutputRow;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_effects::effects::AudioEffectConfig;
 
-use crate::{AudioBackend, AudioBackendError, HdrConfig, SecondaryOutputConfig};
+use crate::{AudioBackend, AudioBackendError, AudioHdrConfig, SecondaryOutputConfig};
 
 impl SecondaryOutputRow {
     /// What the engine's API takes for this row: blank is the default device or
@@ -37,7 +37,7 @@ pub struct AudioMasterConfig {
     pub effects: Vec<AudioEffectConfig>,
     /// The bus's HDR window, in force from the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub hdr: Option<HdrConfig>,
+    pub hdr: Option<AudioHdrConfig>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -52,7 +52,7 @@ pub struct AudioBusConfig {
     pub sidechain: Option<AudioSidechainConfig>,
     /// The bus's HDR window, in force from the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub hdr: Option<HdrConfig>,
+    pub hdr: Option<AudioHdrConfig>,
 }
 
 /// A bus id no bus may take again, so that constants compiled against a removed
@@ -109,5 +109,5 @@ impl Default for AudioSidechainConfig {
 pub struct ConcurrencyGroupConfig {
     pub name: String,
     #[serde(default)]
-    pub settings: crate::ConcurrencySettings,
+    pub settings: crate::AudioConcurrencySettings,
 }

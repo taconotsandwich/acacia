@@ -23,7 +23,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<AudioSourceGraphDefinition, StatusC
     if bytes.is_empty() || bytes.len() > MAX_GRAPH_BYTES {
         return Err(value::invalid("graph binary data must contain 1..=4194304 bytes"));
     }
-    AudioSourceGraphDefinition::from_runtime_bytes(bytes).map_err(|error| value::invalid(&error.to_string()))
+    AudioSourceGraphDefinition::from_runtime_bytes(bytes).map_err(|error| super::status_from_audio_error(error.into()))
 }
 
 /// Copies `bytes` into `out` when they all fit and returns their count; a
@@ -76,9 +76,10 @@ pub(super) unsafe fn clip_bindings<'a>(
     Ok(Bindings(assets))
 }
 
-/// Returns the required binary GraphLayout byte count, or -1 on error. Writes only when capacity
-/// is sufficient. A zero sample rate checks topology only; a positive rate also
-/// resolves every referenced clip against the supplied bindings.
+/// Returns the byte count of the encoded `AudioGraphLayout`, or -1 on error.
+/// Writes only when capacity is sufficient. A zero sample rate checks topology
+/// only; a positive rate also resolves every referenced clip against the
+/// supplied bindings.
 ///
 /// # Safety
 /// `data` must be readable for `length` bytes and `clips` for `clip_count`
@@ -126,7 +127,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
             } else {
                 definition.validate_assets(lookup, sample_rate, |key| resolve(&assets, banks.as_ref(), key))
             }
-            .map_err(|error| value::invalid(&error.to_string()))?;
+            .map_err(|error| super::status_from_audio_error(error.into()))?;
             let layout = acacia_binary::to_value(&layout).map_err(|error| value::invalid(&error.to_string()))?;
             let bytes =
                 acacia_binary::binary_value::encode(&layout).map_err(|error| value::invalid(&error.to_string()))?;
@@ -201,7 +202,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_read(handle: u64, out: *mut u
         };
         graph
             .to_runtime_bytes()
-            .map_err(|error| value::invalid(&error.to_string()))
+            .map_err(|error| super::status_from_audio_error(error.into()))
             .and_then(|bytes| copy_bytes(&bytes, out))
             .unwrap_or(-1)
     })

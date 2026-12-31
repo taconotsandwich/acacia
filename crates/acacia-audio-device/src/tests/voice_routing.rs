@@ -90,7 +90,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     for sample in output {
         assert!((sample - 0.625).abs() < 1e-5);
     }
-    state.set_volume(voice, 0.0, AudioFade::NONE).unwrap();
+    state.set_volume(voice, 0.0, AudioFade::IMMEDIATE).unwrap();
     drain(&mut engine, &rx);
     engine.render(&mut output, 4, 1, 1_000);
     for sample in output {

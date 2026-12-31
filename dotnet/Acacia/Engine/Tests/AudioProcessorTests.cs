@@ -234,12 +234,49 @@ public unsafe class AudioProcessorTests
     {
         Func<AudioProcessorFormat, IAudioEffectProcessor> factory = _ =>
             throw new InvalidOperationException("must not create");
-        Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterEffect("", [], factory));
-        Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterEffect("bad\0name", [], factory));
-        Assert.Throws<ArgumentNullException>(() => AudioProcessors.RegisterEffect("gain", [], null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AudioProcessors.RegisterEffect("gain", new AudioEffectParameterInfo[65], factory)
+        Assert.Equal(
+            "invalid audio parameter native audio processor: processor name must contain 1..256 bytes without NUL",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () => AudioProcessors.RegisterEffect("", [], factory))
+                .Message
         );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            AudioProcessors.RegisterEffect("bad\0name", [], factory)
+        );
+        Assert.Throws<ArgumentNullException>(() => AudioProcessors.RegisterEffect("gain", [], null!));
+        Assert.Equal(
+            "invalid audio parameter native audio processor: too many processor parameters",
+            AudioExceptionTests
+                .Refused(AudioError.InvalidParameter, () =>
+                    AudioProcessors.RegisterEffect("gain", new AudioEffectParameterInfo[65], factory)
+                )
+                .Message
+        );
+        var level = new AudioEffectParameterShape.Float(0, 1, 1);
+        foreach (
+            (AudioEffectParameterInfo parameter, string message) in new (AudioEffectParameterInfo, string)[]
+            {
+                (new("", level), "effect parameter: parameter name must contain 1..256 bytes without NUL"),
+                (new("bad\0name", level), "effect parameter: parameter name must contain 1..256 bytes without NUL"),
+                (new(new string('音', 86), level), "native audio processor: invalid processor metadata buffer"),
+                (
+                    new("data", new AudioEffectParameterShape.Data(65_537, ReadOnlyMemory<byte>.Empty)),
+                    "native audio processor: invalid processor data capacity"
+                ),
+                (
+                    new("data", new AudioEffectParameterShape.Data(1, new byte[2])),
+                    "native audio processor: invalid processor metadata buffer"
+                ),
+            }
+        )
+            Assert.Equal(
+                $"invalid audio parameter {message}",
+                AudioExceptionTests
+                    .Refused(AudioError.InvalidParameter, () =>
+                        AudioProcessors.RegisterEffect("gain", [parameter], factory)
+                    )
+                    .Message
+            );
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.RegisterEffect("gain", [], factory));
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.List());
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.Find("gain"));

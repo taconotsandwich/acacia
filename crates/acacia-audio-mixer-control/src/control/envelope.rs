@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_analysis::{EnvelopeAnalyzer, EnvelopeOptions, EnvelopeSnapshot};
+use acacia_audio_analysis::{AudioEnvelopeOptions, AudioEnvelopeSnapshot, EnvelopeAnalyzer};
 
 const SLOT: usize = 4 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn start_envelope(&mut self, bus: AudioBusId, options: &EnvelopeOptions) -> Result<(), AudioError> {
+    pub fn start_envelope(&mut self, bus: AudioBusId, options: &AudioEnvelopeOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let analyzer = EnvelopeAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
@@ -43,7 +43,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.bus(bus).is_some_and(|info| info.envelope.is_some())
     }
 
-    pub fn envelope(&self, bus: AudioBusId) -> Option<EnvelopeSnapshot> {
+    pub fn envelope(&self, bus: AudioBusId) -> Option<AudioEnvelopeSnapshot> {
         self.bus(bus)
             .and_then(|info| info.envelope.as_ref())
             .and_then(|shared| shared.read())

@@ -1,12 +1,85 @@
 #nullable enable
 
-using System.Numerics;
 using Acacia.Engine.Audio;
 
 namespace Acacia.Engine;
 
 internal static class AudioGuards
 {
+    /// <summary>
+    /// Refuses an argument the Rust twin refuses with <see cref="AudioError.InvalidParameter"/>: the same
+    /// <paramref name="name"/> and <paramref name="reason"/> as the Rust check.
+    /// </summary>
+    internal static void RequireParameter(bool valid, string name, string reason)
+    {
+        if (!valid)
+            throw AudioException.InvalidParameter(name, reason);
+    }
+
+    /// <summary>
+    /// Refuses an argument the Rust twin refuses with <see cref="AudioError.InvalidEvent"/>: the same message as the
+    /// Rust check.
+    /// </summary>
+    internal static void RequireEvent(bool valid, string message)
+    {
+        if (!valid)
+            throw AudioException.InvalidEvent(message);
+    }
+
+    /// <summary>
+    /// Refuses an argument the Rust twin refuses with <see cref="AudioError.InvalidGraph"/>: the same message as the
+    /// Rust check.
+    /// </summary>
+    internal static void RequireGraph(bool valid, string message)
+    {
+        if (!valid)
+            throw AudioException.InvalidGraph(message);
+    }
+
+    /// <summary>The audio device's check of a value that must be finite and at least zero.</summary>
+    internal static void RequireNonNegativeParameter(float value, string name) =>
+        RequireParameter(float.IsFinite(value) && value >= 0f, name, "must be non-negative and finite");
+
+    /// <summary>The audio device's check of a value that must be finite and at least zero.</summary>
+    internal static void RequireNonNegativeParameter(double value, string name) =>
+        RequireParameter(double.IsFinite(value) && value >= 0.0, name, "must be non-negative and finite");
+
+    /// <summary>The audio device's check of a value that must be finite and above zero.</summary>
+    internal static void RequirePositiveParameter(float value, string name) =>
+        RequireParameter(float.IsFinite(value) && value > 0f, name, "must be positive and finite");
+
+    /// <summary>The audio device's check of a pan.</summary>
+    internal static void RequirePanParameter(float value) =>
+        RequireParameter(
+            float.IsFinite(value) && value is >= -1f and <= 1f,
+            "pan",
+            "must be finite and in the range -1..=1"
+        );
+
+    /// <summary>The audio device's check of a loop region, short of the clip length it cannot see here.</summary>
+    internal static void RequireLoopRegion(AudioLoopRegion loop) =>
+        RequireParameter(
+            loop.Start < loop.End,
+            "loop region",
+            "must be a non-empty source-frame range within the clip"
+        );
+
+    /// <summary>
+    /// The milliseconds of a fade whose length Rust checks where it takes the fade: a negative or non-finite length
+    /// is refused as Rust's fade check refuses it. An undefined shape, which Rust cannot hold, and a length past the
+    /// milliseconds the native call carries, which Rust saturates, stay argument errors.
+    /// </summary>
+    internal static uint FadeMilliseconds(AudioFade fade, string name)
+    {
+        RequireParameter(
+            float.IsFinite(fade.Seconds) && fade.Seconds >= 0f,
+            "seconds",
+            "must be finite and non-negative"
+        );
+        EnumGuards.ThrowIfUndefined(fade.Shape, name);
+        return SecondsToMilliseconds(fade.Seconds, name);
+    }
+
     internal static void RequireNonNegative(float value, string name) =>
         RuntimeReferenceGuards.RequireNonNegative(value, name);
 
@@ -92,18 +165,19 @@ internal static class AudioGuards
                 name
             );
         }
-        if (placement.Kind == AudioPlacement.KindAt2D)
-        {
-            RuntimeReferenceGuards.RequireFiniteComponents(
-                new Vector2(placement.Position.X, placement.Position.Y),
-                name
-            );
-        }
-        else if (placement.Kind == AudioPlacement.KindAt3D)
-        {
-            RuntimeReferenceGuards.RequireFiniteComponents(placement.Position, name);
-        }
+        RequireParameter(IsFinitePosition(placement), "position", "must be finite");
     }
+
+    /// <summary>Whether a placement at a point names a finite point; an attached placement names none.</summary>
+    internal static bool IsFinitePosition(AudioPlacement placement) =>
+        placement.Kind switch
+        {
+            AudioPlacement.KindAt2D => float.IsFinite(placement.Position.X) && float.IsFinite(placement.Position.Y),
+            AudioPlacement.KindAt3D => float.IsFinite(placement.Position.X)
+                && float.IsFinite(placement.Position.Y)
+                && float.IsFinite(placement.Position.Z),
+            _ => true,
+        };
 
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
@@ -112,39 +186,39 @@ internal static class AudioGuards
         options.Listeners?.Validate();
         options.Concurrency?.CopyNames();
         options.TimeStretch?.Validate();
-        if (
-            options.Spatializer is { } spatializer
-            && (
-                string.IsNullOrWhiteSpace(spatializer.Name)
-                || System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) > 256
-            )
-        )
-            throw new ArgumentException(
-                "Spatializer must name a registered renderer using at most 256 UTF-8 bytes.",
-                name
+        // Rust finds no registered spatializer under an empty or overlong name.
+        if (options.Spatializer is { } spatializer)
+            RequireParameter(
+                !string.IsNullOrWhiteSpace(spatializer.Name)
+                    && System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) <= 256,
+                "spatializer",
+                "must name a registered spatializer with its build feature enabled"
             );
-        if (options.StartAt.HasValue && options.Quantize.HasValue)
-            throw new ArgumentException("Choose either a start time or quantization.", name);
+        RequireParameter(
+            !(options.StartAt.HasValue && options.Quantize.HasValue),
+            "quantize",
+            "cannot combine start_at and quantize"
+        );
         if (options.Quantize is { } quantization)
             AudioClock.Validate(quantization);
         options.Cone?.Validate();
         options.Occlusion?.Validate();
         if (options.Volume is { } volume)
-            RequireNonNegative(volume, $"{name}.{nameof(AudioPlayOptions.Volume)}");
+            RequireNonNegativeParameter(volume, "volume");
         if (options.PlaybackRate is { } playbackRate)
-            RequirePositive(playbackRate, $"{name}.{nameof(AudioPlayOptions.PlaybackRate)}");
+            RequirePositiveParameter(playbackRate, "playback_rate");
         if (options.Pan is { } pan)
-            RequirePan(pan, $"{name}.{nameof(AudioPlayOptions.Pan)}");
+            RequirePanParameter(pan);
         if (options.StartTime is { } startTime)
-            RequireNonNegative(startTime, $"{name}.{nameof(AudioPlayOptions.StartTime)}");
-        if (options.LoopRegion is { } loop && loop.Start >= loop.End)
-            throw new ArgumentOutOfRangeException(name, "Loop region must be nonempty.");
+            RequireNonNegativeParameter(startTime, "start_time");
+        if (options.LoopRegion is { } loop)
+            RequireLoopRegion(loop);
         if (options.MarkerPositions is { } markers)
         {
-            if (markers.Count > 4096)
-                throw new ArgumentException("A voice supports at most 4096 markers.", name);
+            bool valid = markers.Count <= 4096;
             foreach (float marker in markers)
-                RequireNonNegative(marker, $"{name}.{nameof(AudioPlayOptions.MarkerPositions)}");
+                valid &= float.IsFinite(marker) && marker >= 0f;
+            RequireParameter(valid, "marker positions", "at most 4096 finite, non-negative positions are supported");
         }
         if (options.FadeIn is { } fade)
             RequireFade(fade, $"{name}.{nameof(AudioPlayOptions.FadeIn)}");

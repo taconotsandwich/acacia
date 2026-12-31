@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use acacia_app::{App, MinimalPlugins};
 use acacia_audio::engine::AudioState;
 use acacia_audio::{
-    Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, EnvelopeOptions,
+    Audio, AudioClip, AudioEnvelopeOptions, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
 };
 use acacia_input::control_path::InputDeviceId;
 use acacia_input::engine::InputState;
@@ -115,7 +115,7 @@ fn assert_moved(calls: &[Call], low: f32, high: f32) {
 #[test]
 fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     let (mut app, pad) = boot();
-    let instant = EnvelopeOptions {
+    let instant = AudioEnvelopeOptions {
         attack_ms: 0.0,
         release_ms: 0.0,
         ..Default::default()

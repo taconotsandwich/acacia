@@ -33,10 +33,10 @@ public sealed class AudioRecordingTests
     public void InvalidBudgetsFailBeforeNativeCalls()
     {
         Assert.Equal(2_880_000u, new AudioRecordingOptions().MaxFrames);
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = 0 })
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = uint.MaxValue })
         );
         Assert.Throws<ArgumentException>(() => new AudioRecording(0));

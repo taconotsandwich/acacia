@@ -58,12 +58,12 @@ fn a_preset_waits_for_its_impulse_then_installs_it() {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
-    assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Loading));
+    assert_eq!(mixer.preset_load_state(dry), Some(&AudioEffectLoadState::Loading));
     assert!(mixer.effect_handle(dry, 0).is_none());
     assert!(receiver.is_empty());
     acacia_loader::engine::handle_set_loaded(&handle, impulse(&[0.5, 0.25]));
     mixer.update_impulse_responses(|_| panic!("the loading handle is retained"));
-    assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Ready));
+    assert_eq!(mixer.preset_load_state(dry), Some(&AudioEffectLoadState::Ready));
     let Ok(AudioCommand::SetBusPreset { bus, mut effects, .. }) = receiver.try_recv() else {
         panic!("the installed preset");
     };
@@ -71,7 +71,7 @@ fn a_preset_waits_for_its_impulse_then_installs_it() {
     assert!(receiver.is_empty());
     let installed = mixer.effect_handle(dry, 0).unwrap();
     assert_eq!(mixer.effect_kind(installed), Some(AudioEffectKind::ConvolutionReverb));
-    assert_eq!(mixer.effect(installed).unwrap().load_state, EffectLoadState::Ready);
+    assert_eq!(mixer.effect(installed).unwrap().load_state, AudioEffectLoadState::Ready);
     let effect = effects.slots_mut()[0].as_mut().expect("the prepared convolution");
     let mut signal = [1.0, 1.0, 0.0, 0.0];
     effect.processor.process(&mut signal, 2, 2, RATE, None);
@@ -102,7 +102,7 @@ fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, AudioBusId)) {
     assert!(
         matches!(
             mixer.preset_load_state(dry),
-            Some(EffectLoadState::Failed(message))
+            Some(AudioEffectLoadState::Failed(message))
                 if message.contains("preset target changed while assets were loading")
         ),
         "{:?}",

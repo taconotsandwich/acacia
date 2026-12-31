@@ -1,11 +1,11 @@
 use super::*;
-use acacia_audio_analysis::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetSnapshot};
+use acacia_audio_analysis::{AudioOnsetEvent, AudioOnsetOptions, AudioOnsetSnapshot, OnsetAnalyzer};
 
 const SLOT: usize = 5 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 
 impl<H: ControlHost> AudioMixer<H> {
     /// Analyze post-fader audio downmixed to mono, with a bounded queue of detected attacks.
-    pub fn start_onset(&mut self, bus: AudioBusId, options: &OnsetOptions) -> Result<(), AudioError> {
+    pub fn start_onset(&mut self, bus: AudioBusId, options: &AudioOnsetOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let analyzer = OnsetAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
@@ -44,14 +44,14 @@ impl<H: ControlHost> AudioMixer<H> {
         self.bus(bus).is_some_and(|info| info.onset.is_some())
     }
 
-    pub fn onset(&self, bus: AudioBusId) -> Option<OnsetSnapshot> {
+    pub fn onset(&self, bus: AudioBusId) -> Option<AudioOnsetSnapshot> {
         self.bus(bus)
             .and_then(|info| info.onset.as_ref())
             .and_then(|shared| shared.read())
     }
 
     /// Consume the oldest queued onset. Multiple readers share this queue.
-    pub fn poll_onset(&self, bus: AudioBusId) -> Option<OnsetEvent> {
+    pub fn poll_onset(&self, bus: AudioBusId) -> Option<AudioOnsetEvent> {
         self.bus(bus)
             .and_then(|info| info.onset.as_ref())
             .and_then(|shared| shared.poll())

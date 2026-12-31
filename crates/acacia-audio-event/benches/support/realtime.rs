@@ -206,7 +206,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
                         codec: acacia_audio_core::AudioCodec::Wav,
                         source_rate: 44_100,
                         channels: 2,
-                        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+                        buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                             ring_ms: 1_500,
                             decode_frames: 1024,
                             ..Default::default()

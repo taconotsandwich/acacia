@@ -8,7 +8,7 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_mixer_control::inspection::AudioBusInspection;
 use acacia_audio_spatial::spatial::listeners::ListenerZoneFilter;
-use acacia_audio_spatial::{GeometryDimension, MAX_REVERB_BUSES};
+use acacia_audio_spatial::{AudioGeometryDimension, MAX_REVERB_BUSES};
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
@@ -16,7 +16,7 @@ use crate::AudioEvents;
 /// One eligible `AudioReverbSend` zone or room source contributing to a listener.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ListenerReverbZoneContribution {
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub bus: AudioBusId,
     pub bus_name: String,
     pub bus_slot: usize,
@@ -46,7 +46,7 @@ pub struct ListenerSpatialInspection {
     pub index: usize,
     pub enabled: bool,
     pub position: [f32; 3],
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub zone_layers: u32,
     pub winning_room: Option<String>,
     pub room_priority: Option<i32>,
@@ -76,7 +76,7 @@ pub struct ReverbBusSlotInspection {
 /// One authored portal in the live room graph.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoomPortalInspection {
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub name: String,
     pub front_room: Option<String>,
     pub back_room: Option<String>,
@@ -89,7 +89,7 @@ pub struct RoomPortalInspection {
 pub struct RoomPortalRouteInspection {
     pub voice: AudioVoiceId,
     pub listener: usize,
-    pub dimension: GeometryDimension,
+    pub dimension: AudioGeometryDimension,
     pub source_room: Option<String>,
     pub listener_room: Option<String>,
     pub portals: Vec<String>,

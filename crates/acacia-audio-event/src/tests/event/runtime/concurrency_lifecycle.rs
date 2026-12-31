@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 
@@ -13,7 +13,7 @@ fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 limit_to_owner: true,
                 retrigger_seconds: 1.0,
                 ..Default::default()
@@ -24,7 +24,7 @@ fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {
         let id = create(&mut h, "owner", &["shared"]);
         h.events.set_concurrency_owner(id, owner).unwrap();
         start(&mut h, id);
-        h.events.stop(id, AudioFade::NONE).unwrap();
+        h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
         h.events.release(id).unwrap();
         h.tick();
     }
@@ -48,7 +48,7 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 limit_to_owner: true,
                 ..Default::default()
             },
@@ -82,7 +82,7 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
     assert_eq!(h.events.state(parents[2]), EventState::Stopped);
     assert!(h.events.instance(parents[2]).unwrap().error().is_some());
     assert_eq!(h.events.instances.len(), 5);
-    h.events.stop(parents[0], AudioFade::NONE).unwrap();
+    h.events.stop(parents[0], AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.tick();
     assert_eq!(h.events.state(parents[0]), EventState::Stopped);

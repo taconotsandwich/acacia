@@ -1,19 +1,19 @@
 use super::*;
 
-fn point(dsp_sample: u64, value: f32, shape: FadeShape) -> AutomationPoint {
-    AutomationPoint {
+fn point(dsp_sample: u64, value: f32, shape: FadeShape) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample,
         value,
         shape,
     }
 }
 
-fn linear(dsp_sample: u64, value: f32) -> AutomationPoint {
+fn linear(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     point(dsp_sample, value, FadeShape::Linear)
 }
 
 fn curve_bytes(points: usize) -> u64 {
-    (arc_storage_bytes::<Points>() + points * size_of::<AutomationPoint>()) as u64
+    (arc_storage_bytes::<Points>() + points * size_of::<AudioAutomationPoint>()) as u64
 }
 
 #[test]
@@ -76,7 +76,7 @@ fn a_new_point_goes_in_sample_order_or_replaces_the_point_at_its_sample() {
 #[test]
 fn points_must_be_finite_in_strictly_rising_samples_and_within_the_limit() {
     let memory = AudioMemory::default();
-    let refuse = |points: &[AutomationPoint]| {
+    let refuse = |points: &[AudioAutomationPoint]| {
         assert!(matches!(
             AutomationCurve::validate_points(points),
             Err(AudioError::InvalidParameter {

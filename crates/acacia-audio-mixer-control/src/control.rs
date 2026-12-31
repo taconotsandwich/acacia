@@ -23,7 +23,7 @@ use std::sync::{Arc, OnceLock};
 
 pub mod effect_control;
 pub mod internal;
-pub use effect_control::{EffectControl, EffectLoadState, EffectParameters};
+pub use effect_control::{AudioEffectLoadState, EffectControl, EffectParameters};
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod custom_effect_workload;

@@ -2,11 +2,12 @@
 
 use std::ops::{Range, RangeInclusive};
 
-use acacia_audio_analysis::EnvelopeOptions;
+use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_clock::{
-    AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap, AudioSessionState, AutomationPoint, ClockAutomationTarget,
+    AudioAutomationPoint, AudioAutomationTarget, AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap,
+    AudioSessionState,
 };
-use acacia_audio_codec::stream::buffers::{StreamBufferOptions, StreamBufferStatus};
+use acacia_audio_codec::stream::buffers::{AudioStreamBufferOptions, AudioStreamBufferStatus};
 use acacia_audio_core::{
     AudioBusId, AudioChannelMixMatrix, AudioClip, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId,
 };
@@ -18,22 +19,22 @@ use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_midi::sampler::{MidiSamplerMonitor, MidiSamplerOptions};
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::backend::AudioBackend;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
-use acacia_audio_mixer::schema::hdr::HdrConfig;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
+use acacia_audio_mixer::schema::hdr::AudioHdrConfig;
 use acacia_audio_mixer::schema::output::{AmbisonicOrder, AudioObjectConfig, SecondaryOutputConfig};
 use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
 use acacia_audio_pcm::push::{AudioPcmStream, AudioPcmStreamOptions};
 use acacia_audio_pcm::recording::{AudioRecording, AudioRecordingOptions};
 use acacia_audio_pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmSubscription};
-use acacia_audio_source_graph::{AudioSourceGraph, GraphReplacementState, GraphValue};
-use acacia_audio_spatial::geometry::{AudioGeometryOcclusion, GeometryOcclusionState};
+use acacia_audio_source_graph::{AudioGraphReplacementState, AudioGraphValue, AudioSourceGraph};
+use acacia_audio_spatial::geometry::{AudioGeometryOcclusion, AudioGeometryOcclusionState};
 use acacia_audio_spatial::schema::{AudioDiffractionSettings, AudioReflectSettings};
 use acacia_audio_spatial::spatial::cone::AudioCone;
 use acacia_audio_spatial::spatial::listeners::{AudioListener, AudioListenerSelection, ListenerSet};
 use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
-use acacia_audio_spatial::{AmbisonicOptions, ListenerZoneFilter};
+use acacia_audio_spatial::{AudioAmbisonicOptions, ListenerZoneFilter};
 use acacia_audio_voice::stream::prefetch::AudioStreamPrefetch;
-use acacia_audio_voice::voice::granular::{GranularMonitor, GranularOptions};
+use acacia_audio_voice::voice::granular::{AudioGranularOptions, GranularMonitor};
 use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulator};
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
@@ -293,7 +294,10 @@ impl Audio {
         self.state.set_reverb_level(voice, level)
     }
 
-    pub fn voice_geometry_occlusion(&self, voice: AudioVoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
+    pub fn voice_geometry_occlusion(
+        &self,
+        voice: AudioVoiceId,
+    ) -> Result<Option<AudioGeometryOcclusionState>, AudioError> {
         self.state.voice_geometry_occlusion(voice)
     }
 
@@ -305,7 +309,7 @@ impl Audio {
         self.state.set_geometry_occlusion(voice, options)
     }
 
-    pub fn voice_ambisonic_options(&self, voice: AudioVoiceId) -> Result<Option<AmbisonicOptions>, AudioError> {
+    pub fn voice_ambisonic_options(&self, voice: AudioVoiceId) -> Result<Option<AudioAmbisonicOptions>, AudioError> {
         self.state.voice_ambisonic_options(voice)
     }
 
@@ -329,15 +333,15 @@ impl Audio {
         self.state.send_level(voice, target, tap)
     }
 
-    pub fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) -> Result<(), AudioError> {
+    pub fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<AudioHdrConfig>) -> Result<(), AudioError> {
         self.state.set_bus_hdr(bus, config)
     }
 
-    pub fn configure_concurrency(&mut self, name: &str, settings: ConcurrencySettings) -> Result<(), AudioError> {
+    pub fn configure_concurrency(&mut self, name: &str, settings: AudioConcurrencySettings) -> Result<(), AudioError> {
         self.state.configure_concurrency(name, settings)
     }
 
-    pub fn get_concurrency(&self, name: &str) -> Option<ConcurrencySettings> {
+    pub fn get_concurrency(&self, name: &str) -> Option<AudioConcurrencySettings> {
         self.state.get_concurrency(name)
     }
 
@@ -345,15 +349,15 @@ impl Audio {
         self.state.remove_concurrency(name)
     }
 
-    pub fn stream_buffers(&self) -> StreamBufferOptions {
+    pub fn stream_buffers(&self) -> AudioStreamBufferOptions {
         self.state.stream_buffers()
     }
 
-    pub fn set_stream_buffers(&mut self, options: StreamBufferOptions) -> Result<(), AudioError> {
+    pub fn set_stream_buffers(&mut self, options: AudioStreamBufferOptions) -> Result<(), AudioError> {
         self.state.set_stream_buffers(options)
     }
 
-    pub fn stream_buffer_status(&self) -> StreamBufferStatus {
+    pub fn stream_buffer_status(&self) -> AudioStreamBufferStatus {
         self.state.stream_buffer_status()
     }
 
@@ -468,7 +472,7 @@ impl Audio {
         device: u32,
         low_gain: f32,
         high_gain: f32,
-        envelope: &EnvelopeOptions,
+        envelope: &AudioEnvelopeOptions,
     ) -> Result<(), AudioError> {
         self.state
             .start_haptic_bus(mixer, bus, device, low_gain, high_gain, envelope)
@@ -508,44 +512,44 @@ impl Audio {
 
     pub fn schedule_automation(
         &mut self,
-        target: ClockAutomationTarget,
-        points: &[AutomationPoint],
-    ) -> Result<acacia_audio_clock::AutomationHandle, AudioError> {
+        target: AudioAutomationTarget,
+        points: &[AudioAutomationPoint],
+    ) -> Result<acacia_audio_clock::AudioAutomation, AudioError> {
         self.state.schedule_automation(target, points)
     }
 
     pub fn automation_points(
         &self,
-        handle: acacia_audio_clock::AutomationHandle,
-    ) -> Result<&[AutomationPoint], AudioError> {
+        handle: acacia_audio_clock::AudioAutomation,
+    ) -> Result<&[AudioAutomationPoint], AudioError> {
         self.state.automation_points(handle)
     }
 
     pub fn replace_automation(
         &mut self,
-        handle: acacia_audio_clock::AutomationHandle,
-        points: &[AutomationPoint],
+        handle: acacia_audio_clock::AudioAutomation,
+        points: &[AudioAutomationPoint],
     ) -> Result<(), AudioError> {
         self.state.replace_automation(handle, points)
     }
 
     pub fn add_automation_point(
         &mut self,
-        handle: acacia_audio_clock::AutomationHandle,
-        point: AutomationPoint,
+        handle: acacia_audio_clock::AudioAutomation,
+        point: AudioAutomationPoint,
     ) -> Result<(), AudioError> {
         self.state.add_automation_point(handle, point)
     }
 
     pub fn remove_automation_points(
         &mut self,
-        handle: acacia_audio_clock::AutomationHandle,
+        handle: acacia_audio_clock::AudioAutomation,
         range: RangeInclusive<u64>,
     ) -> Result<(), AudioError> {
         self.state.remove_automation_points(handle, range)
     }
 
-    pub fn cancel_automation(&mut self, handle: acacia_audio_clock::AutomationHandle) -> Result<(), AudioError> {
+    pub fn cancel_automation(&mut self, handle: acacia_audio_clock::AudioAutomation) -> Result<(), AudioError> {
         self.state.cancel_automation(handle)
     }
 
@@ -613,13 +617,13 @@ impl Audio {
     pub fn play_granular(
         &mut self,
         clip: &AudioClip,
-        granular: GranularOptions,
+        granular: AudioGranularOptions,
         options: &AudioPlayOptions,
     ) -> Result<AudioVoiceId, AudioError> {
         self.state.play_granular(clip, granular, options)
     }
 
-    pub fn granular(&self, voice: AudioVoiceId) -> Result<GranularOptions, AudioError> {
+    pub fn granular(&self, voice: AudioVoiceId) -> Result<AudioGranularOptions, AudioError> {
         self.state.granular(voice)
     }
 
@@ -627,7 +631,7 @@ impl Audio {
         self.state.granular_monitor(voice)
     }
 
-    pub fn set_granular(&mut self, voice_id: AudioVoiceId, options: GranularOptions) -> Result<(), AudioError> {
+    pub fn set_granular(&mut self, voice_id: AudioVoiceId, options: AudioGranularOptions) -> Result<(), AudioError> {
         self.state.set_granular(voice_id, options)
     }
 
@@ -721,7 +725,7 @@ impl Audio {
         self.state.replace_graph(voice, graph, at, fade)
     }
 
-    pub fn graph_replacement_state(&self, voice: AudioVoiceId) -> Result<GraphReplacementState, AudioError> {
+    pub fn graph_replacement_state(&self, voice: AudioVoiceId) -> Result<AudioGraphReplacementState, AudioError> {
         self.state.graph_replacement_state(voice)
     }
 
@@ -729,7 +733,7 @@ impl Audio {
         &mut self,
         voice: AudioVoiceId,
         name: &str,
-        value: GraphValue,
+        value: AudioGraphValue,
         at: u64,
     ) -> Result<(), AudioError> {
         self.state.set_graph_value(voice, name, value, at)

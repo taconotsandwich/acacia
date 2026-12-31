@@ -19,7 +19,12 @@ fn native_tags_preserve_the_selected_format_and_speaker_count() {
 #[test]
 fn channel_identity_survives_expansion_and_atmos_reordering() {
     for source in [
-        AudioSpeakerLayout::new(vec![Speaker::SideRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::new(vec![
+            AudioSpeaker::SideRight,
+            AudioSpeaker::FrontLeft,
+            AudioSpeaker::LowFrequency,
+        ])
+        .unwrap(),
         AudioSpeakerLayout::surround_7_1_4(),
     ] {
         let destination = output_layout(&source).unwrap();

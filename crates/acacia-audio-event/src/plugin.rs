@@ -517,7 +517,7 @@ fn audio_runtime(app: &mut App, config: &AudioMixerSettings, output_mode: Runtim
 /// mixer outlives the schedule that created the voices.
 pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     if let Some(mut events) = world.get_resource_mut::<crate::AudioEvents>() {
-        let _ = events.stop_all(AudioFade::NONE);
+        let _ = events.stop_all(AudioFade::IMMEDIATE);
     }
     let mut attempted = HashSet::new();
     let mut stopped = HashSet::new();
@@ -560,7 +560,7 @@ fn stop_voice_once(state: &mut AudioState, attempted: &mut HashSet<AudioVoiceId>
         return false;
     }
 
-    if state.stop(voice_id, AudioFade::NONE).is_err() {
+    if state.stop(voice_id, AudioFade::IMMEDIATE).is_err() {
         return false;
     }
     state.voice_pool.free(voice_id);

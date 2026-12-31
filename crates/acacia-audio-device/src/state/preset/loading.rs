@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioVoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::effects::chain::EffectOrder;
-use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::AudioEffectLoadState;
 use acacia_audio_mixer_control::preset::assets::{PendingAssets, PendingPresetLoad};
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
@@ -58,7 +58,7 @@ impl PendingPreset {
 }
 
 impl AudioState {
-    pub fn preset_load_state(&self, voice: AudioVoiceId) -> Option<&EffectLoadState> {
+    pub fn preset_load_state(&self, voice: AudioVoiceId) -> Option<&AudioEffectLoadState> {
         self.tracked_voices
             .get(&voice)
             .map(|voice| &voice.preset_load.load.state)
@@ -75,12 +75,13 @@ impl AudioState {
         let memory = self.memory();
         let sender = self.command_sink();
         for (&voice, tracked) in self.tracked_voices.iter_mut() {
-            if tracked.preset_load.initial && matches!(tracked.preset_load.load.state, EffectLoadState::Failed(_)) {
+            if tracked.preset_load.initial && matches!(tracked.preset_load.load.state, AudioEffectLoadState::Failed(_))
+            {
                 if tracked.monitor.read().state.is_terminal()
                     || sender
                         .try_send(acacia_audio_mixer::command::AudioCommand::StopVoice {
                             voice_id: voice,
-                            fade: acacia_audio_clock::AudioFade::NONE,
+                            fade: acacia_audio_clock::AudioFade::IMMEDIATE,
                         })
                         .is_ok()
                 {

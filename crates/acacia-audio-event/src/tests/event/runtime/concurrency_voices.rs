@@ -1,14 +1,14 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioConcurrencyOptions;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
-use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
-use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
-use acacia_audio_mixer::event::ducking::DuckingMode;
+use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
+use acacia_audio_mixer::event::ducking::AudioConcurrencyDucking;
+use acacia_audio_mixer::event::ducking::AudioDuckingMode;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -17,7 +17,7 @@ use acacia_audio_spatial::spatial::listeners::AudioListener;
 
 fn options() -> AudioPlayOptions {
     AudioPlayOptions {
-        concurrency: ConcurrencyOptions {
+        concurrency: AudioConcurrencyOptions {
             groups: vec!["shared".into()],
             ..Default::default()
         },
@@ -37,7 +37,7 @@ fn raw_voices_and_events_share_limits_without_counting_event_voices_twice() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 2,
                 ..Default::default()
             },
@@ -87,7 +87,7 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 retrigger_seconds: 1.0,
                 ..settings(AudioConcurrencyRule::StopOldest)
             },
@@ -168,7 +168,7 @@ fn protected_voices_count_but_cannot_be_selected_by_group_stealing() {
         let id = create(&mut h, "incoming", &["shared"]);
         assert!(h.events.start(id, Quantization::Immediate).is_err());
         assert!(play(&mut h, options()).is_err());
-        h.audio.stop(raw, AudioFade::NONE).unwrap();
+        h.audio.stop(raw, AudioFade::IMMEDIATE).unwrap();
         start(&mut h, id);
     }
 }
@@ -180,7 +180,7 @@ fn owner_scopes_and_natural_completion_apply_across_playback_kinds() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 limit_to_owner: true,
                 ..Default::default()
             },
@@ -206,10 +206,10 @@ fn shared_priority_ducking_is_present_in_the_initial_raw_voice_command() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 2,
-                ducking: ConcurrencyDucking {
-                    mode: DuckingMode::Priority,
+                ducking: AudioConcurrencyDucking {
+                    mode: AudioDuckingMode::Priority,
                     volume_scale: 0.25,
                     ..Default::default()
                 },
@@ -224,7 +224,7 @@ fn shared_priority_ducking_is_present_in_the_initial_raw_voice_command() {
     let raw = play(&mut h, options()).unwrap();
     h.render(1);
     assert_eq!(h.engine.active_voices.get(&raw).unwrap().ducking_fade.current, 0.25);
-    h.events.stop(id, AudioFade::NONE).unwrap();
+    h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
     h.tick();
     h.render(1);
     assert_eq!(h.engine.active_voices.get(&raw).unwrap().ducking_fade.current, 1.0);
@@ -237,7 +237,7 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
     h.audio
         .configure_concurrency(
             "shared",
-            ConcurrencySettings {
+            AudioConcurrencySettings {
                 max_count: 2,
                 ..settings(AudioConcurrencyRule::StopQuietest)
             },
@@ -245,7 +245,7 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
         .unwrap();
     let a = play(&mut h, options()).unwrap();
     let b = play(&mut h, options()).unwrap();
-    h.audio.set_volume(b, 0.01, AudioFade::NONE).unwrap();
+    h.audio.set_volume(b, 0.01, AudioFade::IMMEDIATE).unwrap();
     let id = create(&mut h, "incoming", &["shared"]);
     start(&mut h, id);
     h.tick();

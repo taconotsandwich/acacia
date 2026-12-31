@@ -21,7 +21,7 @@ use crate::device::analysis::{
     acacia_audio_mixer_stop_spectrum,
 };
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_analysis::LoudnessSnapshot;
+use acacia_audio_analysis::AudioLoudnessSnapshot;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -88,8 +88,8 @@ fn loudness(bus: u32) -> Option<FfiAudioLoudnessSnapshot> {
     }
 }
 
-fn from_ffi(reading: FfiAudioLoudnessSnapshot) -> LoudnessSnapshot {
-    LoudnessSnapshot {
+fn from_ffi(reading: FfiAudioLoudnessSnapshot) -> AudioLoudnessSnapshot {
+    AudioLoudnessSnapshot {
         momentary_lufs: reading.momentary_lufs,
         short_term_lufs: reading.short_term_lufs,
         integrated_lufs: reading.integrated_lufs,
@@ -453,7 +453,7 @@ fn loudness_histogram_crosses_atomically_and_short_buffers_stay_untouched() {
 }
 
 /// The reading the Rust side gets from the bound world's mixer.
-fn world_loudness() -> LoudnessSnapshot {
+fn world_loudness() -> AudioLoudnessSnapshot {
     acacia_scripting_core::ffi::access::read_resource_optional::<AudioMixer, _>(|mixer| {
         mixer.loudness(acacia_audio_core::AudioBusId(0))
     })

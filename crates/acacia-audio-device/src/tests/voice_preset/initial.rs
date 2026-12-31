@@ -9,7 +9,7 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::AudioTransitionLatePolicy,
     state::options::AudioPlayOptions,
 };
-use acacia_audio_mixer_control::control::EffectLoadState;
+use acacia_audio_mixer_control::control::AudioEffectLoadState;
 use acacia_audio_voice::{voice::monitor::AudioVoiceMonitor, voice::preset::AudioPreset};
 use acacia_loader::Handle;
 
@@ -91,7 +91,7 @@ fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
         AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001),
     );
     audio.update_impulse_responses(|_| panic!("resolved handles remain owned"));
-    assert_eq!(audio.preset_load_state(voice), Some(&EffectLoadState::Ready));
+    assert_eq!(audio.preset_load_state(voice), Some(&AudioEffectLoadState::Ready));
     let command = commands.recv().unwrap();
     let mut output = [0.0; 64];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -119,9 +119,9 @@ fn failed_initial_presets_remain_silent_and_retry_retirement_when_the_queue_is_f
     audio.update_impulse_responses(|_| Err(AudioError::Decode("missing impulse".into())));
     assert!(matches!(
         audio.preset_load_state(voice),
-        Some(EffectLoadState::Failed(_))
+        Some(AudioEffectLoadState::Failed(_))
     ));
-    audio.set_volume(voice, 0.5, AudioFade::NONE).unwrap();
+    audio.set_volume(voice, 0.5, AudioFade::IMMEDIATE).unwrap();
     audio.update_impulse_responses(|_| panic!("failed requests do not resolve again"));
     silence(&mut engine, &monitor);
     engine.apply_command(commands.recv().unwrap()).unwrap();

@@ -15,8 +15,11 @@ public readonly record struct AudioGeometryOcclusion
         if (Dimension is not (AudioGeometryDimension.TwoD or AudioGeometryDimension.ThreeD))
             throw new ArgumentOutOfRangeException(nameof(Dimension));
         Blocked.Validate();
-        if (!float.IsFinite(QueryIntervalSeconds) || QueryIntervalSeconds < 0 || QueryIntervalSeconds > 60)
-            throw new ArgumentOutOfRangeException(nameof(QueryIntervalSeconds));
+        AudioGuards.RequireParameter(
+            QueryIntervalSeconds is >= 0f and <= 60f,
+            "geometry occlusion",
+            "query interval must be finite and in 0..=60 seconds"
+        );
         return new FfiAudioGeometryOcclusionOptions
         {
             Dimension = (byte)Dimension,

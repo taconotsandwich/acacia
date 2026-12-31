@@ -1,6 +1,6 @@
 #[cfg(feature = "analysis")]
-use acacia_audio_analysis::{AudioSpectrumSnapshot, ConstantQSnapshot, OnsetEvent, OnsetSnapshot};
-use acacia_audio_analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
+use acacia_audio_analysis::{AudioConstantQSnapshot, AudioOnsetEvent, AudioOnsetSnapshot, AudioSpectrumSnapshot};
+use acacia_audio_analysis::{AudioEnvelopeSnapshot, AudioLoudnessHistogram, AudioLoudnessSnapshot};
 
 use super::AudioCommandCaptureLog;
 use crate::control_host::DeviceHost;
@@ -96,23 +96,23 @@ impl AudioCommandReplay {
         self.inner.read_pcm(analyzer, output)
     }
     #[cfg(feature = "analysis")]
-    pub fn onset(&self, analyzer: u64) -> Option<OnsetSnapshot> {
+    pub fn onset(&self, analyzer: u64) -> Option<AudioOnsetSnapshot> {
         self.inner.onset(analyzer)
     }
     #[cfg(feature = "analysis")]
-    pub fn poll_onset(&self, analyzer: u64) -> Option<OnsetEvent> {
+    pub fn poll_onset(&self, analyzer: u64) -> Option<AudioOnsetEvent> {
         self.inner.poll_onset(analyzer)
     }
 
-    pub fn envelope(&self, analyzer: u64) -> Option<EnvelopeSnapshot> {
+    pub fn envelope(&self, analyzer: u64) -> Option<AudioEnvelopeSnapshot> {
         self.inner.envelope(analyzer)
     }
 
-    pub fn loudness(&self, analyzer: u64) -> Option<LoudnessSnapshot> {
+    pub fn loudness(&self, analyzer: u64) -> Option<AudioLoudnessSnapshot> {
         self.inner.loudness(analyzer)
     }
 
-    pub fn read_loudness_histogram(&self, analyzer: u64, output: &mut LoudnessHistogram) -> bool {
+    pub fn read_loudness_histogram(&self, analyzer: u64, output: &mut AudioLoudnessHistogram) -> bool {
         self.inner.read_loudness_histogram(analyzer, output)
     }
     #[cfg(feature = "analysis")]
@@ -120,7 +120,7 @@ impl AudioCommandReplay {
         self.inner.read_spectrum(analyzer, output)
     }
     #[cfg(feature = "analysis")]
-    pub fn read_constant_q(&self, analyzer: u64, output: &mut ConstantQSnapshot) -> bool {
+    pub fn read_constant_q(&self, analyzer: u64, output: &mut AudioConstantQSnapshot) -> bool {
         self.inner.read_constant_q(analyzer, output)
     }
 }

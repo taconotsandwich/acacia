@@ -15,7 +15,7 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
         set.open(
             StreamRequest {
                 restart: None,
-                buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+                buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                     decode_frames: 1024,
                     ..Default::default()
                 },
@@ -125,7 +125,7 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
             set.open(
                 StreamRequest {
                     restart: None,
-                    buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
+                    buffers: acacia_audio_codec::stream::buffers::AudioStreamBufferOptions {
                         decode_frames: 1024,
                         ..Default::default()
                     },

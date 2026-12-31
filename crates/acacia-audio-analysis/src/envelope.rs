@@ -10,7 +10,7 @@ mod snapshot;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
-pub enum EnvelopeMode {
+pub enum AudioEnvelopeMode {
     /// Follow the largest absolute sample across channels.
     #[default]
     Peak = 0,
@@ -19,7 +19,7 @@ pub enum EnvelopeMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct EnvelopeOptions {
+pub struct AudioEnvelopeOptions {
     /// One-pole time constant in milliseconds (63.2% of an amplitude/power step).
     /// Zero follows a rising level immediately.
     pub attack_ms: f32,
@@ -27,22 +27,22 @@ pub struct EnvelopeOptions {
     pub release_ms: f32,
     /// Frames between publications; smoothing still advances on every sample.
     pub hop_size: usize,
-    pub mode: EnvelopeMode,
+    pub mode: AudioEnvelopeMode,
 }
 
-impl Default for EnvelopeOptions {
+impl Default for AudioEnvelopeOptions {
     fn default() -> Self {
         Self {
             attack_ms: 10.0,
             release_ms: 100.0,
             hop_size: 256,
-            mode: EnvelopeMode::Peak,
+            mode: AudioEnvelopeMode::Peak,
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct EnvelopeSnapshot {
+pub struct AudioEnvelopeSnapshot {
     /// Linear amplitude, including in RMS mode. Values may exceed full scale.
     pub level: f32,
     pub sample_rate: u32,
@@ -72,7 +72,7 @@ impl EnvelopeShared {
         self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
-    pub fn read(&self) -> Option<EnvelopeSnapshot> {
+    pub fn read(&self) -> Option<AudioEnvelopeSnapshot> {
         for _ in 0..1024 {
             let before = self.sequence.load(Ordering::Acquire);
             if before == 0 {
@@ -82,7 +82,7 @@ impl EnvelopeShared {
                 std::hint::spin_loop();
                 continue;
             }
-            let snapshot = EnvelopeSnapshot {
+            let snapshot = AudioEnvelopeSnapshot {
                 level: f32::from_bits(self.level.load(Ordering::Relaxed)),
                 sample_rate: self.sample_rate.load(Ordering::Relaxed),
                 dsp_sample: self.dsp_sample.load(Ordering::Relaxed),
@@ -104,7 +104,7 @@ impl EnvelopeShared {
 pub struct EnvelopeAnalyzer {
     recording: crate::AnalysisRecording,
     shared: Arc<EnvelopeShared>,
-    options: EnvelopeOptions,
+    options: AudioEnvelopeOptions,
     sample_rate: u32,
     attack: f64,
     release: f64,
@@ -114,7 +114,7 @@ pub struct EnvelopeAnalyzer {
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
-impl EnvelopeOptions {
+impl AudioEnvelopeOptions {
     pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
         let options = self;
         if sample_rate == 0
@@ -135,7 +135,7 @@ impl EnvelopeOptions {
 
 impl EnvelopeAnalyzer {
     pub fn new(
-        options: &EnvelopeOptions,
+        options: &AudioEnvelopeOptions,
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
@@ -183,8 +183,8 @@ impl EnvelopeAnalyzer {
 
     fn publish(&self) {
         let amplitude = match self.options.mode {
-            EnvelopeMode::Peak => self.level,
-            EnvelopeMode::Rms => self.level.max(0.0).sqrt(),
+            AudioEnvelopeMode::Peak => self.level,
+            AudioEnvelopeMode::Rms => self.level.max(0.0).sqrt(),
         };
         self.shared.publish(amplitude as f32, self.sample_rate, self.dsp_sample);
     }
@@ -235,8 +235,8 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
                 }
             });
             let target = match self.options.mode {
-                EnvelopeMode::Peak => values.fold(0.0, f64::max),
-                EnvelopeMode::Rms => values.map(|value| value * value).sum::<f64>() / channels as f64,
+                AudioEnvelopeMode::Peak => values.fold(0.0, f64::max),
+                AudioEnvelopeMode::Rms => values.map(|value| value * value).sum::<f64>() / channels as f64,
             };
             let coefficient = if target > self.level { self.attack } else { self.release };
             self.level = target + coefficient * (self.level - target);

@@ -9,7 +9,7 @@ fn options(start: u64, end: Option<u64>) -> AudioClipAnalysisOptions {
     AudioClipAnalysisOptions {
         start_frame: start,
         end_frame: end,
-        envelope: Some(EnvelopeOptions {
+        envelope: Some(AudioEnvelopeOptions {
             attack_ms: 0.0,
             release_ms: 0.0,
             hop_size: 256,
@@ -133,18 +133,18 @@ fn spectral_snapshots_and_onset_events_use_original_asset_positions() {
         hop_size: 256,
         ..Default::default()
     });
-    configuration.constant_q = Some(crate::ConstantQOptions {
+    configuration.constant_q = Some(crate::AudioConstantQOptions {
         min_hz: 1500.0,
         bands: 1,
         hop_size: 256,
         ..Default::default()
     });
-    configuration.onset = Some(crate::OnsetOptions::default());
+    configuration.onset = Some(crate::AudioOnsetOptions::default());
     let mut analysis =
         AudioClipAnalysis::new(&source, &configuration, &acacia_audio_core::AudioMemory::default()).unwrap();
     analysis.step(65_536).unwrap();
     let mut spectrum = crate::AudioSpectrumSnapshot::default();
-    let mut constant_q = crate::ConstantQSnapshot::default();
+    let mut constant_q = crate::AudioConstantQSnapshot::default();
     assert!(analysis.read_spectrum(&mut spectrum));
     assert!(analysis.read_constant_q(&mut constant_q));
     assert_eq!(spectrum.dsp_sample, 2777);

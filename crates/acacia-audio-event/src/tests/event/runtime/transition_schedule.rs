@@ -58,7 +58,7 @@ fn start(h: &mut Harness) -> Vec<AudioVoiceId> {
 
 #[test]
 fn future_transition_keeps_the_old_group_audible_until_its_clocked_fade() {
-    for fade in [AudioFade::NONE, AudioFade::linear(0.002)] {
+    for fade in [AudioFade::IMMEDIATE, AudioFade::linear(0.002)] {
         let mut h = Harness::new(8);
         let old = start(&mut h);
         let (_, gate) = replace(&mut h, &old, 2400, fade);
@@ -112,7 +112,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
     let mut h = Harness::new(8);
     let old = start(&mut h);
-    let (next, gate) = replace(&mut h, &old, 2400, AudioFade::NONE);
+    let (next, gate) = replace(&mut h, &old, 2400, AudioFade::IMMEDIATE);
     h.render(1);
     assert_eq!(gate.sample(), None);
     let options = AudioTimeStretchOptions {

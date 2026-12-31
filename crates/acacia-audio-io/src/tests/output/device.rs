@@ -172,7 +172,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
         AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.5,
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         },
         AudioCommand::SetBusAnalyzer {
             bus: AudioBusId(0),

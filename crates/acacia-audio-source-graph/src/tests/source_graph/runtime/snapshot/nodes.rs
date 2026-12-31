@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::{AudioClip, AudioMemory};
-use acacia_audio_voice::voice::granular::{GranularOptions, Granulator};
+use acacia_audio_voice::voice::granular::{AudioGranularOptions, Granulator};
 use acacia_audio_voice::voice::oscillator::{AudioOscillatorOptions, Oscillator};
 
 fn written(write: impl FnOnce(&mut Vec<u8>) -> Result<usize, AudioProcessorSnapshotError>) -> Vec<u8> {
@@ -33,10 +33,10 @@ fn an_oscillator_restores_a_finite_nonnegative_frequency_only() {
 fn a_granular_node_restores_only_its_live_options() {
     let memory = AudioMemory::default();
     let clip = AudioClip::buffered(std::sync::Arc::from(vec![0.25; 4_800]), 48_000, 1, 4_800, 0.1);
-    let options = GranularOptions::default();
+    let options = AudioGranularOptions::default();
     // The history carries the options it was written under; options that
     // cannot build a granulator get the node's own history.
-    let restore = |saved: GranularOptions| {
+    let restore = |saved: AudioGranularOptions| {
         let history = written(|bytes| {
             Granulator::new(&clip, saved, &memory)
                 .or_else(|_| Granulator::new(&clip, options, &memory))
@@ -58,20 +58,20 @@ fn a_granular_node_restores_only_its_live_options() {
             matches!(node, NodeState::Granular { playing: true, .. }),
         )
     };
-    let live = GranularOptions {
+    let live = AudioGranularOptions {
         grain_pitch: 2.0,
         grains_per_second: 40.0,
         ..options
     };
     assert_eq!(restore(live), (true, true));
     // A grain length the node was not built with, though valid in itself.
-    let longer = GranularOptions {
+    let longer = AudioGranularOptions {
         grain_seconds: 0.2,
         ..options
     };
     assert!(longer.validate().is_ok());
     assert_eq!(restore(longer), (false, false));
-    let out_of_range = GranularOptions {
+    let out_of_range = AudioGranularOptions {
         grain_pitch: 8.0,
         ..options
     };

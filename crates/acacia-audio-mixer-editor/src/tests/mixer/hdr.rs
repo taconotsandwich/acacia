@@ -1,7 +1,7 @@
 //! HDR windows: what a plan writes, what a level does through one as the runtime
 //! measures it, and what a sent window does to the game's PCM.
 
-use acacia_audio::{HdrConfig, HdrReleaseMode};
+use acacia_audio::{AudioHdrConfig, AudioHdrReleaseMode};
 
 use super::console::{AUDITION, BLOCK, Game, NoGame};
 use crate::mixer::hdr::{
@@ -15,12 +15,12 @@ use acacia_audio_session_editor::document::FieldEdit;
 const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const HELD: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master.hdr]\nthreshold_db = -6.0\nratio = 2.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[buses.hdr]\nthreshold_db = -12.0\nratio = 4.0\nattack_seconds = 0.0\nrelease_seconds = 0.0\nrelease_mode = \"exponential\"\n";
 
-const WINDOW: HdrConfig = HdrConfig {
+const WINDOW: AudioHdrConfig = AudioHdrConfig {
     threshold_db: -12.0,
     ratio: 4.0,
     attack_seconds: 0.0,
     release_seconds: 0.0,
-    release_mode: HdrReleaseMode::Exponential,
+    release_mode: AudioHdrReleaseMode::Exponential,
 };
 /// A voice at full level sits 12 dB over `WINDOW`, so it holds 9 dB.
 const REDUCTION_DB: f32 = 9.0;
@@ -29,7 +29,7 @@ fn set(path: &str, value: &str) -> FieldEdit {
     FieldEdit::set(path, value)
 }
 
-fn leaves(path: &str, window: &HdrConfig, mode: &str) -> Vec<FieldEdit> {
+fn leaves(path: &str, window: &AudioHdrConfig, mode: &str) -> Vec<FieldEdit> {
     vec![
         set(&format!("{path}.threshold_db"), &window.threshold_db.to_string()),
         set(&format!("{path}.ratio"), &window.ratio.to_string()),
@@ -54,9 +54,9 @@ fn a_bus_window_is_planned_whole_and_in_place_once_it_exists() {
     first.extend(leaves("buses[0].hdr", &WINDOW, "exponential"));
     assert_eq!(plan_set_window(MIXER, "Music", &WINDOW).unwrap(), first);
 
-    let linear = HdrConfig {
+    let linear = AudioHdrConfig {
         release_seconds: 0.5,
-        release_mode: HdrReleaseMode::Linear,
+        release_mode: AudioHdrReleaseMode::Linear,
         ..WINDOW
     };
     assert_eq!(
@@ -99,7 +99,7 @@ fn the_file_reads_back_as_it_was_written() {
     let master = window_of(&config, "Master").unwrap().unwrap();
     assert_eq!((master.threshold_db, master.ratio), (-6.0, 2.0));
     // What the file leaves out is the runtime's default.
-    assert_eq!(master.release_seconds, HdrConfig::default().release_seconds);
+    assert_eq!(master.release_seconds, AudioHdrConfig::default().release_seconds);
 
     let shown = windows_text(HELD);
     assert!(shown.contains("Master: threshold -6 dB, ratio 2"), "{shown}");
@@ -110,7 +110,7 @@ fn the_file_reads_back_as_it_was_written() {
     assert!(load_mixer(broken).is_err());
     assert!(windows_text(broken).contains("ratio"), "{}", windows_text(broken));
 
-    assert_eq!(parse_release_mode("linear").unwrap(), HdrReleaseMode::Linear);
+    assert_eq!(parse_release_mode("linear").unwrap(), AudioHdrReleaseMode::Linear);
     assert!(matches!(
         parse_release_mode("sudden"),
         Err(MixerPlanError::InvalidReleaseMode { ref value }) if value == "sudden"
@@ -131,7 +131,7 @@ fn a_view_is_what_the_runtime_holds_each_level_to() {
     assert!((top.output_db + 9.0).abs() < 0.05, "{view:?}");
 
     // How fast it gets there does not change where it holds.
-    let slow = window_view(&HdrConfig {
+    let slow = window_view(&AudioHdrConfig {
         attack_seconds: 2.0,
         release_seconds: 2.0,
         ..WINDOW
@@ -140,7 +140,7 @@ fn a_view_is_what_the_runtime_holds_each_level_to() {
     assert!((slow[4].reduction_db - REDUCTION_DB).abs() < 0.05, "{slow:?}");
 
     // Over unity too: a window's threshold need not leave headroom.
-    let hot = window_view(&HdrConfig {
+    let hot = window_view(&AudioHdrConfig {
         threshold_db: 0.0,
         ..WINDOW
     })
@@ -150,7 +150,7 @@ fn a_view_is_what_the_runtime_holds_each_level_to() {
     let shown = window_view_text(&WINDOW).unwrap();
     assert!(shown.contains("0.0 dB, 9.0 dB, -9.0 dB"), "{shown}");
 
-    let bad = HdrConfig { ratio: 0.5, ..WINDOW };
+    let bad = AudioHdrConfig { ratio: 0.5, ..WINDOW };
     assert!(window_view(&bad).is_err());
 }
 

@@ -112,7 +112,7 @@ fn a_quantization_reads_as_the_runtime_spells_it() {
 
 #[test]
 fn a_fade_and_a_sync_read_back_what_they_show() {
-    assert_eq!(parse_fade("f", "").unwrap(), AudioFade::NONE);
+    assert_eq!(parse_fade("f", "").unwrap(), AudioFade::IMMEDIATE);
     assert_eq!(parse_fade("f", "0.5").unwrap(), AudioFade::linear(0.5));
     for shape in ["linear", "ease_in", "ease_out", "s_curve"] {
         let text = format!("0.5 {shape}");

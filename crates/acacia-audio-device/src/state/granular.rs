@@ -2,10 +2,10 @@ use super::{AudioState, oscillator::StartSource};
 use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::voice::granular::invalid;
-use acacia_audio_voice::{voice::granular::GranularMonitor, voice::granular::GranularOptions};
+use acacia_audio_voice::{voice::granular::AudioGranularOptions, voice::granular::GranularMonitor};
 
 pub(crate) struct TrackedGranular {
-    pub options: GranularOptions,
+    pub options: AudioGranularOptions,
     pub monitor: GranularMonitor,
     pub duration: f64,
 }
@@ -17,13 +17,13 @@ impl AudioState {
     pub fn play_granular(
         &mut self,
         clip: &AudioClip,
-        granular: GranularOptions,
+        granular: AudioGranularOptions,
         options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
         self.play_source(StartSource::Granular(clip, granular), options)
     }
 
-    pub fn granular(&self, voice: AudioVoiceId) -> Result<GranularOptions, AudioError> {
+    pub fn granular(&self, voice: AudioVoiceId) -> Result<AudioGranularOptions, AudioError> {
         Ok(self.tracked_granular(voice)?.options)
     }
 
@@ -33,7 +33,7 @@ impl AudioState {
 
     /// Change future grains without restarting active grains or the playhead.
     /// Pool capacity is fixed at creation; changing max_grains is rejected.
-    pub fn set_granular(&mut self, voice_id: AudioVoiceId, options: GranularOptions) -> Result<(), AudioError> {
+    pub fn set_granular(&mut self, voice_id: AudioVoiceId, options: AudioGranularOptions) -> Result<(), AudioError> {
         options.validate()?;
         if options.max_grains != self.tracked_granular(voice_id)?.options.max_grains {
             return Err(invalid("max_grains", "cannot change an active grain pool's capacity"));

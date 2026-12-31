@@ -13,7 +13,7 @@ use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_spatial::{
-    GeometryDimension, spatial::ListenerState, spatial::listeners::AudioListener,
+    AudioGeometryDimension, spatial::ListenerState, spatial::listeners::AudioListener,
     spatial::listeners::ListenerZoneFilter, spatial::listeners::MAX_LISTENERS,
 };
 
@@ -99,7 +99,7 @@ fn sync(
                     enabled: true,
                 },
                 zone_filter: ListenerZoneFilter {
-                    dimension: GeometryDimension::ThreeD,
+                    dimension: AudioGeometryDimension::ThreeD,
                     layers: listener.zone_layers.value(),
                 },
             },
@@ -124,7 +124,7 @@ fn sync(
                     enabled: true,
                 },
                 zone_filter: ListenerZoneFilter {
-                    dimension: GeometryDimension::TwoD,
+                    dimension: AudioGeometryDimension::TwoD,
                     layers: listener.zone_layers.value(),
                 },
             },

@@ -10,8 +10,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::ops::RangeInclusive;
 
 use acacia_audio::{
-    AudioBusBindings, AudioBusMeter, AudioEventParameterFlags, AudioEventParameterInfo, AudioMixerSettings, Automation,
-    AutomationTarget, EnvelopeMode, EnvelopeOptions, ParameterKind,
+    AudioBusBindings, AudioBusMeter, AudioEnvelopeMode, AudioEnvelopeOptions, AudioEventParameterFlags,
+    AudioEventParameterInfo, AudioMixerSettings, Automation, AutomationTarget, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 
@@ -349,7 +349,7 @@ pub fn plan_set_meter(
     if !knows_bus(&config, bus) {
         return Err(MixerPlanError::MissingBus { bus: bus.to_owned() });
     }
-    let envelope = EnvelopeOptions {
+    let envelope = AudioEnvelopeOptions {
         attack_ms,
         release_ms,
         ..Default::default()
@@ -372,8 +372,8 @@ pub fn plan_set_meter(
         None => appended(text, count, "meters")?,
     };
     let mode = match envelope.mode {
-        EnvelopeMode::Peak => "Peak",
-        EnvelopeMode::Rms => "Rms",
+        AudioEnvelopeMode::Peak => "Peak",
+        AudioEnvelopeMode::Rms => "Rms",
     };
     edits.extend([
         FieldEdit::set(format!("{path}.bus"), bus),

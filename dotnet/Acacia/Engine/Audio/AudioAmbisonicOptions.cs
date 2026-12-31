@@ -18,14 +18,15 @@ public readonly record struct AudioAmbisonicOptions
             throw new ArgumentOutOfRangeException(nameof(Format));
         if (!EnumGuards.IsDefined(Space))
             throw new ArgumentOutOfRangeException(nameof(Space));
-        if (
-            !float.IsFinite(Rotation.X)
-            || !float.IsFinite(Rotation.Y)
-            || !float.IsFinite(Rotation.Z)
-            || !float.IsFinite(Rotation.W)
-            || Rotation == new Quaternion()
-        )
-            throw new ArgumentOutOfRangeException(nameof(Rotation), "Rotation must be finite and nonzero.");
+        AudioGuards.RequireParameter(
+            float.IsFinite(Rotation.X)
+                && float.IsFinite(Rotation.Y)
+                && float.IsFinite(Rotation.Z)
+                && float.IsFinite(Rotation.W)
+                && Rotation != new Quaternion(),
+            "ambisonic soundfield",
+            "soundfield rotation must be finite and nonzero"
+        );
         return new()
         {
             Format = (byte)Format,

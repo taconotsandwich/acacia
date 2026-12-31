@@ -36,14 +36,20 @@ fn a_graph_clip_snapshot_resumes_only_at_the_rate_it_was_taken() {
     let clip = AudioClip::buffered(samples.into(), 48_000, 1, 64, 64.0 / 48_000.0);
     let memory = AudioMemory::default();
     let mut played = MixerGraphClip::new(&clip, 48_000, false, true, None, &memory).unwrap();
+    let mut expected = [0.0];
     for sample in 0..5 {
-        played.sample(sample, 1.0);
+        played.sample(sample, 1.0, &mut expected);
     }
     let mut bytes = Vec::new();
     assert_eq!(played.write_snapshot(&mut bytes).unwrap(), bytes.len());
     let mut resumed = MixerGraphClip::new(&clip, 48_000, false, true, None, &memory).unwrap();
     resumed.load_snapshot(&bytes).unwrap();
-    assert_eq!(resumed.sample(5, 1.0), played.sample(5, 1.0));
+    let mut actual = [f32::NAN];
+    assert_eq!(
+        resumed.sample(5, 1.0, &mut actual),
+        played.sample(5, 1.0, &mut expected)
+    );
+    assert_eq!(actual, expected);
     let mut other = MixerGraphClip::new(&clip, 44_100, false, true, None, &memory).unwrap();
     assert!(other.load_snapshot(&bytes).is_err());
 }

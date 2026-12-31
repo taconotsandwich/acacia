@@ -33,7 +33,7 @@ internal abstract record AudioLiveEdit
             ArgumentNullException.ThrowIfNull(definition);
             Options = options ?? new AudioSourceGraphOptions();
             Options.Validate();
-            AudioGuards.RequireFade(fade, nameof(fade));
+            _ = AudioGuards.FadeMilliseconds(fade, nameof(fade));
             Voice = voice;
             GraphId = graphId;
             At = at;

@@ -10,7 +10,7 @@ use acacia_audio_mixer::{
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::modulation::AudioLfoWaveform,
+    voice::granular::AudioGranularOptions, voice::modulation::AudioLfoWaveform,
     voice::modulation::AudioModulationCombination, voice::modulation::AudioModulationTarget,
     voice::modulation::AudioModulator, voice::monitor::AudioVoiceMonitor, voice::oscillator::AudioOscillatorOptions,
     voice::preset::AudioPreset, voice::source::VoiceSource, voice::stream::StreamingVoiceProducer,
@@ -97,7 +97,7 @@ fn engine(
             voice_id,
             granular: acacia_audio_voice::voice::granular::Granulator::new(
                 &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
-                GranularOptions {
+                AudioGranularOptions {
                     grain_seconds: 0.02,
                     grains_per_second: 200.0,
                     position_spread_seconds: 0.01,

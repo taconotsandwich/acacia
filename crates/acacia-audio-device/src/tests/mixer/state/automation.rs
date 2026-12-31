@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::{AutomationCurve, AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 #[cfg(test)]
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
@@ -11,8 +11,8 @@ use realfft::num_traits::Signed;
 #[path = "pan_modulation.rs"]
 mod pan_modulation;
 
-fn point(dsp_sample: u64, volume: f32) -> AutomationPoint {
-    AutomationPoint {
+fn point(dsp_sample: u64, volume: f32) -> AudioAutomationPoint {
+    AudioAutomationPoint {
         dsp_sample,
         value: volume,
         shape: FadeShape::Linear,
@@ -131,17 +131,17 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let curve = AutomationCurve::new(&[point(0, -1.0)], &acacia_audio_core::AudioMemory::default()).unwrap();
     let voice = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::VoiceGain(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
         curve: curve.clone(),
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::BusGain(AudioBusId(0)),
+        target: AudioAutomationTarget::BusGain(AudioBusId(0)),
         curve,
     };
     let pan = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
         curve: AutomationCurve::new(&[point(0, 1.1)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 8];
@@ -189,7 +189,7 @@ fn fade_point_shape_controls_the_outgoing_segment() {
         (FadeShape::SCurve, 0.15625),
     ] {
         let curve = AutomationCurve::new(
-            &[AutomationPoint { shape, ..point(0, 0.0) }, point(4, 1.0)],
+            &[AudioAutomationPoint { shape, ..point(0, 0.0) }, point(4, 1.0)],
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
@@ -204,7 +204,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoiceGain(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
             curve: AutomationCurve::new(
                 &[point(3, 0.0), point(13, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),
@@ -215,7 +215,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::BusGain(AudioBusId(0)),
+            target: AudioAutomationTarget::BusGain(AudioBusId(0)),
             curve: AutomationCurve::new(&[point(0, 0.5)], &acacia_audio_core::AudioMemory::default()).unwrap(),
         })
         .unwrap();
@@ -234,7 +234,7 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoiceGain(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
             curve: AutomationCurve::new(
                 &[point(0, 0.0), point(20, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),
@@ -283,7 +283,7 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
         .apply_command(AudioCommand::StopVoiceAt {
             voice_id: AudioVoiceId(1),
             at: acacia_audio_clock::AudioScheduledTime::DspSample(16),
-            fade: AudioFade::NONE,
+            fade: AudioFade::IMMEDIATE,
         })
         .unwrap();
     mixer.clock.set_paused(true);
@@ -305,7 +305,7 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     }
     let voice = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::VoiceGain(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoiceGain(AudioVoiceId(1)),
         curve: AutomationCurve::new(
             &[point(0, 0.1), point(31, 0.9)],
             &acacia_audio_core::AudioMemory::default(),
@@ -314,12 +314,12 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::BusGain(AudioBusId(0)),
+        target: AudioAutomationTarget::BusGain(AudioBusId(0)),
         curve: AutomationCurve::new(&[point(0, 0.3)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let missing = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::VoiceGain(AudioVoiceId(999)),
+        target: AudioAutomationTarget::VoiceGain(AudioVoiceId(999)),
         curve: AutomationCurve::new(&[point(0, 0.4)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 32];
@@ -348,7 +348,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
             curve: AutomationCurve::new(
                 &[point(3, -1.0), point(19, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),
@@ -383,7 +383,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
     assert_close(output[1], 0.25);
     let cancel = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
+        target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
         curve: AutomationCurve::default(),
     };
     let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -412,7 +412,7 @@ fn spatial_pan_automation_balances_each_output_sample() {
     automated
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::VoicePan(AudioVoiceId(1)),
+            target: AudioAutomationTarget::VoicePan(AudioVoiceId(1)),
             curve: AutomationCurve::new(
                 &[point(0, -1.0), point(16, 1.0)],
                 &acacia_audio_core::AudioMemory::default(),

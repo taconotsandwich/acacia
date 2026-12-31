@@ -1,7 +1,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use super::{controls::GraphControl, replacement::ReplacementStatus};
-use crate::{GraphReplacementState, GraphValue};
+use crate::{AudioGraphReplacementState, AudioGraphValue};
 use acacia_audio_core::AudioError;
 
 pub struct VoiceGraphControl {
@@ -15,11 +15,11 @@ impl VoiceGraphControl {
     fn selected(&self) -> &GraphControl {
         self.pending
             .as_ref()
-            .filter(|_| self.state() != GraphReplacementState::Rejected)
+            .filter(|_| self.state() != AudioGraphReplacementState::Rejected)
             .unwrap_or(&self.active)
     }
 
-    pub fn inspection(&self) -> (u64, &[crate::GraphInterfacePin]) {
+    pub fn inspection(&self) -> (u64, &[crate::AudioGraphInterfacePin]) {
         let selected = self.selected();
         (selected.id, selected.inputs())
     }
@@ -33,20 +33,20 @@ impl VoiceGraphControl {
         }
     }
 
-    pub fn state(&self) -> GraphReplacementState {
-        self.status.as_ref().map_or(GraphReplacementState::Idle, |status| {
-            GraphReplacementState::read(status.value.load(Ordering::Acquire))
+    pub fn state(&self) -> AudioGraphReplacementState {
+        self.status.as_ref().map_or(AudioGraphReplacementState::Idle, |status| {
+            AudioGraphReplacementState::read(status.value.load(Ordering::Acquire))
         })
     }
 
     fn resolve(&mut self) {
         match self.state() {
-            GraphReplacementState::Complete => {
+            AudioGraphReplacementState::Complete => {
                 if let Some(control) = self.pending.take() {
                     self.active = control;
                 }
             }
-            GraphReplacementState::Rejected => {
+            AudioGraphReplacementState::Rejected => {
                 self.pending = None;
             }
             _ => {}
@@ -79,7 +79,7 @@ impl VoiceGraphControl {
         &mut self,
         identity: Option<u64>,
         name: &str,
-        value: Option<GraphValue>,
+        value: Option<AudioGraphValue>,
         at: u64,
     ) -> Result<(), AudioError> {
         self.resolve();

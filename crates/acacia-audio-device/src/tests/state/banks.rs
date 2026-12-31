@@ -3,8 +3,8 @@ use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
-use acacia_audio_voice::voice::granular::GranularOptions;
+use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraphOptions};
+use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 use std::sync::Arc;
@@ -90,7 +90,7 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
         .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Samples), 511)
         .unwrap();
     assert!(matches!(
-        audio.play_granular(&source, GranularOptions::default(), &AudioPlayOptions::default()),
+        audio.play_granular(&source, AudioGranularOptions::default(), &AudioPlayOptions::default()),
         Err(AudioError::MemoryBudget { .. })
     ));
     let mut definition = AudioSourceGraphDefinition::default();
@@ -104,13 +104,13 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |_| Some(source.clone()),
         )
         .unwrap();
@@ -149,7 +149,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = loaded(definition);
     let snapshot = loaded(AudioSnapshot {
         name: "snapshot".into(),
@@ -191,7 +191,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
             &acacia_audio_core::AudioMemory::default(),
             None,
             48_000,
-            SourceGraphOptions::default(),
+            AudioSourceGraphOptions::default(),
             |reference| banks.resolve::<AudioClip>(reference)?.ok()?.get(),
         )
         .unwrap();

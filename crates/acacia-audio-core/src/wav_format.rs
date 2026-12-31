@@ -89,7 +89,7 @@ impl WavFormat {
         } else {
             (tag, 0)
         };
-        if mask != 0 && (mask.count_ones() != u32::from(channels) || mask >> crate::Speaker::ALL.len() != 0) {
+        if mask != 0 && (mask.count_ones() != u32::from(channels) || mask >> crate::AudioSpeaker::ALL.len() != 0) {
             return Err(decode_error(
                 "WAV speaker mask contains unknown speakers or does not match channels",
             ));

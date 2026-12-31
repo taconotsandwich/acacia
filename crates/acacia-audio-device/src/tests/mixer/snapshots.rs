@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioBusId, AudioError, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
@@ -88,7 +88,9 @@ fn snapshot(name: &str, db: f32, fade: f32) -> AudioSnapshot {
 fn snapshot_fade_continues_on_the_audio_clock_and_preserves_base_volume() {
     let mut h = Harness::new(32);
     h.play();
-    h.mixer.set_bus_volume(AudioBusId(0), 0.5, AudioFade::NONE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(0), 0.5, AudioFade::IMMEDIATE)
+        .unwrap();
     h.activate(snapshot("underwater", -12.0, 1.0));
     h.mixer.update_snapshots().unwrap();
     let output = h.render(1_001);
@@ -114,7 +116,7 @@ fn highest_priority_snapshot_wins_and_removing_it_restores_the_lower_one() {
     h.activate(high);
     h.mixer.update_snapshots().unwrap();
     assert!((h.render(1)[0] - 10.0_f32.powf(-12.0 / 20.0)).abs() < 1e-6);
-    h.mixer.deactivate_snapshot("high", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("high", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert!((h.render(1)[0] - 10.0_f32.powf(-6.0 / 20.0)).abs() < 1e-6);
 }
@@ -143,7 +145,7 @@ fn snapshot_effect_overrides_restore_the_latest_base_parameter() {
             .unwrap(),
         -3.0
     );
-    h.mixer.deactivate_snapshot("filtered", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("filtered", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     assert_eq!(effect_value(&h), -3.0);
@@ -167,7 +169,7 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
     assert_eq!(effect_value(&h), -12.0, "the replacement starts under the snapshot");
 
     // No update ran since the replacement, and the base still comes back.
-    h.mixer.deactivate_snapshot("filtered", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("filtered", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     assert_eq!(effect_value(&h), 0.0);
@@ -209,7 +211,7 @@ fn snapshots_drive_and_restore_the_last_multiband_parameter() {
     h.mixer.set_effect_param(handle, usize::from(index), -3.0).unwrap();
     h.drain();
     assert_eq!(value(&h), 6.0);
-    h.mixer.deactivate_snapshot("bright", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("bright", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     assert_eq!(value(&h), -3.0);
@@ -219,7 +221,9 @@ fn snapshots_drive_and_restore_the_last_multiband_parameter() {
 fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     let mut h = Harness::new(1);
     h.play();
-    h.mixer.set_bus_volume(AudioBusId(0), 0.5, AudioFade::NONE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(0), 0.5, AudioFade::IMMEDIATE)
+        .unwrap();
     h.activate(snapshot("quiet", -6.0, 0.5));
 
     assert!(matches!(h.mixer.update_snapshots(), Err(AudioError::CommandQueueFull)));
@@ -245,7 +249,7 @@ fn named_snapshot_fade_overrides_drive_the_callback_curve_and_active_query() {
     h.mixer.register_snapshot(&snapshot("room", -12.0, 3.0)).unwrap();
     assert_eq!(h.mixer.snapshot("room").unwrap().fade_in_seconds, 3.0);
     assert!(!h.mixer.snapshot_active("room"));
-    assert!(h.mixer.activate_snapshot("missing", AudioFade::NONE).is_err());
+    assert!(h.mixer.activate_snapshot("missing", AudioFade::IMMEDIATE).is_err());
     h.mixer.activate_snapshot("room", AudioFade::ease_in(1.0)).unwrap();
     assert!(h.mixer.snapshot_active("room"));
     h.mixer.update_snapshots().unwrap();
@@ -300,7 +304,7 @@ fn reactivation_uses_the_current_weight_and_registration_revalidates_effect_slot
     assert_eq!(effect_value(&h), -1.5);
     h.mixer.remove_effect(slot).unwrap();
     h.drain();
-    assert!(h.mixer.activate_snapshot("filter", AudioFade::NONE).is_err());
+    assert!(h.mixer.activate_snapshot("filter", AudioFade::IMMEDIATE).is_err());
     assert!(h.mixer.register_snapshot(&data).is_err());
 }
 
@@ -309,23 +313,25 @@ fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
     let mut h = Harness::new(32);
     let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 1_000, 1, 1024, 1.024);
     let voice = h.audio.play(&clip, &AudioPlayOptions::default()).unwrap();
-    let point = AutomationPoint {
+    let point = AudioAutomationPoint {
         dsp_sample: 0,
         value: 0.5,
         shape: FadeShape::Linear,
     };
     let gain = h
         .audio
-        .schedule_automation(ClockAutomationTarget::VoiceGain(voice), &[point])
+        .schedule_automation(AudioAutomationTarget::VoiceGain(voice), &[point])
         .unwrap();
     let bus = h
         .mixer
-        .schedule_automation(ClockAutomationTarget::BusGain(AudioBusId(0)), &[point])
+        .schedule_automation(AudioAutomationTarget::BusGain(AudioBusId(0)), &[point])
         .unwrap();
     h.activate(snapshot("quiet", -6.0, 0.0));
     h.mixer.update_snapshots().unwrap();
-    h.audio.set_volume(voice, 0.8, AudioFade::NONE).unwrap();
-    h.mixer.set_bus_volume(AudioBusId(0), 0.4, AudioFade::NONE).unwrap();
+    h.audio.set_volume(voice, 0.8, AudioFade::IMMEDIATE).unwrap();
+    h.mixer
+        .set_bus_volume(AudioBusId(0), 0.4, AudioFade::IMMEDIATE)
+        .unwrap();
     let expected = 0.8 * 0.4 * 10.0_f32.powf(-6.0 / 20.0);
     assert!((h.render(1)[0] - expected * 0.25).abs() < 1e-6);
     h.audio.cancel_automation(gain).unwrap();
@@ -334,7 +340,7 @@ fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
     assert!((h.render(1)[0] - expected).abs() < 1e-6);
     assert!(h.audio.automation_points(gain).is_err());
     assert!(h.mixer.automation_points(bus).is_err());
-    h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("quiet", AudioFade::IMMEDIATE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert!((h.render(1)[0] - 0.32).abs() < 1e-6);
 }

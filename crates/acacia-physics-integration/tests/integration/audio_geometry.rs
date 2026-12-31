@@ -10,21 +10,21 @@ use acacia_physics3d::{Collider3D, ColliderShape3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Vec2, Vec3};
 
-fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
+fn body(app: &mut App, dimension: AudioGeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
     let filter = acacia_ecs::CollisionFilter {
         membership: 1 << layer,
         ..Default::default()
     };
     let entity = create_node(
         &mut app.world,
-        if dimension == GeometryDimension::TwoD {
+        if dimension == AudioGeometryDimension::TwoD {
             NodeDimension::D2
         } else {
             NodeDimension::D3
         },
     );
     match dimension {
-        GeometryDimension::TwoD => {
+        AudioGeometryDimension::TwoD => {
             app.world
                 .get_component_mut::<Transform2D>(entity)
                 .unwrap()
@@ -41,7 +41,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                     .with_filter(filter),
             );
         }
-        GeometryDimension::ThreeD => {
+        AudioGeometryDimension::ThreeD => {
             app.world
                 .get_component_mut::<Transform3D>(entity)
                 .unwrap()
@@ -64,14 +64,14 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
 
 struct Scene {
     app: App,
-    dimension: GeometryDimension,
+    dimension: AudioGeometryDimension,
     source: Entity,
     wall: Entity,
     voice: AudioVoiceId,
 }
 
 impl Scene {
-    fn new(dimension: GeometryDimension, trigger: bool) -> Self {
+    fn new(dimension: AudioGeometryDimension, trigger: bool) -> Self {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin2D);
@@ -82,7 +82,7 @@ impl Scene {
         for (index, x) in [(0, -2.0), (7, 2.0)] {
             let listener = body(&mut app, dimension, Vec3::X * x, 0, false);
             match dimension {
-                GeometryDimension::TwoD => {
+                AudioGeometryDimension::TwoD => {
                     app.world.add_component(
                         listener,
                         AudioListener2D {
@@ -91,7 +91,7 @@ impl Scene {
                         },
                     );
                 }
-                GeometryDimension::ThreeD => {
+                AudioGeometryDimension::ThreeD => {
                     app.world.add_component(
                         listener,
                         AudioListener3D {
@@ -111,10 +111,10 @@ impl Scene {
             ..Default::default()
         };
         match dimension {
-            GeometryDimension::TwoD => {
+            AudioGeometryDimension::TwoD => {
                 app.world.add_component(source, AudioSource2D { settings });
             }
-            GeometryDimension::ThreeD => {
+            AudioGeometryDimension::ThreeD => {
                 app.world.add_component(source, AudioSource3D { settings });
             }
         }
@@ -125,8 +125,8 @@ impl Scene {
                 &clip,
                 &AudioPlayOptions {
                     placement: Some(match dimension {
-                        GeometryDimension::TwoD => AudioPlacement::Attached2D(source),
-                        GeometryDimension::ThreeD => AudioPlacement::Attached3D(source),
+                        AudioGeometryDimension::TwoD => AudioPlacement::Attached2D(source),
+                        AudioGeometryDimension::ThreeD => AudioPlacement::Attached3D(source),
                     }),
                     listeners: selection,
                     ..Default::default()
@@ -162,7 +162,7 @@ impl Scene {
             .unwrap();
         [samples[samples.len() - 2], samples[samples.len() - 1]]
     }
-    fn state(&self) -> GeometryOcclusionState {
+    fn state(&self) -> AudioGeometryOcclusionState {
         AudioState::of(&self.app.world.resource::<Audio>())
             .voice_geometry_occlusion(self.voice)
             .unwrap()
@@ -172,16 +172,20 @@ impl Scene {
 
 #[test]
 fn geometry_queries_isolate_listener_paths_and_ignore_source_and_listener_colliders() {
-    for dimension in [GeometryDimension::TwoD, GeometryDimension::ThreeD] {
+    for dimension in [AudioGeometryDimension::TwoD, AudioGeometryDimension::ThreeD] {
         let mut scene = Scene::new(dimension, false);
         let clear = scene.render();
         assert!(clear.iter().all(|sample| *sample > 0.1));
         scene.configure(u32::MAX, false);
         let blocked = scene.render();
-        assert_eq!(scene.state().status, GeometryOcclusionStatus::Ready);
+        assert_eq!(scene.state().status, AudioGeometryOcclusionStatus::Ready);
         assert_eq!(scene.state().checked_listeners, 0x81);
         assert_eq!(scene.state().blocked_listeners, 1);
-        let blocked_channel = if dimension == GeometryDimension::TwoD { 1 } else { 0 };
+        let blocked_channel = if dimension == AudioGeometryDimension::TwoD {
+            1
+        } else {
+            0
+        };
         assert!((blocked[blocked_channel] / clear[blocked_channel] - 0.35).abs() < 1e-4);
         assert!((blocked[1 - blocked_channel] - clear[1 - blocked_channel]).abs() < 1e-5);
         scene.configure(1, false);
@@ -201,7 +205,7 @@ fn geometry_queries_isolate_listener_paths_and_ignore_source_and_listener_collid
 
 #[test]
 fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
-    for dimension in [GeometryDimension::TwoD, GeometryDimension::ThreeD] {
+    for dimension in [AudioGeometryDimension::TwoD, AudioGeometryDimension::ThreeD] {
         let mut scene = Scene::new(dimension, true);
         scene.configure(u32::MAX, false);
         scene.render();
@@ -210,7 +214,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
         scene.render();
         assert_eq!(scene.state().blocked_listeners, 1);
         match dimension {
-            GeometryDimension::TwoD => {
+            AudioGeometryDimension::TwoD => {
                 scene
                     .app
                     .world
@@ -218,7 +222,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                     .unwrap()
                     .set_local_position(Vec2::new(0.0, 4.0));
             }
-            GeometryDimension::ThreeD => {
+            AudioGeometryDimension::ThreeD => {
                 scene
                     .app
                     .world

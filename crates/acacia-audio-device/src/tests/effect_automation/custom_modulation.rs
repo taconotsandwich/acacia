@@ -95,7 +95,7 @@ fn custom_modulation_rejects_non_float_missing_and_uninstalled_parameters_atomic
     assert!(h.rx.is_empty());
     assert!((h.sample() - 0.1125).abs() < 1e-6);
     for _ in 0..32 {
-        h.audio.set_volume(h.voice, 1.0, AudioFade::NONE).unwrap();
+        h.audio.set_volume(h.voice, 1.0, AudioFade::IMMEDIATE).unwrap();
     }
     assert!(matches!(
         install(&mut h, definition(0)),

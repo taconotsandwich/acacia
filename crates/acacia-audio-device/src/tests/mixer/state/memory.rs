@@ -113,7 +113,7 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     let layout_bytes = acacia_audio_core::memory::arc_storage_bytes::<
         acacia_audio_mixer::state::prepared_layout::PreparedLayout,
     >() as u64
-        + layout.speakers().unwrap().len() as u64 * size_of::<acacia_audio_core::Speaker>() as u64;
+        + layout.speakers().unwrap().len() as u64 * size_of::<acacia_audio_core::AudioSpeaker>() as u64;
     drop(mixer);
     assert_eq!(memory.usage(None).reserved_bytes, layout_bytes);
     drop(layout);
@@ -194,7 +194,7 @@ fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_fa
 #[test]
 fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     use crate::{source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
-    use acacia_audio_source_graph::GraphPin;
+    use acacia_audio_source_graph::AudioGraphPin;
     let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
@@ -206,7 +206,7 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
                 autoplay: true,
             },
         )
-        .output("audio", GraphPin::new(1, "audio"));
+        .output("audio", AudioGraphPin::new(1, "audio"));
     let graph = definition
         .prepare(
             &acacia_audio_core::AudioMemory::default(),
@@ -228,7 +228,8 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let operations = measure_memory_operations(|| {
         for sample in 0..64 {
-            let (output, _, _) = renderer.sample(sample, 1.0);
+            let mut output = [0.0; acacia_audio_core::MAX_AUDIO_CHANNELS];
+            let (_, _) = renderer.sample(sample, 1.0, &mut output);
             assert!(output[0].is_finite());
         }
     });

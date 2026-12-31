@@ -465,7 +465,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_permission_error(out: *mut u8, c
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
-        read_manager(|input| value::copy_text(input.error().unwrap_or(""), out)).unwrap_or(-1)
+        read_manager(|input| value::copy_text(input.permission_error().unwrap_or(""), out)).unwrap_or(-1)
     })
 }
 

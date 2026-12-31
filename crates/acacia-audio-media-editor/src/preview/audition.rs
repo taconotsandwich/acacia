@@ -322,7 +322,7 @@ impl Engine {
             drop(audio);
         }
         self.app.update();
-        AudioState::of(&self.app.world.resource::<Audio>()).voice_state(self.voice) != AudioPlaybackState::Inactive
+        AudioState::of(&self.app.world.resource::<Audio>()).voice_state(self.voice) != AudioPlaybackState::Invalid
     }
 
     pub(super) fn holds(&self) -> Held {
@@ -341,7 +341,7 @@ impl Engine {
     pub(super) fn transport(&self) -> Transport {
         match AudioState::of(&self.app.world.resource::<Audio>()).voice_state(self.voice) {
             AudioPlaybackState::Paused => Transport::Paused,
-            AudioPlaybackState::Inactive => Transport::Stopped,
+            AudioPlaybackState::Invalid => Transport::Stopped,
             _ => Transport::Playing,
         }
     }
