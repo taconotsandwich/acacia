@@ -343,8 +343,9 @@ fn step_cases(c: &mut Criterion<Instructions>) {
         *app.world.resource_mut::<Seen>() = Seen::default();
         b.iter(|| frames(&mut app, FRAMES));
         let seen = app.world.resource::<Seen>();
-        assert_eq!(seen.collisions, COUNT as u64 * FRAMES);
-        assert_eq!(seen.triggers, COUNT as u64 * FRAMES);
+        assert_eq!(sleeping(&app), COUNT, "a resting crate woke up");
+        assert_eq!(seen.collisions, 0, "a sleeping crate on the floor sends no Stay");
+        assert_eq!(seen.triggers, 0, "a sleeping crate in its trigger sends no Stay");
     });
     criterion_case!(group, "physics3d.step.characters.100", |b| {
         let (mut app, characters) = characters(100);

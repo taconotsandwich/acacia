@@ -380,10 +380,11 @@ fn bodies_on_disabled_pair_do_not_collide() {
     app.world.insert(ball_b, local(Vec2::new(0.1, 2.0)));
     app.world.insert(ball_b, global(Vec2::new(0.1, 2.0)));
 
+    let mut evs = Vec::new();
     for _ in 0..120 {
         app.update();
+        evs.extend(collision_events(&app));
     }
-    let evs = collision_events(&app);
     // Two balls share x near zero; if layer filtering disabled their pair,
     // there should be NO event where a == ball_a and b == ball_b.
     let a_b_collided = evs

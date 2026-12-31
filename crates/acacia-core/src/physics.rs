@@ -81,8 +81,16 @@ impl CombineMode {
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum PhysicsEventPhase {
+    /// The collision or trigger overlap began in this physics step.
     Enter = 0,
+    /// The collision or trigger overlap continues from an earlier physics
+    /// step. Sent on every step that leaves at least one body of the pair
+    /// awake: a pair whose bodies are all asleep or static sends no `Stay`,
+    /// and sends it again, with no second `Enter`, once one of them wakes.
     Stay = 1,
+    /// The collision or trigger overlap ended in this physics step. Sent
+    /// also when the pair ends while its bodies are asleep, as when a body
+    /// is removed or a collider is disabled.
     Exit = 2,
 }
 

@@ -51,8 +51,9 @@ Package: `acacia-physics`. Zone: runtime.
 4. `collect_events` walks the narrow phase's contact and intersection
    pairs, compares them with the active sets to produce Enter or Stay,
    and reports pairs that ended as Exit; the backend builds its event
-   type through the closures it passes. A collision's relative velocity
-   is the second entity's recorded velocity minus the first's.
+   type through the closures it passes. A continuing pair at rest is
+   passed by before its contact points are read. A collision's relative
+   velocity is the second entity's recorded velocity minus the first's.
 
 ## Invariants and decisions
 
@@ -80,7 +81,14 @@ Package: `acacia-physics`. Zone: runtime.
    because `step_pipeline` clears it. A body that holds none is not
    borrowed mutably: Rapier goes over every mutably borrowed body again in
    its next step.
-8. `depenetrate_bvh` resolves overlaps deeper than `1e-5` (ignoring float
+8. A collider is at rest when it has no body, or its body is fixed or
+   asleep after the step. A collision or trigger pair of two colliders at
+   rest sends no Stay: nothing about it changed, and its events were most
+   of what a sleeping body cost. The pair stays in its active set, so a
+   body that wakes gets Stay again without a second Enter, and a pair
+   that ends while at rest still gets its Exit. Rapier puts a kinematic
+   body to sleep too, once it stands still.
+9. `depenetrate_bvh` resolves overlaps deeper than `1e-5` (ignoring float
    noise on flush contacts) by `penetration + skin_width` so shallow
    overlaps at or below `skin_width` do not stall the character shape
    cast. When single-shot GJK contact stops early with `dist >= -1e-5`
@@ -110,6 +118,9 @@ Package: `acacia-physics`. Zone: runtime.
   `dim3_tests` (cleanup, events, relative velocity, scratch reuse,
   depenetration, a force lasting one step, a removed body's joints, a
   dead joint's sweep) only with `2d` and `3d`.
+- `src/tests/resting_pairs.rs`: one scene expanded over both dimensions
+  for the events of a pair that falls asleep, wakes, ends or keeps an
+  awake body.
 - Steps: `breadth.acacia-physics-rapier`. The proof macros run through
   the rapier backends in `kani.classification`.
 

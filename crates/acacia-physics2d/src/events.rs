@@ -4,17 +4,20 @@
 //! `total_tangent_impulse` (rapier2d's `TangentImpulse<f32>` is
 //! `na::Vector1<f32>`, i.e. a 1-component vector around the contact normal).
 //!
-//! Stay events are included for parity with the 3D crate; without them,
-//! users wanting per-tick contact tracking would need to maintain their own
-//! frame-delta diff.
+//! As in the 3D crate, a pair that keeps touching sends `Stay` on every step
+//! that leaves a body of it awake, so a reader tracks a contact without a
+//! diff of its own; a pair whose bodies are all asleep or static sends none
+//! ([`PhysicsEventPhase::Stay`]).
 
 use acacia_core::{Entity, PhysicsEventPhase};
 use acacia_ecs::Event;
 use glam::Vec2;
 use smallvec::SmallVec;
 
-/// One ECS event per pair-per-tick. `entity_a` and `entity_b` are sorted by
-/// id so consumers can dedupe without remembering ordering.
+/// One event per touching pair and step, less the `Stay` of a pair whose
+/// bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
+/// `entity_a` and `entity_b` are sorted by id so consumers can dedupe
+/// without remembering ordering.
 #[derive(Debug, Clone)]
 pub struct CollisionEvent2D {
     pub entity_a: Entity,
@@ -62,6 +65,8 @@ impl Event for CollisionEvent2D {}
 
 pub type ContactPoint2D = acacia_physics_core::ContactPoint<Vec2>;
 
+/// One event per overlapping trigger pair and step, less the `Stay` of a
+/// pair whose bodies are all asleep or static ([`PhysicsEventPhase::Stay`]).
 #[derive(Debug, Clone, Copy)]
 pub struct TriggerEvent2D {
     pub entity_a: Entity,

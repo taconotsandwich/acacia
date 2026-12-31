@@ -2,6 +2,9 @@ use acacia_core::Entity;
 
 use crate::common::{entity_from_u64, entity_to_u64, max_toward, ordered_pair, pair_key};
 
+#[cfg(any(feature = "2d", feature = "3d"))]
+mod resting_pairs;
+
 #[test]
 fn entity_u64_and_pair_key_helpers() {
     let a = Entity::new(12, 3);
