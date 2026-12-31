@@ -58,3 +58,8 @@ workspace = true
 name = "animation_state_playback"
 harness = false
 required-features = ["benchmarks"]
+
+[[bench]]
+name = "animation_parameters"
+harness = false
+required-features = ["benchmarks"]

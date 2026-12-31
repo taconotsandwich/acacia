@@ -22,7 +22,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `checkpoints`, `runtime`, `ragdoll`, `blend_shapes` | `acacia_animator3d_capture_checkpoint`; streaming, cadence, diagnostics; ragdolls; morph weights |
 | `commands`, `conversions`, `registration` | `AnimationCommand` and its `apply`; `Ffi*` conversions; `register` |
 | `ffi_types` | Includes `src/ffi_types_animation3d.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/animation.toml` |
-| `test_fixtures`, `benchmarks` | Managed-test fixture exports; the `AnimationDispatchWorkload` bench |
+| `test_fixtures`, `benchmarks` | Managed-test fixture exports; the `AnimationDispatchWorkload` and `AnimationParameterWorkload` benches |
 
 ## Key types
 
@@ -68,7 +68,8 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `test-fixtures`: the `acacia_test_animation_*` exports, which also load
   sprite clips through `acacia-animation2d` and `acacia-animation2d-ffi`.
 - `acacia-runtime` turns on all three; `benchmarks` exposes
-  `AnimationDispatchWorkload` for `benches/animation_state_playback.rs`.
+  `AnimationDispatchWorkload` for `benches/animation_state_playback.rs`
+  and `AnimationParameterWorkload` for `benches/animation_parameters.rs`.
 
 ## Testing
 
