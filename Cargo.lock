@@ -7035,6 +7035,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-shader",
  "acacia-text",
+ "acacia-tracing-test-support",
  "acacia-ui-api",
  "acacia-value",
  "acacia-wgsl-minify",

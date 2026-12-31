@@ -33,7 +33,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/layer.rs`, `src/layer/` | the layer graph, effects, layer plans and surface sizes |
 | `src/gradient.rs`, `src/gradient/` | `NormalizedGradient` and gradient lines |
 | `src/dynamic_source.rs`, `src/dynamic_source/` | dynamic image sources, admission (NV12 as one multiplanar texture or as R8/RG8 plane views the exchange validated) and frame pumps |
-| `src/upload.rs`, `src/upload/` | `ui_gpu_upload_system`, image fit, gradients, text, resolvers |
+| `src/upload.rs`, `src/upload/` | `ui_gpu_upload_system`, image fit, gradients, text, resolvers (`UIImageResolveContext::claim`), wrong-type image warnings |
 | `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UIGpuBuffers`: frame slots, `AssetId`-deduplicated and `TextureStore`-bound image entries, `acacia-render` RGBA8 dynamic uploads, exchange `SampledTexture` lending with per-slot bind group reuse, planar and path data |
 | `src/pipeline.rs`, `src/pipeline/` | `UIPipelines`, layouts, blend and stencil flavours |
 | `src/feature.rs`, `src/feature/` | overlay, screen-camera and world features, backdrop, stencil cuts |
@@ -131,7 +131,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `src/tests/<module>/`: unit tests per module, including clip nesting,
   batching, layer planning, composite scissors, gradient colour spaces,
-  dynamic admission, image fit and box edges on device pixels.
+  dynamic admission, image fit, wrong-type image warnings and box edges on device pixels.
 - `tests/integration/layer_graph.rs`: isolated layers get a surface and
   a pass, blurs split in two passes, only blends that read the backdrop
   copy it, and the layered graph executes on a device.

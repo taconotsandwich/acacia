@@ -149,3 +149,36 @@ fn only_an_id_the_catalog_holds_as_a_sprite_is_loaded_as_one() {
     assert!(server.get_handle::<Sprite>(texture_id).is_none());
     assert!(catalog_sprite(&server, AssetId::new()).is_none());
 }
+
+#[test]
+fn sprite_assets_are_identified_while_pending_failed_or_resident() {
+    use acacia_core::AssetId;
+    use acacia_loader::AssetServer;
+
+    let pending_sprite_id = AssetId::new();
+    let failed_sprite_id = AssetId::new();
+    let texture_id = AssetId::new();
+    let atlas_id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(crate::loader::SpriteLoader);
+    let mut catalog = acacia_loader::DevelopmentCatalog::new();
+    catalog.register(pending_sprite_id, Sprite::TYPE_NAME, "pending.acaciadata", None);
+    catalog.register(failed_sprite_id, Sprite::TYPE_NAME, "broken.acaciadata", None);
+    catalog.register(texture_id, "acacia.image.texture", "icon.atex", Some("icon.png"));
+    catalog.register(atlas_id, TextureAtlas::TYPE_NAME, "icons.acaciadata", None);
+    server.add_catalog(catalog);
+
+    assert!(is_sprite_asset(&server, pending_sprite_id));
+    assert!(catalog_sprite(&server, pending_sprite_id).is_none());
+
+    let failed = server.load_from_bytes::<Sprite>(failed_sprite_id, b"not a sprite");
+    assert!(acacia_loader::engine::handle_error(&failed).is_some());
+    assert!(is_sprite_asset(&server, failed_sprite_id));
+    assert!(catalog_sprite(&server, failed_sprite_id).is_none());
+    assert!(acacia_loader::engine::handle_error(&failed).is_some());
+    assert!(server.get_handle::<acacia_image::Texture>(failed_sprite_id).is_none());
+
+    assert!(!is_sprite_asset(&server, texture_id));
+    assert!(!is_sprite_asset(&server, atlas_id));
+    assert!(!is_sprite_asset(&server, AssetId::new()));
+}

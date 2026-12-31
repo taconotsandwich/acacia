@@ -16,7 +16,12 @@ pub fn register_ui_integration(app: &mut App) {
 /// Resolve a UI image the catalog holds as a sprite, named by key or id, to
 /// its rect in its atlas; any other asset is left to the next resolver.
 pub fn resolve_sprite_ui_image(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
-    let sprite = catalog_sprite(context.asset_server, context.asset_id()?)?;
+    let id = context.asset_id()?;
+    if !is_sprite_asset(context.asset_server, id) {
+        return None;
+    }
+    context.claim();
+    let sprite = context.asset_server.load::<Sprite>(id).get()?;
     let atlas = context.asset_server.load::<TextureAtlas>(sprite.atlas.id()).get()?;
     if !context.is_uploaded() {
         let gpu_texture = atlas.gpu_texture.or_else(|| {
@@ -36,11 +41,22 @@ pub fn resolve_sprite_ui_image(context: &mut UIImageResolveContext<'_>) -> Optio
     Some(sprite_ui_image_uv(&sprite, &atlas))
 }
 
+/// Whether `server` knows `id` to be a [`Sprite`] (in its catalog or as a
+/// resident asset), regardless of whether loading has finished or failed.
+fn is_sprite_asset(server: &acacia_loader::AssetServer, id: acacia_core::AssetId) -> bool {
+    server
+        .type_name_for_id(id)
+        .or_else(|| server.resident_type_name(id))
+        .as_deref()
+        == Some(Sprite::TYPE_NAME)
+}
+
 /// The sprite the catalog holds under `id`, once it is loaded. An id the
 /// catalog holds as any other type is not loaded as a sprite, so asking about
 /// it leaves no failed sprite behind.
+#[cfg(test)]
 fn catalog_sprite(server: &acacia_loader::AssetServer, id: acacia_core::AssetId) -> Option<std::sync::Arc<Sprite>> {
-    if server.type_name_for_id(id)? != Sprite::TYPE_NAME {
+    if !is_sprite_asset(server, id) {
         return None;
     }
     server.load::<Sprite>(id).get()
