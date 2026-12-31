@@ -112,7 +112,7 @@ each barrier; otherwise systems run in order on the calling thread.
 11. A clone follows each component's `CLONE`; never anywhere in the
     subtree, or skip_entity on the root, refuses it. Once every copy
     exists, entities the copies hold that point inside the subtree are
-    redirected to their copies. `snapshot` copies only copy components.
+    redirected to their copies. `snapshot` copies only copy components. `World::is_left_out_of_copies` names a skip_entity entity to a save.
 
 ## Dependencies
 

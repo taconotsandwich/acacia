@@ -34,8 +34,9 @@ impl World {
     }
 
     /// Whether a clone of an ancestor leaves `entity` out: one of its
-    /// components is declared skip_entity.
-    pub(crate) fn is_left_out_of_copies(&self, entity: Entity) -> bool {
+    /// components is declared skip_entity. Such an entity is made by a
+    /// system from its parent's data, so a node save leaves it out too.
+    pub fn is_left_out_of_copies(&self, entity: Entity) -> bool {
         let Some((archetype_id, _)) = self.entity_location(entity) else {
             return false;
         };
