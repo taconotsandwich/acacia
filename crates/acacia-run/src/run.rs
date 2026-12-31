@@ -168,7 +168,7 @@ pub fn cmd_run_plan(
     };
     let folder = RunFolder::new(project_dir);
     let launches = plan::build_roles(&plan, |role, runs_on| {
-        source.build(role, runs_on, &folder.bundle_dir(role, runs_on), &cancellation)
+        source.build(role, runs_on, &folder.bundle_dir(role, runs_on)?, &cancellation)
     })?;
     let output = plan::supervisor::Output {
         stdout: &mut io::stdout(),

@@ -30,7 +30,7 @@ Package: none. Zone: tooling.
 | `plan` | `resolve_plan`, which refuses an instance this run cannot start; `headless_browser`, the executable for a plan with a headless page; `build_roles`, one build for each pair of role and target; `environment` and `page_query`, the launch values of a native and of a web instance |
 | `plan::supervisor` | `supervise`: serves the pages, starts the instances, reads their output and consoles, judges their exits and ends them; it knows executables and a bundle, no builds |
 | `plan::companions` | A plan without the instance its caller runs, and one game alone (`GameBuilds::build_instance`): resolves and builds it, and runs the supervisor's `accompany` on a thread |
-| `folder` | `RunFolder`, `builds/runs/<process id>-<count>` of the project: the games of a plan run and of `GameBuilds` are bundled there, one folder per role and target, and start from it; it goes on drop, and a run removes the folder of each run whose process ended |
+| `folder` | `RunFolder`, `builds/runs/<process id>-<count>` of the project, taken at the first bundle under `builds/runs.lock` and kept by a `FileLock` on `<name>.lock` beside it: the games of a plan run and of `GameBuilds` are bundled there, one folder per role and target, and start from it; it goes on drop, and a run removes the folder of each run whose lock is free |
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
@@ -49,9 +49,8 @@ Package: none. Zone: tooling.
   Simulator through `SIMCTL_CHILD_` variables, Android through `adb forward`
   and an `acacia_launch.txt` of launch values, which `acacia-runtime` reads.
 - `RunningProcess`: a child with its `ProcessContainment`, ended on drop.
-- `CompanionPlan`: a plan without one instance, which no other may refer to.
-  `GameBuilds` makes each role once for every plan of a project, in a
-  `RunFolder` it holds, and `CompanionLaunch` starts any number of sets of the
+- `CompanionPlan`: a plan without one instance, which no other may refer to. `GameBuilds` makes each role once
+  for every plan of a project, in a `RunFolder` it holds, and `CompanionLaunch` starts any number of sets of the
   games. Each launch and the supervisor thread of each start hold the folder.
 - `Companions`: one such set. It tells the lines, each published value, the
   environment of the missing instance, an end that fails the run and, once
@@ -118,15 +117,16 @@ until it is cancelled.
 11. A game of a plan run or of `GameBuilds` starts from the bundle in its run's `RunFolder`, which no other build
     replaces. Runs differ only in `BuildOptions::bundle_dir`: the builds of a product share its staging and caches,
     one at a time, so an unchanged later build compiles nothing again. A killed run's games end with it (3), its
-    folder with the next run of the project. `cmd_run` and `cmd_run_server` use the product's own folders.
+    folder with the next run of the project. Only a free lock tells that a run ended, never a process id: runs in
+    other process namespaces share the folder. `cmd_run` and `cmd_run_server` use the product's own folders.
 
 ## Dependencies
 
 - `acacia-app` (`LaunchKey`, `PublishedValue`, no feature of it), `acacia-asset` (`RuntimeRole`), `acacia-build`
   (builds, `BuildContext`, `TargetPlatform`), `acacia-project` (`ProjectManifest`, `play_plan`), `acacia-inspection`
   (`remote`), `acacia-paths` (`share_directory`, `project_builds_dir`), `acacia-process-supervisor`
-  (`ProcessContainment`, `process_is_running`), `acacia-web-bundle-server` (Web server, page console, headless
-  browser), `acacia-fs` (`find_executable`).
+  (`ProcessContainment`), `acacia-file-lock` (`FileLock`, the lock of a run's folder), `acacia-web-bundle-server`
+  (Web server, page console, headless browser), `acacia-fs` (`find_executable`).
 - Dependents: `acacia-cli` (feature `run`), `acacia-test-runner` (`build`).
 
 ## Features

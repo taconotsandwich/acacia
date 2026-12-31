@@ -1,9 +1,10 @@
 //! Plans without one of their instances. The test stands in for the caller that
 //! runs the game of that one.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs::File};
 
 use acacia_asset::RuntimeRole;
+use acacia_file_lock::FileLock;
 use acacia_project::play_plan::InstanceTarget;
 
 use super::*;
@@ -125,14 +126,42 @@ impl Games {
         )
     }
 
-    /// The names in the folder that holds the folder of each run.
+    /// The names of the folders of runs.
     fn runs(&self) -> Vec<String> {
+        self.entries(|entry| entry.file_type().unwrap().is_dir())
+    }
+
+    /// The names in the folder that holds the folder of each run, of the
+    /// entries that `keep` keeps.
+    fn entries(&self, keep: impl Fn(&std::fs::DirEntry) -> bool) -> Vec<String> {
         let mut names: Vec<String> = std::fs::read_dir(self.path("builds/runs"))
             .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .map(Result::unwrap)
+            .filter(keep)
+            .map(|entry| entry.file_name().into_string().unwrap())
             .collect();
         names.sort();
         names
+    }
+
+    /// Leave what a run named `name` leaves when it ends without removing it:
+    /// its folder with a bundle, and its lock file, which is returned.
+    fn left_by_a_run(&self, name: &str) -> PathBuf {
+        let runs = self.path("builds/runs");
+        std::fs::create_dir_all(runs.join(name).join("server-native")).unwrap();
+        let lock_file = runs.join(format!("{name}.lock"));
+        std::fs::write(&lock_file, "").unwrap();
+        lock_file
+    }
+
+    /// Run a game of this folder's project from a build that bundles nothing,
+    /// and end the run.
+    fn run_once(&self) {
+        let mut builds = builds(self.directory.path());
+        let launch = builds
+            .alone(&server(), None, |_, _, _, bundle_dir| Ok(bundle_dir.join("server")))
+            .unwrap();
+        drop(launch);
     }
 }
 
@@ -178,7 +207,7 @@ fn the_folder_of_a_run_goes_once_its_builds_and_launches_are_gone_and_its_games_
     drop(started);
     assert_eq!(games.runs().len(), 1, "the server still runs from it");
     told.stop(&mut companions);
-    assert_eq!(games.runs(), Vec::<String>::new());
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
 
     let mut unstarted = builds(games.directory.path());
     let launch = unstarted
@@ -189,26 +218,37 @@ fn the_folder_of_a_run_goes_once_its_builds_and_launches_are_gone_and_its_games_
     drop(unstarted);
     assert_eq!(games.runs().len(), 1, "the launch still holds it");
     drop(launch);
-    assert_eq!(games.runs(), Vec::<String>::new());
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
 }
 
 #[test]
-fn a_run_removes_the_folder_of_each_run_whose_process_has_ended() {
+fn a_run_keeps_the_folder_of_a_run_whose_lock_is_held_though_its_process_id_ended() {
     let games = Games::new();
     let mut ended = Command::new("true").spawn().unwrap();
     ended.wait().unwrap();
-    let mut running = Command::new("sleep").arg("60").spawn().unwrap();
-    let kept = [format!("{}-3", running.id()), "notes".to_owned()];
-    for folder in [format!("{}-0", ended.id())].iter().chain(&kept) {
-        std::fs::create_dir_all(games.path("builds/runs").join(folder).join("server-native")).unwrap();
-    }
-    let builds = builds(games.directory.path());
-    let mut expected = kept.to_vec();
-    expected.sort();
-    assert_eq!(games.runs(), expected);
-    running.kill().unwrap();
-    running.wait().unwrap();
-    drop(builds);
+    let name = format!("{}-0", ended.id());
+    let lock_file = games.left_by_a_run(&name);
+    let file = File::options().read(true).write(true).open(lock_file).unwrap();
+    let held = FileLock::lock(file).unwrap();
+    games.run_once();
+    assert_eq!(games.runs(), [name]);
+    drop(held);
+}
+
+#[test]
+fn a_run_removes_the_folder_of_each_run_whose_lock_is_free_and_its_lock_file() {
+    let games = Games::new();
+    games.left_by_a_run("left");
+    games.run_once();
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
+}
+
+#[test]
+fn a_live_process_with_the_id_of_an_ended_run_keeps_nothing_of_it() {
+    let games = Games::new();
+    games.left_by_a_run(&format!("{}-7", std::process::id()));
+    games.run_once();
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
 }
 
 #[test]
