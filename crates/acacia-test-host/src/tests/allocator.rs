@@ -317,8 +317,13 @@ fn allocation_budget_fails_exactly_on_live_heap_allocations() {
     assert!(failure.message.contains("3 frames"), "{}", failure.message);
 }
 
+/// Proxy check verifying that the Cargo dependency graphs and entry sources of
+/// `acacia-runtime`, `acacia-editor-app`, and `acacia-play-child` (without
+/// `project-tests`) do not pull in test crates. Generated-source tests in
+/// `acacia-project` and `acacia-build` directly prove that generated shipped
+/// player and editor Play images omit `#[global_allocator]`.
 #[test]
-fn shipped_player_and_editor_do_not_link_the_counting_allocator() {
+fn runtime_editor_and_play_child_graphs_do_not_depend_on_test_crates() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir
         .parent()
@@ -412,8 +417,161 @@ fn shipped_player_and_editor_do_not_link_the_counting_allocator() {
     ] {
         let source = std::fs::read_to_string(workspace_root.join(entry)).unwrap();
         assert!(
-            !source.contains("CountingAllocator") && !source.contains("global_allocator"),
+            !source.contains("ProcessCountingAllocator") && !source.contains("global_allocator"),
             "{entry} must not install the counting allocator"
+        );
+    }
+}
+
+#[cfg(all(feature = "player", feature = "native"))]
+mod real_worker_end_to_end {
+    use std::collections::BTreeMap;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    };
+
+    use acacia_script_host::ctx::ScriptCtx;
+    use acacia_test::{
+        MeasureBudget, MeasureOptions, TestHost, TestPresentation, TestResult, TestStatus, acacia_test,
+        native::{self, Measure, ScriptTest, TestContext, TestStep},
+    };
+
+    use crate::{TestSession, evidence::Evidence};
+
+    #[acacia_test(max_frames = 32)]
+    #[derive(Default)]
+    struct RealMeasureCase {
+        measured: bool,
+    }
+
+    impl ScriptTest for RealMeasureCase {
+        fn resume(
+            &mut self,
+            _: &mut ScriptCtx<'_>,
+            test: &mut TestContext,
+        ) -> Result<TestStep, acacia_test::TestFailure> {
+            if !self.measured {
+                self.measured = true;
+                return Measure::frames(
+                    test,
+                    "real.steady",
+                    MeasureOptions {
+                        warmup_frames: 2,
+                        sample_frames: 4,
+                    },
+                    Some(MeasureBudget {
+                        max_allocated_bytes_per_frame: Some(128 * 1024),
+                        ..Default::default()
+                    }),
+                );
+            }
+            Ok(TestStep::Complete)
+        }
+    }
+
+    #[test]
+    fn real_native_worker_measures_frames_excludes_warmup_and_writes_results_json() {
+        if std::env::var_os("ACACIA_TEST_REAL_MEASURE_WORKER").is_some() {
+            let directory = tempfile::tempdir().unwrap();
+            let mut descriptor = native::discover()
+                .unwrap()
+                .into_iter()
+                .find(|test| test.name == "RealMeasureCase")
+                .unwrap();
+            descriptor.options.host = TestHost::Player;
+            descriptor.options.presentation = TestPresentation::Headless;
+            let evidence =
+                Evidence::new(directory.path().join("run"), directory.path(), &descriptor.id, false).unwrap();
+            let mut app = acacia_app::App::new();
+            app.add_plugins(acacia_app::DefaultPlugins);
+            evidence.install(&mut app);
+            acacia_runtime::NativeScriptHost::wire(&mut app).unwrap();
+            let step_counter = Arc::new(AtomicU32::new(0));
+            let steps = Arc::clone(&step_counter);
+            // Frame 1 resumes RealMeasureCase (enqueuing BeginMeasure).
+            // Frames 2..=3 are warm-up (allocate 512 KiB each -> must be excluded!).
+            // Frames 4..=7 are measured (allocate 4 KiB each -> counted!).
+            app.add_system(acacia_ecs::Phase::Update, move || {
+                let frame = steps.fetch_add(1, Ordering::Relaxed) + 1;
+                if matches!(frame, 2 | 3) {
+                    let warmup_block = vec![0xAAu8; 512 * 1024];
+                    std::hint::black_box(warmup_block);
+                } else if (4..=7).contains(&frame) {
+                    let sample_block = vec![0xBBu8; 4096];
+                    std::hint::black_box(sample_block);
+                }
+            });
+            native::begin(&descriptor.id, BTreeMap::new(), descriptor.options.clone()).unwrap();
+            crate::runtime_host::append_driver(&mut app.world);
+            acacia_runtime::NativeScriptHost::attach_authored(&mut app).unwrap();
+            let mut host = crate::runtime_host::ApplicationHost::new(
+                app,
+                acacia_app::ControlledClock {
+                    frame_delta: descriptor.options.frame_delta,
+                    fixed_delta: descriptor.options.fixed_delta,
+                },
+                descriptor.options.presentation,
+            )
+            .unwrap();
+            let mut session = TestSession::new(descriptor, evidence, BTreeMap::new());
+            while pollster::block_on(session.advance(&mut host)).status == TestStatus::Running {}
+            let result = pollster::block_on(session.finish(&mut host, false));
+            assert_eq!(result.status, TestStatus::Passed, "{:?}", result.failures);
+            assert_eq!(result.measurements.len(), 1);
+            let measurement = &result.measurements[0];
+            assert_eq!(measurement.name, "real.steady");
+            assert_eq!(measurement.sample_frames, 4);
+            assert!(
+                measurement.allocations_per_frame.is_some_and(|count| count >= 1),
+                "{measurement:?}"
+            );
+            assert!(
+                measurement
+                    .allocated_bytes_per_frame
+                    .is_some_and(|bytes| (4096..=128 * 1024).contains(&bytes)),
+                "expected sample allocations (~4 KiB) without 512 KiB warm-up leak: {measurement:?}"
+            );
+            assert!(measurement.peak_rss_growth_bytes.is_some(), "{measurement:?}");
+
+            let results_path = directory.path().join("results.json");
+            let json = serde_json::to_vec_pretty(&result).unwrap();
+            std::fs::write(&results_path, &json).unwrap();
+            let decoded: TestResult = serde_json::from_slice(&std::fs::read(&results_path).unwrap()).unwrap();
+            assert_eq!(decoded.measurements.len(), 1);
+            let roundtripped = &decoded.measurements[0];
+            assert_eq!(roundtripped.name, measurement.name);
+            assert_eq!(roundtripped.sample_frames, measurement.sample_frames);
+            assert_eq!(roundtripped.allocations_per_frame, measurement.allocations_per_frame);
+            assert_eq!(
+                roundtripped.allocated_bytes_per_frame,
+                measurement.allocated_bytes_per_frame
+            );
+            assert_eq!(roundtripped.peak_rss_growth_bytes, measurement.peak_rss_growth_bytes);
+            assert_eq!(
+                roundtripped.managed_allocated_bytes_per_frame,
+                measurement.managed_allocated_bytes_per_frame
+            );
+            assert!((roundtripped.median_frame_ms - measurement.median_frame_ms).abs() < 1e-12);
+            std::process::exit(0);
+        }
+
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .env("ACACIA_TEST_REAL_MEASURE_WORKER", "1")
+            .args([
+                "--exact",
+                concat!(
+                    "allocator_tests::real_worker_end_to_end::",
+                    "real_native_worker_measures_frames_excludes_warmup_and_writes_results_json"
+                ),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
         );
     }
 }

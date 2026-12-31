@@ -35,6 +35,8 @@ pub mod serve;
 #[cfg(test)]
 mod tests;
 
+#[cfg(feature = "project-tests")]
+pub type TestCountingAllocator = acacia_test::engine::ProcessCountingAllocator;
 pub use cli::{ArgError, Command, EMIT_SCRIPT_MANIFESTS, PROJECT_TESTS};
 pub use emit::{EmitError, emit_script_manifests};
 #[cfg(feature = "play-backend")]

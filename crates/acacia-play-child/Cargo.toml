@@ -104,7 +104,7 @@ input-maps = ["acacia-runtime?/input-maps", "acacia-input-editor?/input-maps"]
 node-references = ["acacia-runtime?/node-references"]
 test-support = ["play-backend", "acacia-editor-runtime/test-support", "acacia-rendering-editor?/test-support"]
 
-project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
+project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test", "dep:acacia-test-host", "acacia-input-editor?/project-tests"]
 editor-project-tests = ["project-tests", "acacia-editor-runtime/editor-project-tests", "acacia-rendering3d-editor?/project-tests"]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
@@ -372,6 +372,7 @@ acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
 acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional = true }
 acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
+acacia-test = { path = "../acacia-test", default-features = false, optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }

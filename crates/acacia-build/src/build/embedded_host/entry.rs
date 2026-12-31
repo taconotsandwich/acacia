@@ -26,26 +26,28 @@ pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
 pub(super) const LIBRARY_ENTRY: &str =
     "#[used]\nstatic RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;\n";
 
-pub(super) fn test_main(target: TargetPlatform) -> &'static str {
-    match target {
+pub(super) fn test_main(target: TargetPlatform, install_counting_allocator: bool) -> String {
+    let allocator = if install_counting_allocator {
+        "#[global_allocator]\n\
+         static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator = \
+         acacia_test::engine::ProcessCountingAllocator;\n"
+    } else {
+        ""
+    };
+    let body = match target {
         TargetPlatform::Android => ANDROID_TEST_ENTRY,
         TargetPlatform::Ios | TargetPlatform::IosSimulator => IOS_TEST_ENTRY,
         TargetPlatform::Web => WEB_TEST_ENTRY,
         _ => DESKTOP_TEST_ENTRY,
-    }
+    };
+    format!("{allocator}{body}")
 }
 
-const WEB_TEST_ENTRY: &str = "#[global_allocator]\n\
-    static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator = \
-    acacia_test::engine::ProcessCountingAllocator;\n\
-    #[used]\n\
+const WEB_TEST_ENTRY: &str = "#[used]\n\
     static RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;\n\
     pub use acacia_test_host::web::WebTestWorker;\n";
 
 const DESKTOP_TEST_ENTRY: &str = r#"extern crate acacia_test;
-#[global_allocator]
-static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator =
-    acacia_test::engine::ProcessCountingAllocator;
 
 fn main() {
     if let Err(error) = run() {
@@ -61,9 +63,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 "#;
 
 const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
-#[global_allocator]
-static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator =
-    acacia_test::engine::ProcessCountingAllocator;
 
 #[unsafe(no_mangle)]
 fn android_main(android_app: acacia_runtime::android::AndroidApp) {
@@ -84,9 +83,6 @@ fn android_main(android_app: acacia_runtime::android::AndroidApp) {
 "#;
 
 const IOS_TEST_ENTRY: &str = r#"extern crate acacia_test;
-#[global_allocator]
-static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator =
-    acacia_test::engine::ProcessCountingAllocator;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {

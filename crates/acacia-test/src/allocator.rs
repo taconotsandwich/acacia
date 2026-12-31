@@ -17,6 +17,10 @@ static FREED_BYTES: AtomicU64 = AtomicU64::new(0);
 pub struct ProcessCountingAllocator;
 
 impl ProcessCountingAllocator {
+    pub const fn new() -> Self {
+        Self
+    }
+
     /// Returns whether `ProcessCountingAllocator` is installed as this
     /// process's `#[global_allocator]`.
     pub fn is_installed() -> bool {

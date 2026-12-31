@@ -4644,6 +4644,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
+ "acacia-test",
  "acacia-test-host",
  "acacia-ui-editor",
  "acacia-video-editor",

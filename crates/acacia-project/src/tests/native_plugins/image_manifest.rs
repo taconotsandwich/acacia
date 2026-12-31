@@ -403,6 +403,20 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
         "normal editor Play image must not install the counting allocator"
     );
     for tests in [ProjectTestImage::App, ProjectTestImage::Editor] {
+        let (_, inspect_main) = render(
+            workspace.path(),
+            &root,
+            &[],
+            RuntimeRole::Client,
+            ScriptImageMode::Inspection,
+            tests,
+            &manifest,
+        )
+        .unwrap();
+        assert!(
+            !inspect_main.contains("TestCountingAllocator") && !inspect_main.contains("global_allocator"),
+            "{tests:?} inspection image must not install TestCountingAllocator"
+        );
         let (_, test_main) = render(
             workspace.path(),
             &root,
@@ -414,9 +428,56 @@ fn counting_allocator_is_installed_only_in_project_test_play_images() {
         )
         .unwrap();
         assert!(
-            test_main.contains("#[global_allocator]")
-                && test_main.contains("acacia_test::engine::ProcessCountingAllocator"),
-            "{tests:?} test worker image must install ProcessCountingAllocator"
+            test_main.contains("#[global_allocator]") && test_main.contains("acacia_play_child::TestCountingAllocator"),
+            "{tests:?} test worker image must install TestCountingAllocator"
         );
     }
+
+    std::fs::write(workspace.path().join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();
+    let plugin_dir = workspace.path().join("custom_alloc");
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(
+        plugin_dir.join("src/lib.rs"),
+        "#[global_allocator]\nstatic PROJECT_ALLOC: std::alloc::System = std::alloc::System;\n",
+    )
+    .unwrap();
+    let custom_alloc_plugin = crate::native_plugins::ResolvedNativePlugin {
+        declared: crate::native_plugins::DeclaredNativePlugin {
+            key: "custom_alloc".into(),
+            package_name: "custom_alloc".into(),
+            library_name: "custom_alloc".into(),
+            crate_dir: plugin_dir,
+            cargo_manifest: toml::from_str("[package]\nname = \"custom_alloc\"\n").unwrap(),
+            features: Default::default(),
+        },
+        workspace_root: workspace.path().to_path_buf(),
+        target_directory: workspace.path().join("target"),
+        role: RuntimeRole::Client,
+        links_script_api: true,
+        engine_root: root.clone(),
+    };
+    let (_, skipped_main) = render(
+        workspace.path(),
+        &root,
+        &[custom_alloc_plugin],
+        RuntimeRole::Client,
+        ScriptImageMode::Play,
+        ProjectTestImage::App,
+        &manifest,
+    )
+    .unwrap();
+    assert!(
+        !skipped_main.contains("TestCountingAllocator") && !skipped_main.contains("global_allocator"),
+        "Play test image must skip TEST_ALLOCATOR when a project plugin defines #[global_allocator]"
+    );
+
+    assert!(
+        !super::source_defines_global_allocator(
+            "// #[global_allocator]\n/* #[global_allocator] */\nconst S: &str = \"#[global_allocator]\";\n"
+        ),
+        "comments and string literals must not trigger global_allocator detection"
+    );
+    assert!(super::source_defines_global_allocator(
+        "#[cfg_attr(not(test), global_allocator)]\nstatic A: System = System;\n"
+    ));
 }

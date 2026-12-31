@@ -178,6 +178,125 @@ public sealed class MeasureTests
     }
 
     [Fact]
+    public void TestDispatcherMeasureFramesEndsInsideFinalSampleFrame()
+    {
+        Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
+        Action tick = scheduler
+            .GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)!
+            .CreateDelegate<Action>();
+        Action clear = scheduler
+            .GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!
+            .CreateDelegate<Action>();
+
+        void RunScenario(string id, Func<TestContext, Task> body, int beginFrame, int endFrame, bool finishesAtEnd)
+        {
+            clear();
+            try
+            {
+                var dispatcher = new TestDispatcher([
+                    new TestCaseDefinition(
+                        new TestDescriptor(id, id, "tests/Measure.cs", 1, new TestOptions(), [], []),
+                        () => new TestInvocation(body, [], [])
+                    ),
+                ]);
+
+                JsonDocument DispatchJson(string json)
+                {
+                    byte[] request = System.Text.Encoding.UTF8.GetBytes(json);
+                    unsafe
+                    {
+                        int required;
+                        fixed (byte* input = request)
+                            required = dispatcher.Dispatch((nint)input, request.Length, 0, 0);
+                        Assert.True(required > 0);
+                        byte[] response = new byte[required];
+                        fixed (byte* output = response)
+                            Assert.Equal(required, dispatcher.Dispatch(0, 0, (nint)output, required));
+                        return JsonDocument.Parse(response);
+                    }
+                }
+
+                int? observedBeginFrame = null;
+                int? observedEndFrame = null;
+                ulong? observedManagedBytes = null;
+                string lastStatus = "running";
+
+                void RecordResponse(int frame, JsonDocument doc)
+                {
+                    lastStatus = doc.RootElement.GetProperty("status").GetString()!;
+                    foreach (JsonElement command in doc.RootElement.GetProperty("commands").EnumerateArray())
+                    {
+                        string op = command.GetProperty("op").GetString()!;
+                        if (op == "begin_measure")
+                            observedBeginFrame = frame;
+                        else if (op == "end_measure")
+                        {
+                            observedEndFrame = frame;
+                            observedManagedBytes = command.GetProperty("managed_allocated_bytes").GetUInt64();
+                        }
+                    }
+                }
+
+                using (
+                    JsonDocument startDoc = DispatchJson(
+                        $$"""{"op":"start","id":"{{id}}","fixture_nodes":{},"artifact_root":"/tmp"}"""
+                    )
+                )
+                    RecordResponse(0, startDoc);
+
+                int frame = 0;
+                while (lastStatus == "running" && frame < 12)
+                {
+                    frame++;
+                    // Warm-up frames allocate large managed trash before the sample window starts.
+                    if (observedBeginFrame is { } start && frame > start && frame <= start + 2)
+                        GC.KeepAlive(new byte[256 * 1024]);
+                    else if (observedBeginFrame is { } s && frame > s + 2 && frame <= s + 5)
+                        GC.KeepAlive(new byte[2048]);
+                    tick();
+                    using JsonDocument pollDoc = DispatchJson(
+                        $$"""{"op":"poll","frame":{{frame}},"fixed_tick":{{frame}}}"""
+                    );
+                    RecordResponse(frame, pollDoc);
+                }
+
+                Assert.Equal("passed", lastStatus);
+                Assert.Equal(beginFrame, observedBeginFrame);
+                Assert.Equal(endFrame, observedEndFrame);
+                Assert.NotNull(observedManagedBytes);
+                Assert.True(observedManagedBytes >= 6144UL, $"expected >= 6144 B, got {observedManagedBytes}");
+                Assert.True(
+                    observedManagedBytes < 128 * 1024UL,
+                    $"warm-up allocations leaked into managed delta: {observedManagedBytes}"
+                );
+                if (finishesAtEnd)
+                    Assert.Equal(endFrame, frame);
+                else
+                    Assert.True(frame > endFrame);
+            }
+            finally
+            {
+                clear();
+            }
+        }
+
+        var options = new MeasureOptions { WarmupFrames = 2, SampleFrames = 3 };
+        RunScenario("Perf.AtStart", ctx => Measure.Frames(ctx, "at-start", options), 0, 5, true);
+        RunScenario(
+            "Perf.AfterWait",
+            async ctx =>
+            {
+                await ctx.Wait.Frames(1);
+                await Measure.Frames(ctx, "after-wait", options);
+                await ctx.Wait.Frames(1);
+            },
+            1,
+            6,
+            false
+        );
+    }
+
+    [Fact]
     public void TestContextHasNoPublicMeasureMethods()
     {
         MethodInfo[] publicMeasureMethods = typeof(TestContext)

@@ -141,25 +141,21 @@ pub(super) fn render_selected(
                 ),
             ])),
         );
-        if tests.is_enabled() {
-            dependencies.insert(
-                "acacia-test".into(),
-                toml::Value::Table(toml::Table::from_iter([
-                    ("path".into(), crates.join("acacia-test").display().to_string().into()),
-                    ("default-features".into(), false.into()),
-                ])),
-            );
-        }
     }
     dependencies.extend(script_dependencies(plugins, role, tests)?);
     for index in 0..plugins.len() {
         main.push_str(&format!("extern crate project_script_{index};\n"));
     }
-    if tests.is_enabled() {
+    if mode == ScriptImageMode::Play
+        && tests.is_enabled()
+        && !plugins
+            .iter()
+            .any(|plugin| crate_defines_global_allocator(&plugin.declared.crate_dir))
+    {
         main.push_str(
             "#[global_allocator]\n\
-             static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator = \
-             acacia_test::engine::ProcessCountingAllocator;\n\n",
+             static TEST_ALLOCATOR: acacia_play_child::TestCountingAllocator = \
+             acacia_play_child::TestCountingAllocator::new();\n\n",
         );
     }
     manifest.insert("dependencies".into(), toml::Value::Table(dependencies));
@@ -225,6 +221,116 @@ pub(super) fn script_dependencies(
         dependencies.insert(alias.clone(), toml::Value::Table(dependency));
     }
     Ok(dependencies)
+}
+
+/// Returns whether any Rust source file under `crate_dir/src` contains a
+/// `#[global_allocator]` attribute (ignoring comments and string literals).
+pub fn crate_defines_global_allocator(crate_dir: &Path) -> bool {
+    let src_dir = crate_dir.join("src");
+    src_dir.is_dir() && dir_defines_global_allocator(&src_dir)
+}
+
+fn dir_defines_global_allocator(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
+        let path = entry.path();
+        if file_type.is_dir() && dir_defines_global_allocator(&path) {
+            return true;
+        }
+        if file_type.is_file()
+            && path.extension().and_then(|ext| ext.to_str()) == Some("rs")
+            && std::fs::read_to_string(&path).is_ok_and(|src| source_defines_global_allocator(&src))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn source_defines_global_allocator(source: &str) -> bool {
+    let stripped = strip_comments_and_strings(source);
+    let mut rest = stripped.as_str();
+    while let Some(start) = rest.find("#[") {
+        rest = &rest[start + 2..];
+        let Some(end) = rest.find(']') else {
+            break;
+        };
+        let attr = &rest[..end];
+        if contains_ident(attr, "global_allocator") {
+            return true;
+        }
+        rest = &rest[end + 1..];
+    }
+    false
+}
+
+fn contains_ident(text: &str, needle: &str) -> bool {
+    text.split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_')
+        .any(|token| token == needle)
+}
+
+fn strip_comments_and_strings(source: &str) -> String {
+    let bytes = source.as_bytes();
+    let mut out = String::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            i = skip_until_newline(bytes, i + 2);
+        } else if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i = skip_block_comment(bytes, i + 2);
+        } else if bytes[i] == b'"' {
+            i = skip_quoted_string(bytes, i + 1);
+            out.push(' ');
+        } else {
+            out.push(bytes[i] as char);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn skip_until_newline(bytes: &[u8], mut i: usize) -> usize {
+    while i < bytes.len() && bytes[i] != b'\n' {
+        i += 1;
+    }
+    i
+}
+
+fn skip_block_comment(bytes: &[u8], mut i: usize) -> usize {
+    let mut depth = 1usize;
+    while i < bytes.len() && depth > 0 {
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            depth += 1;
+            i += 2;
+        } else if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
+            depth -= 1;
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    i
+}
+
+fn skip_quoted_string(bytes: &[u8], mut i: usize) -> usize {
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            i += 2;
+        } else if bytes[i] == b'"' {
+            return i + 1;
+        } else {
+            i += 1;
+        }
+    }
+    i
 }
 
 #[cfg(test)]

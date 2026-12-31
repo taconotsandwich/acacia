@@ -668,4 +668,25 @@ fn counting_allocator_is_installed_only_in_test_player_hosts() {
             "test worker host for {target:?} must install ProcessCountingAllocator"
         );
     }
+
+    let temp = tempfile::tempdir().unwrap();
+    let plugin_dir = temp.path().join("custom_alloc");
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(
+        plugin_dir.join("src/lib.rs"),
+        "#[global_allocator]\nstatic PROJECT_ALLOC: std::alloc::System = std::alloc::System;\n",
+    )
+    .unwrap();
+    let mut custom_plugin = plugin();
+    custom_plugin.crate_dir = plugin_dir;
+    let skipped_entry = render_host_main_rs(
+        &[custom_plugin],
+        &["project-tests".into()],
+        RuntimeRole::Client,
+        TargetPlatform::Linux,
+    );
+    assert!(
+        !skipped_entry.contains("ProcessCountingAllocator") && !skipped_entry.contains("global_allocator"),
+        "test worker host must skip ProcessCountingAllocator when a project plugin defines #[global_allocator]"
+    );
 }
