@@ -67,7 +67,7 @@ fn opening_a_popup_records_it_and_says_that_it_did() {
         world
             .get::<UILayoutState>(menu)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY),
         "being projected is a used-value change, so the styles have to be said \
          again and the document laid out around what left its flow"

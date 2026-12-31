@@ -43,7 +43,7 @@ pub fn native_toggle_click_flips_checked_state() {
         world
             .get::<acacia_ui_mount::components::UILayoutState>(t)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::PAINT_DIRTY),
         "flipping the toggle should repaint it"
     );

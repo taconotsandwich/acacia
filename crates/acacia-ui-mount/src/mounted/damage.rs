@@ -25,7 +25,7 @@ impl MountedUIInstance {
             while let Some(parent) = current {
                 if world
                     .get::<UILayoutState>(parent)
-                    .is_some_and(|l| l.dirty.contains(DirtyFlags::LAYOUT_DIRTY))
+                    .is_some_and(|l| l.dirty().contains(DirtyFlags::LAYOUT_DIRTY))
                 {
                     break;
                 }
@@ -75,7 +75,14 @@ impl MountedUIInstance {
     }
 
     /// Whether any live entity in this document is waiting for `flags`.
+    ///
+    /// The canvas counts the marks of every entity made for it, in the
+    /// document or held outside it, so a count of none answers without a
+    /// walk; any other count is settled by the entities of the document.
     pub fn any_dirty(&self, world: &World, flags: DirtyFlags) -> bool {
+        if !self.marks.any(flags) {
+            return false;
+        }
         let views = crate::ecs_dom::UIWorldViews::new(world);
         let tree = views.tree(self);
         tree.pre_order().any(|entity| tree.dirty(entity).intersects(flags))
@@ -92,7 +99,7 @@ impl MountedUIInstance {
     /// Clear `flags` on a single entity.
     pub fn clear_dirty(&self, world: &mut World, entity: Entity, flags: DirtyFlags) {
         if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
-            layout.dirty.remove(flags);
+            layout.clear(flags);
         }
     }
 }

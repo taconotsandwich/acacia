@@ -348,8 +348,7 @@ fn a_paint_marks_only_the_elements_whose_flag_it_clears() {
     world
         .get_component_mut::<UILayoutState>(node)
         .expect("the element is laid out")
-        .dirty
-        .insert(DirtyFlags::PAINT_DIRTY);
+        .mark_exactly(DirtyFlags::PAINT_DIRTY);
 
     let flagged = world.change_cursor();
     ui_paint_system(&mut world);
@@ -365,8 +364,7 @@ fn a_mark_on_an_element_is_painted_whichever_way_it_was_made() {
         world
             .get_component_mut::<UILayoutState>(node)
             .expect("the element is laid out")
-            .dirty
-            .insert(flags);
+            .mark_exactly(flags);
     };
 
     // A flag written past the element's own mark, as a scrollbar's hover is.
@@ -493,8 +491,7 @@ fn a_canvas_drawn_inside_another_names_the_window_of_its_host() {
     world
         .get_component_mut::<UILayoutState>(root)
         .expect("the element is laid out")
-        .dirty
-        .insert(DirtyFlags::PAINT_DIRTY);
+        .mark_exactly(DirtyFlags::PAINT_DIRTY);
 
     assert_eq!(windows_of_the_next_frame(&mut world), [SECOND_WINDOW]);
 }

@@ -251,7 +251,7 @@ impl<'a, 'w> UITreeView<'a, 'w> {
 
     #[inline]
     pub fn dirty(self, entity: Entity) -> DirtyFlags {
-        self.layouts.get(entity).map_or(DirtyFlags::empty(), |l| l.dirty)
+        self.layouts.get(entity).map_or(DirtyFlags::empty(), |l| l.dirty())
     }
 
     #[inline]

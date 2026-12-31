@@ -194,9 +194,9 @@ pub fn ui_paint_system(world: &mut World) {
         for PaintedCanvas { roots, carried, .. } in &mut canvases {
             all_painted(world, roots, |node| {
                 if let Some(mut layout) = layouts.get_mut(node)
-                    && layout.dirty.contains(DirtyFlags::PAINT_DIRTY)
+                    && layout.dirty().contains(DirtyFlags::PAINT_DIRTY)
                 {
-                    layout.dirty.remove(DirtyFlags::PAINT_DIRTY);
+                    layout.clear(DirtyFlags::PAINT_DIRTY);
                 }
                 carried.extend(carried_opacity(&styles, node));
                 true
@@ -411,7 +411,7 @@ impl PaintedCanvas {
         let unmarked = all_painted(world, &self.roots, |node| {
             let marked = layouts.get(node).is_some_and(|layout| {
                 layout
-                    .dirty
+                    .dirty()
                     .intersects(DirtyFlags::PAINT_DIRTY | DirtyFlags::SEMANTICS_DIRTY)
             });
             !marked && carried_opacity(styles, node).is_none_or(|now| carried.next() == Some(&now))

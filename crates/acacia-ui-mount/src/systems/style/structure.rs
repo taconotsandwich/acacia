@@ -22,7 +22,7 @@ pub(crate) fn restyle_structural_readers(world: &mut World, state: &mut MountedU
                 if !view.is_element(node)
                     || view
                         .layout_component(node)
-                        .is_none_or(|layout| layout.dirty.contains(DirtyFlags::STYLE_DIRTY))
+                        .is_none_or(|layout| layout.dirty().contains(DirtyFlags::STYLE_DIRTY))
                 {
                     return false;
                 }

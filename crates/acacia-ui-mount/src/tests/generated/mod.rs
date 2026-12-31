@@ -201,7 +201,10 @@ fn a_box_that_stops_being_derived_leaves_the_layout_tree() {
     assert!(state.reconcile_generated_box(&mut world, panel, PseudoElement::Before, Some(content("mark")),));
     assert_eq!(state.layout_tree.children(panel_node).len(), children + 1);
 
-    world.get_component_mut::<UILayoutState>(panel).unwrap().dirty = DirtyFlags::empty();
+    world
+        .get_component_mut::<UILayoutState>(panel)
+        .unwrap()
+        .clear(DirtyFlags::all());
     assert!(state.reconcile_generated_box(&mut world, panel, PseudoElement::Before, None));
 
     assert!(state.generated.get(panel, PseudoElement::Before).is_none());
@@ -214,7 +217,7 @@ fn a_box_that_stops_being_derived_leaves_the_layout_tree() {
         world
             .get::<UILayoutState>(panel)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY)
     );
 }
@@ -231,13 +234,16 @@ fn a_derived_box_that_is_restyled_keeps_its_layout_node() {
         .expect("derived")
         .taffy_node;
 
-    world.get_component_mut::<UILayoutState>(panel).unwrap().dirty = DirtyFlags::empty();
+    world
+        .get_component_mut::<UILayoutState>(panel)
+        .unwrap()
+        .clear(DirtyFlags::all());
     assert!(
         !state.reconcile_generated_box(&mut world, panel, PseudoElement::Before, Some(content("mark")),),
         "a style that says the same thing changes nothing"
     );
     assert_eq!(
-        world.get::<UILayoutState>(panel).unwrap().dirty,
+        world.get::<UILayoutState>(panel).unwrap().dirty(),
         DirtyFlags::empty(),
         "and costs nothing"
     );
@@ -256,7 +262,7 @@ fn a_derived_box_that_is_restyled_keeps_its_layout_node() {
         world
             .get::<UILayoutState>(panel)
             .unwrap()
-            .dirty
+            .dirty()
             .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY)
     );
 }

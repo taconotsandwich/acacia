@@ -52,8 +52,8 @@ pub use canvas::{
 pub use canvas_state::{UIDebugHighlight, UIDocumentAssets};
 pub use components::{
     SelectionStyle, UICanvasBindings, UICanvasCollections, UIComputedStyle, UIControlState, UIElement,
-    UIGeneratedChild, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState, VectorImageSource,
-    register_ui_element_components,
+    UIGeneratedChild, UIHandleRefusal, UILayoutState, UIMarkCounts, UIPartStyles, UIText, UITextState,
+    VectorImageSource, register_ui_element_components,
 };
 pub use dom::{
     CheckVisibilityOptions, CssStyleDeclaration, Document, DomTokenList, Element, UICollectionRow, UICollectionRows,

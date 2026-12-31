@@ -28,7 +28,7 @@ impl MountedUIInstance {
                 self.root()
             }
         };
-        let node = spawn_ui_element(world, el);
+        let node = spawn_ui_element(world, el, &self.marks);
         world.set_parent(node, parent);
         if world
             .get::<UILayoutState>(parent)

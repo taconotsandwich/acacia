@@ -29,7 +29,7 @@ impl MountedUIInstance {
         let mut el = UIElement::new(self.canvas, "summary");
         el.text = Some(DEFAULT_SUMMARY_TEXT.to_owned());
         el.default_summary_owner = Some(details);
-        let summary = spawn_ui_element(world, el);
+        let summary = spawn_ui_element(world, el, &self.marks);
         world.insert(summary, UIGeneratedChild);
         world.set_parent(summary, details);
         if let Some(mut children) = world.get_component_mut::<Children>(details)

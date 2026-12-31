@@ -7,7 +7,8 @@
 //! engine node model while keeping all UI metadata, style, layout, control,
 //! part and text state in typed ECS components.
 
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use acacia_core::{Color, Entity};
 use acacia_ecs::{Children, Component, Parent, World};
@@ -452,12 +453,42 @@ impl UIPartStyles {
     }
 }
 
+/// How many element and text entities of one canvas carry each mark.
+///
+/// Every [`UILayoutState`] of a canvas holds the counts of that canvas and
+/// moves them with each change of its own marks, so the canvas knows that no
+/// entity of it carries a mark without visiting one.
+#[derive(Debug, Default)]
+pub struct UIMarkCounts([AtomicU32; 4]);
+
+impl UIMarkCounts {
+    /// Whether any entity carries one of `flags`.
+    pub fn any(&self, flags: DirtyFlags) -> bool {
+        Self::each(flags).any(|kind| self.0[kind].load(Ordering::Relaxed) != 0)
+    }
+
+    /// The index of each single mark in `flags`.
+    fn each(flags: DirtyFlags) -> impl Iterator<Item = usize> {
+        (0..4).filter(move |kind| flags.bits() & (1 << kind) != 0)
+    }
+
+    fn moved(&self, from: DirtyFlags, to: DirtyFlags) {
+        for kind in Self::each(to - from) {
+            self.0[kind].fetch_add(1, Ordering::Relaxed);
+        }
+        for kind in Self::each(from - to) {
+            self.0[kind].fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+}
+
 /// Dirty flags, layout tree link, scroll state, container query metrics and
 /// replaced visual content stored on every UI element and text entity.
-#[derive(Component, Clone, Debug)]
+#[derive(Component, Debug)]
 #[component(clone = skip)]
 pub struct UILayoutState {
-    pub dirty: DirtyFlags,
+    dirty: DirtyFlags,
+    marks: Arc<UIMarkCounts>,
     pub taffy_node: Option<taffy::NodeId>,
     pub scroll_offset: [f32; 2],
     pub scroll_extent: OnceLock<[f32; 2]>,
@@ -474,9 +505,13 @@ pub struct UILayoutState {
 }
 
 impl UILayoutState {
-    pub fn new() -> Self {
+    /// The state of an entity new to the canvas `marks` counts for: every
+    /// pass has yet to see it.
+    pub fn new(marks: Arc<UIMarkCounts>) -> Self {
+        marks.moved(DirtyFlags::empty(), DirtyFlags::all());
         Self {
             dirty: DirtyFlags::all(),
+            marks,
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
             scroll_extent: OnceLock::new(),
@@ -499,13 +534,57 @@ impl UILayoutState {
         if flags.is_empty() {
             return;
         }
-        self.dirty |= flags | DirtyFlags::SEMANTICS_DIRTY;
+        self.mark_exactly(flags | DirtyFlags::SEMANTICS_DIRTY);
+    }
+
+    /// The marks this entity carries.
+    pub fn dirty(&self) -> DirtyFlags {
+        self.dirty
+    }
+
+    /// Add `flags` and nothing else, for damage that leaves what the entity
+    /// means as it was, or that is the semantic mark itself.
+    pub fn mark_exactly(&mut self, flags: DirtyFlags) {
+        let marked = self.dirty | flags;
+        self.marks.moved(self.dirty, marked);
+        self.dirty = marked;
+    }
+
+    /// Take `flags` off, for the pass that has seen the entity.
+    pub fn clear(&mut self, flags: DirtyFlags) {
+        let left = self.dirty - flags;
+        self.marks.moved(self.dirty, left);
+        self.dirty = left;
     }
 }
 
-impl Default for UILayoutState {
-    fn default() -> Self {
-        Self::new()
+impl Clone for UILayoutState {
+    /// A copy carries the marks of the original, and is counted for them.
+    fn clone(&self) -> Self {
+        self.marks.moved(DirtyFlags::empty(), self.dirty);
+        Self {
+            dirty: self.dirty,
+            marks: Arc::clone(&self.marks),
+            taffy_node: self.taffy_node,
+            scroll_offset: self.scroll_offset,
+            scroll_extent: self.scroll_extent.clone(),
+            scrollbar_hover: self.scrollbar_hover,
+            virtual_extent: self.virtual_extent,
+            container: self.container,
+            image_source: self.image_source.clone(),
+            image_placement: self.image_placement,
+            last_replaced_size: self.last_replaced_size,
+            last_control_size: self.last_control_size,
+            draw_list: self.draw_list.clone(),
+            svg_path: self.svg_path.clone(),
+            vector_image: self.vector_image.clone(),
+        }
+    }
+}
+
+impl Drop for UILayoutState {
+    fn drop(&mut self) {
+        self.marks.moved(self.dirty, DirtyFlags::empty());
     }
 }
 
@@ -644,7 +723,7 @@ pub(crate) fn spawn_ui_text_prototype(world: &mut World, text: UIText) -> Entity
 
 /// Attach fresh default runtime state components onto cloned UI element and
 /// text entities so a clone never shares live `taffy::NodeId` or cached state.
-pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity]) {
+pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity], marks: &Arc<UIMarkCounts>) {
     for &entity in entities {
         if world.get::<UIElement>(entity).is_some() {
             world.insert_bundle(
@@ -652,7 +731,7 @@ pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity
                 (
                     UIComputedStyle::new(),
                     UIPartStyles::default(),
-                    UILayoutState::new(),
+                    UILayoutState::new(Arc::clone(marks)),
                     UIControlState::default(),
                     UITextState::default(),
                 ),
@@ -660,7 +739,11 @@ pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity
         } else if world.get::<UIText>(entity).is_some() {
             world.insert_bundle(
                 entity,
-                (UIComputedStyle::new(), UILayoutState::new(), UITextState::default()),
+                (
+                    UIComputedStyle::new(),
+                    UILayoutState::new(Arc::clone(marks)),
+                    UITextState::default(),
+                ),
             );
         }
     }
@@ -668,7 +751,7 @@ pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity
 
 /// Spawn one UI element entity with its full component bundle in a single
 /// archetype transition.
-pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement) -> Entity {
+pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement, marks: &Arc<UIMarkCounts>) -> Entity {
     let entity = world.spawn();
     world.insert_bundle(
         entity,
@@ -678,7 +761,7 @@ pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement) -> Entity 
             element,
             UIComputedStyle::new(),
             UIPartStyles::default(),
-            UILayoutState::new(),
+            UILayoutState::new(Arc::clone(marks)),
             UIControlState::default(),
             UITextState::default(),
         ),
@@ -688,14 +771,14 @@ pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement) -> Entity 
 
 /// Spawn one UI text node entity with its component bundle in a single
 /// archetype transition.
-pub(crate) fn spawn_ui_text(world: &mut World, text: UIText) -> Entity {
+pub(crate) fn spawn_ui_text(world: &mut World, text: UIText, marks: &Arc<UIMarkCounts>) -> Entity {
     let entity = world.spawn();
     world.insert_bundle(
         entity,
         (
             text,
             UIComputedStyle::new(),
-            UILayoutState::new(),
+            UILayoutState::new(Arc::clone(marks)),
             UITextState::default(),
         ),
     );

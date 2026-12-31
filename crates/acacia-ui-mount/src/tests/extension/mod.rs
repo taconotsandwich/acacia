@@ -432,7 +432,7 @@ fn attaching_a_source_registers_it_and_repaints_the_element() {
             .world
             .get::<crate::components::UILayoutState>(surface)
             .unwrap()
-            .dirty
+            .dirty()
             .intersects(DirtyFlags::PAINT_DIRTY)
     );
 }
