@@ -10,10 +10,10 @@ use acacia_asset::{
     ImporterImplementation, ImporterRequest, ImporterResponse,
 };
 use acacia_import_protocol::{
-    CoordinatorFrame, FrameError, ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-    ImporterCompletion, ImporterInvocation, ImporterInvocationOutcome, ManagedImporterRuntime, WorkerFatal,
-    WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady, read_coordinator_frame, read_session_token,
-    write_worker_frame, write_worker_hello,
+    CoordinatorFrame, CoordinatorFrameReader, FrameError, ImportFailure, ImportFailureContext, ImportFailureKind,
+    ImportFailurePhase, ImporterCompletion, ImporterInvocation, ImporterInvocationOutcome, ManagedImporterRuntime,
+    WorkerFatal, WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady, read_session_token, write_worker_frame,
+    write_worker_hello,
 };
 
 use super::builtins;
@@ -57,8 +57,9 @@ fn serve(
     // The coordinator's first stdin frame is the session token this worker
     // proves itself with in its hello.
     let session_token = read_session_token(&mut reader).map_err(WorkerProcessError::SessionToken)?;
+    let mut reader = CoordinatorFrameReader::new(reader);
     write_worker_hello(writer, &WorkerHello::new(session_token, pid))?;
-    let initialization = match read_coordinator_frame(&mut reader) {
+    let initialization = match reader.read_frame() {
         Ok(CoordinatorFrame::Initialize(initialization)) => initialization,
         Ok(_) => return reject(writer, "worker expected exactly one initialization frame"),
         Err(error) => {

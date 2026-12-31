@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
     ImporterImplementation, hash_bytes,
@@ -27,7 +29,7 @@ fn resolved(raw: ModelImportSettings) -> ResolvedModelImportSettings {
         asset_root.to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     let identity = ImportActionIdentity::new(

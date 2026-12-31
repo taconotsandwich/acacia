@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
@@ -68,7 +70,7 @@ fn unsupported_atlas_options_are_rejected_instead_of_ignored() {
             project_dir.to_string_lossy(),
             acacia_asset::ImporterSettings::empty(),
             ImportTarget::default(),
-            [(source_key, asset_id)].into_iter().collect(),
+            BTreeMap::from([(source_key, asset_id)]),
         )
         .unwrap();
         let execute_request = acacia_import_test_support::requests::execute_request_for(

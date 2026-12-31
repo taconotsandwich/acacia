@@ -8,7 +8,7 @@ use crate::ImportPreparationControl;
 use acacia_asset::{
     ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse, Sha256Digest,
 };
-use acacia_import_protocol::{SessionToken, WorkerInitialization};
+use acacia_import_protocol::{CoordinatorFrameWriter, SessionToken, WorkerInitialization};
 use uuid::Uuid;
 
 use super::containment::{ProcessContainment, ProcessSpawnStage, child_has_exited, wait_error_means_reaped};
@@ -29,7 +29,7 @@ use protocol::invoke_protocol;
 use protocol::{DriverCommand, InvocationEvent, cancel_protocol, run_driver};
 
 type SharedProcess = Arc<Mutex<ProcessState>>;
-type SharedStdin = Arc<Mutex<ChildStdin>>;
+type SharedStdin = Arc<Mutex<CoordinatorFrameWriter<ChildStdin>>>;
 type SpawnedWorker = (SharedProcess, ChildStdin, ChildStdout, u32);
 
 #[derive(Clone)]
@@ -119,7 +119,7 @@ impl WorkerProcess {
         // its suspended root resumes. Give the running worker its readiness
         // budget; the caller's absolute deadline still covers preparation.
         let deadline = control.deadline_for(timeout);
-        let stdin = Arc::new(Mutex::new(stdin));
+        let stdin = Arc::new(Mutex::new(CoordinatorFrameWriter::new(stdin)));
         let reaper = start_reaper(Arc::clone(&process)).map_err(|source| {
             terminate_shared_process(&process);
             let _ = reap_shared_process_until(&process, Instant::now() + CLEANUP_TIMEOUT);

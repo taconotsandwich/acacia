@@ -7,6 +7,7 @@
 //! texture), the object/group node structure, and (under the `mesh` feature) the
 //! decoded per-material geometry.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -50,7 +51,7 @@ fn import_obj_with_settings(name: &str, settings: acacia_asset::ImporterSettings
         fixtures_dir().to_string_lossy().into_owned(),
         settings,
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     let analysis = ObjImporter.analyze(&request).expect("analyze fixture");

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use acacia_core::Rect;
 use glam::Vec2;
@@ -15,7 +17,7 @@ fn emitter_uses_the_explicit_atlas_fragment() {
         temp.path().to_string_lossy(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, texture_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, texture_id)]),
     )
     .unwrap();
     let action = acacia_asset::ImportActionIdentity::new(
@@ -102,7 +104,7 @@ fn emit_with_prefix_preserves_normal_map_dep_and_atlas_modes() {
         temp.path().to_string_lossy(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, texture_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, texture_id)]),
     )
     .unwrap();
     let action = acacia_asset::ImportActionIdentity::new(

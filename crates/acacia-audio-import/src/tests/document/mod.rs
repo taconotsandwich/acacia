@@ -1,6 +1,7 @@
 //! Audio documents through the `.acaciadata` importer: the source form, the
 //! diagnostics, and what the runtime gets from the baked output.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -134,7 +135,7 @@ fn import_as(
     fs::write(&source, text).unwrap();
     let source = source.to_str().unwrap();
     let source_key = AssetKey::project(format!("assets/{name}")).unwrap();
-    let keys = assets
+    let keys: BTreeMap<_, _> = assets
         .iter()
         .map(|(path, id)| (AssetKey::project(*path).unwrap(), *id))
         .chain([(source_key.clone(), asset)])

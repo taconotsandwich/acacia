@@ -15,6 +15,7 @@
 //! feature-independent tests locate outputs by role rather than by position and
 //! the primary-position claims live in feature-gated tests.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -62,7 +63,7 @@ fn analyze_request(asset_id: AssetId, source: &Path, settings: acacia_asset::Imp
         source.parent().unwrap().to_string_lossy().into_owned(),
         settings,
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap()
 }

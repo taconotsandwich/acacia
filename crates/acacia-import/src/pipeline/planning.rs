@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use acacia_asset::{AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest};
 use acacia_core::{AssetId, DependencyGraph};
@@ -404,7 +405,7 @@ impl ImportPipeline {
     fn analyze_registered_import(
         &self,
         registered: RegisteredImport,
-        asset_ids_by_key: &BTreeMap<AssetKey, AssetId>,
+        asset_ids_by_key: &Arc<BTreeMap<AssetKey, AssetId>>,
     ) -> Result<Candidate, ImportFailure> {
         let RegisteredImport {
             path,

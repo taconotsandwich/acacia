@@ -50,7 +50,7 @@ finds the worker as the `ImportWorker` tool of the host's `InstallLayout`
 service keeps. A batch begins a transaction, discovers files under the
 assets folder (skipping dot entries, script crates and `.acaciaignore`
 matches), prunes deleted sources, clears import records for ignored sources
-while preserving their registry entries, analyzes every source in the worker, resolves claims and builds the dependency graph. The scheduler admits ready actions on scoped threads up to
+while preserving their registry entries, analyzes every source in the worker (the requests share one map of asset ids by key, sent to each worker once), resolves claims and builds the dependency graph. The scheduler admits ready actions on scoped threads up to
 the pool size. Each action takes a shared cache hit, reuses a current local
 record or executes in a worker; its source is then analyzed again and its
 outputs validated. A failed step that read cache entries holds back its

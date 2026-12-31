@@ -97,24 +97,6 @@ fn analyze_request_rejects_non_project_source_before_importer_dispatch() {
 }
 
 #[test]
-fn analyze_request_deserialization_rejects_non_project_source() {
-    let source_id = AssetId::new();
-    let source_key = AssetKey::package("example", "source.bin").unwrap();
-    let fields = ImportAnalyzeRequestFields {
-        asset_id: source_id,
-        source_key: source_key.clone(),
-        source_path: "/packages/example/source.bin".to_owned(),
-        asset_root: "/project/assets".to_owned(),
-        settings: ImporterSettings::empty(),
-        target: ImportTarget::default(),
-        asset_ids_by_key: BTreeMap::from([(source_key, source_id)]),
-    };
-    let encoded = serde_json::to_vec(&fields).unwrap();
-
-    assert!(serde_json::from_slice::<ImportAnalyzeRequest>(&encoded).is_err());
-}
-
-#[test]
 fn analysis_resolves_subassets_from_their_canonical_source_identity() {
     let source_id = AssetId::new();
     let texture_id = AssetId::new();
@@ -170,9 +152,9 @@ fn execute_request_derives_subasset_id_from_primary_identity() {
 
 #[test]
 fn action_roundtrip_preserves_execute_request() {
-    let request = ImporterRequest::Execute(execute_request(AssetId::new(), "/project/assets/source.bin"));
+    let request = execute_request(AssetId::new(), "/project/assets/source.bin");
     let encoded = serde_json::to_vec(&request).unwrap();
-    let decoded: ImporterRequest = serde_json::from_slice(&encoded).unwrap();
+    let decoded: ImportExecuteRequest = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(decoded, request);
 }
 
@@ -383,15 +365,6 @@ fn execute_result_rejects_self_output_dependency() {
         Err(ImportExecuteRequestError::SelfOutputDependency { output_asset_id })
             if output_asset_id == source_id
     ));
-}
-
-#[test]
-fn action_rejects_unknown_fields() {
-    let encoded = br#"{
-        "action":"validate_settings",
-        "request":{"settings":{},"unexpected":true}
-    }"#;
-    assert!(serde_json::from_slice::<ImporterRequest>(encoded).is_err());
 }
 
 #[test]

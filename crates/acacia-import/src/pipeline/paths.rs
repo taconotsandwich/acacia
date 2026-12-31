@@ -3,6 +3,7 @@ use std::{
     ffi::OsString,
     io::ErrorKind,
     path::{Component, Path, PathBuf},
+    sync::Arc,
 };
 
 use acacia_asset::{AssetKey, AssetRegistryError, ImportAnalyzeRequest, ImporterSettings};
@@ -57,11 +58,12 @@ impl ImportPipeline {
 
     /// The id of every registry entry by its key, as each analysis request
     /// carries it. It reads the whole registry, so a pass over many sources
-    /// builds it once and hands it to `analyze_request` for each.
-    pub(super) fn asset_ids_by_key(&self) -> BTreeMap<AssetKey, AssetId> {
+    /// builds it once and hands it to `analyze_request` for each: the
+    /// requests share it, and each worker is sent it once.
+    pub(super) fn asset_ids_by_key(&self) -> Arc<BTreeMap<AssetKey, AssetId>> {
         #[cfg(test)]
         ASSET_ID_MAP_BUILDS.with(|builds| builds.set(builds.get() + 1));
-        asset_ids_by_key(&self.registry)
+        Arc::new(asset_ids_by_key(&self.registry))
     }
 
     /// The request to analyze one source, with `asset_ids_by_key` as the
@@ -72,7 +74,7 @@ impl ImportPipeline {
         registry_path: &str,
         source_path: &Path,
         settings: ImporterSettings,
-        asset_ids_by_key: &BTreeMap<AssetKey, AssetId>,
+        asset_ids_by_key: &Arc<BTreeMap<AssetKey, AssetId>>,
     ) -> Result<ImportAnalyzeRequest, AssetRegistryError> {
         let source_key =
             AssetKey::project(registry_path).map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
@@ -83,7 +85,7 @@ impl ImportPipeline {
             self.asset_dir.to_string_lossy(),
             settings,
             self.target.clone(),
-            asset_ids_by_key.clone(),
+            Arc::clone(asset_ids_by_key),
         )?)
     }
 }

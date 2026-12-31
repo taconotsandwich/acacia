@@ -3,6 +3,7 @@ use acacia_asset::ImporterSettings;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 use image::RgbaImage;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -108,7 +109,7 @@ fn analysis_accepts_complete_texture_settings() {
         "/project/assets",
         settings("texture", 2_048, "none", false),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     let analysis = ImageImporter::default().analyze(&request).expect("analyze image");
