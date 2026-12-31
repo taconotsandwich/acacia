@@ -4,7 +4,6 @@ use std::time::{Duration, Instant};
 
 use acacia_asset::RuntimeRole;
 use acacia_build::{BuildProfile, TargetPlatform};
-use acacia_project::play_plan::InstanceTarget;
 use acacia_web_bundle_server::{WebBundleRoutes, WebBundleServer, WebBundleServerOptions};
 
 use super::browser::{PageOpener, open_page};
@@ -25,7 +24,7 @@ pub(super) fn run_web(
         WebInspectRelay::check_listen_addr(inspect.listen_addr)?;
     }
     let folder = RunFolder::new(project_dir);
-    let run_bundle = folder.bundle_dir(RuntimeRole::Client, InstanceTarget::Web)?;
+    let run_bundle = folder.bundle_dir(RuntimeRole::Client, TargetPlatform::Web)?;
     let bundle_dir = build_bundle(project_dir, profile, Some(run_bundle), cancellation)?;
     let relay = inspect.map(WebInspectRelay::bind).transpose()?;
     let result = start_server(&bundle_dir, port, relay.as_ref()).and_then(|server| {

@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 | `plan` | `resolve_plan`, which refuses an instance this run cannot start; `headless_browser`, the executable for a plan with a headless page; `build_roles`, one build for each pair of role and target; `environment` and `page_query`, the launch values of a native and of a web instance |
 | `plan::supervisor` | `supervise`: serves the pages, starts the instances, reads their output and consoles, judges their exits and ends them; it knows executables and a bundle, no builds |
 | `plan::companions` | A plan without the instance its caller runs, and one game alone (`GameBuilds::build_instance`): resolves and builds it, and runs the supervisor's `accompany` on a thread |
-| `folder` | `RunFolder`, `builds/runs/<process id>-<count>` of the project, taken at the first bundle under `builds/runs.lock` and kept by a `FileLock` on `<name>.lock` beside it: the games of a run on the host are bundled there, one folder per role and target, and start from it; it goes on drop, and a run removes the folder of each run whose lock is free |
+| `folder` | `RunFolder`, `builds/runs/<process id>-<count>` of the project, taken at the first bundle under `builds/runs.lock` and kept by a `FileLock` on `<name>.lock` beside it: the games of a run on the host, and the Player images of an `acacia-test-runner` run, are bundled there, one folder `<role>-<package token>` per role and `TargetPlatform`, and start from it; it goes on drop, and a run removes the folder of each run whose lock is free |
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
@@ -126,7 +126,7 @@ until it is cancelled.
   (`remote`), `acacia-paths` (`share_directory`, `project_builds_dir`), `acacia-process-supervisor`
   (`ProcessContainment`), `acacia-file-lock` (`FileLock`, the lock of a run's folder), `acacia-web-bundle-server`
   (Web server, page console, headless browser), `acacia-fs` (`find_executable`).
-- Dependents: `acacia-cli` (feature `run`), `acacia-test-runner` (`build`).
+- Dependents: `acacia-cli` (feature `run`), `acacia-test-runner` (`build`: `GameBuilds`, `RunFolder`).
 
 ## Features
 
@@ -136,15 +136,15 @@ until it is cancelled.
 
 ## Testing
 
-- `src/tests/`: `run` covers smoke validation, host checks and the `simctl` parser, its `server.rs` a server run
-  asking its server to stop; `desktop.rs` runs shell-script players to their exit, the smoke deadline and
-  cancellation; `plan` covers what a plan needs before it starts and the folder of each run, its `supervisor.rs`
-  plans of shell scripts, `companions.rs` those without one instance and two runs in one project folder whose
-  builds stand in for `acacia-build`, `pages.rs` headless pages and consoles; `run/web` serving, the port and a
-  relay round trip; `run/web_relay.rs` who is admitted and gets frames; `run/browser.rs` the opener and the query.
-  A script stands in for a browser.
+- `src/tests/`: `run` covers smoke validation, host checks, the bundle names of a `RunFolder` and the `simctl`
+  parser, its `server.rs` a server run asking its server to stop; `desktop.rs` runs shell-script players to their
+  exit, the smoke deadline and cancellation; `plan` covers what a plan needs before it starts and the folder of
+  each run, its `supervisor.rs` plans of shell scripts, `companions.rs` those without one instance and two runs in
+  one project folder whose builds stand in for `acacia-build`, `pages.rs` headless pages and consoles; `run/web`
+  serving, the port and a relay round trip; `run/web_relay.rs` who is admitted and gets frames; `run/browser.rs`
+  the opener and the query. A script stands in for a browser.
 - Steps: `breadth.acacia-run`.
 
 ## Entry points
 
-- `cmd_run`, `cmd_run_server`, `cmd_run_plan`; `CompanionPlan::resolve`.
+- `cmd_run`, `cmd_run_server`, `cmd_run_plan`; `CompanionPlan::resolve`; `RunFolder::new`.

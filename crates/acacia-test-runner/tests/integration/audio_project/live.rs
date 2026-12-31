@@ -74,6 +74,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
                 ..Default::default()
             },
             &Default::default(),
+            None,
             &Default::default(),
         )
         .expect("build the production audio host");
@@ -88,6 +89,9 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
                 .count(),
             if managed { 2 } else { 1 }
         );
+        // The private servers start the Player from this folder, which goes
+        // once each of them has ended.
+        let folder = acacia_run::RunFolder::new(&directory.project);
         let player = if host == TestHost::Player {
             Some(
                 acacia_test_runner::project_image(
@@ -99,6 +103,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
                         ..Default::default()
                     },
                     &Default::default(),
+                    Some(&folder),
                     &Default::default(),
                 )
                 .expect("prepare packed audio acceptance before starting the server"),

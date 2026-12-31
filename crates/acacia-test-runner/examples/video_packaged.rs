@@ -35,9 +35,14 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     if !staged_import_worker()?.is_file() {
         return Err("prepared import worker is missing".into());
     }
-    let native =
-        acacia_test_runner::project_image(&project, TestBuildRequest::default(), &Default::default(), &canceled)
-            .map_err(|error| format!("prepare native video script image: {error}"))?;
+    let native = acacia_test_runner::project_image(
+        &project,
+        TestBuildRequest::default(),
+        &Default::default(),
+        None,
+        &canceled,
+    )
+    .map_err(|error| format!("prepare native video script image: {error}"))?;
     let image = native.clone();
     let cases = TestRunner::with_builder(move |_, _, _| Ok(image.clone()))
         .discover(&project, Default::default())
@@ -45,6 +50,9 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     if cases.len() != 1 {
         return Err(format!("expected one packaged video case, got {}", cases.len()));
     }
+    // The Player is bundled into a folder of this preparation, which goes once
+    // the image is copied below.
+    let folder = acacia_run::RunFolder::new(&project);
     let player = acacia_test_runner::project_image(
         &project,
         TestBuildRequest {
@@ -52,6 +60,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
             ..Default::default()
         },
         &Default::default(),
+        Some(&folder),
         &canceled,
     )
     .map_err(|error| format!("prepare packaged video Player: {error}"))?;

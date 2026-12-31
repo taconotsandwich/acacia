@@ -30,16 +30,38 @@ pub struct TestRunner {
 }
 
 type ProjectImageBuilder =
-    dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure> + Send + Sync;
+    dyn Fn(&Path, TestBuildRequest, &RunImages, &Arc<AtomicBool>) -> Result<TestImage, TestFailure> + Send + Sync;
+
+/// Where the images of one run or discovery are bundled. With `build`, that is
+/// the run's `RunFolder`, which no other run of the project shares, so a run
+/// in the same project folder that builds its own Player image does not
+/// replace the one this run starts. Nothing takes the folder until a build
+/// asks for a bundle in it, and it goes when the run ends.
+pub(crate) struct RunImages {
+    #[cfg(feature = "build")]
+    pub(crate) folder: acacia_run::RunFolder,
+}
+
+impl RunImages {
+    fn new(project: &Path) -> Self {
+        #[cfg(not(feature = "build"))]
+        let _ = project;
+        Self {
+            #[cfg(feature = "build")]
+            folder: acacia_run::RunFolder::new(project),
+        }
+    }
+}
 
 impl TestRunner {
     /// A runner that builds project images, and the other games of a test's
     /// Play plan, with `overrides`, the user overrides the entry point read.
+    /// Each run bundles its Player image into a folder of its own.
     #[cfg(feature = "build")]
     pub fn new(overrides: crate::EnvOverrides) -> Self {
         let game_overrides = overrides.clone();
-        Self::with_builder(move |project, request, canceled| {
-            crate::project_image(project, request, &overrides, canceled)
+        Self::with_run_builder(move |project, request, images, canceled| {
+            crate::project_image(project, request, &overrides, Some(&images.folder), canceled)
         })
         .with_play_plans(Arc::new(move |project, build_timeout| {
             Box::new(crate::plan::project::ProjectPlans::new(
@@ -53,6 +75,18 @@ impl TestRunner {
     pub fn with_builder(
         build: impl Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure> + Send + Sync + 'static,
     ) -> Self {
+        Self::with_run_builder(move |project, request, _, canceled| build(project, request, canceled))
+    }
+
+    /// A runner whose `build` makes each image of a run, bundling it into the
+    /// images of that run.
+    pub(crate) fn with_run_builder<B>(build: B) -> Self
+    where
+        B: Fn(&Path, TestBuildRequest, &RunImages, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
+            + Send
+            + Sync
+            + 'static,
+    {
         Self {
             active: Mutex::new(BTreeMap::new()),
             build: Arc::new(build),
@@ -115,12 +149,14 @@ impl TestRunner {
         check_discovery_cancellation(&canceled)?;
         let mut tests = Vec::new();
         if suite.includes_engine() {
+            let images = RunImages::new(&project);
             let image = (self.build)(
                 &project,
                 TestBuildRequest {
                     timeout: self.build_timeout,
                     ..Default::default()
                 },
+                &images,
                 &canceled,
             )?;
             tests.extend(discover_image(&image, &project, Arc::clone(&canceled), None)?);

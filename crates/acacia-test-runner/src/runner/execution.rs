@@ -53,6 +53,7 @@ impl TestRunner {
             let run_engine = request.suite.includes_engine() && !(request.suite == TestSuite::All && cargo_only_ids);
             let run_cargo = request.suite.includes_cargo();
 
+            let images = RunImages::new(&project);
             let (engine_image, engine_tests) = if run_engine {
                 let image = (self.build)(
                     &project,
@@ -60,6 +61,7 @@ impl TestRunner {
                         timeout: self.build_timeout,
                         ..Default::default()
                     },
+                    &images,
                     &canceled,
                 )?;
                 let tests = discover_image(&image, &project, Arc::clone(&canceled), request.gpu_adapter)?;
@@ -152,6 +154,7 @@ impl TestRunner {
                                         runtime: request.runtime,
                                         timeout: self.build_timeout,
                                     },
+                                    &images,
                                     &canceled,
                                 )?);
                             }
@@ -167,6 +170,7 @@ impl TestRunner {
                                         runtime: TestRuntime::Default,
                                         timeout: self.build_timeout,
                                     },
+                                    &images,
                                     &canceled,
                                 )?);
                             }

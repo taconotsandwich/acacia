@@ -215,6 +215,9 @@ mod discovery;
 #[cfg(unix)]
 mod execution;
 
+#[cfg(all(unix, feature = "build"))]
+mod player_image;
+
 #[cfg(unix)]
 mod build_budget;
 

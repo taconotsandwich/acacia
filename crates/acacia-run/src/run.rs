@@ -38,10 +38,10 @@ mod plan;
 mod web;
 mod web_relay;
 
+pub use folder::RunFolder;
 pub use plan::companions::{CompanionEvent, CompanionLaunch, CompanionPlan, Companions, GameBuilds};
 
 use android::run_android;
-use folder::RunFolder;
 use ios::run_ios_simulator;
 #[cfg(test)]
 use ios::{SimctlDevice, parse_simctl_devices};
@@ -140,7 +140,7 @@ pub fn cmd_run_server(
 ) -> Result<(), RunError> {
     check_server_target(target)?;
     let folder = RunFolder::new(project_dir);
-    let bundle_dir = folder.bundle_dir(RuntimeRole::Server, InstanceTarget::Native)?;
+    let bundle_dir = folder.bundle_dir(RuntimeRole::Server, target)?;
     let executable = build_server(project_dir, profile, target, overrides, Some(bundle_dir), &cancellation)?
         .bundle_executable()
         .ok_or(RunError::ServerExecutableUnavailable { target })?;
@@ -172,7 +172,8 @@ pub fn cmd_run_plan(
     };
     let folder = RunFolder::new(project_dir);
     let launches = plan::build_roles(&plan, |role, runs_on| {
-        source.build(role, runs_on, &folder.bundle_dir(role, runs_on)?, &cancellation)
+        let bundle_dir = folder.bundle_dir(role, source.platform(role, runs_on))?;
+        source.build(role, runs_on, &bundle_dir, &cancellation)
     })?;
     let output = plan::supervisor::Output {
         stdout: &mut io::stdout(),
@@ -199,6 +200,15 @@ struct GameSource {
 }
 
 impl GameSource {
+    /// The platform that the instances of a plan with this role and target run
+    /// on: the Web for a client there, this host for any other.
+    fn platform(&self, role: RuntimeRole, runs_on: InstanceTarget) -> TargetPlatform {
+        match (role, runs_on) {
+            (RuntimeRole::Client, InstanceTarget::Web) => TargetPlatform::Web,
+            _ => self.target,
+        }
+    }
+
     /// Build what the instances of a plan with this role and target run, with
     /// its bundle in `bundle_dir`, until the run is cancelled, and find it
     /// there: an executable of the host's target, or a Web bundle.

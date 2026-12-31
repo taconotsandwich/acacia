@@ -115,6 +115,11 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
     let built = project.join("builds/tests").join(target.package_token()).join("dev");
     assert!(built.join("data/runtime.bin").is_file());
     assert!(built.join("data/catalog.bin").is_file());
+    let runs: Vec<_> = fs::read_dir(project.join("builds/runs")).unwrap().collect();
+    assert!(
+        runs.is_empty(),
+        "the folder the Player started from outlived the run: {runs:?}"
+    );
 }
 
 fn write_project(project: &Path, target: TestTarget) {

@@ -47,6 +47,37 @@ fn server_run_accepts_only_host_compatible_desktop_targets() {
 }
 
 #[test]
+fn a_run_folder_names_the_bundle_of_each_role_and_target_apart() {
+    let project = tempfile::tempdir().unwrap();
+    let folder = RunFolder::new(project.path());
+    let mut names = Vec::new();
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        for target in [
+            TargetPlatform::Windows,
+            TargetPlatform::Linux,
+            TargetPlatform::SteamOS,
+            TargetPlatform::Fedora,
+            TargetPlatform::Ubuntu,
+            TargetPlatform::MacOS,
+            TargetPlatform::Android,
+            TargetPlatform::Ios,
+            TargetPlatform::IosSimulator,
+            TargetPlatform::Web,
+            TargetPlatform::Bare,
+        ] {
+            let bundle_dir = folder.bundle_dir(role, target).unwrap();
+            let run = bundle_dir.parent().unwrap();
+            assert_eq!(run.parent().unwrap(), project.path().join("builds/runs"));
+            names.push(bundle_dir.file_name().unwrap().to_str().unwrap().to_owned());
+        }
+    }
+    assert_eq!(names[6..9], ["client-android", "client-ios", "client-ios-sim"]);
+    assert_eq!(names[11], "server-windows");
+    let apart: std::collections::BTreeSet<_> = names.iter().collect();
+    assert_eq!(apart.len(), 22, "{names:?}");
+}
+
+#[test]
 fn a_server_run_refuses_a_target_it_cannot_run_before_it_builds() {
     let project = tempfile::tempdir().unwrap();
     let run = |target| {

@@ -84,7 +84,9 @@ pub(crate) fn run_run(call: &RouteCall) -> Result<RouteReport, CliError> {
 }
 
 /// `acacia test build`, which the editor runs: it builds the project's test image
-/// and answers with it, and stops when it is cancelled.
+/// and answers with it, and stops when it is cancelled. The image is started
+/// after this command ends, so a Player image stays in the `bundle` folder of
+/// its product rather than in the folder of a run, which goes with the run.
 fn build(args: BuildArgs) -> Result<(), CliError> {
     let timeout = Duration::from_millis(args.build_timeout_ms);
     let overrides = acacia_test_runner::EnvOverrides::read(|name| std::env::var_os(name));
@@ -103,6 +105,7 @@ fn build(args: BuildArgs) -> Result<(), CliError> {
                     timeout,
                 },
                 &overrides,
+                None,
                 &canceled,
             )
         });

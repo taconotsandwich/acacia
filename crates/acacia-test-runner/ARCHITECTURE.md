@@ -23,7 +23,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `target`, `request` | `TestTarget`, `ParseTestTargetError`, `TestRuntime`, `ParseTestRuntimeError`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
 | `nextest` | Exact-version `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`), managed installation on a miss (`install`, version and digests from `.config/nextest.toml` and `.config/dev-tools.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
-| `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App` and `ProjectTestImage::Editor` for `Editor` reporting only the stages that run through `acacia_build::build::BuildProgress`, and builds the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
+| `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App` and `ProjectTestImage::Editor` for `Editor` reporting only the stages that run through `acacia_build::build::BuildProgress`, and builds the packaged Player image for `Player`, bundled into the `acacia_run::RunFolder` it is given, else into its product's `bundle` (for `acacia test build`, whose image outlives the command); `import_worker`: installed import worker lookup and `stage_import_worker` |
 | `plan` | The plans a test can name: `check_test` refuses a test that cannot run beside its plan, `ProjectPlans` (`src/plan/project.rs`, feature `build`) runs those of `<name>.acaprj` through `acacia-run`, and builds and starts the one game a `TestInstanceSpec` describes (`build_instance`) |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), the games beside it (`src/runner/games.rs`), those the test starts itself (`src/runner/instances.rs`) and how long it waits for one (`src/runner/phase.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
@@ -104,6 +104,8 @@ Package: none. Zone: tooling.
     running at one time, a name runs once at a time, and a start after a stop gets the next folder
     `instances/<name>/<start>/output.log`. `AwaitLaunchValue` blocks the case, never past its
     timeout or the limit of the test; a failure names the instance and its last lines.
+11. Each run bundles its Player image into its `RunImages`, a `RunFolder` of its own kept until the run
+    ends, so runs in one project folder never start each other's; they still share its staging and caches.
 
 ## Dependencies
 
@@ -129,12 +131,13 @@ Package: none. Zone: tooling.
 - `src/tests/`: discovery, execution, build budget, cancellation, evidence, coverage, import worker
   staging, nextest installation, output paths, browser server and device leases over fake `adb` and
   `xcrun` scripts in `src/device/fixtures/`; `plan.rs`, `games.rs` and `instances.rs` run cases
-  beside `fake_games.rs`.
+  beside `fake_games.rs`; `player_image.rs` Player runs in one project folder.
 - `tests/integration/`, one binary: ignored project suites (`native_project`, `managed_project`,
   `managed_editor_project`, `player_project`, `managed_player_project`, `managed_web_project`,
   `audio_project`, `video_project`) that build and run real fixture projects; `managed_project` also
   joins the real server of a plan, and it and `native_project` start a server and its clients from a
-  test, in two runs at once. `examples/video_packaged.rs` prepares packaged video images.
+  test, in two runs at once; `native_project` also in one project folder. `examples/video_packaged.rs`
+  prepares packaged video images.
 - Steps: `fast.test-framework-runner`, `fast.test-framework-runner-docs`; the project steps
   `editor.project-tests-*`, `coreclr.project-tests-*`, `player.project-tests-*`,
   `web.project-tests-*` and `video.packaged-contract`, most by exact test name.
