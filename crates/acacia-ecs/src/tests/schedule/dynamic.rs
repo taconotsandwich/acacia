@@ -211,3 +211,74 @@ fn upsert_frame_end_system_replaces_in_place_and_removes_with_post_render_node()
     schedule.end_unrendered_frame(&mut world);
     assert_eq!(world.resource::<Log>().entries, ["before", "tail"]);
 }
+
+#[test]
+fn upserting_plain_post_render_node_removes_prior_frame_end_entry() {
+    fn log_frame_end(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("frame_end".to_owned());
+    }
+    fn log_exclusive(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("exclusive".to_owned());
+    }
+    fn log_declared(mut log: ResMut<Log>) {
+        log.entries.push("declared".to_owned());
+    }
+
+    let key = ScheduleNodeKey::new(47, 53);
+    let mut schedule = Schedule::new();
+    schedule.upsert_frame_end_system(key, "signals", log_frame_end);
+    // Upserting the same key in another phase keeps the PostRender frame-end entry.
+    schedule.upsert_exclusive_system(Phase::Update, key, "other", |_| {});
+
+    let mut world = World::new();
+    world.insert_resource(Log { entries: Vec::new() });
+    world.insert_resource(Counter { value: 0 });
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["frame_end"]);
+
+    // Replacing the PostRender node with a plain exclusive system drops the frame-end entry.
+    schedule.upsert_exclusive_system(Phase::PostRender, key, "signals", log_exclusive);
+    world.resource_mut::<Log>().entries.clear();
+    schedule.end_unrendered_frame(&mut world);
+    assert!(
+        world.resource::<Log>().entries.is_empty(),
+        "stale frame_end entry must not run after upsert_exclusive_system",
+    );
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["exclusive"]);
+
+    // Replacing with a declared or boxed PostRender system also drops the frame-end entry.
+    schedule.upsert_frame_end_system(key, "signals", log_frame_end);
+    schedule.upsert_system(
+        Phase::PostRender,
+        key,
+        "signals",
+        ExecutionPlacement::AnyWorker,
+        log_declared,
+    );
+    world.resource_mut::<Log>().entries.clear();
+    schedule.end_unrendered_frame(&mut world);
+    assert!(
+        world.resource::<Log>().entries.is_empty(),
+        "stale frame_end entry must not run after upsert_system",
+    );
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["declared"]);
+
+    schedule.upsert_frame_end_system(key, "signals", log_frame_end);
+    schedule.upsert_boxed_system(
+        Phase::PostRender,
+        key,
+        "signals",
+        ExecutionPlacement::AnyWorker,
+        Box::new(DynamicCounterSystem::new()),
+    );
+    world.resource_mut::<Log>().entries.clear();
+    schedule.end_unrendered_frame(&mut world);
+    assert!(
+        world.resource::<Log>().entries.is_empty(),
+        "stale frame_end entry must not run after upsert_boxed_system",
+    );
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<Counter>().value, 1);
+}

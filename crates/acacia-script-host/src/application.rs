@@ -25,9 +25,12 @@
 //!
 //! # Where it runs
 //!
-//! [`crate::schedule::NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE`] is
-//! `Phase::PostRender` - the last phase of the frame - for two reasons that
-//! point the same way:
+//! The host installs the runner as a frame-end system keyed by
+//! [`crate::schedule::native_script_application_signal_key`] via
+//! [`acacia_ecs::Schedule::upsert_frame_end_system`]: it runs in
+//! `Phase::PostRender` on rendered frames and via
+//! [`acacia_ecs::Schedule::end_unrendered_frame`] on update-only frames, at
+//! the end of every frame for two reasons that point the same way:
 //!
 //! - **Quit lands in the frame it was requested.** The windowing backend checks
 //!   for a requested exit immediately after the frame's schedule returns, so a

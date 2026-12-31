@@ -257,6 +257,9 @@ impl Schedule {
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.upsert_system(key, set, placement, Box::new(system.into_system()));
+        if phase == Phase::PostRender {
+            self.frame_end.retain(|entry| entry.key != Some(key));
+        }
         self.initialized = false;
         self
     }
@@ -271,6 +274,9 @@ impl Schedule {
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.upsert_system(key, set, placement, system);
+        if phase == Phase::PostRender {
+            self.frame_end.retain(|entry| entry.key != Some(key));
+        }
         self.initialized = false;
         self
     }
@@ -284,6 +290,9 @@ impl Schedule {
     ) -> &mut Self {
         let executor = self.phases.entry(phase).or_default();
         executor.upsert_exclusive_system(key, set, system);
+        if phase == Phase::PostRender {
+            self.frame_end.retain(|entry| entry.key != Some(key));
+        }
         self.initialized = false;
         self
     }
@@ -357,12 +366,14 @@ impl Schedule {
     /// never duplicate it. Removing the `Phase::PostRender` node via
     /// [`Schedule::remove_node`] removes the matching frame-end entry too.
     pub fn upsert_frame_end_system(&mut self, key: ScheduleNodeKey, set: &str, system: fn(&mut World)) -> &mut Self {
-        self.upsert_exclusive_system(Phase::PostRender, key, set, system);
+        let executor = self.phases.entry(Phase::PostRender).or_default();
+        executor.upsert_exclusive_system(key, set, system);
         if let Some(entry) = self.frame_end.iter_mut().find(|entry| entry.key == Some(key)) {
             entry.system = system;
         } else {
             self.frame_end.push(FrameEndEntry { key: Some(key), system });
         }
+        self.initialized = false;
         self
     }
 

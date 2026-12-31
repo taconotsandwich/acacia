@@ -1,15 +1,19 @@
 //! Scheduling identity for the four native Rust-script lifecycle runners.
 //!
-//! Each runner runs in its own phase, so intra-frame ordering between them is
-//! fixed by phase alone:
+//! Each tick runner runs in its own phase and the application-signal runner
+//! runs at frame end, so intra-frame ordering between them is fixed by phase
+//! and frame-end execution alone:
 //!
 //! - Fixed-update runner: [`NATIVE_SCRIPT_FIXED_UPDATE_PHASE`] = [`Phase::FixedUpdate`].
 //! - Update runner (fused `Start`+`Update`): [`NATIVE_SCRIPT_UPDATE_PHASE`] = [`Phase::Update`].
 //! - Late-update runner: [`NATIVE_SCRIPT_LATE_UPDATE_PHASE`] = [`Phase::LateUpdate`].
-//! - Application-signal runner: [`NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE`] =
-//!   [`Phase::PostRender`], last in the frame so a quit requested during the
-//!   frame is still delivered in it and every script alive this frame has
-//!   already started. See [`crate::application`].
+//! - Application-signal runner: keyed by [`native_script_application_signal_key`]
+//!   and installed as a frame-end system ([`acacia_ecs::Schedule::upsert_frame_end_system`]),
+//!   running in [`Phase::PostRender`] on rendered frames and via
+//!   [`acacia_ecs::Schedule::end_unrendered_frame`] on unrendered frames so a
+//!   signal raised during the frame is delivered before the frame ends and
+//!   every script alive this frame has already started. See
+//!   [`crate::application`].
 
 use acacia_ecs::{Phase, ScheduleNodeKey};
 
@@ -39,9 +43,6 @@ pub const NATIVE_SCRIPT_FIXED_UPDATE_PHASE: Phase = Phase::FixedUpdate;
 
 /// The phase the native late-update runner runs in.
 pub const NATIVE_SCRIPT_LATE_UPDATE_PHASE: Phase = Phase::LateUpdate;
-
-/// The phase the native application-signal runner runs in.
-pub const NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE: Phase = Phase::PostRender;
 
 /// The schedule node key for the native update runner.
 pub const fn native_script_update_key() -> ScheduleNodeKey {
