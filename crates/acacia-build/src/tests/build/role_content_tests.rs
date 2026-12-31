@@ -68,6 +68,14 @@ mod role_content {
             self
         }
 
+        /// Records `references` on the published output, as an import does
+        /// for the asset ids a data asset's fields hold.
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn referencing(mut self, references: &[AssetId]) -> Self {
+            self.references.extend_from_slice(references);
+            self
+        }
+
         fn with_payload(mut self, payload: Vec<u8>) -> Self {
             self.payload = payload;
             self
@@ -514,7 +522,8 @@ path = "Keyboard/Space"
     /// that reference each other. The quest names a mesh in a field, in a
     /// struct, in a list and as a dictionary value, beside an unset reference,
     /// an id the project does not have, the path of the spare mesh and the
-    /// input map; the journal names one more mesh.
+    /// input map; the journal names one more mesh. Each data asset's record
+    /// lists the ids its fields hold, as the `.acaciadata` import writes it.
     #[cfg(feature = "acacia-tilemap3d")]
     fn quest_and_journal() -> Vec<FixtureAsset> {
         let mesh = |path| FixtureAsset::new(path, MESH_TYPE, "gltf");
@@ -530,22 +539,29 @@ path = "Keyboard/Space"
         let map = input_map_asset();
         let quest = FixtureAsset::new("quest.acaciadata", "QuestData", "acaciadata");
         let journal = FixtureAsset::new("journal.acaciadata", "JournalData", "acaciadata");
+        let gone = AssetId::new();
         let quest_fields = format!(
             "title = \"Find the lamp\"\nicon = \"{}\"\nnone = \"{}\"\nunset = \"\"\ngone = \"{}\"\n\
              spare = \"assets/meshes/spare.glb\"\ncontrols = \"{}\"\njournal = \"{}\"\nstages = [\"{}\"]\n\
              \n[reward]\nitem = \"{}\"\n\n[portraits]\nhero = \"{}\"\n",
             lamp.id,
             AssetId::NIL,
-            AssetId::new(),
+            gone,
             map.id,
             journal.id,
             chest.id,
             door.id,
             bell.id,
         );
+        let quest_references = [lamp.id, gone, map.id, journal.id, chest.id, door.id, bell.id];
         let journal_fields = format!("quest = \"{}\"\nprop = \"{}\"\n", quest.id, key.id);
-        let quest = quest.with_payload(data_asset_payload("QuestData", &quest_fields));
-        let journal = journal.with_payload(data_asset_payload("JournalData", &journal_fields));
+        let journal_references = [quest.id, key.id];
+        let quest = quest
+            .with_payload(data_asset_payload("QuestData", &quest_fields))
+            .referencing(&quest_references);
+        let journal = journal
+            .with_payload(data_asset_payload("JournalData", &journal_fields))
+            .referencing(&journal_references);
         vec![lamp, chest, door, bell, key, spare, map, quest, journal]
     }
 
