@@ -535,3 +535,31 @@ fn project_without_entry_csproj_still_refuses_package_script_exports_for_app_and
     assert!(!text.contains("compile C# scripts"), "{text}");
     assert!(text.contains("[build 3/3] test: completed in "), "{text}");
 }
+
+#[test]
+fn play_test_build_failure_appends_duplicate_global_allocator_note_only_on_e0152() {
+    let e0152 = format_play_test_build_failure(
+        "exit status: 101",
+        "error[E0152]: duplicate lang item in crate `dep`: `global_allocator`.\n",
+    );
+    assert_eq!(e0152.kind, FailureKind::Setup);
+    assert!(e0152.message.contains("ProcessCountingAllocator"), "{}", e0152.message);
+    assert!(
+        e0152.message.contains("removing #[global_allocator]"),
+        "{}",
+        e0152.message
+    );
+    assert!(
+        !e0152.message.contains("#[cfg(not(feature = \"acacia-tests\"))]"),
+        "{}",
+        e0152.message
+    );
+
+    let unrelated = format_play_test_build_failure("exit status: 101", "error[E0425]: cannot find value `x`\n");
+    assert_eq!(unrelated.kind, FailureKind::Setup);
+    assert!(
+        !unrelated.message.contains("ProcessCountingAllocator"),
+        "{}",
+        unrelated.message
+    );
+}

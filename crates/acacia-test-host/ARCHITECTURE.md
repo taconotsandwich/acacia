@@ -10,8 +10,9 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Owns `TestSession`, which enforces a case's frame and time budgets,
-  applies its `TestCommand`s, collects logs, observations, snapshots and
-  captures, and turns it all into a `TestResult`.
+  applies its `TestCommand`s, runs frame measurement windows and hard
+  budget checks, collects logs, observations, measurements, snapshots
+  and captures, and turns it all into a `TestResult`.
 - Owns `Host`, the trait every place a test runs implements: step, clock,
   capture a frame, run a UI action, queue input, dispatch to the managed
   test dispatcher, shut down.
@@ -24,7 +25,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `session` | `TestSession`, `shutdown` |
+| `session` | `TestSession`, `MeasurementProbes`, `shutdown` |
 | `worker` | `serve`, `serve_stdio` and `WorkerServeError`: one JSON request line in, one response line out, 16 MiB per request |
 | `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `cancel`, `ManagedTestError` |
 | `evidence` | `Evidence`, `EvidenceError` and its `EvidenceStore`s (`FileEvidenceStore`, `MemoryEvidenceStore`), log capture, snapshot baselines, image captures, `RemoteEvidence` for browser and device workers |
@@ -106,9 +107,10 @@ listens on loopback TCP instead of stdio.
 
 ## Testing
 
-- `src/tests/`: session budgets and faults, the worker loop, evidence
-  stores and baselines, remote transfer, input, UI, managed discovery,
-  native runs and the TCP transport.
+- `src/tests/`: session budgets, measurement windows, counting
+  allocator and shipped-binary checks, the worker loop, evidence stores
+  and baselines, remote transfer, input, UI, managed discovery, native
+  runs and the TCP transport.
 - Steps: `fast.test-framework-host` (`player,input,ui`) and
   `fast.test-framework-host-docs` (`player,input`). End-to-end runs
   through packaged players are `acacia-test-runner`'s steps.

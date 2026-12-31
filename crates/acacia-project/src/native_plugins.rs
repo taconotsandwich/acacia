@@ -22,6 +22,7 @@ mod runtime_build;
 mod shared_build;
 
 pub use engine_source::{EngineSource, EngineSourceError};
+pub use image_manifest::{allocator_omission_reason, duplicate_global_allocator_note, find_global_allocator_file};
 pub use runtime_build::{build_plugin_library, build_runtime_plugins};
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
 

@@ -97,6 +97,20 @@ pub enum TestCommand {
         name: String,
         path: String,
     },
+    BeginMeasure {
+        name: String,
+        #[serde(default)]
+        options: crate::MeasureOptions,
+        #[serde(default)]
+        budget: Option<crate::MeasureBudget>,
+        #[serde(default)]
+        source: Option<crate::SourceLocation>,
+    },
+    EndMeasure {
+        name: String,
+        #[serde(default)]
+        managed_allocated_bytes: Option<u64>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

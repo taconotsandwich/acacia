@@ -14,12 +14,12 @@ use std::path::Path;
 use std::process::Command;
 
 use acacia_app::{App, Time};
-use acacia_benchmark_support::counting_alloc::{Heap, ProcessCountingAllocator};
 use acacia_benchmark_support::{record_context, record_measurement, set_case};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::GpuFacts;
 use acacia_render::FrameTarget;
 use acacia_runtime::{PlayerGraphics, PlayerOutput};
+use acacia_test::engine::{Heap, ProcessCountingAllocator};
 
 #[path = "game_frame/player.rs"]
 mod player;

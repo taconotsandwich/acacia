@@ -102,7 +102,7 @@ public sealed class TestContext
             yield return command;
     }
 
-    private void Enqueue(JsonElement command)
+    internal void Enqueue(JsonElement command)
     {
         CancellationToken.ThrowIfCancellationRequested();
         RequireOwningThread();

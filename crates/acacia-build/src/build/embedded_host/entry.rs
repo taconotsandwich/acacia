@@ -26,22 +26,41 @@ pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
 pub(super) const LIBRARY_ENTRY: &str =
     "#[used]\nstatic RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;\n";
 
-pub(super) fn test_main(target: TargetPlatform) -> &'static str {
-    match target {
-        TargetPlatform::Android => ANDROID_TEST_ENTRY,
-        TargetPlatform::Ios | TargetPlatform::IosSimulator => IOS_TEST_ENTRY,
-        TargetPlatform::Web => WEB_TEST_ENTRY,
-        _ => DESKTOP_TEST_ENTRY,
-    }
+pub(super) fn test_main(target: TargetPlatform, allocator_omitted_reason: Option<&str>) -> String {
+    let allocator = if allocator_omitted_reason.is_none() {
+        "#[global_allocator]\n\
+         static TEST_ALLOCATOR: acacia_test::engine::ProcessCountingAllocator = \
+         acacia_test::engine::ProcessCountingAllocator;\n"
+    } else {
+        ""
+    };
+    let record_reason = match allocator_omitted_reason {
+        Some(reason) => {
+            format!("    acacia_test::engine::ProcessCountingAllocator::record_omission_reason({reason:?});\n")
+        }
+        None => String::new(),
+    };
+    let body = match target {
+        TargetPlatform::Android => ANDROID_TEST_ENTRY.replace(OMISSION_PLACEHOLDER, &record_reason),
+        TargetPlatform::Ios | TargetPlatform::IosSimulator => {
+            IOS_TEST_ENTRY.replace(OMISSION_PLACEHOLDER, &record_reason)
+        }
+        TargetPlatform::Web => WEB_TEST_ENTRY.to_owned(),
+        _ => DESKTOP_TEST_ENTRY.replace(OMISSION_PLACEHOLDER, &record_reason),
+    };
+    format!("{allocator}{body}")
 }
+
+const OMISSION_PLACEHOLDER: &str = "/*__ALLOCATOR_OMISSION__*/";
 
 const WEB_TEST_ENTRY: &str = "#[used]\n\
     static RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;\n\
     pub use acacia_test_host::web::WebTestWorker;\n";
 
 const DESKTOP_TEST_ENTRY: &str = r#"extern crate acacia_test;
+
 fn main() {
-    if let Err(error) = run() {
+/*__ALLOCATOR_OMISSION__*/    if let Err(error) = run() {
         eprintln!("acacia Player test host failed: {error}");
         std::process::exit(1);
     }
@@ -54,9 +73,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 "#;
 
 const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
+
 #[unsafe(no_mangle)]
 fn android_main(android_app: acacia_runtime::android::AndroidApp) {
-    acacia_runtime::init_logging();
+/*__ALLOCATOR_OMISSION__*/    acacia_runtime::init_logging();
     acacia_runtime::android::prepare_temp_dir(&android_app);
     let values = acacia_runtime::android::launch_values(&android_app, std::env::vars_os());
     let data_dir = acacia_runtime::android::prepare_assets(&android_app, &values);
@@ -73,9 +93,10 @@ fn android_main(android_app: acacia_runtime::android::AndroidApp) {
 "#;
 
 const IOS_TEST_ENTRY: &str = r#"extern crate acacia_test;
+
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
-    let result = std::panic::catch_unwind(|| {
+/*__ALLOCATOR_OMISSION__*/    let result = std::panic::catch_unwind(|| {
         acacia_runtime::init_logging();
         let port = match std::env::var("ACACIA_TEST_PORT") {
             Ok(value) => value.parse::<u16>().map_err(|error| format!("invalid ACACIA_TEST_PORT: {error}"))?,

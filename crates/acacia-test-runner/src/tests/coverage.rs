@@ -88,6 +88,7 @@ fn case(id: &str, status: TestStatus, covers: &[&str]) -> TestResult {
         elapsed_ms: 1,
         failures: Vec::new(),
         observations: Vec::new(),
+        measurements: Vec::new(),
         artifacts: Vec::new(),
         logs: Vec::new(),
     }

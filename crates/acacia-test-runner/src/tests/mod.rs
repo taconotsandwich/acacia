@@ -70,6 +70,18 @@ fn reports_retain_failed_status_failure_details_and_xml_safe_text() {
         elapsed_ms: 125,
         failures: vec![failure],
         observations: vec![],
+        measurements: vec![acacia_test::Measurement {
+            name: "combat.frame".into(),
+            sample_frames: 60,
+            median_frame_ms: 4.2,
+            p95_frame_ms: 6.1,
+            min_frame_ms: 3.0,
+            max_frame_ms: 7.5,
+            allocations_per_frame: Some(2),
+            allocated_bytes_per_frame: Some(128),
+            peak_rss_growth_bytes: Some(33_554_432),
+            managed_allocated_bytes_per_frame: Some(256),
+        }],
         artifacts: vec![],
         logs: vec![],
     };
@@ -85,6 +97,12 @@ fn reports_retain_failed_status_failure_details_and_xml_safe_text() {
     let decoded: TestRunReport = serde_json::from_slice(&std::fs::read(json).unwrap()).unwrap();
     assert_eq!(decoded.results[0].failures[0].kind, FailureKind::Assertion);
     assert_eq!(decoded.results[0].failures[0].frame, Some(4));
+    assert_eq!(decoded.results[0].measurements.len(), 1);
+    assert_eq!(decoded.results[0].measurements[0].name, "combat.frame");
+    assert_eq!(
+        decoded.results[0].measurements[0].managed_allocated_bytes_per_frame,
+        Some(256)
+    );
     assert!(!decoded.passed());
     assert_eq!(decoded.status(), TestStatus::Failed);
     let junit = directory.path().join("junit.xml");
@@ -111,6 +129,7 @@ fn cancellation_cannot_hide_failure_details_behind_inconsistent_worker_status() 
         elapsed_ms: 0,
         failures: vec![TestFailure::new(FailureKind::Teardown, "cleanup failed")],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec![],
         logs: vec![],
     };
@@ -140,6 +159,7 @@ fn cancellation_preserves_failed_cases_in_the_aggregate_status() {
         elapsed_ms: 0,
         failures: vec![],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec![],
         logs: vec![],
     };

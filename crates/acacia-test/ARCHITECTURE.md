@@ -16,11 +16,12 @@ Package: none. Zone: runtime.
   (`TestCommand`), and how it ends (`TestResult`, `TestFailure`).
 - Owns tolerances and comparisons a host applies to evidence:
   `compare_snapshot` with `SnapshotTolerance`, `ImageTolerance`,
-  `InputRecording` validation, and `fixture_aliases`, which names fixture
-  nodes by name and by id.
+  `InputRecording` validation, `MeasureOptions`/`MeasureBudget`/
+  `Measurement` validation and window aggregation, and `fixture_aliases`,
+  which names fixture nodes by name and by id.
 - With `native`: the Rust test SDK (`ScriptTest`, `TestContext`, `Expect`,
-  `TestInput`, `EventProbe`, UI handles), static registration and the
-  driver script that runs the selected case inside a world.
+  `Measure`, `TestInput`, `EventProbe`, UI handles), static registration
+  and the driver script that runs the selected case inside a world.
 - Spawns no process and owns no host; `acacia-test-runner` drives
   workers and `acacia-test-host` serves them.
 
@@ -32,9 +33,9 @@ Package: none. Zone: runtime.
 | `engine` | Host-side validation (`validate_test_options`, `validate_input_recording*`, `validate_*_tolerance`), `TestFailure` and `RecordedInput` wire accessors, `editor_route`, `observe_value`, `match_snapshot_value`, and `TestValueSeal` |
 | `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
 | `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UITestAction`; UI targets, windows, keys |
-| `result`, `observation`, `recording` | `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `InputRecording`, `InputRecordingError` |
+| `allocator`, `result`, `observation`, `measure`, `recording` | `ProcessCountingAllocator` (including optional omission reason recorded by generated test entries) and `Heap`; `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `Measurement`, `MeasureOptions`, `MeasureBudget`, `MeasurementWindow` (window peak RSS growth and unmeasured-metric budget failure); `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
-| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |
+| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `measure`, `metadata` and `ui` |
 | `src/script.rs` | The game-facing API, `acacia::testing`: options, hosts, context, expectations, probes, the attributes and `ScriptHarness` |
 | `__private` (`src/lib.rs`) | What `#[acacia_test]` expands through (`TestRegistration`, `TEST_REGISTRATIONS`, `registration_descriptor`, `TestOptions`, `parameter`, `linkme`, `serde_json`); `native` only |
 
@@ -95,7 +96,7 @@ active case is thread-local: one native test per engine thread.
 - Dependents: `acacia` (`test-harness`), `acacia-test-runner`, `acacia-test-host`,
   `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,
   `acacia-input-editor`, `acacia-rendering3d-editor`, and generated
-  test players through `acacia-build`'s embedded host.
+  test players and Play test images through `acacia-build` and `acacia-project`.
 
 ## Features
 

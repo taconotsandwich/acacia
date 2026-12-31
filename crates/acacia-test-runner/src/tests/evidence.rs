@@ -10,6 +10,7 @@ fn result() -> TestResult {
         elapsed_ms: 1,
         failures: vec![],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec!["/artifacts/state.json".into()],
         logs: vec![],
     }

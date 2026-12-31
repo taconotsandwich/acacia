@@ -30,7 +30,6 @@ Package: none. Zone: runtime.
 | `record` | `set_case`, `record_measurement`, `record_context` |
 | `instructions` | `Instructions`, a Criterion `Measurement` that starts and stops Callgrind around each iteration, and `instruction_group!` |
 | `counting_alloc` | `ThreadCountingAllocator`, `MemoryOperations` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations`, `memory_operations_during`, `refusing_allocations_over` |
-| `counting_alloc` (`src/counting_alloc/process.rs`) | `ProcessCountingAllocator` and `Heap` |
 | `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.rs` into a shared library with `rustc`, from embedded copies of the fixture and `acacia-audio-plugin-api` |
 | `audio_processor_fixture`, `wav_fixture`, `midi_dls_fixture`, `midi_file_fixture`, `reflection_fixture`, `soundfield_fixture` | Audio test inputs and reference helpers |
 | `wait` | `wait_until` and `run_checked` |
@@ -48,11 +47,6 @@ Package: none. Zone: runtime.
   only on threads inside a measuring closure, and refuses allocations over
   a size only on threads inside `refusing_allocations_over`, so a test can
   show a fallible reservation fails cleanly without exhausting memory.
-- `ProcessCountingAllocator`: a `GlobalAlloc` over `System` that counts
-  every granted request of the whole process, on any thread. `Heap::now`
-  reads the blocks and bytes allocated and held. It reads the frees before
-  the allocations, so what is held can come out a little too high while
-  other threads allocate, never too low.
 
 ## Invariants and decisions
 
@@ -95,8 +89,8 @@ Package: none. Zone: runtime.
   against a staged sample project in a temporary directory
   (`src/tests/lib/mod.rs`), allocation counting and refusal on a thread, the
   `Instructions` measurement, and one file per fixture module.
-- `tests/process_allocations.rs`: the counts of `ProcessCountingAllocator`.
-  They are the whole process's, so its one test has a binary of its own.
+- `tests/process_allocations.rs`: exercises `acacia_test::engine`'s
+  `ProcessCountingAllocator` and `Heap` in an isolated binary.
 - The RIFF builders are checked by reading their bytes back with
   `src/tests/lib/riff.rs`; the audio processor descriptors are driven
   through their callbacks as a host would. The plugin fixture builds
@@ -107,7 +101,6 @@ Package: none. Zone: runtime.
 ## Entry points
 
 - Workloads: `set_case`, `record_measurement`, `record_context`,
-  `BenchmarkSamples::require`, `criterion_case!`, `Instructions`,
-  `Heap::now`.
+  `BenchmarkSamples::require`, `criterion_case!`, `Instructions`.
 - Tests: `AudioPluginFixture`, `allocations_during`,
   `refusing_allocations_over`, `wait_until`.

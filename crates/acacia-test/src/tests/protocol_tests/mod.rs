@@ -145,7 +145,7 @@ fn terminal_worker_responses_preserve_the_wire_envelope() {
     let result = json!({
         "descriptor": descriptor, "status": "failed", "frames": 7,
         "fixed_ticks": 4, "elapsed_ms": 3, "failures": [failure],
-        "observations": [], "artifacts": ["position.json"],
+        "observations": [], "measurements": [], "artifacts": ["position.json"],
         "logs": [{ "frame": 7, "level": "info", "message": "moved" }]
     });
     for response in [

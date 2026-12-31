@@ -12,6 +12,13 @@ use crate::{
     SnapshotToleranceError, TestCommand, TestFailure, TestOptions, TestOptionsError,
 };
 
+pub use crate::allocator::{Heap, ProcessCountingAllocator};
+pub use crate::measure::MeasurementWindow;
+
+pub fn read_peak_rss_bytes() -> Option<u64> {
+    crate::measure::read_peak_rss_bytes()
+}
+
 pub fn validate_test_options(options: &TestOptions) -> Result<(), TestOptionsError> {
     options.validate()
 }

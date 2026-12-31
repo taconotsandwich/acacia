@@ -23,5 +23,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 toml = { workspace = true, features = ["parse"] }
 
+[dev-dependencies]
+acacia-test = { path = "../acacia-test", default-features = false }
+
 [lints]
 workspace = true

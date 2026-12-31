@@ -89,6 +89,7 @@ fn fixture_expecting(
                 elapsed_ms: 1,
                 failures: vec![],
                 observations: vec![],
+                measurements: vec![],
                 artifacts: vec![],
                 logs: vec![log.clone()],
             }),
@@ -247,6 +248,7 @@ fn recording_worker(path: &std::path::Path, discovered: &[TestDescriptor], marke
                         name: "worker_kind".into(),
                         value: serde_json::json!(marker),
                     }],
+                    measurements: vec![],
                     artifacts: vec![],
                     logs: vec![],
                 }),
@@ -392,6 +394,7 @@ fn a_slow_start_leaves_a_case_its_whole_time_limit() {
         elapsed_ms: 1,
         failures: vec![],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec![],
         logs: vec![],
     };

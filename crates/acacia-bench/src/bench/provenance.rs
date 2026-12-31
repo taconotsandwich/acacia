@@ -148,10 +148,27 @@ pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result
                 | acacia_bench::registry::Runner::CargoCallgrind
                 | acacia_bench::registry::Runner::CargoCounter
                 | acacia_bench::registry::Runner::CargoExample
+                | acacia_bench::registry::Runner::ProjectTest
         ) {
             fields.insert(
                 format!("{}rustc", target_prefix("tool", &target.id)),
                 version(root, "rustc", &["-vV"]).map_err(|error| format!("{}: {error}", target.id))?,
+            );
+        }
+        if target.runner == acacia_bench::registry::Runner::ProjectTest
+            && let Some(override_bin) = std::env::var_os("ACACIA_BENCH_PROJECT_TEST_BIN")
+        {
+            let path = PathBuf::from(override_bin);
+            let bytes = fs::read(&path).map_err(|error| {
+                format!(
+                    "{}: read ACACIA_BENCH_PROJECT_TEST_BIN {}: {error}",
+                    target.id,
+                    path.display()
+                )
+            })?;
+            fields.insert(
+                format!("{}project-test-bin", target_prefix("tool", &target.id)),
+                hex(&Sha256::digest(bytes)),
             );
         }
         for (program, arguments) in &target.tools {

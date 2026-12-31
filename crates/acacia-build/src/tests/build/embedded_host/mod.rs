@@ -643,3 +643,70 @@ fn the_host_lockfile_from_a_read_only_engine_source_is_writable() {
         "Cargo must be able to update the host lockfile"
     );
 }
+
+#[test]
+fn counting_allocator_is_installed_only_in_test_player_hosts() {
+    for target in [
+        TargetPlatform::Linux,
+        TargetPlatform::MacOS,
+        TargetPlatform::Windows,
+        TargetPlatform::Android,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Web,
+    ] {
+        for role in [RuntimeRole::Client, RuntimeRole::Server] {
+            let shipped = render_host_main_rs(&[], &["scripting-rs".into()], role, target);
+            assert!(
+                !shipped.contains("CountingAllocator") && !shipped.contains("global_allocator"),
+                "shipped {role:?} host for {target:?} must not install CountingAllocator"
+            );
+        }
+        let test_entry = render_host_main_rs(&[], &["project-tests".into()], RuntimeRole::Client, target);
+        assert!(
+            test_entry.contains("#[global_allocator]")
+                && test_entry.contains("acacia_test::engine::ProcessCountingAllocator"),
+            "test worker host for {target:?} must install ProcessCountingAllocator"
+        );
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let plugin_dir = temp.path().join("custom_alloc");
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(
+        plugin_dir.join("src/lib.rs"),
+        "#[global_allocator]\nstatic PROJECT_ALLOC: std::alloc::System = std::alloc::System;\n",
+    )
+    .unwrap();
+    let mut custom_plugin = plugin();
+    custom_plugin.crate_dir = plugin_dir;
+    let skipped_entry = render_host_main_rs(
+        &[custom_plugin],
+        &["project-tests".into()],
+        RuntimeRole::Client,
+        TargetPlatform::Linux,
+    );
+    assert!(
+        !skipped_entry.contains("static TEST_ALLOCATOR")
+            && !skipped_entry.lines().any(|line| line.trim() == "#[global_allocator]"),
+        "test worker host must skip #[global_allocator] when a project plugin defines one: {skipped_entry}"
+    );
+    assert!(
+        skipped_entry.contains("record_omission_reason")
+            && skipped_entry.contains("ticker-package")
+            && skipped_entry.contains("src/lib.rs"),
+        "test worker host must record the plugin crate and file in record_omission_reason: {skipped_entry}"
+    );
+
+    let note = duplicate_export_note(
+        "error[E0152]: found duplicate lang item `global_allocator`",
+        &[plugin()],
+    );
+    assert!(
+        note.contains("ProcessCountingAllocator") && note.contains("removing #[global_allocator]"),
+        "{note}"
+    );
+    assert!(
+        !note.contains("#[cfg(not(feature = \"acacia-tests\"))]"),
+        "E0152 advice must not suggest cfg-gating a plugin's own #[global_allocator]: {note}"
+    );
+}

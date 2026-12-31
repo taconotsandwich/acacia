@@ -446,3 +446,253 @@ metric="nanoseconds"
     reduce_time_observations(&target, &mut all_breached);
     assert_eq!(all_breached.samples[0].values, [15.0]);
 }
+
+#[test]
+fn project_test_measurements_parse_native_and_managed_metrics_and_reject_failures() {
+    let target = crate::test_support::registry(
+        r#"
+sets=["perf"]
+[[targets]]
+id="scene-perf"
+sets=["perf"]
+runner="project-test"
+project="samples/sample-3d-minimal"
+cases=["combat.steady-state"]
+metric="bytes"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("scene-perf")
+    .unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let results_path = dir.path().join("results.json");
+    let results_json = serde_json::json!({
+        "artifact_root": dir.path(),
+        "results": [{
+            "descriptor": { "id": "perf::steady_state" },
+            "status": "passed",
+            "failures": [],
+            "measurements": [{
+                "name": "combat.steady-state",
+                "sample_frames": 100,
+                "median_frame_ms": 4.25,
+                "p95_frame_ms": 6.5,
+                "allocations_per_frame": 2,
+                "allocated_bytes_per_frame": 256,
+                "managed_allocated_bytes_per_frame": 512,
+                "peak_rss_growth_bytes": 4194304
+            }]
+        }]
+    });
+    fs::write(&results_path, serde_json::to_vec(&results_json).unwrap()).unwrap();
+    let stdout = serde_json::to_vec(&serde_json::json!({
+        "artifact_root": dir.path(),
+        "results": []
+    }))
+    .unwrap();
+
+    let report_bytes = read_project_test_report(&stdout).unwrap();
+    let mut batch = Batch::default();
+    project_test_measurements(&target, &report_bytes, &mut batch).unwrap();
+    let by_id: BTreeMap<_, _> = batch
+        .samples
+        .iter()
+        .map(|sample| (sample.id.as_str(), (sample.metric.as_str(), sample.values[0])))
+        .collect();
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.frame_ms_median"],
+        ("nanoseconds", 4_250_000.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.frame_ms_p95"],
+        ("nanoseconds", 6_500_000.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.allocations_per_frame"],
+        ("count", 2.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.allocated_bytes_per_frame"],
+        ("bytes", 256.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.managed_allocated_bytes_per_frame"],
+        ("bytes", 512.0)
+    );
+    assert_eq!(
+        by_id["perf.steady_state.combat.steady-state.peak_rss_growth_bytes"],
+        ("bytes", 4_194_304.0)
+    );
+
+    let budget_msg = "allocation budget exceeded: measured 12 allocations/frame > limit 0 over 60 frames";
+    let failed_report = serde_json::to_vec(&serde_json::json!({
+        "results": [{
+            "descriptor": { "id": "perf::steady_state" },
+            "status": "failed",
+            "failures": [{ "message": budget_msg }],
+            "measurements": []
+        }]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &failed_report, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("perf::steady_state"), "{error}");
+    assert!(error.contains("allocation budget exceeded"), "{error}");
+
+    let empty_report = serde_json::to_vec(&serde_json::json!({
+        "results": [{
+            "descriptor": { "id": "perf::steady_state" },
+            "status": "passed",
+            "failures": [],
+            "measurements": []
+        }]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &empty_report, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("contained no measurements"), "{error}");
+}
+
+#[test]
+fn project_test_measurements_scope_identical_measurement_names_by_test_id() {
+    let target = crate::test_support::registry(
+        r#"
+sets=["perf"]
+[[targets]]
+id="scene-perf"
+sets=["perf"]
+runner="project-test"
+project="samples/sample-3d-minimal"
+cases=["perf.first.frame", "perf.second.frame"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("scene-perf")
+    .unwrap();
+    let report = serde_json::to_vec(&serde_json::json!({
+        "results": [
+            {
+                "descriptor": { "id": "perf::first" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 2.0,
+                    "p95_frame_ms": 3.0,
+                    "allocations_per_frame": 1,
+                    "allocated_bytes_per_frame": 64,
+                    "peak_rss_growth_bytes": 0
+                }]
+            },
+            {
+                "descriptor": { "id": "perf::second" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 4.0,
+                    "p95_frame_ms": 5.0,
+                    "allocations_per_frame": 7,
+                    "allocated_bytes_per_frame": 512,
+                    "peak_rss_growth_bytes": 4096
+                }]
+            }
+        ]
+    }))
+    .unwrap();
+    let mut batch = Batch::default();
+    project_test_measurements(&target, &report, &mut batch).unwrap();
+    let by_id: BTreeMap<_, _> = batch
+        .samples
+        .iter()
+        .map(|sample| (sample.id.as_str(), sample.values.clone()))
+        .collect();
+    assert_eq!(by_id.get("perf.first.frame.allocations_per_frame"), Some(&vec![1.0]));
+    assert_eq!(by_id.get("perf.second.frame.allocations_per_frame"), Some(&vec![7.0]));
+    assert_eq!(
+        by_id.get("perf.second.frame.peak_rss_growth_bytes"),
+        Some(&vec![4096.0])
+    );
+}
+
+#[test]
+fn project_test_measurements_reject_duplicate_case_ids_and_name_both_sources() {
+    let target = crate::test_support::registry(
+        r#"
+sets=["perf"]
+[[targets]]
+id="scene-perf"
+sets=["perf"]
+runner="project-test"
+project="samples/sample-3d-minimal"
+cases=["perf.window.frame"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("scene-perf")
+    .unwrap();
+
+    let cross_language_collision = serde_json::to_vec(&serde_json::json!({
+        "results": [
+            {
+                "descriptor": { "id": "Perf.Window" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 2.0,
+                    "p95_frame_ms": 3.0
+                }]
+            },
+            {
+                "descriptor": { "id": "perf::window" },
+                "status": "passed",
+                "failures": [],
+                "measurements": [{
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 4.0,
+                    "p95_frame_ms": 5.0
+                }]
+            }
+        ]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &cross_language_collision, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("perf.window.frame"), "{error}");
+    assert!(error.contains("Perf.Window"), "{error}");
+    assert!(error.contains("perf::window"), "{error}");
+
+    let same_test_duplicate = serde_json::to_vec(&serde_json::json!({
+        "results": [{
+            "descriptor": { "id": "perf::window" },
+            "status": "passed",
+            "failures": [],
+            "measurements": [
+                {
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 2.0,
+                    "p95_frame_ms": 3.0
+                },
+                {
+                    "name": "frame",
+                    "sample_frames": 10,
+                    "median_frame_ms": 4.0,
+                    "p95_frame_ms": 5.0
+                }
+            ]
+        }]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &same_test_duplicate, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("perf.window.frame"), "{error}");
+    assert!(error.contains("#1") && error.contains("#2"), "{error}");
+}

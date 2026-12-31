@@ -89,6 +89,12 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
     fs::write(raw.join("stderr.txt"), &output.stderr)
         .map_err(|e| format!("write {}/stderr.txt: {e}", raw.display()))?;
     if !output.status.success() {
+        if target.runner == Runner::ProjectTest
+            && let Ok(report_bytes) = read_project_test_report(&output.stdout)
+            && let Err(diagnostic) = project_test_measurements(target, &report_bytes, &mut Batch::default())
+        {
+            return Err(diagnostic);
+        }
         return Err(format!(
             "{} failed: {}\n{}\n{}",
             target.id,
@@ -117,6 +123,9 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
         }
     } else if target.runner == Runner::CargoCounter {
         counters(target, &output.stdout, &mut batch)?;
+    } else if target.runner == Runner::ProjectTest {
+        let report_bytes = read_project_test_report(&output.stdout)?;
+        project_test_measurements(target, &report_bytes, &mut batch)?;
     } else {
         let data = fs::read(&result_file).map_err(|e| {
             format!(
@@ -258,6 +267,197 @@ fn measurements(output: &[u8], batch: &mut Batch) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn read_project_test_report(stdout: &[u8]) -> Result<Vec<u8>, String> {
+    let report: Value =
+        serde_json::from_slice(stdout).map_err(|error| format!("parse project-test report JSON: {error}"))?;
+    if let Some(artifact_root) = report["artifact_root"].as_str() {
+        let results_path = Path::new(artifact_root).join("results.json");
+        if results_path.is_file() {
+            return fs::read(&results_path).map_err(|error| format!("read {}: {error}", results_path.display()));
+        }
+    }
+    Ok(stdout.to_vec())
+}
+
+fn project_test_measurements(target: &BenchmarkTarget, data: &[u8], batch: &mut Batch) -> Result<(), String> {
+    let report: Value =
+        serde_json::from_slice(data).map_err(|error| format!("parse project-test results.json: {error}"))?;
+    let results = report["results"]
+        .as_array()
+        .ok_or("project-test results.json missing results array")?;
+    let metrics = ProjectTestMetrics {
+        time: find_project_test_metric(target, "nanoseconds", |def| def.time()),
+        count: find_project_test_metric(target, "count", |def| def.unit == "count"),
+        bytes: find_project_test_metric(target, "bytes", |def| def.unit == "bytes"),
+    };
+
+    let mut emitted = 0usize;
+    let mut seen = EmittedCases::default();
+    for result in results {
+        let test_id = result["descriptor"]["id"].as_str().unwrap_or("<unknown>");
+        check_project_test_result_status(test_id, result)?;
+        let Some(measurements) = result["measurements"].as_array() else {
+            continue;
+        };
+        let test_prefix = normalize_project_test_id(test_id);
+        for (index, item) in measurements.iter().enumerate() {
+            emitted += emit_project_test_measurement(test_id, &test_prefix, index, item, &metrics, &mut seen, batch)?;
+        }
+    }
+    if emitted == 0 {
+        return Err(format!(
+            "{}: project-test results.json contained no measurements",
+            target.id
+        ));
+    }
+    Ok(())
+}
+
+struct ProjectTestMetrics {
+    time: Option<Metric>,
+    count: Option<Metric>,
+    bytes: Option<Metric>,
+}
+
+fn check_project_test_result_status(test_id: &str, result: &Value) -> Result<(), String> {
+    let status = result["status"].as_str().unwrap_or("unknown");
+    let failures = result["failures"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    if status == "passed" && failures.is_empty() {
+        return Ok(());
+    }
+    let messages = failures
+        .iter()
+        .filter_map(|failure| failure["message"].as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
+    let detail = if messages.is_empty() {
+        format!("status {status}")
+    } else {
+        messages
+    };
+    Err(format!("project test '{test_id}' failed: {detail}"))
+}
+
+fn normalize_project_test_id(test_id: &str) -> String {
+    let mut normalized = String::with_capacity(test_id.len());
+    let mut last_dot = false;
+    for ch in test_id.replace("::", ".").chars() {
+        let lower = ch.to_ascii_lowercase();
+        let mapped = if lower.is_ascii_lowercase() || lower.is_ascii_digit() || matches!(lower, '.' | '_' | '-') {
+            lower
+        } else {
+            '-'
+        };
+        if mapped == '.' {
+            if !last_dot && !normalized.is_empty() {
+                normalized.push('.');
+                last_dot = true;
+            }
+        } else {
+            normalized.push(mapped);
+            last_dot = false;
+        }
+    }
+    normalized.trim_end_matches('.').to_owned()
+}
+
+#[derive(Default)]
+struct EmittedCases {
+    prefixes: BTreeMap<String, String>,
+    metrics: BTreeMap<(String, Metric), String>,
+}
+
+fn emit_project_test_measurement(
+    test_id: &str,
+    test_prefix: &str,
+    measurement_index: usize,
+    item: &Value,
+    metrics: &ProjectTestMetrics,
+    seen: &mut EmittedCases,
+    batch: &mut Batch,
+) -> Result<usize, String> {
+    let name = item["name"]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .ok_or("project-test measurement missing name")?;
+    let case_prefix = if test_prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{test_prefix}.{name}")
+    };
+    let source = format!("test '{test_id}' measurement '{name}' (#{})", measurement_index + 1);
+    if let Some(previous) = seen.prefixes.insert(case_prefix.clone(), source.clone()) {
+        return Err(format!(
+            "duplicate benchmark case id '{case_prefix}' emitted by both {previous} and {source}"
+        ));
+    }
+    let mut push_unique = |id: String, metric: Metric, value: f64| -> Result<(), String> {
+        if let Some(previous) = seen.metrics.insert((id.clone(), metric.clone()), source.clone()) {
+            return Err(format!(
+                "duplicate benchmark case id '{id}' ({metric}) emitted by both {previous} and {source}"
+            ));
+        }
+        row(batch, id, metric, value)
+    };
+    let mut emitted = 0usize;
+    if let Some(metric) = &metrics.time {
+        let factor = if metric.unit() == Some("ms") { 1.0 } else { 1_000_000.0 };
+        let median_ms = item["median_frame_ms"]
+            .as_f64()
+            .ok_or_else(|| format!("measurement '{name}' missing median_frame_ms"))?;
+        let p95_ms = item["p95_frame_ms"]
+            .as_f64()
+            .ok_or_else(|| format!("measurement '{name}' missing p95_frame_ms"))?;
+        push_unique(
+            format!("{case_prefix}.frame_ms_median"),
+            metric.clone(),
+            median_ms * factor,
+        )?;
+        push_unique(format!("{case_prefix}.frame_ms_p95"), metric.clone(), p95_ms * factor)?;
+        emitted += 2;
+    }
+    if let Some(metric) = &metrics.count
+        && let Some(allocs) = item["allocations_per_frame"].as_u64()
+    {
+        push_unique(
+            format!("{case_prefix}.allocations_per_frame"),
+            metric.clone(),
+            allocs as f64,
+        )?;
+        emitted += 1;
+    }
+    if let Some(metric) = &metrics.bytes {
+        for field in [
+            "allocated_bytes_per_frame",
+            "peak_rss_growth_bytes",
+            "managed_allocated_bytes_per_frame",
+        ] {
+            if let Some(value) = item[field].as_u64() {
+                push_unique(format!("{case_prefix}.{field}"), metric.clone(), value as f64)?;
+                emitted += 1;
+            }
+        }
+    }
+    Ok(emitted)
+}
+
+fn find_project_test_metric(
+    target: &BenchmarkTarget,
+    preferred: &str,
+    predicate: impl Fn(&acacia_bench::registry::MetricDefinition) -> bool,
+) -> Option<Metric> {
+    if let Some((metric, definition)) = target.metrics.get_key_value(&Metric::from(preferred))
+        && predicate(definition)
+    {
+        return metric.resolve(&target.metrics).ok();
+    }
+    target
+        .metrics
+        .iter()
+        .find(|(_, definition)| predicate(definition))
+        .and_then(|(metric, _)| metric.resolve(&target.metrics).ok())
 }
 
 fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Result<(), String> {

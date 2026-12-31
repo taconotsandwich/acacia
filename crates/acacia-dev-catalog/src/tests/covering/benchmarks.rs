@@ -92,6 +92,8 @@ fn cargo_target(
         metrics: MetricTable::default(),
         project: None,
         filter: None,
+        test_tag: None,
+        test_ids: Vec::new(),
         samples: Vec::new(),
         capabilities: capabilities.iter().map(|c| (*c).to_owned()).collect(),
         cases: Cases::from(cases.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>()),
@@ -123,6 +125,8 @@ fn dotnet_target(id: &str, runner: Runner, project: &str, metric: &str) -> Bench
         metrics: MetricTable::default(),
         project: Some(project.to_owned()),
         filter: None,
+        test_tag: None,
+        test_ids: Vec::new(),
         samples: Vec::new(),
         capabilities: if runner.instructions() {
             vec!["linux-instructions".to_owned()]
@@ -158,6 +162,8 @@ fn command_target(id: &str, source: &str) -> BenchmarkTarget {
         metrics: MetricTable::default(),
         project: None,
         filter: None,
+        test_tag: None,
+        test_ids: Vec::new(),
         samples: Vec::new(),
         capabilities: Vec::new(),
         cases: Cases::from(vec![format!("{id}.case")]),

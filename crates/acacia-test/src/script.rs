@@ -7,6 +7,9 @@ pub use crate::FailureKind;
 pub use crate::ImageTolerance;
 pub use crate::InputRecording;
 pub use crate::InputRecordingError;
+pub use crate::MeasureBudget;
+pub use crate::MeasureOptions;
+pub use crate::Measurement;
 pub use crate::RecordedInput;
 #[cfg(feature = "native")]
 pub use crate::ScriptTest;
@@ -27,6 +30,8 @@ pub use crate::UITestKey;
 pub use crate::native::EventProbe;
 #[cfg(feature = "native")]
 pub use crate::native::Expect;
+#[cfg(feature = "native")]
+pub use crate::native::Measure;
 #[cfg(feature = "native")]
 pub use crate::native::ObservedEvent;
 #[cfg(feature = "native")]

@@ -39,6 +39,8 @@ pub enum Runner {
     DotnetExample,
     /// `command`: a retained source workload with explicit build and runtime argv.
     Command,
+    /// `project-test`: an Acacia project test run emitting `results.json` measurements.
+    ProjectTest,
 }
 
 /// Where timing qualification happens: `host` (default) or `workload`.
@@ -72,6 +74,7 @@ impl std::fmt::Display for Runner {
             Self::DotnetCallgrind => "dotnet-callgrind",
             Self::DotnetExample => "dotnet-example",
             Self::Command => "command",
+            Self::ProjectTest => "project-test",
         })
     }
 }
@@ -283,6 +286,12 @@ pub struct BenchmarkTarget {
     /// Required `dotnet-callgrind` discovery filter, with `|`-separated class
     /// patterns (surrounding `*` allowed); omitted for every other runner.
     pub filter: Option<String>,
+    /// Optional `--tag` filter for `project-test`; omitted for every other runner.
+    #[serde(default)]
+    pub test_tag: Option<String>,
+    /// Optional `--id` filters for `project-test`; empty for every other runner.
+    #[serde(default)]
+    pub test_ids: Vec<String>,
     /// Canonical sample IDs to inspect and copy into preparation; empty by default.
     #[serde(default)]
     pub samples: Vec<String>,
@@ -331,7 +340,11 @@ impl BenchmarkTarget {
         !self.instructions()
             && matches!(
                 self.runner,
-                Runner::Command | Runner::CargoExample | Runner::CargoCounter | Runner::DotnetExample
+                Runner::Command
+                    | Runner::CargoExample
+                    | Runner::CargoCounter
+                    | Runner::DotnetExample
+                    | Runner::ProjectTest
             )
     }
     pub fn instructions(&self) -> bool {
