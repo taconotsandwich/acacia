@@ -3,7 +3,14 @@
 // action maps and no sprite animation clips, while the client build of the
 // same project keeps every asset.
 
-#[cfg(all(feature = "acacia-input", feature = "acacia-tilemap", feature = "acacia-physics2d"))]
+// Every test builds a project, and a build refuses a package it is compiled
+// without, so each is gated on the packages its project names.
+#[cfg(all(
+    feature = "acacia-input",
+    feature = "acacia-animation2d",
+    feature = "acacia-tilemap",
+    feature = "acacia-physics2d"
+))]
 mod role_content {
     use super::*;
 
@@ -13,10 +20,18 @@ mod role_content {
     const ATLAS_TYPE: &str = "acacia.render2d.textureatlas";
     const SPRITE_CLIP_TYPE: &str = "acacia.animation2d.spriteanimationclip";
     const NODE_ASSET_TYPE: &str = "acacia.node.nodeasset";
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     const MESH_TYPE: &str = "acacia.mesh.mesh";
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     const MATERIAL_TYPE: &str = "acacia.material.pbrmaterial";
+    #[cfg(any(
+        feature = "acacia-tilemap3d",
+        all(feature = "acacia-animation3d", feature = "acacia-rendering3d")
+    ))]
     const TILESET_3D_TYPE: &str = "acacia.tilemap.tileset3d";
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     const SKIN_TYPE: &str = "acacia.animation3d.skin";
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     const MORPH_TYPE: &str = "acacia.animation3d.morphtargetdata";
 
     const ALL_PACKAGES: &str = "[\"acacia-input\", \"acacia-rendering2d\", \"acacia-animation2d\", \
@@ -165,6 +180,7 @@ path = "Keyboard/Space"
 
     /// Each packed asset of `assets` with the assets its catalog entry
     /// depends on, all by path.
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     fn packed_dependencies(ctx: &BuildContext, assets: &[FixtureAsset]) -> Vec<(&'static str, Vec<&'static str>)> {
         let catalog = catalog_of(ctx);
         assets
@@ -234,6 +250,7 @@ path = "Keyboard/Space"
 
     /// A prefab that draws a skinned hero, and a tileset whose tile has a mesh
     /// with a level of detail. Both models name a texture in their settings.
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     fn hero_and_tiles() -> Vec<FixtureAsset> {
         let texture = FixtureAsset::new("stone.png", TEXTURE_TYPE, "image");
         let material = FixtureAsset::new("stone.acaciadata", MATERIAL_TYPE, "acaciadata").depending_on(texture.id);
@@ -256,6 +273,7 @@ path = "Keyboard/Space"
         vec![texture, material, hero, skin, morph, prefab, far_block, block, tileset]
     }
 
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-tilemap3d"))]
     #[test]
     fn a_client_packs_every_mesh_with_every_edge() {
         let assets = hero_and_tiles();
@@ -282,6 +300,7 @@ path = "Keyboard/Space"
         );
     }
 
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-tilemap3d"))]
     #[test]
     fn a_server_packs_the_meshes_its_tiles_need_and_no_mesh_a_prefab_draws() {
         let assets = hero_and_tiles();
@@ -302,6 +321,7 @@ path = "Keyboard/Space"
         );
     }
 
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
     #[test]
     fn a_server_without_tilemaps_packs_a_skin_and_a_morph_target_without_their_mesh() {
         let assets = hero_and_tiles().into_iter().take(6).collect::<Vec<_>>();
@@ -319,6 +339,7 @@ path = "Keyboard/Space"
         );
     }
 
+    #[cfg(feature = "acacia-tilemap3d")]
     #[test]
     fn a_3d_tileset_depending_on_an_excluded_type_it_never_names_fails_the_server_build() {
         let map = input_map_asset();

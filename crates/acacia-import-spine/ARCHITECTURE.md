@@ -95,7 +95,7 @@ Package: `acacia-import-spine`. Zone: tooling.
   `acacia-asset` (`authoring`), `acacia-binary` (`typed-payload-encoding`),
   `acacia-core`, `acacia-import-core`, `acacia-import-support` (`sprite`,
   `texture`), `acacia-render2d` (`asset-data`), `acacia-value`, `glam`,
-  `image`, `serde`, `serde_json`, `thiserror`.
+  `image`, `serde_json`, `thiserror`.
 - Dependent: `acacia-import`, behind its `acacia-import-spine` feature.
 
 ## Testing

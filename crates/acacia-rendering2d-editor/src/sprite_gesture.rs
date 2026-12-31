@@ -4,7 +4,9 @@
 
 use acacia_editor::package::ViewportGestureProvider;
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
+#[cfg(feature = "world-view")]
+use serde_json::json;
 
 pub(crate) const PACKAGE: &str = "acacia-rendering2d";
 

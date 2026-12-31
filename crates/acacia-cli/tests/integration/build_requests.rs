@@ -29,7 +29,6 @@ panic = \"abort\"\n";
 
 const BASE_ACACIA_TOML: &str = "\
 [project]\n\
-name = \"c11-platform-probe\"\n\
 version = \"0.1.0\"\n\
 \n\
 [engine]\n\

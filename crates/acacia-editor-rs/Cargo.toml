@@ -12,7 +12,6 @@ plugin = ["dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-
 graph = ["plugin", "dep:acacia-graph"]
 
 [dependencies]
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-value = { path = "../acacia-value", default-features = false }

@@ -84,8 +84,8 @@ Package: `acacia-audio`. Zone: tooling.
 ## Dependencies
 
 - Always: `acacia-editor-protocol`. `shell` adds the six sibling audio
-  editor crates with their `shell`, `acacia-editor-rs`,
-  `acacia-script-rs` and `acacia-script-host`; `graph` forwards
+  editor crates with their `shell`, `acacia-editor-rs` and
+  `acacia-script-rs`; `graph` forwards
   `acacia-audio-media-editor/graph`. `acacia-editor-build` builds the
   assets; `acacia-engine-packages` and `toml` support unit tests.
 - No sibling audio editor crate may depend on this one, which would be a

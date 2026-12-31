@@ -5,6 +5,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Cameras2D;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
