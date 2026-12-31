@@ -1,7 +1,7 @@
-use alloc::vec::Vec;
 use core::slice;
 
 use acacia_core::{ArchetypeId, ComponentTypeId};
+use smallvec::SmallVec;
 
 use crate::archetype::{ArchetypeTable, Archetypes};
 use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead};
@@ -57,6 +57,10 @@ pub(crate) fn row_visible<P: QueryPolicy, F: QueryFilter<P>>(
 }
 
 /// Validate the query's access and collect the components it requires.
+/// The tables one query run holds. A query over one or two tables, the usual
+/// case, keeps them in place and allocates nothing.
+pub(crate) type TableGuards<'w, Q, P, F> = SmallVec<[TableGuard<'w, Q, P, F>; 2]>;
+
 fn validated_required_components<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>() -> RequiredComponents {
     let mut access = Access::new();
     Q::update_access(&mut access);
@@ -77,7 +81,7 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<
     archetypes: &'w Archetypes,
     cached: Option<&[ArchetypeId]>,
     write_cursor: ChangeCursor,
-) -> Vec<TableGuard<'w, Q, P, F>> {
+) -> TableGuards<'w, Q, P, F> {
     // A cached list comes from a QueryState, which validated the access when
     // it was built.
     let required = if cached.is_some() {
@@ -86,7 +90,7 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<
         validated_required_components::<Q, P, F>()
     };
 
-    let mut tables = Vec::new();
+    let mut tables = TableGuards::new();
     if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
         tables.reserve(cached.len());
         for &id in cached {

@@ -268,3 +268,26 @@ fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
     assert_eq!(parallel_sum.load(Ordering::SeqCst), 91);
     assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn query_over_two_tables_is_built_without_allocating() {
+    let mut world = World::new();
+    world.register_component::<Health>("Health");
+    world.register_component::<Rare>("Rare");
+    let plain = world.spawn();
+    world.add_component(plain, Health { hp: 3 });
+    let rare = world.spawn();
+    world.add_component(rare, Health { hp: 4 });
+    world.add_component(rare, Rare(1));
+    let mut state = <Query<'_, &Health, Active> as SystemParam>::init_state(&mut world);
+    assert_eq!(state.query_state.matched_archetypes().len(), 2);
+
+    let (sum, allocations) = acacia_benchmark_support::allocations_during(|| {
+        let cell = WorldAccess::from_world(&mut world);
+        let query = <Query<'_, &Health, Active> as SystemParam>::get_param(&mut state, cell);
+        query.iter().map(|health| health.hp).sum::<u32>()
+    });
+
+    assert_eq!(sum, 7);
+    assert_eq!(allocations, 0);
+}

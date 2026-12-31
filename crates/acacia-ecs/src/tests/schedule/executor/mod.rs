@@ -216,6 +216,8 @@ fn with_profiler_scope_enabled(f: impl FnOnce()) {
 mod dispatch;
 #[cfg(feature = "std")]
 mod execution;
+#[cfg(feature = "std")]
+mod flush;
 #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 mod hand_off;
 mod ordering;

@@ -1,5 +1,3 @@
-use alloc::vec::Vec;
-
 use acacia_core::ArchetypeId;
 
 use super::SystemParam;
@@ -8,7 +6,9 @@ use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
-use crate::query::iter::{QueryIter, QueryIterMut, TableGuard, acquire_matched, chunk_visible, row_visible};
+use crate::query::iter::{
+    QueryIter, QueryIterMut, TableGuard, TableGuards, acquire_matched, chunk_visible, row_visible,
+};
 use crate::query::policy::{Active, IncludeInactive, QueryPolicy, RowGate};
 use crate::query::state::QueryState;
 use crate::world::World;
@@ -20,7 +20,7 @@ use crate::world_access::WorldAccess;
 
 /// Rows matching `Q` and `F` under the activity policy `P`.
 pub struct Query<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P> = ()> {
-    tables: Vec<TableGuard<'w, Q, P, F>>,
+    tables: TableGuards<'w, Q, P, F>,
     read: ChangeRead,
 }
 

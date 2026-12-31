@@ -145,28 +145,38 @@ pub(super) fn run_world_node<const PROFILED: bool>(
     })
 }
 
-pub(super) fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize, end: usize) {
-    let mut flush_indices: Vec<usize> = (start..end)
-        .filter(|&index| nodes[index].access_mode == AccessMode::Declared)
-        .collect();
+/// How many times a range of systems is flushed before commands that keep
+/// producing commands count as a loop.
+const FLUSH_ROUNDS: usize = 8;
 
-    for iteration in 0..8 {
-        let mut next_flush_indices = Vec::new();
-        for index in flush_indices {
-            let mut runner = lock_runner(&nodes[index]);
-            let NodeRunner::Native(entry) = &mut *runner else {
-                continue;
-            };
-            if entry.system.flush_commands(world) {
-                next_flush_indices.push(index);
-            }
-        }
-        if next_flush_indices.is_empty() {
-            return;
-        }
-        flush_indices = next_flush_indices;
-        if iteration == 7 {
-            panic!("command flush exceeded 8 iterations -- possible infinite loop");
+pub(super) fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize, end: usize) {
+    // Only a system that applied commands is flushed again, so a range
+    // without commands keeps this empty and allocates nothing.
+    let mut flushed: Vec<&ExecutionNode> = Vec::new();
+    for node in &nodes[start..end] {
+        if flush_node_commands(node, world) {
+            flushed.push(node);
         }
     }
+    for _ in 1..FLUSH_ROUNDS {
+        if flushed.is_empty() {
+            return;
+        }
+        flushed.retain(|node| flush_node_commands(node, world));
+    }
+    if !flushed.is_empty() {
+        panic!("command flush exceeded 8 iterations -- possible infinite loop");
+    }
+}
+
+/// Apply the commands a declared system queued; true when there were any.
+fn flush_node_commands(node: &ExecutionNode, world: &mut World) -> bool {
+    if node.access_mode != AccessMode::Declared {
+        return false;
+    }
+    let mut runner = lock_runner(node);
+    let NodeRunner::Native(entry) = &mut *runner else {
+        return false;
+    };
+    entry.system.flush_commands(world)
 }
