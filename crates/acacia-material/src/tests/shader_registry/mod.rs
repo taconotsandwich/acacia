@@ -85,9 +85,14 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         sets.iter().map(|d| d.iter().copied().collect()).collect()
     }
 
-    fn with_reflections(sets: Vec<BTreeSet<&str>>) -> Vec<BTreeSet<&str>> {
+    fn with_cookies_and_reflections(sets: Vec<BTreeSet<&str>>) -> Vec<BTreeSet<&str>> {
         let mut all = sets.clone();
+        for mut set in sets.clone() {
+            set.insert("HAS_COOKIES");
+            all.push(set);
+        }
         for mut set in sets {
+            set.insert("HAS_COOKIES");
             set.insert("HAS_SSR");
             all.push(set);
         }
@@ -107,7 +112,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/pipeline.rs `PbrPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_GBUFFER),
-        with_reflections(as_sets(&[
+        with_cookies_and_reflections(as_sets(&[
             &[],
             &["LOD_CROSSFADE"],
             &["HAS_SHADOWS"],
@@ -121,7 +126,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
     assert_eq!(
         define_sets_of(&PBR_DEFERRED_LIGHTING),
-        with_reflections(as_sets(&[
+        with_cookies_and_reflections(as_sets(&[
             &[],
             &["HAS_SHADOWS"],
             &["HAS_SSS_SPLIT"],
