@@ -1,0 +1,104 @@
+use std::time::Duration;
+
+use super::*;
+use acacia_test::native::{Expect, ScriptTest, TestContext, TestInstance, TestStep};
+use acacia_test::{acacia_test, TestFailure, TestInstanceRole, TestInstanceSpec};
+
+/// How long each launch value is waited for.
+const LIMIT: Duration = Duration::from_secs(60);
+
+/// Starts a server and two clients of the game, each a process of its own, and
+/// lets the second client leave and join again. The server binds a free port,
+/// so two runs of the test at once do not meet.
+#[acacia_test(tags = ["instances"], max_frames = 6000, timeout_ms = 120000)]
+#[derive(Default)]
+struct ServerWelcomesTheClientsTheTestStarts {
+    stage: u8,
+    server: Option<TestInstance>,
+    first: Option<TestInstance>,
+    second: Option<TestInstance>,
+}
+
+impl ServerWelcomesTheClientsTheTestStarts {
+    /// Start a client named `name` that joins the server with `number`.
+    fn join(
+        &self,
+        test: &mut TestContext,
+        name: &str,
+        number: u32,
+    ) -> Result<TestInstance, TestFailure> {
+        let server = self.server.as_ref().expect("the server was started");
+        let published = |key: &str| {
+            server
+                .get_launch_value(key)
+                .ok_or_else(|| TestFailure::assertion(format!("the server published no {key}")))
+        };
+        let mut spec = TestInstanceSpec::client(name);
+        spec.launch_values
+            .insert("net.connect".into(), published("net.bound.quic")?);
+        spec.launch_values.insert(
+            "net.quic.trust".into(),
+            format!("pin:{}", published("net.quic.pin")?),
+        );
+        spec.launch_values
+            .insert("duel.join".into(), number.to_string());
+        test.spawn_instance(spec)
+    }
+}
+
+/// The welcome that `client` published, or nothing.
+fn welcome(client: &Option<TestInstance>) -> String {
+    let client = client.as_ref().expect("the client was started");
+    client.get_launch_value("duel.welcome").unwrap_or_default()
+}
+
+impl ScriptTest for ServerWelcomesTheClientsTheTestStarts {
+    fn resume(
+        &mut self,
+        _: &mut ScriptCtx<'_>,
+        test: &mut TestContext,
+    ) -> Result<TestStep, TestFailure> {
+        self.stage += 1;
+        match self.stage {
+            1 => {
+                let mut spec = TestInstanceSpec::server("server");
+                spec.launch_values
+                    .insert("net.listen".into(), "quic://127.0.0.1:0".into());
+                spec.launch_values
+                    .insert("net.quic.identity".into(), "dev".into());
+                let server = self.server.insert(test.spawn_instance(spec)?);
+                Ok(server.wait_launch_value("net.bound.quic", LIMIT))
+            }
+            2 => {
+                let server = self.server.as_ref().expect("the server was started");
+                Ok(server.wait_launch_value("net.quic.pin", LIMIT))
+            }
+            3 => {
+                let first = self.join(test, "first", 7)?;
+                Ok(self.first.insert(first).wait_launch_value("duel.welcome", LIMIT))
+            }
+            4 => {
+                Expect::equal("7:1", welcome(&self.first).as_str())?;
+                let second = self.join(test, "second", 8)?;
+                Ok(self.second.insert(second).wait_launch_value("duel.welcome", LIMIT))
+            }
+            5 => {
+                Expect::equal("8:2", welcome(&self.second).as_str())?;
+                let server = self.server.as_ref().expect("the server was started");
+                Expect::equal(TestInstanceRole::Server, server.role())?;
+                Ok(self.second.as_ref().expect("the client was started").stop())
+            }
+            6 => {
+                let again = self.join(test, "second", 9)?;
+                Expect::equal("", welcome(&Some(again.clone())).as_str())?;
+                Ok(self.second.insert(again).wait_launch_value("duel.welcome", LIMIT))
+            }
+            _ => {
+                Expect::equal("9:3", welcome(&self.second).as_str())?;
+                let first = test.get_instance("first");
+                Expect::equal(Some(TestInstanceRole::Client), first.map(|first| first.role()))?;
+                Ok(TestStep::Complete)
+            }
+        }
+    }
+}

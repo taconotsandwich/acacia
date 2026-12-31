@@ -4,6 +4,7 @@ mod aliases;
 mod allocator;
 mod command;
 mod descriptor;
+mod instance;
 mod measure;
 mod observation;
 mod recording;
@@ -15,6 +16,7 @@ pub use descriptor::{
     SourceLocation, TestDescriptor, TestDescriptorError, TestGpuAdapter, TestHost, TestLanguage, TestOptions,
     TestOptionsError, TestPresentation,
 };
+pub use instance::{TestInstanceEvent, TestInstanceRole, TestInstanceSpec};
 pub use measure::{MeasureBudget, MeasureBudgetError, MeasureOptions, MeasureOptionsError, Measurement};
 pub use observation::Observation;
 pub use recording::{InputRecording, InputRecordingError, RecordedInput};
@@ -44,7 +46,7 @@ mod protocol_tests;
 #[cfg(feature = "native")]
 pub mod native;
 #[cfg(feature = "native")]
-pub use native::{ScriptTest, TestContext, TestStep};
+pub use native::{ScriptTest, TestContext, TestInstance, TestStep};
 
 #[cfg(feature = "native")]
 pub use acacia_test_derive::{acacia_test, after_each, before_each};

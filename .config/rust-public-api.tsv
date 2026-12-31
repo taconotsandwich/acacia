@@ -8565,6 +8565,7 @@ acacia-test	Acacia.Testing	data_enum	UITestKey			script
 acacia-test	Acacia.Testing	enum	FailureKind			script
 acacia-test	Acacia.Testing	enum	TestGpuAdapter			script
 acacia-test	Acacia.Testing	enum	TestHost			script
+acacia-test	Acacia.Testing	enum	TestInstanceRole			script
 acacia-test	Acacia.Testing	enum	TestPhase			script
 acacia-test	Acacia.Testing	enum	TestPresentation			script
 acacia-test	Acacia.Testing	field	ImageTolerance	changed_pixel_ratio		script
@@ -8606,6 +8607,11 @@ acacia-test	Acacia.Testing	field	TestFailure	frame		script
 acacia-test	Acacia.Testing	field	TestFailure	kind		script
 acacia-test	Acacia.Testing	field	TestFailure	message		script
 acacia-test	Acacia.Testing	field	TestFailure	source		script
+acacia-test	Acacia.Testing	field	TestInstanceSpec	fixture		script
+acacia-test	Acacia.Testing	field	TestInstanceSpec	launch_values		script
+acacia-test	Acacia.Testing	field	TestInstanceSpec	name		script
+acacia-test	Acacia.Testing	field	TestInstanceSpec	presentation		script
+acacia-test	Acacia.Testing	field	TestInstanceSpec	role		script
 acacia-test	Acacia.Testing	field	TestOptions	fixed_delta		script
 acacia-test	Acacia.Testing	field	TestOptions	fixture		script
 acacia-test	Acacia.Testing	field	TestOptions	frame_delta		script
@@ -8613,6 +8619,7 @@ acacia-test	Acacia.Testing	field	TestOptions	gpu_adapter		script
 acacia-test	Acacia.Testing	field	TestOptions	host		script
 acacia-test	Acacia.Testing	field	TestOptions	instance		script
 acacia-test	Acacia.Testing	field	TestOptions	max_frames		script
+acacia-test	Acacia.Testing	field	TestOptions	max_instances		script
 acacia-test	Acacia.Testing	field	TestOptions	plan		script
 acacia-test	Acacia.Testing	field	TestOptions	presentation		script
 acacia-test	Acacia.Testing	field	TestOptions	requires		script
@@ -8664,9 +8671,11 @@ acacia-test	Acacia.Testing	method	TestContext	capture_frame	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	expect_log	self	script
 acacia-test	Acacia.Testing	method	TestContext	fixed_tick	self	script
 acacia-test	Acacia.Testing	method	TestContext	frame	self	script
+acacia-test	Acacia.Testing	method	TestContext	get_instance	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	match_snapshot	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	observe	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	phase	self	script
+acacia-test	Acacia.Testing	method	TestContext	spawn_instance	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	ui_element	self	script
 acacia-test	Acacia.Testing	method	TestContext	ui_window	self	script
 acacia-test	Acacia.Testing	method	TestContext	watch_events	self	script
@@ -8689,6 +8698,14 @@ acacia-test	Acacia.Testing	method	TestInput	set_gamepad_axis	self	script
 acacia-test	Acacia.Testing	method	TestInput	set_gamepad_button	self	script
 acacia-test	Acacia.Testing	method	TestInput	set_window	self	script
 acacia-test	Acacia.Testing	method	TestInput	type_text	self	script
+acacia-test	Acacia.Testing	method	TestInstance	get_launch_value	self|fallible	script
+acacia-test	Acacia.Testing	method	TestInstance	logs	self	script
+acacia-test	Acacia.Testing	method	TestInstance	name	self	script
+acacia-test	Acacia.Testing	method	TestInstance	role	self	script
+acacia-test	Acacia.Testing	method	TestInstance	stop	self	script
+acacia-test	Acacia.Testing	method	TestInstance	wait_launch_value	self	script
+acacia-test	Acacia.Testing	method	TestInstanceSpec	client	assoc	script
+acacia-test	Acacia.Testing	method	TestInstanceSpec	server	assoc	script
 acacia-test	Acacia.Testing	method	TestUIElement	click	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	expect_checked	self	script
 acacia-test	Acacia.Testing	method	TestUIElement	expect_enabled	self	script
@@ -8723,7 +8740,9 @@ acacia-test	Acacia.Testing	struct	TestContext			script
 acacia-test	Acacia.Testing	struct	TestFailure			script
 acacia-test	Acacia.Testing	struct	TestFixture			script
 acacia-test	Acacia.Testing	struct	TestInput			script
-acacia-test	Acacia.Testing	struct	TestOptions		pub_fields=fixture,host,plan,instance,presentation,gpu_adapter,requires,frame_delta,fixed_delta,max_frames,timeout_ms,tags	script
+acacia-test	Acacia.Testing	struct	TestInstance			script
+acacia-test	Acacia.Testing	struct	TestInstanceSpec		pub_fields=name,role,fixture,launch_values,presentation	script
+acacia-test	Acacia.Testing	struct	TestOptions		pub_fields=fixture,host,plan,instance,presentation,gpu_adapter,requires,frame_delta,fixed_delta,max_frames,timeout_ms,max_instances,tags	script
 acacia-test	Acacia.Testing	struct	TestUIElement			script
 acacia-test	Acacia.Testing	struct	TestUIWindow			script
 acacia-test	Acacia.Testing	trait	ScriptTest			script
@@ -8747,6 +8766,8 @@ acacia-test	Acacia.Testing	variant	TestGpuAdapter	Software	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	App	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	Editor	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	Player	unit	script
+acacia-test	Acacia.Testing	variant	TestInstanceRole	Client	unit	script
+acacia-test	Acacia.Testing	variant	TestInstanceRole	Server	unit	script
 acacia-test	Acacia.Testing	variant	TestPhase	FixedUpdate	unit	script
 acacia-test	Acacia.Testing	variant	TestPhase	Teardown	unit	script
 acacia-test	Acacia.Testing	variant	TestPhase	Update	unit	script
@@ -8756,6 +8777,7 @@ acacia-test	Acacia.Testing	variant	TestPresentation	Windowed	unit	script
 acacia-test	Acacia.Testing	variant	TestStep	Complete	unit	script
 acacia-test	Acacia.Testing	variant	TestStep	WaitFixedTicks	data	script
 acacia-test	Acacia.Testing	variant	TestStep	WaitFrames	data	script
+acacia-test	Acacia.Testing	variant	TestStep	WaitInstance	unit	script
 acacia-test	Acacia.Testing	variant	TestWindow	Id	data	script
 acacia-test	Acacia.Testing	variant	TestWindow	Title	data	script
 acacia-test	Acacia.Testing	variant	UITestKey	Integer	data	script

@@ -135,7 +135,8 @@ impl RuntimePlayBackend {
                     }
                 }
             }
-            TestSessionRequest::Advance => self.advance_test(),
+            TestSessionRequest::Advance => self.advance_test(Vec::new(), 0),
+            TestSessionRequest::AdvanceInstances { events, paused_ms } => self.advance_test(events, paused_ms),
             TestSessionRequest::Finish { cancel } => self.finish_test(cancel),
         }
     }
@@ -261,9 +262,16 @@ impl RuntimePlayBackend {
         Ok(TestSessionResponse::Progress { state })
     }
 
-    fn advance_test(&mut self) -> Result<TestSessionResponse, PlayError> {
+    /// Advance the running case by one frame, after it took what `events`
+    /// tell of the games beside it. Its time limit does not count `paused_ms`.
+    fn advance_test(
+        &mut self,
+        events: Vec<acacia_test::TestInstanceEvent>,
+        paused_ms: u64,
+    ) -> Result<TestSessionResponse, PlayError> {
         let mut session = self.test_session.take().ok_or(PlayError::NotActive)?;
-        let state = pollster::block_on(session.case.advance(self));
+        let paused = std::time::Duration::from_millis(paused_ms);
+        let state = pollster::block_on(session.case.advance_instances(self, events, paused));
         self.test_session = Some(session);
         Ok(TestSessionResponse::Progress { state })
     }

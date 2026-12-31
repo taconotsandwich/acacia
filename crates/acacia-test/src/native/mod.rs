@@ -4,6 +4,7 @@ mod events;
 mod expect;
 mod faults;
 mod input;
+mod instances;
 mod measure;
 pub(crate) mod metadata;
 mod ui;
@@ -11,12 +12,14 @@ use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLangua
 use acacia_script_host::ctx::ScriptCtx;
 pub use context::{TestContext, TestFixture, TestValue};
 pub use driver::{
-    NATIVE_TEST_DRIVER_NAME, NativeTestSnapshot, begin, cancel, clear, drain_commands, install_editor_host, snapshot,
+    NATIVE_TEST_DRIVER_NAME, NativeTestSnapshot, begin, cancel, clear, deliver_instances, drain_commands,
+    install_editor_host, snapshot,
 };
 pub use events::{EventProbe, ObservedEvent};
 pub use expect::Expect;
 pub use faults::{clear_gameplay_fault_observer, drain_gameplay_faults, install_gameplay_fault_observer};
 pub use input::TestInput;
+pub use instances::TestInstance;
 pub use measure::Measure;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -28,6 +31,10 @@ pub type EditorRouteCallback = std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Re
 pub enum TestStep {
     WaitFrames(u64),
     WaitFixedTicks(u64),
+    /// Go on in `Update` once the runner answered everything the test asked of
+    /// the games beside it: [`TestInstance::wait_launch_value`] and
+    /// [`TestInstance::stop`] return it.
+    WaitInstance,
     Complete,
 }
 

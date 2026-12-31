@@ -9,6 +9,7 @@
     <Compile Include="CommandState.cs" />
     <Compile Include="CommandTests.cs" />
     <Compile Include="EngineEventLoopCollection.cs" />
+    <Compile Include="InstanceTests.cs" />
     <Compile Include="MeasureTests.cs" />
     <Compile Include="TestDispatcherTests.cs" />
     <Compile Include="TestEventProbeTests.cs" />

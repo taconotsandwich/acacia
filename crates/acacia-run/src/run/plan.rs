@@ -52,16 +52,18 @@ pub(super) fn resolve_plan(manifest: &ProjectManifest, name: &str) -> Result<Res
         plan: name.to_owned(),
         source: Box::new(source),
     })?;
+    let pages = plan.instances().iter().any(is_web);
     plan.instances()
         .iter()
-        .try_for_each(|instance| check_instance(&plan, instance))?;
+        .try_for_each(|instance| check_instance(pages, instance))?;
     Ok(plan)
 }
 
-/// Refuse an instance that this run could not start once the plan is built.
-fn check_instance(plan: &ResolvedPlan, instance: &ResolvedInstance) -> Result<(), RunError> {
+/// Refuse an instance that this run could not start once it is built. `pages`
+/// tells whether an instance beside it, or itself, runs on the web.
+fn check_instance(pages: bool, instance: &ResolvedInstance) -> Result<(), RunError> {
     let name = || instance.name().to_owned();
-    let session = if plan.instances().iter().any(is_web) {
+    let session = if pages {
         page_session(String::new())
     } else {
         Session::new()

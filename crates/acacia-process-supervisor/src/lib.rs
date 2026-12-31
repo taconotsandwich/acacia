@@ -194,6 +194,10 @@ impl ProcessSpawnError {
 pub struct ProcessContainment {
     #[cfg(unix)]
     process_group: unix::ProcessGroup,
+    /// Ends the group when this process ends. Declared after the group it
+    /// names, and dropped without ending it.
+    #[cfg(unix)]
+    parent_watch: Option<unix::ParentWatch>,
     #[cfg(windows)]
     job: windows::Job,
 }
@@ -241,6 +245,7 @@ impl ProcessContainment {
         {
             Ok(Self {
                 process_group: unix::ProcessGroup::attach(child)?,
+                parent_watch: None,
             })
         }
         #[cfg(not(any(unix, windows)))]
@@ -290,6 +295,40 @@ impl ProcessContainment {
                 cleanup.complete,
             ));
         }
+        Ok((child, containment))
+    }
+
+    /// Start `command` as [`spawn`](Self::spawn) does, and have its tree end
+    /// when this process ends, however it does: also when it is killed and
+    /// runs no code of its own any more.
+    ///
+    /// On Windows every contained tree ends that way, because the job is closed
+    /// with its last handle. On Unix a `sh` process watches for the end of
+    /// this one and then kills the group, so a descendant that left the group
+    /// stays, as it does for [`terminate`](Self::terminate). Dropping the
+    /// containment ends the watch and leaves the tree running.
+    pub fn spawn_bound_to_parent(command: &mut Command) -> Result<(Child, Self), ProcessSpawnError> {
+        let (mut child, mut containment) = Self::spawn(command)?;
+        #[cfg(unix)]
+        match unix::ParentWatch::start(&containment.process_group) {
+            Ok(watch) => containment.parent_watch = Some(watch),
+            Err(error) => {
+                let cleanup = abort_attached_child(&mut child, &containment);
+                return Err(ProcessSpawnError::new(
+                    ProcessSpawnStage::Containment,
+                    std::io::Error::new(
+                        error.kind(),
+                        format!(
+                            "watch for the end of this process: {error}; emergency cleanup: {}",
+                            cleanup.detail
+                        ),
+                    ),
+                    cleanup.complete,
+                ));
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = (&mut child, &mut containment);
         Ok((child, containment))
     }
 

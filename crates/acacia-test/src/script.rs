@@ -20,6 +20,10 @@ pub use crate::TestContext;
 pub use crate::TestFailure;
 pub use crate::TestGpuAdapter;
 pub use crate::TestHost;
+#[cfg(feature = "native")]
+pub use crate::TestInstance;
+pub use crate::TestInstanceRole;
+pub use crate::TestInstanceSpec;
 pub use crate::TestOptions;
 pub use crate::TestPresentation;
 #[cfg(feature = "native")]

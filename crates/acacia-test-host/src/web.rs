@@ -145,6 +145,13 @@ impl WebWorker {
                     state: session.advance(&mut self.host).await,
                 })
             }
+            TestSessionRequest::AdvanceInstances { events, paused_ms } => {
+                let session = self.session.as_mut().ok_or_else(|| setup("no active browser test"))?;
+                let paused = std::time::Duration::from_millis(paused_ms);
+                Ok(TestSessionResponse::Progress {
+                    state: session.advance_instances(&mut self.host, events, paused).await,
+                })
+            }
             TestSessionRequest::Finish { cancel } => {
                 let session = self.session.take().ok_or_else(|| setup("no active browser test"))?;
                 let result = session.finish(&mut self.host, cancel).await;

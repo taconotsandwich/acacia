@@ -4359,6 +4359,7 @@ files = [
   "CommandState.cs",
   "CommandTests.cs",
   "EngineEventLoopCollection.cs",
+  "InstanceTests.cs",
   "MeasureTests.cs",
   "TestDispatcherTests.cs",
   "TestEventProbeTests.cs",

@@ -28,6 +28,7 @@ impl Parse for Options {
                     | "fixed_delta"
                     | "max_frames"
                     | "timeout_ms"
+                    | "max_instances"
                     | "tags"
             ) {
                 return Err(syn::Error::new_spanned(name, "unknown Acacia test option"));

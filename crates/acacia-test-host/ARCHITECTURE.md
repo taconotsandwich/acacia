@@ -27,7 +27,7 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | `session` | `TestSession`, `MeasurementProbes`, `shutdown` |
 | `worker` | `serve`, `serve_stdio` and `WorkerServeError`: one JSON request line in, one response line out, 16 MiB per request |
-| `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `cancel`, `ManagedTestError` |
+| `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `deliver_instances`, `cancel`, `ManagedTestError` |
 | `evidence` | `Evidence`, `EvidenceError` and its `EvidenceStore`s (`FileEvidenceStore`, `MemoryEvidenceStore`), log capture, snapshot baselines, image captures, `RemoteEvidence` for browser and device workers |
 | `runtime_host` | `ApplicationHost`, a `Host` over an `App` on a `ControlledClock`; `run_native` for App tests; fixture loading |
 | `player` | `run_packaged_player` (stdio), `run_packaged_player_tcp` (devices) and `PackagedPlayerError` |
@@ -40,7 +40,9 @@ Package: `acacia-editor`. Zone: tooling.
   fails the case on `Timeout` past `max_frames`, or past `timeout_ms`
   counted from its first frame, so loading takes none of it; `finish`
   cancels a running case, captures, shuts the host down and validates
-  evidence.
+  evidence. `advance_instances` first gives the case what the runner
+  says of the games it started, and moves its start by the time the
+  runner held it.
 - `Evidence`: an artifact root and its store. Captured images and
   snapshots compare against baselines in the project, or replace them
   when the request sets `update_baselines`.
@@ -57,7 +59,7 @@ with the `LaunchValues` of its process, which every session boots with.
 tests through the dispatcher, and returns both. `Start` starts the C# log
 collector, boots a fresh app for the case's fixture with the case's clock,
 appends the native driver script for a Rust case or starts the C# case,
-and opens a `TestSession`; each `Advance` returns a `TestProgress`;
+and opens a `TestSession`; each `Advance` or `AdvanceInstances` returns a `TestProgress`;
 `Finish` returns the `TestResult`. On Android and iOS the same worker
 listens on loopback TCP instead of stdio.
 
@@ -80,6 +82,9 @@ listens on loopback TCP instead of stdio.
    scroll is refused unless a press at its target's centre lands on the
    target, as `acacia-ui-mount`'s `hit_test_window` lands it the way input
    does, so the test host keeps no visibility or hit-test rule of its own.
+7. A command of `TestCommand::is_for_runner` is not applied here: it
+   leaves once in `TestProgress::commands`, and a finished case drops
+   those it still held, because the runner ends its games.
 
 ## Dependencies
 

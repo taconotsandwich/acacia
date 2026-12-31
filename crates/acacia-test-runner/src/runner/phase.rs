@@ -32,6 +32,11 @@ impl Phase {
         self
     }
 
+    /// Leave out of the limit a time that the phase stood still for.
+    pub(super) fn pause(&mut self, paused: Duration) {
+        self.deadline += paused;
+    }
+
     pub(super) fn deadline(&self) -> Instant {
         self.deadline
     }

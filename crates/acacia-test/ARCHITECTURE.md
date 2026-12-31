@@ -32,10 +32,11 @@ Package: none. Zone: runtime.
 | `descriptor` | `TestDescriptor`, `TestDescriptorError`, `TestOptions` (with defaults), `TestOptionsError`, `TestHost`, `TestPresentation`, `TestGpuAdapter`, `TestLanguage`, `SourceLocation` |
 | `engine` | Host-side validation (`validate_test_options`, `validate_input_recording*`, `validate_*_tolerance`), `TestFailure` and `RecordedInput` wire accessors, `editor_route`, `observe_value`, `match_snapshot_value`, and `TestValueSeal` |
 | `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
-| `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UITestAction`; UI targets, windows, keys |
+| `command`, `ui` | `TestCommand` (capture, UI, snapshot, input and instance commands; `is_for_runner` tells those the runner carries out) and `UITestAction`; UI targets, windows, keys |
+| `instance` | `TestInstanceSpec`, `TestInstanceRole` and `TestInstanceEvent`: a game a test starts beside its own, and what the runner tells the test about it |
 | `allocator`, `result`, `observation`, `measure`, `recording` | `ProcessCountingAllocator` (including optional omission reason recorded by generated test entries) and `Heap`; `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `Measurement`, `MeasureOptions`, `MeasureBudget`, `MeasurementWindow` (window peak RSS growth and unmeasured-metric budget failure); `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
-| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `measure`, `metadata` and `ui` |
+| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `instances` (`TestInstance`), `measure`, `metadata` and `ui` |
 | `src/script.rs` | The game-facing API, `acacia::testing`: options, hosts, context, expectations, probes, the attributes and `ScriptHarness` |
 | `__private` (`src/lib.rs`) | What `#[acacia_test]` expands through (`TestRegistration`, `TEST_REGISTRATIONS`, `registration_descriptor`, `TestOptions`, `parameter`, `linkme`, `serde_json`); `native` only |
 
@@ -50,9 +51,13 @@ Package: none. Zone: runtime.
   Editor case's project session starts, chosen by the host that runs the
   cases.
 - `ScriptTest`: a Rust test case. `resume` returns
-  `TestStep::WaitFrames`, `WaitFixedTicks` or `Complete`, and the driver
-  calls it again when the wait is over; `before_each` and `after_each`
-  wrap the run.
+  `TestStep::WaitFrames`, `WaitFixedTicks`, `WaitInstance` or `Complete`,
+  and the driver calls it again when the wait is over; `before_each` and
+  `after_each` wrap the run.
+- `TestInstance`: a game the test started with `TestContext::spawn_instance`,
+  a process of its own. It holds the launch values and lines the runner
+  delivered; `wait_launch_value` and `stop` queue a command for the runner
+  and return the `TestStep` that waits for its answer.
 - `NativeTestDriver` (`native::driver`): a `#[script]` with the largest
   execution order, so it runs after gameplay scripts each `Update` and
   `FixedUpdate`; it resumes the active case and collects its commands.
@@ -70,7 +75,7 @@ active case is thread-local: one native test per engine thread.
 ## Invariants and decisions
 
 1. `TestOptions` defaults are part of the contract: headless App host, no
-   plan, 1/60 s frames, 600 frames, 30 s. `validate` keeps deltas between
+   plan, 1/60 s frames, 600 frames, 30 s, 8 instances at one time. `validate` keeps deltas between
    0.00001 and 0.1 s and frame and time budgets above zero, and refuses a
    `plan` without its `instance` or the other way round, so discovery
    reports it.
@@ -88,6 +93,12 @@ active case is thread-local: one native test per engine thread.
    number for NaN or the infinities, so the C# host writes a non-finite
    case parameter as the string `NaN`, `Infinity` or `-Infinity`; the
    descriptor keeps it as that string.
+7. A host carries out every `TestCommand` but those of `is_for_runner`,
+   which it hands to the runner in `TestProgress::commands`. The runner
+   answers with `TestSessionRequest::AdvanceInstances`, whose events reach
+   the test before the frame it steps, and whose `paused_ms` is time the
+   runner held the test, outside its limit. A test only sees an instance
+   through those events: its name is free again once `Stopped` arrives.
 
 ## Dependencies
 
@@ -108,7 +119,7 @@ active case is thread-local: one native test per engine thread.
 
 - `src/tests/`: protocol round trips (`protocol_tests`), snapshot,
   recording, image and alias tests, and `src/tests/native/`, which runs cases in
-  a world (attributes, waits, input, UI, events, failures, recordings).
+  a world (attributes, waits, input, UI, events, failures, recordings, instances).
 - Steps: `fast.test-framework-native-sdk` and
   `fast.test-framework-native-sdk-docs`. The C# side of the model,
   `Acacia.Testing`, is `fast.dotnet-testing-tests`.

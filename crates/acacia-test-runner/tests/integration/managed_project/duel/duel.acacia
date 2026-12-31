@@ -10,3 +10,11 @@ dimension = "general"
 order = 0
 
 [node.scripts."Duel.DuelServer"]
+
+[[node]]
+id = "7e2b9c41-5a6d-4c3e-b1f8-2d4a6c8e0f13"
+name = "Client"
+dimension = "general"
+order = 1
+
+[node.scripts."Duel.DuelClient"]

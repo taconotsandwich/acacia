@@ -12,6 +12,10 @@ struct Backend {
     capture: Option<image::RgbaImage>,
     capture_polls: u32,
     queue_gameplay_input: bool,
+    /// What the next poll answers with, beside its status.
+    poll_commands: Vec<TestCommand>,
+    /// Each request about the games beside the test, with the frame it came in.
+    instance_requests: Vec<(u64, serde_json::Value)>,
 }
 
 impl Host for Backend {
@@ -74,6 +78,11 @@ impl Host for Backend {
             .map_or(self.complete_body, |frame| self.frame - frame >= self.cleanup_frames);
         let commands = if self.queue_gameplay_input {
             vec![TestCommand::ReleaseAll]
+        } else if request["op"] == "instances" {
+            self.instance_requests.push((self.frame, request["events"].clone()));
+            vec![TestCommand::StopInstance { name: "client".into() }]
+        } else if request["op"] == "poll" {
+            std::mem::take(&mut self.poll_commands)
         } else {
             Vec::new()
         };
@@ -150,6 +159,97 @@ fn the_time_limit_counts_from_the_first_frame() {
     assert_eq!(failure.kind, FailureKind::Timeout);
     assert_eq!(failure.message, "test exceeded its time budget of 50 ms");
     assert_eq!((failure.frame, failure.fixed_tick), (Some(1), Some(0)));
+}
+
+#[test]
+fn what_a_test_asks_of_its_instances_goes_to_the_runner_once_and_its_events_come_before_the_frame() {
+    use acacia_test::{TestInstanceEvent, TestInstanceSpec};
+    let (_directory, mut session) = session(1000);
+    let spawn = TestCommand::SpawnInstance {
+        spec: TestInstanceSpec::server("server"),
+        source: None,
+    };
+    let wait = TestCommand::AwaitLaunchValue {
+        name: "server".into(),
+        key: "net.bound.quic".into(),
+        timeout_ms: 500,
+        source: None,
+    };
+    let mut host = Backend {
+        poll_commands: vec![
+            spawn.clone(),
+            TestCommand::Observe {
+                name: "seen".into(),
+                value: true.into(),
+            },
+            wait.clone(),
+        ],
+        ..Backend::default()
+    };
+    pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+    let progress = pollster::block_on(session.advance(&mut host));
+    assert_eq!(progress.commands, [spawn, wait]);
+    assert_eq!(progress.status, TestStatus::Running);
+
+    let progress = pollster::block_on(session.advance_instances(&mut host, Vec::new(), Duration::ZERO));
+    assert!(progress.commands.is_empty());
+    assert!(host.instance_requests.is_empty());
+    assert_eq!(host.frame, 2);
+
+    let events = vec![TestInstanceEvent::Published {
+        name: "server".into(),
+        key: "net.bound.quic".into(),
+        value: "quic://127.0.0.1:7".into(),
+    }];
+    let progress = pollster::block_on(session.advance_instances(&mut host, events, Duration::ZERO));
+    assert_eq!(host.frame, 3);
+    assert_eq!(
+        host.instance_requests,
+        [(
+            2,
+            serde_json::json!([{
+                "kind": "published", "name": "server", "key": "net.bound.quic", "value": "quic://127.0.0.1:7"
+            }])
+        )]
+    );
+    assert_eq!(progress.commands, [TestCommand::StopInstance { name: "client".into() }]);
+
+    host.complete_body = true;
+    host.poll_commands = vec![TestCommand::StopInstance { name: "late".into() }];
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Passed
+    );
+    let stopped = vec![TestInstanceEvent::Stopped { name: "client".into() }];
+    pollster::block_on(session.advance_instances(&mut host, stopped, Duration::ZERO));
+    assert_eq!(host.instance_requests.len(), 1, "a test that ended takes no events");
+    let result = pollster::block_on(session.finish(&mut host, false));
+    assert_eq!(result.status, TestStatus::Passed, "{:?}", result.failures);
+    assert_eq!(result.observations.len(), 1);
+}
+
+#[test]
+fn the_time_limit_does_not_count_what_the_runner_paused_for() {
+    let (_directory, mut session) = session(1000);
+    session.descriptor.options.timeout_ms = 50;
+    let mut host = Backend::default();
+    pollster::block_on(session.start_managed(&mut host, None)).unwrap();
+    let paused = Duration::from_secs(3600);
+    assert_eq!(
+        pollster::block_on(session.advance_instances(&mut host, Vec::new(), paused)).status,
+        TestStatus::Running,
+        "the pause before the first frame is before the limit began"
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(
+        pollster::block_on(session.advance_instances(&mut host, Vec::new(), paused)).status,
+        TestStatus::Running
+    );
+    assert_eq!(
+        pollster::block_on(session.advance(&mut host)).status,
+        TestStatus::Running
+    );
+    assert_eq!(host.frame, 3);
 }
 
 #[test]

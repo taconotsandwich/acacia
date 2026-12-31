@@ -1,5 +1,6 @@
-//! The other games of a case's Play plan, from the start of the case to its
-//! end, and what they add to its log and its failures.
+//! The games beside a case, those of its Play plan and those the test starts
+//! itself, from the start of the case to its end, and what they add to its log
+//! and its failures.
 
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -7,9 +8,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_test::{FailureKind, TestFailure, TestLog};
+use acacia_test::{FailureKind, TestFailure, TestInstanceEvent, TestLog};
 
-use super::{case::CaseLog, phase::Phase};
+use super::{case::CaseLog, instances::Instances, phase::Phase};
 use crate::plan::{GameEvent, RunningGames, StartGames};
 
 /// How many lines of a game its failure repeats.
@@ -20,7 +21,10 @@ const LAST_LINES: usize = 20;
 const EVENTS_PER_FRAME: usize = 1024;
 
 /// How long a cancelled case waits at most until it looks at the flag.
-const CANCELLATION_POLL: Duration = Duration::from_millis(100);
+pub(super) const CANCELLATION_POLL: Duration = Duration::from_millis(100);
+
+/// How long one set of games is waited for while another may have an event.
+const SET_POLL: Duration = Duration::from_millis(2);
 
 /// How long the end of a game that ended before the test is waited for. A game
 /// whose streams stay open takes a second.
@@ -31,15 +35,40 @@ const SETTLE_TIMEOUT: Duration = Duration::from_secs(5);
 /// plan does.
 const TEST_DECIDES: [&str; 2] = ["ACACIA_WORLD_STARTUP", "ACACIA_INSTANCE_VIEW"];
 
-/// The games beside a case, none for a test without a plan.
+/// Games that were started together and end together: the other games of a
+/// plan, or one that the test started.
+pub(super) struct GameSet {
+    pub(super) running: Box<dyn RunningGames>,
+    pub(super) names: Vec<String>,
+    /// Whether the test started it, and so may stop it.
+    pub(super) spawned: bool,
+    /// Whether it answered the last [`RunningGames::settle`].
+    settled: bool,
+}
+
+impl GameSet {
+    pub(super) fn new(running: Box<dyn RunningGames>, names: Vec<String>, spawned: bool) -> Self {
+        Self {
+            running,
+            names,
+            spawned,
+            settled: false,
+        }
+    }
+}
+
+/// The games beside a case, none for a test without a plan that starts none.
 #[derive(Default)]
 pub(super) struct CaseGames {
-    running: Option<Box<dyn RunningGames>>,
-    last_lines: BTreeMap<String, VecDeque<String>>,
-    /// The end of a game that the test needed.
-    failure: Option<TestFailure>,
+    pub(super) sets: Vec<GameSet>,
+    pub(super) last_lines: BTreeMap<String, VecDeque<String>>,
+    /// Why the test cannot go on: the end of a game that it needed, or what it
+    /// asked of its instances and cannot have.
+    pub(super) failure: Option<TestFailure>,
     /// The test is over, so the games may end.
     test_ended: bool,
+    /// What the test asked of the games it started, and what it is told.
+    pub(super) instances: Instances,
 }
 
 impl CaseGames {
@@ -52,7 +81,14 @@ impl CaseGames {
         canceled: &AtomicBool,
         log: &mut CaseLog<'_>,
     ) -> Result<Option<BTreeMap<String, String>>, TestFailure> {
-        self.running = Some(start()?);
+        let running = start()?;
+        let games = running.games();
+        for (name, role) in &games {
+            let (name, role) = (name.clone(), *role);
+            self.instances.tell(TestInstanceEvent::Started { name, role });
+        }
+        let names = games.into_iter().map(|(name, _)| name).collect();
+        self.sets.push(GameSet::new(running, names, false));
         while self.failure.is_none() {
             let left = phase.deadline().saturating_duration_since(Instant::now());
             if canceled.load(Ordering::Acquire) || left.is_zero() {
@@ -88,14 +124,13 @@ impl CaseGames {
         if self.test_ended {
             return;
         }
-        if let Some(running) = &self.running {
-            running.settle();
-            let settled = Instant::now() + SETTLE_TIMEOUT;
-            while self.failure.is_none() && Instant::now() < settled {
-                if let Some(GameEvent::Settled) = self.next_event(CANCELLATION_POLL, frame, log) {
-                    break;
-                }
-            }
+        for set in &mut self.sets {
+            set.settled = false;
+            set.running.settle();
+        }
+        let settled = Instant::now() + SETTLE_TIMEOUT;
+        while self.failure.is_none() && Instant::now() < settled && !self.sets.iter().all(|set| set.settled) {
+            self.next_event(CANCELLATION_POLL, frame, log);
         }
         self.test_ended = true;
     }
@@ -104,17 +139,49 @@ impl CaseGames {
     /// one that ended before the test, if one did.
     pub(super) fn stop(&mut self, frame: u64, log: &mut CaseLog<'_>) -> Option<TestFailure> {
         self.test_ended = true;
-        if let Some(running) = &mut self.running {
-            running.stop();
-            while self.next_event(Duration::ZERO, frame, log).is_some() {}
+        while !self.sets.is_empty() {
+            self.end_set(0, frame, log);
         }
         self.failure.take()
     }
 
-    /// The next event, after its line is logged or its failure is kept.
-    fn next_event(&mut self, wait: Duration, frame: u64, log: &mut CaseLog<'_>) -> Option<GameEvent> {
-        let event = self.running.as_ref()?.next_event(wait)?;
-        match &event {
+    /// End the games of the set at `index`, and tell what they printed until
+    /// then. Their end is no failure.
+    pub(super) fn end_set(&mut self, index: usize, frame: u64, log: &mut CaseLog<'_>) {
+        let mut set = self.sets.remove(index);
+        set.running.stop();
+        while let Some(event) = set.running.next_event(Duration::ZERO) {
+            self.take(&event, false, frame, log);
+        }
+    }
+
+    /// The next event of any set, after its line is logged or its failure is
+    /// kept. Waits up to `wait` for one.
+    pub(super) fn next_event(&mut self, wait: Duration, frame: u64, log: &mut CaseLog<'_>) -> Option<GameEvent> {
+        let end = Instant::now() + wait;
+        loop {
+            let alone = self.sets.len() == 1;
+            for index in 0..self.sets.len() {
+                let left = end.saturating_duration_since(Instant::now());
+                let wait = if alone { left } else { left.min(SET_POLL) };
+                if let Some(event) = self.sets[index].running.next_event(wait) {
+                    if let GameEvent::Settled = event {
+                        self.sets[index].settled = true;
+                    }
+                    self.take(&event, !self.test_ended, frame, log);
+                    return Some(event);
+                }
+            }
+            if self.sets.is_empty() || Instant::now() >= end {
+                return None;
+            }
+        }
+    }
+
+    /// Log the line of `event`, keep what it published for the test, and keep
+    /// its failure if an end `fails` the test.
+    fn take(&mut self, event: &GameEvent, fails: bool, frame: u64, log: &mut CaseLog<'_>) {
+        match event {
             GameEvent::Line { instance, text } => {
                 log.relay(TestLog {
                     frame,
@@ -126,17 +193,19 @@ impl CaseGames {
                     lines.pop_front();
                 }
                 lines.push_back(text.clone());
+                self.instances.take_line(instance, text, frame, log);
             }
-            GameEvent::Ended { instance, message } if !self.test_ended => {
-                self.failure = Some(self.ended(instance.as_deref(), message));
+            GameEvent::Published { instance, key, value } => self.instances.take_published(instance, key, value),
+            GameEvent::Ended { instance, message } if fails => {
+                let message = self.with_last_lines(instance.as_deref(), message.clone());
+                self.failure = Some(TestFailure::new(FailureKind::Infrastructure, message));
             }
             GameEvent::Ended { .. } | GameEvent::Ready { .. } | GameEvent::Settled => {}
         }
-        Some(event)
     }
 
-    fn ended(&self, instance: Option<&str>, message: &str) -> TestFailure {
-        let mut message = message.to_owned();
+    /// `message` and under it the last lines of `instance`, if it printed any.
+    pub(super) fn with_last_lines(&self, instance: Option<&str>, mut message: String) -> String {
         if let Some(lines) = instance.and_then(|instance| self.last_lines.get(instance)) {
             message.push_str("\nits last lines:");
             for line in lines {
@@ -144,7 +213,7 @@ impl CaseGames {
                 message.push_str(line);
             }
         }
-        TestFailure::new(FailureKind::Infrastructure, message)
+        message
     }
 }
 

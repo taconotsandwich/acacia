@@ -1,7 +1,7 @@
-use super::{games::CaseGames, phase::Phase};
+use super::{games::CaseGames, instances::InstanceRun, phase::Phase};
 use crate::{
     TestImage, TestTarget,
-    plan::{StartGames, UnavailablePlans, check_test},
+    plan::{PlayPlans, StartGames, UnavailablePlans, check_test},
     worker::{STARTUP_TIMEOUT, WorkerClient},
 };
 use acacia_test::{
@@ -28,6 +28,8 @@ pub(super) struct CaseSetup<'a> {
     pub(super) image: &'a TestImage,
     /// The other games of the case's Play plan.
     pub(super) games: Option<&'a StartGames>,
+    /// What builds the games that the test starts itself.
+    pub(super) plans: &'a mut dyn PlayPlans,
 }
 
 /// The log of a case, told line by line as it grows.
@@ -93,7 +95,11 @@ pub fn run_image_case(
     request.target = image.target;
     request.device = Some(device.to_owned());
     run_case(
-        CaseSetup { image, games: None },
+        CaseSetup {
+            image,
+            games: None,
+            plans: &mut UnavailablePlans,
+        },
         project.path(),
         descriptor.clone(),
         artifact_root,
@@ -202,8 +208,15 @@ pub(super) fn run_case(
             let mut cancel_case = false;
             // The final result repeats the lines the progress brought.
             let mut worker_lines = 0;
+            let mut instances = InstanceRun {
+                plans: &mut *setup.plans,
+                options: &descriptor.options,
+                target: setup.image.target,
+                artifacts,
+                canceled: &canceled,
+            };
             loop {
-                match response {
+                let commands = match response {
                     TestSessionResponse::Progress { state } => {
                         worker_lines += state.logs.len();
                         for line in state.logs {
@@ -215,21 +228,35 @@ pub(super) fn run_case(
                         if state.status != TestStatus::Running {
                             break;
                         }
+                        state.commands
                     }
                     TestSessionResponse::Rejected { failure } => return Err(failure),
                     _ => {
                         return Err(infrastructure("test worker returned an unexpected case response"));
                     }
-                }
+                };
                 games.take_events(result.frames, &mut log);
+                let paused = games.carry_out(commands, &mut instances, result.frames, &mut log);
+                if !paused.is_zero() {
+                    phase.pause(paused);
+                    backend.set_deadline(phase.deadline());
+                }
+                games.await_instances(phase.deadline(), &canceled, result.frames, &mut log);
                 if canceled.load(Ordering::Acquire) || games.failed() {
                     // A responsive worker can run scoped cleanup. Cancellation
                     // while an exchange is blocked is handled by IPC containment.
                     cancel_case = true;
                     break;
                 }
+                let events = games.instances.take_events();
+                let paused_ms = u64::try_from(paused.as_millis()).unwrap_or(u64::MAX);
+                let request = if events.is_empty() && paused_ms == 0 {
+                    TestSessionRequest::Advance
+                } else {
+                    TestSessionRequest::AdvanceInstances { events, paused_ms }
+                };
                 response = backend
-                    .test_session(TestSessionRequest::Advance)
+                    .test_session(request)
                     .map_err(|failure| worker_failure(&phase, &result, failure))?;
             }
             games.end_test(result.frames, &mut log);
@@ -278,8 +305,12 @@ pub(super) fn run_case(
     if let Err(failure) = operation {
         result.failures.push(failure);
     }
-    if let Some(mut failure) = games.stop(result.frames, &mut log) {
-        failure.source = Some(descriptor.source.clone());
+    let stopped = games.stop(result.frames, &mut log);
+    for path in games.instances.output_paths() {
+        result.artifacts.push(path.to_string_lossy().into_owned());
+    }
+    if let Some(mut failure) = stopped {
+        failure.source.get_or_insert_with(|| descriptor.source.clone());
         failure.frame = Some(result.frames);
         failure.fixed_tick = Some(result.fixed_ticks);
         if !canceled.load(Ordering::Acquire) {

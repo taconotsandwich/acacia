@@ -224,4 +224,7 @@ mod image_case;
 #[cfg(unix)]
 mod plan;
 
+#[cfg(unix)]
+mod instances;
+
 mod nextest;

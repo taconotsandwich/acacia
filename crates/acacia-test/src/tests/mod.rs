@@ -20,6 +20,7 @@ fn discovery_metadata_defaults_to_a_bounded_headless_application() {
     assert_eq!(test.options.plan, "");
     assert_eq!(test.options.instance, "");
     assert!(test.options.max_frames > 0 && test.options.timeout_ms > 0);
+    assert_eq!(test.options.max_instances, 8);
     assert!(test.parameters.is_empty());
     assert!(serde_json::from_value::<TestOptions>(json!({"unknown_option": 1})).is_err());
 }

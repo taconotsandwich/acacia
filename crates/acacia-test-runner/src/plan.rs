@@ -1,5 +1,6 @@
-//! The other games of a test's Play plan, as the runner needs them: refused,
-//! built once for the run and started for each case.
+//! The games beside a test, those of its Play plan and those it starts itself,
+//! as the runner needs them: refused, built once for the run and started for
+//! each case.
 
 use std::{
     collections::BTreeMap,
@@ -8,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use acacia_test::{FailureKind, TestFailure, TestHost, TestOptions};
+use acacia_test::{FailureKind, TestFailure, TestHost, TestInstanceRole, TestInstanceSpec, TestOptions};
 
 use crate::TestTarget;
 
@@ -25,6 +26,12 @@ pub(crate) mod project;
 pub(crate) enum GameEvent {
     /// A line that the game `instance` printed, or that is said about it.
     Line { instance: String, text: String },
+    /// The game `instance` published the launch value `key`.
+    Published {
+        instance: String,
+        key: String,
+        value: String,
+    },
     /// Everything the test's instance refers to has a value. Its game would
     /// start with these environment variables.
     Ready { environment: BTreeMap<String, String> },
@@ -37,6 +44,9 @@ pub(crate) enum GameEvent {
 
 /// The games that run beside one case. Dropping them ends them.
 pub(crate) trait RunningGames {
+    /// The name and the role of each game.
+    fn games(&self) -> Vec<(String, TestInstanceRole)>;
+
     /// What happened next, after waiting up to `wait` for it.
     fn next_event(&self, wait: Duration) -> Option<GameEvent>;
 
@@ -61,6 +71,11 @@ pub(crate) trait PlayPlans {
     /// The games of `plan` without `instance`. Each role is built once for the
     /// run.
     fn build(&mut self, plan: &str, instance: &str, canceled: &AtomicBool) -> Result<StartGames, TestFailure>;
+
+    /// The game that a test starts beside its own, alone: any end of it is told
+    /// as one that the test cannot go on after. Its role is built once for the
+    /// run.
+    fn build_instance(&mut self, spec: &TestInstanceSpec, canceled: &AtomicBool) -> Result<StartGames, TestFailure>;
 }
 
 /// Opens the plans of the project at a path, for a run whose builds each take
@@ -112,14 +127,21 @@ impl PlayPlans for UnavailablePlans {
     fn build(&mut self, plan: &str, _: &str, _: &AtomicBool) -> Result<StartGames, TestFailure> {
         Err(unavailable(plan))
     }
+
+    fn build_instance(&mut self, spec: &TestInstanceSpec, _: &AtomicBool) -> Result<StartGames, TestFailure> {
+        Err(TestFailure::new(
+            FailureKind::Capability,
+            format!("the instance '{}' requires {REQUIRED}", spec.name),
+        ))
+    }
 }
+
+/// What a runner that builds games is.
+const REQUIRED: &str = "acacia-test-runner built with the `build` feature and a runner from `TestRunner::new`";
 
 fn unavailable(plan: &str) -> TestFailure {
     TestFailure::new(
         FailureKind::Capability,
-        format!(
-            "the other games of the plan '{plan}' require acacia-test-runner built with the `build` feature and a \
-             runner from `TestRunner::new`"
-        ),
+        format!("the other games of the plan '{plan}' require {REQUIRED}"),
     )
 }
