@@ -5,6 +5,7 @@ use acacia_app::{SortLayer, SortOrder};
 
 use crate::systems::hit_test::canvas_pointer_position;
 
+mod accessibility_rest;
 mod anchor_insets;
 mod atlas_clear;
 mod bind_style;

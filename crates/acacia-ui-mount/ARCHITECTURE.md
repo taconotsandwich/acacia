@@ -78,7 +78,7 @@ Package: `acacia-ui`. Zone: runtime.
    (`UITreeView::is_shown`). Each element `Entity` maps to an opaque
    `WindowAccessibilityNodeId` on `UIDocumentStore`, retired with its
    generation. An `inert` subtree leaves the tree, as does all outside an
-   open modal popup; a canvas something modal covers publishes nothing.
+   open modal popup; a canvas something modal covers publishes nothing. No window is stated while no element is marked and every canvas and window is what the last statement read and the exchange still holds it.
 10. Paint never samples a runtime or render texture a `UIImage` hands an element: it is copied once a frame
     before paint through an exchange the element reuses across copied images. A sprite or texture asset draws by asset id, through the resolvers markup images use.
 11. A non-empty `title` creates one internal `popover="hint"` under the root, anchored to its owner
