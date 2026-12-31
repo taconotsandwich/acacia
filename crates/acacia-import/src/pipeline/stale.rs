@@ -16,6 +16,7 @@ impl ImportPipeline {
         ignore: &acacia_project::ignore::ProjectIgnore,
     ) -> Result<Vec<AssetId>, ImportFailure> {
         let mut stale = Vec::new();
+        let asset_ids_by_key = self.asset_ids_by_key();
 
         for entry in self.registry.all_entries() {
             if self.target.role() != acacia_asset::ImportRole::Editor && entry.key().is_editor_only() {
@@ -94,7 +95,7 @@ impl ImportPipeline {
                 })?
                 .unwrap_or_else(|| binding.settings().clone());
             let request = self
-                .analyze_request(entry.id(), entry.path(), &full_path, settings)
+                .analyze_request(entry.id(), entry.path(), &full_path, settings, &asset_ids_by_key)
                 .map_err(|error| {
                     source_failure(
                         FailingSource {

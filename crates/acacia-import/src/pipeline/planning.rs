@@ -173,9 +173,10 @@ impl ImportPipeline {
             .iter()
             .map(|path| self.register_import(path))
             .collect::<Result<Vec<_>, _>>()?;
+        let asset_ids_by_key = self.asset_ids_by_key();
         registered
             .into_iter()
-            .map(|source| self.analyze_registered_import(source))
+            .map(|source| self.analyze_registered_import(source, &asset_ids_by_key))
             .collect()
     }
 
@@ -400,7 +401,11 @@ impl ImportPipeline {
         })
     }
 
-    fn analyze_registered_import(&self, registered: RegisteredImport) -> Result<Candidate, ImportFailure> {
+    fn analyze_registered_import(
+        &self,
+        registered: RegisteredImport,
+        asset_ids_by_key: &BTreeMap<AssetKey, AssetId>,
+    ) -> Result<Candidate, ImportFailure> {
         let RegisteredImport {
             path,
             relative_path,
@@ -411,7 +416,7 @@ impl ImportPipeline {
             settings,
         } = registered;
         let request = self
-            .analyze_request(asset_id, &registry_path, &path, settings)
+            .analyze_request(asset_id, &registry_path, &path, settings, asset_ids_by_key)
             .map_err(|error| {
                 source_failure(
                     FailingSource {

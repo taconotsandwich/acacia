@@ -22,6 +22,7 @@ fn centralized_evaluation_returns_status_with_the_exact_action() {
             &registry_path,
             &source,
             binding.settings().clone(),
+            &pipeline.asset_ids_by_key(),
         )
         .expect("analyze request");
     let validation_calls = std::cell::Cell::new(0);
