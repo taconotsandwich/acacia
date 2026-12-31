@@ -18,6 +18,8 @@ use uuid::Uuid;
 
 #[path = "arrays.rs"]
 mod arrays;
+#[path = "authored_world.rs"]
+mod authored_world;
 #[path = "canonical_instances.rs"]
 mod canonical_instances;
 #[path = "component_fields.rs"]
