@@ -182,7 +182,7 @@ fn show_file_dialogs(world: &mut World) {
             if let Some(default_name) = &request.default_name {
                 dialog = dialog.set_file_name(default_name);
             }
-            for filter in rfd_filters(&request.filters, cfg!(any(target_os = "macos", target_os = "windows"))) {
+            for filter in rfd_filters(&request.filters, FilterPlatform::CURRENT) {
                 dialog = dialog.add_filter(&filter.name, &filter.extensions);
             }
             let parent = world
@@ -237,23 +237,59 @@ fn show_file_dialogs(world: &mut World) {
     }
 }
 
-/// Filters forwarded to `rfd::AsyncFileDialog::add_filter`.
+/// The platform whose `rfd` backend decides which filters a dialog can take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FilterPlatform {
+    MacOs,
+    Windows,
+    Other,
+}
+
+impl FilterPlatform {
+    const CURRENT: Self = if cfg!(target_os = "macos") {
+        Self::MacOs
+    } else if cfg!(target_os = "windows") {
+        Self::Windows
+    } else {
+        Self::Other
+    };
+}
+
+/// Filters forwarded to `rfd::AsyncFileDialog::add_filter`, in the order the
+/// dialog lists them.
 ///
 /// On macOS, `rfd` flattens every filter's extensions into a single
 /// `setAllowedFileTypes` array without wildcard expansion, so any `"*"`
 /// wildcard omits filters altogether so the panel accepts every file.
-/// On Windows, a leading `"*"` filter becomes the save dialog's default
-/// extension (`SetDefaultExtension`), so any `"*"` wildcard omits filters
-/// there as well.
-fn rfd_filters(filters: &[FileDialogFilter], strip_wildcard: bool) -> &[FileDialogFilter] {
-    if strip_wildcard
-        && filters
-            .iter()
-            .any(|filter| filter.extensions.iter().any(|ext| ext == "*"))
-    {
-        &[]
-    } else {
-        filters
+///
+/// On Windows, `rfd` writes each extension as `*.<extension>`, so a `"*"`
+/// matches every file wherever it stands, but it also hands the first
+/// extension of the first filter to `SetDefaultExtension`, and `"*"` is not
+/// an extension a saved file can take. Filters that lead with `"*"` follow
+/// the ones that name an extension, which keeps every choice the caller
+/// offered and gives the dialog a real default extension. When every filter
+/// leads with `"*"` none is forwarded, and `rfd` lists every file without a
+/// default extension.
+fn rfd_filters(filters: &[FileDialogFilter], platform: FilterPlatform) -> Vec<&FileDialogFilter> {
+    let leads_with_wildcard =
+        |filter: &&FileDialogFilter| filter.extensions.first().is_some_and(|extension| extension == "*");
+    match platform {
+        FilterPlatform::MacOs
+            if filters
+                .iter()
+                .any(|filter| filter.extensions.iter().any(|extension| extension == "*")) =>
+        {
+            Vec::new()
+        }
+        FilterPlatform::Windows if filters.first().is_some_and(|filter| leads_with_wildcard(&filter)) => {
+            let (wildcard, mut named): (Vec<_>, Vec<_>) = filters.iter().partition(leads_with_wildcard);
+            if named.is_empty() {
+                return named;
+            }
+            named.extend(wildcard);
+            named
+        }
+        FilterPlatform::MacOs | FilterPlatform::Windows | FilterPlatform::Other => filters.iter().collect(),
     }
 }
 
