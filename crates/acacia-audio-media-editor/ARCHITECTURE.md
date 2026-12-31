@@ -110,9 +110,9 @@ Window documents sit under `editor-assets/media/` and
 
 - `shell` (default): the preview and the media windows. Without it only
   an empty `register` builds.
-- `graph`: the Audio Graph schema, window and live audition. Turned on
-  by `acacia-audio-workspace-editor/graph` and by the `acacia-graph`
-  package's editor entries in `crates/acacia-editor-app/Cargo.toml`.
+- `graph`: Audio Graph schema, window, live audition, and
+  `acacia-graph-editor/audio`, turned on by `acacia-audio-workspace-editor/graph`
+  and `acacia-graph` in `crates/acacia-editor-app/Cargo.toml`.
 - `timeline`: the `Audio` track and scrub, turned on by the
   `acacia-timeline` package's editor entries in
   `crates/acacia-editor-app/Cargo.toml`.

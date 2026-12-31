@@ -115,7 +115,8 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 ## Features
 
-- `routes`, `host`, `world-view`, `shell`, `graph`, `timeline`, and `runtime`.
+- `routes`, `host`, `world-view`, `shell`, `graph` (forwards
+  `acacia-import?/acacia-animation2d`), `timeline`, and `runtime`.
 
 ## Testing
 

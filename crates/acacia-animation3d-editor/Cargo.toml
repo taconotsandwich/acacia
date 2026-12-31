@@ -38,6 +38,7 @@ host = [
 ]
 graph = [
     "dep:acacia-graph-editor",
+    "acacia-graph-editor/animation3d",
     "dep:acacia-graph",
     "acacia-editor-rs?/graph",
     "acacia-animation3d/graph-authoring",
