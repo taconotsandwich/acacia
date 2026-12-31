@@ -229,7 +229,7 @@ fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
         acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: 4.0,
             transpose_semitones: 24.0,
-            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
         },
         1,
         192_000,

@@ -5,11 +5,11 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
-fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
+fn phase(h: &Harness, id: AudioEventId) -> AudioTransitionPhase {
     h.events.transition_status(id).unwrap().unwrap().phase
 }
 
@@ -46,7 +46,7 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
         assert!(h.events.cancel_transition(id).unwrap());
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         assert_eq!(operations.allocations, 0);
-        assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
         assert_eq!(
             h.events
                 .instance(id)
@@ -109,7 +109,7 @@ fn cancelling_an_unready_seek_resumes_the_actual_loop_cursor_and_live_controls()
     h.tick();
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
     assert!((h.events.timeline_position(id) - 0.15).abs() < 1e-8);
     assert_eq!(h.audio.voice_volume(old), Some(0.25));
     assert_eq!(h.audio.voice_pan(old), Some(-1.0));
@@ -156,12 +156,12 @@ fn superseded_queued_requests_cancel_after_install_without_touching_unrelated_ad
         }
         assert!(h.events.cancel_transition(id).unwrap());
         h.tick();
-        assert_eq!(phase(&h, id), TransitionPhase::Preparing);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Preparing);
         h.render(1);
         let clip = h.clips["short"].get().unwrap();
         let unrelated = h.audio.play(&*clip, &AudioPlayOptions::default()).unwrap();
         h.tick();
-        assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
         assert_eq!(h.audio.voice_pool.virtual_count(), 3);
         assert_eq!(
             h.events
@@ -193,12 +193,12 @@ fn a_committed_fade_wins_even_when_cancellation_was_requested_before_the_game_up
             assert!(h.events.cancel_transition(id).unwrap());
         }
         h.render(24_000 + 1 - 16);
-        assert_eq!(phase(&h, id), TransitionPhase::Started);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Started);
         assert!(!h.events.cancel_transition(id).unwrap());
         h.tick();
         h.render(256);
         h.tick();
-        assert_eq!(phase(&h, id), TransitionPhase::Started);
+        assert_eq!(phase(&h, id), AudioTransitionPhase::Started);
         assert_eq!(
             h.events.transition_status(id).unwrap().unwrap().start_sample,
             Some(24_000)
@@ -232,7 +232,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
         .unwrap();
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Scheduled);
     assert!(h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
     assert_eq!(h.audio.voice_pool.virtual_count(), 2);
     assert!(
@@ -244,7 +244,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
     );
     h.render(24_100);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
     assert_eq!(h.audio.voice_state(unrelated), AudioPlaybackState::Playing);
@@ -280,7 +280,7 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
     assert!(h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
     h.audio.stop(unrelated, AudioFade::NONE).unwrap();
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
     assert!(!h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
     for value in h.render(256) {
         super::super::layer_seek::level(value, 2.0);
@@ -302,7 +302,7 @@ fn cancelling_before_the_first_update_does_not_retrigger_an_automatic_rule() {
     h.tick();
     h.render(256);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(phase(&h, id), AudioTransitionPhase::Cancelled);
     assert!(h.events.instance(id).unwrap().transition.is_none());
     assert_eq!(h.events.state(id), EventState::Playing);
 }

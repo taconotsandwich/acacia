@@ -47,7 +47,7 @@ impl AudioState {
                     dropped_markers: tracked.monitor.dropped_markers(),
                     looping: tracked.looping,
                     loop_region: tracked.loop_region.clone(),
-                    listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection::from_bits(
+                    listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection::from_bits(
                         tracked.listeners.load(std::sync::atomic::Ordering::Relaxed),
                     ),
                     sends: tracked.sends.iter().flatten().copied().collect(),

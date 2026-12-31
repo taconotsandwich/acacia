@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_spatial::AudioListener;
-use acacia_audio_spatial::ListenerBlend;
+use acacia_audio_spatial::AudioListenerBlend;
 use acacia_audio_spatial::ListenerState;
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 
 fn routing(
     options: AmbisonicOptions,
     listeners: ListenerSet,
-    selection: ListenerSelection,
+    selection: AudioListenerSelection,
     input: [f32; 4],
 ) -> [f32; 2] {
     let mut prepared = PreparedAmbisonic::new(
@@ -102,9 +102,9 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
             }),
         )
         .unwrap();
-    let selection = ListenerSelection {
+    let selection = AudioListenerSelection {
         mask: 3,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     };
     close(
         routing(Default::default(), listeners, selection, [1.0, 0.0, 0.0, 1.0]),
@@ -122,7 +122,7 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
         routing(
             Default::default(),
             listeners,
-            ListenerSelection { mask: 0, ..selection },
+            AudioListenerSelection { mask: 0, ..selection },
             [1.0, 0.0, 0.0, 1.0],
         ),
         [0.0, 0.0],

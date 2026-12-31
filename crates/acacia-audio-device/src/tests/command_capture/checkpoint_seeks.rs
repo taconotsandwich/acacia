@@ -5,7 +5,7 @@ use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture::RecordedPendingSeek;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
@@ -56,7 +56,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                             AudioTimeStretchOptions {
                                 tempo: 0.79,
                                 transpose_semitones: 2.1,
-                                quality: TimeStretchQuality::LowLatency,
+                                quality: AudioTimeStretchQuality::LowLatency,
                             },
                             2,
                             24000,

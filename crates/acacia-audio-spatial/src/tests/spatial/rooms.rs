@@ -185,7 +185,7 @@ fn paths_cover_only_the_selected_listeners() {
     listeners.set(1, Some(at(KITCHEN))).unwrap();
     listeners.set(2, Some(at(HALL))).unwrap();
 
-    let selection = ListenerSelection {
+    let selection = AudioListenerSelection {
         mask: 0b101,
         ..Default::default()
     };

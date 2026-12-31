@@ -1,7 +1,7 @@
 use super::evidence::failure;
 use acacia_audio::{
     AudioClip, engine::AudioState, AudioChannelMixMatrix, AudioEffectConfig, AudioFade, AudioPlayOptions,
-    AudioTimeStretchOptions, TimeStretchQuality, AudioVoiceId,
+    AudioTimeStretchOptions, AudioTimeStretchQuality, AudioVoiceId,
 };
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -40,9 +40,9 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
     };
     let mut lookaheads = Vec::new();
     for quality in [
-        TimeStretchQuality::LowLatency,
-        TimeStretchQuality::Balanced,
-        TimeStretchQuality::HighQuality,
+        AudioTimeStretchQuality::LowLatency,
+        AudioTimeStretchQuality::Balanced,
+        AudioTimeStretchQuality::HighQuality,
     ] {
         let voice = audio
             .play(

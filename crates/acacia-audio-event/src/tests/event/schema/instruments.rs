@@ -403,6 +403,6 @@ fn containers_keep_nested_rules_on_presets_and_quality() {
     assert_invalid(definition.validate(), "cannot hold voice presets");
 
     let mut definition = surface_event(Instrument::Switch(switch()));
-    definition.time_stretch.quality = acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality;
+    definition.time_stretch.quality = acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::HighQuality;
     assert_invalid(definition.validate(), "leaf events");
 }

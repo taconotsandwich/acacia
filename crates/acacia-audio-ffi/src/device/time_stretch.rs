@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::report;
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality};
+use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality};
 
 #[cfg(test)]
 #[path = "../tests/device/ffi_time_stretch.rs"]
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_audio_voice_set_time_stretch(
                 AudioTimeStretchOptions {
                     tempo,
                     transpose_semitones,
-                    quality: TimeStretchQuality::try_from(quality)?,
+                    quality: AudioTimeStretchQuality::try_from(quality)?,
                 },
             )
         })

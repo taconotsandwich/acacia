@@ -9,7 +9,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     spatial::ListenerState, spatial::hrtf::AudioSpatializer, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
@@ -218,9 +218,9 @@ fn weighted_listeners_match_independent_surround_renders() {
         h.sender
             .send(AudioCommand::SetVoiceListeners {
                 voice_id: h.voice,
-                selection: ListenerSelection {
+                selection: AudioListenerSelection {
                     mask,
-                    blend: ListenerBlend::Weighted,
+                    blend: AudioListenerBlend::Weighted,
                 },
             })
             .unwrap();

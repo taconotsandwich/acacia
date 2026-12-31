@@ -5,9 +5,9 @@ use crate::command_capture::RecordedSource;
 use acacia_audio_capture_api::RecordedStream;
 use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_core::PreparedResampleHistory;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
@@ -68,7 +68,7 @@ pub(super) fn transition(
         fade_at: None,
         fade_ready: false,
         fade: AudioFade::linear(8.0 / 48000.0),
-        late_policy: TransitionLatePolicy::WaitForReady,
+        late_policy: AudioTransitionLatePolicy::WaitForReady,
         overlap: false,
         bridge: None,
         rate: 48000,
@@ -93,7 +93,10 @@ fn recorded_stream(log: &mut AudioCommandCaptureLog) -> &mut RecordedStream {
 
 #[test]
 fn command_capture_replays_preclaimed_transition_streams_with_late_pcm_and_flushes() {
-    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
+    for policy in [
+        AudioTransitionLatePolicy::WaitForReady,
+        AudioTransitionLatePolicy::KeepDeadline,
+    ] {
         for overlap in [false, true] {
             let mut run = Run::new();
             let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -182,7 +185,7 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
                     AudioTimeStretchOptions {
                         tempo: 0.8,
                         transpose_semitones: 2.0,
-                        quality: TimeStretchQuality::LowLatency,
+                        quality: AudioTimeStretchQuality::LowLatency,
                     },
                     1,
                     48000,

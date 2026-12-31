@@ -5,7 +5,7 @@ use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::{
-    spatial::hrtf::AudioSpatializer, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+    spatial::hrtf::AudioSpatializer, spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
 };
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
@@ -159,7 +159,7 @@ const SECOND_LISTENER: Vec3 = Vec3::new(2.0, 1.0, 2.0);
 
 /// The room's six first bounces as both listeners hear an impulse, selected
 /// by `listeners`, and the taps that produced them.
-fn heard_by_two(listeners: ListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) {
+fn heard_by_two(listeners: AudioListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) {
     let mut scene = Scene::new(settings(1), 0.0);
     scene
         .run
@@ -199,9 +199,9 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
     let images = mirrored(Vec3::ZERO, HALF, Quat::IDENTITY, SOURCE, 1);
 
     // The second listener alone: every tap is its own and arrives on its clock.
-    let (samples, taps) = heard_by_two(ListenerSelection {
+    let (samples, taps) = heard_by_two(AudioListenerSelection {
         mask: 0b10,
-        blend: ListenerBlend::Nearest,
+        blend: AudioListenerBlend::Nearest,
     });
     assert_eq!(taps.len(), 6);
     assert!(taps.iter().all(|tap| tap.listener == 1));
@@ -215,9 +215,9 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
 
     // Both, weighted: each listener's reflections at half their level. Where two
     // arrive together their sum would need their pans, so only lone ones count.
-    let (samples, taps) = heard_by_two(ListenerSelection {
+    let (samples, taps) = heard_by_two(AudioListenerSelection {
         mask: 0b11,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     });
     assert_eq!(taps.len(), 12);
     assert_eq!(taps.iter().filter(|tap| tap.listener == 1).count(), 6);

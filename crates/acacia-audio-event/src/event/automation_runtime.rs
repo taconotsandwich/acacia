@@ -102,7 +102,7 @@ impl AudioEvents {
 
 pub(super) fn spatial_builtins(
     listeners: &acacia_audio_spatial::spatial::listeners::ListenerSet,
-    selection: acacia_audio_spatial::spatial::listeners::ListenerSelection,
+    selection: acacia_audio_spatial::spatial::listeners::AudioListenerSelection,
     location: glam::Vec3,
     speed: f32,
 ) -> [f32; 4] {

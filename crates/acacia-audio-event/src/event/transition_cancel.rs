@@ -3,7 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 impl AudioEvents {
     /// Request cancellation of a pending transition or seek. True queues an
@@ -27,7 +27,9 @@ impl AudioEvents {
         if request.progress.as_ref().is_some_and(|progress| {
             !matches!(
                 progress.read().0,
-                TransitionPhase::Preparing | TransitionPhase::WaitingForData | TransitionPhase::Scheduled
+                AudioTransitionPhase::Preparing
+                    | AudioTransitionPhase::WaitingForData
+                    | AudioTransitionPhase::Scheduled
             )
         }) {
             return Ok(false);
@@ -67,7 +69,7 @@ impl AudioEvents {
                     .take()
                     .map(|mut previous| previous.value.take().expect("retained predecessor"));
                 if let Some(observation) = &mut instance.last_transition {
-                    observation.status.phase = TransitionPhase::Cancelled;
+                    observation.status.phase = AudioTransitionPhase::Cancelled;
                     observation.status.start_sample = at;
                 }
                 instance.transition = previous;
@@ -80,7 +82,7 @@ impl AudioEvents {
                 request.previous.as_mut().expect("prepared predecessor")
             };
             let progress = prepared.progress.as_ref().expect("prepared progress");
-            if progress.read().0 == TransitionPhase::Preparing && superseding {
+            if progress.read().0 == AudioTransitionPhase::Preparing && superseding {
                 return true;
             }
             let old = prepared.old.iter().map(|voice| voice.id);
@@ -100,7 +102,7 @@ impl AudioEvents {
             instance.voices = std::mem::take(&mut prepared.old);
         }
         if let Some(observation) = &mut instance.last_transition {
-            observation.status.phase = TransitionPhase::Cancelled;
+            observation.status.phase = AudioTransitionPhase::Cancelled;
             observation.status.start_sample = request.planned_destination(audio.clock_handle().sample_rate());
         }
         instance.transition = None;
@@ -110,7 +112,10 @@ impl AudioEvents {
 }
 
 fn request_is_committed(progress: &acacia_audio_mixer::event::transition_status::TransitionProgress) -> bool {
-    matches!(progress.read().0, TransitionPhase::Fading | TransitionPhase::Started)
+    matches!(
+        progress.read().0,
+        AudioTransitionPhase::Fading | AudioTransitionPhase::Started
+    )
 }
 
 /// A crossfade needs actual source ownership before reserving additional voices.

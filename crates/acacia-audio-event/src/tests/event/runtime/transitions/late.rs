@@ -2,11 +2,11 @@ use super::super::{layer_seek::level, layer_stream_seek::delay_replacement};
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_event_model::AudioEvent;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 
 #[test]
 fn authored_and_overridden_late_policies_control_whether_the_old_audio_keeps_playing() {
-    use TransitionLatePolicy::{KeepDeadline, WaitForReady};
+    use AudioTransitionLatePolicy::{KeepDeadline, WaitForReady};
     for (authored, requested, effective) in [
         (WaitForReady, None, WaitForReady),
         (KeepDeadline, None, KeepDeadline),
@@ -82,7 +82,10 @@ fn superseding_a_fading_transition_with_an_unready_one_restores_the_original_sou
 
 #[test]
 fn transition_policy_roundtrips_in_event_assets_and_defaults_to_waiting() {
-    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
+    for policy in [
+        AudioTransitionLatePolicy::WaitForReady,
+        AudioTransitionLatePolicy::KeepDeadline,
+    ] {
         let mut data = with_transition(false);
         data.timeline.transitions[0].late_policy = policy;
         let encoded = toml::to_string(&data).unwrap();
@@ -95,7 +98,7 @@ fn transition_policy_roundtrips_in_event_assets_and_defaults_to_waiting() {
         let defaulted: AudioEvent = toml::from_str(&without_policy).unwrap();
         assert_eq!(
             defaulted.timeline.transitions[0].late_policy,
-            TransitionLatePolicy::WaitForReady
+            AudioTransitionLatePolicy::WaitForReady
         );
         assert_eq!(
             AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),

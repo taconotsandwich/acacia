@@ -27,7 +27,7 @@ pub struct AudioPlayOptions {
     pub concurrency: acacia_audio_core::ConcurrencyOptions,
     pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub spatializer: Option<String>,
-    pub listeners: acacia_audio_spatial::ListenerSelection,
+    pub listeners: acacia_audio_spatial::AudioListenerSelection,
     pub bus: AudioBusId,
     pub volume: f32,
     /// Coupled source speed and pitch multiplier, clamped to 1/16..=4.

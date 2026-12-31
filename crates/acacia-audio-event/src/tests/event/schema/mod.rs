@@ -8,8 +8,8 @@ use acacia_audio_event_model::{
 };
 
 use acacia_audio_mixer::{
-    event::TransitionLatePolicy, event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
-    event::parameter::ParameterKind,
+    event::AudioTransitionLatePolicy, event::parameter::AudioEventParameterFlags,
+    event::parameter::AudioEventParameterInfo, event::parameter::ParameterKind,
 };
 use std::collections::BTreeMap;
 use std::fmt::Debug;
@@ -269,6 +269,6 @@ fn transition(destination: TransitionDestination) -> EventTransition {
         automatic: false,
         quantization: acacia_audio_clock::Quantization::Immediate,
         fade: AudioFade::linear(0.1),
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }
 }

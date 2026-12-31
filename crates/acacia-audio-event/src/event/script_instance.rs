@@ -10,10 +10,10 @@ use acacia_audio_device::notices::AudioMarker;
 use acacia_audio_device::{Audio, AudioMixer};
 use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
 use acacia_audio_event_model::AudioEvent;
-use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::transition_status::TransitionStatus;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_audio_spatial::spatial::listeners::ListenerSelection;
+use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
 use acacia_audio_voice::voice::modulation::AudioModulation;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_script_host::access::{CallAccess, layout_claim};
@@ -285,7 +285,7 @@ impl AudioEventInstance {
     }
 
     /// Desired local listener selection, or `None` to inherit.
-    pub fn listeners(&self, ctx: &ScriptCtx<'_>) -> Result<Option<ListenerSelection>, AudioError> {
+    pub fn listeners(&self, ctx: &ScriptCtx<'_>) -> Result<Option<AudioListenerSelection>, AudioError> {
         self.read_instance(ctx, |_, instance| Ok(instance.listeners()))
     }
 
@@ -293,13 +293,13 @@ impl AudioEventInstance {
     pub fn set_listeners(
         &self,
         ctx: &mut ScriptCtx<'_>,
-        selection: Option<ListenerSelection>,
+        selection: Option<AudioListenerSelection>,
     ) -> Result<(), AudioError> {
         self.write_events(ctx, |events| events.set_listeners(self.id, selection))
     }
 
     /// Effective listener selection after inheritance and defaults.
-    pub fn effective_listeners(&self, ctx: &ScriptCtx<'_>) -> Result<ListenerSelection, AudioError> {
+    pub fn effective_listeners(&self, ctx: &ScriptCtx<'_>) -> Result<AudioListenerSelection, AudioError> {
         self.read_instance(ctx, |_, instance| Ok(instance.effective_listeners()))
     }
 
@@ -418,7 +418,7 @@ impl AudioEventInstance {
     }
 
     /// Latest accepted transition or live seek status, if any.
-    pub fn transition(&self, ctx: &ScriptCtx<'_>) -> Result<Option<TransitionStatus>, AudioError> {
+    pub fn transition(&self, ctx: &ScriptCtx<'_>) -> Result<Option<AudioTransitionStatus>, AudioError> {
         self.read_events(ctx, |events| events.transition_status(self.id))
     }
 
@@ -443,7 +443,7 @@ impl AudioEventInstance {
         &self,
         ctx: &mut ScriptCtx<'_>,
         name: &str,
-        late_policy: Option<TransitionLatePolicy>,
+        late_policy: Option<AudioTransitionLatePolicy>,
     ) -> Result<(), AudioError> {
         self.write_events(ctx, |events| events.trigger_transition(self.id, name, late_policy))
     }

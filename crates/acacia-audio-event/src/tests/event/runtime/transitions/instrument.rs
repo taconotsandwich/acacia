@@ -8,7 +8,7 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 fn authored(layered: bool) -> AudioEvent {
     let mut data = with_transition(layered);
@@ -177,9 +177,9 @@ fn cancellation_and_supersession_release_every_prepared_instrument_slot() {
         assert_eq!(
             h.events.transition_status(id).unwrap().unwrap().phase,
             if supersede {
-                TransitionPhase::Started
+                AudioTransitionPhase::Started
             } else {
-                TransitionPhase::Cancelled
+                AudioTransitionPhase::Cancelled
             }
         );
     }
@@ -201,7 +201,7 @@ fn delayed_instrument_data_holds_the_whole_destination_group() {
     h.tick();
     assert_eq!(
         h.events.transition_status(id).unwrap().unwrap().phase,
-        TransitionPhase::WaitingForData
+        AudioTransitionPhase::WaitingForData
     );
     producer.write_interleaved(&[0.5; 1200]);
     let output = h.render(128);
@@ -225,7 +225,7 @@ fn loading_instrument_assets_preserves_the_source_and_selected_deadline() {
     }
     h.tick();
     let status = h.events.transition_status(id).unwrap().unwrap();
-    assert_eq!(status.phase, TransitionPhase::Preparing);
+    assert_eq!(status.phase, AudioTransitionPhase::Preparing);
     assert_eq!(status.start_sample, Some(24_000));
     acacia_loader::engine::handle_set_loaded(
         &handle,
@@ -333,7 +333,7 @@ fn a_stale_format_rejects_the_instrument_group_without_stopping_the_source() {
     assert_eq!(instrument.read().state, AudioRenderState::Rejected);
     assert_eq!(
         h.events.transition_status(id).unwrap().unwrap().phase,
-        TransitionPhase::Rejected
+        AudioTransitionPhase::Rejected
     );
     assert_eq!(h.events.state(id), EventState::Playing);
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);

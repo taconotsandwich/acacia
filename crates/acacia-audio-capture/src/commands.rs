@@ -50,7 +50,7 @@ macro_rules! value_commands {
             >,
         > {
             SetVoiceSpatial { voice_id: AudioVoiceId, spatial: acacia_audio_spatial::SpatialParams },
-            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: AudioVoiceId, listeners: acacia_audio_spatial::ListenerSelection,
+            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: AudioVoiceId, listeners: acacia_audio_spatial::AudioListenerSelection,
                 volume: f32, playback_rate: f32, pan: f32, spatial: Option<acacia_audio_spatial::SpatialParams> },
             SetVoiceMixMatrix { voice_id: AudioVoiceId, matrix: Option<acacia_audio_core::AudioChannelMixMatrix> },
             SetVoiceEffectParam {
@@ -85,7 +85,7 @@ macro_rules! value_commands {
         #[allow(clippy::large_enum_variant, reason = "inline borrowed recipes keep capture encoding allocation-free")]
         enum BorrowedCommand<'a> {
             SetVoiceSpatial { voice_id: &'a AudioVoiceId, spatial: &'a acacia_audio_spatial::PreparedSpatialParams },
-            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a AudioVoiceId, listeners: &'a acacia_audio_spatial::ListenerSelection,
+            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a AudioVoiceId, listeners: &'a acacia_audio_spatial::AudioListenerSelection,
                 volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<acacia_audio_spatial::PreparedSpatialParams> },
             SetVoiceMixMatrix {
                 voice_id: &'a AudioVoiceId,
@@ -248,7 +248,7 @@ value_commands! {
     SetBusPause { bus_id: AudioBusId, paused: bool },
     SetListener { index: usize, listener: Option<acacia_audio_spatial::AudioListener> },
     SetListenerZoneFilter { index: usize, filter: acacia_audio_spatial::ListenerZoneFilter },
-    SetVoiceListeners { voice_id: AudioVoiceId, selection: acacia_audio_spatial::ListenerSelection },
+    SetVoiceListeners { voice_id: AudioVoiceId, selection: acacia_audio_spatial::AudioListenerSelection },
     SetMasterVolume { volume: f32 },
     SetSpeedOfSound { speed: f32 },
     SetDspClockPause { paused: bool },

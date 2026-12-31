@@ -1,8 +1,8 @@
 //! Every table reads back what it shows, and leaves the rest of a document alone.
 
 use acacia_audio::{
-    AudioEvent, AudioFade, EventCommand, EventLayer, EventTransition, FadeShape, Instrument, Quantization,
-    TimeStretchQuality, TransitionDestination, TransitionLatePolicy,
+    AudioEvent, AudioFade, AudioTimeStretchQuality, AudioTransitionLatePolicy, EventCommand, EventLayer,
+    EventTransition, FadeShape, Instrument, Quantization, TransitionDestination,
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
@@ -154,7 +154,7 @@ fn a_row_shows_only_what_differs_from_the_runtime_s_defaults() {
     let parsed = parse_transitions(&full, &[]).unwrap();
     assert_eq!(transitions_text(&parsed).unwrap(), full);
     assert_eq!(parsed[0].conditions[1].parameter, "my mood");
-    assert_eq!(parsed[0].late_policy, TransitionLatePolicy::KeepDeadline);
+    assert_eq!(parsed[0].late_policy, AudioTransitionLatePolicy::KeepDeadline);
     assert_eq!(parsed[0].bridge_seconds, Some(0.75));
     assert!(matches!(
         &parsed[2].destination,
@@ -234,7 +234,7 @@ fn the_panels_touch_only_what_they_model() {
     assert_eq!(after.instrument, before.instrument);
     assert_eq!(after.time_stretch.tempo, 0.5);
     assert_eq!(after.time_stretch.transpose_semitones, 3.0);
-    assert_eq!(after.time_stretch.quality, TimeStretchQuality::HighQuality);
+    assert_eq!(after.time_stretch.quality, AudioTimeStretchQuality::HighQuality);
     assert_eq!(after.timeline.transitions[0].quantization, Quantization::NextBar);
 }
 

@@ -9,8 +9,8 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_event_model::tempo::TimelineTempo;
-use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 const SEGMENT_FRAMES: usize = 8 * 48_000;
 
@@ -35,7 +35,7 @@ fn segment(tempo: Option<TimelineTempo>, quantization: Quantization) -> AudioEve
         automatic: false,
         quantization,
         fade: AudioFade::NONE,
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }];
     definition
 }
@@ -88,7 +88,7 @@ fn quantized_transition_lands_on_the_local_beat_sample_at_any_block_size() {
             h.tick();
         }
         let status = h.events.transition_status(id).unwrap().unwrap();
-        assert_eq!(status.phase, TransitionPhase::Started, "block {block}");
+        assert_eq!(status.phase, AudioTransitionPhase::Started, "block {block}");
         assert_eq!(status.start_sample, Some(32_000), "block {block}");
         // The output resumes at frame `lead`. The ramp runs on until the boundary
         // and takes the destination's value on the very next frame.
@@ -222,7 +222,7 @@ fn a_loop_holding_no_grid_line_rejects_the_jump_and_keeps_playing() {
     h.events.trigger_transition(id, "jump", None).unwrap();
     h.tick();
     let status = h.events.transition_status(id).unwrap().unwrap();
-    assert_eq!(status.phase, TransitionPhase::Rejected);
+    assert_eq!(status.phase, AudioTransitionPhase::Rejected);
     let instance = h.events.instance(id).unwrap();
     assert!(instance.error().unwrap().contains("no grid line"));
     assert_eq!(instance.state, EventState::Sustaining);

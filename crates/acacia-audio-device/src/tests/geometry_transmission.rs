@@ -8,7 +8,8 @@ use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
 use acacia_audio_spatial::{
     geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
     geometry::GeometryOcclusionStatus, schema::AudioRoom, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::AudioOcclusion,
+    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
+    spatial::occlusion::AudioOcclusion,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
@@ -77,9 +78,9 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    listeners: ListenerSelection {
+                    listeners: AudioListenerSelection {
                         mask: 0x81,
-                        blend: ListenerBlend::Weighted,
+                        blend: AudioListenerBlend::Weighted,
                     },
                     ..Default::default()
                 },

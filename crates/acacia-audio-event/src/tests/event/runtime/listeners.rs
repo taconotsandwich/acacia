@@ -9,26 +9,26 @@ use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
-    spatial::listeners::ListenerSet,
+    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet,
 };
 
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 
-fn selection(mask: u8) -> ListenerSelection {
-    ListenerSelection {
+fn selection(mask: u8) -> AudioListenerSelection {
+    AudioListenerSelection {
         mask,
-        blend: ListenerBlend::Nearest,
+        blend: AudioListenerBlend::Nearest,
     }
 }
 
 #[test]
 fn authored_listener_selection_roundtrips_and_can_be_cleared() {
     let mut data = definition(Instrument::Single { clip: "tone".into() });
-    data.listeners = Some(ListenerSelection {
+    data.listeners = Some(AudioListenerSelection {
         mask: 0x81,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     });
     let encoded = acacia_binary::to_value(&data).unwrap();
     assert_eq!(AudioEvent::from_value(encoded).unwrap(), data);
@@ -46,7 +46,7 @@ fn authored_listener_selection_roundtrips_and_can_be_cleared() {
     h.events.set_listeners(id, None).unwrap();
     assert_eq!(
         h.events.instance(id).unwrap().effective_listeners(),
-        ListenerSelection::default()
+        AudioListenerSelection::default()
     );
 }
 
@@ -142,12 +142,15 @@ fn scheduled_layers_retry_listener_changes_without_losing_partial_progress() {
     h.tick();
     assert!(
         ids.iter()
-            .all(|id| h.audio.voice_listeners(*id).unwrap() == ListenerSelection::default())
+            .all(|id| h.audio.voice_listeners(*id).unwrap() == AudioListenerSelection::default())
     );
     h.render(1);
     h.tick();
     assert_eq!(h.audio.voice_listeners(ids[0]).unwrap(), selection(0x80));
-    assert_eq!(h.audio.voice_listeners(ids[1]).unwrap(), ListenerSelection::default());
+    assert_eq!(
+        h.audio.voice_listeners(ids[1]).unwrap(),
+        AudioListenerSelection::default()
+    );
     h.render(1);
     h.tick();
     assert!(
@@ -308,9 +311,9 @@ fn directional_builtins_use_the_dominant_weighted_listener_without_overflow() {
             }),
         )
         .unwrap();
-    let selection = ListenerSelection {
+    let selection = AudioListenerSelection {
         mask: 3,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     };
     let builtins = crate::event::automation_runtime::spatial_builtins(&listeners, selection, glam::Vec3::X * 9.0, 2.0);
     assert_eq!(builtins, [3.0, 90.0, 0.0, 2.0]);

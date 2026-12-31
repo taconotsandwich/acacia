@@ -2,7 +2,7 @@ use glam::{Quat, Vec3};
 
 use super::*;
 use crate::spatial::rooms::RoomGraph3D;
-use crate::{AudioListener, AudioPortal, AudioRoom, ListenerBlend, ListenerState};
+use crate::{AudioListener, AudioListenerBlend, AudioPortal, AudioRoom, ListenerState};
 
 const FAR_LEFT: Vec3 = Vec3::new(-4.0, 0.0, 0.0);
 const FAR_RIGHT: Vec3 = Vec3::new(4.0, 0.0, 0.0);
@@ -85,18 +85,18 @@ fn nearest_goes_by_straight_line_and_a_tie_to_the_first() {
 fn each_listener_gets_its_own_nearest_and_an_unselected_one_gets_nothing() {
     let emitter = emitter(&[FAR_LEFT, FAR_RIGHT], MultiPositionMode::SingleSource);
     let set = listeners(&[Vec3::new(-1.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0)]);
-    let selection = ListenerSelection {
+    let selection = AudioListenerSelection {
         mask: 0b11,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     };
     let paths = empty().emitter_paths(Vec3::ZERO, &emitter, &set, selection, &settings());
     assert_eq!(paths.0[0].unwrap().offset, FAR_LEFT);
     assert_eq!(paths.0[1].unwrap().offset, FAR_RIGHT);
     assert_eq!(paths.0[0].unwrap().gain, 1.0);
 
-    let selection = ListenerSelection {
+    let selection = AudioListenerSelection {
         mask: 0b10,
-        blend: ListenerBlend::Nearest,
+        blend: AudioListenerBlend::Nearest,
     };
     let paths = empty().emitter_paths(Vec3::ZERO, &emitter, &set, selection, &settings());
     assert_eq!(paths.0[0], None);

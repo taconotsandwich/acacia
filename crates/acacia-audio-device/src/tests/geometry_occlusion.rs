@@ -5,7 +5,8 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, stat
 use acacia_audio_spatial::{
     geometry::AudioGeometryOcclusion, geometry::GeometryDimension, geometry::GeometryOcclusionState,
     geometry::GeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::AudioOcclusion,
+    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
+    spatial::occlusion::AudioOcclusion,
 };
 use glam::Vec3;
 
@@ -58,9 +59,9 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    listeners: ListenerSelection {
+                    listeners: AudioListenerSelection {
                         mask: 0x81,
-                        blend: ListenerBlend::Weighted,
+                        blend: AudioListenerBlend::Weighted,
                     },
                     ..Default::default()
                 },
@@ -130,7 +131,7 @@ fn geometry_occlusion_queries_each_path_and_respects_the_update_interval() {
     h.audio
         .set_voice_listeners(
             h.voice,
-            ListenerSelection {
+            AudioListenerSelection {
                 mask: 0x80,
                 ..Default::default()
             },
@@ -219,7 +220,7 @@ fn geometry_occlusion_uses_accepted_positions_and_recovers_from_missing_worlds()
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
-            listeners: ListenerSelection::default(),
+            listeners: AudioListenerSelection::default(),
         })
         .unwrap();
     h.render();

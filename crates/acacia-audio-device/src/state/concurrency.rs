@@ -14,11 +14,11 @@ pub(super) enum ConcurrencyControl {
         AudioVoiceId,
         f32,
         Option<glam::Vec3>,
-        acacia_audio_spatial::spatial::listeners::ListenerSelection,
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection,
     ),
     Selection(
         AudioVoiceId,
-        acacia_audio_spatial::spatial::listeners::ListenerSelection,
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection,
     ),
     Listener(usize, Option<acacia_audio_spatial::spatial::listeners::AudioListener>),
     ListenerZoneFilter(usize, acacia_audio_spatial::spatial::listeners::ListenerZoneFilter),

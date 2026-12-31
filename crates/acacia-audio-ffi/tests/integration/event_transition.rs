@@ -33,7 +33,7 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
                 automatic: false,
                 quantization: Quantization::NextBeat,
                 fade: AudioFade::NONE,
-                late_policy: TransitionLatePolicy::KeepDeadline,
+                late_policy: AudioTransitionLatePolicy::KeepDeadline,
             });
         });
         let id = create(asset);
@@ -53,8 +53,8 @@ fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
         let status = unsafe { acacia_audio_event_trigger_transition(id, b"jump".as_ptr(), 4, u8::MAX) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_transition_status(id, Out::from(&mut out)), 1);
-        assert_eq!(out.phase, TransitionPhase::Preparing as u8);
-        assert_eq!(out.late_policy, TransitionLatePolicy::KeepDeadline as u8);
+        assert_eq!(out.phase, AudioTransitionPhase::Preparing as u8);
+        assert_eq!(out.late_policy, AudioTransitionLatePolicy::KeepDeadline as u8);
         assert_eq!(out.destination_seconds, 0.625);
         assert_eq!((out.has_start_sample, out.start_sample), (0, 0));
         assert_eq!(acacia_audio_event_cancel_transition(id), 1);

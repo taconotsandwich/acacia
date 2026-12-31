@@ -5,7 +5,7 @@ use acacia_audio_device::notices::{AudioMarker, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
 fn authored() -> AudioEvent {
     let mut data = with_transition(false);
@@ -87,7 +87,7 @@ fn pause_during_a_bridge_holds_the_destination_and_freezes_its_duration() {
         h.tick();
         assert_eq!(
             h.events.transition_status(id).unwrap().unwrap().phase,
-            TransitionPhase::Fading
+            AudioTransitionPhase::Fading
         );
         assert!((h.events.timeline_position(id) - 50.0 / 48_000.0).abs() < 1e-8);
         if bus_pause {
@@ -220,7 +220,7 @@ fn both_bridge_edges_overlap_for_the_authored_fade_duration() {
 
 #[test]
 fn late_bridge_and_destination_data_follow_the_selected_policy() {
-    use TransitionLatePolicy::{KeepDeadline, WaitForReady};
+    use AudioTransitionLatePolicy::{KeepDeadline, WaitForReady};
     for member in [0, 1] {
         for policy in [WaitForReady, KeepDeadline] {
             let mut h = Harness::new(16);
@@ -323,7 +323,7 @@ fn cancelling_before_departure_preserves_source_and_releases_bridge_resources() 
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
     let status = h.events.transition_status(id).unwrap().unwrap();
-    assert_eq!(status.phase, TransitionPhase::Cancelled);
+    assert_eq!(status.phase, AudioTransitionPhase::Cancelled);
     assert_eq!(status.start_sample, Some(146));
     for value in h.render(512) {
         near(value, 0.5);

@@ -11,9 +11,9 @@ use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_event_model::schema::TimelineTempo;
 use acacia_audio_event_model::{stinger::MusicSync, tempo::SegmentCues};
-use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_mixer::event::transition_status::TransitionStatus;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 
 #[path = "jump_bridge.rs"]
 mod bridge;
@@ -40,7 +40,7 @@ fn jump_to(target: &str, sync: MusicSync, quantization: Quantization) -> EventTr
         automatic: false,
         quantization,
         fade: AudioFade::NONE,
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     }
 }
 
@@ -76,7 +76,7 @@ fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     id
 }
 
-fn status(h: &Harness, id: AudioEventId) -> TransitionStatus {
+fn status(h: &Harness, id: AudioEventId) -> AudioTransitionStatus {
     h.events.transition_status(id).unwrap().unwrap()
 }
 
@@ -134,7 +134,7 @@ fn exit_cue_hands_over_on_its_sample_at_any_block_size() {
         let output = render_to(&mut h, 37_000, block);
         assert_lands(&output, lead, 36_000, 0.25, &what);
         let settled = status(&h, id);
-        assert_eq!(settled.phase, TransitionPhase::Started, "{what}");
+        assert_eq!(settled.phase, AudioTransitionPhase::Started, "{what}");
         assert_eq!(settled.start_sample, Some(36_000), "{what}");
         assert_eq!(settled.destination_seconds, 0.25, "{what}");
         assert_eq!(h.events.state(id), EventState::Playing, "{what}");
@@ -193,7 +193,7 @@ fn missing_destination_reports_and_the_source_keeps_playing() {
         advance(&mut h, 480, 480);
         trigger(&mut h, id);
 
-        assert_eq!(status(&h, id).phase, TransitionPhase::Rejected);
+        assert_eq!(status(&h, id).phase, AudioTransitionPhase::Rejected);
         let error = h.events.instance(id).unwrap().error().unwrap().to_owned();
         assert!(
             error.contains("transition destination 'gone'"),
@@ -218,14 +218,14 @@ fn pending_destination_waits_and_then_takes_the_next_boundary() {
     );
     advance(&mut h, 480, 480);
     trigger(&mut h, id);
-    assert_eq!(status(&h, id).phase, TransitionPhase::WaitingForData);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::WaitingForData);
     assert_eq!(status(&h, id).start_sample, None);
     assert_eq!(h.events.instances.len(), 1);
 
     // The first beat passes with the definition still loading.
     let output = render_to(&mut h, 26_400, 480);
     assert!(output.iter().all(|sample| *sample > 0.1));
-    assert_eq!(status(&h, id).phase, TransitionPhase::WaitingForData);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::WaitingForData);
 
     acacia_loader::engine::handle_set_loaded(&pending, destination());
     h.tick();
@@ -233,7 +233,7 @@ fn pending_destination_waits_and_then_takes_the_next_boundary() {
     let lead = h.beat.clock_sample() as usize;
     let output = render_to(&mut h, 49_000, 480);
     assert_lands(&output, lead, 48_000, 0.0, "pending");
-    assert_eq!(status(&h, id).phase, TransitionPhase::Started);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Started);
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn a_named_marker_and_offset_pick_the_entry_and_an_unknown_one_rejects() {
     load(&mut h, "destination", target);
     let id = begin(&mut h, marked("nope"));
     trigger(&mut h, id);
-    assert_eq!(status(&h, id).phase, TransitionPhase::Rejected);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Rejected);
     assert!(
         h.events
             .instance(id)
@@ -304,7 +304,7 @@ fn a_destination_without_a_timeline_cannot_be_entered_past_its_start() {
         source_to("nested", MusicSync::NextBeat, Quantization::Immediate),
     );
     trigger(&mut h, id);
-    assert_eq!(status(&h, id).phase, TransitionPhase::Rejected);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Rejected);
     assert_eq!(h.events.state(id), EventState::Playing);
 }
 
@@ -367,7 +367,7 @@ fn an_unknown_cue_and_a_cue_outside_the_loop_reject() {
     }];
     let id = begin(&mut h, data);
     trigger(&mut h, id);
-    assert_eq!(status(&h, id).phase, TransitionPhase::Rejected);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Rejected);
     assert_eq!(h.events.state(id), EventState::Playing);
 
     let mut h = Harness::new(256);
@@ -384,12 +384,12 @@ fn an_unknown_cue_and_a_cue_outside_the_loop_reject() {
     });
     let id = begin(&mut h, data);
     trigger(&mut h, id);
-    assert_eq!(status(&h, id).phase, TransitionPhase::Rejected);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Rejected);
     assert_eq!(h.events.state(id), EventState::Playing);
 }
 
 /// A source jumping on the first beat to a destination whose clip has not loaded.
-fn late(policy: TransitionLatePolicy) -> (Harness, AudioEventId, Handle<AudioClip>) {
+fn late(policy: AudioTransitionLatePolicy) -> (Harness, AudioEventId, Handle<AudioClip>) {
     let mut h = Harness::new(256);
     let clip = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&clip);
@@ -419,27 +419,27 @@ fn ramp_clip() -> AudioClip {
 
 #[test]
 fn a_late_destination_moves_the_boundary_while_the_source_plays_on() {
-    let (mut h, id, clip) = late(TransitionLatePolicy::WaitForReady);
+    let (mut h, id, clip) = late(AudioTransitionLatePolicy::WaitForReady);
     let output = render_to(&mut h, 26_400, 480);
     assert!(output.iter().all(|sample| *sample > 0.1));
-    assert_ne!(status(&h, id).phase, TransitionPhase::Started);
+    assert_ne!(status(&h, id).phase, AudioTransitionPhase::Started);
 
     acacia_loader::engine::handle_set_loaded(&clip, ramp_clip());
     h.tick();
-    assert_eq!(status(&h, id).phase, TransitionPhase::Scheduled);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Scheduled);
     assert_eq!(status(&h, id).start_sample, Some(48_000));
     let lead = h.beat.clock_sample() as usize;
     let output = render_to(&mut h, 49_000, 480);
     assert_lands(&output, lead, 48_000, 0.0, "moved");
-    assert_eq!(status(&h, id).phase, TransitionPhase::Started);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Started);
     assert_eq!(status(&h, id).start_sample, Some(48_000));
 }
 
 #[test]
 fn a_kept_deadline_stops_the_source_and_starts_the_destination_when_it_can() {
-    let (mut h, id, clip) = late(TransitionLatePolicy::KeepDeadline);
+    let (mut h, id, clip) = late(AudioTransitionLatePolicy::KeepDeadline);
     render_to(&mut h, 26_400, 480);
-    assert_eq!(status(&h, id).phase, TransitionPhase::Started);
+    assert_eq!(status(&h, id).phase, AudioTransitionPhase::Started);
     assert_eq!(status(&h, id).start_sample, Some(24_000));
     let gap = render_to(&mut h, 28_800, 480);
     assert!(gap.iter().all(|sample| *sample == 0.0));

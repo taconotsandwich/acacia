@@ -4,14 +4,14 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
 #[test]
 fn buffered_stretch_preserves_pcm_markers_and_live_controls_across_callback_sizes() {
     for quality in [
-        TimeStretchQuality::LowLatency,
-        TimeStretchQuality::Balanced,
-        TimeStretchQuality::HighQuality,
+        AudioTimeStretchQuality::LowLatency,
+        AudioTimeStretchQuality::Balanced,
+        AudioTimeStretchQuality::HighQuality,
     ] {
         for looping in [false, true] {
             let mut engines =

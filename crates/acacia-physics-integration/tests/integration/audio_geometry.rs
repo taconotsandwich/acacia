@@ -102,9 +102,9 @@ impl Scene {
                 }
             }
         }
-        let selection = ListenerSelection {
+        let selection = AudioListenerSelection {
             mask: 0x81,
-            blend: ListenerBlend::Weighted,
+            blend: AudioListenerBlend::Weighted,
         };
         let settings = AudioSourceSettings {
             listeners: selection,

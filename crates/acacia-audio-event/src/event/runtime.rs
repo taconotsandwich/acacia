@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioEventPlayOptions {
-    pub listeners: Option<acacia_audio_spatial::ListenerSelection>,
+    pub listeners: Option<acacia_audio_spatial::AudioListenerSelection>,
     pub volume: Option<f32>,
     pub playback_rate: Option<f32>,
     pub time_stretch: Option<acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions>,
@@ -383,7 +383,7 @@ impl AudioEvents {
                     seconds,
                     Quantization::Immediate,
                     AudioFade::linear(0.002),
-                    acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
+                    acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
                     true,
                     None,
                     None,

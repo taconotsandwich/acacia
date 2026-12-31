@@ -2,11 +2,11 @@ use crate::AudioState;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality};
+use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality};
 
 #[derive(Clone, Copy)]
 struct Case {
-    quality: TimeStretchQuality,
+    quality: AudioTimeStretchQuality,
     tempo: f32,
     transpose: f32,
     voices: usize,
@@ -26,9 +26,9 @@ fn processed_voice_callbacks_do_not_allocate_and_stay_finite() {
         .collect();
     let clip = AudioClip::buffered(samples.into(), RATE, 2, RATE as u64, 1.0);
     for quality in [
-        TimeStretchQuality::LowLatency,
-        TimeStretchQuality::Balanced,
-        TimeStretchQuality::HighQuality,
+        AudioTimeStretchQuality::LowLatency,
+        AudioTimeStretchQuality::Balanced,
+        AudioTimeStretchQuality::HighQuality,
     ] {
         for (tempo, transpose) in [(1.0, 0.0), (0.25, 24.0), (0.75, 7.0), (1.3, -7.0), (4.0, -24.0)] {
             validate(
@@ -62,7 +62,7 @@ fn processed_voice_callbacks_do_not_allocate_and_stay_finite() {
     validate(
         &clip,
         Case {
-            quality: TimeStretchQuality::Balanced,
+            quality: AudioTimeStretchQuality::Balanced,
             tempo: 0.75,
             transpose: 7.0,
             voices: 4,

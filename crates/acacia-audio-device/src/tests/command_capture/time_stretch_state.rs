@@ -4,8 +4,8 @@ use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::voice::time_stretch::{mapping::SourceFrame, processor::InputFrame};
 
@@ -14,7 +14,7 @@ fn prepared(samples: &[f32]) -> Box<PreparedTimeStretch> {
         AudioTimeStretchOptions {
             tempo: 0.7,
             transpose_semitones: 3.7,
-            quality: TimeStretchQuality::LowLatency,
+            quality: AudioTimeStretchQuality::LowLatency,
         },
         2,
         48000,
@@ -83,7 +83,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
                 stretch.snapshot.as_mut().unwrap().pop();
             }
             1 => stretch.options.tempo = 1.3,
-            2 => stretch.options.quality = TimeStretchQuality::HighQuality,
+            2 => stretch.options.quality = AudioTimeStretchQuality::HighQuality,
             _ => unreachable!(),
         }
         let mut replay = AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default()).unwrap();

@@ -104,9 +104,9 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         AudioSource3D {
             settings: AudioSourceSettings {
                 sound: Some(handle.clone()),
-                listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {
+                listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
                     mask: 0x80,
-                    blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
+                    blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted,
                 },
                 play_on_start: true,
                 bus: AudioBusId(1),
@@ -115,7 +115,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                 time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
                     tempo: 0.75,
                     transpose_semitones: 7.0,
-                    quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
+                    quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
                 },
                 pan: -0.25,
                 looping: true,
@@ -138,9 +138,9 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     assert!(start.looping);
     assert_eq!(
         start.listeners,
-        acacia_audio_spatial::spatial::listeners::ListenerSelection {
+        acacia_audio_spatial::spatial::listeners::AudioListenerSelection {
             mask: 0x80,
-            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted
+            blend: acacia_audio_spatial::spatial::listeners::AudioListenerBlend::Weighted
         }
     );
     assert_eq!(
@@ -148,7 +148,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
-            quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality::LowLatency,
         }
     );
     let spatial = start.spatial.unwrap();

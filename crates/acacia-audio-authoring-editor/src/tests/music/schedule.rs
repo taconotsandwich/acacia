@@ -2,8 +2,8 @@
 //! off its output. The DSP clock schedules these; the document only says what to.
 
 use acacia_audio::{
-    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, EventLayer, Instrument, ParameterKind,
-    SelectionMode, TransitionPhase,
+    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, AudioTransitionPhase, EventLayer, Instrument,
+    ParameterKind, SelectionMode,
 };
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 use acacia_editor_rs::CurveEditor;
@@ -449,7 +449,7 @@ fn a_refused_row_changes_nothing_and_a_cancelled_transition_plays_on() {
     assert!(stage.events().cancel_transition(id).unwrap());
     stage.update();
     let status = stage.events().transition_status(id).unwrap().unwrap();
-    assert_eq!(status.phase, TransitionPhase::Cancelled);
+    assert_eq!(status.phase, AudioTransitionPhase::Cancelled);
     stage.render(20_000);
     assert_eq!(stage.heard[24_000], 24_000, "the jump was called off");
     assert_eq!(stage.markers, [(1, 4_800)]);

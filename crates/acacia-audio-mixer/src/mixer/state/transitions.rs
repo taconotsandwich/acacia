@@ -143,7 +143,7 @@ impl MixerEngine {
                 continue;
             }
             let capacity_ready = !group.overlap || free_slots >= group.admission_count();
-            if !capacity_ready && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
+            if !capacity_ready && group.late_policy == crate::AudioTransitionLatePolicy::WaitForReady {
                 continue;
             }
             if group.fade_at.is_some_and(|at| at <= sample) {

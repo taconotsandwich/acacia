@@ -1,4 +1,4 @@
-use super::TransitionLatePolicy;
+use super::AudioTransitionLatePolicy;
 
 use acacia_audio_voice::voice::group::GroupStart;
 
@@ -11,7 +11,7 @@ use std::sync::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-pub enum TransitionPhase {
+pub enum AudioTransitionPhase {
     Preparing = 0,
     WaitingForData = 1,
     Scheduled = 2,
@@ -22,11 +22,11 @@ pub enum TransitionPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TransitionStatus {
+pub struct AudioTransitionStatus {
     /// A cancellation attempt is waiting for an event update or voice capacity.
     pub cancellation_requested: bool,
-    pub phase: TransitionPhase,
-    pub late_policy: TransitionLatePolicy,
+    pub phase: AudioTransitionPhase,
+    pub late_policy: AudioTransitionLatePolicy,
     pub destination_seconds: f64,
     /// Planned destination start until Started, then its actual rendered sample.
     /// None while the request has not yet selected a boundary.
@@ -65,9 +65,9 @@ impl TransitionProgress {
     }
 
     pub fn restore_checkpoint(&self, state: RecordedTransitionProgress) -> Result<(), AudioError> {
-        if state.phase > TransitionPhase::Rejected as u8
-            || state.phase == TransitionPhase::Started as u8
-            || (state.phase == TransitionPhase::Fading as u8 && state.departure.is_none())
+        if state.phase > AudioTransitionPhase::Rejected as u8
+            || state.phase == AudioTransitionPhase::Started as u8
+            || (state.phase == AudioTransitionPhase::Fading as u8 && state.departure.is_none())
             || state.departure == Some(u64::MAX)
         {
             return Err(AudioError::InvalidParameter {
@@ -97,16 +97,16 @@ impl TransitionProgress {
             replaying: false,
             _storage: storage,
             start,
-            phase: AtomicU8::new(TransitionPhase::Preparing as u8),
+            phase: AtomicU8::new(AudioTransitionPhase::Preparing as u8),
             sample: AtomicU64::new(sample),
             departure: AtomicU64::new(u64::MAX),
         })
     }
 
-    pub(crate) fn publish(&self, phase: TransitionPhase, sample: u64) -> bool {
+    pub(crate) fn publish(&self, phase: AudioTransitionPhase, sample: u64) -> bool {
         let mut previous = self.phase.load(Ordering::Acquire);
         loop {
-            if previous >= TransitionPhase::Fading as u8 {
+            if previous >= AudioTransitionPhase::Fading as u8 {
                 return false;
             }
             self.sample.store(sample, Ordering::Relaxed);
@@ -129,12 +129,12 @@ impl TransitionProgress {
         }
         let mut previous = self.phase.load(Ordering::Acquire);
         loop {
-            if previous >= TransitionPhase::Fading as u8 {
+            if previous >= AudioTransitionPhase::Fading as u8 {
                 return false;
             }
             match self.phase.compare_exchange_weak(
                 previous,
-                TransitionPhase::Cancelled as u8,
+                AudioTransitionPhase::Cancelled as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             ) {
@@ -146,27 +146,29 @@ impl TransitionProgress {
     pub fn cancellation_won(&self) -> bool {
         let cancelled = self
             .cancellation
-            .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
+            .query(|| self.phase.load(Ordering::Acquire) == AudioTransitionPhase::Cancelled as u8);
         if cancelled && self.replaying {
-            self.phase.store(TransitionPhase::Cancelled as u8, Ordering::Release);
+            self.phase
+                .store(AudioTransitionPhase::Cancelled as u8, Ordering::Release);
         }
         cancelled
     }
 
     pub fn fade_sample(&self) -> Option<u64> {
-        (self.phase.load(Ordering::Acquire) == TransitionPhase::Fading as u8)
+        (self.phase.load(Ordering::Acquire) == AudioTransitionPhase::Fading as u8)
             .then(|| self.departure.load(Ordering::Relaxed))
     }
     pub fn commit_fade(&self, departure: u64, destination: u64) -> bool {
         self.departure.store(departure, Ordering::Relaxed);
         let committed = self
             .fade_commit
-            .query(|| self.publish(TransitionPhase::Fading, destination));
+            .query(|| self.publish(AudioTransitionPhase::Fading, destination));
         if self.replaying {
             if committed {
-                self.publish(TransitionPhase::Fading, destination);
+                self.publish(AudioTransitionPhase::Fading, destination);
             } else {
-                self.phase.store(TransitionPhase::Cancelled as u8, Ordering::Release);
+                self.phase
+                    .store(AudioTransitionPhase::Cancelled as u8, Ordering::Release);
             }
         }
         committed
@@ -192,20 +194,22 @@ impl TransitionProgress {
         self.sample.store(sample, Ordering::Relaxed);
     }
 
-    pub fn read(&self) -> (TransitionPhase, u64) {
+    pub fn read(&self) -> (AudioTransitionPhase, u64) {
         let phase = match self.phase.load(Ordering::Acquire) {
-            1 => TransitionPhase::WaitingForData,
-            2 => TransitionPhase::Scheduled,
-            3 => TransitionPhase::Fading,
-            5 => TransitionPhase::Cancelled,
-            6 => TransitionPhase::Rejected,
-            _ => TransitionPhase::Preparing,
+            1 => AudioTransitionPhase::WaitingForData,
+            2 => AudioTransitionPhase::Scheduled,
+            3 => AudioTransitionPhase::Fading,
+            5 => AudioTransitionPhase::Cancelled,
+            6 => AudioTransitionPhase::Rejected,
+            _ => AudioTransitionPhase::Preparing,
         };
         let sample = self.sample.load(Ordering::Relaxed);
         match self.start.state() {
-            acacia_audio_voice::voice::group::GroupStartState::Started(sample) => (TransitionPhase::Started, sample),
-            acacia_audio_voice::voice::group::GroupStartState::Cancelled => (TransitionPhase::Cancelled, sample),
-            acacia_audio_voice::voice::group::GroupStartState::Rejected => (TransitionPhase::Rejected, sample),
+            acacia_audio_voice::voice::group::GroupStartState::Started(sample) => {
+                (AudioTransitionPhase::Started, sample)
+            }
+            acacia_audio_voice::voice::group::GroupStartState::Cancelled => (AudioTransitionPhase::Cancelled, sample),
+            acacia_audio_voice::voice::group::GroupStartState::Rejected => (AudioTransitionPhase::Rejected, sample),
             acacia_audio_voice::voice::group::GroupStartState::Waiting => (phase, sample),
         }
     }
@@ -213,12 +217,12 @@ impl TransitionProgress {
 
 #[derive(Clone)]
 pub struct TransitionObservation {
-    pub status: TransitionStatus,
+    pub status: AudioTransitionStatus,
     pub progress: Option<Arc<TransitionProgress>>,
 }
 
 impl TransitionObservation {
-    pub fn read(&self) -> TransitionStatus {
+    pub fn read(&self) -> AudioTransitionStatus {
         let mut status = self.status;
         if let Some(progress) = &self.progress {
             let (phase, sample) = progress.read();

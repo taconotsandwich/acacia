@@ -10,7 +10,7 @@ use acacia_audio_spatial::{
     spatial::occlusion::AudioOcclusion,
 };
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-use acacia_audio_spatial::{geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection};
+use acacia_audio_spatial::{geometry::GeometryOcclusionStatus, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -172,7 +172,7 @@ impl AudioState {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let selected = listeners.select(
-                ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire)),
+                AudioListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire)),
                 position.unwrap_or(Vec3::ZERO),
             );
             let mask = selected.iter().fold(0, |mask, (index, _, _)| mask | (1 << index));

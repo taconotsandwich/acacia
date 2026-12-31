@@ -222,10 +222,10 @@ impl Playing {
     }
 }
 
-fn selection() -> ListenerSelection {
-    ListenerSelection {
+fn selection() -> AudioListenerSelection {
+    AudioListenerSelection {
         mask: 1,
-        blend: ListenerBlend::Weighted,
+        blend: AudioListenerBlend::Weighted,
     }
 }
 

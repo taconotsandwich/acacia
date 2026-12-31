@@ -23,7 +23,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::AudioState;
 use acacia_audio_event_model::{AudioEvent, EventTransition, Instrument, TransitionDestination, stinger::MusicSync};
-use acacia_audio_mixer::{event::TransitionLatePolicy, event::transition_status::TransitionPhase};
+use acacia_audio_mixer::{event::AudioTransitionLatePolicy, event::transition_status::AudioTransitionPhase};
 
 /// The part of a pending transition that is specific to an event destination.
 pub(in crate::event) struct EventJump {
@@ -123,7 +123,7 @@ pub(super) fn inherited_controls(instance: &EventInstance) -> (f32, f32) {
     (volume, playback_rate)
 }
 
-fn set_phase(instance: &mut EventInstance, phase: TransitionPhase) {
+fn set_phase(instance: &mut EventInstance, phase: AudioTransitionPhase) {
     if let Some(observation) = &mut instance.last_transition {
         observation.status.phase = phase;
     }
@@ -373,7 +373,7 @@ impl AudioEvents {
             return Ok(None);
         }
         if !instrument_ready(instance, tick)? {
-            set_phase(instance, TransitionPhase::WaitingForData);
+            set_phase(instance, AudioTransitionPhase::WaitingForData);
             return Ok(None);
         }
         let source = Arc::clone(&instance.definition);
@@ -403,7 +403,7 @@ impl AudioEvents {
             )));
         }
         let Some(definition) = handle.get() else {
-            set_phase(instance, TransitionPhase::WaitingForData);
+            set_phase(instance, AudioTransitionPhase::WaitingForData);
             return Ok(None);
         };
         // After a pause in the bridge the departure is settled.
@@ -429,7 +429,7 @@ impl AudioEvents {
         request.seconds = seconds;
         request.event.as_mut().expect("event jump").held = Some(held);
         if let Some(observation) = &mut instance.last_transition {
-            observation.status.phase = TransitionPhase::Preparing;
+            observation.status.phase = AudioTransitionPhase::Preparing;
             observation.status.destination_seconds = seconds;
         }
         Ok(Some(held))
@@ -485,7 +485,7 @@ impl AudioEvents {
             let clock = tick.beat.clock_sample();
             let at = request.at.as_ref().expect("selected boundary").dsp_sample();
             if !self.destination_ready(held) {
-                if clock >= at && policy == TransitionLatePolicy::WaitForReady {
+                if clock >= at && policy == AudioTransitionLatePolicy::WaitForReady {
                     self.move_boundary(instance, index, quantization, tick, held)?;
                 }
                 self.tick_destination(held, tick)?;
@@ -493,7 +493,7 @@ impl AudioEvents {
             let request = instance.transition.as_mut().expect("pending transition");
             let at = request.at.as_ref().expect("selected boundary").dsp_sample();
             let ready = self.destination_ready(held);
-            let deadline = clock >= at && policy == TransitionLatePolicy::KeepDeadline;
+            let deadline = clock >= at && policy == AudioTransitionLatePolicy::KeepDeadline;
             if !ready && !deadline {
                 return Ok(false);
             }
@@ -505,7 +505,7 @@ impl AudioEvents {
             let request = instance.transition.as_mut().expect("pending transition");
             let jump = request.event.as_mut().expect("event jump");
             jump.stop_sent = true;
-            set_phase(instance, TransitionPhase::Scheduled);
+            set_phase(instance, AudioTransitionPhase::Scheduled);
         }
         let request = instance.transition.as_ref().expect("pending transition");
         let at = request.at.clone().expect("selected boundary");
@@ -538,7 +538,7 @@ impl AudioEvents {
     fn commit_jump(&mut self, id: AudioEventId, instance: &mut EventInstance, held: AudioEventId, start: u64) {
         let mut request = instance.transition.take().expect("pending transition");
         if let Some(observation) = &mut instance.last_transition {
-            observation.status.phase = TransitionPhase::Started;
+            observation.status.phase = AudioTransitionPhase::Started;
             observation.status.start_sample = Some(start);
         }
         if let Some(voice) = request.instrument_voice.take() {

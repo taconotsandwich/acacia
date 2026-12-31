@@ -11,7 +11,7 @@ use acacia_audio_event_model::child_options::ChildOptions;
 use acacia_audio_event_model::playlist::MusicPlaylist;
 use acacia_audio_event_model::playlist::PlaylistItem;
 use acacia_audio_event_model::stinger::MusicSync;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::{event::parameter::AudioEventParameterFlags, event::parameter::ParameterKind};
 
@@ -328,7 +328,7 @@ fn a_source_jumps_into_a_playlist_on_its_exit_cue_and_the_playlist_goes_on() {
             automatic: false,
             quantization: Quantization::Immediate,
             fade: AudioFade::NONE,
-            late_policy: TransitionLatePolicy::default(),
+            late_policy: AudioTransitionLatePolicy::default(),
         }];
         let id = begin(&mut h, source);
         let lead = render_for(&mut h, 480, block);

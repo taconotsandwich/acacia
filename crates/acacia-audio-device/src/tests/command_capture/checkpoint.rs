@@ -14,8 +14,9 @@ use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::{
     GeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
-    spatial::listeners::ListenerZoneFilter, spatial::occlusion::AudioOcclusion,
+    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerZoneFilter,
+    spatial::occlusion::AudioOcclusion,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{PlacedZone3D, ZoneLayerMask};
@@ -265,9 +266,9 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
             run.audio
                 .set_voice_listeners(
                     id,
-                    ListenerSelection {
+                    AudioListenerSelection {
                         mask: 255,
-                        blend: ListenerBlend::Weighted,
+                        blend: AudioListenerBlend::Weighted,
                     },
                 )
                 .unwrap();

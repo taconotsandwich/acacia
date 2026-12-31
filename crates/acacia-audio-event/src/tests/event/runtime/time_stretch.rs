@@ -6,7 +6,7 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
 fn single() -> AudioEvent {
     definition(Instrument::Single { clip: "tone".into() })
@@ -20,7 +20,7 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
     data.time_stretch = AudioTimeStretchOptions {
         tempo: 0.5,
         transpose_semitones: 7.0,
-        quality: TimeStretchQuality::LowLatency,
+        quality: AudioTimeStretchQuality::LowLatency,
     };
     data.timeline.markers.push(Marker {
         name: "cue".into(),
@@ -100,7 +100,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     leaf.time_stretch = AudioTimeStretchOptions {
         tempo: 0.5,
         transpose_semitones: 5.0,
-        quality: TimeStretchQuality::LowLatency,
+        quality: AudioTimeStretchQuality::LowLatency,
     };
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -124,7 +124,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
         AudioTimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 3.0,
-            quality: TimeStretchQuality::LowLatency,
+            quality: AudioTimeStretchQuality::LowLatency,
         }
     );
     h.render(64);
@@ -136,7 +136,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
         AudioTimeStretchOptions {
             tempo: 0.25,
             transpose_semitones: 24.0,
-            quality: TimeStretchQuality::LowLatency,
+            quality: AudioTimeStretchQuality::LowLatency,
         }
     );
     assert_eq!(h.events.instance(child).unwrap().time_stretch().tempo, 0.5);
@@ -186,7 +186,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
         .set_time_stretch(
             id,
             AudioTimeStretchOptions {
-                quality: TimeStretchQuality::LowLatency,
+                quality: AudioTimeStretchQuality::LowLatency,
                 ..Default::default()
             },
         )
@@ -203,7 +203,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
     assert!(h.events.set_transpose_semitones(id, 25.0).is_err());
     assert_eq!(
         h.events.instance(id).unwrap().time_stretch().quality,
-        TimeStretchQuality::LowLatency
+        AudioTimeStretchQuality::LowLatency
     );
     assert_eq!(h.events.instance(id).unwrap().time_stretch().tempo, 1.0);
     h.events.stop(id, AudioFade::NONE).unwrap();
@@ -228,7 +228,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
         },
     ] {
         let mut data = definition(instrument);
-        data.time_stretch.quality = TimeStretchQuality::HighQuality;
+        data.time_stretch.quality = AudioTimeStretchQuality::HighQuality;
         assert!(data.validate().is_err());
     }
 }

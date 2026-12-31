@@ -5,8 +5,8 @@ use crate::command_capture::RecordedTransition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::TransitionBridge;
-use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_voice::voice::group::GroupStart;
 use std::sync::{
     Arc,
@@ -21,7 +21,10 @@ fn saved(log: &AudioCommandCaptureLog) -> &RecordedTransition {
 
 #[test]
 fn command_capture_checkpoint_resumes_waiting_transitions_across_recordings() {
-    for policy in [TransitionLatePolicy::WaitForReady, TransitionLatePolicy::KeepDeadline] {
+    for policy in [
+        AudioTransitionLatePolicy::WaitForReady,
+        AudioTransitionLatePolicy::KeepDeadline,
+    ] {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);
         let (transition, ready, _) = transitions::waiting(old, 80, false, policy);
@@ -54,7 +57,7 @@ fn command_capture_checkpoint_preserves_partly_rendered_transition_fades() {
     ] {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);
-        let (mut transition, ready, _) = transitions::waiting(old, 100, false, TransitionLatePolicy::WaitForReady);
+        let (mut transition, ready, _) = transitions::waiting(old, 100, false, AudioTransitionLatePolicy::WaitForReady);
         transition.fade = AudioFade {
             seconds: 80.5 / 48000.0,
             shape,
@@ -68,7 +71,7 @@ fn command_capture_checkpoint_preserves_partly_rendered_transition_fades() {
         let log = checkpoint::finish(run, capture);
         let state = saved(&log).checkpoint.unwrap();
         assert_eq!(state.fade_at, None);
-        assert_eq!(state.progress.phase, TransitionPhase::Fading as u8);
+        assert_eq!(state.progress.phase, AudioTransitionPhase::Fading as u8);
     }
 }
 
@@ -77,7 +80,7 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
     for start_bridge in [false, true] {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);
-        let (mut transition, ready, _) = transitions::waiting(old, 11, true, TransitionLatePolicy::KeepDeadline);
+        let (mut transition, ready, _) = transitions::waiting(old, 11, true, AudioTransitionLatePolicy::KeepDeadline);
         let bridge_ready = Arc::new(AtomicBool::new(start_bridge));
         let gate = Arc::new(
             GroupStart::new(
@@ -140,7 +143,7 @@ fn command_capture_checkpoint_preserves_transition_cancellation_and_stopping() {
     for mode in 0..4 {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);
-        let (transition, _, progress) = transitions::waiting(old, 300, false, TransitionLatePolicy::WaitForReady);
+        let (transition, _, progress) = transitions::waiting(old, 300, false, AudioTransitionLatePolicy::WaitForReady);
         run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(31);
         if mode == 0 {
@@ -167,7 +170,7 @@ fn command_capture_checkpoint_preserves_transition_cancellation_and_stopping() {
 fn command_capture_checkpoint_rejects_invalid_pending_transition_state() {
     let mut run = Run::new();
     let old = transitions::old_voice(&mut run);
-    let (transition, ready, _) = transitions::waiting(old, 80, false, TransitionLatePolicy::WaitForReady);
+    let (transition, ready, _) = transitions::waiting(old, 80, false, AudioTransitionLatePolicy::WaitForReady);
     run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(31);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -198,7 +201,7 @@ fn command_capture_checkpoint_rejects_invalid_pending_transition_state() {
 fn command_capture_checkpoint_keeps_ready_decisions_relative_to_each_capture() {
     let mut run = Run::new();
     let old = transitions::old_voice(&mut run);
-    let (transition, ready, _) = transitions::waiting(old, 1000, false, TransitionLatePolicy::WaitForReady);
+    let (transition, ready, _) = transitions::waiting(old, 1000, false, AudioTransitionLatePolicy::WaitForReady);
     ready.store(true, Ordering::Release);
     run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(31);
@@ -218,8 +221,8 @@ fn command_capture_checkpoint_keeps_ready_decisions_relative_to_each_capture() {
 fn command_capture_checkpoint_preserves_vacant_transition_slots() {
     let mut run = Run::new();
     let old = transitions::old_voice(&mut run);
-    let (first, _, cancel) = transitions::waiting(old, 300, false, TransitionLatePolicy::WaitForReady);
-    let (mut second, ready, _) = transitions::waiting(old, 100, false, TransitionLatePolicy::WaitForReady);
+    let (first, _, cancel) = transitions::waiting(old, 300, false, AudioTransitionLatePolicy::WaitForReady);
+    let (mut second, ready, _) = transitions::waiting(old, 100, false, AudioTransitionLatePolicy::WaitForReady);
     second.voices[0].as_mut().unwrap().id = AudioVoiceId(91);
     run.audio.try_send(AudioCommand::TransitionGroup(first)).unwrap();
     run.audio.try_send(AudioCommand::TransitionGroup(second)).unwrap();

@@ -250,7 +250,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
                 fade_at: None,
                 fade_ready: false,
                 fade: AudioFade::linear(0.002),
-                late_policy: acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
+                late_policy: acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
                 overlap: false,
                 bridge: None,
                 rate: 48_000,

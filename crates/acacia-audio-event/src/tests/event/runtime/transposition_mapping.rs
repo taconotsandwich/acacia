@@ -10,7 +10,7 @@ use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
 fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEvent {
     let mut data = definition(instrument);
@@ -114,7 +114,7 @@ fn nested_global_and_local_pitch_curves_compose_before_start_and_react_live() {
     h.clip("tone", 48_000);
     let mut leaf = mapped(single(), "global_pitch", true);
     leaf.time_stretch.transpose_semitones = 5.0;
-    leaf.time_stretch.quality = TimeStretchQuality::LowLatency;
+    leaf.time_stretch.quality = AudioTimeStretchQuality::LowLatency;
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, leaf);
@@ -147,7 +147,7 @@ fn nested_global_and_local_pitch_curves_compose_before_start_and_react_live() {
     assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 7.0);
     assert_eq!(
         h.audio.time_stretch(voice).unwrap().quality,
-        TimeStretchQuality::LowLatency
+        AudioTimeStretchQuality::LowLatency
     );
     assert_eq!(
         h.events.instance(child).unwrap().time_stretch().transpose_semitones,

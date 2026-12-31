@@ -2,7 +2,7 @@ use super::*;
 use crate::conversions::IntoFfi;
 use acacia_audio_device::Audio;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
-use acacia_audio_spatial::spatial::listeners::ListenerSelection;
+use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -120,7 +120,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         listener_blend: 1,
         ..Default::default()
     };
-    assert_eq!(resolve(&options).unwrap().listeners, ListenerSelection::default());
+    assert_eq!(resolve(&options).unwrap().listeners, AudioListenerSelection::default());
     options.flags = 1 << 17;
     let resolved = resolve(&options).unwrap();
     options.listener_blend = 2;

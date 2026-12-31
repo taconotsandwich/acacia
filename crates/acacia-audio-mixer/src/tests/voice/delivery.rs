@@ -115,7 +115,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
                 fade_at: None,
                 fade_ready: false,
                 fade: AudioFade::NONE,
-                late_policy: crate::TransitionLatePolicy::WaitForReady,
+                late_policy: crate::AudioTransitionLatePolicy::WaitForReady,
                 overlap: false,
                 bridge: None,
                 rate: 48_000,

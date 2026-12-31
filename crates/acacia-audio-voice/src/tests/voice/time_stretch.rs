@@ -29,10 +29,10 @@ fn buffered_input(index: &mut u64, length: u64, samples: &mut [f32]) -> InputFra
 fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_end() {
     const LENGTH: u64 = 24_000;
     for (tempo, transpose, rate, quality) in [
-        (0.7, 0.0, 1.0, TimeStretchQuality::Balanced),
-        (1.3, 7.0, 1.0, TimeStretchQuality::LowLatency),
-        (1.0, -12.0, 1.5, TimeStretchQuality::HighQuality),
-        (4.0, 24.0, 0.75, TimeStretchQuality::Balanced),
+        (0.7, 0.0, 1.0, AudioTimeStretchQuality::Balanced),
+        (1.3, 7.0, 1.0, AudioTimeStretchQuality::LowLatency),
+        (1.0, -12.0, 1.5, AudioTimeStretchQuality::HighQuality),
+        (4.0, 24.0, 0.75, AudioTimeStretchQuality::Balanced),
     ] {
         let options = AudioTimeStretchOptions {
             tempo,

@@ -123,7 +123,7 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
         AudioTimeStretchOptions {
             tempo: 0.5,
             transpose_semitones: -3.0,
-            quality: TimeStretchQuality::LowLatency,
+            quality: AudioTimeStretchQuality::LowLatency,
         }
     );
     enter_world(&mut world, |_| {

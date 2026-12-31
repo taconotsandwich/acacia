@@ -1,7 +1,9 @@
 use acacia_audio_core::AmbisonicFormatInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioSpeakerLayout};
-use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace, ListenerSelection, ListenerSet, PreparedSpatialParams};
+use acacia_audio_spatial::{
+    AmbisonicOptions, AmbisonicSpace, AudioListenerSelection, ListenerSet, PreparedSpatialParams,
+};
 use glam::{Mat3, Quat, Vec3};
 
 #[path = "soundfield_paths.rs"]
@@ -77,7 +79,7 @@ impl PreparedAmbisonic {
     pub(crate) fn configure(
         &mut self,
         listeners: &ListenerSet,
-        selection: ListenerSelection,
+        selection: AudioListenerSelection,
         spatial: Option<&PreparedSpatialParams>,
     ) {
         let selected = listeners.select(selection, spatial.map_or(Vec3::ZERO, |spatial| spatial.position));

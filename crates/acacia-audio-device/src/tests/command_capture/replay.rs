@@ -18,7 +18,7 @@ use acacia_audio_mixer::{
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::oscillator::AudioOscillatorOptions,
-    voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+    voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality,
 };
 
 #[cfg(feature = "analysis")]
@@ -353,7 +353,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
                 time_stretch: AudioTimeStretchOptions {
                     tempo: 0.7,
                     transpose_semitones: 2.5,
-                    quality: TimeStretchQuality::LowLatency,
+                    quality: AudioTimeStretchQuality::LowLatency,
                 },
                 ..Default::default()
             },

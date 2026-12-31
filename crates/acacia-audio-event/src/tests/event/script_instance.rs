@@ -11,16 +11,16 @@ use acacia_audio_event_model::{
 };
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::{AudioEventParameterFlags, AudioEventParameterInfo, ParameterKind};
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
-use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_spatial::spatial::listeners::{ListenerBlend, ListenerSelection};
+use acacia_audio_spatial::spatial::listeners::{AudioListenerBlend, AudioListenerSelection};
 use acacia_audio_voice::voice::modulation::{LfoWaveform, Modulator, ModulatorSource};
 use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
-use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, TimeStretchQuality};
+use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, AudioTimeStretchQuality};
 use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression};
 use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::server::AssetServer;
@@ -574,7 +574,7 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
     prog_def.time_stretch = AudioTimeStretchOptions {
         tempo: 1.0,
         transpose_semitones: 0.0,
-        quality: TimeStretchQuality::Balanced,
+        quality: AudioTimeStretchQuality::Balanced,
     };
     let prog_ref = rig.register_event("events/dialogue", prog_def);
 
@@ -623,9 +623,9 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         assert!(inst.get_modulator(ctx, 1).unwrap().is_none());
 
         // Listeners.
-        let sel = ListenerSelection {
+        let sel = AudioListenerSelection {
             mask: 0b11,
-            blend: ListenerBlend::Weighted,
+            blend: AudioListenerBlend::Weighted,
         };
         assert_eq!(inst.listeners(ctx).unwrap(), None);
         inst.set_listeners(ctx, Some(sel)).unwrap();
@@ -638,7 +638,7 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
             AudioTimeStretchOptions {
                 tempo: 1.5,
                 transpose_semitones: 2.0,
-                quality: TimeStretchQuality::HighQuality,
+                quality: AudioTimeStretchQuality::HighQuality,
             },
         )
         .unwrap();
@@ -690,7 +690,7 @@ fn transitions_and_borrowed_nested_child_parent_views() {
             },
             quantization: Quantization::NextBar,
             fade: AudioFade::linear(0.05),
-            late_policy: TransitionLatePolicy::WaitForReady,
+            late_policy: AudioTransitionLatePolicy::WaitForReady,
             automatic: false,
             instrument: None,
             bridge_seconds: None,
@@ -739,11 +739,11 @@ fn transitions_and_borrowed_nested_child_parent_views() {
 
         // Trigger and cancel a transition on the playing child.
         child
-            .trigger_transition(ctx, "to_bridge", Some(TransitionLatePolicy::KeepDeadline))
+            .trigger_transition(ctx, "to_bridge", Some(AudioTransitionLatePolicy::KeepDeadline))
             .unwrap();
         let status = child.transition(ctx).unwrap().expect("transition status");
-        assert_eq!(status.phase, TransitionPhase::Preparing);
-        assert_eq!(status.late_policy, TransitionLatePolicy::KeepDeadline);
+        assert_eq!(status.phase, AudioTransitionPhase::Preparing);
+        assert_eq!(status.late_policy, AudioTransitionLatePolicy::KeepDeadline);
         assert!(child.cancel_transition(ctx).unwrap());
         assert!(child.trigger_transition(ctx, "missing", None).is_err());
 

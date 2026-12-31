@@ -5,7 +5,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
-use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 use acacia_audio_voice::{voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency};
 
 use super::streams::{finish, pcm, start};
@@ -322,7 +322,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                             AudioTimeStretchOptions {
                                 tempo: 0.713,
                                 transpose_semitones: 2.317,
-                                quality: TimeStretchQuality::LowLatency,
+                                quality: AudioTimeStretchQuality::LowLatency,
                             },
                             1,
                             48000,

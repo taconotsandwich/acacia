@@ -35,7 +35,7 @@ pub use spatial::hrtf::{AudioSpatializer, HrtfSpatializer, PanningSpatializer};
 #[cfg(feature = "hrtf")]
 pub use spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
 pub use spatial::listeners::{
-    AudioListener, ListenerBlend, ListenerSelection, ListenerSet, ListenerZoneFilter, MAX_LISTENERS,
+    AudioListener, AudioListenerBlend, AudioListenerSelection, ListenerSet, ListenerZoneFilter, MAX_LISTENERS,
 };
 pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{

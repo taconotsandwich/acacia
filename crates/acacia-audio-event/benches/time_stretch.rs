@@ -4,7 +4,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality};
+use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{Criterion, criterion_main};
 
@@ -13,7 +13,7 @@ const CHANNELS: usize = 2;
 
 #[derive(Clone, Copy)]
 struct Case {
-    quality: TimeStretchQuality,
+    quality: AudioTimeStretchQuality,
     tempo: f32,
     transpose: f32,
     voices: usize,
@@ -23,7 +23,7 @@ struct Case {
 
 impl Case {
     const fn new(
-        quality: TimeStretchQuality,
+        quality: AudioTimeStretchQuality,
         tempo: f32,
         transpose: f32,
         voices: usize,
@@ -100,163 +100,163 @@ fn time_stretch(c: &mut Criterion<Instructions>) {
         [
             (
                 "audio.time-stretch.low-latency.tempo-1.transpose-0.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 1.0, 0.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 1.0, 0.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.25, 24.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.25, 24.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 1.3, -7.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 1.3, -7.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 4.0, -24.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 4.0, -24.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 4, 128, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 4, 128, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 4, 256, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 4, 256, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 4, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 4, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 4, 1024, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 4, 1024, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 16, 128, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 16, 128, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 16, 256, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 16, 256, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 16, 512, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 16, 512, 4)
             ),
             (
                 "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4",
-                Case::new(TimeStretchQuality::LowLatency, 0.75, 7.0, 16, 1024, 4)
+                Case::new(AudioTimeStretchQuality::LowLatency, 0.75, 7.0, 16, 1024, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-1.transpose-0.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 1.0, 0.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 1.0, 0.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.25, 24.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.25, 24.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 1.3, -7.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 1.3, -7.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 4.0, -24.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 4.0, -24.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 4, 128, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 4, 128, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 4, 256, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 4, 256, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 4, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 4, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 4, 1024, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 4, 1024, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 16, 128, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 16, 128, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 16, 256, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 16, 256, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 16, 512, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 16, 512, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 16, 1024, 4)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 16, 1024, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-1.transpose-0.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 1.0, 0.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 1.0, 0.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.25, 24.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.25, 24.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 1.3, -7.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 1.3, -7.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 4.0, -24.0, 1, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 4.0, -24.0, 1, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 4, 128, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 4, 128, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 4, 256, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 4, 256, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 4, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 4, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 4, 1024, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 4, 1024, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 16, 128, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 16, 128, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 16, 256, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 16, 256, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 16, 512, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 16, 512, 4)
             ),
             (
                 "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4",
-                Case::new(TimeStretchQuality::HighQuality, 0.75, 7.0, 16, 1024, 4)
+                Case::new(AudioTimeStretchQuality::HighQuality, 0.75, 7.0, 16, 1024, 4)
             ),
             (
                 "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-60",
-                Case::new(TimeStretchQuality::Balanced, 0.75, 7.0, 4, 512, 60)
+                Case::new(AudioTimeStretchQuality::Balanced, 0.75, 7.0, 4, 512, 60)
             ),
         ],
         |b, case| {

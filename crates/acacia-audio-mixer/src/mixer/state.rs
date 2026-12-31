@@ -72,7 +72,7 @@ pub struct ActiveVoice {
     pub routing_epoch: u64,
     pub compensation_tail: usize,
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
-    pub listeners: acacia_audio_spatial::ListenerSelection,
+    pub listeners: acacia_audio_spatial::AudioListenerSelection,
     pub monitor: Option<acacia_audio_voice::voice::monitor::AudioVoiceMonitor>,
     pub(crate) marker_writer: Option<acacia_audio_voice::voice::monitor::MarkerWriter>,
     pub id: AudioVoiceId,

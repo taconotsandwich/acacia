@@ -11,7 +11,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the listener model: `ListenerSet` with `MAX_LISTENERS` slots,
-  `ListenerSelection` masks, `ListenerBlend` and `ListenerZoneFilter`.
+  `AudioListenerSelection` masks, `AudioListenerBlend` and `ListenerZoneFilter`.
 - Owns per-voice spatial parameters (`SpatialParams`, `Attenuation`,
   `AudioCone`, `AudioOcclusion`) and the math that turns them into
   gain, pan and pitch.
@@ -29,7 +29,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `schema` | Scene components: `AudioListener2D`, `AudioListener3D`, `AudioRoom`, `AudioPortal`, `AudioDiffractionSettings`, `AudioSurface`, `AudioSurfaceMaterial`, `AudioReflectSettings`, `MultiPositionEmitter`, `MultiPositionMode` |
-| `spatial::listeners` | `AudioListener`, `ListenerSet`, `ListenerSelection`, `ListenerBlend`, `ListenerZoneFilter`, `ListenerMix`, `listener_gain`; `descriptors` |
+| `spatial::listeners` | `AudioListener`, `ListenerSet`, `AudioListenerSelection`, `AudioListenerBlend`, `ListenerZoneFilter`, `ListenerMix`, `listener_gain`; `descriptors` |
 | `spatial::attenuation`, `spatial::cone`, `spatial::doppler`, `spatial::panning` | `Attenuation`, `AudioAttenuationMode` (including a custom curve); `AudioCone`; `doppler_pitch`; `constant_power_pan`, `compute_pan_angle` |
 | `spatial::hrtf` | `AudioSpatializer`, `HrtfSpatializer`, `PanningSpatializer`, `build`; `HrtfDataset`, `HrtfMeasurement`, `MeasuredHrtf` (`hrtf`) |
 | `spatial::speakers`, `spatial::speaker_output` | `SpeakerPanner` over a layout's speaker triangles and pairs; `SpeakerOutput` with LFE and stereo mixdown matrices |
@@ -44,7 +44,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Key types
 
 - `ListenerSet`: eight fixed slots, starting with listener zero at the
-  origin. A voice's `ListenerSelection` mask picks slots; each listener
+  origin. A voice's `AudioListenerSelection` mask picks slots; each listener
   is spatialized on its own, then weighted and summed.
 - `HrtfSpatializer`: the render-thread trait every spatializer
   implements; its `latency_frames` stays constant across direction

@@ -14,7 +14,7 @@ pub struct VoiceTransition {
     pub fade_at: Option<u64>,
     pub fade_ready: bool,
     pub fade: AudioFade,
-    pub late_policy: crate::TransitionLatePolicy,
+    pub late_policy: crate::AudioTransitionLatePolicy,
     pub overlap: bool,
     pub bridge: Option<TransitionBridge>,
     pub rate: u32,
@@ -43,7 +43,9 @@ impl VoiceTransition {
     }
 
     pub(crate) fn waiting_for_data(&self) -> bool {
-        self.late_policy == crate::TransitionLatePolicy::WaitForReady && !self.start.primed() && !self.start.cancelled()
+        self.late_policy == crate::AudioTransitionLatePolicy::WaitForReady
+            && !self.start.primed()
+            && !self.start.cancelled()
     }
     pub fn contains(&self, id: AudioVoiceId) -> bool {
         self.voices.iter().flatten().any(|voice| voice.id == id)
@@ -191,7 +193,7 @@ pub trait VoiceTransitionInternal {
         fade_at: Option<u64>,
         fade_ready: bool,
         fade: AudioFade,
-        late_policy: crate::TransitionLatePolicy,
+        late_policy: crate::AudioTransitionLatePolicy,
         overlap: bool,
         bridge: Option<TransitionBridge>,
         rate: u32,
@@ -209,7 +211,7 @@ impl VoiceTransitionInternal for VoiceTransition {
         fade_at: Option<u64>,
         fade_ready: bool,
         fade: AudioFade,
-        late_policy: crate::TransitionLatePolicy,
+        late_policy: crate::AudioTransitionLatePolicy,
         overlap: bool,
         bridge: Option<TransitionBridge>,
         rate: u32,

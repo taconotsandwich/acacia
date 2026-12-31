@@ -48,7 +48,7 @@ pub struct VoiceStart {
     pub sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
-    pub listeners: acacia_audio_spatial::ListenerSelection,
+    pub listeners: acacia_audio_spatial::AudioListenerSelection,
     pub monitor: Option<acacia_audio_voice::voice::monitor::AudioVoiceMonitor>,
     pub bus: AudioBusId,
     pub priority: u8,
@@ -404,7 +404,7 @@ pub enum AudioCommand {
     UpdateVoice {
         source_rotation: Option<glam::Quat>,
         voice_id: AudioVoiceId,
-        listeners: acacia_audio_spatial::ListenerSelection,
+        listeners: acacia_audio_spatial::AudioListenerSelection,
         volume: f32,
         playback_rate: f32,
         pan: f32,
@@ -539,7 +539,7 @@ pub enum AudioCommand {
     },
     SetVoiceListeners {
         voice_id: AudioVoiceId,
-        selection: acacia_audio_spatial::ListenerSelection,
+        selection: acacia_audio_spatial::AudioListenerSelection,
     },
     SetMasterVolume {
         volume: f32,

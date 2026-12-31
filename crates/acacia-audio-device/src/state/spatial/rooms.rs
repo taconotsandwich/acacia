@@ -9,7 +9,7 @@ use super::super::spatial::{ListenerRoomSnapshot, RoomPortalSnapshot, SpatialRoo
 use crate::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::SpatialCommand;
-use acacia_audio_spatial::spatial::listeners::{ListenerSelection, ListenerSet, MAX_LISTENERS};
+use acacia_audio_spatial::spatial::listeners::{AudioListenerSelection, ListenerSet, MAX_LISTENERS};
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::spatial::rooms::reflections::{ReflectionScene, ReflectiveRoom};
@@ -129,14 +129,14 @@ impl AudioState {
                 .position
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let selection = ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
+            let selection = AudioListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
             let diffraction = &self.lanes.spatial.diffraction;
             let paths = position.map_or_else(VoicePaths::default, |position| {
                 let mut merged = VoicePaths::default();
                 let emitter = self.voice_emitter(voice);
                 #[cfg(feature = "dimension-2d")]
                 {
-                    let sel = ListenerSelection {
+                    let sel = AudioListenerSelection {
                         mask: selection.mask & mask_2d,
                         ..selection
                     };
@@ -175,7 +175,7 @@ impl AudioState {
                 }
                 #[cfg(feature = "dimension-3d")]
                 {
-                    let sel = ListenerSelection {
+                    let sel = AudioListenerSelection {
                         mask: selection.mask & mask_3d,
                         ..selection
                     };
@@ -279,7 +279,7 @@ impl AudioState {
             if emitter.is_none() && !settings.enabled {
                 continue;
             }
-            let selection = ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
+            let selection = AudioListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
             // The listeners the mixer will mix this voice for, from the routes
             // it was given. What each of them hears is worked out from where it
             // really stands.

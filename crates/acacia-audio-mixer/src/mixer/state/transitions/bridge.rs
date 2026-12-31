@@ -56,7 +56,9 @@ impl MixerEngine {
         }
         let ready = group.start.primed() || group.start.cancelled();
         let capacity = free >= group.voices.iter().flatten().count();
-        if !bridge.fading && (group.late_policy == crate::TransitionLatePolicy::KeepDeadline || (ready && capacity)) {
+        if !bridge.fading
+            && (group.late_policy == crate::AudioTransitionLatePolicy::KeepDeadline || (ready && capacity))
+        {
             bridge.fading = true;
             if let Some(voice) = self.active_voices.get_mut(&bridge.voice) {
                 voice.transition_out = true;

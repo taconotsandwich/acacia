@@ -8,8 +8,8 @@
 //! `marker=<name>` and `sync=<sync>`.
 
 use acacia_audio::{
-    AudioFade, EventLayer, EventTransition, Quantization, TransitionCondition, TransitionDestination,
-    TransitionLatePolicy,
+    AudioFade, AudioTransitionLatePolicy, EventLayer, EventTransition, Quantization, TransitionCondition,
+    TransitionDestination,
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
@@ -63,10 +63,10 @@ fn parse_condition(text: &str) -> Result<TransitionCondition, Diagnostic> {
     })
 }
 
-fn parse_late(text: &str) -> Result<TransitionLatePolicy, Diagnostic> {
+fn parse_late(text: &str) -> Result<AudioTransitionLatePolicy, Diagnostic> {
     match text {
-        "wait_for_ready" => Ok(TransitionLatePolicy::WaitForReady),
-        "keep_deadline" => Ok(TransitionLatePolicy::KeepDeadline),
+        "wait_for_ready" => Ok(AudioTransitionLatePolicy::WaitForReady),
+        "keep_deadline" => Ok(AudioTransitionLatePolicy::KeepDeadline),
         other => Err(error(
             FIELD,
             format!("'{other}' is not wait_for_ready or keep_deadline."),
@@ -92,7 +92,7 @@ fn parse_row(row: &str, kept: Option<&EventTransition>) -> Result<EventTransitio
         automatic: false,
         quantization: Quantization::Immediate,
         fade: default_fade(),
-        late_policy: TransitionLatePolicy::default(),
+        late_policy: AudioTransitionLatePolicy::default(),
     };
     let unknown = |part: &str| error(FIELD, format!("'{part}' is not a transition's setting."));
     for part in parts {
@@ -210,7 +210,7 @@ fn transition_row(transition: &EventTransition) -> Result<String, String> {
     if transition.fade != default_fade() {
         row.push_str(&format!(", fade={}", fade_text(transition.fade)));
     }
-    if transition.late_policy == TransitionLatePolicy::KeepDeadline {
+    if transition.late_policy == AudioTransitionLatePolicy::KeepDeadline {
         row.push_str(", late=keep_deadline");
     }
     if let Some(instrument) = &transition.instrument {

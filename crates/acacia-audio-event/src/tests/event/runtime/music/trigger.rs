@@ -15,7 +15,7 @@ use acacia_audio_event_model::{
     SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::MusicSync, stinger::Stinger,
     stinger::StingerTable, tempo::SegmentCues, tempo::TimelineTempo,
 };
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 
 const BEAT: usize = 24_000;
 
@@ -480,7 +480,7 @@ fn a_held_destination_leaves_the_grid_to_its_source_until_it_takes_over() {
             automatic: false,
             quantization: Quantization::Immediate,
             fade: AudioFade::NONE,
-            late_policy: TransitionLatePolicy::default(),
+            late_policy: AudioTransitionLatePolicy::default(),
         }];
         let id = begin(&mut h, source);
         let mut output = render_for(&mut h, 480, block);

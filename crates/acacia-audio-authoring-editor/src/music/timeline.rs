@@ -2,7 +2,7 @@
 //! its voices play at. The DSP clock schedules what this authors; the panel only
 //! writes what the runtime reads.
 
-use acacia_audio::{AudioEvent, Instrument, TimeStretchQuality};
+use acacia_audio::{AudioEvent, AudioTimeStretchQuality, Instrument};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::CurveEdit;
 use acacia_ui_api::UIEvent;
@@ -108,11 +108,11 @@ pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result
     Ok(())
 }
 
-fn quality_of(id: &str) -> Option<TimeStretchQuality> {
+fn quality_of(id: &str) -> Option<AudioTimeStretchQuality> {
     match id {
-        LOW_LATENCY => Some(TimeStretchQuality::LowLatency),
-        BALANCED => Some(TimeStretchQuality::Balanced),
-        HIGH_QUALITY => Some(TimeStretchQuality::HighQuality),
+        LOW_LATENCY => Some(AudioTimeStretchQuality::LowLatency),
+        BALANCED => Some(AudioTimeStretchQuality::Balanced),
+        HIGH_QUALITY => Some(AudioTimeStretchQuality::HighQuality),
         _ => None,
     }
 }
@@ -126,11 +126,11 @@ pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagno
     Ok(())
 }
 
-fn quality_text(quality: TimeStretchQuality) -> &'static str {
+fn quality_text(quality: AudioTimeStretchQuality) -> &'static str {
     match quality {
-        TimeStretchQuality::LowLatency => "low latency",
-        TimeStretchQuality::Balanced => "balanced",
-        TimeStretchQuality::HighQuality => "high quality",
+        AudioTimeStretchQuality::LowLatency => "low latency",
+        AudioTimeStretchQuality::Balanced => "balanced",
+        AudioTimeStretchQuality::HighQuality => "high quality",
     }
 }
 

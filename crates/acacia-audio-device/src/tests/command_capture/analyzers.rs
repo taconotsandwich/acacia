@@ -9,7 +9,7 @@ use acacia_audio_capture_api::RecordedAnalyzerBlock;
 use acacia_audio_capture_api::{RecordedAnalyzerEvent, RecordedAnalyzerObservation};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
@@ -235,7 +235,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     let old = transitions::old_voice(&mut run);
     run.render(33);
-    let (mut transition, ready, _) = transitions::waiting(old, 81, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 81, true, AudioTransitionLatePolicy::WaitForReady);
     ready.store(true, std::sync::atomic::Ordering::Release);
     let analyzer = SpectrumAnalyzer::new(
         &AudioSpectrumOptions {

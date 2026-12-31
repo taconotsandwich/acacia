@@ -7,7 +7,7 @@ use glam::Vec3;
 
 #[derive(Debug, Clone)]
 pub struct AudioSourceSettings {
-    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
+    pub listeners: acacia_audio_spatial::spatial::listeners::AudioListenerSelection,
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<AudioVoiceId>,

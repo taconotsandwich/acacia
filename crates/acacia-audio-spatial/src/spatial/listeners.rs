@@ -12,7 +12,7 @@ pub const MAX_LISTENERS: usize = 8;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum ListenerBlend {
+pub enum AudioListenerBlend {
     #[default]
     Nearest,
     Weighted,
@@ -21,21 +21,21 @@ pub enum ListenerBlend {
 /// Bit N selects listener slot N. An empty mask silences spatial playback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct ListenerSelection {
+pub struct AudioListenerSelection {
     pub mask: u8,
-    pub blend: ListenerBlend,
+    pub blend: AudioListenerBlend,
 }
 
-impl Default for ListenerSelection {
+impl Default for AudioListenerSelection {
     fn default() -> Self {
         Self {
             mask: u8::MAX,
-            blend: ListenerBlend::Nearest,
+            blend: AudioListenerBlend::Nearest,
         }
     }
 }
 
-impl ListenerSelection {}
+impl AudioListenerSelection {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -223,7 +223,7 @@ impl ListenerSet {
 
     /// Select by geometric distance or normalize positive listener weights.
     /// Equal distances choose the lowest slot, independent of insertion order.
-    pub fn select(&self, selection: ListenerSelection, position: Vec3) -> ListenerMix<'_> {
+    pub fn select(&self, selection: AudioListenerSelection, position: Vec3) -> ListenerMix<'_> {
         let mut weights = [0.0; MAX_LISTENERS];
         let mut distances = [0.0; MAX_LISTENERS];
         let mut nearest = None;
@@ -245,18 +245,18 @@ impl ListenerSet {
             }
         }
         match selection.blend {
-            ListenerBlend::Nearest => {
+            AudioListenerBlend::Nearest => {
                 weights.fill(0.0);
                 if let Some(index) = nearest {
                     weights[index] = 1.0;
                 }
             }
-            ListenerBlend::Weighted if total > 0.0 => {
+            AudioListenerBlend::Weighted if total > 0.0 => {
                 for weight in &mut weights {
                     *weight /= total;
                 }
             }
-            ListenerBlend::Weighted => {}
+            AudioListenerBlend::Weighted => {}
         }
         ListenerMix {
             listeners: self,
@@ -360,7 +360,7 @@ pub trait ListenerSelectionInternal: Sized {
     fn from_bits(bits: u16) -> Self;
 }
 
-impl ListenerSelectionInternal for ListenerSelection {
+impl ListenerSelectionInternal for AudioListenerSelection {
     fn bits(self) -> u16 {
         u16::from(self.mask) | ((self.blend as u16) << 8)
     }
@@ -369,9 +369,9 @@ impl ListenerSelectionInternal for ListenerSelection {
         Self {
             mask: bits as u8,
             blend: if bits & 0x100 == 0 {
-                ListenerBlend::Nearest
+                AudioListenerBlend::Nearest
             } else {
-                ListenerBlend::Weighted
+                AudioListenerBlend::Weighted
             },
         }
     }

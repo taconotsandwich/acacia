@@ -32,7 +32,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
                     false,
                     AudioFade::NONE,
                     Default::default(),
-                    acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
+                    acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
                     false,
                     None,
                 )
@@ -247,7 +247,7 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
             false,
             AudioFade::linear(0.1),
             Default::default(),
-            acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
+            acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
             overlap,
             None,
         );
@@ -331,7 +331,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
                 false,
                 AudioFade::linear(0.01),
                 Default::default(),
-                acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
+                acacia_audio_mixer::event::AudioTransitionLatePolicy::WaitForReady,
                 false,
                 bridge_frames,
             )

@@ -6,7 +6,7 @@ use acacia_audio_effects::effects::AudioEffectParameterInfo;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::mixer::BusCpuCost;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
-use acacia_audio_spatial::spatial::listeners::ListenerSelection;
+use acacia_audio_spatial::spatial::listeners::AudioListenerSelection;
 use acacia_audio_voice::voice::monitor::AudioVoiceStatus;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,7 @@ pub struct AudioVoiceInspection {
     pub dropped_markers: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
-    pub listeners: ListenerSelection,
+    pub listeners: AudioListenerSelection,
     pub sends: Vec<VoiceSend>,
     /// In processing order; the slot remains the handle's identity.
     pub effects: Vec<AudioEffectInspection>,
