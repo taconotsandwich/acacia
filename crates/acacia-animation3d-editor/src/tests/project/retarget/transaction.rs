@@ -189,6 +189,8 @@ fn creation_is_undoable_and_redo_cannot_overwrite_an_external_file() {
         ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         before.generation_sha256()
     );
+    // The undo removed the folder that the creation left empty.
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, b"external file").unwrap();
     assert!(matches!(
         operation.redo(&fixture.service),

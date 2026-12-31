@@ -129,6 +129,7 @@ acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-value = { path = "../acacia-value" }
 tempfile.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
