@@ -42,4 +42,31 @@ public readonly partial struct AudioVoice
             );
         }
     }
+
+    /// <summary>
+    /// Rotate the ACN/SN3D soundfield this voice plays, of <paramref name="order"/> (1 to 5) in Ambisonics axes.
+    /// </summary>
+    public void RotateSoundfield(AmbisonicOrder order, Quaternion rotation)
+    {
+        order.Validate();
+        AudioGuards.RequireParameter(
+            float.IsFinite(rotation.X)
+                && float.IsFinite(rotation.Y)
+                && float.IsFinite(rotation.Z)
+                && float.IsFinite(rotation.W)
+                && rotation != new Quaternion(),
+            "ambisonic soundfield",
+            "soundfield rotation must be finite and nonzero"
+        );
+
+        StatusCode status = NativeMethods.acacia_audio_rotate_soundfield(
+            Id.NativeValue,
+            order.Value,
+            rotation.X,
+            rotation.Y,
+            rotation.Z,
+            rotation.W
+        );
+        AudioInterop.Check(status, "Audio soundfield rotation failed");
+    }
 }
