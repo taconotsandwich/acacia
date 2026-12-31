@@ -5,6 +5,8 @@ use std::{
 };
 
 const CLI_TARGET_DIR: &str = "target/acacia-video/packed-lifecycle-cli";
+/// The staged manifest's file stem, which names the built product and its bundle folder.
+const PROJECT_NAME: &str = "packed-video-lifecycle";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PackedPlatform {
@@ -66,7 +68,7 @@ impl PackedPlatform {
     }
 
     fn bundle_data_dir(self, build_dir: &Path) -> PathBuf {
-        let bundle = build_dir.join("bundle/packed-video-lifecycle");
+        let bundle = build_dir.join("bundle").join(PROJECT_NAME);
         match self {
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             Self::MacOs => bundle.with_extension("app").join("Contents/Resources/data"),
@@ -165,7 +167,7 @@ enabled = ["acacia-video", "acacia-platform-build", "{}"]
 "#,
         platform.engine_package()
     );
-    let manifest_path = project.join("test-project.acaprj");
+    let manifest_path = project.join(format!("{PROJECT_NAME}.acaprj"));
     fs::write(&manifest_path, manifest).unwrap_or_else(|error| panic!("write {}: {error}", manifest_path.display()));
 
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/decode/fixtures/stereo_audio.webm");
