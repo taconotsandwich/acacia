@@ -112,13 +112,16 @@ fn rendering_scripts_reach_the_texture_registries_by_their_bare_type_names() {
     );
 }
 
-/// Without the compute package a script reaches the graphics snapshot, never the
-/// device itself.
+/// `Graphics::device_limits` reads the device, so rendering alone gives it to
+/// scripts. The stores that compute scripts fill need the compute package.
 #[cfg(all(feature = "acacia-rendering", not(feature = "acacia-compute")))]
 #[test]
-fn without_compute_scripts_cannot_reach_the_gpu_device() {
+fn without_compute_scripts_reach_the_gpu_device_but_no_compute_store() {
     let resources = super::wiring::build_resource_access_registry();
-    assert!(resources.resolve("GpuDevice").is_none());
+    assert_eq!(
+        resources.resolve("GpuDevice").map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_gpu::GpuDevice>())
+    );
     assert!(resources.resolve("BufferStore").is_none());
     assert!(resources.resolve("ShaderModuleStore").is_none());
 }
