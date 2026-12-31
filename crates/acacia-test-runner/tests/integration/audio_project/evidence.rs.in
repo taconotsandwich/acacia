@@ -27,7 +27,7 @@ pub fn describe(cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFa
             "effective": {"mode": audio.output_mode(), "sample_rate": format.sample_rate,
                 "channels": format.channels,
                 "device": audio.output_format().map(|output| output.device_id.as_str()),
-                "backend": audio.output_format().map(|output| output.backend.id()),
+                "backend": audio.output_format().map(|output| acacia_audio::engine::backend_id(output.backend)),
                 "buffering": audio.output_format().map(|output| output.buffering)},
             "hardware_coverage": "untested", "hardware_reason": "offline scenario",
         }),

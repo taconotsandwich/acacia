@@ -70,7 +70,7 @@ impl AudioState {
                     #[cfg(feature = "dimension-2d")]
                     {
                         graph_2d
-                            .room_priority_at(listener.state.position.truncate())
+                            .room_priority_at(listener.position.truncate())
                             .map_or((None, None), |(name, priority)| (Some(name.to_owned()), Some(priority)))
                     }
                     #[cfg(not(feature = "dimension-2d"))]
@@ -82,7 +82,7 @@ impl AudioState {
                     #[cfg(feature = "dimension-3d")]
                     {
                         graph_3d
-                            .room_priority_at(listener.state.position)
+                            .room_priority_at(listener.position)
                             .map_or((None, None), |(name, priority)| (Some(name.to_owned()), Some(priority)))
                     }
                     #[cfg(not(feature = "dimension-3d"))]
@@ -152,9 +152,9 @@ impl AudioState {
                             if (sel.mask & (1 << slot)) != 0
                                 && let Some(listener) = listeners.get(slot)
                             {
-                                let l_pos = listener.state.position.truncate();
+                                let l_pos = listener.position.truncate();
                                 let s_pos = emitter
-                                    .map_or(position, |item| item.nearest_position(listener.state.position))
+                                    .map_or(position, |item| item.nearest_position(listener.position))
                                     .truncate();
                                 if let Some((route, portals)) = graph_2d.route_with_portals(s_pos, l_pos, diffraction) {
                                     snapshot.routes.push(VoicePortalRouteSnapshot {
@@ -191,7 +191,7 @@ impl AudioState {
                             if (sel.mask & (1 << slot)) != 0
                                 && let Some(listener) = listeners.get(slot)
                             {
-                                let l_pos = listener.state.position;
+                                let l_pos = listener.position;
                                 let s_pos = emitter.map_or(position, |item| item.nearest_position(l_pos));
                                 if let Some((route, portals)) = graph_3d.route_with_portals(s_pos, l_pos, diffraction) {
                                     snapshot.routes.push(VoicePortalRouteSnapshot {
@@ -294,7 +294,7 @@ impl AudioState {
                 let Some(listener) = listeners.get(slot) else {
                     continue;
                 };
-                let listener = listener.state.position;
+                let listener = listener.position;
                 let source = emitter.map_or(position, |emitter| emitter.nearest_position(listener));
                 match listeners.zone_filter(slot).dimension {
                     AudioGeometryDimension::TwoD => {

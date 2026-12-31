@@ -265,7 +265,9 @@ fn queue_pressure_preserves_voice_controls_and_failed_installation() {
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
-        h.audio.effect_param(handle, 0).and_then(|value| value.float()),
+        h.audio
+            .effect_param(handle, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(2.0)
     );
     assert!(matches!(

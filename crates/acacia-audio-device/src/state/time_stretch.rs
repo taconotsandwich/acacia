@@ -1,4 +1,5 @@
 use super::AudioState;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
@@ -44,7 +45,7 @@ impl AudioState {
     pub fn time_stretch_lookahead_frames(&self, voice: AudioVoiceId) -> Result<u32, AudioError> {
         let tracked = self.tracked(voice)?;
         Ok(if tracked.time_stretch_prepared {
-            tracked.time_stretch.quality.max_lookahead_frames()
+            acacia_audio_voice::engine::max_lookahead_frames(tracked.time_stretch.quality)
         } else {
             0
         })

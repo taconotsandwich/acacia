@@ -91,7 +91,7 @@ fn nested_parent_key_off_releases_a_retriggered_child_without_repeating_each_tic
     acacia_loader::engine::handle_set_loading(&asset);
     assert!(acacia_loader::engine::handle_set_loaded(
         &asset,
-        event(vec![envelope(0.001, 0.001)])
+        acacia_audio_event_model::AudioEvent::from(event(vec![envelope(0.001, 0.001)]))
     ));
     h.definitions.insert("child".into(), asset);
     let parent = h

@@ -59,7 +59,10 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
     let second = loaded_asset::<AudioClip>(assigned).unwrap();
     assert!(first.metadata.speaker_layout.is_none());
     assert_eq!(second.speaker_layout().unwrap(), AudioSpeakerLayout::surround_5_1());
-    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (&first.data, &second.data) else {
+    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (
+        acacia_audio::engine::clip_data(&first),
+        acacia_audio::engine::clip_data(&second),
+    ) else {
         panic!("buffered clips")
     };
     assert!(std::sync::Arc::ptr_eq(first, second));
@@ -205,7 +208,10 @@ fn generated_clips_use_owned_asset_handles_and_remain_playable_after_release() {
         assert_eq!((clip.frames, clip.channels, clip.sample_rate), (48, 1, 48_000));
         assert_eq!(clip.duration, 0.001);
         let expected = AudioClip::generated(waveform, 440.0, 0.001, 48_000);
-        let (AudioClipData::Buffer(actual), AudioClipData::Buffer(expected)) = (&clip.data, &expected.data) else {
+        let (AudioClipData::Buffer(actual), AudioClipData::Buffer(expected)) = (
+            acacia_audio::engine::clip_data(&clip),
+            acacia_audio::engine::clip_data(&expected),
+        ) else {
             panic!("generated clips must contain PCM");
         };
         assert_eq!(actual, expected);

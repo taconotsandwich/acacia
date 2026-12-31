@@ -2,19 +2,18 @@ use crate::command_capture::RecordedSource;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture::RecordedGraphClipSource;
 use acacia_audio_capture_api::AudioCheckpointStatus;
-use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_voice::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
 
 use super::*;
-use acacia_audio_source_graph::runtime::GraphRenderer;
-use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
-use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
+use acacia_audio_source_graph::engine::GraphRenderer;
+use acacia_audio_source_graph::engine::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::{GraphReplacement, GraphVoice};
 use std::sync::Arc;
 
 fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
-    let clip = Arc::new(AudioClip::streaming(
+    let clip = Arc::new(acacia_audio_core::engine::streaming_clip(
         Default::default(),
         AudioCodec::Wav,
         rate,
@@ -53,7 +52,7 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
                         ))
                     },
                 )
-                .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+                .map(|clip| clip as Box<dyn acacia_audio_source_graph::engine::clip::GraphClip>)
             },
         )
         .unwrap();

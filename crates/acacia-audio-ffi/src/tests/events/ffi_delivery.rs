@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use super::*;
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::{Audio, AudioBankAsset, AudioState};
-use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsDefinition};
 
 fn set(language: &[u8]) -> StatusCode {
     // SAFETY: `language` is a live slice of `len` readable bytes.
@@ -45,7 +45,7 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
         .insert(bank, "clip", AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)))
         .unwrap();
     let id = AssetId::new();
-    let document = AudioLanguageVariants {
+    let document = AudioLanguageVariantsDefinition {
         reference: banks.asset_reference(bank, "clip").unwrap(),
         variants: vec![AudioLanguageVariant {
             language: "fr".into(),
@@ -53,7 +53,11 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
         }],
     };
     banks
-        .insert(bank, "line", AudioBankAsset::LanguageVariants(id, Arc::new(document)))
+        .insert(
+            bank,
+            "line",
+            AudioBankAsset::LanguageVariants(id, Arc::new(document.into())),
+        )
         .unwrap();
     let status = enter_world(&mut world, |_| set(b"fr")).expect("no world is bound");
     assert_ne!(status, StatusCode::Ok);

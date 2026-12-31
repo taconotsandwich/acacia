@@ -317,7 +317,7 @@ fn a_converted_clip_loads_through_the_loader_its_source_extension_picks() {
         assert_eq!((clip.sample_rate, clip.channels), (48_000, 2), "{codec:?}");
         assert_eq!(clip.frames, 48_000, "{codec:?}");
         assert!((clip.duration - 1.0).abs() < 1e-9, "{codec:?}");
-        let AudioClipData::Buffer(samples) = &clip.data else {
+        let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&clip) else {
             panic!("{codec:?} buffer import must load as a buffer");
         };
         assert_eq!(samples.len(), 96_000, "{codec:?}");
@@ -331,7 +331,7 @@ fn a_converted_clip_loads_through_the_loader_its_source_extension_picks() {
             codec: clip_codec,
             encoded: Some(encoded),
             ..
-        } = &clip.data
+        } = acacia_audio_core::engine::clip_data(&clip)
         else {
             panic!("{codec:?} streaming import must load still encoded");
         };

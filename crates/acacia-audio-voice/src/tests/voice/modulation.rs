@@ -78,7 +78,7 @@ fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
         (
             0,
             AudioEffectKind::Limiter,
-            AudioEffectKind::Limiter.params().len(),
+            acacia_audio_effects::engine::effect_params(AudioEffectKind::Limiter).len(),
             1.0,
         ),
     ] {

@@ -13,6 +13,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::{AudioCommandCaptureLog, AudioCommandReplay};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
@@ -148,10 +149,10 @@ impl Session {
         self.asset(path, event(Instrument::Single { clip: path.into() }));
     }
 
-    fn asset(&mut self, path: &str, definition: AudioEvent) {
+    fn asset(&mut self, path: &str, definition: AudioEventDefinition) {
         let handle = Handle::new(AssetId::new());
         acacia_loader::engine::handle_set_loading(&handle);
-        acacia_loader::engine::handle_set_loaded(&handle, definition);
+        acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(definition));
         self.definitions.insert(path.into(), handle);
     }
 
@@ -185,8 +186,8 @@ impl Session {
     }
 }
 
-fn event(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn event(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

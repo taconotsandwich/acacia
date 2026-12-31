@@ -269,7 +269,7 @@ fn reverb_zone_routes_follow_listener_selection_and_keep_returns_with_solo() {
         close(value, 0.8);
     }
     let mut listener = h.audio.listeners().get(7).copied().unwrap();
-    listener.state.position = Vec3::X * 20.0;
+    listener.position = Vec3::X * 20.0;
     h.audio.set_listener(7, Some(listener)).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
 }
@@ -433,7 +433,7 @@ fn moving_across_regions_uses_max_fade_and_retains_fade_seconds_on_exit() {
     }
 
     let mut listener = h.audio.listeners().get(0).copied().unwrap();
-    listener.state.position = Vec3::X * 20.0;
+    listener.position = Vec3::X * 20.0;
     h.audio.set_listener(0, Some(listener)).unwrap();
     h.audio
         .try_send(AudioCommand::SetVoicePosition {

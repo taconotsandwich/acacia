@@ -440,7 +440,9 @@ impl ModulatorInternal for AudioModulator {
                     || if effect == acacia_audio_effects::AudioEffectKind::Custom {
                         parameter >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS
                     } else {
-                        effect.params().get(parameter).is_none()
+                        acacia_audio_effects::engine::effect_params(effect)
+                            .get(parameter)
+                            .is_none()
                     }
                     || (effect == acacia_audio_effects::AudioEffectKind::Limiter
                         && parameter == acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS)
@@ -497,7 +499,7 @@ impl ModulatorInternal for AudioModulator {
         } = self.target()
             && parameters(slot)
                 .and_then(|parameters| parameters.get(parameter))
-                .and_then(acacia_audio_effects::AudioEffectParameterInfo::float_bounds)
+                .and_then(acacia_audio_effects::engine::float_bounds)
                 .is_none()
         {
             return Err(acacia_audio_core::AudioError::InvalidParameter {

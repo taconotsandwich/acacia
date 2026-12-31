@@ -1,12 +1,12 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
-fn retargetable(layered: bool) -> AudioEvent {
+fn retargetable(layered: bool) -> AudioEventDefinition {
     let mut data = with_transition(layered);
     let first = &mut data.timeline.transitions[0];
     first.source_region = None;

@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
@@ -41,7 +42,7 @@ fn container() -> SwitchContainer {
     }
 }
 
-fn switching(switch: SwitchContainer) -> AudioEvent {
+fn switching(switch: SwitchContainer) -> AudioEventDefinition {
     let mut event = definition(Instrument::Switch(switch));
     event.name = "footsteps".into();
     event.parameters = vec![surface()];
@@ -323,7 +324,10 @@ fn a_cycle_found_on_reselect_keeps_the_current_child() {
     switch.cases[1].event = "footsteps".into();
     asset(&mut h, "footsteps", switching(switch));
     let looped = h.definitions["footsteps"].get().unwrap();
-    let root = h.events.create(looped).unwrap();
+    let root = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(&looped)))
+        .unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
@@ -367,7 +371,7 @@ fn the_label_moving_during_a_load_replaces_the_load() {
     assert_eq!(retiring(&h, root), [child]);
 
     // The abandoned load finishing changes nothing.
-    acacia_loader::engine::handle_set_loaded(&slow, definition(Instrument::Single { clip: "stone".into() }));
+    acacia_loader::engine::handle_set_loaded(&slow, definition(Instrument::Single { clip: "stone".into() }).into());
     h.tick();
     assert_eq!(reference_of(&h, root), "water");
     assert_eq!(retiring(&h, root), [child]);
@@ -384,7 +388,7 @@ fn the_label_returning_during_a_load_keeps_the_child() {
     h.tick();
     select(&mut h, root, "grass");
     h.tick();
-    acacia_loader::engine::handle_set_loaded(&slow, definition(Instrument::Single { clip: "stone".into() }));
+    acacia_loader::engine::handle_set_loaded(&slow, definition(Instrument::Single { clip: "stone".into() }).into());
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), Some(child));
     assert!(retiring(&h, root).is_empty());

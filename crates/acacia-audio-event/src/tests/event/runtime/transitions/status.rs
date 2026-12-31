@@ -167,7 +167,10 @@ fn nested_parents_keep_the_childs_last_transition_after_its_retirement() {
     h.clip("short", 48_000);
     let child = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&child);
-    acacia_loader::engine::handle_set_loaded(&child, with_transition(false));
+    acacia_loader::engine::handle_set_loaded(
+        &child,
+        acacia_audio_event_model::AudioEvent::from(with_transition(false)),
+    );
     h.definitions.insert("child".into(), child);
     let parent = definition(Instrument::Nested {
         event: "child".into(),

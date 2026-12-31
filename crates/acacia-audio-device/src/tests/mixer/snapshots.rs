@@ -181,7 +181,7 @@ fn effect_value(h: &Harness) -> f32 {
         .unwrap()
         .effect()
         .param(0)
-        .and_then(|value| value.float())
+        .and_then(|value| acacia_audio_effects::engine::float_value(&value))
         .unwrap()
 }
 
@@ -204,7 +204,7 @@ fn snapshots_drive_and_restore_the_last_multiband_parameter() {
             .unwrap()
             .effect()
             .param(usize::from(index))
-            .and_then(|value| value.float())
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value))
             .unwrap()
     };
     assert_eq!(value(&h), 6.0);

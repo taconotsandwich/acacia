@@ -22,7 +22,7 @@ use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
 
 use super::*;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 fn clip(frames: usize, rate: u32, channels: u16) -> AudioClip {
@@ -41,7 +41,7 @@ fn clip(frames: usize, rate: u32, channels: u16) -> AudioClip {
         writer.write_sample(sample).unwrap();
     }
     writer.finalize().unwrap();
-    AudioClip::streaming_encoded(
+    acacia_audio_core::engine::streaming_encoded_clip(
         "unavailable-on-replay.wav".into(),
         AudioCodec::Wav,
         bytes.into_inner().into(),
@@ -365,7 +365,7 @@ fn command_capture_graph_stream_queue_failure_detaches_before_retry() {
     let command = AudioCommand::PlaySourceGraph {
         voice_id: AudioVoiceId(91),
         start: VoiceStart::default(),
-        graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
+        graph: acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer).unwrap(),
     };
     let returned = run.audio.try_send(command).unwrap_err();
     capture.stop();

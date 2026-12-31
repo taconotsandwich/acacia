@@ -5,17 +5,16 @@ public readonly record struct AudioModulationTarget
     private AudioModulationTarget(
         AudioModulationTargetKind kind,
         AudioBusId bus = default,
-        bool preFader = false,
+        AudioSendTap tap = AudioSendTap.PostFader,
         int slot = 0,
         AudioEffectKind effect = default,
         int parameter = 0,
         float amount = 0
-    ) =>
-        (Kind, Bus, PreFader, Slot, Effect, Parameter, Amount) = (kind, bus, preFader, slot, effect, parameter, amount);
+    ) => (Kind, Bus, Tap, Slot, Effect, Parameter, Amount) = (kind, bus, tap, slot, effect, parameter, amount);
 
     public AudioModulationTargetKind Kind { get; }
     public AudioBusId Bus { get; }
-    public bool PreFader { get; }
+    public AudioSendTap Tap { get; }
     public int Slot { get; }
     public AudioEffectKind Effect { get; }
     public int Parameter { get; }
@@ -38,8 +37,8 @@ public readonly record struct AudioModulationTarget
         return new(AudioModulationTargetKind.Transposition, amount: amount);
     }
 
-    public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) =>
-        new(AudioModulationTargetKind.SendLevel, bus, preFader);
+    public static AudioModulationTarget SendLevel(AudioBusId bus, AudioSendTap tap = AudioSendTap.PostFader) =>
+        new(AudioModulationTargetKind.SendLevel, bus, tap);
 
     /// <summary>
     /// Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice
@@ -77,7 +76,7 @@ public readonly record struct AudioModulationTarget
             AudioModulationTargetKind.Transposition => Transposition(value.Amount),
             AudioModulationTargetKind.SendLevel when value.TargetPreFader <= 1 => SendLevel(
                 new AudioBusId(value.TargetBus),
-                value.TargetPreFader == 1
+                value.TargetPreFader == 1 ? AudioSendTap.PreFader : AudioSendTap.PostFader
             ),
             AudioModulationTargetKind.EffectParameter => EffectParameter(
                 value.TargetSlot,

@@ -114,19 +114,6 @@ pub enum AudioInputPermission {
     Denied,
 }
 
-impl AudioInputPermission {
-    /// Stable ABI discriminant matching C# `AudioInputPermission`.
-    #[doc(hidden)]
-    pub const fn code(self) -> u8 {
-        match self {
-            Self::Undetermined => 0,
-            Self::Pending => 1,
-            Self::Granted => 2,
-            Self::Denied => 3,
-        }
-    }
-}
-
 impl fmt::Display for AudioInputPermission {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {

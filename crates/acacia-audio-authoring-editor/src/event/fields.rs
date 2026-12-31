@@ -2,8 +2,8 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvent, AudioFade, AudioSendTap, EventLayer,
-    FadeShape, VoiceSend,
+    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEventDefinition, AudioFade, AudioSendTap,
+    EventLayer, FadeShape, VoiceSend,
 };
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
@@ -225,16 +225,17 @@ pub(super) fn apply_effect_rows(field: &str, effects: &mut [AudioEffectPreset], 
 /// as it was. The event comes back only when it changed hands.
 pub(crate) fn edit_event(
     host: &mut PanelHost<'_>,
-    edit: impl FnOnce(&mut AudioEvent) -> Result<(), Diagnostic>,
-) -> Result<Option<AudioEvent>, PanelError> {
-    let mut draft: AudioEvent = host.document.read()?;
+    edit: impl FnOnce(&mut AudioEventDefinition) -> Result<(), Diagnostic>,
+) -> Result<Option<AudioEventDefinition>, PanelError> {
+    let mut draft: AudioEventDefinition = host.document.read()?;
     if let Err(diagnostic) = edit(&mut draft) {
         host.document.clear_diagnostics();
         host.document.report(diagnostic);
         return Ok(None);
     }
     let stored = draft.clone();
-    host.document.stage(|event: &mut AudioEvent| *event = stored)?;
+    host.document
+        .stage(|event: &mut AudioEventDefinition| *event = stored)?;
     Ok(Some(draft))
 }
 

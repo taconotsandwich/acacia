@@ -15,7 +15,11 @@ pub enum OutputSelectionError {
         primary: Box<dyn std::error::Error + Send + Sync>,
         default: Box<dyn std::error::Error + Send + Sync>,
     },
-    #[error("{primary}{}; {} fallback also failed: {fallback}", default_failure(.default.as_deref()), .backend.id())]
+    #[error(
+        "{primary}{}; {} fallback also failed: {fallback}",
+        default_failure(.default.as_deref()),
+        crate::engine::backend_id(*.backend)
+    )]
     FallbackFailed {
         #[source]
         primary: Box<dyn std::error::Error + Send + Sync>,
@@ -86,7 +90,7 @@ impl AudioConfigOutputInternal for AudioMixerSettings {
             .or_else(|| {
                 self.output_device
                     .as_deref()
-                    .and_then(crate::AudioBackend::from_device_id)
+                    .and_then(crate::engine::backend_from_device_id)
             })
             .or_else(|| crate::AudioBackend::from_host(cpal::default_host().id()).ok());
         if let Some(backend) = self

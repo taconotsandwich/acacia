@@ -46,8 +46,8 @@ fn pool_offsets_order_padding_aliases_and_region_overrides_resolve_correctly() {
     ];
     let bytes = collection(&regions, &[], &cues, &pool);
     let bank = load(&bytes);
-    assert_eq!((bank.samples().len(), bank.decoded_bytes()), (2, 32));
-    let instrument = bank.instrument(130, 7, true).unwrap();
+    assert_eq!((bank.samples().len(), bank.info().decoded_bytes), (2, 32));
+    let instrument = bank.find_instrument(130, 7, true).unwrap();
     assert_eq!(instrument.name, "test instrument");
     assert_eq!(
         instrument.regions.iter().map(|r| r.sample).collect::<Vec<_>>(),
@@ -75,11 +75,11 @@ fn pool_offsets_order_padding_aliases_and_region_overrides_resolve_correctly() {
     assert_eq!(instrument.regions[0].key_group, 5);
     assert!(instrument.regions[0].self_non_exclusive);
     assert_eq!(instrument.regions[0].velocities, MidiKeyRange { low: 64, high: 127 });
-    let AudioClipData::Buffer(pcm) = &bank.samples()[0].data else {
+    let AudioClipData::Buffer(pcm) = acacia_audio_core::engine::clip_data(&bank.samples()[0]) else {
         panic!("resident PCM");
     };
     assert_eq!(&**pcm, &[-1.0, 0.0, 127.0 / 128.0, -0.5]);
-    let AudioClipData::Buffer(pcm) = &bank.samples()[1].data else {
+    let AudioClipData::Buffer(pcm) = acacia_audio_core::engine::clip_data(&bank.samples()[1]) else {
         panic!("resident PCM");
     };
     assert_eq!(&**pcm, &[0.5, -0.5, 32767.0 / 32768.0, -1.0]);
@@ -250,7 +250,8 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
     assert_eq!(
         MidiSampleBank::from_dls(&acacia_audio_core::AudioMemory::default(), &bytes, options)
             .unwrap()
-            .decoded_bytes(),
+            .info()
+            .decoded_bytes,
         16
     );
     for sample in [
@@ -412,6 +413,6 @@ fn midi_dls_external_bank_import() {
         "Imported {} instruments, {} samples, {} decoded PCM bytes",
         bank.instruments().len(),
         bank.samples().len(),
-        bank.decoded_bytes()
+        bank.info().decoded_bytes
     );
 }

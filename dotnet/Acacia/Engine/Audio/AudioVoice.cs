@@ -262,14 +262,14 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_key_off(Id.NativeValue), "Audio voice key-off failed");
     }
 
-    public float GetSend(AudioBus target, bool preFader = false)
+    public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
         ArgumentNullException.ThrowIfNull(target);
         ThrowIfInvalid();
         float level = NativeMethods.acacia_audio_voice_get_send(
             Id.NativeValue,
             target.Id.Value,
-            preFader ? (byte)1 : (byte)0
+            tap == AudioSendTap.PreFader ? (byte)1 : (byte)0
         );
         if (!float.IsFinite(level))
             throw AudioException.Failure("Audio voice send read failed");

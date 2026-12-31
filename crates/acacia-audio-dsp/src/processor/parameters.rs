@@ -1,5 +1,6 @@
 use super::invalid;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_effects::{
     AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS},
@@ -149,7 +150,7 @@ pub(super) fn initial_values(parameters: &[AudioEffectParameterInfo]) -> Vec<Aud
                 data.extend_from_slice(default);
                 AudioEffectParameterValue::Data(Cow::Owned(data))
             }
-            _ => parameter.default_value().into_owned(),
+            _ => acacia_audio_effects::engine::default_value(parameter).into_owned(),
         })
         .collect()
 }

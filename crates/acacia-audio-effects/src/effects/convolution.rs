@@ -342,7 +342,7 @@ impl AudioEffectProcessor for ConvolutionReverb {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::ConvolutionReverb.name()
+        crate::engine::effect_name(AudioEffectKind::ConvolutionReverb)
     }
 
     fn kind(&self) -> AudioEffectKind {

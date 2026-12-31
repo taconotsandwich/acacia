@@ -10,7 +10,7 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the serde shape of an event asset and every rule that refuses one:
-  `AudioEvent::validate`, `Instrument::validate`, timeline,
+  the `Validate` impls of `AudioEventDefinition`, `Instrument`, timeline,
   transition, music and dialogue checks, and the nesting rule in
   `reference`.
 - Owns the typed documents in `schema`: state groups, conversion
@@ -34,10 +34,13 @@ Package: `acacia-audio`. Zone: runtime.
 | `automation`, `parameter_value`, `time_stretch` | Automation target checks against the instrument and bus; `ParameterValue` (set, glide toward the target, read); time-stretch option checks |
 | `selection` | `Random`, `SelectionState` and `Selections`, the selection state the runtime keeps per container, in `AudioMemory` |
 | `schema` | `AudioStateGroup`, `AudioConversionProfile` (`CONVERSION_TARGETS`), `AudioLanguageVariants`, `MidiSamplerDocument`; `src/schema/loaders.rs` holds the document loaders |
+| `engine` | For engine crates: the definition inside an `AudioEvent` or `AudioLanguageVariants`, and that of a loaded event handle |
 
 ## Key types
 
-- `AudioEvent`: one event asset (`acacia.audio.audioevent`):
+- `AudioEvent`: the loaded asset (`acacia.audio.audioevent`), which
+  scripts hold and engine crates open through `engine`.
+- `AudioEventDefinition`: what the asset authors:
   bus, priority, instance limit and stealing, the `Instrument`,
   parameters, automation, voice presets (effects, sends, modulators),
   timeline and fades. `from_value` decodes and validates in one step.

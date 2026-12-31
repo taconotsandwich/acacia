@@ -150,7 +150,7 @@ fn streaming_bytes_and_disk_match_buffered_analysis() {
     std::fs::write(&path, &bytes).unwrap();
     let sources = [
         clip(samples, 1),
-        AudioClip::streaming_encoded(
+        acacia_audio_core::engine::streaming_encoded_clip(
             "missing.wav".into(),
             acacia_audio_core::AudioCodec::Wav,
             bytes.into(),
@@ -159,7 +159,7 @@ fn streaming_bytes_and_disk_match_buffered_analysis() {
             48000,
             1.0,
         ),
-        AudioClip::streaming(path, acacia_audio_core::AudioCodec::Wav, 48000, 1, 48000, 1.0),
+        acacia_audio_core::engine::streaming_clip(path, acacia_audio_core::AudioCodec::Wav, 48000, 1, 48000, 1.0),
     ];
     let mut results = Vec::new();
     for source in &sources {

@@ -537,10 +537,12 @@ public sealed partial class AudioEventInstance : IDisposable
         return AudioModulation.FromNative(value);
     }
 
-    public float GetSendLevel(AudioBusId bus, bool preFader = false)
+    public float GetSendLevel(AudioBusId bus, AudioSendTap tap = AudioSendTap.PostFader)
     {
         ThrowIfReleased();
-        return RequireFinite(NativeMethods.acacia_audio_event_get_send(Id, bus.Value, preFader ? (byte)1 : (byte)0));
+        return RequireFinite(
+            NativeMethods.acacia_audio_event_get_send(Id, bus.Value, tap == AudioSendTap.PreFader ? (byte)1 : (byte)0)
+        );
     }
 
     public unsafe void SetParameter(AudioParameter parameter, float value)

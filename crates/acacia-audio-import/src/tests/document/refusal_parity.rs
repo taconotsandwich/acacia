@@ -16,11 +16,13 @@ use std::path::PathBuf;
 use acacia_asset::ImporterSettings;
 use acacia_audio_core::AudioError;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::schema::{
-    AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
+    AudioConversionProfile, AudioLanguageVariants, AudioLanguageVariantsDefinition, AudioStateGroup,
+    MidiSamplerDocument,
 };
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
-use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
+use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial, AudioSurfaceMaterialDefinition};
 use acacia_core::{Asset, AssetId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -135,13 +137,13 @@ fn refused_projects() -> Vec<(String, Vec<(String, String)>)> {
 /// read as the type is refused too.
 fn runtime_load(type_name: &str, text: &str) -> Option<Result<(), AudioError>> {
     Some(match type_name {
-        AudioEvent::TYPE_NAME => load(text, AudioEvent::from_value),
-        AudioSnapshot::TYPE_NAME => load(text, AudioSnapshot::from_value),
+        AudioEvent::TYPE_NAME => load(text, AudioEventDefinition::from_value),
+        AudioSnapshot::TYPE_NAME => load(text, acacia_audio_mixer::engine::snapshot_from_value),
         AudioStateGroup::TYPE_NAME => load(text, AudioStateGroup::from_value),
-        AudioSurfaceMaterial::TYPE_NAME => load(text, AudioSurfaceMaterial::from_value),
+        AudioSurfaceMaterial::TYPE_NAME => load(text, AudioSurfaceMaterialDefinition::from_value),
         AudioConversionProfile::TYPE_NAME => load(text, AudioConversionProfile::from_value),
-        AudioLanguageVariants::TYPE_NAME => load(text, AudioLanguageVariants::from_value),
-        AudioReflectSettings::TYPE_NAME => load(text, AudioReflectSettings::from_value),
+        AudioLanguageVariants::TYPE_NAME => load(text, AudioLanguageVariantsDefinition::from_value),
+        AudioReflectSettings::TYPE_NAME => load(text, acacia_audio_spatial::engine::reflect_settings_from_value),
         MidiSamplerDocument::TYPE_NAME => load(text, MidiSamplerDocument::from_value),
         _ => return None,
     })

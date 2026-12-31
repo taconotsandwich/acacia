@@ -170,7 +170,7 @@ fn update_voice_defers_replaced_spatial_storage() {
     start.spatial = Some(SpatialParams {
         attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::new(
             AudioAttenuationMode::Custom {
-                curve: vec![(0.0, 1.0), (10.0, 0.0)],
+                curve: vec![(0.0, 1.0).into(), (10.0, 0.0).into()],
             },
             &curve_memory,
         )
@@ -423,7 +423,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
             spatial: Some(SpatialParams {
                 attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::new(
                     AudioAttenuationMode::Custom {
-                        curve: vec![(0.0, 1.0), (1.0, 0.0)],
+                        curve: vec![(0.0, 1.0).into(), (1.0, 0.0).into()],
                     },
                     &curve_memory,
                 )

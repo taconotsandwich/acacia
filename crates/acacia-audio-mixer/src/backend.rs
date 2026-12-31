@@ -15,7 +15,7 @@ pub enum AudioBackendError {
         #[source]
         source: cpal::Error,
     },
-    #[error("audio backend {} is not compiled for this target", .0.id())]
+    #[error("audio backend {} is not compiled for this target", crate::engine::backend_id(*.0))]
     NotCompiled(AudioBackend),
     #[cfg(not(target_arch = "wasm32"))]
     #[error("{0}")]
@@ -115,29 +115,6 @@ impl AudioBackend {
         Self::Phase,
     ];
 
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::CoreAudio => "coreaudio",
-            Self::Wasapi => "wasapi",
-            Self::Alsa => "alsa",
-            Self::AAudio => "aaudio",
-            Self::WebAudio => "webaudio",
-            Self::Asio => "asio",
-            Self::Jack => "jack",
-            Self::PipeWire => "pipewire",
-            Self::PulseAudio => "pulseaudio",
-            Self::Phase => "phase",
-        }
-    }
-
-    pub fn from_device_id(id: &str) -> Option<Self> {
-        let (backend, device) = id.split_once(':')?;
-        if device.is_empty() {
-            return None;
-        }
-        Self::ALL.into_iter().find(|value| value.id() == backend)
-    }
-
     pub fn enumerate() -> Vec<AudioBackendInfo> {
         let available = cpal::available_hosts();
         let default = cpal::default_host().id();
@@ -158,7 +135,7 @@ impl AudioBackend {
                         external_port_routing: false,
                     };
                 }
-                let host = backend.host_id();
+                let host = crate::engine::backend_host_id(backend);
                 let compiled = host.is_some();
                 AudioBackendInfo {
                     backend,
@@ -175,26 +152,16 @@ impl AudioBackend {
             })
             .collect()
     }
-    /// The cpal host behind this backend, if the build has one. ASIO runs on
-    /// a host of ours, which cpal only knows as its custom host.
-    pub fn host_id(self) -> Option<cpal::HostId> {
-        #[cfg(all(target_os = "windows", feature = "asio"))]
-        if self == Self::Asio {
-            return Some(cpal::HostId::Custom);
-        }
-        cpal::ALL_HOSTS
-            .iter()
-            .copied()
-            .find(|id| id.name().eq_ignore_ascii_case(self.id()))
-    }
 }
 
 impl crate::AudioMixerSettings {
     pub(crate) fn default_output_config(&self) -> Self {
         Self {
-            output_backend: self
-                .output_backend
-                .or_else(|| self.output_device.as_deref().and_then(AudioBackend::from_device_id)),
+            output_backend: self.output_backend.or_else(|| {
+                self.output_device
+                    .as_deref()
+                    .and_then(crate::engine::backend_from_device_id)
+            }),
             output_device: None,
             ..self.clone()
         }
@@ -254,7 +221,7 @@ pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<c
         .transpose()?
         .map(|id| id.host());
     let host = match backend {
-        Some(backend) => Some(backend.host_id().ok_or(AudioBackendError::NotCompiled(backend))?),
+        Some(backend) => Some(crate::engine::backend_host_id(backend).ok_or(AudioBackendError::NotCompiled(backend))?),
         None => device_host,
     };
     match host {
@@ -289,12 +256,12 @@ impl AudioBackendInternal for AudioBackend {
     fn from_host(id: cpal::HostId) -> Result<Self, AudioError> {
         Self::ALL
             .into_iter()
-            .find(|backend| backend.host_id() == Some(id))
+            .find(|backend| crate::engine::backend_host_id(*backend) == Some(id))
             .ok_or_else(|| AudioError::Device(format!("unsupported audio backend {id}")))
     }
 
     fn validate_device(self, device: Option<&str>) -> Result<(), AudioError> {
-        if device.is_some_and(|device| Self::from_device_id(device) != Some(self)) {
+        if device.is_some_and(|device| crate::engine::backend_from_device_id(device) != Some(self)) {
             return Err(AudioError::InvalidParameter {
                 name: "backend",
                 reason: "device identity must belong to the selected backend",

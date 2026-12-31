@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::resample::{MAX_FILTER_LOOKAHEAD, snap_source_frame};
@@ -177,7 +178,12 @@ impl PreparedTimeStretchInternal for PreparedTimeStretch {
         let bytes = size_of::<Self>() + PCM_CAPACITY * (channels * size_of::<f32>() + size_of::<f64>());
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let mapping = SourceMap::new(memory)?;
-        let core = TimePitchProcessor::new(channels, sample_rate, options.quality.window_frames(), memory)?;
+        let core = TimePitchProcessor::new(
+            channels,
+            sample_rate,
+            crate::engine::window_frames(options.quality),
+            memory,
+        )?;
         Ok(Box::new(Self {
             options,
             channels,

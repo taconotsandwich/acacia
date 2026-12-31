@@ -89,7 +89,11 @@ public class AudioAutomationTests
                 AudioAutomationTarget.VoiceTransposition(new AudioVoice(42)),
                 AudioAutomationTarget.BusGain(AudioMixer.MasterBus),
                 AudioAutomationTarget.VoiceSend(new AudioVoice(42), AudioMixer.MasterBus),
-                AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(11)), AudioMixer.MasterBus, true),
+                AudioAutomationTarget.BusSend(
+                    new AudioBus(new AudioBusId(11)),
+                    AudioMixer.MasterBus,
+                    AudioSendTap.PreFader
+                ),
                 AudioAutomationTarget.EffectParameter(Effect(0), 13),
                 AudioAutomationTarget.EffectParameter(Effect(1), 13),
             }
@@ -127,21 +131,22 @@ public class AudioAutomationTests
         Assert.Equal(24, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Kind)).ToInt32());
         Assert.Equal(25, Marshal.OffsetOf<FfiAudioAutomationTarget>(nameof(FfiAudioAutomationTarget.Tap)).ToInt32());
         var destination = new AudioBus(new AudioBusId(29));
-        foreach (bool preFader in new[] { false, true })
+        foreach (AudioSendTap tap in new[] { AudioSendTap.PostFader, AudioSendTap.PreFader })
         {
             foreach (
                 var target in new[]
                 {
-                    AudioAutomationTarget.VoiceSend(new AudioVoice(42), destination, preFader),
-                    AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(42)), destination, preFader),
+                    AudioAutomationTarget.VoiceSend(new AudioVoice(42), destination, tap),
+                    AudioAutomationTarget.BusSend(new AudioBus(new AudioBusId(42)), destination, tap),
                 }
             )
             {
                 var native = target.ToNative();
+                Assert.Equal(tap, target.Tap);
                 Assert.Equal(42u, native.Owner);
                 Assert.Equal(29u, native.Destination);
                 Assert.Equal((byte)target.Kind, native.Kind);
-                Assert.Equal(preFader ? (byte)1 : (byte)0, native.Tap);
+                Assert.Equal(tap == AudioSendTap.PreFader ? (byte)1 : (byte)0, native.Tap);
                 AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
                     Audio.Audio.ScheduleAutomation(target, new[] { new AudioAutomationPoint(0, -1) })
                 );

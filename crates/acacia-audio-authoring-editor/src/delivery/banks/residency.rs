@@ -94,7 +94,8 @@ impl Residency {
             return Ok(());
         }
         let bytes = read(asset).map_err(BankResidencyError::ReadAsset)?;
-        self.banks.load_clip_bytes(
+        acacia_audio::engine::load_clip_bytes(
+            &self.banks,
             bank,
             &asset.id,
             &bytes,

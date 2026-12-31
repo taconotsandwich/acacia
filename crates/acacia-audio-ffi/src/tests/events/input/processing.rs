@@ -31,7 +31,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
         (0, 0, 0)
     );
     let mut input = AudioInput::new();
-    let idle = input.retain_managed(idle_session()).0;
+    let idle = acacia_audio_io::engine::retain_managed_input(&mut input, idle_session()).0;
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
     world.insert_resource(AudioClock(clock(48_000)));
@@ -73,7 +73,9 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
         assert_eq!(opened, 99);
         let (_writer, reader) = ring(256, 1, &clock(48_000));
         let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
-        let id = scope.with_mut(|world| world.resource_mut::<AudioInput>().retain_managed(session));
+        let id = scope.with_mut(|world| {
+            acacia_audio_io::engine::retain_managed_input(&mut world.resource_mut::<AudioInput>(), session)
+        });
         assert_eq!(
             acacia_audio_input_get_processing_status(id.0, Out::from(&mut status)),
             1

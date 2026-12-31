@@ -110,11 +110,11 @@ fn imported_mp3_loaders_preserve_streaming_and_decode_buffers() {
             .unwrap();
         assert_eq!(clip.frames, 22_050);
         assert_eq!(clip.load_type, load_type);
-        match clip.data {
+        match acacia_audio_core::engine::clip_data(&clip) {
             AudioClipData::Buffer(samples) => assert_eq!(samples.as_ref(), pcm),
             AudioClipData::Streaming { codec, encoded, .. } => {
-                assert_eq!(codec, AudioCodec::Mp3);
-                assert_eq!(encoded.unwrap().as_ref(), VBR_ID3);
+                assert_eq!(*codec, AudioCodec::Mp3);
+                assert_eq!(encoded.as_ref().unwrap().as_ref(), VBR_ID3);
             }
         }
     }

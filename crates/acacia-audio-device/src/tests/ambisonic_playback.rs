@@ -15,7 +15,6 @@ use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::AudioGraphPin;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
 use acacia_audio_spatial::AudioAmbisonicOptions;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
@@ -114,10 +113,7 @@ fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
         .set_listener(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    forward: Vec3::X,
-                    ..Default::default()
-                },
+                forward: Vec3::X,
                 ..Default::default()
             }),
         )
@@ -229,7 +225,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                                     ..Default::default()
                                 })
                                 .unwrap();
-                            let AudioClipData::Buffer(samples) = &source.data else {
+                            let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
                                 unreachable!()
                             };
                             assert_eq!(pcm.write_interleaved(samples), 8192);
@@ -424,7 +420,10 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
         .clone()
         .with_ambisonic_format(Some(AudioAmbisonicFormat::Ambix))
         .unwrap();
-    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&original.data, &tagged.data) else {
+    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (
+        acacia_audio_core::engine::clip_data(&original),
+        acacia_audio_core::engine::clip_data(&tagged),
+    ) else {
         unreachable!()
     };
     assert!(std::sync::Arc::ptr_eq(left, right));

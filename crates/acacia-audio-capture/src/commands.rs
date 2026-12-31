@@ -179,8 +179,8 @@ macro_rules! value_commands {
                     Self::SetVoiceSpatial { voice_id, spatial } => AudioCommand::SetVoiceSpatial { voice_id, spatial: spatial.prepare(&context.graphs.memory)? },
                     Self::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial: spatial.map(|spatial| spatial.prepare(&context.graphs.memory)).transpose()? },
                     Self::SetVoiceMixMatrix { voice_id, matrix } => AudioCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.map(|matrix| acacia_audio_core::PreparedMixMatrix::new(matrix, &context.graphs.memory)).transpose()? },
-                    Self::SetVoiceEffectParam { voice_id, slot, index, value } => AudioCommand::SetVoiceEffectParam { voice_id, slot, index, value: value.prepare(&context.graphs.memory)? },
-                    Self::SetBusEffectParam { bus, slot, index, value } => AudioCommand::SetBusEffectParam { bus, slot, index, value: value.prepare(&context.graphs.memory)? },
+                    Self::SetVoiceEffectParam { voice_id, slot, index, value } => AudioCommand::SetVoiceEffectParam { voice_id, slot, index, value: acacia_audio_effects::PreparedAudioEffectParameterValue::new(&value, &context.graphs.memory)? },
+                    Self::SetBusEffectParam { bus, slot, index, value } => AudioCommand::SetBusEffectParam { bus, slot, index, value: acacia_audio_effects::PreparedAudioEffectParameterValue::new(&value, &context.graphs.memory)? },
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
                     Self::Playback { playback } => return playback.prepare(layout, rate, context),
                     Self::Prepared { command } => return command.prepare(rate, &mut context.schedule, &context.graphs.memory),

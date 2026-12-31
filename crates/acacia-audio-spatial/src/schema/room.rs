@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::AssetReferences;
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, non_empty, unit_range};
@@ -47,7 +48,7 @@ pub struct AudioRoom {
         node_component(rename = "RoomToneVolume", default = 1.0)
     )]
     pub room_tone_volume: f32,
-    /// An `AudioSurfaceMaterial` asset for the room's walls.
+    /// An `AudioSurfaceMaterialDefinition` asset for the room's walls.
     #[serde(default)]
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
@@ -68,23 +69,6 @@ impl Default for AudioRoom {
 }
 
 impl AudioRoom {
-    #[doc(hidden)]
-    pub fn asset_references(&self) -> impl Iterator<Item = &str> {
-        self.room_tone
-            .as_deref()
-            .into_iter()
-            .chain(self.wall_material.as_deref())
-    }
-
-    #[doc(hidden)]
-    pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
-        self.room_tone
-            .as_mut()
-            .into_iter()
-            .chain(self.wall_material.as_mut())
-            .collect()
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
         non_empty_reference("room_tone", self.room_tone.as_ref())?;
@@ -93,6 +77,23 @@ impl AudioRoom {
             return Err(invalid("room_tone_volume: must be finite and non-negative"));
         }
         Ok(())
+    }
+}
+
+impl AssetReferences for AudioRoom {
+    fn asset_references(&self) -> impl Iterator<Item = &str> {
+        self.room_tone
+            .as_deref()
+            .into_iter()
+            .chain(self.wall_material.as_deref())
+    }
+
+    fn asset_references_mut(&mut self) -> Vec<&mut String> {
+        self.room_tone
+            .as_mut()
+            .into_iter()
+            .chain(self.wall_material.as_mut())
+            .collect()
     }
 }
 

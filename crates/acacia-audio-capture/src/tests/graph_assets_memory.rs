@@ -61,9 +61,10 @@ fn replay_stream_asset_budgets_its_format_without_opening_a_source() {
     let mut recorded = clip();
     recorded.data = RecordedGraphAsset::Streaming { codec: AudioCodec::Wav };
     let source = recorded.prepare(&memory).unwrap();
-    assert!(
-        matches!(&source.data, AudioClipData::Streaming { path, encoded: None, .. } if path.as_os_str().is_empty())
-    );
+    assert!(matches!(
+        acacia_audio_core::engine::clip_data(&source),
+        AudioClipData::Streaming { path, encoded: None, .. } if path.as_os_str().is_empty()
+    ));
     assert_eq!(memory.samples().resident_bytes(), 0);
     assert!(memory.usage(None).reserved_bytes > 0);
     drop(source);

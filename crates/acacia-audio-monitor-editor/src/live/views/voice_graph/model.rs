@@ -110,7 +110,7 @@ impl VoiceGraphView {
         };
         Ok(ZoneDebugQueryRequest {
             dimension: Some(ZoneDebugDimension::ThreeD),
-            point: Some(entry.listener.state.position.to_array()),
+            point: Some(entry.listener.position.to_array()),
             layers: Some(u32::MAX),
             ..ZoneDebugQueryRequest::default()
         })

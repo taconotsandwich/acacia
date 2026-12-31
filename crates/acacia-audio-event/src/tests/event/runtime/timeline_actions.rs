@@ -1,8 +1,11 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
@@ -25,7 +28,7 @@ fn action(position_seconds: f32, value: f32) -> TimelineAction {
     }
 }
 
-fn source(actions: Vec<TimelineAction>) -> AudioEvent {
+fn source(actions: Vec<TimelineAction>) -> AudioEventDefinition {
     let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.max_instances = 16;
     data.parameters.push(AudioEventParameterInfo {
@@ -41,7 +44,7 @@ fn source(actions: Vec<TimelineAction>) -> AudioEvent {
     data
 }
 
-fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -65,7 +68,7 @@ fn launch(position_seconds: f32, path: &str) -> TimelineAction {
     }
 }
 
-fn target() -> AudioEvent {
+fn target() -> AudioEventDefinition {
     let mut target = definition(Instrument::Programmer { name: "target".into() });
     target.name = "target".into();
     target.max_instances = 16;
@@ -120,7 +123,7 @@ fn rendered_actions_are_ordered_once_and_do_not_leak_as_marker_notices() {
 fn loops_retrigger_every_crossing_even_when_updates_are_delayed() {
     let mut h = Harness::new(32);
     h.clip("tone", 12_000);
-    acacia_loader::engine::handle_set_loaded(&pending(&mut h, "child"), target());
+    acacia_loader::engine::handle_set_loaded(&pending(&mut h, "child"), target().into());
     let mut data = source(vec![launch(0.0625, "child")]);
     data.timeline.loop_region = Some(Region {
         name: "loop".into(),
@@ -159,7 +162,7 @@ fn loading_preserves_order_and_pending_actions_keep_the_finished_source_alive() 
     assert_eq!(h.events.state(id), EventState::Playing);
     assert_eq!(h.events.global_parameter("cue"), Some(0.0));
     assert!(h.events.instance(id).unwrap().voices.is_empty());
-    acacia_loader::engine::handle_set_loaded(&handle, target());
+    acacia_loader::engine::handle_set_loaded(&handle, target().into());
     h.tick();
     assert_eq!(h.events.global_parameter("cue"), Some(2.0));
     assert_eq!(h.events.state(id), EventState::Stopped);
@@ -182,7 +185,7 @@ fn stopping_cancels_pending_loading_and_later_actions() {
     h.render(6_001);
     h.tick();
     h.events.stop(id, AudioFade::IMMEDIATE).unwrap();
-    acacia_loader::engine::handle_set_loaded(&handle, target());
+    acacia_loader::engine::handle_set_loaded(&handle, target().into());
     h.tick();
     h.render(1);
     h.tick();
@@ -245,7 +248,7 @@ fn invalid_action_lists_are_rejected_and_asset_references_round_trip() {
         *reference = format!("resolved/{reference}");
     }
     let encoded = acacia_binary::to_value(&data).unwrap();
-    assert_eq!(AudioEvent::from_value(encoded).unwrap(), data);
+    assert_eq!(AudioEventDefinition::from_value(encoded).unwrap(), data);
     assert!(
         matches!(&data.timeline.actions[0].command, EventCommand::StartEvent { event, .. } if event == "resolved/child")
     );
@@ -255,7 +258,7 @@ fn invalid_action_lists_are_rejected_and_asset_references_round_trip() {
 fn transitioning_tail_cannot_dispatch_commands_after_the_jump() {
     let mut h = Harness::new(32);
     h.clip("tone", 96_000);
-    acacia_loader::engine::handle_set_loaded(&pending(&mut h, "tail"), target());
+    acacia_loader::engine::handle_set_loaded(&pending(&mut h, "tail"), target().into());
     let mut data = source(vec![action(0.49, 1.0), launch(0.501, "tail"), action(0.751, 3.0)]);
     data.timeline.markers.push(Marker {
         name: "destination".into(),
@@ -308,9 +311,15 @@ fn a_self_stop_cancels_later_actions_at_the_same_boundary() {
                 },
             },
             action(0.125, 1.0),
-        ]),
+        ])
+        .into(),
     );
-    let id = h.events.create(handle.get().unwrap()).unwrap();
+    let id = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+            &handle.get().unwrap(),
+        )))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(6_001);
@@ -324,8 +333,13 @@ fn timeline_reference_cycles_and_marker_overflow_fail_without_unbounded_dispatch
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     let handle = pending(&mut h, "self");
-    acacia_loader::engine::handle_set_loaded(&handle, source(vec![launch(0.0, "self")]));
-    let id = h.events.create(handle.get().unwrap()).unwrap();
+    acacia_loader::engine::handle_set_loaded(&handle, source(vec![launch(0.0, "self")]).into());
+    let id = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+            &handle.get().unwrap(),
+        )))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(1);

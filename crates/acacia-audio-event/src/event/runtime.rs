@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatTracker;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::event::notices::Notices;
@@ -11,7 +12,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::selection::{Random, Selections};
-use acacia_audio_event_model::{AudioEvent, Instrument};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use std::sync::Arc;
@@ -47,7 +48,7 @@ pub struct AudioEvents {
     pub(super) banks: acacia_audio_device::AudioBanks,
     pub(super) concurrency: acacia_audio_device::event::concurrency::SharedConcurrency,
     pub(super) instances: acacia_audio_core::memory::table::Table<AudioEventId, EventInstance>,
-    pub(super) retired_definitions: acacia_audio_core::memory::table::Table<AudioEventId, Arc<AudioEvent>>,
+    pub(super) retired_definitions: acacia_audio_core::memory::table::Table<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: super::globals::GlobalTable,
     pub(super) syncs: super::parameters::GameSyncs,
     pub(super) selections: Selections,
@@ -105,7 +106,7 @@ impl AudioEvents {
         })
     }
 
-    pub fn create(&mut self, definition: Arc<AudioEvent>) -> Result<AudioEventId, AudioError> {
+    pub fn create(&mut self, definition: Arc<AudioEventDefinition>) -> Result<AudioEventId, AudioError> {
         definition.validate()?;
         if self.instances.len() + self.updating >= self.capacity {
             return Err(invalid("event capacity exhausted"));
@@ -156,7 +157,7 @@ impl AudioEvents {
 
     pub fn play_event(
         &mut self,
-        definition: Arc<AudioEvent>,
+        definition: Arc<AudioEventDefinition>,
         options: &AudioEventPlayOptions,
     ) -> Result<AudioEventId, AudioError> {
         let id = self.create(definition)?;

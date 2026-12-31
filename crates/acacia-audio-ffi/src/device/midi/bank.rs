@@ -75,10 +75,10 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_info(id: u64, out: Out<'_, FfiMidiBankInfo>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let result = bank(id).map(|bank| FfiMidiBankInfo {
-            decoded_bytes: bank.decoded_bytes(),
-            samples: bank.samples().len() as u32,
-            instruments: bank.instruments().len() as u32,
+        let result = bank(id).map(|bank| bank.info()).map(|info| FfiMidiBankInfo {
+            decoded_bytes: info.decoded_bytes,
+            samples: info.sample_count,
+            instruments: info.instrument_count,
         });
         value::write(out, result)
     })
@@ -101,12 +101,7 @@ pub extern "C" fn acacia_audio_midi_bank_sample(
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
-        let result = bank(id).and_then(|bank| {
-            bank.samples()
-                .get(index as usize)
-                .cloned()
-                .ok_or_else(|| value::invalid("MIDI sample index is out of range"))
-        });
+        let result = bank(id).and_then(|bank| bank.get_sample(index).cloned().map_err(status_from_audio_error));
         match result {
             Ok(clip) => crate::device::clip::publish_audio_clip(clip, out_id, out_handle),
             Err(status) => status,
@@ -125,10 +120,9 @@ pub extern "C" fn acacia_audio_midi_bank_instrument(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = bank(id).and_then(|bank| {
-            bank.instruments()
-                .get(index as usize)
+            bank.get_instrument(index)
                 .map(instrument_info)
-                .ok_or_else(|| value::invalid("MIDI instrument index is out of range"))
+                .map_err(status_from_audio_error)
         });
         value::write(out, result)
     })
@@ -152,8 +146,7 @@ pub extern "C" fn acacia_audio_midi_bank_find(
             }
             let drums = flag(drums)?;
             let bank = bank(id)?;
-            Ok(bank
-                .instruments()
+            Ok(acacia_audio_midi::engine::bank_instruments(&bank)
                 .binary_search_by_key(&(drums, bank_number, program), |instrument| {
                     (instrument.drums, instrument.bank, instrument.program)
                 })
@@ -182,10 +175,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_instrument_name(
         let out = unsafe { abi::query_out_slice(out, capacity) };
         bank(id)
             .and_then(|bank| {
-                let instrument = bank
-                    .instruments()
-                    .get(index as usize)
-                    .ok_or_else(|| value::invalid("MIDI instrument index is out of range"))?;
+                let instrument = bank.get_instrument(index).map_err(status_from_audio_error)?;
                 Ok(value::copy_text(&instrument.name, out))
             })
             .unwrap_or(-1)
@@ -202,11 +192,12 @@ pub extern "C" fn acacia_audio_midi_bank_region(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = bank(id).and_then(|bank| {
-            bank.instruments()
-                .get(instrument as usize)
-                .and_then(|instrument| instrument.regions.get(index as usize))
+            bank.get_instrument(instrument)
+                .map_err(status_from_audio_error)?
+                .regions
+                .get(index as usize)
                 .map(region_info)
-                .ok_or_else(|| value::invalid("MIDI instrument or region index is out of range"))
+                .ok_or_else(|| value::invalid("MIDI region index is out of range"))
         });
         value::write(out, result)
     })

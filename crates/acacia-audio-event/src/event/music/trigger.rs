@@ -17,7 +17,7 @@ use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_event_model::{AudioEvent, Instrument, stinger::MusicSync, stinger::Stinger};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, stinger::MusicSync, stinger::Stinger};
 
 /// What a trigger posted on an event has done so far.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -56,7 +56,7 @@ fn unknown_event() -> AudioError {
 }
 
 /// The stinger for `trigger` in one definition's tables.
-fn stinger_in<'a>(definition: &'a AudioEvent, trigger: &str) -> Option<&'a Stinger> {
+fn stinger_in<'a>(definition: &'a AudioEventDefinition, trigger: &str) -> Option<&'a Stinger> {
     let instrument = match &definition.instrument {
         Instrument::Playlist(playlist) => Some(&playlist.stingers),
         Instrument::MusicSwitch(container) => Some(&container.stingers),
@@ -175,7 +175,7 @@ impl AudioEvents {
                 ),
             ));
         }
-        let Some(definition) = handle.get() else {
+        let Some(definition) = acacia_audio_event_model::engine::loaded_event(handle) else {
             return Ok(());
         };
         let Some(at) = self.stinger_boundary(instance, &post.stinger.sync, tick)? else {

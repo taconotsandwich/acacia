@@ -1,4 +1,5 @@
 use acacia_audio::AudioReflectSettings;
+use acacia_audio::engine::Validate;
 
 use crate::spatial::reflect::{Authored, REFLECT_DATA_TYPE, reflect_template};
 use acacia_audio_session_editor::document::{DocumentCheck, parse_valid};

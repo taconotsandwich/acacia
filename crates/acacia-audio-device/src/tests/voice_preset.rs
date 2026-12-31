@@ -169,7 +169,9 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         .unwrap();
     let old = audio.effect_handle(voice, 0).unwrap();
     assert_eq!(
-        audio.effect_param(old, 0).and_then(|value| value.float()),
+        audio
+            .effect_param(old, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(-6.0206)
     );
     let start = rx.recv().unwrap();
@@ -192,7 +194,9 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
-        audio.effect_param(replacement, 0).and_then(|value| value.float()),
+        audio
+            .effect_param(replacement, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(-12.0412)
     );
     let command = rx.recv().unwrap();
@@ -267,7 +271,9 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
                 .is_err()
         );
         assert_eq!(
-            audio.effect_param(handle, 0).and_then(|value| value.float()),
+            audio
+                .effect_param(handle, 0)
+                .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
             Some(-6.0)
         );
         assert!(rx.is_empty());
@@ -303,7 +309,9 @@ fn serialized_presets_create_independently_controlled_effect_chains() {
     let second_effect = audio.effect_handle(second, 0).unwrap();
     audio.set_effect_param(first_effect, 0, -12.0412).unwrap();
     assert_eq!(
-        audio.effect_param(second_effect, 0).and_then(|value| value.float()),
+        audio
+            .effect_param(second_effect, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(-6.0206)
     );
     for command in commands.try_iter() {

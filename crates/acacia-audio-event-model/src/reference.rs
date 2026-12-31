@@ -1,6 +1,7 @@
 use super::parameter_value::{ParameterValue, invalid};
-use super::{AudioEvent, EventCommand, Instrument};
+use super::{AudioEventDefinition, EventCommand, Instrument};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use std::collections::{BTreeMap, HashMap};
 /// How many levels of events the runtime nests, the outermost included.
@@ -21,10 +22,9 @@ pub(super) fn validate_overrides(parameters: &BTreeMap<String, f32>) -> Result<(
     Ok(())
 }
 
-impl AudioEvent {
+impl AudioEventDefinition {
     /// Whether an event that starts this one may set its parameter `name` to
     /// `value`. A start that may not is refused, so nothing plays.
-    #[doc(hidden)]
     pub fn validate_override(&self, name: &str, value: f32) -> Result<(), AudioError> {
         let parameter = self
             .parameters
@@ -44,7 +44,6 @@ impl AudioEvent {
     /// them. A stop or a parameter reaches only what already runs, and a
     /// transition hands over to its destination, so the runtime holds none of
     /// those to its nesting rule.
-    #[doc(hidden)]
     pub fn started_references(&self) -> Vec<String> {
         let starts = |command: &EventCommand| matches!(command, EventCommand::StartEvent { .. });
         let mut started = self.clone();
@@ -66,11 +65,10 @@ impl AudioEvent {
     /// levels. The events it starts are other documents: `load` finds the one
     /// a reference names, with what identifies it however it is named, and
     /// one it does not find starts nothing further. `own` identifies this one.
-    #[doc(hidden)]
     pub fn validate_nesting(
         &self,
         own: &str,
-        load: impl FnMut(&str) -> Option<(String, AudioEvent)>,
+        load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
     ) -> Result<(), AudioError> {
         let mut walk = Walk {
             load,
@@ -92,7 +90,6 @@ impl AudioEvent {
     /// it comes up. `is_event` says whether the asset a reference names is an
     /// event, and `None` when it cannot tell, which leaves the reference to the
     /// checks of references.
-    #[doc(hidden)]
     pub fn validate_event_targets(&self, is_event: impl Fn(&str) -> Option<bool>) -> Result<(), AudioError> {
         let instrument_stingers = match &self.instrument {
             Instrument::Playlist(playlist) => Some(&playlist.stingers),
@@ -143,9 +140,9 @@ struct Walk<L> {
     levels: HashMap<String, usize>,
 }
 
-impl<L: FnMut(&str) -> Option<(String, AudioEvent)>> Walk<L> {
+impl<L: FnMut(&str) -> Option<(String, AudioEventDefinition)>> Walk<L> {
     /// How many levels `event` nests below it, or the path of a cycle.
-    fn levels_under(&mut self, event: &AudioEvent) -> Result<usize, Vec<String>> {
+    fn levels_under(&mut self, event: &AudioEventDefinition) -> Result<usize, Vec<String>> {
         let mut deepest = 0;
         for reference in event.started_references() {
             let Some((identity, child)) = (self.load)(&reference) else {

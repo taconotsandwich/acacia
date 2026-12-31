@@ -43,7 +43,7 @@ fn valid_extreme_pitch_settings_remain_finite_at_large_resampling_ratios() {
             1,
             1.0 / f64::from(u32::MAX),
         )],
-        bank(vec![region], art).instruments().to_vec(),
+        acacia_audio_midi::engine::bank_instruments(&bank(vec![region], art)).to_vec(),
         Default::default(),
     )
     .unwrap();
@@ -171,7 +171,7 @@ fn note_pitch_and_loop_cursor_advance_at_source_rate_with_live_bend() {
         length_frames: 6,
     });
     let base = bank(vec![super::region()], MidiArticulation::default());
-    let mut instruments = base.instruments().to_vec();
+    let mut instruments = acacia_audio_midi::engine::bank_instruments(&base).to_vec();
     instruments[0].regions = vec![region];
     let bank = MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),

@@ -3,6 +3,7 @@
 //! thread to prebuffer.
 
 use acacia_audio_codec::StreamBufferOptionsInternal;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
@@ -171,7 +172,7 @@ pub trait AudioStreamPrefetchInternal: Sized {
 impl AudioStreamPrefetchInternal for AudioStreamPrefetch {
     fn new(clip: &AudioClip, buffers: AudioStreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError> {
         buffers.validate()?;
-        let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
+        let AudioClipData::Streaming { path, codec, encoded } = acacia_audio_core::engine::clip_data(clip) else {
             return Err(AudioError::InvalidParameter {
                 name: "clip",
                 reason: "only a streaming clip has a block to prefetch",

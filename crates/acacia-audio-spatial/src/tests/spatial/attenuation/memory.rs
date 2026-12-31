@@ -32,7 +32,10 @@ fn custom_attenuation_refuses_before_copying_and_shares_until_final_release() {
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     assert_eq!(retained.as_deref(), Some(&model));
-    assert_eq!(retained.as_ref().unwrap().evaluate(5.0, 0.0, 20.0), 0.625);
+    assert_eq!(
+        crate::engine::attenuation_gain(retained.as_ref().unwrap(), 5.0, 0.0, 20.0),
+        0.625
+    );
     drop(retained);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -42,10 +45,10 @@ fn prepared_attenuation_admits_moved_capacity_and_separate_memory_owners() {
     let memory = AudioMemory::default();
     let other = AudioMemory::default();
     let mut curve = Vec::with_capacity(128);
-    curve.extend([(0.0, 1.0), (10.0, 0.0)]);
+    curve.extend([(0.0, 1.0), (10.0, 0.0)].map(AudioAttenuationPoint::from));
     let pointer = curve.as_ptr();
     let prepared = PreparedAttenuation::new(AudioAttenuationMode::Custom { curve }, &memory).unwrap();
-    let bytes = (128 * size_of::<(f32, f32)>() + arc_storage_bytes::<Shared>()) as u64;
+    let bytes = (128 * size_of::<AudioAttenuationPoint>() + arc_storage_bytes::<Shared>()) as u64;
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     let AudioAttenuationMode::Custom { curve } = prepared.as_ref() else {
         unreachable!()

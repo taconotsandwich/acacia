@@ -26,10 +26,10 @@ fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overfl
         (24_000, 2, 3)
     );
     assert_eq!(recorded.status.dropped_frames, 0);
-    let acacia_audio_core::AudioClipData::Buffer(samples) = recorded.clip.data else {
+    let acacia_audio_core::AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&recorded.clip) else {
         panic!("buffered take")
     };
-    assert_eq!(&*samples, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+    assert_eq!(samples[..], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
 }
 
 #[test]

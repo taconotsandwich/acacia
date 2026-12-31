@@ -289,7 +289,7 @@ const TABLES: &[(AudioEffectKind, &[(usize, &str)])] = &[
 fn each_parameter_enum_lists_its_kind_parameters_in_order() {
     let mut covered = 0;
     for (kind, entries) in TABLES {
-        let params = kind.params();
+        let params = crate::engine::effect_params(*kind);
         covered += 1;
         if cfg!(not(feature = "convolution")) && *kind == AudioEffectKind::ConvolutionReverb {
             assert!(

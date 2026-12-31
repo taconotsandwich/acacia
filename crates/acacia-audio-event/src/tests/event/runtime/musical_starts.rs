@@ -140,7 +140,10 @@ fn loading_selects_the_grid_when_ready_and_nested_children_follow_it() {
     h.clips.insert("tone".into(), clip.clone());
     let child = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&child);
-    acacia_loader::engine::handle_set_loaded(&child, definition(Instrument::Single { clip: "tone".into() }));
+    acacia_loader::engine::handle_set_loaded(
+        &child,
+        acacia_audio_event_model::AudioEvent::from(definition(Instrument::Single { clip: "tone".into() })),
+    );
     h.definitions.insert("child".into(), child);
     h.render(1);
     let id = start(

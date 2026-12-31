@@ -37,7 +37,7 @@ public class MidiBankTests
                 Regions = regions,
             },
         ];
-        using var bank = MidiSampleBank.Create(
+        using var bank = new MidiSampleBank(
             memory,
             [original, original],
             instruments,
@@ -72,7 +72,7 @@ public class MidiBankTests
         Assert.Throws<ObjectDisposedException>(() => bank.GetSample(0));
         Assert.Throws<ObjectDisposedException>(() => bank.GetInstrument(0));
         Assert.Throws<ObjectDisposedException>(() => bank.FindInstrument(0, 0));
-        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [original], [Instrument()]));
+        Assert.Throws<InvalidOperationException>(() => new MidiSampleBank(memory, [original], [Instrument()]));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class MidiBankTests
             SelfNonExclusive = true,
             Articulation = articulation,
         };
-        using var bank = MidiSampleBank.Create(
+        using var bank = new MidiSampleBank(
             memory,
             [source.Asset],
             [
@@ -200,22 +200,18 @@ public class MidiBankTests
         using var surround = AudioClipAsset.Buffered([0, 0, 0, 0], channels: 4);
         using var empty = AudioClipAsset.Buffered([], channels: 1);
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [surround.Asset], [Instrument()])
+            new MidiSampleBank(memory, [surround.Asset], [Instrument()])
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [empty.Asset], [Instrument()])
+            new MidiSampleBank(memory, [empty.Asset], [Instrument()])
+        );
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new MidiSampleBank(memory, [], [Instrument()]));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => new MidiSampleBank(memory, [source.Asset], []));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            new MidiSampleBank(memory, [source.Asset], [new MidiInstrument()])
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [], [Instrument()])
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [source.Asset], [])
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [source.Asset], [new MidiInstrument()])
-        );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(
+            new MidiSampleBank(
                 memory,
                 [source.Asset],
                 [Instrument() with { Regions = [new MidiRegion(), new MidiRegion()] }],
@@ -223,10 +219,10 @@ public class MidiBankTests
             )
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [source.Asset], [Instrument()], new MidiBankOptions { MaxDecodedBytes = 4 })
+            new MidiSampleBank(memory, [source.Asset], [Instrument()], new MidiBankOptions { MaxDecodedBytes = 4 })
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [source.Asset], [Instrument(), Instrument()])
+            new MidiSampleBank(memory, [source.Asset], [Instrument(), Instrument()])
         );
         foreach (
             var region in new[]
@@ -240,17 +236,17 @@ public class MidiBankTests
             }
         )
             AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-                MidiSampleBank.Create(memory, [source.Asset], [Instrument() with { Regions = [region] }])
+                new MidiSampleBank(memory, [source.Asset], [Instrument() with { Regions = [region] }])
             );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             (new MidiArticulation { Amplitude = new() { Sustain = 2 } }).Validate()
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            MidiSampleBank.Create(memory, [source.Asset], [Instrument() with { Name = new string('琴', 1366) }])
+            new MidiSampleBank(memory, [source.Asset], [Instrument() with { Name = new string('琴', 1366) }])
         );
-        using var bank = MidiSampleBank.Create(memory, [source.Asset], [Instrument()]);
-        Assert.Throws<InvalidOperationException>(() => bank.GetInstrument(1));
-        Assert.Throws<InvalidOperationException>(() => bank.GetSample(1));
+        using var bank = new MidiSampleBank(memory, [source.Asset], [Instrument()]);
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.GetInstrument(1));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => bank.GetSample(1));
         Assert.Throws<InvalidOperationException>(() => bank.FindInstrument(16384, 0));
         Assert.Throws<InvalidOperationException>(() => bank.FindInstrument(0, 128));
     }
@@ -267,7 +263,7 @@ public class MidiBankTests
         Assert.Equal(AudioError.MemoryBudget, refused.Error);
         using var source = AudioClipAsset.Buffered([0.25f, -0.25f], channels: 1);
         AudioExceptionTests.Refused(AudioError.MemoryBudget, () =>
-            MidiSampleBank.Create(memory, [source.Asset], [Instrument()])
+            new MidiSampleBank(memory, [source.Asset], [Instrument()])
         );
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
@@ -290,9 +286,9 @@ public class MidiBankTests
         memory.Dispose();
         Assert.Equal(new MidiBankInfo(16, 1, 1), surviving.Info);
         Assert.Throws<ObjectDisposedException>(() => MidiSampleBank.FromDls(memory, bytes));
-        Assert.Throws<ObjectDisposedException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument()]));
+        Assert.Throws<ObjectDisposedException>(() => new MidiSampleBank(memory, [source.Asset], [Instrument()]));
         Assert.Throws<ArgumentNullException>(() => MidiSampleBank.FromDls(null!, bytes));
-        Assert.Throws<ArgumentNullException>(() => MidiSampleBank.Create(null!, [source.Asset], [Instrument()]));
+        Assert.Throws<ArgumentNullException>(() => new MidiSampleBank(null!, [source.Asset], [Instrument()]));
     }
 
     private static byte[] Dls()

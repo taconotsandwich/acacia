@@ -59,7 +59,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             let clip = crate::stream::wav::WavLoader.load(&imported, &mut ctx).unwrap();
             assert_eq!(clip.speaker_layout().unwrap(), expected);
             assert_eq!(clip.load_type, load_type);
-            if let acacia_audio_core::AudioClipData::Buffer(samples) = &clip.data {
+            if let acacia_audio_core::AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&clip) {
                 let last = 16 * usize::from(channels) - 1;
                 assert_eq!(samples[last], last as f32 / 128.0);
             }

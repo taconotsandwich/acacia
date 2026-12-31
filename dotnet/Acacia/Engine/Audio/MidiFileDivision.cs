@@ -2,17 +2,24 @@ namespace Acacia.Engine.Audio;
 
 public readonly record struct MidiFileDivision
 {
-    public ushort Raw { get; }
+    private readonly ushort _raw;
 
-    internal MidiFileDivision(ushort raw) => Raw = raw;
+    internal MidiFileDivision(ushort raw) => _raw = raw;
 
-    public bool IsTimeCode => (Raw & 0x8000) != 0;
-    public ushort? TicksPerQuarter => IsTimeCode ? null : Raw;
-    public byte? TicksPerFrame => IsTimeCode ? (byte)(Raw & 0xff) : null;
+    public MidiFileDivisionKind Kind =>
+        (_raw & 0x8000) != 0 ? MidiFileDivisionKind.TimeCode : MidiFileDivisionKind.TicksPerQuarter;
+
+    /// <summary>Null for a time-code division.</summary>
+    public ushort? TicksPerQuarter => Kind == MidiFileDivisionKind.TimeCode ? null : _raw;
+
+    /// <summary>Null unless the division is a time code.</summary>
+    public byte? TicksPerFrame => Kind == MidiFileDivisionKind.TimeCode ? (byte)(_raw & 0xff) : null;
+
+    /// <summary>Null unless the division is a time code.</summary>
     public MidiFrameRate? FrameRate =>
-        !IsTimeCode
+        Kind != MidiFileDivisionKind.TimeCode
             ? null
-            : (Raw >> 8) switch
+            : (_raw >> 8) switch
             {
                 232 => MidiFrameRate.Fps24,
                 231 => MidiFrameRate.Fps25,

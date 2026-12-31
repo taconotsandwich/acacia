@@ -26,7 +26,7 @@ fn file(level_db: f32) -> String {
 /// document as written and unchecked, as an older import baked them, so Play's
 /// own refusal shows.
 fn publish(project: &Path, id: AssetId, text: &str) {
-    let path = AudioReflectSettings::DOCUMENT_PATH;
+    let path = acacia_audio::engine::REFLECT_SETTINGS_PATH;
     let source = project.join(path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, text).unwrap();

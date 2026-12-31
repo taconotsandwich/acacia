@@ -21,7 +21,7 @@ fn source(articulation: MidiArticulation, looped: bool) -> MidiSampleBank {
         257,
         257.0 / 44100.0,
     );
-    let mut instrument = bank(vec![region()], articulation).instruments()[0].clone();
+    let mut instrument = acacia_audio_midi::engine::bank_instruments(&bank(vec![region()], articulation))[0].clone();
     instrument.regions[0].sample_options.loop_region = looped.then_some(MidiSampleLoop {
         start_frame: 13,
         length_frames: 239,
@@ -53,10 +53,9 @@ fn file() -> MidiFileTimeline {
 #[test]
 fn seeking_preserves_exact_state_and_future_samples_at_file_event_boundaries() {
     let file = file();
-    let targets: BTreeSet<_> = file
-        .events()
+    let targets: BTreeSet<_> = acacia_audio_midi::engine::timeline_events(&file)
         .flat_map(|event| [event.sample.saturating_sub(1), event.sample, event.sample + 1])
-        .filter(|frame| *frame <= file.duration_frames())
+        .filter(|frame| *frame <= file.info().duration_frames)
         .collect();
     let base = MidiArticulation {
         amplitude: MidiEnvelope {

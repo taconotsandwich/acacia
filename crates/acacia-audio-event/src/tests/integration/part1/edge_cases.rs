@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::spatial::listeners::AudioListener;
 
 #[test]
 fn stop_voice_applies_fade() {
@@ -73,7 +73,7 @@ fn unsupported_format_rejection() {
 }
 
 // Test 19: bus_id_out_of_range_no_panic
-// SetBusMute with invalid AudioBusId should not panic; also test ListenerState::default() is at origin.
+// SetBusMute with invalid AudioBusId should not panic; also test AudioListener::default() is at origin.
 #[test]
 fn bus_id_out_of_range_no_panic() {
     let config = default_config();
@@ -90,7 +90,7 @@ fn bus_id_out_of_range_no_panic() {
         assert!(!bus.muted, "bus {} should not be muted after invalid command", bus.id);
     }
 
-    let listener = ListenerState::default();
+    let listener = AudioListener::default();
     assert_eq!(
         listener.position,
         Vec3::ZERO,

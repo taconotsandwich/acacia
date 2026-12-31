@@ -23,7 +23,7 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
     let (mut writer, reader) = ring(4, 1, &clock);
     let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();
-    let id = input.retain_managed(session);
+    let id = acacia_audio_io::engine::retain_managed_input(&mut input, session);
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
     let mut samples = [0.0; 4];

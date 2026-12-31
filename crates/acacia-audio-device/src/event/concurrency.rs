@@ -16,7 +16,7 @@ mod storage;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, AudioVoiceId};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 pub use decisions::{
     AudioConcurrencyDecision, AudioConcurrencyDecisionKind, AudioConcurrencyReason, AudioConcurrencyScope,
@@ -34,7 +34,7 @@ pub enum AudioConcurrencyPlayback {
 }
 
 pub enum MemberSource {
-    Event(Arc<AudioEvent>),
+    Event(Arc<AudioEventDefinition>),
     Voice {
         options: AudioConcurrencyOptions,
         _storage: acacia_audio_core::memory::MemoryReservation,

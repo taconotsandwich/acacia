@@ -100,8 +100,8 @@ struct Custom {
 impl Custom {
     fn new() -> Self {
         let mut params = vec![
-            AudioEffectParameterInfo::boolean("enabled", false),
-            AudioEffectParameterInfo::integer("mode", 0, 4, 0),
+            acacia_audio_effects::engine::boolean_parameter("enabled", false),
+            acacia_audio_effects::engine::integer_parameter("mode", 0, 4, 0),
         ];
         for index in 0..12 {
             params.push(AudioEffectParameterInfo {
@@ -159,7 +159,7 @@ impl AudioEffectProcessor for Custom {
         let Some(parameter) = self.params.get(index) else {
             return false;
         };
-        let Ok(value) = parameter.clamp(value) else {
+        let Ok(value) = acacia_audio_effects::engine::clamp_value(parameter, value) else {
             return false;
         };
         match value {

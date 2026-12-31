@@ -116,7 +116,7 @@ fn offline_spectral_taps_share_the_job_budget_and_release_after_analysis() {
 #[test]
 fn offline_decoder_admission_precedes_open_and_failed_open_releases_working_memory() {
     let directory = tempfile::tempdir().unwrap();
-    let source = AudioClip::streaming(
+    let source = acacia_audio_core::engine::streaming_clip(
         directory.path().join("missing.wav"),
         acacia_audio_core::AudioCodec::Wav,
         48_000,

@@ -1,7 +1,7 @@
 //! The automation panel: curves from a parameter to what it drives, shaped on
 //! the curve control or typed as points.
 
-use acacia_audio::{AudioEvent, Automation, AutomationTarget, ParameterKind};
+use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveEdit, CurveEditKind};
 use acacia_ui_api::UIEvent;
@@ -182,7 +182,7 @@ pub(super) fn rest_value(target: &AutomationTarget) -> f32 {
 }
 
 /// A new curve: flat at rest across everything the parameter can be.
-pub(super) fn new_curve(event: &AudioEvent, parameter: &str, target: &AutomationTarget) -> Vec<(f32, f32)> {
+pub(super) fn new_curve(event: &AudioEventDefinition, parameter: &str, target: &AutomationTarget) -> Vec<(f32, f32)> {
     let [low, high] = parameter_axis(event, parameter).range;
     let rest = rest_value(target);
     vec![(low as f32, rest), (high as f32, rest)]
@@ -192,7 +192,7 @@ pub(super) fn new_curve(event: &AudioEvent, parameter: &str, target: &Automation
 /// the mixer refuses are the event's own validate's to refuse. A text that
 /// does not decode is the event check's to report.
 fn check_automation(text: &str) -> Vec<Diagnostic> {
-    let Ok(event) = parse_document::<AudioEvent>(text) else {
+    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
         return Vec::new();
     };
     bus_reference_diagnostics(
@@ -226,7 +226,7 @@ pub(super) fn automation_line(index: usize, automation: &Automation) -> String {
 }
 
 /// What the whole numbers on a labeled parameter's axis stand for.
-pub(super) fn label_note(event: &AudioEvent, automation: &Automation) -> String {
+pub(super) fn label_note(event: &AudioEventDefinition, automation: &Automation) -> String {
     let parameter = event.parameters.iter().find(|known| known.name == automation.parameter);
     match parameter.map(|known| &known.kind) {
         Some(ParameterKind::Labeled { labels, .. }) => labels
@@ -252,7 +252,7 @@ impl AutomationPanel {
     /// Bring the panel up to the document. `fields` also replaces what is typed
     /// with what the row holds, which a refused edit must not.
     fn show(&mut self, host: &mut PanelHost<'_>, fields: bool) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         let lines: Vec<String> = event
             .automation
             .iter()

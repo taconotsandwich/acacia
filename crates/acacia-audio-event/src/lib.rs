@@ -56,7 +56,6 @@ mod codec_reference;
     feature = "flac",
     any(test, feature = "benchmarks")
 ))]
-#[doc(hidden)]
 #[path = "workloads/codec_seek.rs"]
 pub mod codec_seek_workload;
 

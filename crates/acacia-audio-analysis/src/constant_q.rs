@@ -2,6 +2,7 @@
 //! Kernels are built on the control thread; rendering performs bounded dot
 //! products over a preallocated mono history.
 
+use acacia_audio_core::engine::ValidateAt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 
@@ -174,10 +175,6 @@ pub(crate) struct ConstantQShape {
 }
 
 impl AudioConstantQOptions {
-    pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
-        self.shape(sample_rate).map(|_| ())
-    }
-
     pub(crate) fn shape(&self, sample_rate: u32) -> Result<ConstantQShape, AudioError> {
         let options = self;
         let invalid = |reason| AudioError::InvalidParameter {
@@ -214,6 +211,14 @@ impl AudioConstantQOptions {
             *shape = (hz, frames);
         }
         Ok(ConstantQShape { windows: shape, total })
+    }
+}
+
+impl ValidateAt<u32> for AudioConstantQOptions {
+    type Output = ();
+
+    fn validate_at(&self, sample_rate: u32) -> Result<Self::Output, AudioError> {
+        self.shape(sample_rate).map(|_| ())
     }
 }
 

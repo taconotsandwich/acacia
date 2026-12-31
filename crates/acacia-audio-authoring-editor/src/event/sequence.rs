@@ -1,7 +1,8 @@
 //! The sequence panel: how a multi instrument walks its entries, and the events
 //! it nests among them.
 
-use acacia_audio::{AudioEvent, Instrument, SelectionMode};
+use acacia_audio::engine::Validate;
+use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 use acacia_ui_api::UIEvent;
 
@@ -36,7 +37,7 @@ audio_panel! {
     make: || Box::new(SequencePanel),
 }
 
-fn set_mode(event: &mut AudioEvent, mode: Option<SequenceMode>) -> Result<(), Diagnostic> {
+fn set_mode(event: &mut AudioEventDefinition, mode: Option<SequenceMode>) -> Result<(), Diagnostic> {
     let Instrument::Multi {
         selection, sequence, ..
     } = &mut event.instrument
@@ -54,7 +55,7 @@ fn set_mode(event: &mut AudioEvent, mode: Option<SequenceMode>) -> Result<(), Di
 }
 
 /// The press of a button.
-pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     match id {
         MODE_OFF => set_mode(event, None),
         MODE_STEP => set_mode(event, Some(SequenceMode::Step)),
@@ -63,7 +64,7 @@ pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagno
     }
 }
 
-fn settings(event: &mut AudioEvent) -> Result<&mut SequenceSettings, Diagnostic> {
+fn settings(event: &mut AudioEventDefinition) -> Result<&mut SequenceSettings, Diagnostic> {
     match &mut event.instrument {
         Instrument::Multi {
             sequence: Some(settings),
@@ -74,7 +75,7 @@ fn settings(event: &mut AudioEvent) -> Result<&mut SequenceSettings, Diagnostic>
 }
 
 /// The text of a field.
-pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     match id {
         LOOP_COUNT => settings(event)?.loop_count = whole("loop_count", text)?,
         ITEM_CROSSFADE => settings(event)?.item_crossfade = parse_fade("item_crossfade", text)?,
@@ -93,7 +94,7 @@ struct SequencePanel;
 
 impl AudioPanel for SequencePanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         show(host, &event)
     }
 
@@ -127,7 +128,7 @@ fn mode_text(sequence: Option<&SequenceSettings>) -> &'static str {
 
 /// What the panel says of the event as it stands. For a multi instrument that is
 /// what the runtime would say to it, and what a save refuses for.
-pub(super) fn note(event: &AudioEvent) -> String {
+pub(super) fn note(event: &AudioEventDefinition) -> String {
     match &event.instrument {
         Instrument::Multi { .. } => event
             .validate()
@@ -137,11 +138,11 @@ pub(super) fn note(event: &AudioEvent) -> String {
     }
 }
 
-fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
+fn show_note(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), PanelError> {
     host.set_text(NOTE, &note(event))
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
+fn show(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), PanelError> {
     show_note(host, event)?;
     let Instrument::Multi {
         clips,

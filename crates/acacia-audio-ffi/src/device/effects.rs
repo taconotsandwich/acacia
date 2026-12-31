@@ -103,7 +103,7 @@ pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, in
         with_effect!(effect, read, |mixer| {
             mixer
                 .effect_param(AudioEffect::from_ffi(effect)?, index as usize)
-                .and_then(|value| value.float())
+                .and_then(|value| acacia_audio_effects::engine::float_value(&value))
                 .ok_or_else(parameters::invalid_parameter)
         })
         .unwrap_or(f32::NAN)

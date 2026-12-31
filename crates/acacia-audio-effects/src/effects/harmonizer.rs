@@ -139,7 +139,7 @@ impl AudioEffectProcessor for Harmonizer {
         Self::PARAMS
     }
     fn name(&self) -> &str {
-        AudioEffectKind::Harmonizer.name()
+        crate::engine::effect_name(AudioEffectKind::Harmonizer)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Harmonizer

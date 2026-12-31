@@ -13,7 +13,7 @@ fn shared_stream_paths_match_allocations_and_survive_the_last_clip() {
         let path = path.unwrap();
         let bytes = path::storage_bytes(&path).unwrap();
         assert_eq!(bytes, created.allocated_bytes - created.deallocated_bytes);
-        let mut clip = AudioClip::streaming("unused".into(), AudioCodec::Wav, 48_000, 1, 1, 1.0 / 48_000.0);
+        let mut clip = crate::engine::streaming_clip("unused".into(), AudioCodec::Wav, 48_000, 1, 1, 1.0 / 48_000.0);
         let AudioClipData::Streaming { path: clip_path, .. } = &mut clip.data else {
             unreachable!()
         };

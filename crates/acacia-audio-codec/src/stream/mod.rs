@@ -67,7 +67,7 @@ mod clip_loader {
             Some(imported) if imported.load_type == AudioClipLoadType::Buffer => {
                 decode_clip(&imported.encoded, imported.sample_rate, imported.channels, name, open)
             }
-            Some(imported) => Ok(AudioClip::streaming_encoded(
+            Some(imported) => Ok(acacia_audio_core::engine::streaming_encoded_clip(
                 imported_audio_path(ctx, extension),
                 codec,
                 Arc::clone(&imported.encoded),

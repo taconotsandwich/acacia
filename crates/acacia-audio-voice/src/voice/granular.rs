@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -70,8 +71,8 @@ impl Default for AudioGranularOptions {
     }
 }
 
-impl AudioGranularOptions {
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for AudioGranularOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         if !(1..=1024).contains(&self.max_grains) {
             return Err(invalid("max_grains", "must be in 1..=1024"));
         }
@@ -98,10 +99,13 @@ impl AudioGranularOptions {
 }
 
 pub fn validate_clip(clip: &AudioClip) -> Result<&Arc<[f32]>, AudioError> {
-    if !clip.load_type_matches_data() || clip.sample_rate == 0 || !(1..=2).contains(&clip.channels) {
+    if !acacia_audio_core::engine::load_type_matches_data(clip)
+        || clip.sample_rate == 0
+        || !(1..=2).contains(&clip.channels)
+    {
         return Err(invalid("granular clip", "must be a buffered mono or stereo clip"));
     }
-    match &clip.data {
+    match acacia_audio_core::engine::clip_data(clip) {
         AudioClipData::Buffer(data) if !data.is_empty() && data.len() % usize::from(clip.channels) == 0 => Ok(data),
         _ => Err(invalid("granular clip", "must contain nonempty buffered PCM")),
     }

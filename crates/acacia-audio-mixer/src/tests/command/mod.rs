@@ -87,12 +87,10 @@ fn audio_command_set_listener_state_fields() {
     let cmd = AudioCommand::SetListener {
         index: 0,
         listener: Some(acacia_audio_spatial::AudioListener {
-            state: acacia_audio_spatial::ListenerState {
-                position: Vec3::new(1.0, 2.0, 3.0),
-                forward: Vec3::new(0.0, 0.0, -1.0),
-                up: Vec3::Y,
-                velocity: Vec3::ZERO,
-            },
+            position: Vec3::new(1.0, 2.0, 3.0),
+            forward: Vec3::new(0.0, 0.0, -1.0),
+            up: Vec3::Y,
+            velocity: Vec3::ZERO,
             ..Default::default()
         }),
     };
@@ -102,10 +100,10 @@ fn audio_command_set_listener_state_fields() {
     } = cmd
     {
         assert_eq!(index, 0);
-        assert_eq!(listener.state.position, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(listener.state.forward, Vec3::new(0.0, 0.0, -1.0));
-        assert_eq!(listener.state.up, Vec3::Y);
-        assert_eq!(listener.state.velocity, Vec3::ZERO);
+        assert_eq!(listener.position, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(listener.forward, Vec3::new(0.0, 0.0, -1.0));
+        assert_eq!(listener.up, Vec3::Y);
+        assert_eq!(listener.velocity, Vec3::ZERO);
     } else {
         panic!("unexpected variant");
     }

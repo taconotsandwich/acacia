@@ -110,7 +110,7 @@ fn malformed_descriptors_and_mismatched_initial_values_fail_before_installation(
                 }
             }
             1 => effect.parameters[1].name = "gain".into(),
-            2 => effect.parameters[3] = AudioEffectParameterInfo::data("curve", 65_537, &[]),
+            2 => effect.parameters[3] = acacia_audio_effects::engine::data_parameter("curve", 65_537, &[]),
             3 => effect.values[1] = 1.0.into(),
             _ => effect.values[1] = 9.into(),
         }
@@ -155,9 +155,11 @@ fn a_data_command_for_a_finished_voice_is_still_reclaimed_off_thread() {
         voice_id: voice,
         slot: 0,
         index: 3,
-        value: AudioEffectParameterValue::from(&[4][..])
-            .prepare(&audio.memory())
-            .unwrap(),
+        value: acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+            &AudioEffectParameterValue::from(&[4][..]),
+            &audio.memory(),
+        )
+        .unwrap(),
     };
     let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
     assert_eq!(operations.allocations, 0);

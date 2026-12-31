@@ -59,7 +59,9 @@ fn snapshot_owners_retain_zero_intensity_and_restart_with_the_last_target() {
             .set_snapshot_intensity(id, 0.5, AudioFade { seconds: 0.01, shape })
             .unwrap();
         h.tick();
-        weights(&h.render(481), |frame| 0.5 * shape.sample(frame as f32 / 480.0));
+        weights(&h.render(481), |frame| {
+            0.5 * acacia_audio_clock::engine::sample_fade(shape, frame as f32 / 480.0)
+        });
         h.tick();
         assert_eq!(h.events.snapshot_intensity(id).unwrap(), 0.5);
         h.events.stop(id, AudioFade::IMMEDIATE).unwrap();

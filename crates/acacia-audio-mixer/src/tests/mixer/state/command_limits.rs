@@ -88,8 +88,8 @@ fn a_loop_region_ends_inside_the_clip_counted_in_frames() {
 
 #[test]
 fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
-    use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
-    use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphReplacementInternal};
+    use acacia_audio_source_graph::engine::GraphRendererControlInternal;
+    use acacia_audio_source_graph::engine::replacement::{GraphReplacement, GraphReplacementInternal};
     use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraphDefinition, SourceGraphNodeKind};
 
     let memory = AudioMemory::default();

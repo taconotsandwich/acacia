@@ -1,6 +1,7 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::BeatClock;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use serde::{Deserialize, Serialize};
@@ -401,8 +402,16 @@ impl AudioLiveEdit {
     fn apply_effect(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
             Self::EffectParameter { effect, index, value } => match effect.target_kind {
-                AudioEffectTargetKind::Voice(_) => context.audio.set_effect_param(*effect, *index, value.borrowed())?,
-                AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_param(*effect, *index, value.borrowed())?,
+                AudioEffectTargetKind::Voice(_) => context.audio.set_effect_param(
+                    *effect,
+                    *index,
+                    acacia_audio_effects::engine::borrowed_value(value),
+                )?,
+                AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_param(
+                    *effect,
+                    *index,
+                    acacia_audio_effects::engine::borrowed_value(value),
+                )?,
             },
             Self::EffectBypass { effect, bypass } => match effect.target_kind {
                 AudioEffectTargetKind::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,

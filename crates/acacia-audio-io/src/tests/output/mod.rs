@@ -216,10 +216,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
         .set(
             0,
             Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                state: acacia_audio_spatial::spatial::ListenerState {
-                    position: glam::Vec3::ONE,
-                    ..Default::default()
-                },
+                position: glam::Vec3::ONE,
                 ..Default::default()
             }),
         )

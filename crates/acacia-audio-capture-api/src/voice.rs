@@ -81,7 +81,7 @@ impl FadeState {
             return self.current;
         }
         let t = self.elapsed as f32 / self.duration as f32;
-        let weight = self.shape.sample(t);
+        let weight = acacia_audio_clock::engine::sample_fade(self.shape, t);
         self.current = self.start + (self.target - self.start) * weight;
         self.current
     }

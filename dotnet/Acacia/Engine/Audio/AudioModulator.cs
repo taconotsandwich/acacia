@@ -24,7 +24,7 @@ public abstract record AudioModulator
         value.Amount = Target.Amount;
         value.Target = (byte)Target.Kind;
         value.TargetBus = Target.Bus.Value;
-        value.TargetPreFader = Target is { Kind: AudioModulationTargetKind.SendLevel, PreFader: true }
+        value.TargetPreFader = Target is { Kind: AudioModulationTargetKind.SendLevel, Tap: AudioSendTap.PreFader }
             ? (byte)1
             : (byte)0;
         return value;

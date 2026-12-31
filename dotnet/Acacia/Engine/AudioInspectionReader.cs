@@ -57,15 +57,14 @@ internal static class AudioInspectionReader
     internal static AudioListenerInspection Listener(JsonElement value)
     {
         var listener = value.GetProperty("listener");
-        var state = listener.GetProperty("state");
         return new(
             value.GetProperty("index").GetInt32(),
             new AudioListener
             {
-                Position = Vector(state.GetProperty("position")),
-                Velocity = Vector(state.GetProperty("velocity")),
-                Forward = Vector(state.GetProperty("forward")),
-                Up = Vector(state.GetProperty("up")),
+                Position = Vector(listener.GetProperty("position")),
+                Velocity = Vector(listener.GetProperty("velocity")),
+                Forward = Vector(listener.GetProperty("forward")),
+                Up = Vector(listener.GetProperty("up")),
                 Volume = Float(listener, "volume"),
                 Weight = Float(listener, "weight"),
                 Enabled = Bool(listener, "enabled"),
@@ -128,8 +127,8 @@ internal static class AudioInspectionReader
             Float(value, "level"),
             Text(value, "tap") switch
             {
-                "PreFader" => true,
-                "PostFader" => false,
+                "PreFader" => AudioSendTap.PreFader,
+                "PostFader" => AudioSendTap.PostFader,
                 _ => throw new JsonException("Unknown send tap."),
             }
         );

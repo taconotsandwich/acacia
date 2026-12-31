@@ -278,10 +278,11 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
     assert_eq!(acacia_audio_command_replay_release(job), StatusCode::Ok);
     let clip = loaded_asset::<AudioClip>(asset).unwrap();
     let original = recording.finish();
-    let acacia_audio_core::AudioClipData::Buffer(actual) = &clip.data else {
+    let acacia_audio_core::AudioClipData::Buffer(actual) = acacia_audio_core::engine::clip_data(&clip) else {
         panic!("buffered")
     };
-    let acacia_audio_core::AudioClipData::Buffer(original_pcm) = &original.clip.data else {
+    let acacia_audio_core::AudioClipData::Buffer(original_pcm) = acacia_audio_core::engine::clip_data(&original.clip)
+    else {
         panic!("buffered")
     };
     assert_eq!(actual, original_pcm);

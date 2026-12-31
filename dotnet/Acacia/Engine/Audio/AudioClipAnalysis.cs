@@ -10,20 +10,17 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
     private readonly ulong _handle;
     private int _disposed;
 
-    private AudioClipAnalysis(ulong handle) => _handle = handle;
-
-    public static AudioClipAnalysis Create(AudioClipAsset clip, AudioClipAnalysisOptions? options = null)
+    public AudioClipAnalysis(AudioClipAsset clip, AudioClipAnalysisOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(clip);
         using AudioMemory memory = AudioMemory.FromRuntime();
-        return Create(clip, memory, options);
+        _handle = Create(clip, memory, options);
     }
 
-    internal static AudioClipAnalysis Create(
-        AudioClipAsset clip,
-        AudioMemory memory,
-        AudioClipAnalysisOptions? options = null
-    )
+    internal AudioClipAnalysis(AudioClipAsset clip, AudioMemory memory, AudioClipAnalysisOptions? options = null) =>
+        _handle = Create(clip, memory, options);
+
+    private static ulong Create(AudioClipAsset clip, AudioMemory memory, AudioClipAnalysisOptions? options)
     {
         ArgumentNullException.ThrowIfNull(clip);
         ArgumentNullException.ThrowIfNull(memory);
@@ -38,7 +35,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
             ),
             "Clip analysis creation failed"
         );
-        return new AudioClipAnalysis(handle);
+        return handle;
     }
 
     private ulong RequireHandle()

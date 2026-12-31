@@ -64,7 +64,10 @@ impl Cursor {
         } else {
             (self.next, self.iteration)
         };
-        let event = self.timeline.event(index).expect("file has an end-of-track event");
+        let event = self
+            .timeline
+            .timed_event(index)
+            .expect("file has an end-of-track event");
         let offset = u128::from(iteration) * u128::from(self.timeline.duration_frames()) + u128::from(event.sample)
             - u128::from(self.offset);
         Ok(Some(Due {
@@ -132,7 +135,7 @@ impl RecordedCursor {
         }
         let previous = cursor.next.checked_sub(1).map(|index| {
             u128::from(cursor.iteration) * u128::from(cursor.timeline.duration_frames())
-                + u128::from(cursor.timeline.event(index).expect("validated cursor").sample)
+                + u128::from(cursor.timeline.timed_event(index).expect("validated cursor").sample)
         });
         if (cursor.next == 0 && cursor.iteration != 0)
             || previous.is_some_and(|sample| {

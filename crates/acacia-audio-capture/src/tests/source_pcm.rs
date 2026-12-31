@@ -22,6 +22,8 @@ fn a_recorded_source_needs_room_for_both_copies_while_it_moves() {
         .unwrap();
     let clip = prepare(vec![0.25; 64], 48_000, 2, &memory).unwrap();
     assert_eq!(clip.frames, 32);
-    assert!(matches!(&clip.data, AudioClipData::Buffer(samples) if samples.len() == 64));
+    assert!(
+        matches!(acacia_audio_core::engine::clip_data(&clip), AudioClipData::Buffer(samples) if samples.len() == 64)
+    );
     assert_eq!(memory.samples().pcm_bytes, 64 * 4);
 }

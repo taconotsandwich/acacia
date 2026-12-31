@@ -88,7 +88,7 @@ impl Sampler {
                     self.engine.reset();
                     self.decoder.reset();
                 }
-                let timed = cursor.timeline.event(due.index).expect("MIDI event");
+                let timed = cursor.timeline.timed_event(due.index).expect("MIDI event");
                 match &timed.event.kind {
                     MidiFileEventKind::Channel(message) => self.engine.message(message.bytes()),
                     MidiFileEventKind::SystemExclusive { starts_message, data } => {

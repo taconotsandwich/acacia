@@ -1,4 +1,5 @@
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::Validate;
 use acacia_core::Asset;
 
 use super::*;
@@ -7,7 +8,9 @@ use acacia_audio_event_model::{
     schema::AudioConversionProfile, schema::AudioConversionSettings, schema::AudioConversionTarget,
     schema::AudioStateEntry, schema::AudioStateGroup, schema::AudioStateTransition, schema::CONVERSION_TARGETS,
 };
-use acacia_audio_spatial::{schema::AudioSurfaceMaterial, spatial::occlusion::AudioOcclusion};
+use acacia_audio_spatial::{
+    schema::AudioSurfaceMaterial, schema::AudioSurfaceMaterialDefinition, spatial::occlusion::AudioOcclusion,
+};
 
 /// Documents also travel as postcard payloads, which are positional.
 fn document_round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {
@@ -40,8 +43,8 @@ fn state_group() -> AudioStateGroup {
     }
 }
 
-fn material() -> AudioSurfaceMaterial {
-    AudioSurfaceMaterial {
+fn material() -> AudioSurfaceMaterialDefinition {
+    AudioSurfaceMaterialDefinition {
         name: "concrete".into(),
         transmission: AudioOcclusion {
             occlusion: 0.8,
@@ -104,13 +107,13 @@ fn from_value_validates_documents() {
 
     let surface = material();
     assert_eq!(
-        AudioSurfaceMaterial::from_value(to_value(&surface).unwrap()).unwrap(),
+        AudioSurfaceMaterialDefinition::from_value(to_value(&surface).unwrap()).unwrap(),
         surface
     );
     let mut invalid = surface;
     invalid.name.clear();
     assert_invalid(
-        AudioSurfaceMaterial::from_value(to_value(&invalid).unwrap()).map(|_| ()),
+        AudioSurfaceMaterialDefinition::from_value(to_value(&invalid).unwrap()).map(|_| ()),
         "name",
     );
 
@@ -174,7 +177,7 @@ fn state_groups_report_their_snapshots() {
 #[test]
 fn materials_reject_invalid_data() {
     material().validate().unwrap();
-    let cases: Edits<AudioSurfaceMaterial, 4> = [
+    let cases: Edits<AudioSurfaceMaterialDefinition, 4> = [
         (|surface| surface.name.clear(), "name"),
         (|surface| surface.absorption[0] = -0.1, "absorption[0]"),
         (|surface| surface.absorption[2] = f32::NAN, "absorption[2]"),

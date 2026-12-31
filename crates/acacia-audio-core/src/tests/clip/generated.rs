@@ -24,7 +24,7 @@ fn a_sine_has_the_asked_frequency_and_peak() {
     assert_eq!(clip.channels, 1);
     assert_eq!(clip.frames, u64::from(RATE));
     assert_eq!(clip.duration, 1.0);
-    assert!(clip.load_type_matches_data());
+    assert!(crate::engine::load_type_matches_data(&clip));
     let data = samples(&clip);
     assert_eq!(data.len(), RATE as usize);
     assert_eq!(rising_crossings(data), 440);

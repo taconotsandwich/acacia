@@ -70,7 +70,8 @@ fn pitch_bend_fine_tuning_and_rpn_selection_update_sounding_notes() {
 
 #[test]
 fn bank_select_waits_for_program_change_and_coarse_tuning_selects_regions_before_playback() {
-    let mut first = bank(vec![region()], MidiArticulation::default()).instruments()[0].clone();
+    let mut first =
+        acacia_audio_midi::engine::bank_instruments(&bank(vec![region()], MidiArticulation::default()))[0].clone();
     first.regions[0].keys = MidiKeyRange { low: 60, high: 60 };
     let mut second = first.clone();
     second.bank = 130;
@@ -113,12 +114,12 @@ fn bank_select_waits_for_program_change_and_coarse_tuning_selects_regions_before
 #[test]
 fn priority_protects_drum_channel_and_dynamic_allocation_can_steal_it() {
     let base = bank(vec![region()], MidiArticulation::default());
-    let melodic = base.instruments()[0].clone();
+    let melodic = acacia_audio_midi::engine::bank_instruments(&base)[0].clone();
     let mut drums = melodic.clone();
     drums.drums = true;
     let bank = MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),
-        base.samples().to_vec(),
+        acacia_audio_midi::engine::bank_samples(&base).to_vec(),
         vec![melodic, drums],
         MidiBankOptions::default(),
     )

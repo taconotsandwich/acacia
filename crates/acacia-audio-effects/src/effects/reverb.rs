@@ -257,7 +257,7 @@ impl AudioEffectProcessor for Reverb {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Reverb.name()
+        crate::engine::effect_name(AudioEffectKind::Reverb)
     }
 
     fn kind(&self) -> AudioEffectKind {

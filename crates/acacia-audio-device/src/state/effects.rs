@@ -284,11 +284,13 @@ impl AudioState {
         value: impl Into<acacia_audio_effects::effects::AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
-        let value = self.tracked_voices[&voice].effects[handle.slot]
-            .as_ref()
-            .expect("validated effect")
-            .clamp_value(index, value.into())?
-            .prepare(&self.memory())?;
+        let value = acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+            &self.tracked_voices[&voice].effects[handle.slot]
+                .as_ref()
+                .expect("validated effect")
+                .clamp_value(index, value.into())?,
+            &self.memory(),
+        )?;
         self.command_sink().send(AudioCommand::SetVoiceEffectParam {
             voice_id: voice,
             slot: handle.slot,

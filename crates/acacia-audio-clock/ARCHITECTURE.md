@@ -34,6 +34,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
 | `fade`, `fade_shape`, `audio_effect`, `audio_send_tap`, `session` | `AudioFade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
+| `engine` | For engine crates: `wire_code` of a quantization, the parts and id of an `AudioAutomation`, `validate_automation_points`, `sample_fade` |
 
 ## Key types
 

@@ -1,4 +1,6 @@
 use super::AudioState;
+use acacia_audio_core::engine::Validate;
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_midi::sampler::options::MidiSamplerOptionsInternal;
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
@@ -72,7 +74,7 @@ impl<'a> StartSource<'a> {
                 Ok(())
             }
             Self::Oscillator(oscillator) => {
-                oscillator.validate(output_rate)?;
+                oscillator.validate_at(output_rate)?;
                 if options.start_time != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(AudioError::InvalidParameter {
                         name: "oscillator",
@@ -88,7 +90,7 @@ impl<'a> StartSource<'a> {
         match self {
             Self::Clip(clip) => (
                 clip.sample_rate,
-                match &clip.data {
+                match acacia_audio_core::engine::clip_data(clip) {
                     AudioClipData::Buffer(data) => (data.len() / usize::from(clip.channels)) as u64,
                     AudioClipData::Streaming { .. } => clip.frames,
                 },
@@ -131,7 +133,7 @@ impl AudioState {
         voice_id: AudioVoiceId,
         oscillator: AudioOscillatorOptions,
     ) -> Result<(), AudioError> {
-        oscillator.validate(self.clock.sample_rate())?;
+        oscillator.validate_at(self.clock.sample_rate())?;
         self.oscillator(voice_id)?;
         self.send_control(AudioCommand::SetOscillator { voice_id, oscillator })?;
         self.tracked_voices

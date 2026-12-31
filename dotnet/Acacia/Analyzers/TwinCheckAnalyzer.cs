@@ -574,7 +574,7 @@ namespace Acacia.Analyzers
                     report.RustMissing(
                         TwinReport.MembersScope(rustType.Name),
                         member.IsTraitMethod ? "trait method" : member.Kind,
-                        rustType.Name + "::" + member.Name,
+                        member.TypeName + "::" + member.Name,
                         member.CrateName,
                         member.Name,
                         member.IsAssociated

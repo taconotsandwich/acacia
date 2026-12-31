@@ -194,7 +194,7 @@ impl<M: DelayMode> AudioEffectProcessor for ModulatedDelay<M> {
         M::PARAMS
     }
     fn name(&self) -> &'static str {
-        M::KIND.name()
+        crate::engine::effect_name(M::KIND)
     }
     fn kind(&self) -> AudioEffectKind {
         M::KIND

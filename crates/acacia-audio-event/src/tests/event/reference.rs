@@ -2,7 +2,8 @@
 //! deeper than the runtime plays, and whether what a stinger or dialogue line
 //! names is an event, held to the documents it names.
 
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::reference::MAX_EVENT_NESTING;
 use std::collections::HashMap;
 
@@ -14,8 +15,8 @@ use acacia_audio_event_model::{
     stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase, switch::SwitchContainer,
 };
 
-fn definition(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn definition(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -37,11 +38,11 @@ fn definition(instrument: Instrument) -> AudioEvent {
     }
 }
 
-fn single() -> AudioEvent {
+fn single() -> AudioEventDefinition {
     definition(Instrument::Single { clip: "one".into() })
 }
 
-fn nested(reference: &str) -> AudioEvent {
+fn nested(reference: &str) -> AudioEventDefinition {
     definition(Instrument::Nested {
         event: reference.into(),
         parameters: BTreeMap::new(),
@@ -59,13 +60,14 @@ fn start(event: &str) -> EventCommand {
 
 /// What the rule says of `event`, the document `own`, in a project that also
 /// holds `project`.
-fn nesting(own: &str, event: &AudioEvent, project: &[(&str, AudioEvent)]) -> Result<(), String> {
-    let mut documents: HashMap<&str, &AudioEvent> = project.iter().map(|(path, event)| (*path, event)).collect();
+fn nesting(own: &str, event: &AudioEventDefinition, project: &[(&str, AudioEventDefinition)]) -> Result<(), String> {
+    let mut documents: HashMap<&str, &AudioEventDefinition> =
+        project.iter().map(|(path, event)| (*path, event)).collect();
     documents.insert(own, event);
     event
         .validate_nesting(own, |reference| {
             let event = documents.get(reference)?;
-            Some((reference.to_owned(), AudioEvent::clone(event)))
+            Some((reference.to_owned(), AudioEventDefinition::clone(event)))
         })
         .map_err(|error| error.to_string())
 }
@@ -165,7 +167,7 @@ fn stopping_or_setting_an_event_starts_nothing() {
 
 #[test]
 fn a_transition_back_to_its_own_event_is_no_cycle() {
-    let event: AudioEvent = toml::from_str(
+    let event: AudioEventDefinition = toml::from_str(
         "name = \"a\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"one\"\n\n[[timeline.transitions]]\nname = \"again\"\n\n[timeline.transitions.destination]\ntype = \"event\"\nevent = \"a\"\n",
     )
     .unwrap();
@@ -192,7 +194,7 @@ fn a_reference_the_lookup_does_not_find_starts_nothing_further() {
 }
 
 /// `levels` events, each nesting the next, the last with a clip of its own.
-fn chain(levels: usize) -> Vec<(String, AudioEvent)> {
+fn chain(levels: usize) -> Vec<(String, AudioEventDefinition)> {
     (0..levels)
         .map(|level| {
             let event = if level + 1 == levels {
@@ -237,7 +239,7 @@ fn stingers(event: &str) -> StingerTable {
     }
 }
 
-fn dialogue(line: &str, fallback: Option<&str>) -> AudioEvent {
+fn dialogue(line: &str, fallback: Option<&str>) -> AudioEventDefinition {
     definition(Instrument::Dialogue(DialogueEvent {
         arguments: vec!["speaker".into()],
         entries: vec![DialogueEntry {
@@ -252,7 +254,7 @@ fn dialogue(line: &str, fallback: Option<&str>) -> AudioEvent {
 
 /// What the rule says of `event` when only references ending in `.event`
 /// name events, and a `.unknown` one names what it cannot tell.
-fn targets(event: &AudioEvent) -> Result<(), String> {
+fn targets(event: &AudioEventDefinition) -> Result<(), String> {
     event
         .validate_event_targets(|reference| (!reference.ends_with(".unknown")).then(|| reference.ends_with(".event")))
         .map_err(|error| error.to_string())

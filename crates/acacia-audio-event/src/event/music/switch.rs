@@ -23,7 +23,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioConcurrencyPlayback;
-use acacia_audio_event_model::{AudioEvent, Instrument, music_switch::MusicSwitchContainer};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, music_switch::MusicSwitchContainer};
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 mod handover;
@@ -84,7 +84,7 @@ fn resolved(
     tick: &mut EventTick<'_>,
     event: &str,
     what: &str,
-) -> Result<Option<Arc<AudioEvent>>, AudioError> {
+) -> Result<Option<Arc<AudioEventDefinition>>, AudioError> {
     let unavailable = |reason: String| AudioError::InvalidEvent(format!("{what} '{event}': {reason}"));
     if pending.is_none() {
         *pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
@@ -96,7 +96,7 @@ fn resolved(
             |error| error.to_string(),
         )));
     }
-    Ok(handle.get())
+    Ok(acacia_audio_event_model::engine::loaded_event(handle))
 }
 
 impl AudioEvents {

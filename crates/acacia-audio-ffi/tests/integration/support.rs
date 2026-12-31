@@ -217,7 +217,7 @@ pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
     acacia_loader::engine::handle_set_loading(&handle);
     assert!(acacia_loader::engine::handle_set_loaded(
         &handle,
-        AudioClip::streaming(path, AudioCodec::Wav, 48_000, 2, 4, 4.0 / 48_000.0,)
+        acacia_audio_core::engine::streaming_clip(path, AudioCodec::Wav, 48_000, 2, 4, 4.0 / 48_000.0,)
     ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }

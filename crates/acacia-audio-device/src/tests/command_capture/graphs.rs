@@ -21,7 +21,7 @@ use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 pub(super) fn graph(value: f32, name: &str, capacity: u32) -> AudioSourceGraph {
@@ -220,7 +220,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: AudioVoiceId(99),
             start: VoiceStart::default(),
-            graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
+            graph: acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer).unwrap(),
         })
         .unwrap();
     let AudioCommand::Captured(mut captured) = run.rx.recv().unwrap() else {

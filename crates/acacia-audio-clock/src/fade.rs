@@ -1,4 +1,5 @@
 use crate::FadeShape;
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -9,16 +10,6 @@ pub struct AudioFade {
 }
 
 impl AudioFade {
-    pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
-        if self.seconds.is_finite() && self.seconds >= 0.0 {
-            Ok(())
-        } else {
-            Err(acacia_audio_core::AudioError::InvalidParameter {
-                name: "seconds",
-                reason: "must be finite and non-negative",
-            })
-        }
-    }
     pub const IMMEDIATE: Self = Self {
         seconds: 0.0,
         shape: FadeShape::Linear,
@@ -49,6 +40,19 @@ impl AudioFade {
         Self {
             seconds,
             shape: FadeShape::SCurve,
+        }
+    }
+}
+
+impl Validate for AudioFade {
+    fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
+        if self.seconds.is_finite() && self.seconds >= 0.0 {
+            Ok(())
+        } else {
+            Err(acacia_audio_core::AudioError::InvalidParameter {
+                name: "seconds",
+                reason: "must be finite and non-negative",
+            })
         }
     }
 }

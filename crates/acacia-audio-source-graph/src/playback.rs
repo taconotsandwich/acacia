@@ -34,8 +34,8 @@ impl Default for AudioSourceGraphOptions {
 /// the program and assets, never an oscillator phase, delay, or DSP instance.
 #[derive(Debug, Clone)]
 pub struct AudioSourceGraph(
-    #[cfg(feature = "test-support")] pub Arc<super::runtime::prepare::Program>,
-    #[cfg(not(feature = "test-support"))] pub(crate) Arc<super::runtime::prepare::Program>,
+    #[cfg(feature = "test-support")] pub Arc<super::engine::prepare::Program>,
+    #[cfg(not(feature = "test-support"))] pub(crate) Arc<super::engine::prepare::Program>,
 );
 
 impl<H: ControlHost> AudioSourceGraphDefinition<H> {
@@ -51,7 +51,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         options: AudioSourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<AudioSourceGraph, AudioError> {
-        let storage = super::runtime::prepare::storage::Storage::admit(self, memory)?;
+        let storage = super::engine::prepare::storage::Storage::admit(self, memory)?;
         let effects = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
             match &self.nodes[index].kind {
                 SourceGraphNodeKind::Effect { effect, .. } => effect.resolve_parameters(processors).map(Some),
@@ -77,7 +77,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 Some(clip)
             })
             .map_err(AudioError::from)?;
-        super::runtime::prepare::Program::new(self, layout, sample_rate, options, clips, effects, storage.retained)
+        super::engine::prepare::Program::new(self, layout, sample_rate, options, clips, effects, storage.retained)
             .map_err(AudioError::from)
             .map(|program| AudioSourceGraph(Arc::new(program)))
     }
@@ -102,8 +102,8 @@ impl AudioSourceGraph {
             &AudioClip,
             bool,
             bool,
-        ) -> Result<Box<dyn super::runtime::clip::GraphClip>, AudioError>,
-    ) -> Result<Box<super::runtime::GraphRenderer>, AudioError> {
+        ) -> Result<Box<dyn super::engine::clip::GraphClip>, AudioError>,
+    ) -> Result<Box<super::engine::GraphRenderer>, AudioError> {
         self.0.instantiate_clips(memory, &mut prepare_clip)
     }
 }

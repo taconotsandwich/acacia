@@ -1,28 +1,27 @@
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioListener;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 
 impl IntoFfi<FfiAudioListener> for AudioListener {
     fn into_ffi(self) -> FfiAudioListener {
-        let listener = self;
-        let state = listener.state;
         FfiAudioListener {
-            position_x: state.position.x,
-            position_y: state.position.y,
-            position_z: state.position.z,
-            forward_x: state.forward.x,
-            forward_y: state.forward.y,
-            forward_z: state.forward.z,
-            up_x: state.up.x,
-            up_y: state.up.y,
-            up_z: state.up.z,
-            velocity_x: state.velocity.x,
-            velocity_y: state.velocity.y,
-            velocity_z: state.velocity.z,
-            volume: listener.volume,
-            weight: listener.weight,
-            enabled: u8::from(listener.enabled),
+            position_x: self.position.x,
+            position_y: self.position.y,
+            position_z: self.position.z,
+            forward_x: self.forward.x,
+            forward_y: self.forward.y,
+            forward_z: self.forward.z,
+            up_x: self.up.x,
+            up_y: self.up.y,
+            up_z: self.up.z,
+            velocity_x: self.velocity.x,
+            velocity_y: self.velocity.y,
+            velocity_z: self.velocity.z,
+            volume: self.volume,
+            weight: self.weight,
+            enabled: u8::from(self.enabled),
         }
     }
 }
@@ -36,12 +35,10 @@ impl FromFfi<FfiAudioListener> for AudioListener {
             });
         }
         let listener = Self {
-            state: acacia_audio_spatial::spatial::ListenerState {
-                position: glam::Vec3::new(value.position_x, value.position_y, value.position_z),
-                forward: glam::Vec3::new(value.forward_x, value.forward_y, value.forward_z),
-                up: glam::Vec3::new(value.up_x, value.up_y, value.up_z),
-                velocity: glam::Vec3::new(value.velocity_x, value.velocity_y, value.velocity_z),
-            },
+            position: glam::Vec3::new(value.position_x, value.position_y, value.position_z),
+            forward: glam::Vec3::new(value.forward_x, value.forward_y, value.forward_z),
+            up: glam::Vec3::new(value.up_x, value.up_y, value.up_z),
+            velocity: glam::Vec3::new(value.velocity_x, value.velocity_y, value.velocity_z),
             volume: value.volume,
             weight: value.weight,
             enabled: value.enabled != 0,

@@ -149,7 +149,7 @@ impl AudioEffectProcessor for Phaser {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        AudioEffectKind::Phaser.name()
+        crate::engine::effect_name(AudioEffectKind::Phaser)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Phaser

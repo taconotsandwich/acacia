@@ -44,7 +44,7 @@ fn decoded_energy(encoded: &AudioChannelMixMatrix, decoder: &AudioChannelMixMatr
     (0..decoder.output_channels())
         .map(|row| {
             let gain: f32 = (0..decoder.input_channels())
-                .map(|column| (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap())
+                .map(|column| decoder.get_gain(row, column).unwrap() * encoded.get_gain(column, 0).unwrap())
                 .sum();
             gain * gain
         })
@@ -258,7 +258,7 @@ fn stereo_keeps_left_and_right_and_mono_keeps_only_the_omni_channel() {
         let mono = AmbisonicOrder(value)
             .decoding_matrix(&AudioSpeakerLayout::mono())
             .unwrap();
-        assert_eq!((mono).gain(0, 0).unwrap(), 1.0);
+        assert_eq!(mono.get_gain(0, 0).unwrap(), 1.0);
         assert!(mono.gains()[1..].iter().all(|gain| *gain == 0.0));
     }
 }

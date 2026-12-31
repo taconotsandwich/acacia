@@ -5,7 +5,7 @@ use acacia_audio_core::{
 };
 
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
     spatial::listeners::AudioListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 
@@ -61,11 +61,8 @@ fn listeners(audio: &AudioState, soundfield: bool) {
             .set_listener(
                 index,
                 Some(AudioListener {
-                    state: ListenerState {
-                        position,
-                        forward: if soundfield && index == 7 { -Vec3::Z } else { Vec3::Z },
-                        ..Default::default()
-                    },
+                    position,
+                    forward: if soundfield && index == 7 { -Vec3::Z } else { Vec3::Z },
                     ..Default::default()
                 }),
             )
@@ -225,7 +222,7 @@ fn ambisonic_listener_occlusion_filters_before_combining_orientations() {
                             ..Default::default()
                         })
                         .unwrap();
-                    let AudioClipData::Buffer(samples) = &source.data else {
+                    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
                         unreachable!()
                     };
                     assert_eq!(pcm.write_interleaved(samples), 8192);
@@ -316,7 +313,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                     unreachable!()
                 };
                 let (mut producer, stream) = streaming_voice_with_latency(48_000, 4, 500).unwrap();
-                let AudioClipData::Buffer(samples) = &source.data else {
+                let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
                     unreachable!()
                 };
                 assert_eq!(producer.write_interleaved(samples), 8192);

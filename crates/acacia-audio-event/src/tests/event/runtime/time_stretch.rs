@@ -1,14 +1,15 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
-fn single() -> AudioEvent {
+fn single() -> AudioEventDefinition {
     definition(Instrument::Single { clip: "tone".into() })
 }
 
@@ -26,7 +27,7 @@ fn authored_processing_round_trips_and_drives_source_time_and_markers() {
         name: "cue".into(),
         position_seconds: 0.02,
     });
-    let data = AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
+    let data = AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
     let expected = data.time_stretch;
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -104,7 +105,7 @@ fn nested_processing_composes_before_start_and_live_without_changing_leaf_qualit
     };
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, leaf);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(leaf));
     h.definitions.insert("leaf".into(), handle);
     let mut parent = definition(Instrument::Nested {
         inherit_bus: false,

@@ -10,7 +10,7 @@ use acacia_audio_spatial::spatial::rooms::RoomGraph2D;
 use acacia_audio_spatial::spatial::rooms::RoomGraph3D;
 use acacia_audio_spatial::spatial::rooms::reflections::ReflectiveRoom3D;
 use acacia_audio_spatial::{
-    schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState, spatial::attenuation::AudioAttenuation,
+    schema::AudioReflectSettings, schema::AudioRoom, spatial::attenuation::AudioAttenuation,
     spatial::attenuation::AudioAttenuationMode, spatial::listeners::AudioListener,
 };
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
@@ -121,10 +121,7 @@ impl Scene {
             .set_listener(
                 0,
                 Some(AudioListener {
-                    state: ListenerState {
-                        position: LISTENER,
-                        ..Default::default()
-                    },
+                    position: LISTENER,
                     ..Default::default()
                 }),
             )

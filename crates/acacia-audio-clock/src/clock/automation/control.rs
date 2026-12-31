@@ -35,7 +35,7 @@ pub enum AudioAutomationTarget {
 }
 
 impl AudioAutomationTarget {
-    fn range(self) -> Option<(f32, f32)> {
+    pub(crate) fn range(self) -> Option<(f32, f32)> {
         match self {
             Self::VoiceGain(_) | Self::BusGain(_) | Self::VoiceSend { .. } | Self::BusSend { .. } => {
                 Some((0.0, f32::MAX))
@@ -43,12 +43,6 @@ impl AudioAutomationTarget {
             Self::VoicePan(_) => Some((-1.0, 1.0)),
             Self::VoiceTransposition(_) => Some((-24.0, 24.0)),
             Self::EffectParameter { .. } => None,
-        }
-    }
-    pub fn validate_points(self, points: &[super::AudioAutomationPoint]) -> Result<(), AudioError> {
-        match self.range() {
-            Some((min, max)) => AutomationCurve::validate_points_range(points, min, max),
-            None => AutomationCurve::validate_points(points),
         }
     }
 }
@@ -62,14 +56,6 @@ pub struct AudioAutomation {
 }
 
 impl AudioAutomation {
-    pub fn from_parts(id: u64, target: AudioAutomationTarget) -> Self {
-        Self { id, target }
-    }
-
-    pub fn id(self) -> u64 {
-        self.id
-    }
-
     pub fn target(self) -> AudioAutomationTarget {
         self.target
     }

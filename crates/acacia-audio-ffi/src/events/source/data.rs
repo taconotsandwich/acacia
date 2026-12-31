@@ -3,6 +3,7 @@ use crate::device::{
     source_data::apply_source_data, source_data::source_cone, source_data::source_data,
     source_data::source_time_stretch,
 };
+use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceComponent;
 
 use crate::ffi_types::FfiAudioSource;
@@ -64,6 +65,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(entity: FfiEntity, data:
         return crate::events::status_from_audio_error(error);
     }
     if let Err(error) = source_cone(data)
+        .as_ref()
         .map_or(Ok(()), acacia_audio_spatial::spatial::cone::AudioCone::validate)
         .and_then(|()| {
             acacia_audio_spatial::spatial::occlusion::AudioOcclusion {

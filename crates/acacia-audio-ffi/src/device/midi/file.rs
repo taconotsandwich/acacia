@@ -120,13 +120,10 @@ pub extern "C" fn acacia_audio_midi_file_track_info(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = file(id, |file| {
-            let track = file
-                .tracks()
-                .get(usize::from(track))
-                .ok_or_else(|| value::invalid("MIDI track is out of range"))?;
+            let track = file.get_track(track).map_err(status_from_audio_error)?;
             Ok(FfiMidiFileTrackInfo {
-                duration_ticks: track.duration_ticks(),
-                event_count: track.events().len() as u32,
+                duration_ticks: track.duration_ticks,
+                event_count: track.event_count,
             })
         });
         value::write(out, result)
@@ -159,11 +156,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_event(
             return -1;
         }
         file(id, |file| {
-            let event = file
-                .tracks()
-                .get(usize::from(track))
-                .and_then(|track| track.events().get(index as usize))
-                .ok_or_else(|| value::invalid("MIDI track or event is out of range"))?;
+            let event = file.get_event(track, index).map_err(status_from_audio_error)?;
             info.write(event_info(event));
             Ok(copy_payload(event, out))
         })
@@ -226,9 +219,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_timeline_event(
             return -1;
         }
         timeline(id, |timeline| {
-            let event = timeline
-                .event(index as usize)
-                .ok_or_else(|| value::invalid("MIDI timeline event is out of range"))?;
+            let event = timeline.get_event(index).map_err(status_from_audio_error)?;
             info.write(timed_info(event));
             Ok(copy_payload(event.event, out))
         })

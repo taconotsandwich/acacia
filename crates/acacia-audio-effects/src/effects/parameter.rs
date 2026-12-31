@@ -1,4 +1,6 @@
+use crate::engine::{borrowed_value, clamp_value};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use std::borrow::Cow;
 
 pub(crate) mod prepared;
@@ -18,24 +20,6 @@ pub enum AudioEffectParameterValue<'a> {
 }
 
 impl AudioEffectParameterValue<'_> {
-    #[doc(hidden)]
-    pub fn float(&self) -> Option<f32> {
-        match self {
-            Self::Float(value) => Some(*value),
-            _ => None,
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn borrowed(&self) -> AudioEffectParameterValue<'_> {
-        match self {
-            Self::Float(value) => AudioEffectParameterValue::Float(*value),
-            Self::Integer(value) => AudioEffectParameterValue::Integer(*value),
-            Self::Boolean(value) => AudioEffectParameterValue::Boolean(*value),
-            Self::Data(value) => AudioEffectParameterValue::Data(Cow::Borrowed(value)),
-        }
-    }
-
     /// Copy borrowed data on the control thread before enqueuing an update.
     pub fn into_owned(self) -> AudioEffectParameterValue<'static> {
         match self {
@@ -102,54 +86,10 @@ impl AudioEffectParameterInfo {
             shape: AudioEffectParameterShape::Float { min, max, default },
         }
     }
+}
 
-    #[doc(hidden)]
-    pub const fn integer(name: &'static str, min: i32, max: i32, default: i32) -> Self {
-        Self {
-            name: Cow::Borrowed(name),
-            shape: AudioEffectParameterShape::Integer { min, max, default },
-        }
-    }
-
-    #[doc(hidden)]
-    pub const fn boolean(name: &'static str, default: bool) -> Self {
-        Self {
-            name: Cow::Borrowed(name),
-            shape: AudioEffectParameterShape::Boolean { default },
-        }
-    }
-
-    #[doc(hidden)]
-    pub const fn data(name: &'static str, max_bytes: usize, default: &'static [u8]) -> Self {
-        Self {
-            name: Cow::Borrowed(name),
-            shape: AudioEffectParameterShape::Data {
-                max_bytes,
-                default: Cow::Borrowed(default),
-            },
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn float_bounds(&self) -> Option<(f32, f32, f32)> {
-        match self.shape {
-            AudioEffectParameterShape::Float { min, max, default } => Some((min, max, default)),
-            _ => None,
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn default_value(&self) -> AudioEffectParameterValue<'_> {
-        match &self.shape {
-            AudioEffectParameterShape::Float { default, .. } => AudioEffectParameterValue::Float(*default),
-            AudioEffectParameterShape::Integer { default, .. } => AudioEffectParameterValue::Integer(*default),
-            AudioEffectParameterShape::Boolean { default } => AudioEffectParameterValue::Boolean(*default),
-            AudioEffectParameterShape::Data { default, .. } => AudioEffectParameterValue::Data(Cow::Borrowed(default)),
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioEffectParameterInfo {
+    fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() || self.name.len() > 256 || self.name.contains('\0') {
             return Err(invalid("parameter name must contain 1..256 bytes without NUL"));
         }
@@ -169,32 +109,6 @@ impl AudioEffectParameterInfo {
             Err(invalid("invalid parameter bounds or default"))
         }
     }
-
-    /// Reject mismatched types and non-finite values; clamp numeric values to
-    /// the descriptor bounds. Data is borrowed or moved without copying here.
-    #[doc(hidden)]
-    pub fn clamp<'a>(&self, value: AudioEffectParameterValue<'a>) -> Result<AudioEffectParameterValue<'a>, AudioError> {
-        self.validate()?;
-        match (&self.shape, value) {
-            (AudioEffectParameterShape::Float { min, max, .. }, AudioEffectParameterValue::Float(value))
-                if value.is_finite() =>
-            {
-                Ok(AudioEffectParameterValue::Float(value.clamp(*min, *max)))
-            }
-            (AudioEffectParameterShape::Integer { min, max, .. }, AudioEffectParameterValue::Integer(value)) => {
-                Ok(AudioEffectParameterValue::Integer(value.clamp(*min, *max)))
-            }
-            (AudioEffectParameterShape::Boolean { .. }, AudioEffectParameterValue::Boolean(value)) => {
-                Ok(AudioEffectParameterValue::Boolean(value))
-            }
-            (AudioEffectParameterShape::Data { max_bytes, .. }, AudioEffectParameterValue::Data(value))
-                if value.len() <= *max_bytes =>
-            {
-                Ok(AudioEffectParameterValue::Data(value))
-            }
-            _ => Err(invalid("parameter type mismatch, non-finite value, or oversized data")),
-        }
-    }
 }
 
 pub fn validate_effect(effect: &dyn super::AudioEffectProcessor) -> Result<(), AudioError> {
@@ -208,14 +122,14 @@ pub fn validate_effect(effect: &dyn super::AudioEffectProcessor) -> Result<(), A
             return Err(invalid("duplicate parameter name"));
         }
         let value = effect.param(index).ok_or_else(|| invalid("missing parameter value"))?;
-        if parameter.clamp(value.borrowed())? != value {
+        if clamp_value(parameter, borrowed_value(&value))? != value {
             return Err(invalid("initial parameter value is outside its bounds"));
         }
     }
     Ok(())
 }
 
-fn invalid(reason: &'static str) -> AudioError {
+pub(crate) fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "effect parameter",
         reason,

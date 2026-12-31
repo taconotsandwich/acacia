@@ -5,6 +5,7 @@
 //! voice, frees the clip and closes the device, so an idle preview holds none
 //! of them.
 
+use acacia_audio::engine::Validate;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 

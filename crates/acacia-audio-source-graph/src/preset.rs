@@ -24,7 +24,7 @@ impl std::fmt::Debug for PresetParameters {
 impl PresetParameters {
     pub fn descriptors(&self) -> &[AudioEffectParameterInfo] {
         match self {
-            Self::BuiltIn(kind) => kind.params(),
+            Self::BuiltIn(kind) => acacia_audio_effects::engine::effect_params(*kind),
             Self::Registered(factory) => factory.parameters(),
         }
     }
@@ -66,16 +66,16 @@ impl EffectPresetDefinitionInternal for AudioEffectPreset {
         descriptor: &'a AudioEffectParameterInfo,
     ) -> Result<AudioEffectParameterValue<'a>, AudioError> {
         let value = if let Some((_, value)) = self.parameters.iter().rev().find(|(slot, _)| *slot == index) {
-            value.borrowed()
+            acacia_audio_effects::engine::borrowed_value(value)
         } else if let EffectDefinition::BuiltIn(config) = &self.effect {
             config
                 .with_parameters(|values| values.get(index).copied())
                 .map(AudioEffectParameterValue::Float)
                 .ok_or_else(|| invalid("missing configured preset parameter"))?
         } else {
-            descriptor.default_value()
+            acacia_audio_effects::engine::default_value(descriptor)
         };
-        descriptor.clamp(value)
+        acacia_audio_effects::engine::clamp_value(descriptor, value)
     }
 
     fn resolve_parameters(&self, processors: Option<&dyn AudioEffectLookup>) -> Result<PresetParameters, AudioError> {
@@ -121,11 +121,13 @@ impl EffectPresetDefinitionInternal for AudioEffectPreset {
             })?;
         }
         for (index, value) in &self.parameters {
-            let value = effect
-                .params()
-                .get(*index)
-                .ok_or_else(|| invalid("prepared effect has no such parameter"))?
-                .clamp(value.borrowed())?;
+            let value = acacia_audio_effects::engine::clamp_value(
+                effect
+                    .params()
+                    .get(*index)
+                    .ok_or_else(|| invalid("prepared effect has no such parameter"))?,
+                acacia_audio_effects::engine::borrowed_value(value),
+            )?;
             if !effect.set_param(*index, value) {
                 return Err(invalid("prepared effect rejected preset parameters"));
             }

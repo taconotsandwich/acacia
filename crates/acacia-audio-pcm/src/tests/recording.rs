@@ -17,7 +17,7 @@ fn take(frames: u32) -> (Tap, AudioRecording) {
 }
 
 fn samples(clip: &AudioClip) -> &[f32] {
-    let AudioClipData::Buffer(samples) = &clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(clip) else {
         panic!("buffered clip")
     };
     samples

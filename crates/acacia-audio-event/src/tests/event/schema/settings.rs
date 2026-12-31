@@ -1,7 +1,9 @@
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::Validate;
 use glam::Vec3;
 
 use super::*;
-use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsDefinition};
 use acacia_audio_mixer::{
     backend::AudioBackend, schema::hdr::AudioHdrConfig, schema::hdr::AudioHdrReleaseMode,
     schema::output::AmbisonicOrder, schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
@@ -39,8 +41,8 @@ fn secondary_output() -> SecondaryOutputConfig {
     }
 }
 
-fn language_variants() -> AudioLanguageVariants {
-    AudioLanguageVariants {
+fn language_variants() -> AudioLanguageVariantsDefinition {
+    AudioLanguageVariantsDefinition {
         reference: "audio://line".into(),
         variants: vec![AudioLanguageVariant {
             language: "fr".into(),
@@ -229,7 +231,7 @@ fn outputs_reject_invalid_data() {
 #[test]
 fn language_variants_reject_invalid_data() {
     language_variants().validate().unwrap();
-    let cases: Edits<AudioLanguageVariants, 4> = [
+    let cases: Edits<AudioLanguageVariantsDefinition, 4> = [
         (|variants| variants.reference.clear(), "reference"),
         (|variants| variants.variants[0].language.clear(), "variants[0].language"),
         (

@@ -1,4 +1,5 @@
 use crate::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_core::engine::Validate;
 
 use crate::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;

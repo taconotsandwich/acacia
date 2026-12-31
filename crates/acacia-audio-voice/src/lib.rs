@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod drift;
+pub mod engine;
 pub mod stream;
 pub mod voice;
 

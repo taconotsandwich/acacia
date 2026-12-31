@@ -2,9 +2,10 @@
 //! indexes names an entry, and each row of the panel shows one. Only the runtime's
 //! own validation decides what saves; stingers stay as they are.
 
+use acacia_audio::engine::Validate;
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEvent, Instrument, SelectionMode};
+use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_audio_event_model::{playlist::MusicPlaylist, playlist::PlaylistItem};
 use acacia_ui_api::{UICollectionField, UICollectionKey, UICollectionRecord, UIEvent};
 
@@ -72,7 +73,7 @@ audio_panel! {
     make: || Box::new(PlaylistPanel::default()),
 }
 
-fn playlist_of(event: &mut AudioEvent) -> Result<&mut MusicPlaylist, Diagnostic> {
+fn playlist_of(event: &mut AudioEventDefinition) -> Result<&mut MusicPlaylist, Diagnostic> {
     match &mut event.instrument {
         Instrument::Playlist(playlist) => Ok(playlist),
         other => Err(error(
@@ -85,7 +86,7 @@ fn playlist_of(event: &mut AudioEvent) -> Result<&mut MusicPlaylist, Diagnostic>
 /// The instrument becomes a sequence with nothing in it, which does not save
 /// until a segment joins it. What the runtime would refuse of an event without
 /// voices is refused now, before the instrument goes.
-pub(super) fn make_playlist(event: &mut AudioEvent) -> Result<(), Diagnostic> {
+pub(super) fn make_playlist(event: &mut AudioEventDefinition) -> Result<(), Diagnostic> {
     if matches!(event.instrument, Instrument::Playlist(_)) {
         return Ok(());
     }
@@ -123,7 +124,7 @@ fn gesture_label(id: &str) -> Option<&'static str> {
 /// event typed for new segments, and a new group holds one: a group holds at
 /// least one child.
 pub(super) fn apply_gesture(
-    event: &mut AudioEvent,
+    event: &mut AudioEventDefinition,
     selected: &[usize],
     id: &str,
     reference: &str,
@@ -192,7 +193,12 @@ fn apply_to_entry(entry: &mut PlaylistItem, id: &str, text: &str) -> Result<(), 
 }
 
 /// The text of a field, on the selected entry or on the whole playlist.
-pub(super) fn apply_text(event: &mut AudioEvent, selected: &[usize], id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(
+    event: &mut AudioEventDefinition,
+    selected: &[usize],
+    id: &str,
+    text: &str,
+) -> Result<(), Diagnostic> {
     let playlist = playlist_of(event)?;
     if id == PARAMETERS {
         playlist.child.parameters = parse_parameters(text)?;
@@ -214,7 +220,7 @@ fn selection_of(id: &str) -> Option<SelectionMode> {
 }
 
 /// The press of a button that does not reshape the tree.
-pub(super) fn apply_click(event: &mut AudioEvent, selected: &[usize], id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEventDefinition, selected: &[usize], id: &str) -> Result<(), Diagnostic> {
     if id == MAKE {
         return make_playlist(event);
     }
@@ -257,7 +263,7 @@ fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'static str {
 }
 
 /// Why the tree does not save, or what the button in place of a tree would do.
-fn note_text(event: &AudioEvent) -> String {
+fn note_text(event: &AudioEventDefinition) -> String {
     match event.instrument {
         Instrument::Playlist(_) => refusal(event),
         _ => format!(
@@ -276,7 +282,7 @@ struct PlaylistPanel {
 
 impl PlaylistPanel {
     fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         host.set_text(REFERENCE, &self.reference)?;
         match &event.instrument {
             Instrument::Playlist(playlist) => {
@@ -306,7 +312,7 @@ impl PlaylistPanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
+    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), PanelError> {
         host.set_text(NOTE, &note_text(event))?;
         let playlist = match &event.instrument {
             Instrument::Playlist(playlist) => Some(playlist),
@@ -352,7 +358,7 @@ impl PlaylistPanel {
     /// One gesture on the tree is one journaled step. At an end of a list nothing
     /// moved, so there is no step to undo.
     fn commit(&mut self, host: &mut PanelHost<'_>, id: &str, label: &str) -> Result<(), PanelError> {
-        let before: AudioEvent = host.document.read()?;
+        let before: AudioEventDefinition = host.document.read()?;
         let mut event = before.clone();
         let selected = match apply_gesture(&mut event, &self.selected, id, &self.reference) {
             Ok(selected) => selected,
@@ -368,7 +374,7 @@ impl PlaylistPanel {
     }
 
     fn pick(&mut self, host: &mut PanelHost<'_>, event: &UIEvent) -> Result<(), PanelError> {
-        let audio_event: AudioEvent = host.document.read()?;
+        let audio_event: AudioEventDefinition = host.document.read()?;
         let row = event.collection_key().and_then(|key| match key {
             UICollectionKey::Integer(value) => usize::try_from(*value).ok(),
             _ => None,

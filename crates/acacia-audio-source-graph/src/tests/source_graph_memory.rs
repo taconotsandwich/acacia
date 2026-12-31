@@ -1,6 +1,6 @@
 use super::*;
-use crate::runtime::replacement::GraphReplacementInternal;
-use crate::runtime::replacement::GraphVoiceInternal;
+use crate::engine::replacement::GraphReplacementInternal;
+use crate::engine::replacement::GraphVoiceInternal;
 use crate::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

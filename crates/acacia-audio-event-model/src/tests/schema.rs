@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioCodec;
+use acacia_audio_core::engine::AssetReferences;
 
 fn settings(codec: AudioCodec, sample_rate: Option<u32>) -> AudioConversionSettings {
     AudioConversionSettings {
@@ -47,7 +48,7 @@ fn opus_encodes_only_its_own_sample_rates() {
 
 #[test]
 fn a_language_document_references_its_fallback_then_each_variant() {
-    let mut document = AudioLanguageVariants {
+    let mut document = AudioLanguageVariantsDefinition {
         reference: "voice/en".into(),
         variants: vec![
             AudioLanguageVariant {

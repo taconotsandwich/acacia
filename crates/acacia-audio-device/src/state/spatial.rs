@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use std::collections::HashMap;
 
 use super::AudioState;
@@ -66,7 +67,7 @@ impl AudioState {
     }
 
     pub fn set_cone(&self, voice_id: AudioVoiceId, cone: Option<AudioCone>) -> Result<(), AudioError> {
-        cone.map_or(Ok(()), AudioCone::validate)?;
+        cone.as_ref().map_or(Ok(()), AudioCone::validate)?;
         self.send_spatial_control(voice_id, AudioCommand::SetVoiceCone { voice_id, cone })
     }
 

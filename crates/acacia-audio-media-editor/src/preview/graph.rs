@@ -3,6 +3,7 @@
 //! through the runtime's graph replacement, so anything that cannot play leaves
 //! the running graph as it is, sounding.
 
+use acacia_audio::engine::AssetReferences;
 use std::collections::HashMap;
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};

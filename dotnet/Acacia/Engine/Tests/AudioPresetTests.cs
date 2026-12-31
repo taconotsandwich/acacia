@@ -237,7 +237,7 @@ public sealed class AudioPresetTests
                     ImpulseResponse = "room/音楽",
                 },
             },
-            Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, true) },
+            Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, AudioSendTap.PreFader) },
             Modulators = [new AudioAhdsrModulator(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
         };
         using var scope = new AudioPresetScope(preset);

@@ -17,7 +17,10 @@ fn points(values: &[f32]) -> Vec<AudioAutomationPoint> {
 
 fn assert_range(target: AudioAutomationTarget, admitted: &[f32], refused: &[f32]) {
     let memory = AudioMemory::default();
-    assert!(target.validate_points(&points(admitted)).is_ok(), "{target:?}");
+    assert!(
+        crate::engine::validate_automation_points(target, &points(admitted)).is_ok(),
+        "{target:?}"
+    );
     let curve = AutomationCurve::new(&points(admitted), &memory).unwrap();
     assert!(
         AudioAutomationValidationInternal::validate(target, &curve).is_ok(),
@@ -26,7 +29,7 @@ fn assert_range(target: AudioAutomationTarget, admitted: &[f32], refused: &[f32]
     for &value in refused {
         assert!(
             matches!(
-                target.validate_points(&points(&[0.0, value])),
+                crate::engine::validate_automation_points(target, &points(&[0.0, value])),
                 Err(AudioError::InvalidParameter {
                     name: "automation points",
                     ..

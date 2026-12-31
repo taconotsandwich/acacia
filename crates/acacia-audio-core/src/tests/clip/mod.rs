@@ -52,15 +52,22 @@ fn buffered_clip_metadata_matches_data() {
     let clip = AudioClip::buffered(Arc::from([0.0f32, 0.0].as_slice()), 48_000, 1, 2, 2.0 / 48_000.0);
 
     assert_eq!(clip.load_type, AudioClipLoadType::Buffer);
-    assert!(clip.load_type_matches_data());
+    assert!(crate::engine::load_type_matches_data(&clip));
 }
 
 #[test]
 fn streaming_wav_clip_metadata_matches_data() {
-    let clip = AudioClip::streaming(PathBuf::from("music.wav"), AudioCodec::Wav, 48_000, 2, 96_000, 2.0);
+    let clip = crate::engine::streaming_clip(
+        std::path::PathBuf::from("music.wav"),
+        AudioCodec::Wav,
+        48_000,
+        2,
+        96_000,
+        2.0,
+    );
 
     assert_eq!(clip.load_type, AudioClipLoadType::Streaming);
-    assert!(clip.load_type_matches_data());
+    assert!(crate::engine::load_type_matches_data(&clip));
     match clip.data {
         AudioClipData::Streaming { codec, encoded, .. } => {
             assert_eq!(codec, AudioCodec::Wav);
@@ -72,10 +79,17 @@ fn streaming_wav_clip_metadata_matches_data() {
 
 #[test]
 fn streaming_vorbis_clip_metadata_matches_data() {
-    let clip = AudioClip::streaming(PathBuf::from("music.ogg"), AudioCodec::Vorbis, 48_000, 2, 96_000, 2.0);
+    let clip = crate::engine::streaming_clip(
+        std::path::PathBuf::from("music.ogg"),
+        AudioCodec::Vorbis,
+        48_000,
+        2,
+        96_000,
+        2.0,
+    );
 
     assert_eq!(clip.load_type, AudioClipLoadType::Streaming);
-    assert!(clip.load_type_matches_data());
+    assert!(crate::engine::load_type_matches_data(&clip));
     match clip.data {
         AudioClipData::Streaming { codec, encoded, .. } => {
             assert_eq!(codec, AudioCodec::Vorbis);
@@ -87,8 +101,8 @@ fn streaming_vorbis_clip_metadata_matches_data() {
 
 #[test]
 fn streaming_encoded_clip_keeps_compressed_bytes() {
-    let clip = AudioClip::streaming_encoded(
-        PathBuf::from("music.wav"),
+    let clip = crate::engine::streaming_encoded_clip(
+        std::path::PathBuf::from("music.wav"),
         AudioCodec::Wav,
         Arc::from([1u8, 2, 3].as_slice()),
         48_000,
@@ -97,7 +111,7 @@ fn streaming_encoded_clip_keeps_compressed_bytes() {
         2.0,
     );
 
-    assert!(clip.load_type_matches_data());
+    assert!(crate::engine::load_type_matches_data(&clip));
     match clip.data {
         AudioClipData::Streaming { encoded, .. } => {
             assert_eq!(encoded.unwrap().as_ref(), &[1, 2, 3]);

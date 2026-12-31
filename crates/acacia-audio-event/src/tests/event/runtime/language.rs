@@ -11,7 +11,7 @@ use acacia_audio_core::{AudioClipLoadType, AudioCodec};
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioBanks;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsDefinition};
 
 const FRAMES: usize = 4_800;
 const ENGLISH: f32 = 0.5;
@@ -40,7 +40,7 @@ fn clip_bank(banks: &AudioBanks, name: &str, amplitude: f32) -> (AudioBank, Stri
 
 fn document(reference: &str, variants: &[(&str, &str)]) -> (AssetId, AudioBankAsset) {
     let id = AssetId::new();
-    let document = AudioLanguageVariants {
+    let document = AudioLanguageVariantsDefinition {
         reference: reference.into(),
         variants: variants
             .iter()
@@ -50,7 +50,7 @@ fn document(reference: &str, variants: &[(&str, &str)]) -> (AssetId, AudioBankAs
             })
             .collect(),
     };
-    (id, AudioBankAsset::LanguageVariants(id, Arc::new(document)))
+    (id, AudioBankAsset::LanguageVariants(id, Arc::new(document.into())))
 }
 
 /// One line in English, German, and French, each in its own bank, with the
@@ -185,7 +185,7 @@ fn a_failed_bank_load_keeps_the_old_language() {
         load_type: AudioClipLoadType::Buffer,
         max_frames: FRAMES as u64,
     };
-    assert!(banks.load_clip_bytes(german, "line", b"not audio", options).is_err());
+    assert!(acacia_audio_bank::engine::load_clip_bytes(&banks, german, "line", b"not audio", options).is_err());
     assert!(h.audio.set_language("de").is_err());
 
     assert_eq!(h.audio.language().as_deref(), Some("en"));
@@ -298,9 +298,12 @@ fn a_language_selected_event_retains_its_own_documents_in_the_new_language() {
             "german event",
             AudioBankAsset::Event(
                 event_in_german,
-                Arc::new(definition(Instrument::Single {
-                    clip: spoken.to_string(),
-                })),
+                Arc::new(
+                    definition(Instrument::Single {
+                        clip: spoken.to_string(),
+                    })
+                    .into(),
+                ),
             ),
         )
         .unwrap();
@@ -311,7 +314,7 @@ fn a_language_selected_event_retains_its_own_documents_in_the_new_language() {
             "english event",
             AudioBankAsset::Event(
                 event_in_english,
-                Arc::new(definition(Instrument::Single { clip: en.clone() })),
+                Arc::new(definition(Instrument::Single { clip: en.clone() }).into()),
             ),
         )
         .unwrap();

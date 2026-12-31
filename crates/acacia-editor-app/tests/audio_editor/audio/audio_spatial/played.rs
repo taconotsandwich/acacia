@@ -2,13 +2,14 @@
 //! and the documents the windows saved, in an engine on no device, with what it
 //! renders held to what the tool drew and the panel said.
 
+use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
     Audio, AudioBank, AudioBankAsset, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D,
-    AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioSurfaceMaterial, AudioVoiceId, MultiPositionEmitter,
-    engine::AudioState,
+    AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioSurfaceMaterialDefinition, AudioVoiceId,
+    MultiPositionEmitter, engine::AudioState,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
@@ -126,14 +127,14 @@ impl Played {
         let mut played = Self::empty();
         let bank = played.stage.engine.bank;
         for (name, saved) in materials {
-            let material = parse_valid(saved, AudioSurfaceMaterial::validate).unwrap();
+            let material = parse_valid(saved, AudioSurfaceMaterialDefinition::validate).unwrap();
             played
                 .audio()
                 .banks()
                 .insert(
                     bank,
                     name,
-                    AudioBankAsset::SurfaceMaterial(AssetId::new(), Arc::new(material)),
+                    AudioBankAsset::SurfaceMaterial(AssetId::new(), Arc::new(material.into())),
                 )
                 .unwrap();
         }

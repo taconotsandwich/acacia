@@ -132,7 +132,7 @@ fn midi_sampler(c: &mut Criterion<Instructions>) {
         ],
         |b, &(notes, seconds)| {
             let file = sustained_file(notes, seconds);
-            let duration = file.duration_frames();
+            let duration = file.info().duration_frames;
             b.iter_batched_ref(
                 || fresh(&bank, Some(file.clone()), 32),
                 |sampler| {

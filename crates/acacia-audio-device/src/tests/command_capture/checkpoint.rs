@@ -10,7 +10,6 @@ use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::{
     AudioGeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
@@ -230,10 +229,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 .set_listener(
                     2,
                     Some(AudioListener {
-                        state: ListenerState {
-                            position: glam::Vec3::new(-0.2, 0.3, 0.1),
-                            ..Default::default()
-                        },
+                        position: glam::Vec3::new(-0.2, 0.3, 0.1),
                         weight: 0.71,
                         ..Default::default()
                     }),

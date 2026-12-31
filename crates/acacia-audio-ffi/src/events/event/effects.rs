@@ -27,13 +27,15 @@ pub extern "C" fn acacia_audio_event_get_effect_kind(event: u32, slot: u32) -> i
 pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, index: u32) -> f32 {
     acacia_ffi_abi::guard(|| {
         super::read(|events| {
-            events
-                .effect_param(AudioEventId(event), slot as usize, index as usize)?
-                .float()
-                .ok_or(acacia_audio_core::AudioError::InvalidParameter {
-                    name: "event effect",
-                    reason: "parameter is not a float",
-                })
+            acacia_audio_effects::engine::float_value(&events.effect_param(
+                AudioEventId(event),
+                slot as usize,
+                index as usize,
+            )?)
+            .ok_or(acacia_audio_core::AudioError::InvalidParameter {
+                name: "event effect",
+                reason: "parameter is not a float",
+            })
         })
         .unwrap_or(f32::NAN)
     })
@@ -238,9 +240,11 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_data(
         };
         super::read(|events| {
             let data = if default_value != 0 {
-                events
-                    .effect_param_info(AudioEventId(event), slot as usize, index as usize)?
-                    .default_value()
+                acacia_audio_effects::engine::default_value(events.effect_param_info(
+                    AudioEventId(event),
+                    slot as usize,
+                    index as usize,
+                )?)
             } else {
                 events.effect_param(AudioEventId(event), slot as usize, index as usize)?
             };

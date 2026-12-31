@@ -143,19 +143,17 @@ fn apply_listener_state() {
         .apply_command(AudioCommand::SetListener {
             index: 0,
             listener: Some(acacia_audio_spatial::spatial::listeners::AudioListener {
-                state: acacia_audio_spatial::spatial::ListenerState {
-                    position: Vec3::new(1.0, 2.0, 3.0),
+                position: Vec3::new(1.0, 2.0, 3.0),
                     forward: Vec3::NEG_Z,
                     up: Vec3::Y,
                     velocity: Vec3::new(0.0, 0.0, -5.0),
-                },
                 ..Default::default()
             }),
         })
         .unwrap();
-    assert_eq!(mixer.listeners.get(0).unwrap().state.position, Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(mixer.listeners.get(0).unwrap().position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(
-        mixer.listeners.get(0).unwrap().state.velocity,
+        mixer.listeners.get(0).unwrap().velocity,
         Vec3::new(0.0, 0.0, -5.0)
     );
 }

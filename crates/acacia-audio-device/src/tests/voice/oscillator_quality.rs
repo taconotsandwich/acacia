@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::f64::consts::PI;
 
@@ -29,7 +30,7 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
                     frequency,
                     ..Default::default()
                 };
-                options.validate(sample_rate).unwrap();
+                options.validate_at(sample_rate).unwrap();
                 let mut oscillator = Oscillator::new(options);
                 for sample in &mut input {
                     *sample = f64::from(oscillator.sample(sample_rate, playback_rate));

@@ -11,6 +11,7 @@ use acacia_audio_spatial::VoicePathsInternal;
 use serde::{Deserialize, Serialize};
 
 use super::*;
+use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::spatial::listeners::ListenerMix;
 use acacia_audio_spatial::spatial::listeners::listener_gain;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
@@ -25,7 +26,6 @@ use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_spatial::AudioOcclusion;
-use acacia_audio_spatial::ListenerState;
 use acacia_audio_voice::voice::modulation::AudioModulationTarget;
 
 #[cfg(feature = "test-support")]
@@ -261,7 +261,7 @@ fn read_delayed(samples: &[f32], position: usize, delay: f32) -> f32 {
 
 /// Where a listener hears `source` from: an azimuth, and a direction in the
 /// listener's own axes. The same reading of a pose the direct path makes.
-fn heard_from(listener: &ListenerState, source: glam::Vec3) -> (f32, glam::Vec3) {
+fn heard_from(listener: &AudioListener, source: glam::Vec3) -> (f32, glam::Vec3) {
     let direction = (source.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
     let forward = listener.forward.as_dvec3().normalize_or_zero();
     let right = forward.cross(listener.up.as_dvec3()).normalize_or_zero();
@@ -293,7 +293,7 @@ fn channel_gains(
     };
     let heard = tap.path.listener(listener);
     let gain = weight * heard.volume * listener_gain(&heard, spatial);
-    let (azimuth, direction) = heard_from(&heard.state, spatial.position);
+    let (azimuth, direction) = heard_from(&heard, spatial.position);
     if let Some([left, right]) = shape.stereo_pair {
         let (left_gain, right_gain) = constant_power_pan(azimuth.sin().clamp(-1.0, 1.0).asin());
         gains[left] = left_gain * gain;

@@ -6,7 +6,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -33,7 +33,7 @@ fn table(stinger: Stinger) -> StingerTable {
 }
 
 /// A stinger of `frames` constant frames, so its first frame shows in the output.
-fn hit_event(h: &mut Harness, frames: usize) -> AudioEvent {
+fn hit_event(h: &mut Harness, frames: usize) -> AudioEventDefinition {
     h.clip("hit.clip", frames);
     let data = definition(Instrument::Single {
         clip: "hit.clip".into(),
@@ -43,7 +43,7 @@ fn hit_event(h: &mut Harness, frames: usize) -> AudioEvent {
 }
 
 /// Music that plays silence, so only stingers reach the output.
-fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEvent {
+fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEventDefinition {
     let clip = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&clip);
     acacia_loader::engine::handle_set_loaded(
@@ -63,7 +63,7 @@ fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEvent {
     data
 }
 
-fn playlist_with(stingers: StingerTable, segments: &[&str]) -> AudioEvent {
+fn playlist_with(stingers: StingerTable, segments: &[&str]) -> AudioEventDefinition {
     definition(Instrument::Playlist(MusicPlaylist {
         root: PlaylistItem::Group {
             selection: SelectionMode::Sequential,
@@ -344,7 +344,12 @@ fn a_stinger_of_its_own_music_is_refused_as_a_cycle() {
     rule.event = "music".into();
     music.timeline.stingers = table(rule);
     define(&mut h, "music", music);
-    let id = h.events.create(h.definitions["music"].get().unwrap()).unwrap();
+    let id = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+            &h.definitions["music"].get().unwrap(),
+        )))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.events.post_trigger(id, "hit").unwrap();
@@ -367,7 +372,7 @@ fn a_stinger_still_loading_plays_on_the_boundary_after_it_arrives() {
     let mut output = post_at(&mut h, id, &[480], 30_000, 480);
     assert!(h.events.trigger_status(id, "hit").unwrap().pending);
 
-    acacia_loader::engine::handle_set_loaded(&handle, data);
+    acacia_loader::engine::handle_set_loaded(&handle, data.into());
     output.extend(render_for(&mut h, BEAT, 480));
     assert_eq!(onsets(&output), [2 * BEAT]);
     assert!(!h.events.trigger_status(id, "hit").unwrap().pending);
@@ -544,9 +549,9 @@ fn a_bank_keeps_a_stinger_resident_for_the_music_that_may_play_it() {
     acacia_loader::engine::handle_set_loading(&event);
     acacia_loader::engine::handle_set_loaded(
         &event,
-        definition(Instrument::Single {
+        acacia_audio_event_model::AudioEvent::from(definition(Instrument::Single {
             clip: clip.id().to_string(),
-        }),
+        })),
     );
     banks
         .insert(bank, "hit", AudioBankAsset::try_from(&event).unwrap())

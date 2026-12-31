@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -10,7 +10,7 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TimelineAction;
 
-fn looping() -> AudioEvent {
+fn looping() -> AudioEventDefinition {
     let mut data = definition(Instrument::Layered {
         layers: vec![
             EventLayer {
@@ -43,7 +43,7 @@ fn looping() -> AudioEvent {
     data
 }
 
-fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     h.clip("tone", 4800);
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -127,7 +127,7 @@ fn child(h: &mut Harness) {
     let mut data = definition(Instrument::Programmer { name: "child".into() });
     data.name = "child".into();
     data.max_instances = 16;
-    acacia_loader::engine::handle_set_loaded(&handle, data);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(data));
     h.definitions.insert("child".into(), handle);
 }
 

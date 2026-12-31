@@ -75,12 +75,14 @@ impl EffectPresetInternal for AudioEffectPreset {
             })?;
         }
         for (index, value) in &self.parameters {
-            let value = effect
-                .effect()
-                .params()
-                .get(*index)
-                .ok_or_else(|| invalid("prepared effect has no such parameter"))?
-                .clamp(value.borrowed())?;
+            let value = acacia_audio_effects::engine::clamp_value(
+                effect
+                    .effect()
+                    .params()
+                    .get(*index)
+                    .ok_or_else(|| invalid("prepared effect has no such parameter"))?,
+                acacia_audio_effects::engine::borrowed_value(value),
+            )?;
             if !effect.set_param(*index, value) {
                 return Err(invalid("prepared effect rejected preset parameters"));
             }

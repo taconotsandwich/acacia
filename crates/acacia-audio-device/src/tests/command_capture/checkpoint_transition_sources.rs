@@ -13,7 +13,7 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::mixer::state::ActiveVoice;
-use acacia_audio_source_graph::runtime::replacement::{GraphVoice, GraphVoiceInternal};
+use acacia_audio_source_graph::engine::replacement::{GraphVoice, GraphVoiceInternal};
 use std::sync::{Arc, atomic::Ordering};
 
 #[test]

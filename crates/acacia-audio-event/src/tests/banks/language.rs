@@ -2,6 +2,7 @@ use acacia_app::App;
 
 use acacia_audio_device::{AudioBankAsset, AudioBanks};
 use acacia_audio_event_model::schema::AudioLanguageVariants;
+use acacia_audio_event_model::schema::AudioLanguageVariantsDefinition;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::Asset;
 use acacia_core::AssetState;
@@ -13,8 +14,8 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::AudioClip;
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsLoader};
 
-fn variants() -> AudioLanguageVariants {
-    AudioLanguageVariants {
+fn variants() -> AudioLanguageVariantsDefinition {
+    AudioLanguageVariantsDefinition {
         reference: "en".into(),
         variants: vec![
             AudioLanguageVariant {
@@ -44,14 +45,14 @@ fn clip() -> AudioBankAsset {
 
 fn document_of(reference: &str) -> (AssetId, AudioBankAsset) {
     let id = AssetId::new();
-    let document = AudioLanguageVariants {
+    let document = AudioLanguageVariantsDefinition {
         reference: reference.into(),
         variants: Vec::new(),
     };
-    (id, AudioBankAsset::LanguageVariants(id, Arc::new(document)))
+    (id, AudioBankAsset::LanguageVariants(id, Arc::new(document.into())))
 }
 
-fn bytes(value: &AudioLanguageVariants) -> Vec<u8> {
+fn bytes(value: &AudioLanguageVariantsDefinition) -> Vec<u8> {
     binary_value::encode(&to_value(value).unwrap()).unwrap()
 }
 
@@ -73,7 +74,7 @@ fn the_audio_plugin_loads_documents_and_the_loader_validates_them() {
     let server = app.world.resource::<AssetServer>();
     let handle = server.load_from_bytes::<AudioLanguageVariants>(AssetId::new(), &bytes(&variants()));
     assert_eq!(handle.state(), AssetState::Loaded);
-    assert_eq!(*handle.get().unwrap(), variants());
+    assert_eq!(*handle.get().unwrap(), variants().into());
 
     assert_eq!(AudioLanguageVariantsLoader.extensions(), &["acaciadata"]);
     let mut invalid = variants();
@@ -91,7 +92,7 @@ fn a_loaded_document_goes_into_a_bank_through_its_handle() {
     let bank = banks.create("documents").unwrap();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, variants());
+    acacia_loader::engine::handle_set_loaded(&handle, AudioLanguageVariants::from(variants()));
     let asset = AudioBankAsset::try_from(&handle).unwrap();
     assert_eq!(asset.kind(), AudioBankAssetKind::LanguageVariants);
     banks.insert(bank, "line", asset).unwrap();
@@ -110,10 +111,10 @@ fn a_loaded_document_goes_into_a_bank_through_its_handle() {
     acacia_loader::engine::handle_set_loading(&invalid);
     acacia_loader::engine::handle_set_loaded(
         &invalid,
-        AudioLanguageVariants {
+        AudioLanguageVariants::from(AudioLanguageVariantsDefinition {
             reference: String::new(),
             variants: Vec::new(),
-        },
+        }),
     );
     assert!(AudioBankAsset::try_from(&invalid).is_err());
 }
@@ -131,7 +132,11 @@ fn a_document_resolves_as_itself_only_when_asked_for_as_a_document() {
         .resolve::<AudioLanguageVariants>(&id.to_string())
         .unwrap()
         .unwrap();
-    assert_eq!(document.get().unwrap().reference, target);
+    let document = document.get().unwrap();
+    assert_eq!(
+        acacia_audio_event_model::engine::language_variants_definition(&document).reference,
+        target
+    );
     assert!(banks.resolve::<AudioClip>(&id.to_string()).unwrap().is_ok());
     assert!(
         banks

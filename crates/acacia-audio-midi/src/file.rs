@@ -1,4 +1,5 @@
 use super::MidiMessage;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::Arc;
@@ -12,7 +13,7 @@ mod read;
 pub mod timeline;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod timeline;
-pub use timeline::{MidiFileTimedEvent, MidiFileTimeline};
+pub use timeline::{MidiFileTimedEvent, MidiFileTimeline, MidiFileTimelineInfo};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFileFormat {
@@ -31,9 +32,8 @@ pub enum MidiFrameRate {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFileDivision {
-    #[doc(hidden)]
     TicksPerQuarter(u16),
-    #[doc(hidden)]
+    /// Ticks count parts of a video frame, whatever the tempo.
     TimeCode {
         frame_rate: MidiFrameRate,
         ticks_per_frame: u8,
@@ -57,9 +57,8 @@ impl Default for MidiFileOptions {
     }
 }
 
-impl MidiFileOptions {
-    #[doc(hidden)]
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for MidiFileOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         if !(14..=67_108_864).contains(&self.max_bytes)
             || !(1..=1_048_576).contains(&self.max_events)
             || self.max_tracks == 0
@@ -91,10 +90,26 @@ pub enum MidiFileEventKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiFileEvent {
-    #[doc(hidden)]
+    /// Ticks from the start of the track.
     pub tick: u64,
-    #[doc(hidden)]
     pub kind: MidiFileEventKind,
+}
+
+/// What a MIDI file holds, without its events.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MidiFileInfo {
+    pub format: MidiFileFormat,
+    pub division: MidiFileDivision,
+    pub track_count: u16,
+    /// The sequences `MidiFile::create_timeline` accepts.
+    pub sequence_count: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MidiFileTrackInfo {
+    /// Includes silence preceding the mandatory end-of-track event.
+    pub duration_ticks: u64,
+    pub event_count: u32,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -117,10 +132,10 @@ impl MidiFileTrack {
 pub struct MidiFile {
     format: MidiFileFormat,
     division: MidiFileDivision,
-    tracks: Arc<Storage<MidiFileTrack>>,
+    pub(crate) tracks: Arc<Storage<MidiFileTrack>>,
 }
 #[derive(Debug)]
-struct Storage<T> {
+pub(crate) struct Storage<T> {
     values: Vec<T>,
     reservation: MemoryReservation,
 }
@@ -140,28 +155,40 @@ impl MidiFile {
         read::parse(memory, bytes, options)
     }
 
-    #[doc(hidden)]
-    pub fn format(&self) -> MidiFileFormat {
-        self.format
-    }
-
-    #[doc(hidden)]
-    pub fn division(&self) -> MidiFileDivision {
-        self.division
-    }
-
-    #[doc(hidden)]
-    pub fn tracks(&self) -> &[MidiFileTrack] {
-        &self.tracks
-    }
-
-    #[doc(hidden)]
-    pub fn sequence_count(&self) -> u16 {
-        if self.format == MidiFileFormat::IndependentSequences {
-            self.tracks.len() as u16
-        } else {
-            1
+    pub fn info(&self) -> MidiFileInfo {
+        let track_count = self.tracks.len() as u16;
+        MidiFileInfo {
+            format: self.format,
+            division: self.division,
+            track_count,
+            sequence_count: if self.format == MidiFileFormat::IndependentSequences {
+                track_count
+            } else {
+                1
+            },
         }
+    }
+
+    pub fn get_track(&self, track: u16) -> Result<MidiFileTrackInfo, AudioError> {
+        let track = self.track_at(track)?;
+        Ok(MidiFileTrackInfo {
+            duration_ticks: track.duration_ticks(),
+            event_count: track.events.len() as u32,
+        })
+    }
+
+    /// An event of a track, in the order the file holds them.
+    pub fn get_event(&self, track: u16, index: u32) -> Result<&MidiFileEvent, AudioError> {
+        self.track_at(track)?
+            .events
+            .get(index as usize)
+            .ok_or_else(|| invalid("track or event index is outside the file"))
+    }
+
+    fn track_at(&self, track: u16) -> Result<&MidiFileTrack, AudioError> {
+        self.tracks
+            .get(usize::from(track))
+            .ok_or_else(|| invalid("track or event index is outside the file"))
     }
 
     /// Produce sample offsets relative to the chosen sequence's start.

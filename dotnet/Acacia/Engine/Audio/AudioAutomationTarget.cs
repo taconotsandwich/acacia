@@ -6,7 +6,7 @@ public readonly record struct AudioAutomationTarget
         AudioAutomationTargetKind kind,
         uint owner,
         uint destination = 0,
-        bool preFader = false,
+        AudioSendTap tap = AudioSendTap.PostFader,
         ulong generation = 0,
         uint slot = 0,
         uint index = 0
@@ -15,7 +15,7 @@ public readonly record struct AudioAutomationTarget
         Kind = kind;
         OwnerId = owner;
         DestinationId = destination;
-        PreFader = preFader;
+        Tap = tap;
         Generation = generation;
         Slot = slot;
         ParameterIndex = index;
@@ -24,7 +24,7 @@ public readonly record struct AudioAutomationTarget
     public AudioAutomationTargetKind Kind { get; }
     internal uint OwnerId { get; }
     internal uint DestinationId { get; }
-    public bool PreFader { get; }
+    public AudioSendTap Tap { get; }
     internal ulong Generation { get; }
     internal uint Slot { get; }
     internal uint ParameterIndex { get; }
@@ -38,7 +38,7 @@ public readonly record struct AudioAutomationTarget
             Owner = OwnerId,
             Destination = DestinationId,
             Kind = (byte)Kind,
-            Tap = PreFader ? (byte)1 : (byte)0,
+            Tap = Tap == AudioSendTap.PreFader ? (byte)1 : (byte)0,
         };
 
     public static AudioAutomationTarget VoiceGain(AudioVoice voice) =>
@@ -60,17 +60,25 @@ public readonly record struct AudioAutomationTarget
         return new(AudioAutomationTargetKind.BusGain, bus.Id.Value);
     }
 
-    public static AudioAutomationTarget VoiceSend(AudioVoice voice, AudioBus destination, bool preFader = false)
+    public static AudioAutomationTarget VoiceSend(
+        AudioVoice voice,
+        AudioBus destination,
+        AudioSendTap tap = AudioSendTap.PostFader
+    )
     {
         ArgumentNullException.ThrowIfNull(destination);
-        return new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, preFader);
+        return new(AudioAutomationTargetKind.VoiceSend, voice.Id.NativeValue, destination.Id.Value, tap);
     }
 
-    public static AudioAutomationTarget BusSend(AudioBus source, AudioBus destination, bool preFader = false)
+    public static AudioAutomationTarget BusSend(
+        AudioBus source,
+        AudioBus destination,
+        AudioSendTap tap = AudioSendTap.PostFader
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
-        return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, preFader);
+        return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, tap);
     }
 
     /// <summary>

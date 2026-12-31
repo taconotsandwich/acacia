@@ -1,7 +1,7 @@
 //! The modulator panel: what moves an event's sound on its own, from an LFO, an
 //! envelope, a random source or the level of another bus.
 
-use acacia_audio::{AudioBusId, AudioEvent, AudioModulationTarget, AudioModulator, AudioSendTap};
+use acacia_audio::{AudioBusId, AudioEventDefinition, AudioModulationTarget, AudioModulator, AudioSendTap};
 use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use acacia_ui_api::UIEvent;
@@ -50,7 +50,7 @@ document_check!(EVENT_DATA_TYPE, check_modulators);
 /// What saves and plays but does nothing: a key bus that is missing behaves as
 /// silence, and a target with nothing to bind to keeps running unbound. A send or
 /// effect may still be added while the event plays, so these are warnings.
-pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) -> Vec<Diagnostic> {
+pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBusEntry]) -> Vec<Diagnostic> {
     let declared = |bus: AudioBusId| bus == MASTER_ID || buses.iter().any(|known| known.id == bus.0);
     let mut problems = Vec::new();
     for (index, modulator) in event.modulators.iter().enumerate() {
@@ -102,7 +102,7 @@ pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) ->
                         Some(&field),
                         format!(
                             "Effect slot {slot} holds no {}, so this modulator binds to nothing until one is installed.",
-                            kind.name()
+                            acacia_audio_effects::engine::effect_name(kind)
                         ),
                     ));
                 }
@@ -116,7 +116,7 @@ pub(super) fn modulator_problems(event: &AudioEvent, buses: &[AudioBusEntry]) ->
 /// A text that does not decode is the event check's to report, and buses that
 /// cannot be read say nothing about what is missing.
 fn check_modulators(text: &str) -> Vec<Diagnostic> {
-    let Ok(event) = parse_document::<AudioEvent>(text) else {
+    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
         return Vec::new();
     };
     let Ok(buses) = project_buses() else {
@@ -169,7 +169,7 @@ struct ModulatorPanel {
 impl ModulatorPanel {
     /// Bring the panel up to the document, and the fields to the chosen row.
     fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         let buses = project_buses();
         let known = buses.as_deref().unwrap_or(&[]);
         let lines: Vec<String> = event

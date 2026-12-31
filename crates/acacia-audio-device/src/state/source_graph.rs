@@ -1,8 +1,9 @@
 use super::AudioState;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_source_graph::AudioGraphValue;
-use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::engine::GraphRendererControlInternal;
+use acacia_audio_source_graph::engine::replacement::GraphReplacementInternal;
 
 impl AudioState {
     /// Prepare a fresh graph away from the callback and crossfade at an output
@@ -57,7 +58,7 @@ impl AudioState {
     fn graph_control(
         &mut self,
         voice: AudioVoiceId,
-    ) -> Result<&mut acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl, AudioError> {
+    ) -> Result<&mut acacia_audio_source_graph::engine::replacement_control::VoiceGraphControl, AudioError> {
         if self.tracked(voice)?.monitor.read().state.is_terminal() {
             return Err(AudioError::NoVoiceSlot);
         }
@@ -111,7 +112,7 @@ impl AudioState {
         }
         let mut renderer = self.prepare_graph(graph)?;
         let control = renderer.take_control().expect("prepared graph control");
-        let replacement = acacia_audio_source_graph::runtime::replacement::GraphReplacement::new(renderer, at, fade)?;
+        let replacement = acacia_audio_source_graph::engine::replacement::GraphReplacement::new(renderer, at, fade)?;
         let status = replacement.status_handle();
         self.try_send(acacia_audio_mixer::command::AudioCommand::ReplaceSourceGraph {
             voice_id: voice,

@@ -3,6 +3,7 @@ use crate::spatial::{
     hrtf::{HrtfSpatializer, PanningSpatializer},
     occlusion::{AudioOcclusion, OcclusionFilter},
 };
+use acacia_audio_core::engine::Validate;
 use glam::Vec3;
 
 #[test]
@@ -13,10 +14,10 @@ fn cone_interpolates_between_inner_and_outer_angles() {
         outer_angle: 120.0,
         outer_gain: 0.2,
     };
-    assert_eq!(cone.gain(Vec3::Z), 1.0);
-    assert_eq!(cone.gain(Vec3::NEG_Z), 0.2);
-    assert!((cone.gain(Vec3::new(1.0, 0.0, 1.0)) - 0.6).abs() < 1e-5);
-    assert_eq!(cone.gain(Vec3::ZERO), 1.0);
+    assert_eq!(crate::engine::cone_gain(cone, Vec3::Z), 1.0);
+    assert_eq!(crate::engine::cone_gain(cone, Vec3::NEG_Z), 0.2);
+    assert!((crate::engine::cone_gain(cone, Vec3::new(1.0, 0.0, 1.0)) - 0.6).abs() < 1e-5);
+    assert_eq!(crate::engine::cone_gain(cone, Vec3::ZERO), 1.0);
 }
 
 #[test]

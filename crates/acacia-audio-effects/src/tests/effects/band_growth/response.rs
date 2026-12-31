@@ -227,7 +227,7 @@ fn fourth_band_is_off_until_mixed_in_and_returns_to_the_three_band_layout() {
     render(&mut fresh, &mut other, None, 0..CHECKPOINT, RATE);
     assert!(used.snapshot_size().unwrap() > fresh.snapshot_size().unwrap());
     for index in MultibandDynamics::TOP_CROSSOVER_HZ..=MultibandDynamics::TOP_MIX {
-        used.set_param(index, MultibandDynamics::PARAMS[index].default_value());
+        used.set_param(index, crate::engine::default_value(&MultibandDynamics::PARAMS[index]));
     }
     render(&mut used, &mut samples, None, CHECKPOINT..FRAMES, RATE);
     render(&mut fresh, &mut other, None, CHECKPOINT..FRAMES, RATE);

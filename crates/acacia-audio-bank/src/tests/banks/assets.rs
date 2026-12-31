@@ -75,7 +75,7 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
 }
 
 fn surface(occlusion: f32) -> acacia_audio_spatial::schema::AudioSurfaceMaterial {
-    acacia_audio_spatial::schema::AudioSurfaceMaterial {
+    acacia_audio_spatial::schema::AudioSurfaceMaterialDefinition {
         name: "Wall".into(),
         transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
             occlusion,
@@ -83,6 +83,7 @@ fn surface(occlusion: f32) -> acacia_audio_spatial::schema::AudioSurfaceMaterial
         },
         absorption: [0.0; 3],
     }
+    .into()
 }
 
 #[test]
@@ -153,7 +154,7 @@ fn the_closure_of_a_surface_material_retains_its_bank() {
 
 #[test]
 fn a_language_document_reaches_a_surface_material_in_its_closure() {
-    use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+    use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsDefinition};
     use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
     let banks = AudioBanks::default();
@@ -164,13 +165,16 @@ fn a_language_document_reaches_a_surface_material_in_its_closure() {
     banks.insert(walls, "wall", material).unwrap();
     let document = AudioBankAsset::LanguageVariants(
         AssetId::new(),
-        Arc::new(AudioLanguageVariants {
-            reference: target.clone(),
-            variants: vec![AudioLanguageVariant {
-                language: "de".into(),
-                reference: target,
-            }],
-        }),
+        Arc::new(
+            AudioLanguageVariantsDefinition {
+                reference: target.clone(),
+                variants: vec![AudioLanguageVariant {
+                    language: "de".into(),
+                    reference: target,
+                }],
+            }
+            .into(),
+        ),
     );
     let identity = document.id().to_string();
     banks.insert(documents, "document", document).unwrap();

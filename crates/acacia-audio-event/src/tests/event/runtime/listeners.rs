@@ -1,13 +1,12 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
     spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet,
@@ -31,9 +30,9 @@ fn authored_listener_selection_roundtrips_and_can_be_cleared() {
         blend: AudioListenerBlend::Weighted,
     });
     let encoded = acacia_binary::to_value(&data).unwrap();
-    assert_eq!(AudioEvent::from_value(encoded).unwrap(), data);
+    assert_eq!(AudioEventDefinition::from_value(encoded).unwrap(), data);
     assert_eq!(
-        toml::from_str::<AudioEvent>(&toml::to_string(&data).unwrap()).unwrap(),
+        toml::from_str::<AudioEventDefinition>(&toml::to_string(&data).unwrap()).unwrap(),
         data
     );
     let mut h = Harness::new(8);
@@ -57,10 +56,7 @@ fn two_sides(h: &mut Harness) {
         .set_listener(
             7,
             Some(AudioListener {
-                state: ListenerState {
-                    position: glam::Vec3::X * 8.0,
-                    ..Default::default()
-                },
+                position: glam::Vec3::X * 8.0,
                 ..Default::default()
             }),
         )
@@ -177,7 +173,7 @@ fn a_child_keeps_its_selection_until_an_explicit_parent_override() {
     leaf.listeners = Some(selection(0x80));
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, leaf);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(leaf));
     h.definitions.insert("leaf".into(), handle);
     let root = h
         .events
@@ -232,10 +228,7 @@ fn event_distance_admission_uses_its_effective_listener_mask() {
         .set_listener(
             7,
             Some(AudioListener {
-                state: ListenerState {
-                    position: glam::Vec3::X * 100.0,
-                    ..Default::default()
-                },
+                position: glam::Vec3::X * 100.0,
                 ..Default::default()
             }),
         )
@@ -270,10 +263,7 @@ fn event_builtins_follow_the_nearest_active_listener_and_removal() {
         .set_placement(id, AudioPlacement::At3D(glam::Vec3::X * 99.0))
         .unwrap();
     let listener = AudioListener {
-        state: ListenerState {
-            position: glam::Vec3::X * 100.0,
-            ..Default::default()
-        },
+        position: glam::Vec3::X * 100.0,
         ..Default::default()
     };
     h.audio.set_listener(7, Some(listener)).unwrap();
@@ -302,10 +292,7 @@ fn directional_builtins_use_the_dominant_weighted_listener_without_overflow() {
         .set(
             1,
             Some(AudioListener {
-                state: ListenerState {
-                    position: glam::Vec3::X * 10.0,
-                    ..Default::default()
-                },
+                position: glam::Vec3::X * 10.0,
                 weight: 3.0,
                 ..Default::default()
             }),
@@ -321,10 +308,7 @@ fn directional_builtins_use_the_dominant_weighted_listener_without_overflow() {
         .set(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    position: glam::Vec3::X * -f32::MAX,
-                    ..Default::default()
-                },
+                position: glam::Vec3::X * -f32::MAX,
                 ..Default::default()
             }),
         )

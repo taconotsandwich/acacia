@@ -21,7 +21,7 @@ use acacia_audio_pcm::recording::AudioRecordingStatus;
 use super::*;
 
 fn samples(clip: &AudioClip) -> &[f32] {
-    let AudioClipData::Buffer(samples) = &clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(clip) else {
         panic!()
     };
     samples

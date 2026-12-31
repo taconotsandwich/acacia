@@ -11,6 +11,7 @@
 pub mod channels;
 pub mod clip;
 pub mod concurrency;
+pub mod engine;
 pub mod error;
 pub mod memory;
 pub mod render_limits;

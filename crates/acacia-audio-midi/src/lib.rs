@@ -1,14 +1,15 @@
 #![forbid(unsafe_code)]
 
 pub mod bank;
+pub mod engine;
 pub mod message;
 pub mod sampler;
 #[cfg(feature = "wav")]
 #[cfg(feature = "test-support")]
 pub use bank::dls;
 pub use bank::{
-    MidiArticulation, MidiBankOptions, MidiEnvelope, MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleBank,
-    MidiSampleBankInternal, MidiSampleLoop, MidiSampleOptions, storage_bytes,
+    MidiArticulation, MidiBankInfo, MidiBankOptions, MidiEnvelope, MidiInstrument, MidiKeyRange, MidiRegion,
+    MidiSampleBank, MidiSampleBankInternal, MidiSampleLoop, MidiSampleOptions, storage_bytes,
 };
 #[cfg(feature = "test-support")]
 pub use bank::{articulation, recording};
@@ -23,8 +24,8 @@ pub mod file;
 mod queue_options;
 pub use decoder::{MidiDecoder, MidiDecoderStatus};
 pub use file::{
-    MidiFile, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat, MidiFileOptions, MidiFileTimedEvent,
-    MidiFileTimeline, MidiFileTrack, MidiFrameRate,
+    MidiFile, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat, MidiFileInfo, MidiFileOptions,
+    MidiFileTimedEvent, MidiFileTimeline, MidiFileTimelineInfo, MidiFileTrack, MidiFileTrackInfo, MidiFrameRate,
 };
 pub use queue_options::MidiQueueOptions;
 

@@ -6,6 +6,7 @@ pub mod command;
 pub mod components;
 pub mod config;
 pub mod effects;
+pub mod engine;
 pub mod event;
 pub mod graph_runtime;
 pub mod mixer;

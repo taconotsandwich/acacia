@@ -294,7 +294,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return new AudioEffect(handle);
     }
 
-    internal void SetSend(AudioBus target, float level, bool preFader = false)
+    internal void SetSend(AudioBus target, float level, AudioSendTap tap = AudioSendTap.PostFader)
     {
         ArgumentNullException.ThrowIfNull(target);
         AudioGuards.RequireParameter(
@@ -303,7 +303,12 @@ public sealed class AudioBus : IEquatable<AudioBus>
             "invalid send, cycle, or send capacity exhausted"
         );
         AudioInterop.Check(
-            NativeMethods.acacia_audio_bus_set_send(Id.Value, target.Id.Value, level, preFader ? (byte)1 : (byte)0),
+            NativeMethods.acacia_audio_bus_set_send(
+                Id.Value,
+                target.Id.Value,
+                level,
+                tap == AudioSendTap.PreFader ? (byte)1 : (byte)0
+            ),
             "Audio send change failed"
         );
     }
@@ -334,20 +339,28 @@ public sealed class AudioBus : IEquatable<AudioBus>
             NativeMethods.acacia_audio_bus_get_preset_error(bus, buffer, capacity)
         );
 
-    public float GetSend(AudioBus target, bool preFader = false)
+    public float GetSendLevel(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
         ArgumentNullException.ThrowIfNull(target);
-        float level = NativeMethods.acacia_audio_bus_get_send(Id.Value, target.Id.Value, preFader ? (byte)1 : (byte)0);
+        float level = NativeMethods.acacia_audio_bus_get_send(
+            Id.Value,
+            target.Id.Value,
+            tap == AudioSendTap.PreFader ? (byte)1 : (byte)0
+        );
         if (!float.IsFinite(level))
             throw AudioException.Failure("Audio send read failed");
         return level;
     }
 
-    internal void RemoveSend(AudioBus target, bool preFader = false)
+    internal void RemoveSend(AudioBus target, AudioSendTap tap = AudioSendTap.PostFader)
     {
         ArgumentNullException.ThrowIfNull(target);
         AudioInterop.Check(
-            NativeMethods.acacia_audio_bus_remove_send(Id.Value, target.Id.Value, preFader ? (byte)1 : (byte)0),
+            NativeMethods.acacia_audio_bus_remove_send(
+                Id.Value,
+                target.Id.Value,
+                tap == AudioSendTap.PreFader ? (byte)1 : (byte)0
+            ),
             "Audio send removal failed"
         );
     }

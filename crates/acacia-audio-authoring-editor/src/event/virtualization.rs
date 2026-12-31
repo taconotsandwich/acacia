@@ -1,7 +1,7 @@
 //! What this event's voices do while they hold no physical slot, and how quiet
 //! a voice may be before it gives one up.
 
-use acacia_audio::AudioEvent;
+use acacia_audio::AudioEventDefinition;
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
 use acacia_ui_api::UIEvent;
 
@@ -55,7 +55,7 @@ fn behavior_text(behavior: VirtualBehavior) -> &'static str {
 
 /// An event without voices of its own cannot hold these: the runtime refuses
 /// any timeline on one.
-fn may_edit(event: &AudioEvent) -> Result<(), Diagnostic> {
+fn may_edit(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
     if holds_voices(&event.instrument) {
         return Ok(());
     }
@@ -69,7 +69,7 @@ fn may_edit(event: &AudioEvent) -> Result<(), Diagnostic> {
 }
 
 /// The press of a button.
-pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     may_edit(event)?;
     if let Some(behavior) = behavior_of(id) {
         event.timeline.virtualization.behavior = behavior;
@@ -78,7 +78,7 @@ pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagno
 }
 
 /// The threshold's text, where none leaves a voice physical however quiet.
-pub(super) fn apply_threshold(event: &mut AudioEvent, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_threshold(event: &mut AudioEventDefinition, text: &str) -> Result<(), Diagnostic> {
     may_edit(event)?;
     event.timeline.virtualization.volume_threshold_db = match text.trim() {
         "" => None,
@@ -87,7 +87,7 @@ pub(super) fn apply_threshold(event: &mut AudioEvent, text: &str) -> Result<(), 
     Ok(())
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
+fn show(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), PanelError> {
     if let Err(refusal) = may_edit(event) {
         show_part(host, FIELDS, false)?;
         host.set_text(BEHAVIOR, "")?;
@@ -109,7 +109,7 @@ struct VirtualPanel;
 
 impl AudioPanel for VirtualPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         show(host, &event)
     }
 

@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::report;
 
 use super::status_from_audio_error;
 use crate::{conversions::channels, value::invalid};
-use acacia_audio_core::{AudioAmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioVoiceId};
+use acacia_audio_core::{AudioChannelMixMatrix, AudioError, AudioVoiceId};
 use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
 
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
@@ -47,8 +47,8 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_encoding_matrix(
     count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let matrix =
-            AudioAmbisonicFormat::from_id(format).and_then(|format| format.encoding_matrix(glam::Vec3::new(x, y, z)));
+        let matrix = acacia_audio_core::engine::ambisonic_format_from_id(format)
+            .and_then(|format| format.encoding_matrix(glam::Vec3::new(x, y, z)));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_matrix(matrix, gains, count) }
     })
@@ -68,8 +68,9 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_conversion_matrix(
     count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let matrix = AudioAmbisonicFormat::from_id(source).and_then(|source| {
-            AudioAmbisonicFormat::from_id(destination).map(|destination| source.conversion_matrix(destination))
+        let matrix = acacia_audio_core::engine::ambisonic_format_from_id(source).and_then(|source| {
+            acacia_audio_core::engine::ambisonic_format_from_id(destination)
+                .map(|destination| source.conversion_matrix(destination))
         });
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_matrix(matrix, gains, count) }
@@ -93,7 +94,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_rotation_matrix(
     count: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let matrix = AudioAmbisonicFormat::from_id(format)
+        let matrix = acacia_audio_core::engine::ambisonic_format_from_id(format)
             .and_then(|format| format.rotation_matrix(glam::Quat::from_xyzw(x, y, z, w)));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_matrix(matrix, gains, count) }
@@ -118,7 +119,8 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_decoding_matrix(
             Ok(layout) => layout,
             Err(status) => return status,
         };
-        let matrix = AudioAmbisonicFormat::from_id(format).and_then(|format| format.decoding_matrix(&layout));
+        let matrix = acacia_audio_core::engine::ambisonic_format_from_id(format)
+            .and_then(|format| format.decoding_matrix(&layout));
         // SAFETY: the caller's contract covers `gains`.
         unsafe { write_matrix(matrix, gains, count) }
     })
@@ -137,12 +139,11 @@ pub(crate) fn resolve(options: In<'_, FfiAudioAmbisonicOptions>) -> Result<Optio
             ));
         }
     };
-    AudioAmbisonicOptions {
-        format: AudioAmbisonicFormat::from_id(value.format)?,
+    acacia_audio_spatial::engine::normalized_ambisonic_options(AudioAmbisonicOptions {
+        format: acacia_audio_core::engine::ambisonic_format_from_id(value.format)?,
         space,
         rotation: glam::Quat::from_xyzw(value.rotation_x, value.rotation_y, value.rotation_z, value.rotation_w),
-    }
-    .validate()
+    })
     .map(Some)
 }
 

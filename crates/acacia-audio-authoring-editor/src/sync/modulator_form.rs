@@ -152,7 +152,10 @@ pub(super) fn target_text(target: &AudioModulationTarget, buses: &[AudioBusEntry
             effect,
             parameter,
             amount,
-        } => format!("effect_param {slot} {} {parameter} {amount}", effect.name()),
+        } => format!(
+            "effect_param {slot} {} {parameter} {amount}",
+            acacia_audio_effects::engine::effect_name(effect)
+        ),
         AudioModulationTarget::SendLevel { bus, pre_fader } => {
             format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, pre_fader))
         }
@@ -189,9 +192,12 @@ pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<AudioM
 fn effect_kind(text: &str) -> Result<AudioEffectKind, String> {
     AudioEffectKind::ALL
         .into_iter()
-        .find(|kind| kind.name() == text)
+        .find(|kind| acacia_audio_effects::engine::effect_name(*kind) == text)
         .ok_or_else(|| {
-            let names: Vec<&str> = AudioEffectKind::ALL.iter().map(|kind| kind.name()).collect();
+            let names: Vec<&str> = AudioEffectKind::ALL
+                .iter()
+                .map(|kind| acacia_audio_effects::engine::effect_name(*kind))
+                .collect();
             format!("'{text}' is not an effect: use {}.", names.join(", "))
         })
 }
@@ -386,13 +392,16 @@ impl ModulatorForm {
         if let ["effect_param", _, kind, ..] = words.as_slice()
             && let Ok(kind) = effect_kind(kind)
         {
-            let parameters: Vec<String> = kind
-                .params()
+            let parameters: Vec<String> = acacia_audio_effects::engine::effect_params(kind)
                 .iter()
                 .enumerate()
                 .map(|(index, parameter)| format!("{index} = {}", parameter.name))
                 .collect();
-            lines.push(format!("{}: {}", kind.name(), parameters.join(", ")));
+            lines.push(format!(
+                "{}: {}",
+                acacia_audio_effects::engine::effect_name(kind),
+                parameters.join(", ")
+            ));
         }
         lines.join("\n")
     }

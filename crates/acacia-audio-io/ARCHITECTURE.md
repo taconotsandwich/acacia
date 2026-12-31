@@ -36,6 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `device_config`, `device_pcm` | Stream config choice and sample-format ranking; fixed-storage conversion of CPAL PCM to `f32` |
 | `apple_io`, `android` | The shared iOS I/O unit per clock; Android activity and JNI access (`set_android_activity`, `AndroidAudioError`) |
 | `workloads` | `wait_until` for tests and benchmarks |
+| `engine` | For the C ABI and the plugin: sessions the input keeps for managed callers, `watch_input`, `lock_input_session` |
 
 ## Key types
 

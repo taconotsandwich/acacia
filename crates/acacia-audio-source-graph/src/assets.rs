@@ -2,6 +2,8 @@ use super::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use crate::AudioEffectLookup;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::ValidateAt;
 use std::sync::Arc;
 
 use acacia_binary::{Value, binary_value};
@@ -12,7 +14,7 @@ use acacia_audio_core::AudioClip;
 use acacia_audio_core::GraphError;
 
 impl<H: ControlHost> AudioSourceGraphDefinition<H> {
-    pub fn from_value(value: Value) -> Result<Self, GraphError> {
+    pub(crate) fn from_value(value: Value) -> Result<Self, GraphError> {
         let definition: Self =
             acacia_binary::from_value(value).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         definition.validate_structure()?;
@@ -29,47 +31,6 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         let value = acacia_binary::to_value(self).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         binary_value::encode(&value).map_err(|error| GraphError::new(None, None, error.to_string()))
     }
-
-    pub fn asset_references(&self) -> impl Iterator<Item = &str> {
-        self.nodes.iter().filter_map(|node| match &node.kind {
-            SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => Some(clip.as_str()),
-            #[cfg(feature = "convolution")]
-            SourceGraphNodeKind::Effect { effect, .. } => {
-                if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                    acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
-                ) = &effect.effect
-                {
-                    Some(ir.as_str())
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        })
-    }
-
-    pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
-        let mut references = Vec::new();
-        for node in &mut self.nodes {
-            match &mut node.kind {
-                SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
-                    references.push(clip)
-                }
-                #[cfg(feature = "convolution")]
-                SourceGraphNodeKind::Effect { effect, .. } => {
-                    if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                        acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
-                    ) = &mut effect.effect
-                    {
-                        references.push(ir);
-                    }
-                }
-                _ => {}
-            }
-        }
-        references
-    }
-
     /// Resolves clip references on the control thread. The closure can use an
     /// asset server or in-memory clips; absent/not-yet-loaded assets are errors.
     pub fn validate_assets(
@@ -105,7 +66,7 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 },
                 SourceGraphNodeKind::Oscillator { options } => {
                     options
-                        .validate(sample_rate)
+                        .validate_at(sample_rate)
                         .map_err(|error| fail("frequency", error.to_string()))?;
                     None
                 }
@@ -130,7 +91,10 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 }
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { channels, .. } => {
-                    if !matches!(&clip.data, acacia_audio_core::AudioClipData::Buffer(samples) if !samples.is_empty()) {
+                    if !matches!(
+                        acacia_audio_core::engine::clip_data(&clip),
+                        acacia_audio_core::AudioClipData::Buffer(samples) if !samples.is_empty()
+                    ) {
                         return Err(fail(pin, "impulse response must contain nonempty buffered PCM".into()));
                     }
                     if clip.channels != 1 && clip.channels != *channels {
@@ -144,6 +108,48 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
             }
         }
         Ok(layout)
+    }
+}
+
+impl<H: ControlHost> AssetReferences for AudioSourceGraphDefinition<H> {
+    fn asset_references(&self) -> impl Iterator<Item = &str> {
+        self.nodes.iter().filter_map(|node| match &node.kind {
+            SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => Some(clip.as_str()),
+            #[cfg(feature = "convolution")]
+            SourceGraphNodeKind::Effect { effect, .. } => {
+                if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
+                    acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
+                ) = &effect.effect
+                {
+                    Some(ir.as_str())
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        })
+    }
+
+    fn asset_references_mut(&mut self) -> Vec<&mut String> {
+        let mut references = Vec::new();
+        for node in &mut self.nodes {
+            match &mut node.kind {
+                SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
+                    references.push(clip)
+                }
+                #[cfg(feature = "convolution")]
+                SourceGraphNodeKind::Effect { effect, .. } => {
+                    if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
+                        acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
+                    ) = &mut effect.effect
+                    {
+                        references.push(ir);
+                    }
+                }
+                _ => {}
+            }
+        }
+        references
     }
 }
 

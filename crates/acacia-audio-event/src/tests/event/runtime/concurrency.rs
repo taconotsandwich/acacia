@@ -1,14 +1,12 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_spatial::spatial::ListenerState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 
@@ -23,7 +21,7 @@ mod storage;
 #[path = "concurrency_voices.rs"]
 mod voices;
 
-fn event(name: &str, groups: &[&str]) -> AudioEvent {
+fn event(name: &str, groups: &[&str]) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Programmer { name: "pending".into() });
     definition.name = name.into();
     definition.concurrency = groups.iter().map(|name| (*name).into()).collect();
@@ -160,10 +158,7 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
                 .set_listener(
                     0,
                     Some(AudioListener {
-                        state: ListenerState {
-                            position: glam::Vec3::X * 10.0,
-                            ..Default::default()
-                        },
+                        position: glam::Vec3::X * 10.0,
                         ..Default::default()
                     }),
                 )
@@ -363,11 +358,11 @@ fn configuration_and_authored_groups_validate_before_mutation() {
     assert!(h.audio.get_concurrency("shared").is_none());
     let definition = event("roundtrip", &["dialogue", "ambience"]);
     assert_eq!(
-        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(
-        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
 }

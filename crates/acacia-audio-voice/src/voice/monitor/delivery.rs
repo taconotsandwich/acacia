@@ -174,7 +174,7 @@ impl AudioVoiceMonitor {
         let previous = route.state.load(Ordering::Relaxed);
         // Each prepared block carries its current state. If an earlier block
         // misses its deadline, the next copied block still publishes playback.
-        if !AudioRenderState::from_code(previous).is_terminal() {
+        if !acacia_audio_core::engine::render_state_from_code(previous).is_terminal() {
             route.state.store(state as u8, Ordering::Relaxed);
             let mut publications = route.queue.0.publications.lock().expect("audio status staging");
             // A voice cancelled before rendering owns no queued PCM. Retire it

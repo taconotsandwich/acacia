@@ -27,7 +27,7 @@ impl acacia_ecs::Resource for ReflectDocument {}
 
 pub(super) fn install_reflect(app: &mut App) {
     app.add_resource(ReflectDocument {
-        key: format!("project://{}", AudioReflectSettings::DOCUMENT_PATH),
+        key: format!("project://{}", acacia_audio_spatial::engine::REFLECT_SETTINGS_PATH),
         handle: None,
         applied: None,
     });
@@ -97,7 +97,7 @@ fn say(audio: &mut AudioState, issue: Option<String>) {
     if let Some(issue) = &issue {
         eprintln!(
             "warning: {} refused, audio keeps its reflection settings: {issue}",
-            AudioReflectSettings::DOCUMENT_PATH
+            acacia_audio_spatial::engine::REFLECT_SETTINGS_PATH
         );
     }
     audio.set_reflection_settings_issue(issue);

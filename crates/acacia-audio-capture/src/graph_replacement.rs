@@ -1,11 +1,11 @@
 use acacia_audio_clock::FadeInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::engine::replacement::GraphReplacementInternal;
 
 use super::{RecordedFade, RecordedGraph, graph::BorrowedGraph};
 
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
-use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
+use acacia_audio_source_graph::engine::replacement::{GraphReplacement, GraphVoice};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

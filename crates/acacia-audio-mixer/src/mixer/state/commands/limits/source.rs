@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_core::engine::Validate;
+use acacia_audio_core::engine::ValidateAt;
 
 impl MixerEngine {
     /// Source shape checks: tape speed, generators, loop regions, stream
@@ -33,7 +35,7 @@ impl MixerEngine {
         if let AudioCommand::PlayOscillator { oscillator, .. } | AudioCommand::SetOscillator { oscillator, .. } =
             command
         {
-            return oscillator.validate(self.output_sample_rate).is_err();
+            return oscillator.validate_at(self.output_sample_rate).is_err();
         }
         if let AudioCommand::PlayVoice {
             start,

@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 pub const MAX_CONCURRENCY_GROUPS: usize = 64;
 
@@ -28,8 +29,8 @@ pub struct AudioConcurrencySettings {
     pub ducking: super::AudioConcurrencyDucking,
 }
 
-impl AudioConcurrencySettings {
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for AudioConcurrencySettings {
+    fn validate(&self) -> Result<(), AudioError> {
         if self.max_count == 0 || self.max_count > 4096 {
             return Err(invalid("concurrency count must be between 1 and 4096"));
         }

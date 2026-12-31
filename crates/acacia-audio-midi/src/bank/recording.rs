@@ -25,7 +25,7 @@ impl Serialize for BorrowedSamples<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.bank.samples().len()))?;
         for (index, clip) in self.bank.samples().iter().enumerate() {
-            let AudioClipData::Buffer(data) = &clip.data else {
+            let AudioClipData::Buffer(data) = acacia_audio_core::engine::clip_data(clip) else {
                 unreachable!("validated resident bank");
             };
             let source = self.bank.0.sample_sources[index];
@@ -75,7 +75,7 @@ impl RecordedBank {
                 return false;
             }
             if source == index {
-                let AudioClipData::Buffer(data) = &clip.data else {
+                let AudioClipData::Buffer(data) = acacia_audio_core::engine::clip_data(clip) else {
                     return false;
                 };
                 saved.samples = data.to_vec();
@@ -106,24 +106,21 @@ impl RecordedBank {
             }
             let make = |data: Arc<[f32]>| {
                 let frames = data.len() as u64 / u64::from(saved.channels);
-                Ok(AudioClip {
-                    metadata: acacia_audio_core::AudioClipMetadata::prepared_default(memory)?,
-                    load_type: acacia_audio_core::AudioClipLoadType::Buffer,
-                    data: AudioClipData::Buffer(data),
-                    sample_rate: saved.sample_rate,
-                    channels: saved.channels,
+                Ok(acacia_audio_core::engine::clip_with_metadata(
+                    acacia_audio_core::AudioClipMetadata::prepared_default(memory)?,
+                    acacia_audio_core::AudioClipLoadType::Buffer,
+                    AudioClipData::Buffer(data),
+                    saved.sample_rate,
+                    saved.channels,
                     frames,
-                    duration: frames as f64 / f64::from(saved.sample_rate),
-                })
+                    frames as f64 / f64::from(saved.sample_rate),
+                ))
             };
             let clip = if let Some(shared) = saved.shared {
                 if !saved.samples.is_empty() {
                     return Err(invalid("shared sample also contains PCM"));
                 }
-                let Some(AudioClip {
-                    data: AudioClipData::Buffer(data),
-                    ..
-                }) = samples.get(shared)
+                let Some(AudioClipData::Buffer(data)) = samples.get(shared).map(acacia_audio_core::engine::clip_data)
                 else {
                     return Err(invalid("shared sample must refer to an earlier sample"));
                 };

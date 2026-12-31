@@ -13,12 +13,13 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
+use acacia_audio_event_model::engine::event_definition;
 use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{
     AudioConversionProfile, AudioConversionProfileLoader, AudioReflectSettingsLoader, AudioStateGroup,
     AudioStateGroupLoader, AudioSurfaceMaterialLoader,
 };
-use acacia_audio_event_model::{AudioEvent, Instrument};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -235,6 +236,7 @@ fn every_document_bakes_for_its_runtime_loader() {
     let event = import(dir.path(), "event.acaciadata", EVENT, &[("assets/step.wav", step)]).unwrap();
     assert_eq!(event.dependencies, vec![step]);
     let event = load(AudioEventLoader, &event);
+    let event = event_definition(&event);
     assert_eq!(event.name, "footstep");
     assert_eq!(event.instrument, Instrument::Single { clip: step.to_string() });
 
@@ -255,7 +257,10 @@ fn every_document_bakes_for_its_runtime_loader() {
 
     let material = import(dir.path(), "material.acaciadata", MATERIAL, &[]).unwrap();
     let material = load(AudioSurfaceMaterialLoader, &material);
-    assert_eq!(material.absorption, [0.1, 0.2, 0.3]);
+    assert_eq!(
+        acacia_audio_spatial::engine::surface_material_definition(&material).absorption,
+        [0.1, 0.2, 0.3]
+    );
 
     let profile = import(dir.path(), "profile.acaciadata", PROFILE, &[]).unwrap();
     let profile = load(AudioConversionProfileLoader, &profile);
@@ -305,7 +310,7 @@ fn converted_event_fixture_plays_its_clip() {
         &[("assets/audio/bank_tone.wav", tone)],
     )
     .unwrap();
-    let definition = load(AudioEventLoader, &baked);
+    let definition = Arc::clone(event_definition(&load(AudioEventLoader, &baked)));
     assert_eq!(definition.name, "managed-bank-event");
 
     let config = AudioMixerSettings::default();
@@ -314,7 +319,7 @@ fn converted_event_fixture_plays_its_clip() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut beat = BeatClock::new(audio.clock_handle());
     let mut events = AudioEvents::new(&audio, 8, 7).unwrap();
-    let id = events.create(Arc::new(definition)).unwrap();
+    let id = events.create(definition).unwrap();
     events.start(id, Quantization::Immediate).unwrap();
 
     let clip = Handle::<AudioClip>::new(tone);
@@ -366,7 +371,7 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut beat = BeatClock::new(audio.clock_handle());
     let mut events = AudioEvents::new(&audio, 8, 7).unwrap();
-    let definition: AudioEvent = toml::from_str(SNAPSHOT_EVENT).unwrap();
+    let definition: AudioEventDefinition = toml::from_str(SNAPSHOT_EVENT).unwrap();
     let id = events.create(Arc::new(definition)).unwrap();
     events.start(id, Quantization::Immediate).unwrap();
 

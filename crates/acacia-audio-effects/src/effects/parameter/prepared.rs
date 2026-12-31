@@ -23,14 +23,14 @@ struct Data {
     _storage: MemoryReservation,
 }
 
-impl AudioEffectParameterValue<'_> {
-    #[doc(hidden)]
-    pub fn prepare(&self, memory: &AudioMemory) -> Result<PreparedAudioEffectParameterValue, AudioError> {
-        let value = match self {
-            Self::Float(value) => Value::Float(*value),
-            Self::Integer(value) => Value::Integer(*value),
-            Self::Boolean(value) => Value::Boolean(*value),
-            Self::Data(bytes) => {
+impl PreparedAudioEffectParameterValue {
+    /// Copy a value into admitted storage on the control thread.
+    pub fn new(value: &AudioEffectParameterValue<'_>, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let value = match value {
+            AudioEffectParameterValue::Float(value) => Value::Float(*value),
+            AudioEffectParameterValue::Integer(value) => Value::Integer(*value),
+            AudioEffectParameterValue::Boolean(value) => Value::Boolean(*value),
+            AudioEffectParameterValue::Data(bytes) => {
                 if bytes.len() > super::MAX_AUDIO_EFFECT_DATA_BYTES {
                     return Err(super::invalid("parameter data exceeds the maximum size"));
                 }
@@ -44,7 +44,7 @@ impl AudioEffectParameterValue<'_> {
                 }))
             }
         };
-        Ok(PreparedAudioEffectParameterValue(value))
+        Ok(Self(value))
     }
 }
 
@@ -59,7 +59,7 @@ impl PreparedAudioEffectParameterValue {
     }
 
     pub fn float(&self) -> Option<f32> {
-        self.borrowed().float()
+        crate::engine::float_value(&self.borrowed())
     }
 }
 

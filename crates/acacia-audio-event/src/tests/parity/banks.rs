@@ -5,10 +5,10 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::{dialogue::DialogueEntry, dialogue::DialogueEvent};
-use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariantsDefinition};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
@@ -41,7 +41,7 @@ fn voice_over(h: &mut Harness) {
     for (line, en, fr) in LINES {
         banks.insert(english, line, clip(en)).unwrap();
         banks.insert(french, line, clip(fr)).unwrap();
-        let document = AudioLanguageVariants {
+        let document = AudioLanguageVariantsDefinition {
             reference: banks.asset_reference(english, line).unwrap(),
             variants: vec![AudioLanguageVariant {
                 language: "fr".into(),
@@ -49,7 +49,7 @@ fn voice_over(h: &mut Harness) {
             }],
         };
         let asset_id = AssetId::new();
-        let document = AudioBankAsset::LanguageVariants(asset_id, Arc::new(document));
+        let document = AudioBankAsset::LanguageVariants(asset_id, Arc::new(document.into()));
         banks.insert(documents, line, document).unwrap();
         let clip = banks.asset_reference(documents, line).unwrap();
         asset(h, line, named(line, Instrument::Single { clip }));
@@ -68,7 +68,7 @@ fn labeled(name: &str, labels: &[&str]) -> AudioEventParameterInfo {
 }
 
 /// The hero's calm line, and the fallback for everything else.
-fn dialogue() -> Arc<AudioEvent> {
+fn dialogue() -> Arc<AudioEventDefinition> {
     let mut data = named(
         "dialogue",
         Instrument::Dialogue(DialogueEvent {

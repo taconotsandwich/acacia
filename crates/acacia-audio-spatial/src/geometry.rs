@@ -1,5 +1,6 @@
 use crate::AudioOcclusion;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,8 +43,8 @@ impl Default for AudioGeometryOcclusion {
     }
 }
 
-impl AudioGeometryOcclusion {
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for AudioGeometryOcclusion {
+    fn validate(&self) -> Result<(), AudioError> {
         self.blocked.validate()?;
         if !self.query_interval_seconds.is_finite() || !(0.0..=60.0).contains(&self.query_interval_seconds) {
             return Err(invalid("query interval must be finite and in 0..=60 seconds"));

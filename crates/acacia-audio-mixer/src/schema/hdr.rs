@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
 use super::invalid;
@@ -40,8 +41,8 @@ impl Default for AudioHdrConfig {
     }
 }
 
-impl AudioHdrConfig {
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioHdrConfig {
+    fn validate(&self) -> Result<(), AudioError> {
         if !self.threshold_db.is_finite() {
             return Err(invalid("threshold_db: must be finite"));
         }

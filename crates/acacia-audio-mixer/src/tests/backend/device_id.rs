@@ -8,7 +8,7 @@ fn asio_under_another_name(backend: AudioBackend) -> Option<cpal::HostId> {
 #[test]
 fn ids_of_a_host_cpal_names_otherwise_keep_the_engine_prefix() {
     let host = cpal::default_host().id();
-    assert_ne!(host.name(), AudioBackend::Asio.id());
+    assert_ne!(host.name(), crate::engine::backend_id(AudioBackend::Asio));
     for name in ["Focusrite USB ASIO", "name: with: colons", ""] {
         let id = format!("asio:{name}");
         let parsed = parse_with(&id, asio_under_another_name).unwrap();
@@ -24,8 +24,8 @@ fn ids_of_a_host_cpal_names_otherwise_keep_the_engine_prefix() {
 fn ids_of_every_compiled_backend_round_trip() {
     let mut compiled = 0;
     for backend in AudioBackend::ALL {
-        let id = format!("{}:hw:0,0", backend.id());
-        match backend.host_id() {
+        let id = format!("{}:hw:0,0", crate::engine::backend_id(backend));
+        match crate::engine::backend_host_id(backend) {
             Some(host) => {
                 compiled += 1;
                 let parsed = parse(&id).unwrap();

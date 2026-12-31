@@ -33,7 +33,9 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
                 return Ok(node.kind.input_pins_with(&[]));
             };
             if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) = &effect.effect {
-                return Ok(node.kind.input_pins_with(config.kind().params()));
+                return Ok(node
+                    .kind
+                    .input_pins_with(acacia_audio_effects::engine::effect_params(config.kind())));
             }
             let mut pins = node.kind.input_pins_with(&[]);
             for edge in self.connections.iter().filter(|edge| edge.to.node == node.id) {

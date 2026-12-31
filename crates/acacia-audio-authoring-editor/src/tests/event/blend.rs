@@ -1,10 +1,11 @@
 //! A crossfade on the curve control holds the runtime's own values, and the
 //! line it draws is the gain the runtime plays.
 
+use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, EventLayer, Instrument, ParameterKind,
+    AudioEventDefinition, AudioEventParameterFlags, AudioEventParameterInfo, EventLayer, Instrument, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
@@ -47,7 +48,7 @@ fn parameter(name: &str, kind: ParameterKind) -> AudioEventParameterInfo {
 }
 
 /// Layers on the clip `one`, over a parameter `mix` from nothing to one.
-fn blended(fades: Vec<Option<LayerCrossfade>>) -> AudioEvent {
+fn blended(fades: Vec<Option<LayerCrossfade>>) -> AudioEventDefinition {
     let mut event = parse(EVENT);
     event.parameters.push(parameter(
         "mix",
@@ -70,7 +71,7 @@ fn blended(fades: Vec<Option<LayerCrossfade>>) -> AudioEvent {
     event
 }
 
-fn first_crossfade(event: &AudioEvent) -> LayerCrossfade {
+fn first_crossfade(event: &AudioEventDefinition) -> LayerCrossfade {
     let Instrument::Layered { layers } = &event.instrument else {
         panic!("the event is layered");
     };

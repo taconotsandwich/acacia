@@ -52,7 +52,7 @@ fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
         SessionState::from_capture(None, reader, format(48_000, 1, 48_000, 1)).unwrap(),
         Arc::clone(&input.retired),
     );
-    input.track(&session);
+    acacia_audio_io::engine::track_input_session(input, &session);
     (writer, session)
 }
 fn entry(id: &str, kind: AudioDeviceKind, is_default: bool) -> AudioDeviceInfo {

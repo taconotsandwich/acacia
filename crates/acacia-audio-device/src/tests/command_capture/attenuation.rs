@@ -7,7 +7,7 @@ fn spatial() -> SpatialParams {
     SpatialParams {
         position: glam::Vec3::Z * 5.0,
         attenuation_model: AudioAttenuationMode::Custom {
-            curve: vec![(0.0, 1.0), (10.0, 0.2), (20.0, 0.0)],
+            curve: vec![(0.0, 1.0).into(), (10.0, 0.2).into(), (20.0, 0.0).into()],
         },
         ..Default::default()
     }

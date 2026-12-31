@@ -1,6 +1,7 @@
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
@@ -345,6 +346,7 @@ impl AudioState {
 fn validate_options(options: &AudioPlayOptions) -> Result<(), AudioError> {
     options
         .cone
+        .as_ref()
         .map_or(Ok(()), acacia_audio_spatial::spatial::cone::AudioCone::validate)?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;

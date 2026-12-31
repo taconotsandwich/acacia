@@ -26,7 +26,11 @@ fn in_bank(stage: &Stage, name: &str, text: &str) -> String {
     let bank = stage.bank;
     AudioState::of(&stage.app.world.resource::<Audio>())
         .banks()
-        .insert(bank, name, AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text))))
+        .insert(
+            bank,
+            name,
+            AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text).into())),
+        )
         .unwrap();
     format!("bank:{}/{name}", bank.0)
 }

@@ -43,7 +43,7 @@ impl<'a> BorrowedEffect<'a> {
             .ok()?;
         let preparation = effect.preparation.as_deref()?;
         for index in 0..effect.effect().params().len() {
-            effect.effect().param(index)?.float()?;
+            acacia_audio_effects::engine::float_value(&effect.effect().param(index)?)?;
         }
         for (base, _, _) in effect.parameter_states() {
             base?;
@@ -71,7 +71,7 @@ impl Serialize for Parameters<'_> {
                 .0
                 .effect()
                 .param(index)
-                .and_then(|value| value.float())
+                .and_then(|value| acacia_audio_effects::engine::float_value(&value))
                 .ok_or_else(|| serde::ser::Error::custom("effect parameter is not a float"))?;
             sequence.serialize_element(&value)?;
         }
@@ -97,7 +97,7 @@ impl Serialize for Controls<'_> {
 impl RecordedEffect {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         self.preparation.validate()?;
-        let params = self.preparation.config.kind().params();
+        let params = acacia_audio_effects::engine::effect_params(self.preparation.config.kind());
         if (self.sidechain.is_some()
             && self.preparation.config.kind() != acacia_audio_effects::AudioEffectKind::MultibandDynamics)
             || self.parameters.len() != params.len()
@@ -109,7 +109,7 @@ impl RecordedEffect {
             return Err(super::replay::invalid("invalid recorded effect parameters"));
         }
         for (control, param) in self.controls.iter().zip(params) {
-            let Some((min, max, _)) = param.float_bounds() else {
+            let Some((min, max, _)) = acacia_audio_effects::engine::float_bounds(param) else {
                 return Err(super::replay::invalid("invalid recorded effect control"));
             };
             if !control.base.is_finite() || !(min..=max).contains(&control.base) {
@@ -146,12 +146,13 @@ impl RecordedEffect {
                 .processor
                 .restore_snapshot(&snapshot)
                 .map_err(|_| super::replay::invalid("invalid or unsupported recorded processor state"))?;
-            if self
-                .parameters
-                .iter()
-                .enumerate()
-                .any(|(index, value)| effect.effect().param(index).and_then(|value| value.float()) != Some(*value))
-            {
+            if self.parameters.iter().enumerate().any(|(index, value)| {
+                effect
+                    .effect()
+                    .param(index)
+                    .and_then(|value| acacia_audio_effects::engine::float_value(&value))
+                    != Some(*value)
+            }) {
                 return Err(super::replay::invalid("processor snapshot parameters disagree"));
             }
             effect.processed = true;

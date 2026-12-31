@@ -70,7 +70,7 @@ fn encoded_clip(value: AmbisonicOrder, direction: Vec3) -> (AudioClip, Vec<f32>)
     let mut pcm = vec![0.0; frames * channels];
     for (frame, sample) in pcm.chunks_exact_mut(channels).zip(&tone) {
         for (channel, slot) in frame.iter_mut().enumerate() {
-            *slot = sample * (encoder).gain(channel, 0).unwrap();
+            *slot = sample * encoder.get_gain(channel, 0).unwrap();
         }
     }
     let clip = AudioClip::buffered(
@@ -149,7 +149,7 @@ fn decoded_gains(value: AmbisonicOrder, layout: &AudioSpeakerLayout, direction: 
     (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())
-                .map(|column| (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap())
+                .map(|column| decoder.get_gain(row, column).unwrap() * encoded.get_gain(column, 0).unwrap())
                 .sum()
         })
         .collect()

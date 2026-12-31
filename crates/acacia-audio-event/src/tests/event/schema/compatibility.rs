@@ -1,4 +1,5 @@
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::Validate;
 use std::sync::Arc;
 
 use serde_json::json;
@@ -42,7 +43,7 @@ fn existing_document() -> serde_json::Value {
 
 #[test]
 fn existing_documents_parse_and_create_as_before() {
-    let definition: AudioEvent = serde_json::from_value(existing_document()).unwrap();
+    let definition: AudioEventDefinition = serde_json::from_value(existing_document()).unwrap();
     definition.validate().unwrap();
     assert_eq!(definition.automation[0].shape, CurveShape::Linear);
     assert_eq!(definition.timeline.tempo, None);
@@ -70,7 +71,7 @@ fn keys(object: &serde_json::Value) -> Vec<&str> {
 
 #[test]
 fn defaulted_fields_stay_out_of_saved_documents() {
-    let definition: AudioEvent = serde_json::from_value(existing_document()).unwrap();
+    let definition: AudioEventDefinition = serde_json::from_value(existing_document()).unwrap();
     let saved = serde_json::to_value(&definition).unwrap();
     assert_eq!(
         keys(&saved["instrument"]["layers"][0]),
@@ -100,7 +101,7 @@ fn defaulted_fields_stay_out_of_saved_documents() {
 
 #[test]
 fn authored_toml_reaches_each_container() {
-    let definition: AudioEvent = toml::from_str(
+    let definition: AudioEventDefinition = toml::from_str(
         r#"
         name = "steps"
         bus = "sfx"
@@ -136,6 +137,6 @@ fn authored_toml_reaches_each_container() {
     assert_eq!(switch.child, ChildOptions::default());
 
     let saved = toml::to_string(&definition).unwrap();
-    let reloaded: AudioEvent = toml::from_str(&saved).unwrap();
+    let reloaded: AudioEventDefinition = toml::from_str(&saved).unwrap();
     assert_eq!(reloaded, definition);
 }

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedQueue<P = Vec<RecordedPacket>> {

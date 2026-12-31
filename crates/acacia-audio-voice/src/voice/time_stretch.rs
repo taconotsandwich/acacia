@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
 pub mod mapping;
@@ -15,26 +16,6 @@ pub enum AudioTimeStretchQuality {
     #[default]
     Balanced = 1,
     HighQuality = 2,
-}
-
-impl AudioTimeStretchQuality {
-    /// Upper bound in native source frames across the supported tempo,
-    /// transposition and playback-rate ranges.
-    pub const fn max_lookahead_frames(self) -> u32 {
-        (self.window_frames()
-            + self.window_frames() / 32
-            + (acacia_audio_core::resample::MAX_FILTER_LOOKAHEAD + 1) * 16
-            + processor::PCM_CAPACITY * 4
-            + 4) as u32
-    }
-
-    pub const fn window_frames(self) -> usize {
-        match self {
-            Self::LowLatency => 512,
-            Self::Balanced => 2048,
-            Self::HighQuality => 4096,
-        }
-    }
 }
 
 impl TryFrom<u8> for AudioTimeStretchQuality {
@@ -74,7 +55,13 @@ impl Default for AudioTimeStretchOptions {
 }
 
 impl AudioTimeStretchOptions {
-    pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
+    pub(crate) fn pitch_ratio(self) -> f64 {
+        2.0_f64.powf(f64::from(self.transpose_semitones) / 12.0)
+    }
+}
+
+impl Validate for AudioTimeStretchOptions {
+    fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
         if !self.tempo.is_finite() || !(0.25..=4.0).contains(&self.tempo) {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "tempo",
@@ -88,10 +75,6 @@ impl AudioTimeStretchOptions {
             });
         }
         Ok(())
-    }
-
-    pub(crate) fn pitch_ratio(self) -> f64 {
-        2.0_f64.powf(f64::from(self.transpose_semitones) / 12.0)
     }
 }
 

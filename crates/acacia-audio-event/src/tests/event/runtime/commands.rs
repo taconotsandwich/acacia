@@ -2,7 +2,9 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::Validate;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
@@ -14,30 +16,30 @@ use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 #[path = "commands/musical.rs"]
 mod musical;
 
-fn asset(h: &mut Harness, path: &str, data: AudioEvent) -> Arc<AudioEvent> {
+fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEventDefinition> {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, data);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(data));
     let data = handle.get().unwrap();
     h.definitions.insert(path.into(), handle);
-    data
+    Arc::clone(acacia_audio_event_model::engine::event_definition(&data))
 }
 
-fn command(action: EventCommand) -> AudioEvent {
+fn command(action: EventCommand) -> AudioEventDefinition {
     let mut data = definition(Instrument::Command { command: action });
     data.name = "command".into();
     data.max_instances = 32;
     data
 }
 
-fn launch(event: &str) -> AudioEvent {
+fn launch(event: &str) -> AudioEventDefinition {
     command(EventCommand::StartEvent {
         event: event.into(),
         parameters: Default::default(),
     })
 }
 
-fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
@@ -256,7 +258,12 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
             data.name = format!("event-{i}");
             asset(&mut h, &format!("event-{i}"), data);
         }
-        let root = h.events.create(h.definitions["event-0"].get().unwrap()).unwrap();
+        let root = h
+            .events
+            .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+                &h.definitions["event-0"].get().unwrap(),
+            )))
+            .unwrap();
         h.events.start(root, Quantization::Immediate).unwrap();
         h.tick();
         h.tick();
@@ -315,10 +322,10 @@ event = "music.acaciadata"
 [instrument.command.parameters]
 gain = 0.5
 "#;
-    let mut data: AudioEvent = toml::from_str(text).unwrap();
+    let mut data: AudioEventDefinition = toml::from_str(text).unwrap();
     data.validate().unwrap();
     assert_eq!(
-        AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
+        AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
         data
     );
     assert_eq!(

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_core::engine::Validate;
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 
 impl RecordedPlayback {
@@ -31,7 +33,7 @@ impl RecordedPlayback {
                 channels,
                 ..
             } => validate_pcm(samples, *sample_rate, *channels)?,
-            RecordedSource::Oscillator { options } => options.validate(rate)?,
+            RecordedSource::Oscillator { options } => options.validate_at(rate)?,
             RecordedSource::Granular {
                 samples,
                 sample_rate,
@@ -56,7 +58,7 @@ impl RecordedPlayback {
             at.validate()?;
         }
         if let Some((options, rotation)) = self.start.ambisonic {
-            options.validate()?;
+            acacia_audio_spatial::engine::normalized_ambisonic_options(options)?;
             acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)?;
         }
         if !self.start.volume.is_finite()
@@ -99,7 +101,7 @@ impl RecordedPlayback {
             RecordedSource::Graph { graph, replacement } => {
                 let renderer = graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                 let channels = renderer.channels() as u16;
-                let mut graph = acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)?;
+                let mut graph = acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer)?;
                 if let Some(replacement) = replacement {
                     let replacement = replacement.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                     graph
@@ -119,20 +121,21 @@ impl RecordedPlayback {
                 channels,
             } => {
                 let clip = pcm::prepare(samples, sample_rate, channels, &context.graphs.memory)?;
-                let acacia_audio_core::AudioClipData::Buffer(samples) = clip.data else {
+                let acacia_audio_core::AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&clip)
+                else {
                     unreachable!("prepared recorded PCM")
                 };
                 AudioCommand::PlayVoice {
                     voice_id,
                     source,
-                    clip_data: samples,
+                    clip_data: samples.clone(),
                     clip_sample_rate: sample_rate,
                     clip_channels: channels,
                     start: self.start.prepare(channels, layout, schedule, &context.graphs.memory)?,
                 }
             }
             RecordedSource::Oscillator { options } => {
-                options.validate(output_rate)?;
+                options.validate_at(output_rate)?;
                 AudioCommand::PlayOscillator {
                     voice_id,
                     oscillator: options,

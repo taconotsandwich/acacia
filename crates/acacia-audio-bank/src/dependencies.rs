@@ -1,4 +1,5 @@
 use acacia_audio_clock::ports::ControlHost;
+use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 
@@ -9,7 +10,7 @@ use acacia_audio_core::{AudioError, AudioMemoryCategory};
 impl<H: ControlHost> AudioBankAsset<H> {
     pub(super) fn references(&self) -> impl Iterator<Item = &str> {
         let event = match self {
-            Self::Event(_, event) => Some(event),
+            Self::Event(_, event) => Some(acacia_audio_event_model::engine::event_definition(event)),
             _ => None,
         };
         let graph = match self {

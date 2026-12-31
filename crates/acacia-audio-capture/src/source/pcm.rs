@@ -14,15 +14,15 @@ pub(super) fn prepare(
     let working = (samples.capacity() as u64 + samples.len() as u64) * size_of::<f32>() as u64;
     memory.allocate_clip(working, None, || {
         let frames = (samples.len() / usize::from(channels)) as u64;
-        Ok(AudioClip {
-            metadata: AudioClipMetadata::prepared_default(memory)?,
-            load_type: AudioClipLoadType::Buffer,
-            data: AudioClipData::Buffer(samples.into()),
+        Ok(acacia_audio_core::engine::clip_with_metadata(
+            AudioClipMetadata::prepared_default(memory)?,
+            AudioClipLoadType::Buffer,
+            AudioClipData::Buffer(samples.into()),
             sample_rate,
             channels,
             frames,
-            duration: frames as f64 / f64::from(sample_rate),
-        })
+            frames as f64 / f64::from(sample_rate),
+        ))
     })
 }
 

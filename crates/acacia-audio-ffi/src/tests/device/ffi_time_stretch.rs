@@ -64,7 +64,10 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             acacia_audio_voice_get_time_stretch_lookahead(voice.0, Out::from(&mut lookahead)),
             StatusCode::Ok
         );
-        assert_eq!(lookahead, AudioTimeStretchQuality::LowLatency.max_lookahead_frames());
+        assert_eq!(
+            lookahead,
+            acacia_audio_voice::engine::max_lookahead_frames(AudioTimeStretchQuality::LowLatency)
+        );
         assert_eq!(
             acacia_audio_voice_set_time_stretch(voice.0, 0.75, 7.0, 2),
             StatusCode::InvalidArgument

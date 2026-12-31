@@ -83,7 +83,7 @@ impl AudioEffectProcessor for Distortion {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        AudioEffectKind::Distortion.name()
+        crate::engine::effect_name(AudioEffectKind::Distortion)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Distortion

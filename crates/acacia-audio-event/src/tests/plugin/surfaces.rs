@@ -8,10 +8,11 @@ use crate::plugin::spatial::surfaces::SurfaceMaterials;
 use acacia_audio_bank::AudioBank;
 use acacia_audio_device::AudioBanks;
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
+use acacia_audio_spatial::schema::AudioSurfaceMaterialDefinition;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 
-fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterial {
-    AudioSurfaceMaterial {
+fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterialDefinition {
+    AudioSurfaceMaterialDefinition {
         name: "Material".into(),
         transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion { occlusion, obstruction },
         absorption: [0.0; 3],
@@ -25,7 +26,7 @@ fn offer(app: &mut App, reference: &str, handle: Handle<AudioSurfaceMaterial>) {
         .insert(reference.to_owned(), Ok(handle));
 }
 
-fn filter_gain(value: &AudioSurfaceMaterial) -> f32 {
+fn filter_gain(value: &AudioSurfaceMaterialDefinition) -> f32 {
     let mut filter = OcclusionFilter::default();
     filter.configure(value.transmission, 48_000);
     filter.recorded().gain
@@ -66,7 +67,7 @@ fn a_wall_filters_by_its_material() {
     let mut last = f32::MAX;
     for value in [material(0.2, 0.0), material(0.9, 0.1)] {
         let mut app = offline_app();
-        offer(&mut app, "wall", loaded(value.clone()));
+        offer(&mut app, "wall", loaded(value.clone().into()));
         behind_a_wall(&mut app, "wall");
         let through = level(&mut app);
         close(through, direct * filter_gain(&value));
@@ -85,7 +86,7 @@ fn a_wall_stays_opaque_until_its_material_loads() {
     assert_eq!(level(&mut app), 0.0);
     assert!(AudioState::of(&app.world.resource::<Audio>()).room_issues().is_empty());
 
-    acacia_loader::engine::handle_set_loaded(&pending, material(0.2, 0.0));
+    acacia_loader::engine::handle_set_loaded(&pending, material(0.2, 0.0).into());
     assert!(level(&mut app) > 0.0);
 }
 
@@ -133,10 +134,10 @@ fn a_surface_with_no_material_resolves_nothing() {
 }
 
 /// A material in a bank of its own, as its original identity and its bank entry.
-fn in_a_bank(app: &App, value: AudioSurfaceMaterial) -> (AudioBank, String, String) {
+fn in_a_bank(app: &App, value: AudioSurfaceMaterialDefinition) -> (AudioBank, String, String) {
     let banks = AudioState::of(&app.world.resource::<Audio>()).banks().clone();
     let bank = banks.create("walls").unwrap();
-    let handle = loaded(value);
+    let handle = loaded(AudioSurfaceMaterial::from(value));
     let identity = handle.id().to_string();
     banks
         .insert(bank, "wall", AudioBankAsset::try_from(&handle).unwrap())
@@ -246,7 +247,7 @@ fn a_bank_wins_over_the_asset_server_while_it_holds_the_material() {
     let thin = material(0.2, 0.0);
     let served: Handle<AudioSurfaceMaterial> = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&served);
-    acacia_loader::engine::handle_set_loaded(&served, material(0.9, 0.1));
+    acacia_loader::engine::handle_set_loaded(&served, material(0.9, 0.1).into());
     let reference = served.id().to_string();
     offer(&mut app, &reference, served.clone());
     let banks = AudioState::of(&app.world.resource::<Audio>()).banks().clone();
@@ -255,7 +256,7 @@ fn a_bank_wins_over_the_asset_server_while_it_holds_the_material() {
         .insert(
             bank,
             "wall",
-            AudioBankAsset::SurfaceMaterial(served.id(), Arc::new(thin.clone())),
+            AudioBankAsset::SurfaceMaterial(served.id(), Arc::new(thin.clone().into())),
         )
         .unwrap();
     behind_a_wall(&mut app, &reference);

@@ -37,8 +37,8 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
                 .enumerate()
                 .map(|(index, param)| AudioEffectParameterRange {
                     index,
-                    min: param.float_bounds().unwrap().0,
-                    max: param.float_bounds().unwrap().1,
+                    min: crate::engine::float_bounds(param).unwrap().0,
+                    max: crate::engine::float_bounds(param).unwrap().1,
                 })
                 .collect();
             let mut first = [0.0; 64];
@@ -57,8 +57,12 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
             assert_eq!(measured.tail_samples(), before);
             for index in 0..ranges.len() {
                 assert_eq!(
-                    measured.param(index).and_then(|value| value.float()),
-                    reference.param(index).and_then(|value| value.float())
+                    measured
+                        .param(index)
+                        .and_then(|value| crate::engine::float_value(&value)),
+                    reference
+                        .param(index)
+                        .and_then(|value| crate::engine::float_value(&value))
                 );
             }
             first.fill(0.0);

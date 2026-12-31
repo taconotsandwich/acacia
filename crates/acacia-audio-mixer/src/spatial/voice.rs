@@ -1,7 +1,7 @@
 use acacia_audio_core::AudioVoiceId;
+use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::PreparedSpatialParams;
 use acacia_audio_spatial::PreparedSpatializersInternal;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf;
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
@@ -76,7 +76,7 @@ impl SpatialVoiceState {
             selected |= 1 << index;
             let state = &mut self.listeners[index];
             let renderer = custom.as_deref_mut().map(|custom| custom.renderer_mut(index));
-            state.configure(spatial, &listener.state, rate, renderer);
+            state.configure(spatial, listener, rate, renderer);
             if state.path_enabled && occlusion[index].is_none() {
                 state.path_filter.reset();
             }
@@ -138,7 +138,7 @@ impl SpatialListenerState {
     fn configure(
         &mut self,
         spatial: &PreparedSpatialParams,
-        listener: &ListenerState,
+        listener: &AudioListener,
         rate: u32,
         renderer: Option<&mut dyn HrtfSpatializer>,
     ) {

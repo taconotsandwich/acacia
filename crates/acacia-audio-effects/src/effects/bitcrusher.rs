@@ -109,7 +109,7 @@ impl AudioEffectProcessor for Bitcrusher {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        AudioEffectKind::Bitcrusher.name()
+        crate::engine::effect_name(AudioEffectKind::Bitcrusher)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Bitcrusher

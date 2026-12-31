@@ -2,7 +2,7 @@
 source: crates/acacia-audio-event-model/src/tests/event/mod.rs
 expression: round_tripped
 ---
-AudioEvent {
+AudioEventDefinition {
     listeners: None,
     time_stretch: AudioTimeStretchOptions {
         tempo: 1.0,

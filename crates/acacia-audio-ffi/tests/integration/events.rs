@@ -46,8 +46,8 @@ fn asset_with_effects(effects: Vec<AudioEffectPreset>) -> u64 {
     configured_asset(|definition| definition.effects = effects)
 }
 
-fn configured_asset(configure: impl FnOnce(&mut AudioEvent)) -> u64 {
-    let mut definition = AudioEvent {
+fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
+    let mut definition = AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -88,7 +88,10 @@ fn configured_asset(configure: impl FnOnce(&mut AudioEvent)) -> u64 {
     configure(&mut definition);
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    assert!(acacia_loader::engine::handle_set_loaded(&handle, definition));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_audio_event_model::AudioEvent::from(definition)
+    ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 

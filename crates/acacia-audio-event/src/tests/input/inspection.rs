@@ -44,7 +44,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     let (mut writer, reader) = ring(16, 1, &clock);
     let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();
-    input.track(&session);
+    acacia_audio_io::engine::track_input_session(&mut input, &session);
     clock.advance(u64::MAX - 1024);
     writer.write(&[0.1, 0.2, 0.3]);
     clock.set_manual_output(true);
@@ -100,8 +100,8 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
 
     writer.shared().report_lost("unplugged".into());
     let _ = input.inspect();
-    assert!(session.lock().take_lost());
-    assert!(!session.lock().take_lost());
+    assert!(acacia_audio_io::engine::lock_input_session(&session).take_lost());
+    assert!(!acacia_audio_io::engine::lock_input_session(&session).take_lost());
     let stopped = input.inspect();
     assert!(!stopped.sessions[0].capturing);
     assert_eq!(stopped.sessions[0].error.as_deref(), Some("unplugged"));

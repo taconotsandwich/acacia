@@ -1,7 +1,6 @@
 use super::*;
 use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::AudioListenerBlend;
-use acacia_audio_spatial::ListenerState;
 use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
 
 fn routing(
@@ -61,10 +60,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
         .set(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    forward: Vec3::X,
-                    ..Default::default()
-                },
+                forward: Vec3::X,
                 ..Default::default()
             }),
         )
@@ -94,10 +90,7 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
         .set(
             1,
             Some(AudioListener {
-                state: ListenerState {
-                    forward: Vec3::X,
-                    ..Default::default()
-                },
+                forward: Vec3::X,
                 ..Default::default()
             }),
         )

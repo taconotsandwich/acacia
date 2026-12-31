@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings,
-    AudioPlugin, engine::AudioState,
+    AudioEventDefinition, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioMixerSettings, AudioPlugin, engine::AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
@@ -214,7 +214,7 @@ fn music_volume() -> RemoteTarget {
 #[test]
 fn an_edit_still_unanswered_names_the_file_its_base_is_read_from() {
     let mut audio = Audio::new();
-    let definition: AudioEvent = toml::from_str(places::EVENT).unwrap();
+    let definition: AudioEventDefinition = toml::from_str(places::EVENT).unwrap();
     let event = audio.events.create(Arc::new(definition)).unwrap();
     let game = service(TOKEN);
     let mut session = connected(&mut audio, &game);

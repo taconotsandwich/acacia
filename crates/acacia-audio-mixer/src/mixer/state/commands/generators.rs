@@ -1,7 +1,7 @@
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 impl MixerEngine {

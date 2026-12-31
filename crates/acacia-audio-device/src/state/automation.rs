@@ -6,8 +6,8 @@ use acacia_audio_clock::clock::automation::{AutomationCurveInternal as _, Automa
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer_control::control::automation::{self, AutomationHost};
 use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
+use acacia_audio_mixer_control::engine::{self as automation, AutomationHost};
 use std::ops::RangeInclusive;
 
 impl AudioState {

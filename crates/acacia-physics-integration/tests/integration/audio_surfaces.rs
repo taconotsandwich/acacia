@@ -41,11 +41,12 @@ impl AssetLoader for MaterialLoader {
     type Asset = AudioSurfaceMaterial;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        Ok(AudioSurfaceMaterial {
+        Ok(AudioSurfaceMaterialDefinition {
             name: "Material".into(),
             transmission: params([bytes[0], bytes[1]]),
             absorption: [0.0; 3],
-        })
+        }
+        .into())
     }
 
     fn extensions(&self) -> &[&str] {
@@ -347,11 +348,11 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         let mut scene = Scene::new(dimension);
         let banks = AudioState::of(&scene.app.world.resource::<Audio>()).banks().clone();
         let bank = banks.create("walls").unwrap();
-        let material = Arc::new(AudioSurfaceMaterial {
+        let material = Arc::new(AudioSurfaceMaterial::from(AudioSurfaceMaterialDefinition {
             name: "Material".into(),
             transmission: params(THIN),
             absorption: [0.0; 3],
-        });
+        }));
         let version = Arc::downgrade(&material);
         banks
             .insert(bank, "wall", AudioBankAsset::SurfaceMaterial(reference, material))

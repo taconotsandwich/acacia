@@ -4,7 +4,7 @@ const MAX_SOURCE_CHANNELS: u16 = crate::MAX_AUDIO_CHANNELS as u16;
 const MAX_RATE_RATIO: f32 = 4.0;
 
 pub fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), AudioError> {
-    if !clip.load_type_matches_data() {
+    if !crate::engine::load_type_matches_data(clip) {
         return Err(AudioError::InvalidClipMetadata);
     }
     validate_render_format(clip.sample_rate, clip.channels, output_sample_rate)?;

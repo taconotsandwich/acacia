@@ -70,7 +70,8 @@ internal abstract record AudioLiveEdit
 
     public sealed record BusPause(uint Bus, bool Paused) : AudioLiveEdit;
 
-    public sealed record BusSend(uint Source, uint Target, float Level, bool PreFader = false) : AudioLiveEdit;
+    public sealed record BusSend(uint Source, uint Target, float Level, AudioSendTap Tap = AudioSendTap.PostFader)
+        : AudioLiveEdit;
 
     public sealed record VcaVolume(uint Vca, float Volume, AudioFade Fade = default) : AudioLiveEdit;
 

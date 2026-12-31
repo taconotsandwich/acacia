@@ -6,6 +6,7 @@
 mod audio_effect;
 mod audio_send_tap;
 pub mod clock;
+pub mod engine;
 mod fade;
 mod fade_shape;
 pub mod ports;

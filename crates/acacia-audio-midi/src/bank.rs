@@ -167,6 +167,15 @@ impl std::fmt::Debug for Data {
     }
 }
 
+/// What a sample bank holds, without its samples.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MidiBankInfo {
+    /// PCM shared by sample slots counts once.
+    pub decoded_bytes: u64,
+    pub sample_count: u32,
+    pub instrument_count: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct MidiSampleBank(Arc<Data>);
 
@@ -192,7 +201,6 @@ impl MidiSampleBank {
 
     /// Validate and own a bank outside the render thread. Instrument regions
     /// may overlap for layering. PCM shared by sample slots is counted once.
-    #[doc(hidden)]
     pub fn new(
         memory: &AudioMemory,
         samples: Vec<AudioClip>,
@@ -203,32 +211,45 @@ impl MidiSampleBank {
         Self::prepared(memory, samples, instruments, options, storage)
     }
 
-    #[doc(hidden)]
-    pub fn samples(&self) -> &[AudioClip] {
-        &self.0.samples
-    }
-    #[doc(hidden)]
-    pub fn instruments(&self) -> &[MidiInstrument] {
-        &self.0.instruments
-    }
-    #[doc(hidden)]
-    pub fn decoded_bytes(&self) -> u64 {
-        self.0.decoded_bytes
+    pub fn info(&self) -> MidiBankInfo {
+        MidiBankInfo {
+            decoded_bytes: self.0.decoded_bytes,
+            sample_count: self.0.samples.len() as u32,
+            instrument_count: self.0.instruments.len() as u32,
+        }
     }
 
-    #[doc(hidden)]
-    pub fn shares_storage(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+    pub fn get_sample(&self, index: u32) -> Result<&AudioClip, AudioError> {
+        self.samples()
+            .get(index as usize)
+            .ok_or_else(|| invalid("sample index is outside the bank"))
     }
 
-    #[doc(hidden)]
-    pub fn instrument(&self, bank: u16, program: u8, drums: bool) -> Option<&MidiInstrument> {
+    /// Instruments are ordered by drums, bank and program.
+    pub fn get_instrument(&self, index: u32) -> Result<&MidiInstrument, AudioError> {
+        self.instruments()
+            .get(index as usize)
+            .ok_or_else(|| invalid("instrument index is outside the bank"))
+    }
+
+    pub fn find_instrument(&self, bank: u16, program: u8, drums: bool) -> Option<&MidiInstrument> {
         let index = self
-            .0
-            .instruments
+            .instruments()
             .binary_search_by_key(&(drums, bank, program), locale)
             .ok()?;
-        Some(&self.0.instruments[index])
+        Some(&self.instruments()[index])
+    }
+
+    pub(crate) fn samples(&self) -> &[AudioClip] {
+        &self.0.samples
+    }
+
+    pub(crate) fn instruments(&self) -> &[MidiInstrument] {
+        &self.0.instruments
+    }
+
+    pub(crate) fn shares_storage(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 
@@ -269,10 +290,10 @@ pub fn storage_bytes(samples: usize, instruments: usize, regions: usize, names: 
 }
 
 fn validate_sample(clip: &AudioClip) -> Result<(), AudioError> {
-    let AudioClipData::Buffer(data) = &clip.data else {
+    let AudioClipData::Buffer(data) = acacia_audio_core::engine::clip_data(clip) else {
         return Err(invalid("sample banks require resident PCM"));
     };
-    if !clip.load_type_matches_data()
+    if !acacia_audio_core::engine::load_type_matches_data(clip)
         || clip.sample_rate == 0
         || !(1..=2).contains(&clip.channels)
         || data.is_empty()
@@ -339,7 +360,7 @@ impl MidiSampleBankInternal for MidiSampleBank {
             validate_sample(clip)?;
         }
         let mut order = DspBuffer::try_from_fn(samples.len(), memory, |index| {
-            let AudioClipData::Buffer(data) = &samples[index].data else {
+            let AudioClipData::Buffer(data) = acacia_audio_core::engine::clip_data(&samples[index]) else {
                 unreachable!()
             };
             Ok((data.as_ptr() as usize, data.len(), index))
@@ -357,7 +378,7 @@ impl MidiSampleBankInternal for MidiSampleBank {
                     .checked_add(clip.sample_bytes())
                     .filter(|bytes| *bytes <= u64::from(options.max_decoded_bytes))
                     .ok_or_else(|| invalid("decoded sample-bank memory budget exceeded"))?;
-                let AudioClipData::Buffer(data) = &clip.data else {
+                let AudioClipData::Buffer(data) = acacia_audio_core::engine::clip_data(clip) else {
                     unreachable!()
                 };
                 if data.iter().any(|value| !value.is_finite()) {

@@ -1,14 +1,14 @@
 use super::*;
 
 #[test]
-fn validate_normalizes_the_rotation_and_keeps_format_and_space() {
+fn normalized_options_keep_format_and_space() {
     let options = AudioAmbisonicOptions {
         format: AudioAmbisonicFormat::Fuma,
         rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 2.0),
         space: AudioAmbisonicSpace::Listener,
     };
     assert_eq!(
-        options.validate().unwrap(),
+        crate::engine::normalized_ambisonic_options(options).unwrap(),
         AudioAmbisonicOptions {
             format: AudioAmbisonicFormat::Fuma,
             rotation: Quat::IDENTITY,
@@ -17,11 +17,10 @@ fn validate_normalizes_the_rotation_and_keeps_format_and_space() {
     );
 
     let turned = Quat::from_rotation_y(0.5);
-    let validated = AudioAmbisonicOptions {
+    let validated = crate::engine::normalized_ambisonic_options(AudioAmbisonicOptions {
         rotation: turned * 3.0,
         ..options
-    }
-    .validate()
+    })
     .unwrap();
     assert!(validated.rotation.abs_diff_eq(turned, 1e-6), "{:?}", validated.rotation);
 
@@ -29,6 +28,6 @@ fn validate_normalizes_the_rotation_and_keeps_format_and_space() {
         Quat::from_xyzw(0.0, 0.0, 0.0, 0.0),
         Quat::from_xyzw(f32::NAN, 0.0, 0.0, 1.0),
     ] {
-        assert!(AudioAmbisonicOptions { rotation, ..options }.validate().is_err());
+        assert!(crate::engine::normalized_ambisonic_options(AudioAmbisonicOptions { rotation, ..options }).is_err());
     }
 }

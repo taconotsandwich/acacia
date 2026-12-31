@@ -2,6 +2,7 @@
 //! refreshed every hop. The channels are averaged into one signal before
 //! the transform.
 
+use acacia_audio_core::engine::ValidateAt;
 use std::f32::consts::PI;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
@@ -87,9 +88,11 @@ impl Default for AudioSpectrumOptions {
     }
 }
 
-impl AudioSpectrumOptions {
+impl ValidateAt<u32> for AudioSpectrumOptions {
+    type Output = (usize, std::ops::Range<usize>);
+
     /// The hop the options mean, once they check out.
-    pub fn validate(&self, sample_rate: u32) -> Result<(usize, std::ops::Range<usize>), AudioError> {
+    fn validate_at(&self, sample_rate: u32) -> Result<Self::Output, AudioError> {
         let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
         if !self.window_size.is_power_of_two() || !window_range.contains(&self.window_size) {
             return Err(AudioError::InvalidParameter {
@@ -332,7 +335,7 @@ impl SpectrumAnalyzer {
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
-        let (hop, range) = options.validate(sample_rate)?;
+        let (hop, range) = options.validate_at(sample_rate)?;
         let size = options.window_size;
         let private = size_of::<Self>()
             + (3 * size + 2 * range.len()) * size_of::<f32>()

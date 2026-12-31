@@ -25,28 +25,23 @@ public sealed class AudioChannelMixMatrix
         _gains = gains.ToArray();
     }
 
-    public float this[int output, int input]
+    /// <summary>The gain from an input channel to an output channel, or null when either is out of range.</summary>
+    public float? GetGain(int output, int input) => Contains(output, input) ? _gains[Index(output, input)] : null;
+
+    public void SetGain(int output, int input, float gain)
     {
-        get => _gains[Index(output, input)];
-        set
-        {
-            AudioGuards.RequireParameter(
-                output >= 0 && output < OutputChannels && input >= 0 && input < InputChannels && float.IsFinite(value),
-                "channel layout",
-                "matrix channel index must be in range and gain must be finite"
-            );
-            _gains[output * InputChannels + input] = value;
-        }
+        AudioGuards.RequireParameter(
+            Contains(output, input) && float.IsFinite(gain),
+            "channel layout",
+            "matrix channel index must be in range and gain must be finite"
+        );
+        _gains[Index(output, input)] = gain;
     }
 
-    private int Index(int output, int input)
-    {
-        if (output < 0 || output >= OutputChannels)
-            throw new ArgumentOutOfRangeException(nameof(output));
-        if (input < 0 || input >= InputChannels)
-            throw new ArgumentOutOfRangeException(nameof(input));
-        return output * InputChannels + input;
-    }
+    private bool Contains(int output, int input) =>
+        output >= 0 && output < OutputChannels && input >= 0 && input < InputChannels;
+
+    private int Index(int output, int input) => output * InputChannels + input;
 
     public static unsafe AudioChannelMixMatrix ForLayouts(AudioSpeakerLayout input, AudioSpeakerLayout output)
     {

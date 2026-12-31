@@ -9,7 +9,7 @@ fn stereo(samples: usize) -> AudioClip {
 #[test]
 fn a_clip_whose_load_type_matches_its_whole_frames_is_valid() {
     assert!(validate_clip(&stereo(8), 48_000).is_ok());
-    let streaming = AudioClip::streaming("music.ogg".into(), AudioCodec::Vorbis, 44_100, 2, 0, 0.0);
+    let streaming = crate::engine::streaming_clip("music.ogg".into(), AudioCodec::Vorbis, 44_100, 2, 0, 0.0);
     assert!(validate_clip(&streaming, 48_000).is_ok());
 }
 

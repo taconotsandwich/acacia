@@ -3,9 +3,8 @@ use crate::device::source_data::source_data;
 use crate::ffi_types::{FfiAudioAttenuationPoint, FfiAudioSource};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::components::AudioSourceComponent;
-use acacia_audio_spatial::{
-    spatial::PreparedAttenuation, spatial::attenuation::AudioAttenuation, spatial::attenuation::AudioAttenuationMode,
-};
+use acacia_audio_spatial::spatial::PreparedAttenuation;
+use acacia_audio_spatial::spatial::attenuation::{AudioAttenuation, AudioAttenuationMode, AudioAttenuationPoint};
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -62,7 +61,7 @@ unsafe fn read_curve<D: AudioSourceFfiDomain>(
             return -1;
         };
         if let Some(front) = out.get_mut(..curve.len()) {
-            for (slot, &(distance, gain)) in front.iter_mut().zip(curve) {
+            for (slot, &AudioAttenuationPoint { distance, gain }) in front.iter_mut().zip(curve) {
                 slot.write(FfiAudioAttenuationPoint { distance, gain });
             }
         }

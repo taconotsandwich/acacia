@@ -4,6 +4,7 @@ use acacia_audio_event_model::{
     schema::AudioStateGroupLoader, schema::AudioSurfaceMaterialLoader,
 };
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
+use acacia_audio_spatial::schema::AudioSurfaceMaterialDefinition;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::AssetId;
 use acacia_core::AssetState;
@@ -27,8 +28,8 @@ fn state_group() -> AudioStateGroup {
     }
 }
 
-fn material() -> AudioSurfaceMaterial {
-    AudioSurfaceMaterial {
+fn material() -> AudioSurfaceMaterialDefinition {
+    AudioSurfaceMaterialDefinition {
         name: "brick".into(),
         transmission: AudioOcclusion::default(),
         absorption: [0.1, 0.2, 0.3],
@@ -62,7 +63,7 @@ fn audio_plugin_registers_the_document_loaders() {
     assert_eq!(surface.state(), AssetState::Loaded);
     assert_eq!(conversion.state(), AssetState::Loaded);
     assert_eq!(*group.get().unwrap(), state_group());
-    assert_eq!(*surface.get().unwrap(), material());
+    assert_eq!(*surface.get().unwrap(), material().into());
     assert_eq!(*conversion.get().unwrap(), profile());
 }
 

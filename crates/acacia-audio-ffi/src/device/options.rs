@@ -1,4 +1,5 @@
 use crate::conversions::fade::resolve_fade;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 

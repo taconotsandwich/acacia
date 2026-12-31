@@ -71,7 +71,10 @@ fn mount_as(app: &mut App, type_name: &str, text: &str) -> AssetId {
         compressed_size: bytes.len() as u32,
         uncompressed_size: bytes.len() as u32,
         dependencies: Vec::new(),
-        keys: vec![format!("project://{}", AudioReflectSettings::DOCUMENT_PATH)],
+        keys: vec![format!(
+            "project://{}",
+            acacia_audio_spatial::engine::REFLECT_SETTINGS_PATH
+        )],
         labels: Vec::new(),
     };
     let mut provider = MemoryProvider::new();
@@ -110,7 +113,10 @@ fn ship(app: &mut App, data: &Path, text: &str) {
         compressed_size: record.compressed_size,
         uncompressed_size: bytes.len() as u32,
         dependencies: Vec::new(),
-        keys: vec![format!("project://{}", AudioReflectSettings::DOCUMENT_PATH)],
+        keys: vec![format!(
+            "project://{}",
+            acacia_audio_spatial::engine::REFLECT_SETTINGS_PATH
+        )],
         labels: Vec::new(),
     };
     std::fs::create_dir_all(data.join("groups")).unwrap();

@@ -4,7 +4,6 @@ use acacia_audio_capture::RecordedSpatializers;
 use acacia_audio_capture::spatializers::BorrowedSpatializers;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_spatial::PreparedSpatializersInternal;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::{self, AudioSpatializer};
 use acacia_audio_spatial::{
     SpatialParams, spatial::hrtf::PanningSpatializer, spatial::listeners::AudioListener,
@@ -93,10 +92,7 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
                 .set_listener(
                     index,
                     Some(AudioListener {
-                        state: ListenerState {
-                            position: glam::Vec3::new(index as f32 * 0.17, 0.3, 0.1),
-                            ..Default::default()
-                        },
+                        position: glam::Vec3::new(index as f32 * 0.17, 0.3, 0.1),
                         weight: (index + 1) as f32,
                         ..Default::default()
                     }),

@@ -156,8 +156,14 @@ fn requested_values_stay_queryable_when_crossovers_or_thresholds_cross() {
     effect.set_param(MultibandDynamics::LOW_CROSSOVER_HZ, (3000.0).into());
     effect.set_param(MultibandDynamics::HIGH_CROSSOVER_HZ, (200.0).into());
     assert!(response(&mut effect, 200.0, 0.5, RATE).abs() < 0.01);
-    assert_eq!(effect.param(0).and_then(|value| value.float()), Some(3000.0));
-    assert_eq!(effect.param(1).and_then(|value| value.float()), Some(200.0));
+    assert_eq!(
+        effect.param(0).and_then(|value| crate::engine::float_value(&value)),
+        Some(3000.0)
+    );
+    assert_eq!(
+        effect.param(1).and_then(|value| crate::engine::float_value(&value)),
+        Some(200.0)
+    );
     effect.set_param(MultibandDynamics::LOW_UPPER_THRESHOLD_DB, (-40.0).into());
     effect.set_param(MultibandDynamics::LOW_LOWER_THRESHOLD_DB, (-20.0).into());
     effect.set_param(MultibandDynamics::LOW_LOWER_RATIO, (2.0).into());
@@ -168,7 +174,7 @@ fn requested_values_stay_queryable_when_crossovers_or_thresholds_cross() {
     assert_eq!(
         effect
             .param(MultibandDynamics::LOW_LOWER_THRESHOLD_DB)
-            .and_then(|value| value.float()),
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(-20.0)
     );
 }
@@ -210,25 +216,25 @@ bands = [{upper_ratio = 4.0}, {lower_ratio = 2.0}, {gain_db = 100.0}]
     assert_eq!(
         effect
             .param(MultibandDynamics::LOW_CROSSOVER_HZ)
-            .and_then(|value| value.float()),
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(250.0)
     );
     assert_eq!(
         effect
             .param(MultibandDynamics::LOW_UPPER_RATIO)
-            .and_then(|value| value.float()),
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(4.0)
     );
     assert_eq!(
         effect
             .param(MultibandDynamics::MID_LOWER_RATIO)
-            .and_then(|value| value.float()),
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(2.0)
     );
     assert_eq!(
         effect
             .param(MultibandDynamics::HIGH_GAIN_DB)
-            .and_then(|value| value.float()),
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(24.0)
     );
     let encoded = toml::to_string(&config).unwrap();

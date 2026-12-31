@@ -82,7 +82,7 @@ fn file_memory_rejects_before_allocation_and_rolls_back_partial_tracks() {
             ));
         });
         assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
-        assert_eq!(file.tracks().len(), 3);
+        assert_eq!(crate::engine::file_tracks(&file).len(), 3);
         drop(file);
         memory.set_limit(category, u64::MAX).unwrap();
     }

@@ -17,9 +17,7 @@ use acacia_audio_mixer::{
     state::options::AudioPlayOptions,
 };
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_spatial::{
-    schema::AudioPortal, schema::AudioRoom, spatial::ListenerState, spatial::listeners::AudioListener,
-};
+use acacia_audio_spatial::{schema::AudioPortal, schema::AudioRoom, spatial::listeners::AudioListener};
 use std::sync::Arc;
 
 use crate::*;
@@ -221,10 +219,7 @@ fn a_voice_heard_through_a_door_reads_its_route() {
         .set_listener(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    position: kitchen_at,
-                    ..Default::default()
-                },
+                position: kitchen_at,
                 ..Default::default()
             }),
         )

@@ -2,8 +2,8 @@ use super::*;
 use crate::{StealingMode, Timeline};
 use acacia_audio_clock::AudioFade;
 
-fn definition(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn definition(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -61,7 +61,7 @@ fn a_start_sets_at_most_sixty_four_overrides() {
 
 /// An event `e<index>` of a chain of `length` events, each nesting the next;
 /// the last plays a clip.
-fn link(index: usize, length: usize) -> AudioEvent {
+fn link(index: usize, length: usize) -> AudioEventDefinition {
     if index + 1 < length {
         definition(nested(&format!("e{}", index + 1), BTreeMap::new()))
     } else {

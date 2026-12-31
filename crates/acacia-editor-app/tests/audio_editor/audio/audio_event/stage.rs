@@ -3,6 +3,7 @@
 //! change made to its text is turning those into `bank:` references of sounds
 //! whose samples say what is being heard.
 
+use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::ops::Range;
 use std::sync::Arc;
@@ -10,9 +11,9 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioBank, AudioBankAsset, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
-    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioProgrammerRequest,
-    AudioSnapshot, AudioVoiceInspection, Quantization, engine::AudioState,
+    Audio, AudioBank, AudioBankAsset, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec,
+    AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin,
+    AudioProgrammerRequest, AudioSnapshot, AudioVoiceInspection, Quantization, engine::AudioState,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_host::editor::AssetId;
@@ -29,8 +30,8 @@ const SWAYING: f32 = 0.005;
 /// What a voice's own start ramp takes.
 pub(in crate::audio_authoring) const EDGE: usize = 64;
 
-pub(in crate::audio_authoring) fn parse(text: &str) -> AudioEvent {
-    parse_valid(text, AudioEvent::validate).unwrap()
+pub(in crate::audio_authoring) fn parse(text: &str) -> AudioEventDefinition {
+    parse_valid(text, AudioEventDefinition::validate).unwrap()
 }
 
 /// A mono 16-bit file of these samples.
@@ -136,19 +137,18 @@ impl Stage {
 
     /// Put a sound in the bank, and say how an event names it.
     pub(in crate::audio_authoring) fn sound(&self, name: &str, file: &[u8]) -> String {
-        AudioState::of(&self.app.world.resource::<Audio>())
-            .banks()
-            .load_clip_bytes(
-                self.bank,
-                name,
-                file,
-                AudioBankLoadOptions {
-                    codec: AudioCodec::Wav,
-                    load_type: AudioClipLoadType::Buffer,
-                    max_frames: u64::from(LONG),
-                },
-            )
-            .unwrap();
+        acacia_audio::engine::load_clip_bytes(
+            AudioState::of(&self.app.world.resource::<Audio>()).banks(),
+            self.bank,
+            name,
+            file,
+            AudioBankLoadOptions {
+                codec: AudioCodec::Wav,
+                load_type: AudioClipLoadType::Buffer,
+                max_frames: u64::from(LONG),
+            },
+        )
+        .unwrap();
         self.reference(name)
     }
 
@@ -159,7 +159,7 @@ impl Stage {
             .insert(
                 self.bank,
                 name,
-                AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text))),
+                AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text).into())),
             )
             .unwrap();
         self.reference(name)

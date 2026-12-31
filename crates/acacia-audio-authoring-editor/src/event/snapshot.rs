@@ -1,5 +1,6 @@
 //! The snapshot document's panel and its checks.
 
+use acacia_audio::engine::Validate;
 use std::num::ParseFloatError;
 
 use acacia_audio::AudioSnapshot;

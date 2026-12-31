@@ -29,7 +29,9 @@ impl PreparedEffect {
     pub fn new(processor: Box<dyn AudioEffectProcessor>, memory: &AudioMemory) -> Result<Self, AudioError> {
         let parameters = DspBuffer::try_from_fn(processor.params().len(), memory, |index| {
             Ok(ParameterState {
-                base: processor.param(index).and_then(|value| value.float()),
+                base: processor
+                    .param(index)
+                    .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
                 modulated: false,
                 curve: Default::default(),
             })
@@ -137,8 +139,11 @@ impl PreparedEffect {
         let Some(parameter) = self.parameters.get_mut(index) else {
             return false;
         };
-        if let Some(base) = acacia_audio_effects::effects::clamp_param(self.processor.params(), index, value.borrowed())
-        {
+        if let Some(base) = acacia_audio_effects::effects::clamp_param(
+            self.processor.params(),
+            index,
+            acacia_audio_effects::engine::borrowed_value(&value),
+        ) {
             parameter.base = Some(base);
             if parameter.modulated || parameter.curve.bounds().is_some() {
                 return true;
@@ -175,7 +180,8 @@ impl PreparedEffect {
                 .enumerate()
                 .filter(|(_, p)| p.curve.bounds().is_some() || p.modulated)
             {
-                let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
+                let Some((min, max, _)) = acacia_audio_effects::engine::float_bounds(&self.processor.params()[index])
+                else {
                     continue;
                 };
                 let base = parameter
@@ -188,7 +194,12 @@ impl PreparedEffect {
                         block.apply_effect(slot, self.processor.kind(), index, frame, base)
                     })
                     .clamp(f64::from(min), f64::from(max)) as f32;
-                if self.processor.param(index).and_then(|value| value.float()) != Some(value) {
+                if self
+                    .processor
+                    .param(index)
+                    .and_then(|value| acacia_audio_effects::engine::float_value(&value))
+                    != Some(value)
+                {
                     self.processor.set_param(index, value.into());
                 }
             }
@@ -210,7 +221,8 @@ impl PreparedEffect {
             .enumerate()
             .filter(|(_, p)| p.modulated || p.curve.bounds().is_some())
         {
-            let Some((min, max, _)) = self.processor.params()[index].float_bounds() else {
+            let Some((min, max, _)) = acacia_audio_effects::engine::float_bounds(&self.processor.params()[index])
+            else {
                 continue;
             };
             let base = parameter.base.expect("float automation or modulation");

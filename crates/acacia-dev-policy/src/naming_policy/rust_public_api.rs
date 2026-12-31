@@ -446,7 +446,8 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
 /// - Promotes enums with any data-carrying variant field or tuple variant to
 ///   `data_enum`.
 /// - Tags fallible methods/fns (`Option`/`Result` return) with `fallible`,
-///   trait methods with `trait`, and free fns/consts with `mods=<home>`.
+///   trait methods with `trait`, free fns/consts with `mods=<home>`, and an
+///   extension trait with `extends=<type>`, the types it is implemented for.
 pub fn parse_public_api_output_with_structs(
     crate_name: &str,
     target_assembly: &str,
@@ -545,6 +546,16 @@ pub(super) fn is_trait_impl_header(line: &str) -> bool {
         }
     }
     false
+}
+
+/// The trait and the extended type of an `impl <X>ScriptExt for Type` header.
+/// The `ScriptExt` ending marks a sealed trait that gives a script type methods
+/// which its own crate cannot define.
+pub(super) fn extension_trait_impl(line: &str) -> Option<(String, String)> {
+    let (trait_path, extended) = line.strip_prefix("impl ")?.split_once(" for ")?;
+    let trait_name = last_ident(trait_path)?;
+    let extended = last_ident(extended.split(" where ").next().unwrap_or(extended))?;
+    trait_name.ends_with("ScriptExt").then_some((trait_name, extended))
 }
 
 pub(super) fn split_fn_signature(rest: &str) -> (&str, &str) {

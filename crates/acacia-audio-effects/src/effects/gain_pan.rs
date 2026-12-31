@@ -97,7 +97,7 @@ impl AudioEffectProcessor for Gain {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Gain.name()
+        crate::engine::effect_name(AudioEffectKind::Gain)
     }
 
     fn kind(&self) -> AudioEffectKind {
@@ -203,7 +203,7 @@ impl AudioEffectProcessor for Pan {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Pan.name()
+        crate::engine::effect_name(AudioEffectKind::Pan)
     }
 
     fn kind(&self) -> AudioEffectKind {

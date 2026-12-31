@@ -10,7 +10,7 @@ use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
-use acacia_audio_event_model::{AudioEvent, EventCommand};
+use acacia_audio_event_model::{AudioEventDefinition, EventCommand};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 impl AudioEvents {
@@ -42,7 +42,7 @@ impl AudioEvents {
                         .map_or_else(|| "command event asset is missing".into(), |error| error.to_string()),
                 ));
             }
-            let Some(definition) = handle.get() else {
+            let Some(definition) = acacia_audio_event_model::engine::loaded_event(handle) else {
                 return Ok(());
             };
             Some(definition)
@@ -68,7 +68,7 @@ impl AudioEvents {
         &mut self,
         instance: &mut EventInstance,
         command: &EventCommand,
-        definition: Option<Arc<AudioEvent>>,
+        definition: Option<Arc<AudioEventDefinition>>,
         start_at: Option<acacia_audio_clock::AudioScheduledTime>,
     ) -> Result<(), AudioError> {
         if let EventCommand::StartEvent { event, parameters } = command {

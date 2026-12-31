@@ -283,7 +283,10 @@ fn a_cycle_is_refused_with_the_segment_playing() {
     switch.cases[1].event = "music".into();
     define(&mut h, "music", switching(switch));
     let looped = h.definitions["music"].get().unwrap();
-    let root = h.events.create(looped).unwrap();
+    let root = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(&looped)))
+        .unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     let child = h.events.child(root).unwrap();

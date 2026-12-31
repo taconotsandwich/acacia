@@ -85,7 +85,8 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
         assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes, 64);
         let recorded = recording.finish();
         assert_eq!(recorded.status.frames, 2);
-        let acacia_audio_core::AudioClipData::Buffer(samples) = &recorded.clip.data else {
+        let acacia_audio_core::AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&recorded.clip)
+        else {
             panic!("buffered clip")
         };
         assert_eq!(samples.as_ref(), [0.25; 4]);

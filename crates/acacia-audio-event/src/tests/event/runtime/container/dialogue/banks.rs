@@ -2,9 +2,10 @@ use super::*;
 use acacia_audio_bank::AudioBank;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioBanks;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 
 /// A bank holding one line and its clip, and the line's reference: its imported
@@ -20,7 +21,7 @@ fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> 
     });
     let id = AssetId::new();
     banks
-        .insert(bank, "line", AudioBankAsset::Event(id, Arc::new(event)))
+        .insert(bank, "line", AudioBankAsset::Event(id, Arc::new(event.into())))
         .unwrap();
     let reference = if imported {
         id.to_string()
@@ -31,7 +32,7 @@ fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> 
 }
 
 /// Lines in three banks: one for the hero, one for the villain, one for neither.
-fn banked(banks: &AudioBanks, imported: bool) -> ([AudioBank; 3], AudioEvent) {
+fn banked(banks: &AudioBanks, imported: bool) -> ([AudioBank; 3], AudioEventDefinition) {
     let (hero, hero_line) = line_bank(banks, "hero", 0.5, imported);
     let (villain, villain_line) = line_bank(banks, "villain", 0.25, imported);
     let (fallback, fallback_line) = line_bank(banks, "fallback", 0.125, imported);
@@ -79,7 +80,11 @@ fn a_dialogue_in_a_bank_closes_over_every_entry_and_the_fallback() {
     let (lines, event) = banked(&banks, true);
     let home = banks.create("dialogue").unwrap();
     banks
-        .insert(home, "dialogue", AudioBankAsset::Event(AssetId::new(), Arc::new(event)))
+        .insert(
+            home,
+            "dialogue",
+            AudioBankAsset::Event(AssetId::new(), Arc::new(event.into())),
+        )
         .unwrap();
     let reference = banks.asset_reference(home, "dialogue").unwrap();
     let leases = banks.retain_references([reference.as_str()], &[]).unwrap();

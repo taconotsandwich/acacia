@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_event_model::{schema::SequenceMode, schema::SequenceSettings};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 

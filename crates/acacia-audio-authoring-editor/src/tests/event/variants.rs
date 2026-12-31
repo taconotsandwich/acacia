@@ -2,12 +2,15 @@
 //! answer. The nesting a save refuses is acacia-audio's rule, held there to
 //! the runtime.
 
+use acacia_audio::engine::Validate;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use acacia_audio::{AudioEvent, AudioFade, AudioMixerSettings, EventCommand, FadeShape, Instrument, TimelineAction};
+use acacia_audio::{
+    AudioEventDefinition, AudioFade, AudioMixerSettings, EventCommand, FadeShape, Instrument, TimelineAction,
+};
 
 use super::super::instrument_edit::{
     KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS, apply_click, apply_text,
@@ -18,13 +21,13 @@ use super::super::variants::*;
 use super::{EVENT, authored, parse, wav};
 use acacia_audio_session_editor::output::PreviewOutput;
 
-fn with(instrument: Instrument) -> AudioEvent {
+fn with(instrument: Instrument) -> AudioEventDefinition {
     let mut event = parse(EVENT);
     event.instrument = instrument;
     event
 }
 
-fn nested(reference: &str) -> AudioEvent {
+fn nested(reference: &str) -> AudioEventDefinition {
     with(Instrument::Nested {
         event: reference.to_owned(),
         parameters: BTreeMap::new(),
@@ -236,7 +239,7 @@ fn dependencies_name_nested_events_command_targets_and_snapshots() {
     assert_eq!(dependency_rows(&global, known), "");
 }
 
-fn programmer() -> AudioEvent {
+fn programmer() -> AudioEventDefinition {
     with(Instrument::Programmer {
         name: "line".to_owned(),
     })

@@ -20,8 +20,8 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_audio::{
     Audio, AudioBank, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioError,
-    AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioSnapshot,
-    BeatClock, Quantization, engine::AudioState,
+    AudioEvent, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings,
+    AudioPlugin, AudioSnapshot, BeatClock, Quantization, engine::AudioState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
@@ -34,12 +34,12 @@ pub(super) const SEED: u64 = 0x6163_6163_6961;
 
 pub(super) const EVENT: &str = "# Authored by hand.\ntype = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\npriority = 128\nmax_instances = 32\nstealing = \"oldest\"\n\n[instrument]\ntype = \"single\"\nclip = \"one\"\n";
 
-pub(super) fn parse(text: &str) -> AudioEvent {
+pub(super) fn parse(text: &str) -> AudioEventDefinition {
     toml::from_str(text).unwrap()
 }
 
 /// `text` after `edit`, by the same merge a document stage makes.
-pub(super) fn authored(text: &str, edit: impl FnOnce(&mut AudioEvent)) -> String {
+pub(super) fn authored(text: &str, edit: impl FnOnce(&mut AudioEventDefinition)) -> String {
     let before = parse(text);
     let mut after = before.clone();
     edit(&mut after);
@@ -101,10 +101,10 @@ impl Runtime {
         self.clips.insert(path.to_owned(), handle);
     }
 
-    pub(super) fn event(&mut self, path: &str, definition: AudioEvent) {
+    pub(super) fn event(&mut self, path: &str, definition: AudioEventDefinition) {
         let handle = Handle::new(AssetId::new());
         acacia_loader::engine::handle_set_loading(&handle);
-        acacia_loader::engine::handle_set_loaded(&handle, definition);
+        acacia_loader::engine::handle_set_loaded(&handle, acacia_audio::AudioEvent::from(definition));
         self.definitions.insert(path.to_owned(), handle);
     }
 
@@ -132,7 +132,7 @@ impl Runtime {
     }
 
     /// Start one instance of `definition` on the next tick.
-    pub(super) fn start(&mut self, definition: &Arc<AudioEvent>) -> AudioEventId {
+    pub(super) fn start(&mut self, definition: &Arc<AudioEventDefinition>) -> AudioEventId {
         let id = self.events.create(definition.clone()).unwrap();
         self.events.start(id, Quantization::Immediate).unwrap();
         id

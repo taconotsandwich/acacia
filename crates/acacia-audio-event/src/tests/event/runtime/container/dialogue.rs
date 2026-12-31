@@ -4,6 +4,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::dialogue::DialogueEventInternal as _;
 use acacia_audio_event_model::selection::Random;
@@ -67,7 +68,7 @@ fn lines(entries: Vec<DialogueEntry>, fallback: Option<&str>) -> DialogueEvent {
     }
 }
 
-fn speaking(dialogue: DialogueEvent) -> AudioEvent {
+fn speaking(dialogue: DialogueEvent) -> AudioEventDefinition {
     let mut event = definition(Instrument::Dialogue(dialogue));
     event.name = "dialogue".into();
     event.parameters = vec![
@@ -368,7 +369,7 @@ fn a_loading_line_holds_the_pick_and_draws_once() {
         clip: "hero_calm".into(),
     });
     line.name = "line".into();
-    acacia_loader::engine::handle_set_loaded(&handles[picked], line);
+    acacia_loader::engine::handle_set_loaded(&handles[picked], line.into());
     h.tick();
     assert_eq!(line_of(&h, root), ["slow", "slower"][picked]);
     level(&h.render(64), amplitude_of("hero_calm"));

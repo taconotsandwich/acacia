@@ -29,6 +29,7 @@ const RUNTIME_CAPABILITY_FEATURES: &[&str] = &[
     "audio-analysis",
     "audio-convolution",
     "audio-hrtf",
+    "audio-wav",
     "dimension-2d",
     "dimension-3d",
 ];
@@ -42,6 +43,7 @@ const FACADE_CAPABILITY_FEATURES: &[&str] = &[
     "dimension-2d",
     "dimension-3d",
     "audio-analysis",
+    "audio-wav",
 ];
 
 /// Host-only OS or audio backend features omitted when running

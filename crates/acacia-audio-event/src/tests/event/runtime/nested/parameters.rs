@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -32,7 +32,7 @@ fn labeled(labels: &[&str]) -> AudioEventParameterInfo {
     }
 }
 
-fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
+fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEventDefinition {
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
@@ -42,7 +42,7 @@ fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     definition
 }
 
-fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
+fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition
@@ -59,7 +59,7 @@ fn nested_parameter_inheritance_drives_audio_and_restores_child_base() {
     asset(&mut h, "leaf", child_definition);
     let definition = parent(vec![continuous("gain", 0.75)]);
     assert_eq!(
-        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let root = begin(&mut h, definition);
@@ -249,7 +249,7 @@ fn nested_parameter_inheritance_validates_after_pending_assets_load() {
     let root = begin(&mut h, parent(vec![labeled(&["quiet", "loud"])]));
     h.tick();
     assert!(h.events.child(root).unwrap().is_none());
-    acacia_loader::engine::handle_set_loaded(&handle, leaf(vec![continuous("mode", 0.5)]));
+    acacia_loader::engine::handle_set_loaded(&handle, leaf(vec![continuous("mode", 0.5)]).into());
     h.tick();
     h.tick();
     assert_eq!(h.events.state(root), EventState::Stopped);

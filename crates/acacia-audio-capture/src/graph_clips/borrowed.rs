@@ -1,7 +1,7 @@
 use super::*;
 
-use acacia_audio_source_graph::runtime::GraphRenderer;
-use acacia_audio_source_graph::runtime::clip::{GraphClip, GraphClipSource};
+use acacia_audio_source_graph::engine::GraphRenderer;
+use acacia_audio_source_graph::engine::clip::{GraphClip, GraphClipSource};
 use serde::{Serializer, ser::SerializeMap, ser::SerializeSeq};
 use std::collections::BTreeMap;
 pub(crate) struct BorrowedClips<'a> {
@@ -56,7 +56,10 @@ impl<'a> BorrowedClipNodes<'a> {
     fn capture(&self, id: u32, clip: &'a dyn GraphClip) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
         let name = self.renderer.recording_clip_name(id)?;
         let clip_asset = self.renderer.recording_clip(name)?;
-        if !matches!(clip_asset.data, AudioClipData::Streaming { .. }) {
+        if !matches!(
+            *acacia_audio_core::engine::clip_data(clip_asset),
+            AudioClipData::Streaming { .. }
+        ) {
             return Some(None);
         }
         Some(Some(match clip.source() {

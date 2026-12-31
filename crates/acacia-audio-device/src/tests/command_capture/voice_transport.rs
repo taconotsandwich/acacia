@@ -163,7 +163,7 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     voice.spatial = Some(SpatialParams {
         attenuation_model: PreparedAttenuation::new(
             AudioAttenuationMode::Custom {
-                curve: vec![(0.0, 1.0), (13.0, 0.3), (37.0, 0.0)],
+                curve: vec![(0.0, 1.0).into(), (13.0, 0.3).into(), (37.0, 0.0).into()],
             },
             &original.audio.memory(),
         )

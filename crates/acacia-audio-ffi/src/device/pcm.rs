@@ -83,8 +83,7 @@ pub extern "C" fn acacia_audio_input_subscribe_pcm(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         subscribe_to::<acacia_audio_io::AudioInput>(out, |input| {
-            input
-                .managed_session(acacia_audio_io::AudioInputSessionId(session))?
+            acacia_audio_io::engine::managed_input(input, acacia_audio_io::AudioInputSessionId(session))?
                 .subscribe_pcm(AudioPcmOptions { capacity_frames })
         })
     })

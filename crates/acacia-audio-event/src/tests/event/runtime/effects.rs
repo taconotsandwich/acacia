@@ -1,13 +1,15 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_voice::voice::modulation::AudioModulator;
 use acacia_audio_voice::voice::modulation::{AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget};
 
-fn event() -> AudioEvent {
+fn event() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![AudioModulator::Random {
@@ -42,10 +44,10 @@ fn db(value: f32) -> f32 {
 fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let mut definition = event();
     definition.effects[0].parameters = vec![(0, (-9.0).into()), (0, (-12.0).into())];
-    let decoded: AudioEvent = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
+    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
     assert_eq!(
-        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let mut h = Harness::new(1);
@@ -53,7 +55,10 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let id = h.events.create(Arc::new(definition)).unwrap();
     assert_eq!(h.events.effect_count(id).unwrap(), 1);
     assert_eq!(h.events.effect_kind(id, 0).unwrap(), AudioEffectKind::Gain);
-    assert_eq!(h.events.effect_param(id, 0, 0).unwrap().float().unwrap(), -12.0);
+    assert_eq!(
+        acacia_audio_effects::engine::float_value(&h.events.effect_param(id, 0, 0).unwrap()).unwrap(),
+        -12.0
+    );
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.receiver.len(), 1);
@@ -73,7 +78,10 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     h.tick();
     assert_level(&h.render(8), 1.0);
     assert!(h.events.effect_bypass(id, 0).unwrap());
-    assert_eq!(h.events.effect_param(id, 0, 0).unwrap().float().unwrap(), -6.0);
+    assert_eq!(
+        acacia_audio_effects::engine::float_value(&h.events.effect_param(id, 0, 0).unwrap()).unwrap(),
+        -6.0
+    );
 }
 
 #[test]
@@ -151,13 +159,18 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
             .unwrap();
         for index in 0..processor.params().len() {
             assert_eq!(
-                h.events.effect_param(id, 0, index).unwrap().float().unwrap(),
-                processor.param(index).and_then(|value| value.float()).unwrap()
+                acacia_audio_effects::engine::float_value(&h.events.effect_param(id, 0, index).unwrap()).unwrap(),
+                processor
+                    .param(index)
+                    .and_then(|value| acacia_audio_effects::engine::float_value(&value))
+                    .unwrap()
             );
             h.events.set_effect_param(id, 0, index, f32::MAX).unwrap();
             assert_eq!(
-                h.events.effect_param(id, 0, index).unwrap().float().unwrap(),
-                processor.params()[index].float_bounds().unwrap().1
+                acacia_audio_effects::engine::float_value(&h.events.effect_param(id, 0, index).unwrap()).unwrap(),
+                acacia_audio_effects::engine::float_bounds(&processor.params()[index])
+                    .unwrap()
+                    .1
             );
         }
         for (slot, index, value) in [(8, 0, 0.0), (0, 255, 0.0), (0, 0, f32::NAN)] {

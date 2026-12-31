@@ -129,7 +129,7 @@ fn failed_fallback_reports_all_attempts_and_never_retries_the_same_backend() {
     assert_eq!(attempts, 1);
     config.output_fallback_backend = Some(AudioBackend::CoreAudio);
     let error = config
-        .select_output::<()>(|requested| Err(requested.output_backend.unwrap().id().into()))
+        .select_output::<()>(|requested| Err(crate::engine::backend_id(requested.output_backend.unwrap()).into()))
         .unwrap_err();
     assert!(matches!(
         error,
@@ -149,7 +149,7 @@ fn failed_fallback_reports_all_attempts_and_never_retries_the_same_backend() {
 #[test]
 fn implicit_platform_default_is_not_reopened_as_a_backend_fallback() {
     let backend = AudioBackend::from_host(cpal::default_host().id()).unwrap();
-    for device in [None, Some(format!("{}:missing", backend.id()))] {
+    for device in [None, Some(format!("{}:missing", crate::engine::backend_id(backend)))] {
         let expected_attempts = if device.is_some() { 2 } else { 1 };
         let config = AudioMixerSettings {
             output_device: device,

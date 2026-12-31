@@ -93,7 +93,7 @@ impl AudioState {
             .timeline
             .as_ref()
             .ok_or_else(|| invalid("live sampler has no file timeline"))?;
-        if frame > timeline.duration_frames() {
+        if frame > timeline.info().duration_frames {
             return Err(invalid("seek exceeds the file duration"));
         }
         let mut sampler = acacia_audio_midi::sampler::Sampler::new(
@@ -117,7 +117,7 @@ impl AudioState {
                 .tracked_midi(voice_id)?
                 .timeline
                 .as_ref()
-                .is_some_and(|value| value.duration_frames() == 0)
+                .is_some_and(|value| value.info().duration_frames == 0)
         {
             return Err(invalid("looping requires a MIDI file with positive duration"));
         }

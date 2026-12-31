@@ -8,7 +8,6 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::SpatialParams;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 use acacia_audio_spatial::spatial::panning::compute_pan_angle;
@@ -154,18 +153,19 @@ fn voice_scoring_and_stealing_8_voices_4_slots() {
 
 #[test]
 fn spatial_attenuation_and_pan_end_to_end() {
-    let listener = ListenerState {
+    let listener = acacia_audio_spatial::AudioListener {
         position: Vec3::ZERO,
         forward: Vec3::NEG_Z,
         up: Vec3::Y,
         velocity: Vec3::ZERO,
+        ..Default::default()
     };
 
     // Source to the right of listener
     let source_pos = Vec3::new(10.0, 0.0, 0.0);
 
     let model = AudioAttenuationMode::InverseSquared;
-    let gain = model.evaluate(10.0, 1.0, 100.0);
+    let gain = acacia_audio_spatial::engine::attenuation_gain(&model, 10.0, 1.0, 100.0);
     assert!(
         gain > 0.0 && gain < 1.0,
         "gain at 10m should be between 0 and 1, got {gain}"
@@ -364,7 +364,7 @@ fn hot_reload_audio_clip_data_swap() {
     let original_samples: Arc<[f32]> = Arc::from(vec![0.0f32; 44100].as_slice());
     let mut clip = AudioClip::buffered(Arc::clone(&original_samples), 44100, 1, 44100, 1.0);
 
-    if let AudioClipData::Buffer(ref buf) = clip.data {
+    if let AudioClipData::Buffer(ref buf) = *acacia_audio_core::engine::clip_data(&clip) {
         assert_eq!(buf.len(), 44100);
         assert!(buf.iter().all(|&s| s == 0.0));
     } else {
@@ -379,11 +379,11 @@ fn hot_reload_audio_clip_data_swap() {
         .collect();
     let new_arc: Arc<[f32]> = Arc::from(new_samples.as_slice());
 
-    clip.data = AudioClipData::Buffer(Arc::clone(&new_arc));
+    *acacia_audio_core::engine::clip_data_mut(&mut clip) = AudioClipData::Buffer(Arc::clone(&new_arc));
     clip.frames = 22050;
     clip.duration = 0.5;
 
-    if let AudioClipData::Buffer(ref buf) = clip.data {
+    if let AudioClipData::Buffer(ref buf) = *acacia_audio_core::engine::clip_data(&clip) {
         assert_eq!(buf.len(), 22050, "clip buffer should reflect new data length");
         assert!(buf.iter().any(|&s| s != 0.0), "new clip should have non-zero samples");
     } else {
@@ -480,7 +480,7 @@ fn logarithmic_attenuation_curve_snapshot() {
     let gains: Vec<(f32, f32)> = distances
         .iter()
         .map(|&d| {
-            let g = model.evaluate(d, min_dist, max_dist);
+            let g = acacia_audio_spatial::engine::attenuation_gain(&model, d, min_dist, max_dist);
             let g = (g * 10000.0).round() / 10000.0;
             (d, g)
         })

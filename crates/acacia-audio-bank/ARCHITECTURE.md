@@ -31,6 +31,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `language` | The selected language and the switch between languages |
 | `loading` | `AudioBankLoadOptions`, `load_clip` and `load_clip_bytes` |
 | `inspection` | `AudioBankAssetInspection` |
+| `engine` | `load_clip_bytes`, which decodes a clip into a bank for the C ABI |
 
 ## Key types
 
@@ -53,8 +54,7 @@ The device state (`crates/acacia-audio-device/src/state.rs`) builds the
 registry on its `AudioMemory`. A caller
 creates a bank, then inserts loaded assets or loads clips into it. When an
 event or graph starts, `retain_references` follows its references
-(`AudioEvent::asset_references`,
-`AudioSourceGraphDefinition::asset_references`) through the registry and
+(`AssetReferences` of the event or graph definition) through the registry and
 returns leases on every bank they live in. `resolve` answers each
 reference with a bank entry, or `None` to leave it to the asset server.
 `unload` waits for leases; `trim` drops unpinned, unleased banks oldest

@@ -12,7 +12,7 @@ fn sample_registry_accounts_for_tables_while_deduplicating_shared_payloads() {
     let memory = AudioMemory::default();
     let clip = pcm();
     let cloned = clip.clone();
-    let encoded = AudioClip::streaming_encoded(
+    let encoded = crate::engine::streaming_encoded_clip(
         Default::default(),
         crate::AudioCodec::Wav,
         Arc::from([0u8; 8]),

@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
 use super::switch::{validate_case_labels, validate_cases};

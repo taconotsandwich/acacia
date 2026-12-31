@@ -73,7 +73,7 @@ impl AppleOutputLifecycle {
             AudioRenderState::Playing,
             self.monitor.as_ref().unwrap().read().state,
         )?;
-        acacia_test::engine::observe_value(test, "output", json!({"backend": format.backend.id(), "device": format.device_id,
+        acacia_test::engine::observe_value(test, "output", json!({"backend": acacia_audio::engine::backend_id(format.backend), "device": format.device_id,
             "device_name": format.device_name, "sample_rate": format.sample_rate, "channels": format.channels,
             "buffering": format.buffering, "latency_frames": AudioState::of(&audio).clock_handle().output_latency_frames(),
             "dsp_sample": AudioState::of(&audio).clock_handle().current_samples()}))?;
@@ -137,7 +137,7 @@ impl ScriptTest for AppleOutputLifecycle {
         )?;
         let routes: Vec<_> = AudioDevices::enumerate().map_err(failure)?.into_iter()
             .filter(|device| device.is_default).map(|device| json!({"id": device.id, "name": device.name,
-                "backend": device.backend.id(), "channels": device.channels, "sample_rate": device.sample_rate})).collect();
+                "backend": acacia_audio::engine::backend_id(device.backend), "channels": device.channels, "sample_rate": device.sample_rate})).collect();
         acacia_test::engine::observe_value(test, "environment", json!({"os": std::env::consts::OS, "arch": std::env::consts::ARCH,
             "speaker_muted": true, "default_routes": routes,
             "input_coverage": if self.duplex { "live microphone capture" } else { "not exercised in output case" },
@@ -221,7 +221,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 let take = self.recording.take().unwrap().finish();
                 Expect::equal(0, take.status.dropped_frames)?;
                 Expect::is_true(take.status.finished && take.status.frames >= 2048)?;
-                let AudioClipData::Buffer(samples) = &take.clip.data else {
+                let AudioClipData::Buffer(samples) = acacia_audio::engine::clip_data(&take.clip) else {
                     return Err(failure("take is not PCM"));
                 };
                 Expect::equal(take.status.frames as usize * 2, samples.len())?;

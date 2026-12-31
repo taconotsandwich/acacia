@@ -77,10 +77,10 @@ fn custom_matrix_handles_inversion_amplification_and_validates_before_writing() 
     assert_eq!(output, [-2.0, 2.0, -4.0, 6.0]);
     assert!(matrix.set_gain(2, 0, 1.0).is_err());
     assert!(matrix.set_gain(0, 0, f32::NAN).is_err());
-    assert_eq!(matrix.gain(0, 1), Some(-1.0));
+    assert_eq!(matrix.get_gain(0, 1), Some(-1.0));
     matrix.set_gain(0, 1, 0.5).unwrap();
-    assert_eq!(matrix.gain(0, 1), Some(0.5));
-    assert_eq!(matrix.gain(0, 2), None);
+    assert_eq!(matrix.get_gain(0, 1), Some(0.5));
+    assert_eq!(matrix.get_gain(0, 2), None);
     assert!(AudioChannelMixMatrix::new(65, 1, vec![1.0; 65]).is_err());
     assert!(AudioChannelMixMatrix::new(2, 2, vec![1.0; 3]).is_err());
     assert!(AudioChannelMixMatrix::new(1, 1, vec![f32::INFINITY]).is_err());

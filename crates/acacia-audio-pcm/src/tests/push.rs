@@ -110,7 +110,7 @@ fn the_completion_reports_the_voice_state() {
 #[test]
 fn a_resize_reports_the_backend_answer_and_refuses_finished_streams() {
     let voice = Arc::new(Voice::default());
-    let mut stream = AudioPcmStream::from_backend(Backend(Arc::clone(&voice)));
+    let mut stream = crate::engine::pcm_stream_from_backend(Backend(Arc::clone(&voice)));
     assert!(!stream.try_resize_buffer(32).unwrap());
     assert!(stream.try_resize_buffer(0).is_err());
     assert!(stream.try_resize_buffer(1_048_576 / 4 + 1).is_err());
@@ -123,7 +123,7 @@ fn a_resize_reports_the_backend_answer_and_refuses_finished_streams() {
 #[test]
 fn dropping_a_stream_finishes_its_voice() {
     let voice = Arc::new(Voice::default());
-    let stream = AudioPcmStream::from_backend(Backend(Arc::clone(&voice)));
+    let stream = crate::engine::pcm_stream_from_backend(Backend(Arc::clone(&voice)));
     assert_eq!(voice.finish_calls.load(Ordering::Relaxed), 0);
     drop(stream);
     assert_eq!(voice.finish_calls.load(Ordering::Relaxed), 1);

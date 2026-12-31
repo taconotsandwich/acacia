@@ -303,10 +303,10 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     port.shared.finish_subscriptions();
     let recorded = recording.finish();
     assert_eq!(recorded.clip.frames, 4);
-    let acacia_audio_core::AudioClipData::Buffer(samples) = recorded.clip.data else {
+    let acacia_audio_core::AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&recorded.clip) else {
         panic!("buffered recording")
     };
-    assert_eq!(&*samples, &[0.1, 0.2, 0.5, 0.6]);
+    assert_eq!(&samples[..], &[0.1, 0.2, 0.5, 0.6]);
 }
 
 #[test]

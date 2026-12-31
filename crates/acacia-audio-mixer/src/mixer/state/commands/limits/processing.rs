@@ -1,4 +1,5 @@
 use acacia_audio_clock::clock::automation::control::AudioAutomationValidationInternal;
+use acacia_audio_core::engine::Validate;
 
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 

@@ -16,7 +16,8 @@ fn tone_bank() -> MidiSampleBank {
     let samples = (0..frames)
         .map(|index| (index as f32 * std::f32::consts::TAU / frames as f32).sin() * 0.25)
         .collect::<Vec<_>>();
-    let mut instrument = bank(vec![region()], MidiArticulation::default()).instruments()[0].clone();
+    let mut instrument =
+        acacia_audio_midi::engine::bank_instruments(&bank(vec![region()], MidiArticulation::default()))[0].clone();
     instrument.regions[0].sample_options.loop_region = Some(MidiSampleLoop {
         start_frame: 0,
         length_frames: frames,
@@ -93,8 +94,8 @@ fn midi_sampler_render_and_seek_keep_finite_signals_and_exact_positions() {
     for (notes, seconds) in [(0, 600), (1, 30), (32, 30)] {
         let file = sustained_file(notes, seconds);
         let mut sampler = fresh(&bank, Some(file.clone()), 32);
-        sampler.seek_file(file.duration_frames(), 1.0).unwrap();
-        assert_eq!(sampler.elapsed(), file.duration_frames());
+        sampler.seek_file(file.info().duration_frames, 1.0).unwrap();
+        assert_eq!(sampler.elapsed(), file.info().duration_frames);
         assert!(sampler.sample(0, 1.0).iter().all(|value| value.is_finite()));
     }
 }
@@ -113,7 +114,7 @@ fn midi_sampler_external_bank_renders_every_instrument() {
     .unwrap();
     let mut audible = 0;
     let mut peak = 0.0_f32;
-    for instrument in bank.instruments() {
+    for instrument in acacia_audio_midi::engine::bank_instruments(&bank) {
         let region = &instrument.regions[0];
         let key = region.sample_options.root_key.clamp(region.keys.low, region.keys.high);
         let channel = if instrument.drums { 9 } else { 0 };
@@ -152,7 +153,7 @@ fn midi_sampler_external_bank_renders_every_instrument() {
     }
     eprintln!(
         "MIDI external bank: {audible}/{} instruments audible, peak={peak:.6}",
-        bank.instruments().len()
+        acacia_audio_midi::engine::bank_instruments(&bank).len()
     );
     assert!(audible > 0);
 }

@@ -11,7 +11,7 @@ fn managed_input_subscriptions_read_independently_through_the_common_abi() {
     let (mut writer, reader) = ring(32, 1, &clock(48_000));
     let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();
-    let session_id = input.retain_managed(session);
+    let session_id = acacia_audio_io::engine::retain_managed_input(&mut input, session);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(input);
     world.insert_resource(acacia_audio_pcm::managed::ManagedSubscriptions::default());

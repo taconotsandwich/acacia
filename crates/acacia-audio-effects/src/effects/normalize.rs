@@ -145,7 +145,7 @@ impl AudioEffectProcessor for Normalize {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        AudioEffectKind::Normalize.name()
+        crate::engine::effect_name(AudioEffectKind::Normalize)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Normalize

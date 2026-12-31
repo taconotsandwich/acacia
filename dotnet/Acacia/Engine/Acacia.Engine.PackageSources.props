@@ -827,8 +827,8 @@
     <Compile Include="Audio/AudioInputSession.cs" />
     <Compile Include="Audio/AudioInputSessionId.cs" />
     <Compile Include="AudioInputDiagnostics.cs" />
-    <Compile Include="AudioInputDriftOptions.cs" />
-    <Compile Include="AudioInputDriftStatus.cs" />
+    <Compile Include="Audio/AudioInputDriftOptions.cs" />
+    <Compile Include="Audio/AudioInputDriftStatus.cs" />
     <Compile Include="Audio/AudioInputFormat.cs" />
     <Compile Include="Audio/AudioInputMonitorOptions.cs" />
     <Compile Include="Audio/AudioInputOptions.cs" />
@@ -865,6 +865,7 @@
     <Compile Include="Audio/MidiFileDispatch.cs" />
     <Compile Include="Audio/MidiFileDispatchInfo.cs" />
     <Compile Include="Audio/MidiFileDivision.cs" />
+    <Compile Include="Audio/MidiFileDivisionKind.cs" />
     <Compile Include="Audio/MidiFileEvent.cs" />
     <Compile Include="Audio/MidiFileEventInfo.cs" />
     <Compile Include="Audio/MidiFileEventKind.cs" />

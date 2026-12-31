@@ -2,7 +2,7 @@ use acacia_audio_clock::{AudioFade, BeatClock};
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, event::snapshot::AudioSnapshot};
 use acacia_core::AssetId;
@@ -123,8 +123,8 @@ impl Harness {
     }
 }
 
-fn definition(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn definition(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

@@ -38,7 +38,7 @@ fn processor_factory_admission_precedes_metadata_copies_and_context_ownership() 
     drop(factory);
     assert_eq!(retained.name(), "budgeted");
     assert_eq!(
-        retained.parameters()[3].default_value(),
+        acacia_audio_effects::engine::default_value(&retained.parameters()[3]),
         AudioEffectParameterValue::from(&[1][..])
     );
     assert_eq!(memory.usage(None).reserved_bytes, reserved);

@@ -24,10 +24,7 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
     let mut world = World::new();
     world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
     let input = IntoFfi::into_ffi(AudioListener {
-        state: acacia_audio_spatial::spatial::ListenerState {
-            position: glam::Vec3::X * 7.0,
-            ..Default::default()
-        },
+        position: glam::Vec3::X * 7.0,
         weight: 0.25,
         ..Default::default()
     });

@@ -34,7 +34,8 @@ Package: `acacia-audio`. Zone: tooling.
   `opus`, `qoa` and `mp3` sources.
 - `DocumentImporter<T>`: a `TypedDataImporter` for one runtime document
   type `T`.
-- `AudioDocument`: what importing needs of a document beyond serde:
+- `AudioDocument`: what importing needs of a document beyond serde: the
+  `Asset` the runtime loads it as, and
   `check`, `check_nesting`, `check_started`, `references_mut`.
 
 ## Flow

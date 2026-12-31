@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioState;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
@@ -30,7 +30,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
     (id, counters)
 }
 
-fn event() -> AudioEvent {
+fn event() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![AudioEffectPreset {
         effect: EffectDefinition::Registered {

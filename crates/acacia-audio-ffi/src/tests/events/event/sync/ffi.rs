@@ -4,7 +4,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::{AudioEvents, AudioPlugin};
 use acacia_audio_event_model::Timeline;
-use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode};
 use acacia_audio_mixer::{
     config::AudioMixerSettings, event::automation::Automation, event::automation::AutomationTarget,
     event::bus_bindings::AudioBusBindings, event::bus_meters::AudioBusMeter,
@@ -24,7 +24,7 @@ fn owner_scope_crosses_the_c_abi() {
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let mut events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
-    let definition = AudioEvent {
+    let definition = AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

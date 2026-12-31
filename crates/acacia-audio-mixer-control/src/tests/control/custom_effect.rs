@@ -132,7 +132,9 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(h.render(), 0.5);
     h.mixer.set_effect_param(slot, 0, 10.0).unwrap();
     assert_eq!(
-        h.mixer.effect_param(slot, 0).and_then(|value| value.float()),
+        h.mixer
+            .effect_param(slot, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(4.0),
         "clamped by the table"
     );
@@ -174,16 +176,28 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
     assert_eq!(h.render(), 0.25);
     h.mixer.set_effect_param(slot, 0, 2.0).unwrap();
     assert_eq!(h.render(), 0.25, "the snapshot holds the parameter");
-    assert_eq!(h.mixer.effect_param(slot, 0).and_then(|value| value.float()), Some(2.0));
+    assert_eq!(
+        h.mixer
+            .effect_param(slot, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
+        Some(2.0)
+    );
 
     // A replacement starts at the override before any snapshot update.
     h.mixer.remove_effect(slot).unwrap();
     let replacement = h.add_scale();
     assert_eq!(replacement.slot, slot.slot);
     assert_ne!(replacement.generation, slot.generation);
-    assert_eq!(h.mixer.effect_param(slot, 0).and_then(|value| value.float()), None);
     assert_eq!(
-        h.mixer.effect_param(replacement, 0).and_then(|value| value.float()),
+        h.mixer
+            .effect_param(slot, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
+        None
+    );
+    assert_eq!(
+        h.mixer
+            .effect_param(replacement, 0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(1.0)
     );
     assert_eq!(h.render(), 0.25);

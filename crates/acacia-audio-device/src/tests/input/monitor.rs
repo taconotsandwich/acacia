@@ -173,11 +173,19 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     AudioState::of_mut(&mut rig.audio).reconcile_voices();
     assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Invalid);
-    rig.input.lock().reap_monitor();
-    assert_eq!(rig.input.lock().retired.len(), 1, "the mixer still holds the ring");
+    acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
+    assert_eq!(
+        acacia_audio_io::engine::lock_input_session(&rig.input).retired.len(),
+        1,
+        "the mixer still holds the ring"
+    );
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    rig.input.lock().reap_monitor();
-    assert!(rig.input.lock().retired.is_empty());
+    acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
+    assert!(
+        acacia_audio_io::engine::lock_input_session(&rig.input)
+            .retired
+            .is_empty()
+    );
     rig.writer.write(&[0.5; BLOCK]);
     assert_eq!(rig.input.diagnostics().monitor_overflow_frames, 0);
 }
@@ -197,10 +205,14 @@ fn stopping_the_capture_lets_the_voice_play_out_its_queue() {
     assert_eq!(output[..LATENCY_FRAMES], signal[..]);
     assert!(output[LATENCY_FRAMES..].iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
-    assert_eq!(rig.input.lock().retired.len(), 1);
+    assert_eq!(acacia_audio_io::engine::lock_input_session(&rig.input).retired.len(), 1);
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    rig.input.lock().reap_monitor();
-    assert!(rig.input.lock().retired.is_empty());
+    acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
+    assert!(
+        acacia_audio_io::engine::lock_input_session(&rig.input)
+            .retired
+            .is_empty()
+    );
 }
 
 #[test]
@@ -209,15 +221,19 @@ fn a_lost_device_ends_the_monitor_with_the_capture() {
     let voice = rig.monitor(LATENCY_MS);
     rig.writer.shared().report_lost("unplugged".to_string());
 
-    assert!(rig.input.lock().take_lost());
+    assert!(acacia_audio_io::engine::lock_input_session(&rig.input).take_lost());
     assert!(!rig.input.is_capturing());
     assert_eq!(rig.input.monitor_voice(), None);
-    assert_eq!(rig.input.lock().retired.len(), 1);
+    assert_eq!(acacia_audio_io::engine::lock_input_session(&rig.input).retired.len(), 1);
     rig.render(BLOCK, 1);
     assert!(!rig.mixer.active_voices.contains_key(&voice));
     assert_eq!(rig.mixer.drain_reclaims(), 1);
-    rig.input.lock().reap_monitor();
-    assert!(rig.input.lock().retired.is_empty());
+    acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
+    assert!(
+        acacia_audio_io::engine::lock_input_session(&rig.input)
+            .retired
+            .is_empty()
+    );
 }
 
 #[test]
@@ -235,7 +251,7 @@ fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
     app.update();
 
     assert_eq!(input.monitor_voice(), None);
-    assert!(input.lock().retired.is_empty());
+    assert!(acacia_audio_io::engine::lock_input_session(&input).retired.is_empty());
     assert!(input.is_capturing());
 }
 
@@ -371,10 +387,10 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     assert_eq!(rig.render(BLOCK, 1), vec![0.25; BLOCK]);
     rig.input.stop_monitor(&mut rig.audio, AudioFade::IMMEDIATE).unwrap();
     rig.apply_commands();
-    rig.input.lock().reap_monitor();
+    acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     rig.mixer.drain_reclaims();
-    rig.input.lock().reap_monitor();
+    acacia_audio_io::engine::lock_input_session(&rig.input).reap_monitor();
     assert!(memory.usage(None).reserved_bytes > 0);
     AudioState::of_mut(&mut rig.audio).reconcile_voices();
     assert_eq!(

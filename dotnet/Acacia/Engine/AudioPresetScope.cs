@@ -38,7 +38,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
                 {
                     Bus = sends[slot].Bus.Value,
                     Level = sends[slot].Level,
-                    PreFader = sends[slot].PreFader ? (byte)1 : (byte)0,
+                    PreFader = sends[slot].Tap == AudioSendTap.PreFader ? (byte)1 : (byte)0,
                 };
             }
 

@@ -1,5 +1,26 @@
 use serde::{Deserialize, Serialize};
 
+/// The gain of a custom falloff at one distance. Documents author it as a
+/// `[distance, gain]` pair.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(from = "(f32, f32)", into = "(f32, f32)")]
+pub struct AudioAttenuationPoint {
+    pub distance: f32,
+    pub gain: f32,
+}
+
+impl From<(f32, f32)> for AudioAttenuationPoint {
+    fn from((distance, gain): (f32, f32)) -> Self {
+        Self { distance, gain }
+    }
+}
+
+impl From<AudioAttenuationPoint> for (f32, f32) {
+    fn from(point: AudioAttenuationPoint) -> Self {
+        (point.distance, point.gain)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum AudioAttenuationMode {
     Linear,
@@ -7,9 +28,9 @@ pub enum AudioAttenuationMode {
     #[default]
     InverseSquared,
     Logarithmic,
-    /// Custom curve: Vec of (distance, gain) pairs, linearly interpolated.
+    /// Points in rising distance, linearly interpolated.
     Custom {
-        curve: Vec<(f32, f32)>,
+        curve: Vec<AudioAttenuationPoint>,
     },
 }
 
@@ -26,41 +47,6 @@ impl Default for AudioAttenuation {
             min_distance: 1.0,
             max_distance: 100.0,
             model: AudioAttenuationMode::InverseSquared,
-        }
-    }
-}
-
-impl AudioAttenuationMode {
-    /// Evaluate attenuation at a given distance.
-    /// Returns a gain value in [0.0, 1.0].
-    pub fn evaluate(&self, distance: f32, min_distance: f32, max_distance: f32) -> f32 {
-        let distance = distance.clamp(min_distance, max_distance);
-        let range = max_distance - min_distance;
-        if range <= 0.0 {
-            return 1.0;
-        }
-
-        match self {
-            AudioAttenuationMode::Linear => 1.0 - (distance - min_distance) / range,
-            AudioAttenuationMode::Inverse => min_distance / distance,
-            AudioAttenuationMode::InverseSquared => {
-                let ratio = min_distance / distance;
-                ratio * ratio
-            }
-            AudioAttenuationMode::Logarithmic => {
-                let ln_ratio = (max_distance / min_distance).ln();
-                if ln_ratio <= 0.0 {
-                    return 1.0;
-                }
-                (1.0 - (distance / min_distance).ln() / ln_ratio).clamp(0.0, 1.0)
-            }
-            AudioAttenuationMode::Custom { curve } => {
-                if curve.is_empty() {
-                    1.0
-                } else {
-                    acacia_curve::sample_linear_pairs(curve, distance)
-                }
-            }
         }
     }
 }

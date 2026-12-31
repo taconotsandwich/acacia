@@ -4,7 +4,7 @@ use acacia_audio_mixer::mixer::state::VoiceSampleSource;
 
 use crate::RecordedSource;
 use acacia_audio_effects::AudioProcessorSnapshotError;
-use acacia_audio_source_graph::runtime::GraphRenderer;
+use acacia_audio_source_graph::engine::GraphRenderer;
 
 pub(super) fn prepare(mixer: &mut MixerEngine) {
     for voice in mixer.checkpoint_voices_mut() {

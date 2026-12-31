@@ -1,18 +1,18 @@
 use super::*;
 use acacia_audio_effects::AudioProcessorSnapshotError;
 
-use crate::runtime::snapshot::values::SavedSample;
+use crate::engine::snapshot::values::SavedSample;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 #[derive(Serialize, Deserialize)]
-pub(in crate::runtime) struct SavedEvent<V = SavedSample> {
+pub(in crate::engine) struct SavedEvent<V = SavedSample> {
     id: u64,
     at: u64,
     index: usize,
     value: V,
 }
-pub(in crate::runtime) struct Events<'a>(&'a PendingControls);
+pub(in crate::engine) struct Events<'a>(&'a PendingControls);
 
 impl Serialize for Events<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -30,7 +30,7 @@ impl Serialize for Events<'_> {
 }
 
 impl PendingControls {
-    pub(in crate::runtime) fn snapshot(&self) -> Result<(u64, u64, Events<'_>), AudioProcessorSnapshotError> {
+    pub(in crate::engine) fn snapshot(&self) -> Result<(u64, u64, Events<'_>), AudioProcessorSnapshotError> {
         if self.replay.is_some() || (!self.capture_prepared && self.consumer.slots() != 0) {
             return Err(AudioProcessorSnapshotError::Unsupported);
         }
@@ -39,7 +39,7 @@ impl PendingControls {
         Ok((self.tick, self.order, Events(self)))
     }
 
-    pub(in crate::runtime) fn restore(
+    pub(in crate::engine) fn restore(
         &mut self,
         tick: u64,
         order: u64,

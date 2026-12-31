@@ -164,7 +164,7 @@ pub(super) fn visit_voice_streams(
 }
 
 fn trace_graph(
-    renderer: &mut acacia_audio_source_graph::runtime::GraphRenderer,
+    renderer: &mut acacia_audio_source_graph::engine::GraphRenderer,
     buffer: Option<&Arc<InputCaptureBuffer>>,
 ) {
     for (_, clip) in renderer.recording_clips_mut() {

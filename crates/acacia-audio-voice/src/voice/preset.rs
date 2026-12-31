@@ -83,7 +83,7 @@ impl AudioEffectPreset {
                     }
                     Ok(())
                 })?;
-                self.validate_parameters(config.kind().params())
+                self.validate_parameters(acacia_audio_effects::engine::effect_params(config.kind()))
             }
             EffectDefinition::Registered { processor } => validate_processor_name(processor),
         }
@@ -91,10 +91,12 @@ impl AudioEffectPreset {
 
     pub fn validate_parameters(&self, parameters: &[AudioEffectParameterInfo]) -> Result<(), AudioError> {
         for (index, value) in &self.parameters {
-            parameters
-                .get(*index)
-                .ok_or_else(|| invalid("unknown preset parameter"))?
-                .clamp(value.borrowed())?;
+            acacia_audio_effects::engine::clamp_value(
+                parameters
+                    .get(*index)
+                    .ok_or_else(|| invalid("unknown preset parameter"))?,
+                acacia_audio_effects::engine::borrowed_value(value),
+            )?;
         }
         Ok(())
     }

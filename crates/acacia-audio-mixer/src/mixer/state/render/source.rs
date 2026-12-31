@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::ChannelMixMatrixInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 pub(super) enum SourceRenderResult {
     Finished,
     Skipped,
@@ -16,8 +16,8 @@ pub(super) fn voice_doppler(voice: &ActiveVoice, listener: &ListenerSet, speed_o
                 doppler_pitch(
                     spatial.position,
                     spatial.velocity,
-                    listener.state.position,
-                    listener.state.velocity,
+                    listener.position,
+                    listener.velocity,
                     speed_of_sound,
                 )
             }),

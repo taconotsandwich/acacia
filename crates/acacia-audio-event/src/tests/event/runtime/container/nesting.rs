@@ -4,6 +4,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
@@ -40,14 +41,14 @@ fn multi(selection: SelectionMode, clips: &[&str], events: &[&str]) -> Instrumen
     }
 }
 
-fn named(name: &str, instrument: Instrument) -> AudioEvent {
+fn named(name: &str, instrument: Instrument) -> AudioEventDefinition {
     let mut event = definition(instrument);
     event.name = name.into();
     event
 }
 
 /// One layer through an event and one as a clip, summing to `BLEND`.
-fn blend() -> AudioEvent {
+fn blend() -> AudioEventDefinition {
     named("blend", layered(vec![layer_event("low"), layer_clip("high")]))
 }
 
@@ -211,7 +212,10 @@ fn a_cycle_through_entries_is_rejected() {
     );
     asset(&mut h, "blend", named("blend", layered(vec![layer_event("cycle")])));
     let cycle = h.definitions["cycle"].get().unwrap();
-    let root = h.events.create(cycle).unwrap();
+    let root = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(&cycle)))
+        .unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     run_until_stopped(&mut h, root);
@@ -229,7 +233,10 @@ fn a_layer_naming_its_own_event_is_rejected_and_silences_the_event() {
         named("own", layered(vec![layer_clip("high"), layer_event("own")])),
     );
     let own = h.definitions["own"].get().unwrap();
-    let root = h.events.create(own).unwrap();
+    let root = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(&own)))
+        .unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
     let error = error_of(&h, root);
@@ -256,17 +263,19 @@ fn a_bank_closure_reaches_every_leaf_of_a_nested_container() {
     let definitions = banks.create("definitions").unwrap();
     let low = clip(LOW);
     let high = clip(HIGH);
-    let single = loaded(definition(Instrument::Single {
-        clip: low.id().to_string(),
-    }));
-    let inner = loaded(definition(layered(vec![
+    let single = loaded(acacia_audio_event_model::AudioEvent::from(definition(
+        Instrument::Single {
+            clip: low.id().to_string(),
+        },
+    )));
+    let inner = loaded(acacia_audio_event_model::AudioEvent::from(definition(layered(vec![
         layer_event(&single.id().to_string()),
         layer_clip(&high.id().to_string()),
-    ])));
-    let sequence = loaded(named(
+    ]))));
+    let sequence = loaded(acacia_audio_event_model::AudioEvent::from(named(
         "sequence",
         multi(SelectionMode::Sequential, &[], &[&inner.id().to_string()]),
-    ));
+    )));
     for (name, handle) in [("low", &low), ("high", &high)] {
         let asset = AudioBankAsset::try_from(handle).unwrap();
         banks.insert(clips, name, asset).unwrap();
@@ -338,7 +347,7 @@ fn a_layer_waits_for_every_asset() {
     h.tick();
     level(&h.render(64), 0.0);
     assert!(h.events.instance(root).unwrap().voices.is_empty());
-    acacia_loader::engine::handle_set_loaded(&loading, named("low", Instrument::Single { clip: "low".into() }));
+    acacia_loader::engine::handle_set_loaded(&loading, named("low", Instrument::Single { clip: "low".into() }).into());
     h.tick();
     level(&h.render(64), BLEND);
 }

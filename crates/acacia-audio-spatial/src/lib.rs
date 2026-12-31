@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod ambisonic;
+pub mod engine;
 pub mod geometry;
 pub mod reverb_inspect;
 pub mod reverb_send;
@@ -21,8 +22,8 @@ pub use geometry::{
 pub use reverb_inspect::{ListenerReverbInspection, ReverbZoneContribution};
 pub use reverb_send::{AudioReverbSend, AudioZoneBindings, MAX_LISTENER_MASK, MAX_REVERB_BUSES};
 pub use reverb_snapshot::{
-    MAX_PARRY_STACK_DEPTH, PreparedAudioReverbZones, PreparedAudioReverbZonesInternal, RecordedAudioReverbZones,
-    RecordedAudioReverbZonesInternal, RecordedAudioSendPayload, ZoneMix, compile_audio_reverb_zones,
+    MAX_PARRY_STACK_DEPTH, PreparedAudioReverbZones, RecordedAudioReverbZones, RecordedAudioSendPayload, ZoneMix,
+    compile_audio_reverb_zones,
 };
 #[cfg(feature = "dimension-2d")]
 pub use reverb_snapshot::{RecordedAudioRoomSend2D, RecordedAudioSoftSend2D};
@@ -30,7 +31,7 @@ pub use reverb_snapshot::{RecordedAudioRoomSend2D, RecordedAudioSoftSend2D};
 pub use reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSoftSend3D};
 pub use schema::{
     AudioDiffractionSettings, AudioListener2D, AudioListener3D, AudioPortal, AudioReflectSettings, AudioRoom,
-    AudioSurface, AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
+    AudioSurface, AudioSurfaceMaterial, AudioSurfaceMaterialDefinition, MultiPositionEmitter, MultiPositionMode,
 };
 pub use spatial::PreparedAttenuation;
 pub use spatial::hrtf::{AudioSpatializer, HrtfSpatializer, PanningSpatializer};
@@ -41,7 +42,6 @@ pub use spatial::listeners::{
 };
 pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{
-    ListenerState,
     attenuation::{AudioAttenuation, AudioAttenuationMode},
     cone::AudioCone,
     doppler::doppler_pitch,

@@ -283,7 +283,7 @@ impl<M: FilterMode> AudioEffectProcessor for Filter<M> {
     }
 
     fn name(&self) -> &'static str {
-        M::KIND.name()
+        crate::engine::effect_name(M::KIND)
     }
 
     fn kind(&self) -> AudioEffectKind {

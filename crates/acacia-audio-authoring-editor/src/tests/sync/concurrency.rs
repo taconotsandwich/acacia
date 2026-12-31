@@ -1,6 +1,9 @@
 //! Concurrency settings, their conflicts, and their round trip.
 
-use acacia_audio::{AudioConcurrencySettings, AudioEvent, AudioMixerSettings, EventCommand, Instrument, StealingMode};
+use acacia_audio::engine::Validate;
+use acacia_audio::{
+    AudioConcurrencySettings, AudioEventDefinition, AudioMixerSettings, EventCommand, Instrument, StealingMode,
+};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use super::concurrency::{ConcurrencyForm, concurrency_problems, known_groups};
@@ -18,7 +21,7 @@ fn form(groups: &str, max_instances: &str, priority: &str, stealing: &str) -> Co
 }
 
 /// `form` on the fixture event, held to what the runtime accepts.
-fn applied(form: &ConcurrencyForm) -> Result<AudioEvent, acacia_audio_session_editor::document::PanelError> {
+fn applied(form: &ConcurrencyForm) -> Result<AudioEventDefinition, acacia_audio_session_editor::document::PanelError> {
     let mut event = event();
     form.apply(&mut event)?;
     event.validate()?;
@@ -35,7 +38,7 @@ fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     }
 }
 
-fn messages(event: &AudioEvent, others: &[(String, AudioEvent)], voices: u32) -> Vec<String> {
+fn messages(event: &AudioEventDefinition, others: &[(String, AudioEventDefinition)], voices: u32) -> Vec<String> {
     // Every group the event joins is declared, and holds whatever it could ask.
     let concurrency = event.concurrency.iter().map(|name| group(name, 4096)).collect();
     let mixer = AudioMixerSettings {
@@ -49,7 +52,7 @@ fn messages(event: &AudioEvent, others: &[(String, AudioEvent)], voices: u32) ->
         .collect()
 }
 
-fn other(path: &str, change: impl FnOnce(&mut AudioEvent)) -> (String, AudioEvent) {
+fn other(path: &str, change: impl FnOnce(&mut AudioEventDefinition)) -> (String, AudioEventDefinition) {
     let mut document = event();
     document.name = "other".to_string();
     change(&mut document);
@@ -205,7 +208,7 @@ fn the_settings_round_trip_through_the_document() {
         let typed = form("music\nvoices", "2", "200", stealing);
         let text = merged(EVENT, |event| typed.apply(event).unwrap());
         assert!(text.contains("# Footsteps on every surface."), "{text}");
-        let read: AudioEvent = toml::from_str(&text).unwrap();
+        let read: AudioEventDefinition = toml::from_str(&text).unwrap();
         assert_eq!(ConcurrencyForm::of(&read), typed);
         read.validate().unwrap();
     }

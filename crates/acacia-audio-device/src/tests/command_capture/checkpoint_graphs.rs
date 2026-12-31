@@ -20,8 +20,8 @@ use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 use super::*;
-use acacia_audio_source_graph::runtime::replacement::GraphVoice;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoice;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 pub(super) fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioClip>) -> AudioSourceGraph {
@@ -182,7 +182,14 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         let data: Arc<[f32]> = streams::pcm(16000, 1).into();
         let weak = Arc::downgrade(&data);
         let clip = Arc::new(if cached {
-            AudioClip::streaming(Default::default(), AudioCodec::Wav, 24000, 1, 16000, 16000.0 / 24000.0)
+            acacia_audio_core::engine::streaming_clip(
+                Default::default(),
+                AudioCodec::Wav,
+                24000,
+                1,
+                16000,
+                16000.0 / 24000.0,
+            )
         } else {
             AudioClip::buffered(Arc::clone(&data), 24000, 1, 16000, 16000.0 / 24000.0)
         });
@@ -204,7 +211,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
                             )))
                         },
                     )
-                    .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+                    .map(|clip| clip as Box<dyn acacia_audio_source_graph::engine::clip::GraphClip>)
                 },
             )
             .unwrap();
@@ -261,7 +268,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
 #[cfg(feature = "wav")]
 #[test]
 fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings() {
-    let clip = Arc::new(AudioClip::streaming(
+    let clip = Arc::new(acacia_audio_core::engine::streaming_clip(
         Default::default(),
         AudioCodec::Wav,
         24000,
@@ -291,7 +298,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
                         ))
                     },
                 )
-                .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+                .map(|clip| clip as Box<dyn acacia_audio_source_graph::engine::clip::GraphClip>)
             },
         )
         .unwrap();

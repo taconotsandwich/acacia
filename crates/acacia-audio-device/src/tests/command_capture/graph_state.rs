@@ -21,9 +21,9 @@ use acacia_audio_voice::voice::granular::AudioGranularOptions;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
-use acacia_audio_source_graph::runtime::GraphRenderer;
-use acacia_audio_source_graph::runtime::replacement::GraphVoice;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::GraphRenderer;
+use acacia_audio_source_graph::engine::replacement::GraphVoice;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
 fn prepare(definition: &AudioSourceGraphDefinition) -> AudioSourceGraph {
@@ -353,7 +353,7 @@ fn command_capture_graph_history_preserves_pending_controls_without_releasing_cr
 #[test]
 fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     let mut run = Run::new();
-    let clip = Arc::new(AudioClip::streaming(
+    let clip = Arc::new(acacia_audio_core::engine::streaming_clip(
         Default::default(),
         AudioCodec::Wav,
         24000,
@@ -403,7 +403,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
                         ))
                     },
                 )
-                .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+                .map(|clip| clip as Box<dyn acacia_audio_source_graph::engine::clip::GraphClip>)
             },
         )
         .unwrap();

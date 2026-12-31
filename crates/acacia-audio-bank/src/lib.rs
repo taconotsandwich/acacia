@@ -24,6 +24,7 @@ use acacia_audio_core::{AudioClip, AudioError};
 
 #[cfg(feature = "test-support")]
 pub mod asset;
+pub mod engine;
 
 #[cfg(not(feature = "test-support"))]
 mod asset;

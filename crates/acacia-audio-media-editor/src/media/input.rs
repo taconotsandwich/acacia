@@ -28,7 +28,6 @@ use acacia_audio_session_editor::output::{follow_play, preview_output};
 
 pub mod backend;
 #[cfg(any(test, feature = "benchmarks"))]
-#[doc(hidden)]
 pub mod close_workload;
 mod rig;
 

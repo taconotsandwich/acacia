@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEvent, AudioMixerSettings, Instrument, StealingMode};
+use acacia_audio::{AudioEventDefinition, AudioMixerSettings, Instrument, StealingMode};
 use acacia_ui_api::UIEvent;
 
 use acacia_audio_mixer_editor::mixer::event_group_problems;
@@ -57,7 +57,7 @@ pub(super) struct ConcurrencyForm {
 }
 
 impl ConcurrencyForm {
-    pub(super) fn of(event: &AudioEvent) -> Self {
+    pub(super) fn of(event: &AudioEventDefinition) -> Self {
         Self {
             groups: event.concurrency.join("\n"),
             max_instances: event.max_instances.to_string(),
@@ -68,7 +68,7 @@ impl ConcurrencyForm {
 
     /// Put these fields on `event`. A group is its line as written, and the
     /// document's checks hold the result to what the runtime accepts.
-    pub(super) fn apply(&self, event: &mut AudioEvent) -> Result<(), PanelError> {
+    pub(super) fn apply(&self, event: &mut AudioEventDefinition) -> Result<(), PanelError> {
         let max_instances = whole("Instance limit", &self.max_instances)?;
         let priority = whole("Priority", &self.priority)?;
         event.stealing = named(&STEALING_MODES, "a stealing mode", &self.stealing).map_err(PanelError::InvalidInput)?;
@@ -102,8 +102,8 @@ fn look_alike(a: &str, b: &str) -> bool {
 /// What saves and plays but conflicts: settings that each hold on their own and
 /// work against each other, here or across the project's other events.
 pub(super) fn concurrency_problems(
-    event: &AudioEvent,
-    others: &[(String, AudioEvent)],
+    event: &AudioEventDefinition,
+    others: &[(String, AudioEventDefinition)],
     mixer: &AudioMixerSettings,
 ) -> Vec<Diagnostic> {
     let voices = mixer.virtual_voices;
@@ -164,7 +164,7 @@ pub(super) fn concurrency_problems(
 }
 
 /// Every group the project's events join, each with the events in it.
-pub(super) fn known_groups(event: &AudioEvent, others: &[(String, AudioEvent)]) -> Vec<String> {
+pub(super) fn known_groups(event: &AudioEventDefinition, others: &[(String, AudioEventDefinition)]) -> Vec<String> {
     let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let events = std::iter::once(event).chain(others.iter().map(|(_, other)| other));
     for member in events {
@@ -185,7 +185,7 @@ pub(super) fn known_groups(event: &AudioEvent, others: &[(String, AudioEvent)]) 
 /// The conflicts within the document. Those across the project show on the panel,
 /// where the document's own path is known.
 fn check_concurrency(text: &str) -> Vec<Diagnostic> {
-    let Ok(event) = parse_document::<AudioEvent>(text) else {
+    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
         return Vec::new();
     };
     let Ok(mixer) = project_mixer() else {
@@ -200,7 +200,7 @@ struct ConcurrencyPanel {
 
 impl ConcurrencyPanel {
     fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         self.form = ConcurrencyForm::of(&event);
         host.set_text(GROUPS, &self.form.groups)?;
         host.set_text(MAX_INSTANCES, &self.form.max_instances)?;

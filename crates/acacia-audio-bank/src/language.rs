@@ -8,13 +8,14 @@ use acacia_core::AssetId;
 use super::{AudioBank, AudioBankAsset, AudioBankLease, AudioBanks, Registry, invalid, validate_name};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::buffer::DspBuffer;
+use acacia_audio_event_model::engine::language_variants_definition;
 use acacia_audio_event_model::schema::AudioLanguageVariants;
 
 impl<H: ControlHost> AudioBankAsset<H> {
     /// What this asset means in `language`, when it is a language document.
     pub(super) fn language_reference(&self, language: Option<&str>) -> Option<&str> {
         match self {
-            Self::LanguageVariants(_, document) => Some(document.reference_for(language)),
+            Self::LanguageVariants(_, document) => Some(language_variants_definition(document).reference_for(language)),
             _ => None,
         }
     }
@@ -31,7 +32,11 @@ impl<H: ControlHost> AudioBanks<H> {
         validate_name(language)?;
         let mut registry = self.lock();
         let documents = registry.remaining_documents();
-        let targets = || documents.iter().map(|document| document.reference_for(Some(language)));
+        let targets = || {
+            documents
+                .iter()
+                .map(|document| language_variants_definition(document).reference_for(Some(language)))
+        };
         for target in targets() {
             registry.resident_reference(target)?;
         }

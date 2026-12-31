@@ -2,6 +2,7 @@
 //! of them. Blending is the runtime's: an audition renders the real mix through
 //! the current mixer, and never works out a weighted sum here.
 
+use acacia_audio::engine::Validate;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::f32::consts::TAU;
@@ -75,13 +76,12 @@ pub fn plan_set_effect_value(
         })?;
     let kind = editable_kind(effect, slot)?;
     let param = descriptor(kind, parameter)?;
-    let number = parameter_value(param, value)?
-        .float()
-        .ok_or_else(|| MixerDocumentError::NonFloatParameter {
+    let number = acacia_audio_effects::engine::float_value(&parameter_value(param, value)?).ok_or_else(|| {
+        MixerDocumentError::NonFloatParameter {
             name: parameter.to_owned(),
-        })?;
-    let index = kind
-        .params()
+        }
+    })?;
+    let index = acacia_audio_effects::engine::effect_params(kind)
         .iter()
         .position(|other| other.name == param.name)
         .and_then(|index| u8::try_from(index).ok())
@@ -125,11 +125,19 @@ fn effect_entry_name(mixer: &str, bus: &str, slot: u8, index: u8) -> String {
             .get(slot)
             .ok_or_else(|| format!("{bus} has no effect {slot}"))?;
         let kind = editable_kind(effect, slot).map_err(|error| error.to_string())?;
-        let param = kind
-            .params()
+        let param = acacia_audio_effects::engine::effect_params(kind)
             .get(usize::from(index))
-            .ok_or_else(|| format!("{} has no parameter {index}", kind.name()))?;
-        Ok(format!("{} {}", kind.name(), param.name))
+            .ok_or_else(|| {
+                format!(
+                    "{} has no parameter {index}",
+                    acacia_audio_effects::engine::effect_name(kind)
+                )
+            })?;
+        Ok(format!(
+            "{} {}",
+            acacia_audio_effects::engine::effect_name(kind),
+            param.name
+        ))
     };
     named().unwrap_or_else(|problem| format!("parameter {index}, kept as written: {problem}"))
 }

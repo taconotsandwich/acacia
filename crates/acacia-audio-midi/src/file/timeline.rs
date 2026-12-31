@@ -18,6 +18,15 @@ pub struct MidiFileTimedEvent<'a> {
     pub event: &'a MidiFileEvent,
 }
 
+/// The length of a timeline and what it was built for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MidiFileTimelineInfo {
+    pub duration_frames: u64,
+    pub sample_rate: u32,
+    pub event_count: u32,
+    pub sequence: u16,
+}
+
 /// Immutable file data is shared with the source file. Building the sample
 /// timeline allocates only event positions, outside the audio callback.
 #[derive(Debug, Clone)]
@@ -29,33 +38,38 @@ pub struct MidiFileTimeline {
 }
 
 impl MidiFileTimeline {
-    #[doc(hidden)]
-    pub fn sample_rate(&self) -> u32 {
-        self.sample_rate
+    pub fn info(&self) -> MidiFileTimelineInfo {
+        MidiFileTimelineInfo {
+            duration_frames: self.duration_frames(),
+            sample_rate: self.sample_rate,
+            event_count: self.event_count() as u32,
+            sequence: self.sequence,
+        }
     }
 
-    #[doc(hidden)]
-    pub fn sequence(&self) -> u16 {
-        self.sequence
+    /// An event in playing order.
+    pub fn get_event(&self, index: u32) -> Result<MidiFileTimedEvent<'_>, AudioError> {
+        self.timed_event(index as usize)
+            .ok_or_else(|| invalid("event index is outside the timeline"))
     }
 
-    #[doc(hidden)]
-    pub fn duration_frames(&self) -> u64 {
-        self.positions.last().map_or(0, |event| event.sample)
-    }
-
-    #[doc(hidden)]
-    pub fn event_count(&self) -> usize {
-        self.positions.len()
-    }
-
-    #[doc(hidden)]
-    pub fn event(&self, index: usize) -> Option<MidiFileTimedEvent<'_>> {
+    pub(crate) fn timed_event(&self, index: usize) -> Option<MidiFileTimedEvent<'_>> {
         self.positions.get(index).map(|position| self.at(*position))
     }
 
-    #[doc(hidden)]
-    pub fn events(&self) -> impl ExactSizeIterator<Item = MidiFileTimedEvent<'_>> {
+    pub(crate) fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub(crate) fn duration_frames(&self) -> u64 {
+        self.positions.last().map_or(0, |event| event.sample)
+    }
+
+    pub(crate) fn event_count(&self) -> usize {
+        self.positions.len()
+    }
+
+    pub(crate) fn events(&self) -> impl ExactSizeIterator<Item = MidiFileTimedEvent<'_>> {
         self.positions.iter().map(|position| self.at(*position))
     }
 
@@ -73,7 +87,7 @@ impl MidiFileTimeline {
 }
 
 pub(super) fn build(file: &MidiFile, sequence: u16, sample_rate: u32) -> Result<MidiFileTimeline, AudioError> {
-    if sample_rate == 0 || sequence >= file.sequence_count() {
+    if sample_rate == 0 || sequence >= file.info().sequence_count {
         return Err(invalid("invalid timeline sequence or zero sample rate"));
     }
     let independent = file.format == MidiFileFormat::IndependentSequences;

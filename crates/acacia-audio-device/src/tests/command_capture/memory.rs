@@ -16,9 +16,11 @@ fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {
     for on_voice in [false, true] {
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
-        let value = AudioEffectParameterValue::from(&[7; 16][..])
-            .prepare(&run.audio.memory())
-            .unwrap();
+        let value = acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+            &AudioEffectParameterValue::from(&[7; 16][..]),
+            &run.audio.memory(),
+        )
+        .unwrap();
         let command = if on_voice {
             AudioCommand::SetVoiceEffectParam {
                 voice_id: AudioVoiceId(0),
@@ -190,8 +192,10 @@ fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released(
     memory.set_limit(None, reserved).unwrap();
     let recorded = replay.take_recording(id).unwrap();
     assert_eq!(recorded.status, original.status);
-    let (AudioClipData::Buffer(actual), AudioClipData::Buffer(expected)) = (&recorded.clip.data, &original.clip.data)
-    else {
+    let (AudioClipData::Buffer(actual), AudioClipData::Buffer(expected)) = (
+        acacia_audio_core::engine::clip_data(&recorded.clip),
+        acacia_audio_core::engine::clip_data(&original.clip),
+    ) else {
         panic!("recorded buffers")
     };
     assert_eq!(actual, expected);

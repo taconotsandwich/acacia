@@ -210,7 +210,7 @@ impl AudioCommand {
 
 #[derive(Debug)]
 pub enum AudioCommand {
-    #[doc(hidden)]
+    /// A command that carries what the capture recorder observed of it.
     Captured(Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, crate::mixer::MixerEngine>>),
     SetAmbisonicRotation {
         voice_id: AudioVoiceId,
@@ -230,12 +230,12 @@ pub enum AudioCommand {
     PlayGroup(VoiceGroup),
     PlaySourceGraph {
         voice_id: AudioVoiceId,
-        graph: Box<acacia_audio_source_graph::runtime::replacement::GraphVoice>,
+        graph: Box<acacia_audio_source_graph::engine::replacement::GraphVoice>,
         start: VoiceStart,
     },
     ReplaceSourceGraph {
         voice_id: AudioVoiceId,
-        replacement: Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>,
+        replacement: Box<acacia_audio_source_graph::engine::replacement::GraphReplacement>,
     },
     PlayMidi {
         voice_id: AudioVoiceId,

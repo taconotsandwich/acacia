@@ -4,6 +4,7 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioGranularOptions,
     FfiAudioGranularStatus, FfiAudioMixMatrix,
 };
+use acacia_audio_core::engine::Validate;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};

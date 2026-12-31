@@ -239,7 +239,7 @@ pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut FfiAudioQ
 }
 
 pub fn ffi_quantization(value: Quantization) -> FfiAudioQuantization {
-    let (kind, multiple) = value.wire_code();
+    let (kind, multiple) = acacia_audio_clock::engine::wire_code(value);
     FfiAudioQuantization { kind, multiple }
 }
 

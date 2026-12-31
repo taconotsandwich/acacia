@@ -22,7 +22,9 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::AudioState;
-use acacia_audio_event_model::{AudioEvent, EventTransition, Instrument, TransitionDestination, stinger::MusicSync};
+use acacia_audio_event_model::{
+    AudioEvent, AudioEventDefinition, EventTransition, Instrument, TransitionDestination, stinger::MusicSync,
+};
 use acacia_audio_mixer::{event::AudioTransitionLatePolicy, event::transition_status::AudioTransitionPhase};
 
 /// The part of a pending transition that is specific to an event destination.
@@ -73,7 +75,7 @@ pub(in crate::event) struct MusicEntry<'a> {
 /// plus the offset. Resolved before anything starts so a bad name leaves the
 /// source playing.
 pub(in crate::event) fn entry_seconds(
-    definition: &AudioEvent,
+    definition: &AudioEventDefinition,
     marker: Option<&str>,
     offset_seconds: f64,
 ) -> Result<f64, AudioError> {
@@ -243,7 +245,7 @@ impl AudioEvents {
         &mut self,
         owner_id: AudioEventId,
         owner: &EventInstance,
-        definition: Arc<AudioEvent>,
+        definition: Arc<AudioEventDefinition>,
         entry: MusicEntry<'_>,
         parameters: &BTreeMap<String, f32>,
     ) -> Result<AudioEventId, AudioError> {
@@ -402,7 +404,7 @@ impl AudioEvents {
                 |error| error.to_string(),
             )));
         }
-        let Some(definition) = handle.get() else {
+        let Some(definition) = acacia_audio_event_model::engine::loaded_event(handle) else {
             set_phase(instance, AudioTransitionPhase::WaitingForData);
             return Ok(None);
         };
@@ -441,7 +443,7 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
-        definition: Arc<AudioEvent>,
+        definition: Arc<AudioEventDefinition>,
         entry: MusicEntry<'_>,
     ) -> Result<AudioEventId, AudioError> {
         let growth = instance.nested.children.retiring.prepare_growth(1, &self.memory)?;

@@ -317,7 +317,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_bytes(
         // export's contract states.
         let result = value::name("name", unsafe { abi::utf8(name, len) }).and_then(|name| {
             let options = options(codec, load_type, max_frames)?;
-            read(|banks| banks.load_clip_bytes(AudioBank(id), name, bytes, options))
+            read(|banks| acacia_audio_bank::engine::load_clip_bytes(banks, AudioBank(id), name, bytes, options))
         });
         result.map_or_else(|status| status, |()| StatusCode::Ok)
     })

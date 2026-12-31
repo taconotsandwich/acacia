@@ -6,6 +6,7 @@
 //! while decoding.
 
 use acacia_api_desc as desc;
+use acacia_audio_core::engine::Validate;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_loader::Handle;

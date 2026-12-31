@@ -415,10 +415,13 @@ impl AudioEffectProcessor for Scale {
     fn set_param(&mut self, index: usize, value: acacia_audio_effects::effects::AudioEffectParameterValue<'_>) -> bool {
         match Self::PARAMS.get(index) {
             Some(param) => {
-                let Some(value) = value.float() else {
+                let Some(value) = acacia_audio_effects::engine::float_value(&value) else {
                     return false;
                 };
-                self.0 = value.clamp(param.float_bounds().unwrap().0, param.float_bounds().unwrap().1);
+                self.0 = value.clamp(
+                    acacia_audio_effects::engine::float_bounds(param).unwrap().0,
+                    acacia_audio_effects::engine::float_bounds(param).unwrap().1,
+                );
                 true
             }
             None => false,

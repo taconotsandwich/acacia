@@ -88,7 +88,7 @@ fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
         K::Effect { effect, .. } => {
             1 + match &effect.effect {
                 acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(config) => {
-                    config.kind().params().len() as u64
+                    acacia_audio_effects::engine::effect_params(config.kind()).len() as u64
                 }
                 acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. } => {
                     acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS as u64
@@ -108,7 +108,7 @@ fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
     };
     (inputs, outputs)
 }
-#[doc(hidden)]
+/// The memory a prepared graph holds until it is dropped.
 pub struct Storage {
     pub(crate) retained: MemoryReservation,
     _preparation: MemoryReservation,

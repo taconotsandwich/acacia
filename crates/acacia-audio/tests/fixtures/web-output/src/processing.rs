@@ -76,7 +76,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
             Ok(state.effect_latency_frames(handle).unwrap_or_default() as u32)
         } else {
             let lookahead = state.time_stretch_lookahead_frames(voice).map_err(error)?;
-            if lookahead != quality.max_lookahead_frames() {
+            if lookahead != acacia_audio::engine::max_lookahead_frames(quality) {
                 return Err(error("incorrect time-stretch lookahead"));
             }
             Ok(lookahead)

@@ -1,5 +1,6 @@
 use acacia_app::{App, Time};
 use acacia_audio_clock::ports::ScheduleHost as _;
+use acacia_audio_core::engine::Validate;
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::WorldTransform2D;
@@ -13,8 +14,8 @@ use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_spatial::{
-    AudioGeometryDimension, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerZoneFilter, spatial::listeners::MAX_LISTENERS,
+    AudioGeometryDimension, spatial::listeners::AudioListener, spatial::listeners::ListenerZoneFilter,
+    spatial::listeners::MAX_LISTENERS,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -88,12 +89,10 @@ fn sync(
             Candidate {
                 owner: Owner { dimension: 0, entity },
                 listener: AudioListener {
-                    state: ListenerState {
-                        position: transform.position(),
-                        forward: transform.rotation() * glam::Vec3::Z,
-                        up: transform.rotation() * glam::Vec3::Y,
-                        velocity: glam::Vec3::ZERO,
-                    },
+                    position: transform.position(),
+                    forward: transform.rotation() * glam::Vec3::Z,
+                    up: transform.rotation() * glam::Vec3::Y,
+                    velocity: glam::Vec3::ZERO,
                     volume: listener.volume,
                     weight: listener.weight,
                     enabled: true,
@@ -113,12 +112,10 @@ fn sync(
             Candidate {
                 owner: Owner { dimension: 1, entity },
                 listener: AudioListener {
-                    state: ListenerState {
-                        position: transform.position().extend(0.0),
-                        forward: glam::Vec3::NEG_Z,
-                        up: glam::Vec3::Y,
-                        velocity: glam::Vec3::ZERO,
-                    },
+                    position: transform.position().extend(0.0),
+                    forward: glam::Vec3::NEG_Z,
+                    up: glam::Vec3::Y,
+                    velocity: glam::Vec3::ZERO,
                     volume: listener.volume,
                     weight: listener.weight,
                     enabled: true,
@@ -155,8 +152,8 @@ impl ListenerSync {
                     .observed
                     .filter(|(owner, _)| *owner == candidate.owner)
                     .map(|(_, position)| position);
-                let position = candidate.listener.state.position;
-                candidate.listener.state.velocity = acacia_audio_device::state::velocity_from_delta(
+                let position = candidate.listener.position;
+                candidate.listener.velocity = acacia_audio_device::state::velocity_from_delta(
                     previous,
                     position,
                     if dt.is_finite() { dt } else { 0.0 },

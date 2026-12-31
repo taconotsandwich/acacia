@@ -1,9 +1,9 @@
 use super::*;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_midi::sampler::SamplerInternal;
+use acacia_audio_source_graph::engine::GraphRendererControlInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use acacia_audio_source_graph::playback::SourceGraphInternal;
-use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
@@ -33,7 +33,7 @@ impl AudioState {
             let renderer = self.prepare_graph(graph)?;
             return Ok(AudioCommand::PlaySourceGraph {
                 voice_id,
-                graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)?,
+                graph: acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer)?,
                 start,
             });
         }
@@ -51,7 +51,7 @@ impl AudioState {
                 start,
             });
         };
-        match &clip.data {
+        match acacia_audio_core::engine::clip_data(clip) {
             AudioClipData::Buffer(data) => Ok(AudioCommand::PlayVoice {
                 voice_id,
                 source: VoiceSource::Buffer,
@@ -101,7 +101,7 @@ impl AudioState {
     pub(crate) fn prepare_graph(
         &mut self,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
-    ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
+    ) -> Result<Box<acacia_audio_source_graph::engine::GraphRenderer>, AudioError> {
         self.banks.admit(graph.clips())?;
         let driver = graph.has_streams().then(|| self.stream_driver()).transpose()?;
         let memory = self.memory();

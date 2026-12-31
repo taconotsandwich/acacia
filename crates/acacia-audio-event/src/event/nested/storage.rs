@@ -1,4 +1,4 @@
-use super::{AudioEvent, EventInstance, Instrument, NestedState};
+use super::{AudioEventDefinition, EventInstance, Instrument, NestedState};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -31,7 +31,7 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
 pub(in crate::event) struct PreparedReference {
     reference: String,
     inherited_bus: Option<String>,
-    ancestors: DspBuffer<Arc<AudioEvent>>,
+    ancestors: DspBuffer<Arc<AudioEventDefinition>>,
     inherited_parameters: DspBuffer<Option<f32>>,
     storage: MemoryReservation,
 }
@@ -39,7 +39,7 @@ pub(in crate::event) struct PreparedReference {
 impl PreparedReference {
     pub fn new(
         source: &EventInstance,
-        definition: &AudioEvent,
+        definition: &AudioEventDefinition,
         reference: &str,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {

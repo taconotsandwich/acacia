@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_analysis::*;
+use acacia_audio_core::engine::ValidateAt;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -95,15 +96,15 @@ impl RecordedAnalyzerDefinition {
                 layout,
             } => acacia_audio_pcm::recording::validate(*format, *options, layout, options.max_frames as usize)
                 .map(|_| ()),
-            Self::Pcm { format, options } => options.validate(*format),
+            Self::Pcm { format, options } => options.validate_at(*format),
             Self::Loudness { .. } => Ok(()),
-            Self::Envelope { options, sample_rate } => options.validate(*sample_rate),
+            Self::Envelope { options, sample_rate } => options.validate_at(*sample_rate),
             #[cfg(feature = "analysis")]
-            Self::Spectrum { options, sample_rate } => options.validate(*sample_rate).map(|_| ()),
+            Self::Spectrum { options, sample_rate } => options.validate_at(*sample_rate).map(|_| ()),
             #[cfg(feature = "analysis")]
-            Self::ConstantQ { options, sample_rate } => options.validate(*sample_rate),
+            Self::ConstantQ { options, sample_rate } => options.validate_at(*sample_rate),
             #[cfg(feature = "analysis")]
-            Self::Onset { options, sample_rate } => options.validate(*sample_rate).map(|_| ()),
+            Self::Onset { options, sample_rate } => options.validate_at(*sample_rate).map(|_| ()),
         }
     }
 

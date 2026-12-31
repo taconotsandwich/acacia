@@ -43,7 +43,10 @@ fn effect_parameter_storage_refuses_before_allocation_and_releases_with_controls
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let processor = effect.into_effect();
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    assert_eq!(processor.param(0).unwrap().float(), Some(-6.0));
+    assert_eq!(
+        acacia_audio_effects::engine::float_value(&processor.param(0).unwrap()),
+        Some(-6.0)
+    );
 }
 
 #[test]

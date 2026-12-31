@@ -100,7 +100,7 @@ impl AppleCapture {
             .finish();
         Expect::is_true(take.status.finished && take.status.frames >= 2048)?;
         Expect::equal(0, take.status.dropped_frames)?;
-        let AudioClipData::Buffer(samples) = &take.clip.data else {
+        let AudioClipData::Buffer(samples) = acacia_audio::engine::clip_data(&take.clip) else {
             return Err(failure("capture take is not PCM"));
         };
         Expect::equal(

@@ -6,7 +6,7 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioMarkerNotice, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
-use acacia_audio_event_model::{AudioEvent, Instrument, Marker, SelectionMode, StealingMode};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, Marker, SelectionMode, StealingMode};
 
 use acacia_audio_clock::Quantization;
 #[cfg(test)]
@@ -169,8 +169,8 @@ impl Harness {
     }
 }
 
-fn definition(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn definition(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -584,7 +584,7 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
         .unwrap();
     let mut event = definition(Instrument::Single { clip: "tone".into() });
     event.spatializer = Some("event-pan".into());
-    let event = AudioEvent::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
+    let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
     let id = h.events.create(Arc::new(event)).unwrap();
     h.events
         .set_placement(id, AudioPlacement::At3D(glam::Vec3::NEG_X))

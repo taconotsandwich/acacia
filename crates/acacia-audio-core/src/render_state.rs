@@ -17,21 +17,6 @@ pub enum AudioRenderState {
 }
 
 impl AudioRenderState {
-    pub fn from_code(code: u8) -> Self {
-        match code {
-            0 => Self::Pending,
-            1 => Self::Scheduled,
-            2 => Self::Playing,
-            3 => Self::Paused,
-            4 => Self::Stopping,
-            5 => Self::Finished,
-            6 => Self::Stopped,
-            7 => Self::Rejected,
-            9 => Self::Virtualized,
-            _ => Self::Evicted,
-        }
-    }
-
     pub fn is_terminal(self) -> bool {
         matches!(self, Self::Finished | Self::Stopped | Self::Rejected | Self::Evicted)
     }

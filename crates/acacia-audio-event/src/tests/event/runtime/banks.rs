@@ -27,9 +27,9 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
     acacia_loader::engine::handle_set_loading(&child);
     acacia_loader::engine::handle_set_loaded(
         &child,
-        definition(Instrument::Single {
+        acacia_audio_event_model::AudioEvent::from(definition(Instrument::Single {
             clip: source.id().to_string(),
-        }),
+        })),
     );
     banks
         .insert(clips, "tone", AudioBankAsset::try_from(&source).unwrap())
@@ -266,7 +266,7 @@ fn command_child_shares_residency_and_outlives_its_parent() {
     child.name = "child".into();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, child);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(child));
     h.definitions.insert("child".into(), handle);
     let mut parent = definition(Instrument::Single { clip: reference });
     parent.timeline.actions.push(TimelineAction {

@@ -27,7 +27,7 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("line.acaciadata");
     fs::write(&source, DOCUMENT).unwrap();
-    let importer = DocumentImporter::<AudioLanguageVariants>::new();
+    let importer = DocumentImporter::<AudioLanguageVariantsDefinition>::new();
     assert_eq!(importer.type_name(), AudioLanguageVariants::TYPE_NAME);
 
     let path = source.to_str().unwrap();
@@ -73,6 +73,7 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
     let baked = AudioLanguageVariantsLoader
         .load(&fs::read(&output.output_path).unwrap(), &mut LoadContext::new(asset))
         .unwrap();
+    let baked = acacia_audio_event_model::engine::language_variants_definition(&baked);
     assert_eq!(baked.reference_for(None), english.to_string());
     assert_eq!(baked.reference_for(Some("de")), german.to_string());
     assert_eq!(baked.reference_for(Some("fr")), french.to_string());
@@ -85,7 +86,7 @@ fn a_duplicate_language_names_its_field() {
     let text = format!("{DOCUMENT}\n[[variants]]\nlanguage = \"de\"\nreference = \"project://assets/x.wav\"\n");
     fs::write(&source, &text).unwrap();
     let parsed = AcaciaDataSource::parse(source.to_str().unwrap(), &text).unwrap();
-    let Err(error) = DocumentImporter::<AudioLanguageVariants>::new().references(parsed) else {
+    let Err(error) = DocumentImporter::<AudioLanguageVariantsDefinition>::new().references(parsed) else {
         panic!("a duplicate language must be rejected");
     };
     assert!(error.to_string().contains("duplicate language 'de'"), "{error}");

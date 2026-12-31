@@ -1,5 +1,6 @@
 use super::{AudioEventParameterInfo, ParameterKind};
 use acacia_audio_analysis::AudioEnvelopeOptions;
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_core::{AudioError, validation::nested_field};
 use serde::{Deserialize, Serialize};
 /// Any nonzero rate: the table has none yet, and the option ranges do not use it.
@@ -38,7 +39,7 @@ pub fn validate_meters(meters: &[AudioBusMeter], parameters: &[AudioEventParamet
         if meter.bus.is_empty() {
             return rejected("bus", "must not be empty".into());
         }
-        nested_field(&format!("meters[{index}]"), meter.envelope.validate(VALIDATION_RATE))?;
+        nested_field(&format!("meters[{index}]"), meter.envelope.validate_at(VALIDATION_RATE))?;
         let name = &meter.parameter;
         let Some(parameter) = parameters.iter().find(|known| known.name == *name) else {
             return rejected(

@@ -108,15 +108,15 @@ fn play_rejects_clip_with_mismatched_load_type() {
         acacia_loader::engine::handle_set_loading(&handle);
         assert!(acacia_loader::engine::handle_set_loaded(
             &handle,
-            AudioClip {
-                metadata: Default::default(),
-                load_type: AudioClipLoadType::Streaming,
-                data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
-                sample_rate: 48_000,
-                channels: 1,
-                frames: 2,
-                duration: 2.0 / 48_000.0,
-            }
+            acacia_audio_core::engine::clip_with_metadata(
+                Default::default(),
+                AudioClipLoadType::Streaming,
+                AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
+                48_000,
+                1,
+                2,
+                2.0 / 48_000.0
+            )
         ));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         assert_eq!(play(raw, None), Err(StatusCode::InvalidArgument));
@@ -182,7 +182,7 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
         acacia_loader::engine::handle_set_loading(&handle);
         assert!(acacia_loader::engine::handle_set_loaded(
             &handle,
-            AudioClip::streaming_encoded(
+            acacia_audio_core::engine::streaming_encoded_clip(
                 std::path::PathBuf::from("missing-source.wav"),
                 AudioCodec::Wav,
                 Arc::from(generate_pcm16_wav_bytes(48_000, 2, 4).into_boxed_slice()),

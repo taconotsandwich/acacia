@@ -4,8 +4,8 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
-use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
-use acacia_audio_source_graph::runtime::{
+use acacia_audio_source_graph::engine::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::engine::{
     GraphRenderer, GraphRendererCaptureInternal, GraphRendererControlInternal, replacement::GraphReplacement,
 };
 use serde::{Deserialize, Serialize};
@@ -141,7 +141,7 @@ impl RecordedGraph {
         streams: &mut super::stream::StreamReplayRegistry,
     ) -> Result<Box<GraphRenderer>, AudioError> {
         let validation =
-            acacia_audio_source_graph::runtime::prepare::storage::Storage::admit(&self.definition, &graphs.memory)?;
+            acacia_audio_source_graph::engine::prepare::storage::Storage::admit(&self.definition, &graphs.memory)?;
         self.validate(rate)?;
         drop(validation);
         let _names = graphs.memory.reserve(
@@ -170,7 +170,7 @@ impl RecordedGraph {
                 autoplay,
                 &graphs.memory,
                 || {
-                    Ok(match &clip.data {
+                    Ok(match acacia_audio_core::engine::clip_data(clip) {
                         AudioClipData::Buffer(samples) => {
                             acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(Arc::clone(samples))
                         }
@@ -184,7 +184,7 @@ impl RecordedGraph {
                     })
                 },
             )
-            .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+            .map(|clip| clip as Box<dyn acacia_audio_source_graph::engine::clip::GraphClip>)
         })?;
         if !nodes.is_empty() {
             return Err(super::replay::invalid("unused recorded graph node source"));

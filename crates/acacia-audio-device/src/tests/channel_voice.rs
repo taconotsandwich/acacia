@@ -133,14 +133,17 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     let mut next = stereo([0.0, 1.0, -1.0, 0.0]);
     audio.set_voice_mix_matrix(voice, Some(&next)).unwrap();
     next.set_gain(0, 1, 9.0).unwrap();
-    assert_eq!(audio.voice_mix_matrix(voice).unwrap().unwrap().gain(0, 1), Some(1.0));
+    assert_eq!(
+        audio.voice_mix_matrix(voice).unwrap().unwrap().get_gain(0, 1),
+        Some(1.0)
+    );
     let AudioCommand::SetVoiceMixMatrix {
         matrix: Some(matrix), ..
     } = rx.recv().unwrap()
     else {
         panic!("matrix update");
     };
-    assert_eq!(matrix.gain(0, 1), Some(1.0));
+    assert_eq!(matrix.get_gain(0, 1), Some(1.0));
     audio.set_voice_mix_matrix(voice, None).unwrap();
     assert!(audio.voice_mix_matrix(voice).unwrap().is_none());
     rx.recv().unwrap();
@@ -216,7 +219,7 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
                                 ..Default::default()
                             })
                             .unwrap();
-                        let AudioClipData::Buffer(samples) = &source.data else {
+                        let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
                             unreachable!()
                         };
                         assert_eq!(pcm.write_interleaved(samples), 8192);

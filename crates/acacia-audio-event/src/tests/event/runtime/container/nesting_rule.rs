@@ -4,11 +4,12 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
+use acacia_audio_event_model::engine::loaded_event;
 use acacia_audio_event_model::reference::MAX_EVENT_NESTING;
 
-fn nested(name: &str, event: &str) -> AudioEvent {
+fn nested(name: &str, event: &str) -> AudioEventDefinition {
     let mut event = definition(Instrument::Nested {
         event: event.into(),
         parameters: Default::default(),
@@ -20,16 +21,16 @@ fn nested(name: &str, event: &str) -> AudioEvent {
 }
 
 /// Whether the rule refuses `root` in the project `h` holds.
-fn refused(h: &Harness, root: &AudioEvent) -> bool {
+fn refused(h: &Harness, root: &AudioEventDefinition) -> bool {
     root.validate_nesting("root", |reference| {
-        let event = h.definitions.get(reference)?.get()?;
-        Some((reference.to_owned(), AudioEvent::clone(&event)))
+        let event = loaded_event(h.definitions.get(reference)?)?;
+        Some((reference.to_owned(), AudioEventDefinition::clone(&event)))
     })
     .is_err()
 }
 
 /// Start `root` and give its children every tick they take to start.
-fn play(h: &mut Harness, root: Arc<AudioEvent>, ticks: usize) -> AudioEventId {
+fn play(h: &mut Harness, root: Arc<AudioEventDefinition>, ticks: usize) -> AudioEventId {
     let id = h.events.create(root).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     for _ in 0..ticks {
@@ -73,9 +74,9 @@ fn a_cycle_the_rule_refuses_the_runtime_refuses() {
     let mut h = Harness::new(256);
     asset(&mut h, "a", nested("a", "b"));
     asset(&mut h, "b", nested("b", "a"));
-    let a = h.definitions["a"].get().unwrap();
+    let a = loaded_event(&h.definitions["a"]).unwrap();
     assert!(refused(&h, &a));
-    let id = play(&mut h, a, 8);
+    let id = play(&mut h, Arc::clone(&a), 8);
     let error = h.events.instance(id).unwrap().error().unwrap().to_owned();
     assert!(error.contains("event reference cycle"), "{error}");
 }
