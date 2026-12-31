@@ -44,7 +44,7 @@ fn a_recorded_baseline_gates_later_runs_and_nothing_else_does() {
     let gate = |target| invoke(root, home, &["gate", target, "--repeat=1", "--baseline=main"]);
 
     let missing = gate("counter");
-    expected(&missing, 1);
+    expected(&missing, 77);
     let error = String::from_utf8_lossy(&missing.stderr);
     assert!(error.contains("no baseline main of counter"), "{error}");
     assert!(error.contains("just bench record counter --baseline main"), "{error}");

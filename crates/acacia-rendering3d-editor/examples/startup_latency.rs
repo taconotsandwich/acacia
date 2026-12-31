@@ -25,7 +25,7 @@ fn main() -> Result<(), String> {
         return Err("usage: startup_latency prepare ROOT DEST | run DEST".into());
     }
     let directory = PathBuf::from(arguments.next().ok_or("missing prepared fixture directory")?);
-    if arguments.next().is_some() || !directory.join("project/test-project.acaprj").is_file() {
+    if arguments.next().is_some() || !directory.join("project").is_dir() {
         return Err("run requires the prepared startup fixture directory".into());
     }
     let mut initialized = None;

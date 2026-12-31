@@ -24,7 +24,14 @@ fn main() -> ExitCode {
     match result {
         Ok(false) => ExitCode::SUCCESS,
         Ok(true) => ExitCode::from(3),
-        Err(error) => acacia_dev_support::task_exit(Err(error)),
+        Err(failure) => {
+            let failed = acacia_dev_support::task_exit(Err(failure.message));
+            if failure.unavailable {
+                ExitCode::from(bench::UNAVAILABLE_EXIT)
+            } else {
+                failed
+            }
+        }
     }
 }
 

@@ -7,6 +7,8 @@ mod context;
 mod counted;
 #[path = "runner/reference.rs"]
 mod reference;
+#[path = "runner/smoke.rs"]
+pub(super) mod smoke;
 #[path = "runner/workspace.rs"]
 mod workspace;
 use super::{

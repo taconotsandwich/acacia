@@ -219,26 +219,20 @@ pub(super) fn deadline(mut backend: IpcPlayBackend, session: PlaySessionId, time
     elapsed
 }
 
-fn launcher(destination: &Path) -> String {
-    let child = destination.join("inspection-child");
-    format!(
-        "#!/bin/sh\nexec '{}' child\n",
-        child.display().to_string().replace('\'', "'\"'\"'")
-    )
-}
+/// Starts the child beside it: a run works on a copy of the prepared folder.
+const LAUNCHER: &str = "#!/bin/sh\nexec \"${0%/*}/inspection-child\" child\n";
 
 pub(super) fn prepare(destination: &Path, executable: &Path) -> Result<(), String> {
     std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
     let child = destination.join("inspection-child");
     std::fs::copy(executable, &child).map_err(|error| error.to_string())?;
     std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755)).map_err(|error| error.to_string())?;
-    let script = launcher(destination);
-    acacia_process_supervisor::write_executable(&destination.join("inspection-child.sh"), script.as_bytes())
+    acacia_process_supervisor::write_executable(&destination.join("inspection-child.sh"), LAUNCHER.as_bytes())
         .expect("write the executable");
     let manifest = serde_json::json!({
         "schema": INSPECTION_FIXTURE_MANIFEST_SCHEMA,
         "child_sha256": acacia_asset::hash_bytes(&std::fs::read(&child).map_err(|error| error.to_string())?).to_string(),
-        "script": script,
+        "script": LAUNCHER,
     });
     std::fs::write(
         destination.join("manifest.json"),
@@ -258,7 +252,7 @@ pub(super) fn validated_script(destination: &Path) -> std::path::PathBuf {
         acacia_asset::hash_bytes(&std::fs::read(driver).expect("retained driver bytes")).to_string(),
         "inspection child must match its prepared driver"
     );
-    assert_eq!(manifest["script"], launcher(destination));
+    assert_eq!(manifest["script"], LAUNCHER);
     let child = destination.join("inspection-child");
     assert_eq!(
         manifest["child_sha256"],

@@ -12,6 +12,14 @@ fn callgrind_reads_ir_column_and_accumulates_disjoint_regions() {
     assert_eq!(instruction_total(dir.path()).unwrap(), 579);
 }
 #[test]
+fn criterion_ran_a_case_only_when_it_says_so() {
+    assert!(criterion_ran(
+        b"Gnuplot not found\nTesting group/ecs.rows.100\nSuccess\n"
+    ));
+    assert!(!criterion_ran(b"Gnuplot not found\nSuccess: Testing none\n"));
+    assert!(!criterion_ran(b""));
+}
+#[test]
 fn malformed_or_overflowing_counts_are_errors() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("callgrind.1"), "events: Dr\ntotals: 2\n").unwrap();

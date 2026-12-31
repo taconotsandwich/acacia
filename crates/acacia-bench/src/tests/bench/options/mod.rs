@@ -94,6 +94,22 @@ fn record_and_gate_measure_as_run_does_and_name_a_baseline() {
 }
 
 #[test]
+fn smoke_takes_a_selection_and_an_engine_profile_only() {
+    let smoke = BenchOptions::parse("smoke", strings(["editor", "--engine-profile=acacia-editor"])).unwrap();
+    assert_eq!(smoke.set, "editor");
+    assert_eq!(smoke.engine_profile.as_deref(), Some("acacia-editor"));
+    for (option, refusal) in [
+        ("--repeat=1", "bench smoke does not use run options"),
+        ("--quiet", "bench smoke does not use run options"),
+        ("--baseline=main", "bench smoke does not use --baseline"),
+    ] {
+        assert_eq!(BenchOptions::parse("smoke", strings([option])).unwrap_err(), refusal);
+    }
+    let error = BenchOptions::parse("list", strings(["--engine-profile=2d"])).unwrap_err();
+    assert_eq!(error, "bench list does not use --engine-profile");
+}
+
+#[test]
 fn baseline_names_cannot_escape_the_machine_baseline_directory() {
     for name in [
         "",

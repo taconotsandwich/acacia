@@ -35,7 +35,7 @@ impl Destination {
         Ok(Self { path, token })
     }
 
-    pub(crate) fn record(&self, action: &str, result: &Result<bool, String>) -> Result<(), String> {
+    pub(crate) fn record(&self, action: &str, result: &Result<bool, super::Failure>) -> Result<(), String> {
         let status = match result {
             Ok(false) => Status::Completed,
             Ok(true) => Status::Inconclusive,

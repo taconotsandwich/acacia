@@ -1,9 +1,10 @@
 //! Counts what a frame of 3D terrain costs the CPU without a graphics device:
 //! streaming the tiles around the camera through `TerrainPlugin3D`.
 //!
-//! The tile contents come from the scene, as for a terrain a game generates,
-//! so no case waits for a disk.
+//! Every cell lists one tile asset that is in memory from the start, so no case
+//! waits for a disk.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
@@ -11,7 +12,7 @@ use acacia_benchmark_support::{Instructions, criterion_case};
 use acacia_core::{Asset, AssetId, Entity, HeightmapFormat};
 use acacia_ecs::hierarchy::Children;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, Transform3D};
-use acacia_loader::{AssetLoaderPlugin, Handle};
+use acacia_loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, Handle, LoadContext};
 use acacia_node::NodePlugin;
 use acacia_terrain::engine::terrain3d::{
     TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
@@ -35,14 +36,10 @@ const SETTLE_LIMIT: u64 = 200;
 const STEP: f32 = TILE_SIZE / 4.0;
 const MOVING_FRAMES: u64 = 16;
 
-fn fill<T: Asset>(handle: &Handle<T>, value: T) {
-    assert!(acacia_loader::engine::handle_set_loaded(handle, value));
-}
-
 fn ready<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
-    fill(&handle, value);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -52,6 +49,31 @@ fn game() -> App {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
     app
+}
+
+/// Gives the one content of all tiles, whatever the bytes.
+struct TileLoader(TerrainTileData);
+
+impl AssetLoader for TileLoader {
+    type Asset = TerrainTileData;
+
+    fn load(&self, _bytes: &[u8], _context: &mut LoadContext) -> Result<TerrainTileData, AssetError> {
+        Ok(self.0.clone())
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acaciadata"]
+    }
+}
+
+/// Load the one tile asset every cell lists. The loader has to be there before
+/// the terrain's own: a server keeps the first of a type.
+fn load_tile(app: &mut App) -> Handle<TerrainTileData> {
+    let mut server = app.world.resource_mut::<AssetServer>();
+    server.register_loader(TileLoader(tile_content()));
+    let tile = server.load_from_bytes(AssetId::new(), &[]);
+    assert!(tile.get().is_some(), "the tile loads at once");
+    tile
 }
 
 fn frame(app: &mut App) {
@@ -81,14 +103,16 @@ struct Landscape {
     app: App,
     terrain: Entity,
     camera: Entity,
-    content: TerrainTileData,
+    _tile: Handle<TerrainTileData>,
 }
 
 impl Landscape {
     /// `side` by `side` tiles around a camera at `position`, streamed in.
     fn new(side: u32, position: Vec3) -> Self {
         let mut app = game();
+        let tile = load_tile(&mut app);
         app.add_plugin(TerrainPlugin3D);
+        let cells = (0..side * side).map(|index| ([index % side, index / side], tile.id()));
         let data = new_terrain_data(TerrainDataFields {
             grid_size: UVec2::splat(side),
             tile_world_size: TILE_SIZE,
@@ -101,7 +125,7 @@ impl Landscape {
             friction: 0.5,
             restitution: 0.0,
             collision_filter: Default::default(),
-            tiles: std::collections::BTreeMap::new(),
+            tiles: BTreeMap::from_iter(cells),
         });
         let terrain = app.world.spawn();
         app.world
@@ -114,7 +138,7 @@ impl Landscape {
             app,
             terrain,
             camera,
-            content: tile_content(),
+            _tile: tile,
         };
         landscape.look_from(position);
         // The scene need not wait for the four loads at a time of a game.
@@ -163,25 +187,12 @@ impl Landscape {
         count
     }
 
-    /// Hand every tile that loads its content, as the loader does between two
-    /// frames. Returns how many got theirs.
-    fn deliver(&self) -> usize {
-        let loading = self.tiles().into_iter().filter(|tile| tile.state == TileState::Loading);
-        loading
-            .filter_map(|tile| {
-                let handle = tile.tile_data.expect("a loading tile has a handle");
-                handle.get().is_none().then(|| fill(&handle, self.content.clone()))
-            })
-            .count()
-    }
-
     /// Run `frame` until everything in reach is active and nothing changes.
     /// Returns the frames it took.
     fn settle(&mut self, mut frame: impl FnMut(&mut App)) -> u64 {
         let mut last = Tiles::default();
         for ran in 1..=SETTLE_LIMIT {
             frame(&mut self.app);
-            self.deliver();
             let now = self.count();
             if now == last && now.active > 0 && now.loading + now.loaded == 0 {
                 return ran;
@@ -274,7 +285,6 @@ fn count_moving(b: &mut Bencher<'_, Instructions>) {
                 position.x += STEP;
                 landscape.look_from(position);
                 counted_frame(&mut landscape.app);
-                landscape.deliver();
             }
             let after = active(&landscape);
             let gone = before.iter().filter(|tile| !after.contains(tile)).count();

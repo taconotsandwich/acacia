@@ -6,6 +6,7 @@ mod baseline_all;
 mod engine_profile;
 mod gate;
 mod project_test;
+mod smoke;
 
 #[path = "../../src/tests/support.rs"]
 mod test_support;

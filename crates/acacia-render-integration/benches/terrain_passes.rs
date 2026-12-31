@@ -49,8 +49,7 @@ impl Case {
         if with && self == Self::ShadowCascades {
             hills.cast_shadows(gpu);
         }
-        let (app, deliver) = hills.split();
-        let picture = frame_room::warm_up(app, gpu, deliver);
+        let picture = frame_room::warm_up(&mut hills.app, gpu, |_| {});
         (hills, picture)
     }
 

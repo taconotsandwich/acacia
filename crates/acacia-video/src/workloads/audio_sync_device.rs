@@ -1,5 +1,5 @@
 use crate::VideoState;
-use crate::workloads::audio_fixture::{audio_world, settings, wait_for_voice, write_temp_video};
+use crate::workloads::audio_fixture::{audio_world, device_markup, settings, wait_for_voice, write_temp_video};
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_ecs::World;
 
@@ -42,11 +42,13 @@ impl DevicePlayback {
         // A failed case poisons the lock; recovering keeps it from failing the rest.
         let device = DEVICE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         let path = write_temp_video(tag);
-        let markup = format!(
-            "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></div>",
-            path.to_string_lossy()
-        );
-        let (mut app, entity) = audio_world(&markup);
+        // A prepared document names the video beside it, wherever the fixture
+        // was copied to: `run` works in its folder.
+        let source = match std::env::var_os("ACACIA_BENCH_FIXTURE") {
+            Some(_) => format!("{tag}.webm"),
+            None => path.to_string_lossy().into_owned(),
+        };
+        let (mut app, entity) = audio_world(&device_markup(&source));
         app.world.resource_mut::<AudioMixerSettings>().master.volume_db = -80.0;
         if mismatch {
             app.world.resource_mut::<AudioMixerSettings>().sample_rate = REQUESTED_OUTPUT_RATE;
@@ -501,6 +503,9 @@ fn multi_minute_looping_tracks_mixer_voice_cursor_without_accumulating_drift() {
 }
 
 pub fn run() {
+    if let Some(fixture) = std::env::var_os("ACACIA_BENCH_FIXTURE") {
+        std::env::set_current_dir(fixture).expect("the prepared fixture folder");
+    }
     set_case("video.audio-sync.rate-mismatch");
     output_sample_rate_mismatch_tracks_mixer_voice_cursor();
     set_case("video.audio-sync.pause-resume");

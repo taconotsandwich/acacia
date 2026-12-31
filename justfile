@@ -109,7 +109,7 @@ inspect *args:
     *) exec cargo run --quiet -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked -- "$@" ;;
     esac
 
-# Benchmark (list, check, covering, build, run, compare, record, gate) at core, from one registry and result store.
+# Benchmark (list, check, covering, build, smoke, run, compare, record, gate) at core, from one registry and store.
 [group("performance")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 bench *args: (local-ready "valgrind" "libclang" "nasm")

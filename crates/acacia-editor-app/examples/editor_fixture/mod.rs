@@ -20,7 +20,7 @@ pub fn prepare_project(project: &Path) -> Result<(), String> {
 
 pub fn require_project(project: &Path) -> Result<(), String> {
     if !project.is_absolute()
-        || !project.join("test-project.acaprj").is_file()
+        || acacia_project::manifest::find_project_manifest(project).is_err()
         || std::fs::read(project.join(".acacia-benchmark-prepared")).map_err(|error| error.to_string())?
             != b"editor-project\n"
     {
