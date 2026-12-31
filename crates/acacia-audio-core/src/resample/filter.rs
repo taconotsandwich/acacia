@@ -67,16 +67,21 @@ impl<'a> Filter<'a> {
     }
 
     pub(super) fn frame(&mut self, position: f64) -> [f32; 8] {
-        self.window(position).narrow()
+        self.window(position.floor() as isize, position - position.floor())
+            .narrow()
     }
 
-    pub(super) fn frame_into(&mut self, position: f64, output: &mut [f32]) {
+    pub(super) fn frame_at(&mut self, source_frame: usize, phase: f64) -> [f32; 8] {
+        self.window(source_frame as isize, phase).narrow()
+    }
+
+    pub(super) fn frame_into(&mut self, source_frame: usize, phase: f64, output: &mut [f32]) {
         debug_assert_eq!(output.len(), self.channels);
-        self.window(position).wide(output);
+        self.window(source_frame as isize, phase).wide(output);
     }
 
-    fn window(&mut self, position: f64) -> Window<'_> {
-        let phase = (position - position.floor()) as f32 * PHASES as f32;
+    fn window(&mut self, source_frame: isize, phase: f64) -> Window<'_> {
+        let phase = phase as f32 * PHASES as f32;
         let index = (phase as usize).min(PHASES - 1);
         self.scratch.prepare_phase(index);
         self.scratch.prepare_phase(index + 1);
@@ -99,7 +104,7 @@ impl<'a> Filter<'a> {
             input: self.input,
             history: self.history,
             channels: self.channels,
-            first: position.floor() as isize - self.half as isize + 1,
+            first: source_frame - self.half as isize + 1,
             kernels,
             blend,
             loop_region: self.loop_region,

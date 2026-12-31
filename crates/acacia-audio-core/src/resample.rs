@@ -53,6 +53,16 @@ pub fn snap_source_frame(position: f64) -> f64 {
     }
 }
 
+/// The source frame and the phase past it one output frame later, `ratio`
+/// source frames on. Kept apart from the whole frame, the phase is as precise
+/// at the end of a block as at its start, so a block gives the same samples
+/// and ends at the same place as its frames taken one at a time.
+pub fn step_source_frame(source_frame: usize, phase: f64, ratio: f64) -> (usize, f64) {
+    let next = snap_source_frame(phase + ratio);
+    let whole = next.floor();
+    (source_frame.saturating_add(whole as usize), next - whole)
+}
+
 pub fn streaming_input_frames(output_frames: usize, source_phase: f64, src_rate: f64, dst_rate: u32) -> usize {
     if output_frames == 0 || (!src_rate.is_finite() || src_rate <= 0.0) || dst_rate == 0 {
         return 0;
@@ -151,22 +161,27 @@ pub fn convert_source_format_into(
         )
     });
     let mut position = source_phase;
+    let mut source_frame = position.floor() as usize;
+    let mut phase = position - position.floor();
     let mut rendered = 0;
     for frame in 0..frames {
         let ratio = source_rate.at(frame) / f64::from(output_rate);
         if let Some(rate) = source_rate.constant() {
             position = source_phase + frame as f64 * (rate / f64::from(output_rate));
+            source_frame = position.floor() as usize;
+            phase = position - position.floor();
         }
-        if position >= input_frames as f64 {
+        if source_frame >= input_frames {
             break;
         }
         if render_samples {
             let destination = &mut output[frame * output_channels..][..output_channels];
-            let direct = direct || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0);
+            let direct = direct || (source_rate.constant().is_none() && ratio == 1.0 && phase == 0.0);
             if input_channels > 8 {
                 convert_frame::<{ crate::MAX_AUDIO_CHANNELS }>(
                     input,
-                    position,
+                    source_frame,
+                    phase,
                     direct,
                     ratio,
                     input_channels,
@@ -177,7 +192,8 @@ pub fn convert_source_format_into(
             } else {
                 convert_frame::<8>(
                     input,
-                    position,
+                    source_frame,
+                    phase,
                     direct,
                     ratio,
                     input_channels,
@@ -190,7 +206,8 @@ pub fn convert_source_format_into(
         position = if let Some(rate) = source_rate.constant() {
             snap_source_frame(source_phase + (frame + 1) as f64 * rate / f64::from(output_rate))
         } else {
-            position.floor() + snap_source_frame(position.fract() + ratio)
+            (source_frame, phase) = step_source_frame(source_frame, phase, ratio);
+            source_frame as f64 + phase
         };
         rendered += 1;
     }
@@ -201,7 +218,8 @@ pub fn convert_source_format_into(
 #[allow(clippy::too_many_arguments)]
 fn convert_frame<const CAPACITY: usize>(
     input: &[f32],
-    position: f64,
+    source_frame: usize,
+    phase: f64,
     direct: bool,
     ratio: f64,
     channels: usize,
@@ -212,14 +230,14 @@ fn convert_frame<const CAPACITY: usize>(
     let mut samples = [0.0; CAPACITY];
     let samples = &mut samples[..channels];
     if direct {
-        samples.copy_from_slice(&input[position as usize * channels..][..channels]);
+        samples.copy_from_slice(&input[source_frame * channels..][..channels]);
     } else {
         let filter = filter.expect("non-unity conversion filter");
         filter.set_rate(ratio);
         if CAPACITY <= 8 {
-            samples.copy_from_slice(&filter.frame(position)[..channels]);
+            samples.copy_from_slice(&filter.frame_at(source_frame, phase)[..channels]);
         } else {
-            filter.frame_into(position, samples);
+            filter.frame_into(source_frame, phase, samples);
         }
     }
     if let Some(matrix) = matrix {
