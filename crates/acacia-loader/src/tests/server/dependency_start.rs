@@ -108,3 +108,27 @@ fn a_dependency_behind_one_that_cannot_start_is_not_fetched_early() {
     );
     assert!(server.get_untyped_handle(last).is_none());
 }
+
+#[test]
+fn one_tick_completes_every_parked_asset_whose_dependencies_have_loaded() {
+    let [top, middle, low, leaf] = [AssetId::new(), AssetId::new(), AssetId::new(), AssetId::new()];
+    let (catalog, assets) = make_dep_catalog(&[
+        (top, "top", &[]),
+        (middle, "middle", &[]),
+        (low, "low", &[]),
+        (leaf, "leaf", &[]),
+    ]);
+    let (server, _) = counting_dependency_server(&catalog, assets);
+    let leaf_handle = server.load_from_bytes::<TextAsset>(leaf, b"leaf");
+    assert_eq!(leaf_handle.state(), AssetState::Loaded);
+    let parked: Vec<_> = [(low, leaf), (middle, low), (top, middle)]
+        .into_iter()
+        .map(|(id, dependency)| server.load_from_bytes::<TextAsset>(id, format!("parked|{dependency}").as_bytes()))
+        .collect();
+    assert!(parked.iter().all(|handle| handle.state() == AssetState::Loading));
+
+    server.process_dependencies();
+
+    let states: Vec<_> = parked.iter().map(Handle::state).collect();
+    assert_eq!(states, [AssetState::Loaded; 3]);
+}

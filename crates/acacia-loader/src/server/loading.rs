@@ -211,45 +211,13 @@ impl AssetServer {
             self.begin_pending_load(pending);
         }
 
-        // Phase 2: Check all parked completions.
+        // Phase 2: Check all parked completions, again while one settled: a
+        // parked asset that completes or fails settles those parked on it.
         let mut completions = self
             .pending_completions
             .lock()
             .expect("pending_completions lock poisoned");
-        let mut i = 0;
-        while i < completions.len() {
-            let all_loaded = completions[i].dep_ids.iter().all(|dep_id| {
-                self.handles
-                    .get(dep_id)
-                    .map(|h| h.state() == acacia_core::AssetState::Loaded)
-                    .unwrap_or(false)
-            });
-            let any_failed = completions[i].dep_ids.iter().any(|dep_id| {
-                self.handles
-                    .get(dep_id)
-                    .map(|h| h.state() == acacia_core::AssetState::Failed)
-                    .unwrap_or(false)
-            });
-            let any_missing = completions[i].dep_ids.iter().any(|dep_id| {
-                self.handles
-                    .get(dep_id)
-                    .map(|h| h.state() == acacia_core::AssetState::Missing)
-                    .unwrap_or(true)
-            });
-
-            if all_loaded {
-                let pending = completions.swap_remove(i);
-                self.complete_pending_load(pending);
-            } else if any_failed || any_missing {
-                let pending = completions.swap_remove(i);
-                let err = Arc::new(AssetError::Provider(
-                    "dependency load failed or could not be started".to_string(),
-                ));
-                self.fail_pending_load(pending, err);
-            } else {
-                i += 1;
-            }
-        }
+        while self.settle_pending_loads(&mut completions) {}
 
         // Phase 3: Detect cycles among pending completions.
         let in_cycle = pending_dependency_cycle_ids(
@@ -289,6 +257,49 @@ impl AssetServer {
         drop(completions);
         #[cfg(feature = "authoring")]
         self.process_import_refreshes();
+    }
+
+    /// Complete each parked load whose dependencies have all loaded and fail
+    /// each with a failed or missing one. Returns whether any settled.
+    fn settle_pending_loads(&self, completions: &mut Vec<PendingLoad>) -> bool {
+        let mut settled = false;
+        let mut i = 0;
+        while i < completions.len() {
+            let all_loaded = completions[i].dep_ids.iter().all(|dep_id| {
+                self.handles
+                    .get(dep_id)
+                    .map(|h| h.state() == acacia_core::AssetState::Loaded)
+                    .unwrap_or(false)
+            });
+            let any_failed = completions[i].dep_ids.iter().any(|dep_id| {
+                self.handles
+                    .get(dep_id)
+                    .map(|h| h.state() == acacia_core::AssetState::Failed)
+                    .unwrap_or(false)
+            });
+            let any_missing = completions[i].dep_ids.iter().any(|dep_id| {
+                self.handles
+                    .get(dep_id)
+                    .map(|h| h.state() == acacia_core::AssetState::Missing)
+                    .unwrap_or(true)
+            });
+
+            if all_loaded {
+                let pending = completions.swap_remove(i);
+                self.complete_pending_load(pending);
+                settled = true;
+            } else if any_failed || any_missing {
+                let pending = completions.swap_remove(i);
+                let err = Arc::new(AssetError::Provider(
+                    "dependency load failed or could not be started".to_string(),
+                ));
+                self.fail_pending_load(pending, err);
+                settled = true;
+            } else {
+                i += 1;
+            }
+        }
+        settled
     }
 
     pub(super) fn begin_pending_load(&self, pending: PendingLoad) {
