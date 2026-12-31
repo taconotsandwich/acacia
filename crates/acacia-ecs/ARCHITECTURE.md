@@ -35,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `system` | `System`, `FunctionSystem`, the parameters `Query`, `Res`, `ResMut`, `EventReader`, `EventWriter`; `condition` with `resource_changed`, `component_changed`, `resource_exists` |
 | `schedule` | `Schedule`, phases, sets, the dependency graph, `run_frame`, panic cleanup; `ReadyExecutor` (`src/schedule/ready.rs`) and `src/schedule/executor/` with sequential and `parallel` runners |
 | `world_access` | `WorldAccess`, `ComponentRow`, `ComponentRowMut`, split borrows of one entity |
-| `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
+| `command`, `event`, `resource`, `change_detection`, `dynamic`, `id_map` | Deferred commands, events, resources, change stamps, runtime-typed components, the map hasher for ids the process assigns |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
 | `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets; `WorldTransform2D` and `WorldTransform3D` answer world axes and point/direction conversions; `Transform2D` and `Transform3D` move, rotate, look at (2D local `+X`, 3D local `+Z`) and set world poses against their parent |

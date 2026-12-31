@@ -1,6 +1,5 @@
-use std::collections::HashMap;
-
 use acacia_core::Entity;
+use acacia_ecs::id_map::IdMap;
 use acacia_ecs::resource::Resource;
 
 use crate::script_host::ScriptTypeId;
@@ -94,9 +93,9 @@ impl From<FixedBlobSlot> for crate::script_packet::DispatchFixedBlob {
 
 #[derive(Clone, Debug, Default)]
 struct ManagedEntityScripts {
-    entries: HashMap<ScriptTypeId, ManagedScriptEntry>,
+    entries: IdMap<ScriptTypeId, ManagedScriptEntry>,
     insertion_order: Vec<Option<ScriptTypeId>>,
-    insertion_positions: HashMap<ScriptTypeId, usize>,
+    insertion_positions: IdMap<ScriptTypeId, usize>,
     insertion_tombstones: usize,
     dynamic_fields: DynamicScriptFields,
 }
@@ -153,9 +152,9 @@ pub enum ManagedScriptStoreError {
 
 #[derive(Clone, Debug)]
 pub struct ManagedScriptStore {
-    entities: HashMap<Entity, ManagedEntityScripts>,
+    entities: IdMap<Entity, ManagedEntityScripts>,
     insertion_order: Vec<Option<ManagedScriptKey>>,
-    insertion_positions: HashMap<ManagedScriptKey, usize>,
+    insertion_positions: IdMap<ManagedScriptKey, usize>,
     insertion_tombstones: usize,
     len: usize,
     revisions: ManagedScriptStoreRevisions,
@@ -416,9 +415,9 @@ impl ManagedScriptStore {
         }
 
         let mut scripts = ManagedEntityScripts {
-            entries: HashMap::with_capacity(values.len()),
+            entries: IdMap::with_capacity_and_hasher(values.len(), Default::default()),
             insertion_order: Vec::with_capacity(values.len()),
-            insertion_positions: HashMap::with_capacity(values.len()),
+            insertion_positions: IdMap::with_capacity_and_hasher(values.len(), Default::default()),
             insertion_tombstones: 0,
             dynamic_fields,
         };

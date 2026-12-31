@@ -446,3 +446,51 @@ fn attachment_replacement_advances_topology_without_aliasing_identity() {
     assert_ne!(replacement.attachment_identity(), original_identity);
     assert_ne!(store.topology_revision(), neutral_revision);
 }
+
+#[test]
+fn entities_and_script_types_that_differ_in_few_bits_stay_apart_and_in_insertion_order() {
+    let entities = [
+        Entity::new(0, 1),
+        Entity::new(1, 1),
+        Entity::new(1, 2),
+        Entity::new(1 << 16, 1),
+        Entity::new(u32::MAX, u32::MAX),
+    ];
+    let script_types = [1, 2, 1 << 32, 1 << 63, u64::MAX].map(ScriptTypeId::from_raw_unchecked);
+    let mut store = ManagedScriptStore::new();
+    let mut expected = Vec::new();
+    for script_type_id in script_types {
+        for entity in entities {
+            let handle = expected.len() as u64 + 1;
+            store
+                .insert(entity, script_type_id, entry(entity, handle, &[]), 0)
+                .unwrap();
+            expected.push((entity, script_type_id, handle));
+        }
+    }
+
+    let listed = store
+        .iter()
+        .map(|(entity, script_type_id, entry)| (entity, script_type_id, entry.slot().gc_handle))
+        .collect::<Vec<_>>();
+    assert_eq!(listed, expected);
+    for &(entity, script_type_id, handle) in &expected {
+        assert_eq!(store.get(entity, script_type_id).unwrap().slot().gc_handle, handle);
+    }
+    for entity in entities {
+        let listed = store
+            .scripts_for_entity(entity)
+            .map(|(script_type_id, _)| script_type_id)
+            .collect::<Vec<_>>();
+        assert_eq!(listed, script_types);
+    }
+    let removed = store
+        .remove_entity(entities[2])
+        .into_iter()
+        .map(|(script_type_id, _)| script_type_id)
+        .collect::<Vec<_>>();
+    assert_eq!(removed, script_types);
+    assert_eq!(store.len(), expected.len() - script_types.len());
+    assert!(!store.contains(entities[2], script_types[0]));
+    assert!(store.contains(entities[1], script_types[0]));
+}
