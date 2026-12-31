@@ -8,6 +8,7 @@ use acacia_post::{
     adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::target_settings::MultisampledTargetFormats;
 use acacia_render::{
     AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind,
     RenderOutputPreparers, RenderTargetSettings,
@@ -18,11 +19,13 @@ use acacia_render3d::{
 };
 use acacia_shader::ShaderVariantCache;
 
+use crate::decal_feature::codec::DECAL_SCRATCH;
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
 use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ObjectMaterialStore, prepare_object_materials,
 };
 use crate::features::{AcaciaOpaqueFeature, AcaciaTransparentFeature, TransparentSortState};
+use crate::gbuffer_contract::GBUFFER_ATTACHMENTS;
 use crate::light_clusters::AcaciaLightClustersFeature;
 use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
 
@@ -86,6 +89,15 @@ impl Plugin for UnlitPlugin {
         preparers.register(&[], prepare_shadow_output);
         preparers.register(&[OBJECT_MOTION], prepare_object_motion);
         app.world.insert_resource(preparers);
+
+        // The depth-normal prepass attaches a part of the G-buffer.
+        MultisampledTargetFormats::register(
+            &mut app.world,
+            GBUFFER_ATTACHMENTS
+                .iter()
+                .map(|attachment| attachment.format)
+                .chain(DECAL_SCRATCH.map(|(_, format)| format)),
+        );
 
         // Ensure AcaciaRenderer exists
         if app.world.get_resource::<AcaciaRenderer>().is_none() {

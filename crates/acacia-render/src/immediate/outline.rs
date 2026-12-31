@@ -34,7 +34,7 @@ use crate::target_settings::RenderTargetSettings;
 const SELECTION_OUTLINE_SHADER: &str = "selection_outline";
 /// The graph texture the outlined shapes are drawn into.
 const SELECTION_OUTLINE_MASK: &str = "selection_outline_mask";
-const MASK_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
+pub(super) const MASK_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const DEPTH: &str = "depth";
 
 /// How a shape is outlined.

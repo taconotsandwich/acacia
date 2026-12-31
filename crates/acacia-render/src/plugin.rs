@@ -14,7 +14,7 @@ use crate::material::{MaterialInstanceLoader, MaterialShaderLoader};
 use crate::screen_capture::install_screen_capture;
 use crate::settings::AcaciaRenderPipelineAsset;
 use crate::sort_layers::{SortLayerSettings, SortLayers};
-use crate::target_settings::RenderTargetSettings;
+use crate::target_settings::{MultisampledTargetFormats, RenderTargetSettings};
 use crate::view_history::{ViewHistoryStore, end_view_history_frame};
 use acacia_ecs::TransformMotionResets;
 
@@ -57,6 +57,7 @@ impl Plugin for RenderCorePlugin {
         app.add_exclusive_system_to_set(Phase::PreRender, "PrepareZones", acacia_zone::engine::prepare_zones);
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "PrepareZones");
+        MultisampledTargetFormats::register(&mut app.world, [crate::motion::MOTION_FORMAT]);
         prepare_depth_resolve_gpu(&mut app.world);
         prepare_filter_gpu(&mut app.world);
         app.schedule
@@ -75,6 +76,7 @@ impl Plugin for RenderCorePlugin {
                     .resource_mut::<crate::CameraRenderers>()
                     .register_kind_initializer(crate::CameraSourceKind::Camera2D, insert_camera2d_immediate_overlay);
             }
+            MultisampledTargetFormats::register(&mut app.world, crate::immediate::MULTISAMPLED_TARGETS);
             prepare_immediate_draw_gpu(&mut app.world);
             app.schedule
                 .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);

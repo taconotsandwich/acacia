@@ -338,7 +338,7 @@ fn lowered_sample_count_updates_active_target_while_graphics_keeps_request() {
             .collect(),
         ..GraphicsCapabilities::webgpu()
     };
-    let fitted = target(&world).supported_by(&capabilities);
+    let fitted = target(&world).supported_by(&capabilities, &[]);
     world.insert_resource(fitted);
 
     assert_eq!(

@@ -48,7 +48,7 @@ fn one_sample_is_always_drawn() {
         sample_count: 8,
         ..Default::default()
     };
-    assert_eq!(settings.supported_by(&device_with(&[])).sample_count, 1);
+    assert_eq!(settings.supported_by(&device_with(&[]), &[]).sample_count, 1);
 }
 
 #[test]
@@ -64,13 +64,13 @@ fn the_sample_count_fits_the_hdr_ldr_and_depth_formats() {
     ];
     let full = X2 | X4 | X8;
     let device: Vec<_> = formats.into_iter().map(|format| (format, full)).collect();
-    assert_eq!(settings.supported_by(&device_with(&device)), settings);
+    assert_eq!(settings.supported_by(&device_with(&device), &[]), settings);
     for lacking in formats {
         let device: Vec<_> = formats
             .into_iter()
             .map(|format| (format, if format == lacking { X2 | X4 } else { full }))
             .collect();
-        let fitted = settings.supported_by(&device_with(&device));
+        let fitted = settings.supported_by(&device_with(&device), &[]);
         assert_eq!(fitted.sample_count, 4, "{lacking:?}");
         assert_eq!(
             RenderTargetSettings {
@@ -81,6 +81,43 @@ fn the_sample_count_fits_the_hdr_ldr_and_depth_formats() {
             "only the count changes"
         );
     }
+}
+
+/// A device may draw integer targets with fewer samples than float ones, so
+/// a count it has for every format of the settings can still be one the
+/// G-buffer lacks.
+#[test]
+fn the_sample_count_fits_the_registered_formats() {
+    let settings = RenderTargetSettings {
+        sample_count: 8,
+        ..Default::default()
+    };
+    let full = X2 | X4 | X8;
+    let device = device_with(&[
+        (settings.hdr_format, full),
+        (settings.ldr_format, full),
+        (settings.depth_format, full),
+        (TextureFormat::Rg16Float, full),
+        (TextureFormat::Rgba16Uint, X2 | X4),
+    ]);
+    let mut world = World::new();
+    MultisampledTargetFormats::register(&mut world, [TextureFormat::Rg16Float]);
+    let fitted = |world: &World| {
+        let registered = world.resource::<MultisampledTargetFormats>();
+        settings.supported_by(&device, registered.formats()).sample_count
+    };
+    assert_eq!(fitted(&world), 8);
+
+    MultisampledTargetFormats::register(&mut world, [TextureFormat::Rg16Float, TextureFormat::Rgba16Uint]);
+    assert_eq!(
+        world.resource::<MultisampledTargetFormats>().formats(),
+        [TextureFormat::Rg16Float, TextureFormat::Rgba16Uint],
+        "each format once"
+    );
+    assert_eq!(fitted(&world), 4);
+
+    MultisampledTargetFormats::register(&mut world, [TextureFormat::R8Uint]);
+    assert_eq!(fitted(&world), 1, "a format the device has no samples for");
 }
 
 /// A device that draws the default render target formats with 2 and 4
@@ -108,12 +145,13 @@ fn a_lowered_sample_count_is_logged_once_while_the_render_scale_moves() {
             let fitted = state.fit(
                 asked(render_scale, TextureFormat::Rgba16Float),
                 &device,
+                &[],
                 u32::MAX,
                 output,
             );
             assert_eq!(fitted.sample_count, 4, "scale {render_scale}");
             assert_eq!(
-                state.fit(fitted, &device, u32::MAX, output),
+                state.fit(fitted, &device, &[], u32::MAX, output),
                 fitted,
                 "the next frame draws as this one"
             );
@@ -122,7 +160,7 @@ fn a_lowered_sample_count_is_logged_once_while_the_render_scale_moves() {
     assert_eq!(warnings.len(), 1, "{warnings:?}");
 
     let warnings = logged(Level::WARN, || {
-        let fitted = state.fit(asked(1.0, TextureFormat::Rgba32Float), &device, u32::MAX, output);
+        let fitted = state.fit(asked(1.0, TextureFormat::Rgba32Float), &device, &[], u32::MAX, output);
         assert_eq!(fitted.sample_count, 1, "a format the device has no samples for");
     });
     assert_eq!(warnings.len(), 1, "another lowering is logged: {warnings:?}");
@@ -141,7 +179,7 @@ fn a_render_scale_past_the_device_limit_is_logged_when_it_starts_to_be_lowered()
             render_scale,
             ..Default::default()
         };
-        state.fit(settings, &device, max_dimension, output);
+        state.fit(settings, &device, &[], max_dimension, output);
     };
     let warnings = logged(Level::WARN, || {
         for render_scale in [10.0, 12.0, 9.0, 10.0] {

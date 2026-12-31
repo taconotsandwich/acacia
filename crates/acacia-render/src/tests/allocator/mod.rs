@@ -629,7 +629,7 @@ fn a_graphics_sample_count_the_device_lacks_allocates_one_it_has() {
         sample_count: 8,
         ..settings
     }
-    .supported_by(gpu.capabilities())
+    .supported_by(gpu.capabilities(), &[])
     .sample_count;
     assert_eq!(settings.sample_count(), drawn);
 
