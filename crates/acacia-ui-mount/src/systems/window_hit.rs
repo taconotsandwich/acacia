@@ -33,8 +33,7 @@ use acacia_window::WindowId;
 
 use super::focus;
 use super::hit_test::{
-    canvas_pointer_position, hit_test_canvas_at, on_open_popup, world_space_canvas_position,
-    world_space_canvas_ray_position,
+    canvas_pointer_position, on_open_popup, world_space_canvas_position, world_space_canvas_ray_position,
 };
 use super::layout::screen_camera_viewport_for_state;
 use super::mount::store_routing_order;
@@ -45,6 +44,10 @@ use crate::canvas::RenderMode;
 use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::popup::OpenPopup;
+
+pub(crate) mod landing;
+
+use landing::landing;
 
 /// Minimal pointer location sample consumed by window hit-testing.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -119,12 +122,14 @@ pub fn canvas_target_at(
     position: [f32; 2],
     modal: &UIModalReach,
 ) -> Option<UICanvasTarget> {
+    let landing = landing(world, state, position);
     let views = UIWorldViews::new(world);
     let view = views.tree(state);
-    if let Some(bar) = bar_at(world, state, position).filter(|bar| modal.reaches(view, canvas, bar.node)) {
+    if let Some(bar) = landing.bar.filter(|bar| modal.reaches(view, canvas, bar.node)) {
         return Some(UICanvasTarget::Scrollbar(Box::new(bar)));
     }
-    hit_test_canvas_at(world, state, position)
+    landing
+        .top
         .filter(|&node| modal.reaches(view, canvas, node))
         .map(UICanvasTarget::Element)
 }
@@ -332,27 +337,6 @@ fn screen_positions(
         .collect()
 }
 
-fn bar_at(world: &World, state: &MountedUIInstance, position: [f32; 2]) -> Option<scroll::bar::BarHit> {
-    let views = UIWorldViews::new(world);
-    let scroll_view = scroll::ScrollView {
-        dom: views.tree(state),
-        layout_tree: &state.layout_tree,
-        inline_layout: &state.inline_layout,
-    };
-    scroll::bar::hit(scroll_view, state.root(), position).filter(|hit| !covered(world, state, position, hit.node))
-}
-
-fn covered(world: &World, state: &MountedUIInstance, position: [f32; 2], node: Entity) -> bool {
-    let views = UIWorldViews::new(world);
-    let view = views.tree(state);
-    hit_test_canvas_at(world, state, position).is_some_and(|top| {
-        state
-            .popups
-            .iter()
-            .any(|popup| focus::contains(view, popup.node, top) && !focus::contains(view, popup.node, node))
-    })
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Rank {
     Drawn(Option<u32>),
@@ -517,12 +501,13 @@ fn holds(held: Option<Entity>, frame: &UIPointerSample, canvas: Entity, state: &
 /// Whether `host`, at `at` in its own space, is pointing at `node` or at
 /// something `node` holds, clear of boxes, scrollbars and popups drawn over it.
 fn shows(world: &World, host: &MountedUIInstance, at: [f32; 2], node: Entity) -> bool {
-    if bar_at(world, host, at).is_some() {
+    let landing = landing(world, host, at);
+    if landing.bar.is_some() {
         return false;
     }
     let views = UIWorldViews::new(world);
     let view = views.tree(host);
-    let mut walked = hit_test_canvas_at(world, host, at);
+    let mut walked = landing.top;
     while let Some(current) = walked {
         if current == node {
             return true;

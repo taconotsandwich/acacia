@@ -4,7 +4,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_paint::{UICoverageMasks, UIImageCoverage, UIImagePlacement};
+use acacia_ui_paint::{UICoverageMask, UICoverageMasks, UIImageCoverage, UIImagePlacement};
 
 use super::boxes::{containing_block_width, content_paint_box};
 use crate::ecs_dom::{UITreeView, UIWorldViews};
@@ -26,15 +26,36 @@ pub fn share_coverage<'a>(
     coverage.begin_frame();
     let views = UIWorldViews::new(world);
     for state in canvases {
+        let masks = coverage.masks();
+        let mut changed = false;
         let tree = views.tree(state);
         for idx in tree.pre_order() {
             if tree.style(idx).hit_test_alpha > 0.0
                 && let Some(key) = content_image(tree, idx)
             {
                 coverage.want(key);
+                changed |= !same_mask(state.image_coverage.get(key), masks.get(key));
             }
         }
-        state.image_coverage = coverage.masks();
+        state.image_coverage = masks;
+        // A mask built or dropped changes where its image is hit, and marks
+        // no element.
+        if changed {
+            state
+                .landings
+                .get_mut()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .forget();
+        }
+    }
+}
+
+/// Whether an image has the mask it had: the same one, or none as before.
+fn same_mask(had: Option<&UICoverageMask>, has: Option<&UICoverageMask>) -> bool {
+    match (had, has) {
+        (Some(had), Some(has)) => std::ptr::eq(had, has),
+        (None, None) => true,
+        _ => false,
     }
 }
 
