@@ -21,6 +21,8 @@ acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false }
 glam.workspace = true
 
 [dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d", "authoring"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false, features = ["test-support"] }
 
 [lints]

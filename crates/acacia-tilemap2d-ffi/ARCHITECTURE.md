@@ -68,7 +68,8 @@ Package: `acacia-tilemap`. Zone: runtime.
   `acacia-render2d` (for
   `PixelsPerUnit`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-loader`,
-  `acacia-binary`, `glam`; `acacia-app` in tests only.
+  `acacia-binary`, `glam`; `acacia-app` and `acacia-node` (`authoring`)
+  in tests only.
 - Dependent: `acacia-runtime`.
 
 ## Testing

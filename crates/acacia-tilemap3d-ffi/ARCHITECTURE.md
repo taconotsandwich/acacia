@@ -61,7 +61,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 - `acacia-tilemap3d` (default features off), `acacia-tilemap-core`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-ecs`, `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`.
+  `acacia-ecs`, `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`;
+  `acacia-app` and `acacia-node` (`dimension-3d`, `authoring`) in tests
+  only.
 - Dependent: `acacia-runtime` (its `acacia-tilemap3d` feature).
 
 ## Testing
