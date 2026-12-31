@@ -31,6 +31,7 @@ impl ArchetypeTable {
             columns,
             changes,
             activity: self.activity.clone(),
+            self_disabled: self.self_disabled,
         }
     }
 }

@@ -35,6 +35,9 @@ pub struct ArchetypeTable {
     pub(super) changes: hashbrown::HashMap<ComponentTypeId, ComponentChangeTrackers>,
     /// Per-row hierarchy activity, kept in lockstep with `entities`.
     pub(super) activity: ActivityBits,
+    /// Whether `Disabled` is one of `component_types`. A table's components
+    /// never change, and every row's activity asks this.
+    pub(super) self_disabled: bool,
 }
 
 impl ArchetypeTable {
@@ -74,6 +77,7 @@ impl ArchetypeTable {
             .copied()
             .filter(|id| registrations.get(id).expect("registered column").enableable)
             .collect();
+        let self_disabled = component_types.contains(&ComponentTypeId::of::<Disabled>());
         Self {
             enableable,
             id,
@@ -82,6 +86,7 @@ impl ArchetypeTable {
             columns,
             changes,
             activity: ActivityBits::default(),
+            self_disabled,
         }
     }
 
@@ -488,7 +493,7 @@ impl ArchetypeTable {
     /// false.
     #[inline]
     pub(crate) fn is_self_disabled(&self) -> bool {
-        self.has_component(ComponentTypeId::of::<Disabled>())
+        self.self_disabled
     }
 
     /// Return `true` if the entity at `row` is active in the hierarchy.

@@ -16,6 +16,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     change_benchmarks::run(c, sample_bias);
     dynamic_benchmarks::run(c, sample_bias);
     enable_benchmarks::run(c, sample_bias);
+    enable_benchmarks::run_activity(c, sample_bias);
     query_benchmarks::run(c, sample_bias);
     resource_benchmarks::run(c, sample_bias);
 }

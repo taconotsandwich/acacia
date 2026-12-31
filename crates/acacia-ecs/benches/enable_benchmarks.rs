@@ -41,6 +41,37 @@ pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sam
     });
 }
 
+pub(crate) fn run_activity(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
+    // Whether an entity is active in the hierarchy, as script dispatch asks
+    // for every script instance each frame. Every fourth entity is inactive
+    // itself, so the reads cross two tables.
+    criterion_case!(c, "ecs.active.read-in-hierarchy.1000", |b| {
+        let mut world = World::new();
+        world.register_component::<Health>("Health");
+        let mut entities = Vec::new();
+        for index in 0..ROWS {
+            let entity = world.spawn();
+            world.insert(
+                entity,
+                Health {
+                    hp: index + sample_bias,
+                },
+            );
+            if index % 4 == 0 {
+                world.set_active(entity, false);
+            }
+            entities.push(entity);
+        }
+        b.iter(|| {
+            let mut active = 0_u32;
+            for &entity in &entities {
+                active += u32::from(world.is_active_in_hierarchy(entity));
+            }
+            std::hint::black_box(active)
+        });
+    });
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "this case measures the enable owners' by-id read"
