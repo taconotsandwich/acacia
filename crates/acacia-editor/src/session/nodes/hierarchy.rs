@@ -133,23 +133,19 @@ impl EditorSession {
         (result, created_id)
     }
 
-    /// Create a `shape` primitive mesh asset AND a MeshFilter+MeshRenderer
-    /// node referencing it, as one composed action (dogfood finding E9's
-    /// mesh-primitive track: `create_primitive_mesh` already created the ASSET
-    /// alone -- Node > Create had camera and UI presets but nothing composed
-    /// asset creation with a scene node pointing at it). The asset write is a
-    /// project-layer disk operation (non-undoable, exactly like
-    /// `create_primitive_mesh`/`create_material`); the node it seeds is created
-    /// as one additional undoable command, so Undo removes the node but leaves
-    /// the (harmless, reusable) mesh asset on disk -- the same split every other
-    /// asset-creating action in this file already has.
+    /// Create a `shape` primitive mesh asset and a MeshFilter + MeshRenderer
+    /// node that references it, as one undo step: undo removes the node and
+    /// the mesh file, redo brings both back. When either half fails, neither
+    /// stays and nothing is recorded.
     pub fn create_primitive_mesh_node(
         &mut self,
         shape: &str,
         base_name: &str,
     ) -> (EditorCommandResult, Option<String>) {
+        let scope = self.begin_abortable_operation_scope(&format!("Create {base_name}"));
         let (asset_result, asset_id) = self.create_primitive_mesh(shape, base_name);
         let Some(asset_id) = asset_id else {
+            self.end_abortable_operation_scope(scope);
             return (asset_result, None);
         };
         let (mut node_result, node_id) = self.create_mesh_node_for_existing_asset(
@@ -157,18 +153,17 @@ impl EditorSession {
             &asset_id,
             crate::state::NewNodeParent::SelectionOrTopLevel,
         );
-        let mut refresh_hints = asset_result.refresh_hints;
-        for hint in node_result.refresh_hints {
-            if !refresh_hints.contains(&hint) {
-                refresh_hints.push(hint);
-            }
-        }
-        node_result.refresh_hints = refresh_hints;
-        node_result.message = if node_result.is_success() {
-            format!("{} Created node: {base_name}.", asset_result.message)
+        node_result.extend_refresh(asset_result.refresh_hints);
+        if node_id.is_some() {
+            self.end_abortable_operation_scope(scope);
+            node_result.message = format!("{} Created node: {base_name}.", asset_result.message);
         } else {
-            format!("{} {}", asset_result.message, node_result.message)
-        };
+            let aborted = self.abort_operation_scope(scope);
+            if !aborted.is_success() {
+                node_result.message = format!("{} {}", node_result.message, aborted.message);
+            }
+            node_result.extend_refresh(aborted.refresh_hints);
+        }
         (node_result, node_id)
     }
 
