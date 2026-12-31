@@ -55,7 +55,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 - `src/tests/` covers agents, layouts, builders, tiled bakes and stats;
   `tests/integration/` covers queries, tiled handles and streaming.
-- Steps: `breadth.acacia-navigation3d-ffi` with `test-fixtures`.
+- Steps: `breadth.acacia-navigation3d-ffi` with `test-fixtures`;
+  `isolation.runtime-wasm-lint` lints the wasm32 build.
 
 ## Entry points
 

@@ -112,8 +112,8 @@ tap through a bounded queue.
   `ThreadCountingAllocator`.
 - Steps: `breadth.acacia-audio-pcm.full`,
   and the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
-  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
-  `isolation.audio-wasm-lint` lints.
+  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint`,
+  `isolation.audio-wasm-lint` and `isolation.runtime-wasm-lint` lints.
 
 ## Entry points
 

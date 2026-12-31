@@ -468,6 +468,45 @@ isolation-audio-io-android-lint:
 isolation-audio-io-ios-lint:
     cargo clippy --no-deps -p acacia-audio-io --features wav,script-bridge --target aarch64-apple-ios --locked -- -D warnings
 
+# The four player lints below compile, on a Linux host, the code that only
+# another system builds: clippy over acacia-runtime and every workspace crate
+# it links for that target, with the features acacia-build gives a dev build
+# of a client game that enables every runtime package and leaves
+# `[build.features]` at its defaults. They build no test target and link
+# nothing, and need no C toolchain or SDK of the target: a package whose
+# dependencies compile C for the target, or that acacia-build refuses for the
+# target, is left out of that target's list, with the reason on its step.
+
+# player lint for Windows; acacia-networking and acacia-video are left out, as ring compiles C and rav1d archives its assembly with the MSVC toolchain
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-windows-lint", "timeout=1800", "host=linux", "packages=every")]
+isolation-runtime-windows-lint:
+    cargo clippy --keep-going -p acacia-runtime --no-default-features --features acacia-core,scripting,scripting-rs,acacia-input,acacia-rendering,acacia-compute,acacia-window,acacia-rendering2d,acacia-animation2d,acacia-tilemap,acacia-lighting2d,acacia-post,acacia-rendering3d,acacia-terrain2d,acacia-terrain3d,acacia-tilemap3d,acacia-ui,acacia-audio,acacia-physics,acacia-physics2d,acacia-physics3d,acacia-cloth,acacia-environment3d,acacia-animation3d,acacia-timeline,acacia-tweening,acacia-cameras,acacia-navigation,acacia-navigation2d,acacia-navigation3d,acacia-persistence,acacia-behavior,acacia-collections,acacia-particles2d,acacia-particles3d,acacia-water,platform-accessibility,linux-x11,linux-wayland,linux-decorations,async-loading,submit-validation,runtime-codecs,parallel,input-maps,lockfree-handles,concurrent-registry,audio-vorbis,audio-wav,audio-flac,audio-mp3,audio-opus,audio-qoa,audio-convolution,audio-analysis,node-references,content-lz4,gamepad,native-dialogs,env-filter,profiler,remote-inspection --target x86_64-pc-windows-msvc --locked -- -D warnings
+
+# player lint for macOS; acacia-networking is left out, as ring compiles C with the Xcode toolchain
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-macos-lint", "timeout=1800", "host=linux", "packages=every")]
+isolation-runtime-macos-lint:
+    cargo clippy --keep-going -p acacia-runtime --no-default-features --features acacia-core,scripting,scripting-rs,acacia-input,acacia-rendering,acacia-compute,acacia-window,acacia-rendering2d,acacia-animation2d,acacia-tilemap,acacia-lighting2d,acacia-post,acacia-rendering3d,acacia-terrain2d,acacia-terrain3d,acacia-tilemap3d,acacia-ui,acacia-audio,acacia-video,acacia-physics,acacia-physics2d,acacia-physics3d,acacia-cloth,acacia-environment3d,acacia-animation3d,acacia-timeline,acacia-tweening,acacia-cameras,acacia-navigation,acacia-navigation2d,acacia-navigation3d,acacia-persistence,acacia-behavior,acacia-collections,acacia-particles2d,acacia-particles3d,acacia-water,platform-accessibility,linux-x11,linux-wayland,linux-decorations,async-loading,submit-validation,runtime-codecs,parallel,input-maps,lockfree-handles,concurrent-registry,audio-vorbis,audio-wav,audio-flac,audio-mp3,audio-opus,audio-qoa,audio-convolution,audio-analysis,node-references,content-lz4,gamepad,native-dialogs,env-filter,profiler,remote-inspection --target aarch64-apple-darwin --locked -- -D warnings
+
+# player lint for iOS, which has no gamepad backend, file dialogs or acacia-video; acacia-networking is left out, as ring compiles C with the Xcode toolchain
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-ios-lint", "timeout=1800", "host=linux", "packages=every")]
+isolation-runtime-ios-lint:
+    cargo clippy --keep-going -p acacia-runtime --no-default-features --features acacia-core,scripting,scripting-rs,acacia-input,acacia-rendering,acacia-compute,acacia-window,acacia-rendering2d,acacia-animation2d,acacia-tilemap,acacia-lighting2d,acacia-post,acacia-rendering3d,acacia-terrain2d,acacia-terrain3d,acacia-tilemap3d,acacia-ui,acacia-audio,acacia-physics,acacia-physics2d,acacia-physics3d,acacia-cloth,acacia-environment3d,acacia-animation3d,acacia-timeline,acacia-tweening,acacia-cameras,acacia-navigation,acacia-navigation2d,acacia-navigation3d,acacia-persistence,acacia-behavior,acacia-collections,acacia-particles2d,acacia-particles3d,acacia-water,platform-accessibility,linux-x11,linux-wayland,linux-decorations,async-loading,submit-validation,runtime-codecs,parallel,input-maps,lockfree-handles,concurrent-registry,audio-vorbis,audio-wav,audio-flac,audio-mp3,audio-opus,audio-qoa,audio-convolution,audio-analysis,node-references,content-lz4,env-filter,profiler,remote-inspection --target aarch64-apple-ios --locked -- -D warnings
+
+# player lint for the web, with acacia-networking and without Rust scripts or acacia-video; the AudioWorklet host is left out, as it needs nightly build-std
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-wasm-lint", "timeout=1800", "host=web", "packages=every")]
+isolation-runtime-wasm-lint:
+    cargo clippy --keep-going -p acacia-runtime --no-default-features --features acacia-core,scripting,acacia-input,acacia-rendering,acacia-compute,acacia-window,acacia-rendering2d,acacia-animation2d,acacia-tilemap,acacia-lighting2d,acacia-post,acacia-rendering3d,acacia-terrain2d,acacia-terrain3d,acacia-tilemap3d,acacia-ui,acacia-audio,acacia-physics,acacia-physics2d,acacia-physics3d,acacia-cloth,acacia-environment3d,acacia-animation3d,acacia-timeline,acacia-tweening,acacia-cameras,acacia-navigation,acacia-navigation2d,acacia-navigation3d,acacia-networking,acacia-persistence,acacia-behavior,acacia-collections,acacia-particles2d,acacia-particles3d,acacia-water,platform-accessibility,linux-x11,linux-wayland,linux-decorations,async-loading,submit-validation,runtime-codecs,parallel,input-maps,lockfree-handles,concurrent-registry,audio-vorbis,audio-wav,audio-flac,audio-mp3,audio-opus,audio-qoa,audio-convolution,audio-analysis,node-references,content-lz4,gamepad,env-filter,profiler,remote-inspection --target wasm32-unknown-unknown --locked -- -D warnings
+
+# Android lint of the runtime crates with Android code that build without the NDK, with the features the runtime gives them; acacia-runtime and acacia-winit link android-activity, which compiles C++ with the NDK, and stay with isolation.runtime-android-lint
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-crates-android-lint", "timeout=1800", "host=linux")]
+isolation-runtime-crates-android-lint:
+    cargo clippy --no-deps --keep-going -p acacia-audio -p acacia-audio-ffi -p acacia-audio-io -p acacia-audio-midi-io -p acacia-audio-mixer -p acacia-audio-pcm -p acacia-dylib -p acacia-paths -p acacia-rhi-wgpu -p acacia-scripting-ffi --features acacia-audio/vorbis,acacia-audio/wav,acacia-audio/flac,acacia-audio/mp3,acacia-audio/opus,acacia-audio/qoa,acacia-audio/convolution,acacia-audio/analysis,acacia-audio/script-bridge,acacia-audio/dimension-2d,acacia-audio/dimension-3d,acacia-audio-ffi/wav,acacia-audio-ffi/convolution,acacia-audio-ffi/analysis,acacia-audio-ffi/dimension-2d,acacia-audio-ffi/dimension-3d,acacia-dylib/library,acacia-scripting-ffi/dimension-2d,acacia-scripting-ffi/dimension-3d --target aarch64-linux-android --locked -- -D warnings
+
 # runtime lint with the Rust-script and UI features
 [private, group("feature-isolation")]
 [metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host", "packages=acacia-ui")]
