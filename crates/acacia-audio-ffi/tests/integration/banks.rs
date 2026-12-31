@@ -164,6 +164,12 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             StatusCode::Ok
         );
         assert_eq!(size, 16);
+        let mut frames = 0;
+        assert_eq!(
+            acacia_audio_clip_get_frames(retained, Out::from(&mut frames)),
+            StatusCode::Ok
+        );
+        assert_eq!(frames, 2);
         assert_eq!(
             acacia_audio_set_memory_limit(runtime_memory().0, 0, 0),
             StatusCode::PoolFull

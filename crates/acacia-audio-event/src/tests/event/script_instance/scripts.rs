@@ -83,7 +83,7 @@ impl Update for DeclaredAudioEventScript {
         if self.instance == AudioEventInstance::default() {
             let asset = Assets::load::<AudioEvent>(ctx, self.event).expect("load audio event");
             self.instance = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).expect("play");
-            assert_eq!(self.instance.bus(ctx).unwrap(), AudioBusId::SFX);
+            assert_eq!(self.instance.bus(ctx).unwrap().id(), AudioBusId::SFX);
             Audio::set_global_parameter(ctx, "Intensity", 0.9).unwrap();
             assert_eq!(Audio::get_global_parameter(ctx, "Intensity").unwrap(), 0.9);
             self.instance.set_volume(ctx, 0.4).unwrap();

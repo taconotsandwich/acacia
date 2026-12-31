@@ -31,40 +31,30 @@ fn clone(app: &mut App, source: Entity) -> Entity {
 fn a_cloned_3d_audio_source_starts_without_the_original_voices() {
     let mut app = audio_app();
     let source = app.world.spawn();
-    app.world.add_component(
-        source,
-        AudioSource3D {
-            settings: playing(&[3, 9]),
-        },
-    );
+    app.world.add_component(source, AudioSource3D::from(playing(&[3, 9])));
 
     let copy = clone(&mut app, source);
 
     let copied = app.world.get_component::<AudioSource3D>(copy).unwrap();
-    assert!(copied.instances.is_empty());
-    assert_eq!(copied.volume, 0.4);
+    assert!(copied.settings().instances.is_empty());
+    assert_eq!(copied.settings().volume, 0.4);
     drop(copied);
     let original = app.world.get_component::<AudioSource3D>(source).unwrap();
-    assert_eq!(original.instances, [AudioVoiceId(3), AudioVoiceId(9)]);
+    assert_eq!(original.settings().instances, [AudioVoiceId(3), AudioVoiceId(9)]);
 }
 
 #[test]
 fn a_cloned_2d_audio_source_starts_without_the_original_voices() {
     let mut app = audio_app();
     let source = app.world.spawn();
-    app.world.add_component(
-        source,
-        AudioSource2D {
-            settings: playing(&[4]),
-        },
-    );
+    app.world.add_component(source, AudioSource2D::from(playing(&[4])));
 
     let copy = clone(&mut app, source);
 
     let copied = app.world.get_component::<AudioSource2D>(copy).unwrap();
-    assert!(copied.instances.is_empty());
-    assert_eq!(copied.volume, 0.4);
+    assert!(copied.settings().instances.is_empty());
+    assert_eq!(copied.settings().volume, 0.4);
     drop(copied);
     let original = app.world.get_component::<AudioSource2D>(source).unwrap();
-    assert_eq!(original.instances, [AudioVoiceId(4)]);
+    assert_eq!(original.settings().instances, [AudioVoiceId(4)]);
 }

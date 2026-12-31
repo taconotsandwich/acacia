@@ -1,6 +1,7 @@
 use acacia_audio::{Audio, AudioBusConfig, AudioCommand, AudioMixer, AudioMixerSettings, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{FfiAudioPreset, FfiAudioSidechain, FfiAudioVoiceSend};
 use acacia_audio_ffi::*;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;

@@ -5,6 +5,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::engine::pcm_stream_voice;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};

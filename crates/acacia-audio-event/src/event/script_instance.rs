@@ -3,9 +3,11 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, Quantization};
-use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
+use acacia_audio_core::{AudioClip, AudioError, AudioEventId};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::engine::access::{read_mixer, resolve_loaded_asset};
+use acacia_audio_device::engine::bus_handle;
+use acacia_audio_device::handles::AudioBus;
 use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
@@ -68,7 +70,7 @@ impl AudioEventInstance {
 
     /// The event this handle names in `events`: none for the default handle
     /// and for a handle another `AudioEvents` made.
-    fn id_in(&self, events: &AudioEvents) -> Result<AudioEventId, AudioError> {
+    pub(super) fn id_in(&self, events: &AudioEvents) -> Result<AudioEventId, AudioError> {
         if self.scope == 0 || self.scope != events.script_scope {
             return Err(unknown_or_released());
         }
@@ -184,10 +186,13 @@ impl AudioEventInstance {
     }
 
     /// Effective playback and bus-automation destination, inherited or authored.
-    pub fn bus(&self, ctx: &ScriptCtx<'_>) -> Result<AudioBusId, AudioError> {
+    pub fn bus(&self, ctx: &ScriptCtx<'_>) -> Result<AudioBus, AudioError> {
         let bus_name = self.read_instance(ctx, |_, _, instance| Ok(instance.bus().to_owned()))?;
         read_mixer(ctx, |mixer| {
-            mixer.find_bus(&bus_name).ok_or(AudioError::InvalidBus(bus_name))
+            mixer
+                .find_bus(&bus_name)
+                .map(bus_handle)
+                .ok_or(AudioError::InvalidBus(bus_name))
         })
     }
 
@@ -412,8 +417,8 @@ impl AudioEventInstance {
     }
 
     /// Read the send level routed to `bus` at `tap`.
-    pub fn get_send_level(&self, ctx: &ScriptCtx<'_>, bus: AudioBusId, tap: AudioSendTap) -> Result<f32, AudioError> {
-        self.read_events(ctx, |events, id| events.send_level(id, bus, tap))
+    pub fn get_send_level(&self, ctx: &ScriptCtx<'_>, bus: AudioBus, tap: AudioSendTap) -> Result<f32, AudioError> {
+        self.read_events(ctx, |events, id| events.send_level(id, bus.id(), tap))
     }
 
     /// Ask the music this instance plays for the stinger of `trigger`. Refused

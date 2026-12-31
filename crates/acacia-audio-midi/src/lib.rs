@@ -13,7 +13,7 @@ pub use bank::{
 };
 #[cfg(feature = "test-support")]
 pub use bank::{articulation, recording};
-pub use message::{MAX_MIDI_MESSAGE_BYTES, MidiMessage};
+pub use message::MidiMessage;
 pub use sampler::{MidiSamplerMonitor, MidiSamplerOptions, MidiSamplerStatus};
 fn invalid(reason: &'static str) -> acacia_audio_core::AudioError {
     acacia_audio_core::AudioError::InvalidParameter { name: "MIDI", reason }

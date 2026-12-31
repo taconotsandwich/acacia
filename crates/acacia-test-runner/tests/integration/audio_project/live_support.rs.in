@@ -21,9 +21,9 @@ impl Fixture {
         std::env::var("ACACIA_AUDIO_TEST_CONTROL").map_err(failure)?;
         let output = std::env::var("ACACIA_AUDIO_LIVE_OUTPUT").map_err(failure)?;
         let input = std::env::var("ACACIA_AUDIO_LIVE_INPUT").map_err(failure)?;
-        let backend = AudioBackend::from_device_id(&output)
+        let backend = acacia_audio::engine::backend_from_device_id(&output)
             .ok_or_else(|| failure("output must have a backend-qualified identity"))?;
-        Expect::equal(Some(backend), AudioBackend::from_device_id(&input))?;
+        Expect::equal(Some(backend), acacia_audio::engine::backend_from_device_id(&input))?;
         Expect::is_true(matches!(
             backend,
             AudioBackend::Jack | AudioBackend::PipeWire | AudioBackend::PulseAudio

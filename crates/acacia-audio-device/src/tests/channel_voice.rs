@@ -2,6 +2,7 @@ use acacia_audio_core::{
     AudioBusId, AudioError, channels::AudioChannelMixMatrix, clip::AudioClip, clip::AudioClipData,
 };
 use acacia_audio_pcm::engine::pcm_stream_voice;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::AudioFade;

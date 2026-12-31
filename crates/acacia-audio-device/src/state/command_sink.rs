@@ -40,6 +40,27 @@ impl acacia_audio_midi_io::MidiHost for AudioState {
     }
 }
 
+// Scripts hold `Audio`, and make MIDI ports, schedulers and playback on it.
+impl acacia_audio_clock::ports::ScheduleHost for Audio {
+    fn clock_handle(&self) -> Arc<DspClock> {
+        self.state.clock_handle()
+    }
+    fn deadline_sink(&self) -> Arc<dyn acacia_audio_clock::ports::DeadlineSink> {
+        acacia_audio_clock::ports::ScheduleHost::deadline_sink(&self.state)
+    }
+    fn schedule_generation(&self) -> u64 {
+        self.state.runtime_generation
+    }
+}
+impl acacia_audio_midi_io::MidiHost for Audio {
+    fn memory(&self) -> acacia_audio_core::AudioMemory {
+        self.state.memory()
+    }
+    fn runtime_lifecycle(&self) -> Option<(AudioRuntimeControl, u64)> {
+        self.state.runtime_lifecycle()
+    }
+}
+
 pub(super) fn build_sink(
     sender: &AudioCommandSender,
     diagnostics: &AudioDiagnostics,

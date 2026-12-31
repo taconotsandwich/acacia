@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

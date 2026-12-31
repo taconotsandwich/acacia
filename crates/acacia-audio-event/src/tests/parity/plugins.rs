@@ -5,6 +5,7 @@
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::f64::consts::TAU;
 
 use super::*;

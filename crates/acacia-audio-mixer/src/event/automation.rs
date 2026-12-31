@@ -1,3 +1,4 @@
+use acacia_audio_effects::CurveShapeInternal as _;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 

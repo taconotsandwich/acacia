@@ -22,9 +22,7 @@ impl<H: ControlHost> AudioBankAsset<H> {
 }
 
 impl<H: ControlHost> AudioBanks<H> {
-    /// The language documents resolve to. With none selected they resolve to
-    /// their `reference`.
-    pub fn language(&self) -> Option<String> {
+    pub(crate) fn language(&self) -> Option<String> {
         self.lock().language.clone()
     }
 

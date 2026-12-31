@@ -34,8 +34,8 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState`, `engine::PlayOn` (what an `AudioPlayable` starts), `engine::voice_handle` and host-bound aliases; re-exports |
-| `handles`, `engine::access` | One module per handle: `voice`, `voice_sources`, `bus`, `vca`, and the extension traits in `mixer`, `effect`, `automation`, `bank`, `input` and `pcm`; how a script call borrows `AudioState` and `AudioMixer` (`native-scripts`) |
+| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState`, `engine::PlayOn` (what an `AudioPlayable` starts), `engine::voice_handle`, `engine::bus_handle`, `engine::sources` (stop, pause and resume a tracked source) and host-bound aliases; re-exports |
+| `handles`, `engine::access` | One module per handle: `voice`, `voice_sources`, `bus`, `vca`, and the extension traits in `mixer`, `effect`, `automation`, `bank`, `input` and `pcm`; how a script call borrows `AudioState` and `AudioMixer` and makes the script handle of a loaded asset (`native-scripts`) |
 | `state` | `Audio` (`state::audio`), `AudioState`, `TrackedVoice`, `AudioLaneStates`; `try_send`, `mixer_parts`, runtime install and replacement |
 | `state::play`, `state::playback`, `state::playhead` | `play`, voice controls and queries (`prepare`, `group`, `transition`, `command`); seek and loops |
 | `state::effects`, `state::preset`, `state::modulation`, `state::routing`, `state::automation` | Voice effect chains and impulse responses; voice presets; modulators; sends; `AutomationHost` for voices |

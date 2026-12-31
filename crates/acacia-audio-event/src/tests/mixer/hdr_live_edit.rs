@@ -1,6 +1,7 @@
 use acacia_audio_core::AudioBusId;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, schema::hdr::AudioHdrConfig};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 const MUSIC: AudioBusId = AudioBusId(1);
 

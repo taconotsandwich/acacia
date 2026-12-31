@@ -13,6 +13,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 #[cfg(feature = "wav")]
 use acacia_audio_pcm::AudioCaptureFormat;
 use std::path::PathBuf;

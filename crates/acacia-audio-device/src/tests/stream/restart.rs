@@ -3,6 +3,7 @@ use acacia_audio_clock::AudioFade;
 use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_source_graph::{AudioGraphPin, AudioGraphReplacementState, AudioSourceGraphOptions};
 use acacia_audio_voice::stream::restart::GraphStream;
 use acacia_audio_voice::stream::restart::GraphStreamContext;

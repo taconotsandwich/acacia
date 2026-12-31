@@ -4,6 +4,7 @@ use acacia_audio_core::{
     AudioBusId, AudioVoiceId, channels::AudioSpeaker, channels::AudioSpeakerLayout, clip::AudioClip,
     clip::AudioClipData,
 };
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};

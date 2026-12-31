@@ -52,6 +52,26 @@ impl AudioState {
 }
 
 impl Audio {
+    /// Listener slots a world has.
+    pub const MAX_LISTENERS: usize = acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
+
+    /// Reverb buses the zones of a world may send to at once.
+    pub const MAX_REVERB_BUSES: usize = acacia_audio_spatial::reverb_send::MAX_REVERB_BUSES;
+
+    /// The time of the audio clock in seconds, which stands still while
+    /// paused.
+    pub fn dsp_time(&self) -> f64 {
+        self.state.clock_handle().current_seconds()
+    }
+
+    /// The voices kept as objects and folded by the last update.
+    pub fn audio_object_counts(&self) -> (u32, u32) {
+        (
+            self.state.audio_objects().len() as u32,
+            self.state.folded_audio_objects().count() as u32,
+        )
+    }
+
     pub fn banks(&self) -> &AudioBanks {
         self.state.banks()
     }
@@ -123,8 +143,8 @@ impl Audio {
         self.state.set_listener(index, listener)
     }
 
-    pub fn listener_zone_filter(&self, index: usize) -> Result<ListenerZoneFilter, AudioError> {
-        self.state.listener_zone_filter(index)
+    pub fn get_listener_zone_filter(&self, index: usize) -> Result<ListenerZoneFilter, AudioError> {
+        self.state.get_listener_zone_filter(index)
     }
 
     pub fn set_listener_zone_filter(&self, index: usize, filter: ListenerZoneFilter) -> Result<(), AudioError> {

@@ -352,6 +352,17 @@ pub extern "C" fn acacia_audio_clip_sample_bytes(handle: u64, out: Out<'_, u64>)
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clip_get_frames(handle: u64, out: Out<'_, u64>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        value::write(
+            out,
+            super::clip::resolve_audio_clip_handle(handle).map(|clip| clip.frames),
+        )
+    })
+}
+
 /// # Safety
 /// Name holds `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

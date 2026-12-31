@@ -156,9 +156,6 @@ impl AudioPcmStream {
     pub fn format(&self) -> AudioPcmFormat {
         self.backend.format()
     }
-    pub fn completion(&self) -> AudioPcmStreamCompletion {
-        self.completion.clone()
-    }
     pub fn status(&self) -> AudioPcmStreamStatus {
         let capacity_frames = self.backend.capacity_frames();
         let buffered_frames = self.backend.buffered_frames();

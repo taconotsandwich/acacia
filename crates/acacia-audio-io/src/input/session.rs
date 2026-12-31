@@ -33,7 +33,7 @@ impl std::fmt::Debug for AudioInputSession {
 }
 
 impl AudioInputSession {
-    pub fn new(state: SessionState, retired: RetiredMonitors) -> Self {
+    pub(crate) fn new(state: SessionState, retired: RetiredMonitors) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))

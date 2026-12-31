@@ -57,7 +57,11 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
     );
     let first = loaded_asset::<AudioClip>(original).unwrap();
     let second = loaded_asset::<AudioClip>(assigned).unwrap();
-    assert!(first.metadata.speaker_layout.is_none());
+    assert!(
+        acacia_audio_core::engine::clip_metadata(&first)
+            .speaker_layout
+            .is_none()
+    );
     assert_eq!(second.speaker_layout().unwrap(), AudioSpeakerLayout::surround_5_1());
     let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (
         acacia_audio::engine::clip_data(&first),
@@ -97,7 +101,7 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
 
     use super::support::kept;
     let mut clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48000);
-    clip.metadata = std::sync::Arc::new(AudioClipMetadata {
+    *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = std::sync::Arc::new(AudioClipMetadata {
         ambisonic_format: None,
         speaker_layout: None,
         cues: vec![AudioCue {

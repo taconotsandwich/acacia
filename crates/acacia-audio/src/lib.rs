@@ -377,7 +377,6 @@ pub use acacia_audio_midi::file::MidiFileTimelineInfo;
 pub use acacia_audio_midi::file::MidiFileTrack;
 pub use acacia_audio_midi::file::MidiFileTrackInfo;
 pub use acacia_audio_midi::file::MidiFrameRate;
-pub use acacia_audio_midi::message::MAX_MIDI_MESSAGE_BYTES;
 pub use acacia_audio_midi::message::MidiMessage;
 pub use acacia_audio_midi::sampler::MidiSamplerMonitor;
 pub use acacia_audio_midi::sampler::MidiSamplerOptions;

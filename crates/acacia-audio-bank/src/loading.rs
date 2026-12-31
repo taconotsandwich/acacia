@@ -108,7 +108,11 @@ impl<H: ControlHost> Registry<H> {
         let memory = registry.memory.clone();
         let clip = registry.memory.allocate_clip(working, initial, move || {
             let clip = if let Some(bound) = bound {
-                buffered::decode_buffered(&mut *decoder, Some(bound), source_clip.metadata)?
+                buffered::decode_buffered(
+                    &mut *decoder,
+                    Some(bound),
+                    Arc::clone(acacia_audio_core::engine::clip_metadata(&source_clip)),
+                )?
             } else {
                 let mut clip = source_clip;
                 if scan {
@@ -126,11 +130,12 @@ impl<H: ControlHost> Registry<H> {
                         + acacia_audio_codec::stream::source::ReadLimit::storage_bytes();
                     let _reader_memory =
                         memory.reserve(acacia_audio_core::AudioMemoryCategory::Streams, bytes as u64)?;
-                    clip.metadata = acacia_audio_core::AudioClipMetadata::from_wav_reader(
-                        &mut source.open()?,
-                        clip.frames,
-                        &memory,
-                    )?;
+                    *acacia_audio_core::engine::clip_metadata_mut(&mut clip) =
+                        acacia_audio_core::AudioClipMetadata::from_wav_reader(
+                            &mut source.open()?,
+                            clip.frames,
+                            &memory,
+                        )?;
                 }
                 clip
             };

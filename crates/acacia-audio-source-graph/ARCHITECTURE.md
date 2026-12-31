@@ -34,7 +34,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `definition` | `AudioSourceGraphDefinition`, `SourceGraphNode`, `SourceGraphNodeKind` (input, constant, oscillator, clip, granular, effect, gain, mix, math, greater, select, delay, triggers, sample-and-hold, wind, modal) |
 | `structure`, `validation`, `pins` | Serializable structure checks; pin schema checks against registered processors and execution order (`AudioGraphLayout`, `AudioGraphNodeLayout`, `AudioGraphInterfacePin`); `AudioGraphNodePin` |
 | `playback`, `assets` | `AudioSourceGraph`, `AudioSourceGraphOptions`; clip resolution and `SourceGraphLoader` for `.acaciadata` definitions |
-| `engine` | `GraphRenderer`; `prepare` (the immutable `Program`), `render`, `delay`, `clip`, `controls` (`GraphControl`), `replacement`, `replacement_control`, `recording`, `snapshot` |
+| `engine` | `SourceGraphDefinitionInternal`, the building, rehosting and runtime form of a definition for engine crates; `GraphRenderer`; `prepare` (the immutable `Program`), `render`, `delay`, `clip`, `controls` (`GraphControl`), `replacement`, `replacement_control`, `recording`, `snapshot` |
 | `capture`, `replacement` | `GraphInputSender`, `GraphInputCapture`, `GraphInputReceipt`, `RecordedGraphInput`, `ReplayGraphInputs`; `AudioGraphReplacementState` |
 | `composition`, `preset`, `impulse_response` | `GraphComposition`, `GraphPreset`; `PresetParameters`, `AudioEffectLookup`; impulse-response effect preparation |
 | `wind`, `modal` | `WindOptions` (band-passed noise that follows a speed pin); `ModalOptions`, `ModalMode`, `ModalMaterial`, `MAX_MODAL_MODES` |

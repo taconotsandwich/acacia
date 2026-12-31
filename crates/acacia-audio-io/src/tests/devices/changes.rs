@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn changes_keep_both_observations_and_distinguish_duplex_directions() {
-    let mut devices = AudioDevices::new();
+    let mut devices = AudioDevices::default();
     let input = entry("duplex", AudioDeviceKind::Input, true);
     let output = entry("duplex", AudioDeviceKind::Output, false);
     devices.cache().store(vec![input.clone(), output.clone()]);
@@ -44,7 +44,7 @@ fn changes_keep_both_observations_and_distinguish_duplex_directions() {
 
 #[test]
 fn rapid_device_changes_compare_the_last_delivered_and_final_lists() {
-    let mut devices = AudioDevices::new();
+    let mut devices = AudioDevices::default();
     let old = entry("old", AudioDeviceKind::Output, true);
     let final_device = entry("final", AudioDeviceKind::Output, true);
     devices.cache().store(vec![old.clone()]);

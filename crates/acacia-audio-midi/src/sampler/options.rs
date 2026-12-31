@@ -38,7 +38,7 @@ impl Validate for MidiSamplerOptions {
         self.queue.validate()?;
         if !(1..=256).contains(&self.max_voices)
             || self.device_id > 126
-            || !(3..=crate::MAX_MIDI_MESSAGE_BYTES as u32).contains(&self.max_message_bytes)
+            || !(3..=crate::MidiMessage::MAX_BYTES as u32).contains(&self.max_message_bytes)
             || u64::from(self.queue.capacity) * u64::from(self.max_message_bytes) > 67_108_864
         {
             return Err(super::invalid(

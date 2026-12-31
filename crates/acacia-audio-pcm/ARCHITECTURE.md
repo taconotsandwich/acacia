@@ -33,7 +33,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `timestamp`, `clock_stamp` | `AudioPcmRead`, `AudioTimestampSource`, `CaptureTimestamp`, `CaptureBlock`; `ClockStamp`, a sequence lock pairing frames with a DSP sample |
 | `definition`, `snapshot` | `RecordedPcmDefinition` and `PcmRecording` for command capture; tap snapshots |
 | `managed` | `ManagedSubscriptions`, the id registry the managed bridge reads (`script-bridge`) |
-| `engine` | `pcm_stream_from_backend`, the stream over a source the device opened; `pcm_stream_voice`, the id of the voice that plays it (scripts get the `AudioVoice` from `acacia-audio-device`) |
+| `engine` | `pcm_stream_from_backend`, the stream over a source the device opened; `pcm_stream_completion`; `pcm_stream_voice`, the id of the voice that plays it (scripts get the `AudioVoice` from `acacia-audio-device`) |
 
 ## Key types
 

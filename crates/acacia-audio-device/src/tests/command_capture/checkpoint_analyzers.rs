@@ -11,6 +11,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 struct Measurements {
     envelope: Option<AudioEnvelopeSnapshot>,

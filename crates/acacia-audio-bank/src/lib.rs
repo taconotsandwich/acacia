@@ -204,7 +204,7 @@ impl<H: ControlHost> AudioBanks<H> {
         }
     }
 
-    pub fn memory(&self) -> acacia_audio_core::AudioMemory {
+    pub(crate) fn memory(&self) -> acacia_audio_core::AudioMemory {
         self.lock().memory.clone()
     }
 }
@@ -215,6 +215,20 @@ impl<H: ControlHost> AudioBanks<H> {
 /// a bank by its id, which scripts make on the bank.
 pub trait AudioBanksInternal<H: ControlHost>: Sized {
     fn new(memory: acacia_audio_core::AudioMemory) -> Self;
+
+    /// The memory budget the banks reserve from.
+    fn memory(&self) -> acacia_audio_core::AudioMemory;
+
+    /// The language documents resolve to. With none selected they resolve to
+    /// their `reference`.
+    fn language(&self) -> Option<String>;
+
+    /// Resolve a bank entry or a resident original asset UUID. `None` leaves an
+    /// ordinary asset reference to the caller's asset server. Explicit missing
+    /// bank references and type mismatches are errors rather than fallbacks.
+    /// Asked for anything but a language document, a language document resolves
+    /// to what it means in the current language.
+    fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>>;
 
     fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError>;
 
@@ -295,6 +309,18 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
             memory,
             ..Default::default()
         })))
+    }
+
+    fn memory(&self) -> acacia_audio_core::AudioMemory {
+        AudioBanks::memory(self)
+    }
+
+    fn language(&self) -> Option<String> {
+        AudioBanks::language(self)
+    }
+
+    fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>> {
+        AudioBanks::resolve(self, reference)
     }
 
     fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError> {

@@ -35,7 +35,9 @@ pub mod schedule;
 #[cfg(not(feature = "test-support"))]
 mod schedule;
 
-pub use file::{MidiFileDispatch, MidiFilePlayback, MidiFilePlaybackInternal, MidiFilePlaybackStatus};
+pub use file::{
+    MidiFileDispatch, MidiFilePlayback, MidiFilePlaybackInternal, MidiFilePlaybackStatus, MidiFileTimelineScriptExt,
+};
 pub use input::{MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus};
 #[cfg(feature = "script-bridge")]
 pub use output::MidiOutputInternal;
@@ -99,6 +101,14 @@ impl MidiDevices {
     }
     pub fn outputs() -> Result<Vec<MidiPortInfo>, acacia_audio_core::AudioError> {
         backend::outputs()
+    }
+    /// The ports of one direction, [`inputs`](Self::inputs) or
+    /// [`outputs`](Self::outputs).
+    pub fn list(direction: MidiDirection) -> Result<Vec<MidiPortInfo>, acacia_audio_core::AudioError> {
+        match direction {
+            MidiDirection::Input => Self::inputs(),
+            MidiDirection::Output => Self::outputs(),
+        }
     }
 }
 fn invalid(reason: &'static str) -> acacia_audio_core::AudioError {

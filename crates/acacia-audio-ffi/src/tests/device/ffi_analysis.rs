@@ -2,6 +2,7 @@
 //! fed by hand, the way the render thread feeds them, so every test knows
 //! exactly what was analyzed.
 
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::f32::consts::PI;
 use std::ptr::null_mut;
 

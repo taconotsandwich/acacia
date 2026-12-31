@@ -127,7 +127,10 @@ fn same_clip(left: &AudioClip, right: &AudioClip) -> bool {
         || left.frames != right.frames
         || left.duration != right.duration
         || left.load_type != right.load_type
-        || !Arc::ptr_eq(&left.metadata, &right.metadata)
+        || !Arc::ptr_eq(
+            acacia_audio_core::engine::clip_metadata(left),
+            acacia_audio_core::engine::clip_metadata(right),
+        )
     {
         return false;
     }

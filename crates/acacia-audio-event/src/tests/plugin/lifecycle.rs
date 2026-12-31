@@ -8,7 +8,6 @@ use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
-use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {
@@ -194,6 +193,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     app.world
         .get_component_mut::<AudioSource3D>(entity)
         .unwrap()
+        .settings_mut()
         .instances
         .push(voice_id);
     acacia_audio_device::state::track_source(
@@ -212,7 +212,11 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
             .contains_key(&source3d_key(entity))
     );
     assert_eq!(
-        app.world.get_component::<AudioSource3D>(entity).unwrap().instances,
+        app.world
+            .get_component::<AudioSource3D>(entity)
+            .unwrap()
+            .settings()
+            .instances,
         vec![voice_id]
     );
 
@@ -227,6 +231,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         app.world
             .get_component::<AudioSource3D>(entity)
             .unwrap()
+            .settings()
             .instances
             .is_empty()
     );

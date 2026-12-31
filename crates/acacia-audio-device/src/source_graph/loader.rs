@@ -1,3 +1,4 @@
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 pub struct SourceGraphLoader;
 impl acacia_loader::AssetLoader for SourceGraphLoader {
     type Asset = super::AudioSourceGraphDefinition;

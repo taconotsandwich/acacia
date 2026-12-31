@@ -3,6 +3,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioBusId, AudioVoiceId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 

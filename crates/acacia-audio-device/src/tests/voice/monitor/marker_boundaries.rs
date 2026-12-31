@@ -20,7 +20,7 @@ fn render_markers(
     let mut mixer = MixerEngine::new_from_config(&config);
     let mut clip = AudioClip::buffered(Arc::from([0.25; 32]), source_rate, 1, 32, 32.0 / f64::from(source_rate));
     if imported {
-        clip.metadata = Arc::new(acacia_audio_core::AudioClipMetadata {
+        *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = Arc::new(acacia_audio_core::AudioClipMetadata {
             cues: [0, 7, 9, 18]
                 .map(|frame| acacia_audio_core::AudioCue {
                     frame,

@@ -1,6 +1,6 @@
 use super::{apple_capture::AppleCapture, evidence::failure};
 use acacia_audio::{
-    AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
+    AudioBackend, AudioClipData, AudioInput, AudioInputPermission, AudioMixer,
     AudioOutputDeviceChanged, AudioOutputDeviceFailed, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, AudioBusId, AudioFade,
     AudioRenderState, AudioVoice, AudioVoiceMonitor,
 };
@@ -123,7 +123,7 @@ impl ScriptTest for AppleOutputLifecycle {
         cx: &mut ScriptCtx<'_>,
         test: &mut TestContext,
     ) -> Result<(), TestFailure> {
-        let capability = AudioBackend::enumerate()
+        let capability = acacia_audio::engine::audio_backends()
             .into_iter()
             .find(|info| info.backend == AudioBackend::Phase)
             .ok_or_else(|| failure("PHASE capability is missing"))?;
@@ -136,7 +136,7 @@ impl ScriptTest for AppleOutputLifecycle {
         Expect::is_true(
             capability.compiled && capability.available && capability.output && !capability.input,
         )?;
-        let routes: Vec<_> = AudioDevices::enumerate().map_err(failure)?.into_iter()
+        let routes: Vec<_> = acacia_audio::engine::enumerate_devices().map_err(failure)?.into_iter()
             .filter(|device| device.is_default).map(|device| json!({"id": device.id, "name": device.name,
                 "backend": acacia_audio::engine::backend_id(device.backend), "channels": device.channels, "sample_rate": device.sample_rate})).collect();
         acacia_test::engine::observe_value(test, "environment", json!({"os": std::env::consts::OS, "arch": std::env::consts::ARCH,

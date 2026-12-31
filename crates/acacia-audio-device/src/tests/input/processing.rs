@@ -70,7 +70,7 @@ fn required_processing_needs_both_a_control_and_confirmation() {
 #[test]
 #[cfg(not(target_os = "ios"))]
 fn unsupported_required_processing_fails_before_opening_a_device() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let options = AudioInputOptions {
         processing: AudioInputProcessingOptions {
             echo_cancellation: AudioInputProcessingMode::Required,

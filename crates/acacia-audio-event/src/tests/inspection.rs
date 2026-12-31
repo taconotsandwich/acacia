@@ -2,6 +2,7 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, clip::AudioClip};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 
 use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_clock::BeatClock;

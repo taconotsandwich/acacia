@@ -57,12 +57,7 @@ impl<H: ControlHost> AudioBanks<H> {
         Ok(format!("bank:{}/{}", id.0, name))
     }
 
-    /// Resolve a bank entry or a resident original asset UUID. `None` leaves an
-    /// ordinary asset reference to the caller's asset server. Explicit missing
-    /// bank references and type mismatches are errors rather than fallbacks.
-    /// Asked for anything but a language document, a language document resolves
-    /// to what it means in the current language.
-    pub fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>> {
+    pub(crate) fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>> {
         let mut registry = self.lock();
         let (mut asset, mut bank) = match registry.reference(reference)? {
             Ok(value) => value,

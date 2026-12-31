@@ -179,18 +179,9 @@ pub struct AudioInput {
 
 impl acacia_ecs::Resource for AudioInput {}
 impl Default for AudioInput {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-impl AudioInput {
-    pub fn processing_capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
-        processing::capabilities()
-    }
-
     // Permission carries state on Apple, Android and the web.
     #[allow(clippy::default_constructed_unit_structs)]
-    pub fn new() -> Self {
+    fn default() -> Self {
         let mut input = Self {
             sessions: Vec::new(),
             retired: Arc::default(),
@@ -207,6 +198,12 @@ impl AudioInput {
         input.permission_notified = input.permission_state;
         input
     }
+}
+impl AudioInput {
+    pub fn processing_capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
+        processing::capabilities()
+    }
+
     /// Whether the app may open the microphone, as of this frame. Linux and
     /// Windows always grant it.
     pub fn permission(&self) -> AudioInputPermission {
@@ -252,7 +249,7 @@ impl AudioInput {
         }
     }
     /// Whether the permission changed since the last notice.
-    pub fn take_permission_change(&mut self) -> Option<AudioInputPermission> {
+    pub(crate) fn take_permission_change(&mut self) -> Option<AudioInputPermission> {
         self.refresh_permission();
         (self.permission_state != self.permission_notified).then(|| {
             self.permission_notified = self.permission_state;

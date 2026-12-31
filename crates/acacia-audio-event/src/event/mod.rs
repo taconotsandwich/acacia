@@ -28,7 +28,13 @@ pub(crate) mod script_audio;
 #[cfg(feature = "native-scripts")]
 pub(crate) mod script_callbacks;
 #[cfg(feature = "native-scripts")]
+mod script_clock;
+#[cfg(feature = "native-scripts")]
 mod script_instance;
+#[cfg(all(feature = "native-scripts", any(feature = "dimension-2d", feature = "dimension-3d")))]
+mod script_source;
+#[cfg(feature = "native-scripts")]
+mod script_sync;
 mod snapshot_runtime;
 pub(crate) mod systems;
 mod tick;
@@ -49,7 +55,13 @@ pub use script_audio::{AudioEventScriptExt, AudioEventStopped, AudioMarker, Audi
 #[cfg(feature = "native-scripts")]
 pub use script_callbacks::AudioSubscription;
 #[cfg(feature = "native-scripts")]
+pub use script_clock::AudioClockScriptExt;
+#[cfg(feature = "native-scripts")]
 pub use script_instance::AudioEventInstance;
+#[cfg(all(feature = "native-scripts", any(feature = "dimension-2d", feature = "dimension-3d")))]
+pub use script_source::{AudioSourceScriptExt, AudioSpawnScriptExt};
+#[cfg(feature = "native-scripts")]
+pub use script_sync::AudioSyncScriptExt;
 
 pub use music::AudioMusicTriggerStatus;
 

@@ -9,7 +9,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.snapshots.register(snapshot)
     }
 
-    pub fn snapshot(&self, name: &str) -> Option<&AudioSnapshot> {
+    pub(crate) fn snapshot(&self, name: &str) -> Option<&AudioSnapshot> {
         self.snapshots.definition(name)
     }
 
@@ -45,7 +45,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .deactivate(name, self.clock.current_samples(), self.sample_rate(), fade)
     }
 
-    pub fn update_snapshots(&mut self) -> Result<(), AudioError> {
+    pub(crate) fn update_snapshots(&mut self) -> Result<(), AudioError> {
         let sample = self.clock.current_samples();
         for bus in &mut self.buses {
             let mix = self.snapshots.bus_mix(&bus.path, sample, &self.memory)?;

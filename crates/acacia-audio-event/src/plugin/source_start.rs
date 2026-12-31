@@ -9,13 +9,13 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
 use acacia_loader::AssetServer;
 
-use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioSourceDomain, AudioSourceKey, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::components::AudioSource3D;
-use acacia_audio_mixer::components::AudioSourceSettings;
+use acacia_audio_mixer::components::{AudioSourceComponent, AudioSourceSettings};
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuation;
 
@@ -89,7 +89,7 @@ fn start_sources(
                 entity,
                 domain: AudioSourceDomain::Source3D,
             },
-            &mut source.settings,
+            source.settings_mut(),
             transform.map(|transform| (transform.position(), transform.rotation())),
         );
     }
@@ -103,7 +103,7 @@ fn start_sources(
                 entity,
                 domain: AudioSourceDomain::Source2D,
             },
-            &mut source.settings,
+            source.settings_mut(),
             transform.map(|transform| {
                 (
                     transform.position().extend(0.0),
@@ -152,39 +152,7 @@ fn update_source(
     if !stop_previous_voices(state, key, source) {
         return;
     }
-    let placement = match key.domain {
-        #[cfg(feature = "dimension-3d")]
-        AudioSourceDomain::Source3D => Some(AudioPlacement::Attached3D(key.entity)),
-        #[cfg(feature = "dimension-2d")]
-        AudioSourceDomain::Source2D => Some(AudioPlacement::Attached2D(key.entity)),
-        #[allow(unreachable_patterns)]
-        _ => None,
-    };
-    let result = (|| {
-        let _attenuation_storage = state.memory().reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            source.attenuation_model.copy_storage_bytes() as u64,
-        )?;
-        let options = AudioPlayOptions {
-            listeners: source.listeners,
-            bus: source.bus,
-            volume: source.volume,
-            playback_rate: source.playback_rate,
-            time_stretch: source.time_stretch,
-            pan: source.pan,
-            looping: source.looping,
-            attenuation: Some(AudioAttenuation {
-                min_distance: source.min_distance,
-                max_distance: source.max_distance,
-                model: source.attenuation_model.clone(),
-            }),
-            cone: source.cone,
-            occlusion: source.occlusion,
-            placement,
-            ..AudioPlayOptions::default()
-        };
-        state.play(&clip, &options)
-    })();
+    let result = play_source(state, key, source, &clip, None);
     match result {
         Ok(voice) => {
             source.instances.push(voice);
@@ -196,6 +164,57 @@ fn update_source(
             starts.finished.insert(key);
         }
     }
+}
+
+/// Play `clip` on the source `key` as `options` says, or as the component's own
+/// `settings` say without them. The voice stays with the settings.
+pub(crate) fn play_source(
+    state: &mut AudioState,
+    key: AudioSourceKey,
+    settings: &AudioSourceSettings,
+    clip: &AudioClip,
+    options: Option<&AudioPlayOptions>,
+) -> Result<AudioVoiceId, AudioError> {
+    let placement = match key.domain {
+        #[cfg(feature = "dimension-3d")]
+        AudioSourceDomain::Source3D => Some(AudioPlacement::Attached3D(key.entity)),
+        #[cfg(feature = "dimension-2d")]
+        AudioSourceDomain::Source2D => Some(AudioPlacement::Attached2D(key.entity)),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    };
+    if let Some(options) = options {
+        return state.play(
+            clip,
+            &AudioPlayOptions {
+                placement,
+                ..options.clone()
+            },
+        );
+    }
+    let _attenuation_storage = state.memory().reserve(
+        acacia_audio_core::AudioMemoryCategory::Dsp,
+        settings.attenuation_model.copy_storage_bytes() as u64,
+    )?;
+    let options = AudioPlayOptions {
+        listeners: settings.listeners,
+        bus: settings.bus,
+        volume: settings.volume,
+        playback_rate: settings.playback_rate,
+        time_stretch: settings.time_stretch,
+        pan: settings.pan,
+        looping: settings.looping,
+        attenuation: Some(AudioAttenuation {
+            min_distance: settings.min_distance,
+            max_distance: settings.max_distance,
+            model: settings.attenuation_model.clone(),
+        }),
+        cone: settings.cone,
+        occlusion: settings.occlusion,
+        placement,
+        ..AudioPlayOptions::default()
+    };
+    state.play(clip, &options)
 }
 
 fn stop_previous_voices(state: &mut AudioState, key: AudioSourceKey, source: &mut AudioSourceSettings) -> bool {

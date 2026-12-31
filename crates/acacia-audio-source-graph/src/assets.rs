@@ -21,12 +21,12 @@ impl<H: ControlHost> AudioSourceGraphDefinition<H> {
         Ok(definition)
     }
 
-    pub fn from_runtime_bytes(bytes: &[u8]) -> Result<Self, GraphError> {
+    pub(crate) fn from_runtime_bytes(bytes: &[u8]) -> Result<Self, GraphError> {
         let value = binary_value::decode(bytes).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         Self::from_value(value)
     }
 
-    pub fn to_runtime_bytes(&self) -> Result<Vec<u8>, GraphError> {
+    pub(crate) fn to_runtime_bytes(&self) -> Result<Vec<u8>, GraphError> {
         self.validate_structure()?;
         let value = acacia_binary::to_value(self).map_err(|error| GraphError::new(None, None, error.to_string()))?;
         binary_value::encode(&value).map_err(|error| GraphError::new(None, None, error.to_string()))

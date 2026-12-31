@@ -1,8 +1,10 @@
 use super::*;
+use crate::DiffractionInternal as _;
 use crate::spatial::paths::{VoicePath, VoicePaths, VoicePathsInternal};
 use crate::spatial::rooms::{AudioDiffractionSettings, RoomGraph3D};
 use crate::{AudioListener, AudioListenerSelection, AudioOcclusion, AudioPortal, AudioRoom, ListenerSet};
 use acacia_audio_effects::CurveShape;
+use acacia_audio_effects::CurveShapeInternal as _;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
 

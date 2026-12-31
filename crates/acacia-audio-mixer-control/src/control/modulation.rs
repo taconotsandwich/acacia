@@ -9,8 +9,7 @@ use acacia_audio_voice::{
 };
 
 impl<H: ControlHost> AudioMixer<H> {
-    /// Sidechain signals use one fixed render block of delay, in DSP samples.
-    pub fn modulation_latency_frames(&self) -> usize {
+    pub(crate) fn modulation_latency_frames(&self) -> usize {
         self.resources.limits.max_frames
     }
 

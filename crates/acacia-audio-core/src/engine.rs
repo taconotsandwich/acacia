@@ -9,6 +9,16 @@ use std::sync::Arc;
 use crate::AudioInputPermission;
 use crate::{AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioError};
 
+/// What the file of `clip` says beside its samples.
+pub fn clip_metadata(clip: &AudioClip) -> &Arc<AudioClipMetadata> {
+    &clip.metadata
+}
+
+/// [`clip_metadata`], to replace or change it.
+pub fn clip_metadata_mut(clip: &mut AudioClip) -> &mut Arc<AudioClipMetadata> {
+    &mut clip.metadata
+}
+
 /// Options or a document the engine refuses unless every value is usable.
 pub trait Validate {
     fn validate(&self) -> Result<(), AudioError>;

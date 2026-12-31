@@ -7,6 +7,9 @@ use std::sync::{MutexGuard, PoisonError};
 
 use acacia_audio_core::{AudioError, AudioInputPermission, AudioVoiceId};
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use crate::devices::AudioDeviceInfo;
+use crate::devices::{AudioDeviceListChange, AudioDevices};
 use crate::input::{
     AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId, MonitorHost, session::SessionState,
 };
@@ -46,6 +49,18 @@ pub fn release_managed_input(input: &mut AudioInput, id: AudioInputSessionId) ->
         reason: "unknown or released session",
     })?;
     Ok(())
+}
+
+/// Ask the host for its devices now, without a resource. Native only: the
+/// browser answers asynchronously through [`AudioDevices::refresh`].
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub fn enumerate_devices() -> Result<Vec<AudioDeviceInfo>, AudioError> {
+    crate::devices::native::enumerate()
+}
+
+/// What changed in the device list since the last call.
+pub fn take_device_change(devices: &mut AudioDevices) -> Option<AudioDeviceListChange> {
+    devices.take_change()
 }
 
 /// Reap finished monitors and retired producers, report each session
@@ -91,6 +106,12 @@ pub fn monitor_input(
 /// The voice playing the microphone of `session`, while one is.
 pub fn monitor_voice(session: &AudioInputSession) -> Option<AudioVoiceId> {
     lock_input_session(session).monitor_voice()
+}
+
+/// A session over the capture state a test built, whose monitors `input` reaps.
+#[cfg(any(test, feature = "test-support"))]
+pub fn input_session(input: &AudioInput, state: SessionState) -> AudioInputSession {
+    AudioInputSession::new(state, Arc::clone(&input.retired))
 }
 
 /// Watch a session a test built, as one the input opened.

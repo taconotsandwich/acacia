@@ -39,6 +39,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `plugin::spatial`, `plugin::spatial_systems`, `plugin::listener_sync`, `plugin::reflect`, `plugin::geometry` | Rooms, reverb zones and surfaces; source spatial updates; listeners; reflection settings; physics rays (`physics-2d`, `physics-3d`) |
 | `event::runtime`, `event::instance`, `event::tick`, `event::update` | `AudioEvents`, `AudioEventPlayOptions`; `EventInstance`, `EventState`; per-instrument ticks; update |
 | `event::script_instance`, `event::script_audio`, `event::script_callbacks`, `engine` (`native-scripts`) | `AudioEventInstance`; `AudioEventScriptExt`, `AudioModulationScriptExt` (an `AudioModulation`'s definition, restart and release on its owner), `AudioMarker`, `AudioEventStopped`; `AudioSubscription`, the registrations and `audio_script_callbacks`; `Sealed` |
+| `event::script_clock`, `event::script_sync`, `event::script_source` (`native-scripts`) | `AudioClockScriptExt` (tempo, meter, grids, schedules); `AudioSyncScriptExt` (owners, state groups, bus bindings); `AudioSourceScriptExt` and `AudioSpawnScriptExt` (play through a source component, spawn one) |
 | `event::parameters`, `event::globals`, `event::layers` | `GameSyncs`, owners, state groups, bus bindings and meters; global parameters; layer control |
 | `event::music`, `event::transition_runtime`, `event::nested`, `event::reference`, `event::residency` | Music cursors, jumps and switches; transitions; child events; cycle refusal; bank retention |
 | `event::snapshot_runtime`, `event::concurrency_runtime`, `event::ducking`, `event::routing`, `event::listeners` | Snapshot events; owners and concurrency; ducking; routes; listener selection |
@@ -53,9 +54,8 @@ Package: `acacia-audio`. Zone: runtime.
 - `AudioEvents`: built over one `AudioState` and sharing its concurrency
   state; `update` asserts it runs with that state and resolves clips,
   events and snapshots through the banks before the asset server.
-- `AudioEventInstance` (`native-scripts`): the Rust script handle, `Copy`
-  data of an event id and the scope of its `AudioEvents`, made by the
-  sealed `AudioEventScriptExt` of `Audio`; borrows through `device::engine::access`.
+- `AudioEventInstance` (`native-scripts`): the Rust script handle, `Copy` data of an event id and
+  the scope of its `AudioEvents`, made by the sealed `AudioEventScriptExt` of `Audio`.
 - `AudioInspection`: an owned control-thread view; controls are the last
   accepted values, and meters and playheads are separate render-thread
   observations.
@@ -111,7 +111,7 @@ hand paths to the device.
   `acacia-audio-event-model`, `acacia-audio-bank`, `acacia-audio-device`.
 - Engine: `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-events`,
   `acacia-inspection`, `acacia-loader`, `acacia-binary`, `acacia-zone`,
-  `acacia-node` (dimension features), `acacia-physics2d` and
+  `acacia-node` (dimension features, `native-scripts`), `acacia-physics2d` and
   `acacia-physics3d` (physics features), `acacia-script-host`
   (`native-scripts`); `cpal`, with `js-sys`, `web-sys`, `wasm-bindgen`
   and `wasm-bindgen-futures` on wasm32; `glam`, `serde`, `serde_json`,

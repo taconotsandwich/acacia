@@ -76,7 +76,7 @@ fn watched(input: AudioInput) -> App {
 }
 
 fn watched_session(session: &AudioInputSession) -> App {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     acacia_audio_io::engine::track_input_session(&mut input, session);
     input.retired = Arc::clone(&session.retired);
     watched(input)

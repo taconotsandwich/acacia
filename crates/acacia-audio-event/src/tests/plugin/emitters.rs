@@ -33,7 +33,7 @@ fn settings() -> AudioSourceSettings {
 fn source_at(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let settings = settings();
-    let entity = spawn(app, AudioSource3D { settings });
+    let entity = spawn(app, AudioSource3D::from(settings));
     app.world.add_component(
         entity,
         acacia_ecs::Transform3D::identity()
@@ -110,7 +110,7 @@ fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     set_listener(&app, Vec3::new(5.0, 2.0, 0.0));
     let settings = settings();
-    let entity = spawn(&mut app, AudioSource2D { settings });
+    let entity = spawn(&mut app, AudioSource2D::from(settings));
     app.world.add_component(
         entity,
         acacia_ecs::Transform2D::identity()

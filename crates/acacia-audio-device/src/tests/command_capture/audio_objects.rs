@@ -4,6 +4,7 @@ use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AudioObjectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn positioned(priority: u8) -> AudioPlayOptions {
     AudioPlayOptions {

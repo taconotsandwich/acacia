@@ -5,6 +5,7 @@ use acacia_audio_analysis::{
 };
 use acacia_audio_core::{AudioBusId, AudioClip, AudioSpeaker, AudioSpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn measure(layout: &AudioSpeakerLayout, samples: &[f32]) -> AudioLoudnessSnapshot {
     let mut analyzer = LoudnessAnalyzer::new(RATE, layout, None).unwrap();

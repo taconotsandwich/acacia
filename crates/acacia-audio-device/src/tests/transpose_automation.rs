@@ -255,7 +255,11 @@ fn transpose_curves_work_on_external_pcm_and_preserve_the_finished_cursor() {
     assert!((frequency(&output[6_000..15_000]) / 750.0 - 1.0).abs() < 0.03);
     assert!(output[16_001..].iter().all(|sample| *sample == 0.0));
     assert!(stream.status().voice_finished);
-    assert!((stream.completion().position_seconds() * f64::from(RATE) - 16_000.0).abs() < 1e-6);
+    assert!(
+        (acacia_audio_pcm::engine::pcm_stream_completion(&stream).position_seconds() * f64::from(RATE) - 16_000.0)
+            .abs()
+            < 1e-6
+    );
     assert_eq!(stream.status().underrun_frames, 0);
 }
 

@@ -5,6 +5,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_effects::CurveShape;
+use acacia_audio_effects::CurveShapeInternal as _;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::ChildOptions;

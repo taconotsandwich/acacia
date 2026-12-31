@@ -7,7 +7,9 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{AudioLiveEdit, AudioMixer, AudioMixerSettings, engine::AudioState};
+use acacia_audio::{
+    AudioLiveEdit, AudioMixer, AudioMixerSettings, engine::AudioMixerInternal as _, engine::AudioState,
+};
 use acacia_inspection::remote::{read_frame, write_frame};
 use acacia_inspection::{
     InspectToken, MAX_HANDSHAKE_FRAME_BYTES, PlaySessionId, RemoteEndpoint, RemoteInspectConfig,

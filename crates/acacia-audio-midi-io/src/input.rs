@@ -34,7 +34,7 @@ impl Default for MidiInputOptions {
 impl Validate for MidiInputOptions {
     fn validate(&self) -> Result<(), AudioError> {
         if !(1..=65536).contains(&self.capacity)
-            || !(3..=acacia_audio_midi::message::MAX_MIDI_MESSAGE_BYTES as u32).contains(&self.max_message_bytes)
+            || !(3..=acacia_audio_midi::message::MidiMessage::MAX_BYTES as u32).contains(&self.max_message_bytes)
             || u64::from(self.capacity) * u64::from(self.max_message_bytes) > 67_108_864
         {
             return Err(super::invalid(

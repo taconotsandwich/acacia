@@ -82,7 +82,7 @@ mod clip_loader {
             let mut clip = clip;
             if codec == AudioCodec::Wav {
                 let payload = imported.as_ref().map_or(bytes, |imported| &imported.encoded);
-                clip.metadata = Arc::new(
+                *acacia_audio_core::engine::clip_metadata_mut(&mut clip) = Arc::new(
                     acacia_audio_core::AudioClipMetadata::from_wav(payload, clip.frames)
                         .map_err(|e| AssetError::Deserialize(e.to_string()))?,
                 );

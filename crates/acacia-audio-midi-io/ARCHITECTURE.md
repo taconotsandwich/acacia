@@ -27,7 +27,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `input` | `MidiInput`, `MidiInputOptions`, `MidiInputEvent`; `src/input/queue.rs` is the lock-free `Producer`/`Reader` pair over two `rtrb` rings of preallocated slots |
 | `output` | `MidiOutput` and `MidiOutputStatus`; a worker per port (`native` thread, `web` timer) drives `pump`; `failure` stores the last error in reserved memory |
 | `schedule` | `MidiScheduler`, `MidiScheduleId`, `MidiDispatch`, `MidiQueueStatus` |
-| `file` | `MidiFilePlayback`: a `MidiFileTimeline` dispatched one due event per poll |
+| `file` | `MidiFilePlayback`: a `MidiFileTimeline` dispatched one due event per poll, made by the sealed `MidiFileTimelineScriptExt` |
 | `runtime` | `Runtime`: the clock, schedule generation and runtime generation every queue checks before work |
 
 ## Key types

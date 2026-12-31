@@ -4,8 +4,8 @@
 
 use acacia_app::AuthoringSettingsProvider;
 use acacia_audio::{
-    Audio, AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioMixerSettings, AudioOutputFormat,
-    AudioOutputMode, AudioPlugin, engine::AudioState, switch_audio_output_mode,
+    Audio, AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioMixerSettings, AudioOutputFormat, AudioOutputMode,
+    AudioPlugin, engine::AudioState, switch_audio_output_mode,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -28,7 +28,7 @@ pub struct SystemOutputHost;
 
 impl OutputHost for SystemOutputHost {
     fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError> {
-        let devices = AudioDevices::enumerate()?;
+        let devices = acacia_audio::engine::enumerate_devices()?;
         Ok(devices
             .into_iter()
             .filter(|device| device.kind == AudioDeviceKind::Output)

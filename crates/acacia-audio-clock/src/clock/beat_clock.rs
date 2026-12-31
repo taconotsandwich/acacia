@@ -261,6 +261,12 @@ impl BeatClock {
                 reason: "must be positive and finite",
             });
         }
+        if bpm > f64::from(self.sample_rate) * 30.0 {
+            return Err(acacia_audio_core::AudioError::InvalidParameter {
+                name: "bpm",
+                reason: "a half-beat must span at least one output sample",
+            });
+        }
         let mut updated = self.clone();
         updated.tempo_map.set_bpm_at(self.beat(), bpm);
         let mut shared = self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

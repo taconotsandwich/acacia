@@ -72,9 +72,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .map(acacia_audio_effects::effects::PreparedAudioEffectParameterValue::borrowed)
     }
 
-    /// Start new cost windows for every bus and its effects. Signal meters and
-    /// processor state are preserved; in-flight old measurements are discarded.
-    pub fn reset_costs(&self) {
+    pub(crate) fn reset_costs(&self) {
         for bus in &self.buses {
             bus.reset_cost();
             for effect in bus.meter.effects() {

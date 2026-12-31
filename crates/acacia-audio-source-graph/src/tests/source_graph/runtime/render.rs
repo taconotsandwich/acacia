@@ -1,6 +1,7 @@
 use super::*;
 use crate::capture::{GraphInputApplication, GraphInputDisposition, RecordedGraphInput, ReplayGraphInputs};
 use crate::engine::replacement::{GraphReplacement, GraphReplacementInternal, GraphVoice, GraphVoiceInternal};
+use crate::playback::SourceGraphInternal as _;
 use crate::{AudioGraphPin, AudioSourceGraphOptions};
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioMemory;

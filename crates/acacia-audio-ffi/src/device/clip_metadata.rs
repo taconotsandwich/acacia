@@ -142,9 +142,9 @@ fn count(handle: u64, loops: bool) -> i32 {
         return -1;
     };
     let count = if loops {
-        clip.metadata.loops.len()
+        clip.sample_loops().len()
     } else {
-        clip.metadata.cues.len()
+        clip.cues().len()
     };
     i32::try_from(count).unwrap_or_else(|_| {
         value::invalid("audio clip metadata count exceeds ABI limits");
@@ -159,8 +159,7 @@ pub extern "C" fn acacia_audio_clip_get_cue(handle: u64, index: u32, out: Out<'_
     acacia_ffi_abi::guard(|| {
         let result = resolve_audio_clip_handle(handle).and_then(|clip| {
             let cue = clip
-                .metadata
-                .cues
+                .cues()
                 .get(index as usize)
                 .ok_or_else(|| value::invalid("audio cue index is out of range"))?;
             Ok(FfiAudioCue {
@@ -192,7 +191,7 @@ pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
         let Ok(clip) = resolve_audio_clip_handle(handle) else {
             return -1;
         };
-        let Some(cue) = clip.metadata.cues.get(index as usize) else {
+        let Some(cue) = clip.cues().get(index as usize) else {
             value::invalid("audio cue index is out of range");
             return -1;
         };
@@ -218,8 +217,7 @@ pub extern "C" fn acacia_audio_clip_get_loop(handle: u64, index: u32, out: Out<'
     acacia_ffi_abi::guard(|| {
         let result = resolve_audio_clip_handle(handle).and_then(|clip| {
             let sample_loop = clip
-                .metadata
-                .loops
+                .sample_loops()
                 .get(index as usize)
                 .ok_or_else(|| value::invalid("audio sample loop index is out of range"))?;
             Ok(FfiAudioSampleLoop {

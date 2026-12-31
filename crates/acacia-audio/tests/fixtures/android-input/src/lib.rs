@@ -103,7 +103,7 @@ fn read_audio(session: &mut AudioInputSession) -> Result<u64, String> {
 }
 
 fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     if input.permission() != AudioInputPermission::Granted {
         return Err("permission not granted".into());
     }

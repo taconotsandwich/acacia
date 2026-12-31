@@ -13,17 +13,25 @@ pub enum CurveShape {
     Constant,
 }
 
-impl CurveShape {
-    pub fn is_linear(&self) -> bool {
-        *self == Self::Linear
-    }
+/// What the engine evaluates of a [`CurveShape`].
+pub trait CurveShapeInternal {
+    /// Whether this is the default shape, which documents leave out.
+    fn is_linear(&self) -> bool;
 
     /// Progress along the shape at `t` in `0..=1`, which meets 0 and 1 at the
     /// ends. Input outside the range holds the nearest end.
     ///
     /// `Log` and `Exponential` are inverses over one decade: `Log` rises fast
     /// and settles, `Exponential` starts slow and rises late.
-    pub fn sample(self, t: f64) -> f64 {
+    fn sample(self, t: f64) -> f64;
+}
+
+impl CurveShapeInternal for CurveShape {
+    fn is_linear(&self) -> bool {
+        *self == Self::Linear
+    }
+
+    fn sample(self, t: f64) -> f64 {
         let t = t.clamp(0.0, 1.0);
         match self {
             Self::Linear => t,

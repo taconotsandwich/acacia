@@ -1,4 +1,4 @@
-use super::{AudioEffectLoadState, AudioMixer, BusInfo, EffectControl, Sidechain, VcaInfo};
+use super::{AudioEffectLoadState, AudioMixer, BusInfo, EffectControl, MixerParts, Sidechain, VcaInfo};
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{
@@ -14,11 +14,15 @@ use acacia_audio_effects::effects::{
 use acacia_audio_mixer::BusHdrInspection;
 use acacia_audio_mixer::config::{AudioMixerSettings, BusSend};
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
+use acacia_audio_mixer::mixer::compensation::LatencyCompensationStatus;
 use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
+use acacia_audio_mixer::processor::shared::AudioProcessors;
 use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulator};
 use acacia_audio_voice::voice::preset::AudioPreset;
+#[cfg(feature = "convolution")]
+use acacia_loader::Handle;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
@@ -29,6 +33,39 @@ use std::sync::Arc;
 /// calls that name a bus, VCA, effect, modulator or curve by its id, which
 /// scripts make on the handle.
 pub trait AudioMixerInternal: Sized {
+    /// What the mixer's effects and banks are prepared for.
+    type Host: ControlHost;
+
+    /// Build the control side of a mixer from what its owner holds.
+    fn new(parts: MixerParts<'_, Self::Host>, config: &AudioMixerSettings) -> Result<Self, AudioError>;
+
+    /// The registry the mixer takes registered processors from.
+    fn processors(&self) -> &AudioProcessors<Self::Host>;
+
+    /// The rate the mixer renders at, in Hz.
+    fn sample_rate(&self) -> u32;
+
+    /// What the render thread last reported of the latency compensation.
+    fn latency_compensation(&self) -> LatencyCompensationStatus;
+
+    /// Sidechain signals use one fixed render block of delay, in DSP samples.
+    fn modulation_latency_frames(&self) -> usize;
+
+    /// Start new cost windows for every bus and its effects. Signal meters and
+    /// processor state are preserved; in-flight old measurements are discarded.
+    fn reset_costs(&self);
+
+    /// The registered snapshot called `name`.
+    fn snapshot(&self, name: &str) -> Option<&AudioSnapshot>;
+
+    /// Send the render thread what the active snapshots now add to the mix.
+    fn update_snapshots(&mut self) -> Result<(), AudioError>;
+
+    /// Prepare the impulse responses and presets whose assets arrived. `resolve`
+    /// answers the clip of a reference no bank holds.
+    #[cfg(feature = "convolution")]
+    fn update_impulse_responses(&mut self, resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>);
+
     fn reset_graph(
         config: &AudioMixerSettings,
         resources: &RenderResources,
@@ -292,6 +329,45 @@ pub trait AudioMixerInternal: Sized {
 }
 
 impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
+    type Host = H;
+
+    fn new(parts: MixerParts<'_, H>, config: &AudioMixerSettings) -> Result<Self, AudioError> {
+        AudioMixer::<H>::new(parts, config)
+    }
+
+    fn processors(&self) -> &AudioProcessors<H> {
+        AudioMixer::<H>::processors(self)
+    }
+
+    fn sample_rate(&self) -> u32 {
+        AudioMixer::<H>::sample_rate(self)
+    }
+
+    fn latency_compensation(&self) -> LatencyCompensationStatus {
+        AudioMixer::<H>::latency_compensation(self)
+    }
+
+    fn modulation_latency_frames(&self) -> usize {
+        AudioMixer::<H>::modulation_latency_frames(self)
+    }
+
+    fn reset_costs(&self) {
+        AudioMixer::<H>::reset_costs(self)
+    }
+
+    fn snapshot(&self, name: &str) -> Option<&AudioSnapshot> {
+        AudioMixer::<H>::snapshot(self, name)
+    }
+
+    fn update_snapshots(&mut self) -> Result<(), AudioError> {
+        AudioMixer::<H>::update_snapshots(self)
+    }
+
+    #[cfg(feature = "convolution")]
+    fn update_impulse_responses(&mut self, resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>) {
+        AudioMixer::<H>::update_impulse_responses(self, resolve)
+    }
+
     fn reset_graph(
         config: &AudioMixerSettings,
         resources: &RenderResources,

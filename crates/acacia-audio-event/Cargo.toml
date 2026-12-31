@@ -56,6 +56,7 @@ dimension-2d = ["acacia-audio-device/dimension-2d", "acacia-audio-mixer/dimensio
     "dep:acacia-node",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
+    "acacia-script-host?/dimension-2d",
     "acacia-zone/dimension-2d",
 ]
 dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimension-3d",
@@ -63,6 +64,7 @@ dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimensio
     "dep:acacia-node",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
+    "acacia-script-host?/dimension-3d",
     "acacia-zone/dimension-3d",
 ]
 # The state the acacia-audio-ffi exports read beyond the default build.
@@ -71,7 +73,7 @@ script-bridge = ["acacia-audio-device/script-bridge", "acacia-audio-pcm/script-b
 # The `AudioEventInstance` and `AudioEventScriptExt` calls of Rust scripts,
 # which reach `AudioEvents` through `ScriptCtx`. The `script` feature of
 # `acacia` turns it on.
-native-scripts = ["dep:acacia-script-host", "acacia-audio-device/native-scripts"]
+native-scripts = ["dep:acacia-script-host", "dep:acacia-node", "acacia-script-host/node-components", "acacia-audio-device/native-scripts"]
 # AudioWorklet output consumes prepared PCM on the browser's audio thread.
 # Without this feature, a main-thread timer schedules Web Audio buffers.
 # The hosting side must build wasm with

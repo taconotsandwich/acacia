@@ -63,7 +63,10 @@ fn a_clip_loaded_from_bytes_is_an_entry_of_the_bank() {
             acacia_audio_bank::AudioBankAssetKind::Clip
         );
         assert!(!bank.asset_reference(ctx, "theme").unwrap().is_empty());
-        assert_eq!(bank.asset::<AudioClip>(ctx, "theme").unwrap().get().unwrap().frames, 64);
+        let theme = bank.asset::<AudioClip>(ctx, "theme").unwrap();
+        assert!(theme.is_loaded());
+        assert_eq!(theme.asset(|clip| clip.frames).unwrap(), 64);
+        assert!(bank.asset::<AudioClip>(ctx, "missing").is_err());
         bank.remove_asset(ctx, "theme").unwrap();
         assert_eq!(bank.asset_count(ctx).unwrap(), 0);
     });

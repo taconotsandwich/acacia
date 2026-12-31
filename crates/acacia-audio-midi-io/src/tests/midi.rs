@@ -1,7 +1,5 @@
 use crate::*;
-use acacia_audio_midi::{
-    decoder::MidiDecoder, decoder::MidiDecoderStatus, message::MAX_MIDI_MESSAGE_BYTES, message::MidiMessage,
-};
+use acacia_audio_midi::{decoder::MidiDecoder, decoder::MidiDecoderStatus, message::MidiMessage};
 use proptest::prelude::*;
 
 #[path = "midi/schedule.rs"]
@@ -79,7 +77,7 @@ fn complete_messages_validate_channel_system_lengths_and_seven_bit_data() {
     ] {
         assert!(MidiMessage::new(invalid).is_err(), "{invalid:x?}");
     }
-    let mut sysex = vec![0x7f; MAX_MIDI_MESSAGE_BYTES];
+    let mut sysex = vec![0x7f; MidiMessage::MAX_BYTES];
     sysex[0] = 0xf0;
     *sysex.last_mut().unwrap() = 0xf7;
     let message = MidiMessage::new(&sysex).unwrap();
@@ -170,7 +168,7 @@ fn malformed_and_oversized_streams_recover_without_allocating_or_emitting_fragme
 
 #[test]
 fn decoder_status_reset_and_invalid_limits_do_not_lose_complete_messages() {
-    for limit in [0, 1, 2, MAX_MIDI_MESSAGE_BYTES + 1, usize::MAX] {
+    for limit in [0, 1, 2, MidiMessage::MAX_BYTES + 1, usize::MAX] {
         assert!(MidiDecoder::new(limit).is_err());
     }
     let mut decoder = MidiDecoder::new(3).unwrap();

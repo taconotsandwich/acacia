@@ -35,8 +35,8 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     app.add_resource(events);
     app.add_resource(config);
-    app.add_resource(AudioInput::new());
-    app.add_resource(AudioDevices::new());
+    app.add_resource(AudioInput::default());
+    app.add_resource(AudioDevices::default());
     app.add_event::<AudioBeatEvent>();
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);

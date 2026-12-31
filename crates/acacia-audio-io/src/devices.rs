@@ -71,7 +71,7 @@ pub mod native;
 
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 #[cfg(not(feature = "test-support"))]
-mod native;
+pub(crate) mod native;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use native::{DeviceLookupError, find_device as find_native_device};
 
@@ -188,12 +188,6 @@ impl acacia_ecs::Resource for AudioDevices {}
 
 impl Default for AudioDevices {
     fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl AudioDevices {
-    pub fn new() -> Self {
         Self {
             cache: Arc::new(DeviceCache::default()),
             reported: 0,
@@ -201,14 +195,9 @@ impl AudioDevices {
             watcher: None,
         }
     }
+}
 
-    /// Ask the host for its devices now, without a resource. Native only:
-    /// the browser answers asynchronously through [`refresh`](Self::refresh).
-    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-    pub fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {
-        native::enumerate()
-    }
-
+impl AudioDevices {
     /// Every known device in host order.
     pub fn list(&self) -> Vec<AudioDeviceInfo> {
         self.cache.snapshot()
@@ -272,7 +261,7 @@ impl AudioDevices {
     }
 
     /// Coalesce completed enumerations against the last reported observation.
-    pub fn take_change(&mut self) -> Option<AudioDeviceListChange> {
+    pub(crate) fn take_change(&mut self) -> Option<AudioDeviceListChange> {
         let (generation, current) = self.cache.observation();
         if generation == self.reported {
             return None;

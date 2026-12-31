@@ -45,7 +45,7 @@ fn backend_list_checks_storage_and_writes_a_complete_host_snapshot() {
     );
     for (entry, info) in entries[..count as usize]
         .iter()
-        .zip(acacia_audio_mixer::backend::AudioBackend::enumerate())
+        .zip(acacia_audio_mixer::engine::audio_backends())
     {
         let backend = acacia_audio_mixer::backend::AudioBackend::try_from(entry.backend).unwrap();
         assert_eq!(backend, info.backend);

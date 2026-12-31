@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioPlugin};
+use acacia_audio::{AudioClock, AudioInput, AudioInputOptions, AudioPlugin};
 use acacia_loader::AssetLoaderPlugin;
 
 fn main() {
-    match AudioDevices::enumerate() {
+    match acacia_audio::engine::enumerate_devices() {
         Ok(devices) => {
             for device in &devices {
                 println!(

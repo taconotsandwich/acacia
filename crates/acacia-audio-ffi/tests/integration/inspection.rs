@@ -15,7 +15,7 @@ fn read(handle: u64, bytes: &mut [u8]) -> i32 {
 fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
     let _registry = hold_inspection_registry();
     let (mut world, _receiver) = audio_world();
-    world.insert_resource(acacia_audio::AudioInput::new());
+    world.insert_resource(acacia_audio::AudioInput::default());
     let processors = acacia_audio::engine::AudioState::of(&world.resource::<acacia_audio::Audio>())
         .processors()
         .unwrap()

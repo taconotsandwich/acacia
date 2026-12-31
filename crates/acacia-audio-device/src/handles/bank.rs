@@ -11,7 +11,7 @@ use acacia_loader::Handle;
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 
 use super::sealed::Sealed;
-use crate::engine::access::{loader_handle, read_audio, write_audio};
+use crate::engine::access::{loader_handle, read_audio, script_handle, write_audio};
 use crate::{AudioBankAsset, AudioBankLease};
 
 fn info<R>(bank: AudioBank, ctx: &ScriptCtx<'_>, read: impl FnOnce(AudioBankInfo) -> R) -> Result<R, AudioError> {
@@ -56,7 +56,7 @@ pub trait AudioBankScriptExt: Sealed {
 
     /// A handle to the loaded asset called `name`. Reloading the asset does not
     /// change the version the bank holds.
-    fn asset<T: Asset>(&self, ctx: &ScriptCtx<'_>, name: &str) -> Result<Handle<T>, AudioError>;
+    fn asset<T: Asset>(&self, ctx: &ScriptCtx<'_>, name: &str) -> Result<AssetHandle<T>, AudioError>;
 
     /// Hold the loaded version of `asset` in the bank under `name`.
     fn insert<T: Asset>(&self, ctx: &mut ScriptCtx<'_>, name: &str, asset: &AssetHandle<T>) -> Result<(), AudioError>
@@ -132,8 +132,9 @@ impl AudioBankScriptExt for AudioBank {
         read_audio(ctx, |state| state.banks().asset_reference(*self, name))
     }
 
-    fn asset<T: Asset>(&self, ctx: &ScriptCtx<'_>, name: &str) -> Result<Handle<T>, AudioError> {
-        read_audio(ctx, |state| state.banks().asset(*self, name))
+    fn asset<T: Asset>(&self, ctx: &ScriptCtx<'_>, name: &str) -> Result<AssetHandle<T>, AudioError> {
+        let asset: Handle<T> = read_audio(ctx, |state| state.banks().asset(*self, name))?;
+        script_handle(ctx, &asset, "bank asset")
     }
 
     fn insert<T: Asset>(&self, ctx: &mut ScriptCtx<'_>, name: &str, asset: &AssetHandle<T>) -> Result<(), AudioError>

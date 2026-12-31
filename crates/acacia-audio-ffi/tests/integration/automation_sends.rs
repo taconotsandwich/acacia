@@ -4,6 +4,7 @@ use acacia_audio_ffi::ffi_types::{
     FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioPreset, FfiAudioVoiceSend,
 };
 use acacia_audio_ffi::*;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;

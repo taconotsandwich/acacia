@@ -160,7 +160,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterialDefinition
         entity
     };
     let (voice, ear, hall, yard) = (place(VOICE_AT), place(EAR_AT), place([0.0; 3]), place(EAR_AT));
-    world.add_component(voice, AudioSource3D { settings });
+    world.add_component(voice, AudioSource3D::from(settings));
     world.add_component(ear, AudioListener3D::default());
     if wall_material.is_some() {
         let room = |name: &str, wall_material| AudioRoom {

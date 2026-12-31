@@ -2,6 +2,7 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::recording::{AudioRecording, AudioRecordingOptions, start, start_with_capacity};
 use acacia_audio_pcm::{Shared, Tap};

@@ -123,12 +123,7 @@ impl Scene {
             entity,
             acacia_ecs::engine::world_transform_3d(position, rotation, Vec3::ONE),
         );
-        self.world.add_component(
-            entity,
-            AudioSource3D {
-                settings: settings(cone),
-            },
-        );
+        self.world.add_component(entity, AudioSource3D::from(settings(cone)));
         self.nodes.insert(entity, node.to_owned());
         entity
     }
@@ -139,12 +134,7 @@ impl Scene {
             entity,
             acacia_ecs::engine::world_transform_2d(position, rotation, Vec2::ONE),
         );
-        self.world.add_component(
-            entity,
-            AudioSource2D {
-                settings: settings(true),
-            },
-        );
+        self.world.add_component(entity, AudioSource2D::from(settings(true)));
         self.nodes.insert(entity, node.to_owned());
         entity
     }
@@ -372,9 +362,15 @@ fn the_world_view_loads_a_node_s_2d_and_3d_sources() {
         deserialize(&mut world, entity, &authored).expect("the source loads");
     }
     let source = world.get_component::<AudioSource3D>(entity).expect("a 3D source");
-    assert_eq!((source.min_distance, source.max_distance), (3.0, 12.0));
+    assert_eq!(
+        (source.settings().min_distance, source.settings().max_distance),
+        (3.0, 12.0)
+    );
     let source = world.get_component::<AudioSource2D>(entity).expect("a 2D source");
-    assert_eq!((source.min_distance, source.max_distance), (3.0, 12.0));
+    assert_eq!(
+        (source.settings().min_distance, source.settings().max_distance),
+        (3.0, 12.0)
+    );
 }
 
 #[test]

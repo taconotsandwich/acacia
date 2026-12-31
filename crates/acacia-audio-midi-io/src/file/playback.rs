@@ -42,24 +42,41 @@ pub struct MidiFilePlayback {
     late: u64,
 }
 
-impl MidiFilePlayback {
-    pub fn new(
+mod sealed {
+    pub trait Sealed {}
+
+    impl Sealed for acacia_audio_midi::file::MidiFileTimeline {}
+}
+
+/// What playing a file adds to [`MidiFileTimeline`].
+pub trait MidiFileTimelineScriptExt: sealed::Sealed {
+    /// Play the timeline from `at` on the DSP clock of `audio`, the world's
+    /// `Audio` resource for a script.
+    fn create_playback(
+        &self,
         audio: &impl MidiHost,
-        timeline: MidiFileTimeline,
         at: impl Into<AudioScheduledTime>,
-    ) -> Result<Self, AudioError> {
+    ) -> Result<MidiFilePlayback, AudioError>;
+}
+
+impl MidiFileTimelineScriptExt for MidiFileTimeline {
+    fn create_playback(
+        &self,
+        audio: &impl MidiHost,
+        at: impl Into<AudioScheduledTime>,
+    ) -> Result<MidiFilePlayback, AudioError> {
         let runtime = super::super::runtime::Runtime::new(audio)?;
         let at = at.into();
         runtime.validate_time(&at)?;
-        if timeline.info().sample_rate != runtime.clock.sample_rate() {
+        if self.info().sample_rate != runtime.clock.sample_rate() {
             return Err(invalid("timeline sample rate must match its DSP clock"));
         }
         at.dsp_sample()
-            .checked_add(timeline.info().duration_frames)
+            .checked_add(self.info().duration_frames)
             .ok_or_else(|| invalid("scheduled file exceeds the DSP sample range"))?;
-        Ok(Self {
+        Ok(MidiFilePlayback {
             runtime,
-            cursor: Cursor::new(timeline),
+            cursor: Cursor::new(self.clone()),
             at,
             fixed_start: None,
             shift: 0,
@@ -69,7 +86,9 @@ impl MidiFilePlayback {
             late: 0,
         })
     }
+}
 
+impl MidiFilePlayback {
     pub fn get_timeline(&self) -> &MidiFileTimeline {
         &self.cursor.timeline
     }

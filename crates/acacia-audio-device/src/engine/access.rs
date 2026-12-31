@@ -64,6 +64,17 @@ pub fn loader_handle<T: acacia_core::Asset>(
     Ok(handle)
 }
 
+/// The script's handle of `asset`, the inverse of [`loader_handle`].
+pub fn script_handle<T: acacia_core::Asset>(
+    ctx: &ScriptCtx<'_>,
+    asset: &acacia_loader::Handle<T>,
+    label: &str,
+) -> Result<AssetHandle<T>, AudioError> {
+    let untyped = acacia_loader::UntypedHandle::from_typed(asset);
+    acacia_script_host::engine::adopt_loader_handle(ctx, asset.id(), &untyped)
+        .map_err(|error| AudioError::InvalidEvent(format!("{label} handle is unavailable: {error}")))
+}
+
 /// What `asset` holds, or an error naming `label` while it is not loaded.
 pub fn resolve_loaded_asset<T: acacia_core::Asset>(asset: &AssetHandle<T>, label: &str) -> Result<Arc<T>, AudioError> {
     loader_handle(asset, label)?

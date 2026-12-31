@@ -42,7 +42,8 @@ Package: `acacia-audio`. Zone: runtime.
   `advance` does nothing while paused; a suspended platform session
   pauses it unless output is manual.
 - `BeatClock`: a tempo map anchored at an origin sample on one
-  `DspClock`. `set_bpm` applies tempo at the current beat and republishes
+  `DspClock`. `set_bpm` applies tempo at the current beat (a half-beat spans
+  at least one sample) and republishes
   every retained deadline.
 - `MusicalTime`: a shared retained beat position. Clones share one
   boundary, and its first rendered use freezes it for every consumer.

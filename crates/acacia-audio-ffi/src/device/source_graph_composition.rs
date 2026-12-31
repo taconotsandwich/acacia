@@ -1,3 +1,4 @@
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::collections::BTreeMap;
 
 use acacia_ffi_abi as abi;

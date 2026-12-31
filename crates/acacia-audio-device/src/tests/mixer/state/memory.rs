@@ -5,6 +5,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]

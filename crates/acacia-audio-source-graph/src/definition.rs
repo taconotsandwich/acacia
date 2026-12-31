@@ -123,17 +123,17 @@ impl<H: ControlHost> Asset for AudioSourceGraphDefinition<H> {
 }
 
 impl<H: ControlHost> AudioSourceGraphDefinition<H> {
-    pub fn node(&mut self, id: u32, kind: SourceGraphNodeKind<H>) -> &mut Self {
+    pub(crate) fn node(&mut self, id: u32, kind: SourceGraphNodeKind<H>) -> &mut Self {
         self.nodes.push(SourceGraphNode { id, kind });
         self
     }
 
-    pub fn connect(&mut self, from: AudioGraphPin, to: AudioGraphPin) -> &mut Self {
+    pub(crate) fn connect(&mut self, from: AudioGraphPin, to: AudioGraphPin) -> &mut Self {
         self.connections.push(GraphConnection { from, to });
         self
     }
 
-    pub fn output(&mut self, name: impl Into<String>, source: AudioGraphPin) -> &mut Self {
+    pub(crate) fn output(&mut self, name: impl Into<String>, source: AudioGraphPin) -> &mut Self {
         self.outputs.push(GraphOutput {
             name: name.into(),
             source,
@@ -202,7 +202,7 @@ impl<H: ControlHost> SourceGraphNode<H> {
 }
 
 impl<H: ControlHost> AudioSourceGraphDefinition<H> {
-    pub fn rehost<T: ControlHost>(self) -> AudioSourceGraphDefinition<T> {
+    pub(crate) fn rehost<T: ControlHost>(self) -> AudioSourceGraphDefinition<T> {
         AudioSourceGraphDefinition {
             nodes: self.nodes.into_iter().map(SourceGraphNode::rehost).collect(),
             connections: self.connections,

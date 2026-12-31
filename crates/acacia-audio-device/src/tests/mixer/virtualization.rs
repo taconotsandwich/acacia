@@ -386,8 +386,8 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         h.render(frames);
     }
     assert_eq!(
-        actual.completion().position_seconds(),
-        expected.completion().position_seconds()
+        acacia_audio_pcm::engine::pcm_stream_completion(&actual).position_seconds(),
+        acacia_audio_pcm::engine::pcm_stream_completion(&expected).position_seconds()
     );
     h.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
     assert_eq!(h.render(13), reference.render(13));

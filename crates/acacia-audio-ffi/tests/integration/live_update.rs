@@ -48,7 +48,7 @@ fn command(edit: &AudioLiveEdit) -> AudioLiveEditResult {
 fn inspection_ffi_reads_and_commands_match_world_resources() {
     let _registry = hold_inspection_registry();
     let (mut world, receiver) = audio_world();
-    world.insert_resource(acacia_audio::AudioInput::new());
+    world.insert_resource(acacia_audio::AudioInput::default());
     let processors = acacia_audio::engine::AudioState::of(&world.resource::<acacia_audio::Audio>())
         .processors()
         .unwrap()

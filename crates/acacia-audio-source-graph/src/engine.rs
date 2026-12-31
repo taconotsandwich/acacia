@@ -12,6 +12,7 @@ use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+mod authored;
 pub mod clip;
 pub mod controls;
 #[cfg(feature = "test-support")]
@@ -24,6 +25,7 @@ pub mod recording;
 #[cfg(not(feature = "test-support"))]
 mod recording;
 
+pub use authored::SourceGraphDefinitionInternal;
 pub use recording::GraphAssets;
 
 #[cfg(feature = "test-support")]

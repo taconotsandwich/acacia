@@ -1,7 +1,6 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::config::output::AudioConfigOutputInternal;
-use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 static PROCESS_AUDIO_RUNTIME: Mutex<Option<ProcessRuntime>> = Mutex::new(None);
 

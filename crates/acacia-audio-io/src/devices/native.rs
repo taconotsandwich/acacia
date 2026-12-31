@@ -185,7 +185,7 @@ pub fn find_device(
     })
 }
 
-pub(super) fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {
+pub(crate) fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {
     discover(&[])
 }
 

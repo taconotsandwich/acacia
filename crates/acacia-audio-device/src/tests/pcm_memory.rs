@@ -1,6 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemoryCategory};
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_pcm::{AudioPcmOptions, AudioPcmSubscription};
 use std::sync::Arc;
 

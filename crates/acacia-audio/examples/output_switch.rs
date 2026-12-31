@@ -11,13 +11,13 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioClock, AudioDeviceKind, AudioDevices, AudioPlayOptions, AudioPlugin, engine::AudioState,
+    Audio, AudioClip, AudioClock, AudioDeviceKind, AudioPlayOptions, AudioPlugin, engine::AudioState,
     switch_audio_output_device,
 };
 use acacia_loader::AssetLoaderPlugin;
 
 fn main() {
-    let outputs: Vec<_> = match AudioDevices::enumerate() {
+    let outputs: Vec<_> = match acacia_audio::engine::enumerate_devices() {
         Ok(devices) => devices
             .into_iter()
             .filter(|device| device.kind == AudioDeviceKind::Output)

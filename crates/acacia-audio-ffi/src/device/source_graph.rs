@@ -1,3 +1,5 @@
+use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 

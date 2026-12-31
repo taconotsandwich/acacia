@@ -130,11 +130,11 @@ impl Scene {
         match dimension {
             AudioGeometryDimension::TwoD => {
                 app.world.add_component(listener, AudioListener2D::default());
-                app.world.add_component(source, AudioSource2D { settings });
+                app.world.add_component(source, AudioSource2D::from(settings));
             }
             AudioGeometryDimension::ThreeD => {
                 app.world.add_component(listener, AudioListener3D::default());
-                app.world.add_component(source, AudioSource3D { settings });
+                app.world.add_component(source, AudioSource3D::from(settings));
             }
         }
         Self { app, dimension, source }

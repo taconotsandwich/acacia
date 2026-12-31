@@ -138,7 +138,7 @@ impl AudioState {
         let cue_markers = source
             .clip()
             .filter(|_| options.use_clip_markers && options.marker_positions.is_empty())
-            .map(|clip| clip.metadata.cues.as_slice());
+            .map(|clip| clip.cues());
         if cue_markers.is_some_and(|cues| cues.len() > 4096 || cues.iter().any(|cue| cue.frame > total_frames)) {
             return Err(AudioError::InvalidParameter {
                 name: "clip cues",

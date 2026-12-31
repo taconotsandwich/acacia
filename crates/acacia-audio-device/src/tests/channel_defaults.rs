@@ -87,7 +87,7 @@ fn clearing_a_custom_matrix_restores_the_layout_captured_at_start() {
     audio.set_voice_mix_matrix(voice, Some(&custom)).unwrap();
     render(&mut mixer, &rx, &mut output);
     assert_eq!(output.as_slice(), [0.2, 0.0].repeat(8));
-    std::sync::Arc::make_mut(&mut source.metadata).speaker_layout = None;
+    std::sync::Arc::make_mut(acacia_audio_core::engine::clip_metadata_mut(&mut source)).speaker_layout = None;
     audio.set_voice_mix_matrix(voice, None).unwrap();
     render(&mut mixer, &rx, &mut output);
     for frame in output.as_chunks::<2>().0 {
@@ -253,7 +253,8 @@ fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
     assert!(mixer.drain_reclaims() > 0);
     let (mut audio, _, rx) = engine(8);
     let mut source = clip(2, 48_000);
-    std::sync::Arc::make_mut(&mut source.metadata).speaker_layout = Some(AudioSpeakerLayout::mono());
+    std::sync::Arc::make_mut(acacia_audio_core::engine::clip_metadata_mut(&mut source)).speaker_layout =
+        Some(AudioSpeakerLayout::mono());
     assert!(audio.play(&source, &AudioPlayOptions::default()).is_err());
     assert!(rx.is_empty());
 }

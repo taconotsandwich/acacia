@@ -7,6 +7,7 @@ use acacia_audio_core::{AudioMemory, channels::AudioSpeakerLayout};
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use acacia_audio_source_graph::{
     AudioGraphPin, AudioGraphReplacementState, AudioGraphSignal, AudioGraphValue, AudioSourceGraph,
     AudioSourceGraphOptions,

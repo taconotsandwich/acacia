@@ -13,7 +13,7 @@ use acacia_app::App;
 use acacia_audio::{
     Audio, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioFade, AudioInspection,
     AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions,
-    AudioPlugin, AudioVoiceId, engine::AudioState,
+    AudioPlugin, AudioVoiceId, engine::AudioMixerInternal as _, engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;

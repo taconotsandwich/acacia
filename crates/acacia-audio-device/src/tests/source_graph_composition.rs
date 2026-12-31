@@ -11,6 +11,7 @@ use acacia_audio_source_graph::AudioGraphSignal;
 #[cfg(test)]
 use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::collections::BTreeMap;
 
 fn processor() -> AudioSourceGraphDefinition {

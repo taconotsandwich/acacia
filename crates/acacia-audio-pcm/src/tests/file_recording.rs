@@ -23,7 +23,7 @@ fn events(path: &Path) -> Vec<AudioFileRecordingEvent> {
     std::fs::read_to_string(AudioFileRecording::timing_path(path))
         .unwrap()
         .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
+        .map(|line| AudioFileRecordingEvent::parse(line).unwrap())
         .collect()
 }
 
@@ -301,4 +301,19 @@ fn a_marked_discontinuity_is_counted_even_when_the_source_frames_are_contiguous(
     };
     assert_eq!((*file_frame, read.source_frame), (1, 1));
     assert!(read.discontinuous);
+}
+
+#[test]
+fn a_line_a_crash_cut_short_is_refused() {
+    let event = AudioFileRecordingEvent::Finished {
+        status: Default::default(),
+    };
+    let line = serde_json::to_string(&event).unwrap();
+    assert_eq!(AudioFileRecordingEvent::parse(&line).unwrap(), event);
+    for cut in ["", &line[..line.len() - 1], r#"{"event":"none"}"#] {
+        assert!(
+            matches!(AudioFileRecordingEvent::parse(cut), Err(AudioError::Decode(_))),
+            "{cut}"
+        );
+    }
 }

@@ -2,7 +2,6 @@ use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint};
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioClip, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_mixer::components::AudioSource2D;
@@ -340,8 +339,7 @@ pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity)
 
 pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    should_update: impl Fn(acacia_audio_voice::voice::source::AudioPlaybackState) -> bool,
-    update: impl Fn(&mut AudioState, AudioVoiceId) -> Result<(), acacia_audio_core::AudioError>,
+    update: impl Fn(&mut AudioState, &[AudioVoiceId]) -> Result<(), acacia_audio_core::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -360,16 +358,7 @@ pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
 
         let mut audio = world.resource_mut::<acacia_audio_device::Audio>();
         let state = acacia_audio_device::AudioState::of_mut(&mut audio);
-        for voice_id in voice_ids {
-            if !should_update(state.voice_state(voice_id)) {
-                continue;
-            }
-            if let Err(error) = update(state, voice_id) {
-                return status_from_audio_error(error);
-            }
-        }
-
-        StatusCode::Ok
+        update(state, &voice_ids).map_or_else(status_from_audio_error, |()| StatusCode::Ok)
     }) {
         Some(status) => status,
         None => {
@@ -395,27 +384,12 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
             }
         };
 
-        let mut stopped = Vec::new();
-        let mut stop_error = None;
-        {
-            let mut audio = world.resource_mut::<acacia_audio_device::Audio>();
-            let state = acacia_audio_device::AudioState::of_mut(&mut audio);
-            for vid in &voice_ids {
-                if let Err(error) = state.stop(*vid, AudioFade::linear(fade_ms as f32 / 1_000.0)) {
-                    stop_error = Some(error);
-                    break;
-                }
-                state.voice_pool.free(*vid);
-                stopped.push(*vid);
-            }
-            let key = source_key::<D>(e);
-            if let Some(tracked) = state.tracked_audio_sources.get_mut(&key) {
-                tracked.retain(|voice_id| !stopped.contains(voice_id));
-                if tracked.is_empty() {
-                    state.tracked_audio_sources.remove(&key);
-                }
-            }
-        }
+        let (stopped, result) = acacia_audio_device::engine::sources::stop_voices(
+            AudioState::of_mut(&mut world.resource_mut::<acacia_audio_device::Audio>()),
+            source_key::<D>(e),
+            &voice_ids,
+            AudioFade::linear(fade_ms as f32 / 1_000.0),
+        );
 
         let Some(mut component) = world.get_component_mut::<D::Component>(e) else {
             set_last_error(&format!("{} disappeared unexpectedly", D::COMPONENT_NAME));
@@ -425,7 +399,7 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
             .settings_mut()
             .instances
             .retain(|voice_id| !stopped.contains(voice_id));
-        stop_error.map_or(StatusCode::Ok, status_from_audio_error)
+        result.map_or_else(status_from_audio_error, |()| StatusCode::Ok)
     }) {
         Some(status) => status,
         None => {

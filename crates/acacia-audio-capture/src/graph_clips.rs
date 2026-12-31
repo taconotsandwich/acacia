@@ -42,7 +42,7 @@ pub enum RecordedGraphClipSource<S = Vec<f32>> {
 impl<'a> RecordedGraphClip<&'a AudioClipMetadata, &'a [f32]> {
     pub(super) fn capture(clip: &'a AudioClip) -> Self {
         Self {
-            metadata: clip.metadata.as_ref(),
+            metadata: acacia_audio_core::engine::clip_metadata(clip).as_ref(),
             data: match acacia_audio_core::engine::clip_data(clip) {
                 AudioClipData::Buffer(samples) => RecordedGraphAsset::Buffer { samples },
                 AudioClipData::Streaming { codec, .. } => RecordedGraphAsset::Streaming { codec: *codec },

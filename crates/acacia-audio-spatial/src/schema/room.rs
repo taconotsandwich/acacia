@@ -1,9 +1,9 @@
-use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::{AssetReferences, Validate};
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, non_empty, unit_range};
 use acacia_audio_core::AudioError;
-use acacia_audio_effects::CurveShape;
+use acacia_audio_effects::{CurveShape, CurveShapeInternal as _};
 
 const MAX_DIFFRACTION_POINTS: usize = 64;
 
@@ -186,10 +186,15 @@ impl Default for AudioDiffractionSettings {
     }
 }
 
-impl AudioDiffractionSettings {
+/// What the engine evaluates of [`AudioDiffractionSettings`].
+pub trait DiffractionInternal {
     /// The obstruction a route turning by `degrees` picks up. `shape` bends the
     /// way between two points, and the ends hold beyond the range.
-    pub fn obstruction(&self, degrees: f32) -> f32 {
+    fn obstruction(&self, degrees: f32) -> f32;
+}
+
+impl DiffractionInternal for AudioDiffractionSettings {
+    fn obstruction(&self, degrees: f32) -> f32 {
         let Some(above) = self.points.iter().position(|(at, _)| *at >= degrees) else {
             return self.points.last().map_or(0.0, |(_, value)| *value);
         };
@@ -201,8 +206,10 @@ impl AudioDiffractionSettings {
         let progress = f64::from((degrees - low_at) / (high_at - low_at));
         low + (high - low) * self.shape.sample(progress) as f32
     }
+}
 
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioDiffractionSettings {
+    fn validate(&self) -> Result<(), AudioError> {
         if self.points.is_empty() || self.points.len() > MAX_DIFFRACTION_POINTS {
             return Err(invalid(format!(
                 "points: must hold one to {MAX_DIFFRACTION_POINTS} points"

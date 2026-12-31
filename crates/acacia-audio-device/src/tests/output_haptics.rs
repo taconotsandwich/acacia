@@ -2,6 +2,7 @@ use super::HapticMotors;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::AudioEnvelopeOptions;
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 #[derive(Default)]
 struct Motors {

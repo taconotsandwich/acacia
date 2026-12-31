@@ -25,7 +25,7 @@ fn wait_for(mut condition: impl FnMut() -> bool) {
 #[test]
 #[ignore = "creates an owned temporary CoreAudio aggregate device; requires the Swift toolchain"]
 fn coreaudio_notifications_report_addition_and_removal_before_polling() {
-    let mut devices = AudioDevices::new();
+    let mut devices = AudioDevices::default();
     devices.watch().unwrap();
     wait_for(|| devices.generation() != 0);
     devices.take_change().unwrap();
@@ -69,7 +69,7 @@ fn coreaudio_notifications_report_addition_and_removal_before_polling() {
     devices.unwatch();
     assert!(!devices.is_watching());
     assert!(
-        AudioDevices::enumerate()
+        crate::engine::enumerate_devices()
             .unwrap()
             .iter()
             .all(|device| device.name != name)

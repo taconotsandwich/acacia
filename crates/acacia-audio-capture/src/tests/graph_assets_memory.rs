@@ -27,8 +27,14 @@ fn replay_clip_retains_sample_metadata_and_owner_budgets_independently() {
     let source = clip().prepare(&memory).unwrap();
     assert_eq!(memory.samples().pcm_bytes, 128);
     let total = memory.usage(None).reserved_bytes;
-    assert!(total > 128 + source.metadata.storage_bytes().unwrap());
-    let metadata = Arc::clone(&source.metadata);
+    assert!(
+        total
+            > 128
+                + acacia_audio_core::engine::clip_metadata(&source)
+                    .storage_bytes()
+                    .unwrap()
+    );
+    let metadata = Arc::clone(acacia_audio_core::engine::clip_metadata(&source));
     let external = Arc::clone(&source);
     drop(source);
     assert_eq!(memory.usage(None).reserved_bytes, total);

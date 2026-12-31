@@ -10,6 +10,7 @@ use acacia_audio_ffi::{
     acacia_audio_source3d_pause_all, acacia_audio_source3d_play, acacia_audio_source3d_resume_all,
     acacia_audio_source3d_stop_all,
 };
+use acacia_audio_mixer::components::AudioSourceComponent as _;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -108,18 +109,16 @@ fn source3d_play_tracks_domain_and_world_position() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                AudioSource3D {
-                    settings: AudioSourceSettings {
-                        volume: 0.35,
-                        playback_rate: 1.25,
-                        pan: 0.4,
-                        min_distance: 3.0,
-                        max_distance: 42.0,
-                        attenuation_model: AudioAttenuationMode::Logarithmic,
-                        looping: true,
-                        ..Default::default()
-                    },
-                },
+                AudioSource3D::from(AudioSourceSettings {
+                    volume: 0.35,
+                    playback_rate: 1.25,
+                    pan: 0.4,
+                    min_distance: 3.0,
+                    max_distance: 42.0,
+                    attenuation_model: AudioAttenuationMode::Logarithmic,
+                    looping: true,
+                    ..Default::default()
+                }),
             );
         });
         scope.with_mut(|world| {
@@ -134,7 +133,7 @@ fn source3d_play_tracks_domain_and_world_position() {
 
         scope.with_mut(|world| {
             let source = world.get_component::<AudioSource3D>(e).unwrap();
-            assert_eq!(source.instances, vec![AudioVoiceId(voice_id)]);
+            assert_eq!(source.settings().instances, vec![AudioVoiceId(voice_id)]);
         });
         scope.with_mut(|world| {
             let state_audio = world.resource::<Audio>();
@@ -178,17 +177,15 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                AudioSource2D {
-                    settings: AudioSourceSettings {
-                        volume: 0.45,
-                        playback_rate: 0.9,
-                        pan: -0.2,
-                        min_distance: 2.0,
-                        max_distance: 24.0,
-                        attenuation_model: AudioAttenuationMode::Inverse,
-                        ..Default::default()
-                    },
-                },
+                AudioSource2D::from(AudioSourceSettings {
+                    volume: 0.45,
+                    playback_rate: 0.9,
+                    pan: -0.2,
+                    min_distance: 2.0,
+                    max_distance: 24.0,
+                    attenuation_model: AudioAttenuationMode::Inverse,
+                    ..Default::default()
+                }),
             );
         });
         scope.with_mut(|world| {
@@ -203,7 +200,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
 
         scope.with_mut(|world| {
             let source = world.get_component::<AudioSource2D>(e).unwrap();
-            assert_eq!(source.instances, vec![AudioVoiceId(voice_id)]);
+            assert_eq!(source.settings().instances, vec![AudioVoiceId(voice_id)]);
         });
         scope.with_mut(|world| {
             let state_audio = world.resource::<Audio>();
@@ -276,12 +273,19 @@ fn source_stop_all_only_clears_matching_domain() {
 
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<AudioSource3D>(e).unwrap().instances,
+                world.get_component::<AudioSource3D>(e).unwrap().settings().instances,
                 vec![AudioVoiceId(voice3d)]
             );
         });
         scope.with_mut(|world| {
-            assert!(world.get_component::<AudioSource2D>(e).unwrap().instances.is_empty());
+            assert!(
+                world
+                    .get_component::<AudioSource2D>(e)
+                    .unwrap()
+                    .settings()
+                    .instances
+                    .is_empty()
+            );
         });
 
         scope.with_mut(|world| {
@@ -365,7 +369,7 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
         assert_eq!(acacia_audio_source3d_stop_all(entity, 0), StatusCode::PoolFull);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<AudioSource3D>(e).unwrap().instances,
+                world.get_component::<AudioSource3D>(e).unwrap().settings().instances,
                 vec![AudioVoiceId(second)]
             );
         });
@@ -376,7 +380,14 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
 
         assert_eq!(acacia_audio_source3d_stop_all(entity, 0), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(world.get_component::<AudioSource3D>(e).unwrap().instances.is_empty());
+            assert!(
+                world
+                    .get_component::<AudioSource3D>(e)
+                    .unwrap()
+                    .settings()
+                    .instances
+                    .is_empty()
+            );
         });
         assert!(matches!(
             rx.try_recv(),
@@ -414,10 +425,24 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
         assert_eq!(played3d, (StatusCode::InvalidArgument, u32::MAX));
         assert_eq!(played2d, (StatusCode::InvalidArgument, u32::MAX));
         scope.with_mut(|world| {
-            assert!(world.get_component::<AudioSource3D>(e3d).unwrap().instances.is_empty());
+            assert!(
+                world
+                    .get_component::<AudioSource3D>(e3d)
+                    .unwrap()
+                    .settings()
+                    .instances
+                    .is_empty()
+            );
         });
         scope.with_mut(|world| {
-            assert!(world.get_component::<AudioSource2D>(e2d).unwrap().instances.is_empty());
+            assert!(
+                world
+                    .get_component::<AudioSource2D>(e2d)
+                    .unwrap()
+                    .settings()
+                    .instances
+                    .is_empty()
+            );
         });
         scope.with_mut(|world| {
             assert!(

@@ -2,6 +2,8 @@
 //! resolved through `RoomGraph2D` / `RoomGraph3D` with co-located enabled
 //! `Zone2D` / `Zone3D` geometries at real world position, rotation, and scale.
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio::engine::DiffractionInternal as _;
 use acacia_audio::engine::Validate;
 #[cfg(feature = "dimension-2d")]
 use acacia_audio::spatial::rooms::RoomGraph2D;

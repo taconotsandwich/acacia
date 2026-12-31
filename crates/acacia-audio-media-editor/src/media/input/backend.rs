@@ -4,7 +4,7 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioInput, AudioInputOptions, AudioInputPermission,
+    Audio, AudioClock, AudioDeviceInfo, AudioError, AudioInput, AudioInputOptions, AudioInputPermission,
     AudioInputProcessingCapabilities, AudioInputSession, engine::AudioState,
 };
 
@@ -34,7 +34,7 @@ impl InputBackend for LiveInput {
     }
 
     fn inputs(&self) -> Result<Vec<AudioDeviceInfo>, AudioError> {
-        let mut devices = AudioDevices::enumerate()?;
+        let mut devices = acacia_audio::engine::enumerate_devices()?;
         devices.retain(|device| device.kind == acacia_audio::AudioDeviceKind::Input);
         Ok(devices)
     }

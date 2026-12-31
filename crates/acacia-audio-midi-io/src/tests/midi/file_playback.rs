@@ -33,7 +33,7 @@ fn take(playback: &mut MidiFilePlayback) -> (u64, u64, u64, u64) {
 fn scheduled_start_lateness_and_end_events_are_allocation_free() {
     let (audio, _rx) = audio();
     let clock = audio.clock_handle();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), 100).unwrap();
+    let mut player = timeline().create_playback(&audio, 100).unwrap();
     assert!(player.pop_due().unwrap().is_none());
     clock.advance(99);
     assert!(player.pop_due().unwrap().is_none());
@@ -59,7 +59,7 @@ fn scheduled_start_lateness_and_end_events_are_allocation_free() {
 #[test]
 fn refused_destination_does_not_advance_the_cursor_or_counters() {
     let (audio, _rx) = audio();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), 0).unwrap();
+    let mut player = timeline().create_playback(&audio, 0).unwrap();
     let before = player.status().unwrap();
     let mut bytes = 0;
     assert!(
@@ -83,7 +83,7 @@ fn refused_destination_does_not_advance_the_cursor_or_counters() {
 fn local_pause_holds_pending_delay_and_global_pause_holds_due_events() {
     let (audio, _rx) = audio();
     let clock = audio.clock_handle();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), 100).unwrap();
+    let mut player = timeline().create_playback(&audio, 100).unwrap();
     clock.advance(50);
     player.set_paused(true).unwrap();
     player.set_paused(true).unwrap();
@@ -110,7 +110,7 @@ fn local_pause_holds_pending_delay_and_global_pause_holds_due_events() {
 fn seeking_while_pending_paused_or_finished_rearms_the_selected_frame() {
     let (audio, _rx) = audio();
     let clock = audio.clock_handle();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), 100).unwrap();
+    let mut player = timeline().create_playback(&audio, 100).unwrap();
     player.seek(10).unwrap();
     assert_eq!(player.status().unwrap().position_frame, 10);
     clock.advance(100);
@@ -139,7 +139,7 @@ fn seeking_while_pending_paused_or_finished_rearms_the_selected_frame() {
 fn loops_deliver_end_before_restart_and_disabling_loop_finishes_the_current_iteration() {
     let (audio, _rx) = audio();
     let clock = audio.clock_handle();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), 0).unwrap();
+    let mut player = timeline().create_playback(&audio, 0).unwrap();
     player.set_looping(true).unwrap();
     clock.advance(20);
     assert_eq!(take(&mut player), (0, 20, 0, 0));
@@ -163,7 +163,7 @@ fn loops_deliver_end_before_restart_and_disabling_loop_finishes_the_current_iter
     .unwrap()
     .create_timeline(0, 48_000)
     .unwrap();
-    let mut zero = MidiFilePlayback::new(&audio, empty, 40).unwrap();
+    let mut zero = empty.create_playback(&audio, 40).unwrap();
     assert!(zero.set_looping(true).is_err());
     assert_eq!(take(&mut zero), (40, 40, 0, 0));
     assert!(zero.status().unwrap().finished);
@@ -175,7 +175,7 @@ fn musical_start_follows_tempo_until_consumed_then_file_time_is_independent() {
     let clock = audio.clock_handle();
     let mut beats = BeatClock::new(clock.clone());
     let at = beats.schedule_beat(&audio, 1.0).unwrap();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), at).unwrap();
+    let mut player = timeline().create_playback(&audio, at).unwrap();
     beats.set_bpm(60.0).unwrap();
     let update = rx.recv().unwrap();
     update.apply();
@@ -196,7 +196,7 @@ fn paused_musical_start_keeps_its_remaining_delay_across_tempo_edits() {
     let clock = audio.clock_handle();
     let mut beats = BeatClock::new(clock.clone());
     let at = beats.schedule_beat(&audio, 1.0).unwrap();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), at).unwrap();
+    let mut player = timeline().create_playback(&audio, at).unwrap();
     clock.advance(12_000);
     player.set_paused(true).unwrap();
     beats.set_bpm(60.0).unwrap();
@@ -216,7 +216,11 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
     let (first, _rx) = audio();
     let (second, _rx2) = audio();
     let mut beats = BeatClock::new(first.clock_handle());
-    assert!(MidiFilePlayback::new(&second, timeline(), beats.schedule_beat(&first, 1.0).unwrap()).is_err());
+    assert!(
+        timeline()
+            .create_playback(&second, beats.schedule_beat(&first, 1.0).unwrap())
+            .is_err()
+    );
     let wrong = MidiFile::parse(
         &acacia_audio_core::AudioMemory::default(),
         &smf(0, 96, &[&[0, 0xff, 0x2f, 0]]),
@@ -225,10 +229,10 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
     .unwrap()
     .create_timeline(0, 44_100)
     .unwrap();
-    assert!(MidiFilePlayback::new(&first, wrong, 0).is_err());
-    assert!(MidiFilePlayback::new(&first, timeline(), u64::MAX - 19).is_err());
+    assert!(wrong.create_playback(&first, 0).is_err());
+    assert!(timeline().create_playback(&first, u64::MAX - 19).is_err());
     let clock = first.clock_handle();
-    let mut player = MidiFilePlayback::new(&first, timeline(), 0).unwrap();
+    let mut player = timeline().create_playback(&first, 0).unwrap();
     player.set_paused(true).unwrap();
     clock.advance(u64::MAX - 10);
     assert!(player.set_paused(false).is_err());
@@ -240,7 +244,7 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
 fn resuming_near_the_end_of_the_clock_needs_room_only_for_the_unplayed_frames() {
     let (audio, _rx) = audio();
     let clock = audio.clock_handle();
-    let mut player = MidiFilePlayback::new(&audio, timeline(), 0).unwrap();
+    let mut player = timeline().create_playback(&audio, 0).unwrap();
     player.seek(10).unwrap();
     player.set_paused(true).unwrap();
     clock.advance(u64::MAX - 15);
@@ -255,20 +259,20 @@ fn resuming_near_the_end_of_the_clock_needs_room_only_for_the_unplayed_frames() 
 fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
     let state = TestHost::on_runtime(&control);
-    let mut player = MidiFilePlayback::new(&state, timeline(), 0).unwrap();
+    let mut player = timeline().create_playback(&state, 0).unwrap();
     player.stop();
     player.stop();
     assert!(player.status().unwrap().stopped);
     assert!(player.pop_due().unwrap().is_none());
     assert!(player.seek(0).is_err());
     assert!(player.set_looping(true).is_err());
-    let mut retired = MidiFilePlayback::new(&state, timeline(), 0).unwrap();
+    let mut retired = timeline().create_playback(&state, 0).unwrap();
     assert!(state.request_stop_all());
     assert!(!retired.status().unwrap().active);
     assert!(retired.pop_due().is_err());
     assert!(retired.seek(0).is_err());
     assert!(retired.set_paused(true).is_err());
-    assert!(MidiFilePlayback::new(&state, timeline(), 0).is_err());
+    assert!(timeline().create_playback(&state, 0).is_err());
     control.begin_generation();
     assert!(!retired.status().unwrap().active);
     retired.stop();

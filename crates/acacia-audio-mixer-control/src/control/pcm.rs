@@ -67,7 +67,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.buses[index].pcm[slot] = Some(shared);
         Ok(subscription)
     }
-    pub fn reap_pcm(&mut self) {
+    pub(crate) fn reap_pcm(&mut self) {
         for bus in &mut self.buses {
             for (slot, entry) in bus.pcm.iter_mut().enumerate() {
                 if entry

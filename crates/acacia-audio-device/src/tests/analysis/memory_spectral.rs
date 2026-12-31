@@ -5,6 +5,7 @@ use acacia_audio_analysis::{
 };
 use acacia_audio_core::{AudioBusId, AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::Arc;
 
 fn spectrum_options() -> AudioSpectrumOptions {

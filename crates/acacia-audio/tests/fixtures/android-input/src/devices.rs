@@ -28,7 +28,7 @@ fn contains(devices: &[AudioDeviceInfo], candidate: &AudioDeviceInfo) -> bool {
 }
 
 pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
-    let mut devices = AudioDevices::new();
+    let mut devices = AudioDevices::default();
     devices.watch().map_err(|error| error.to_string())?;
     wait_for(|| !devices.list().is_empty())?;
     let previous = devices.list();
@@ -47,7 +47,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         devices.watch().map_err(|error| error.to_string())?;
         devices.unwatch();
     }
-    let mut detached = AudioDevices::new();
+    let mut detached = AudioDevices::default();
     detached.watch().map_err(|error| error.to_string())?;
     wait_for(|| !detached.list().is_empty())?;
     // SAFETY: the fixture clears the activity only after other captures have

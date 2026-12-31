@@ -128,7 +128,7 @@ pub struct AudioMixer<H: ControlHost> {
 impl<H: ControlHost> Resource for AudioMixer<H> {}
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn new(parts: MixerParts<'_, H>, config: &AudioMixerSettings) -> Result<Self, AudioError> {
+    pub(crate) fn new(parts: MixerParts<'_, H>, config: &AudioMixerSettings) -> Result<Self, AudioError> {
         let memory = parts.memory;
         let layout = GraphLayout::from_config(config, &memory)?;
         let resources = match parts.resources {
@@ -233,14 +233,14 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(mixer)
     }
 
-    pub fn processors(&self) -> &AudioProcessors<H> {
+    pub(crate) fn processors(&self) -> &AudioProcessors<H> {
         &self.processors
     }
 
     pub(crate) fn buses(&self) -> &[BusInfo] {
         &self.buses
     }
-    pub fn sample_rate(&self) -> u32 {
+    pub(crate) fn sample_rate(&self) -> u32 {
         self.resources.sample_rate
     }
     pub(crate) fn vcas(&self) -> &[VcaInfo] {

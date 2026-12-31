@@ -115,7 +115,7 @@ impl AudioBackend {
         Self::Phase,
     ];
 
-    pub fn enumerate() -> Vec<AudioBackendInfo> {
+    pub(crate) fn enumerate() -> Vec<AudioBackendInfo> {
         let available = cpal::available_hosts();
         let default = cpal::default_host().id();
         Self::ALL

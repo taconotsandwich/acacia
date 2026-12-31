@@ -152,10 +152,16 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
             actual.render(frames);
             reference.render(frames);
         }
-        assert_eq!(writer.completion().playback_state(), AudioRenderState::Virtualized);
+        assert_eq!(
+            acacia_audio_pcm::engine::pcm_stream_completion(&writer).playback_state(),
+            AudioRenderState::Virtualized
+        );
         actual.audio.stop(high, AudioFade::IMMEDIATE).unwrap();
         assert_eq!(actual.render(29), reference.render(29));
-        assert_eq!(writer.completion().playback_state(), AudioRenderState::Playing);
+        assert_eq!(
+            acacia_audio_pcm::engine::pcm_stream_completion(&writer).playback_state(),
+            AudioRenderState::Playing
+        );
         for stream in [&mut writer, &mut expected_writer] {
             stream.flush().unwrap();
             let mut frame = vec![0.0; usize::from(channels)];

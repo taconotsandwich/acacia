@@ -49,9 +49,9 @@ fn watched(input: AudioInput) -> App {
 }
 fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
     let (writer, reader) = ring(16, 1, &clock(48_000));
-    let session = AudioInputSession::new(
+    let session = acacia_audio_io::engine::input_session(
+        input,
         SessionState::from_capture(None, reader, format(48_000, 1, 48_000, 1)).unwrap(),
-        Arc::clone(&input.retired),
     );
     acacia_audio_io::engine::track_input_session(input, &session);
     (writer, session)
@@ -70,7 +70,7 @@ fn entry(id: &str, kind: AudioDeviceKind, is_default: bool) -> AudioDeviceInfo {
 
 #[test]
 fn independent_sessions_keep_reads_positions_and_lost_notices_separate() {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let (mut left_writer, mut left) = attach(&mut input);
     let (mut right_writer, mut right) = attach(&mut input);
     assert_ne!(left.id(), right.id());
@@ -108,7 +108,7 @@ fn independent_sessions_keep_reads_positions_and_lost_notices_separate() {
 fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     use crate::{AudioState, MixerEngine};
     use acacia_audio_mixer::config::AudioMixerSettings;
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     let (mut writer, mut session) = attach(&mut input);
     let (sender, receiver) = crossbeam_channel::bounded(4);
     let config = AudioMixerSettings {
@@ -136,7 +136,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
 fn the_watch_system_sends_one_notice_per_change() {
     let mut app = App::new();
     app.add_event::<AudioDeviceListChange>();
-    let devices = AudioDevices::new();
+    let devices = AudioDevices::default();
     let cache = Arc::clone(devices.cache());
     app.add_resource(devices);
     app.add_system(Phase::EarlyUpdate, audio_device_watch);

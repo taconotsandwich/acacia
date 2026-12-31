@@ -2,6 +2,7 @@ use super::*;
 use crate::VoiceStart;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
+use acacia_audio_source_graph::playback::SourceGraphInternal as _;
 
 #[cfg(feature = "test-support")]
 pub mod snapshot;

@@ -2,6 +2,8 @@
 //! It is rebuilt per dimension from scene components on the main thread each update.
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::DiffractionInternal as _;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::fmt::Debug;
 
 #[cfg(feature = "dimension-2d")]

@@ -1,6 +1,7 @@
 use acacia_audio::{Audio, AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{FfiAudioAttenuationPoint as Point, FfiAudioSource};
 use acacia_audio_ffi::*;
+use acacia_audio_mixer::components::AudioSourceComponent as _;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
@@ -295,10 +296,10 @@ fn source_curve_ordering_does_not_resurrect_cleared_curves() {
         let entity = world.spawn();
         let mut two = AudioSource2D::default();
         let mut three = AudioSource3D::default();
-        two.attenuation_model = AudioAttenuationMode::Custom {
+        two.settings_mut().attenuation_model = AudioAttenuationMode::Custom {
             curve: vec![(2.0, 0.8).into()],
         };
-        three.attenuation_model = two.attenuation_model.clone();
+        three.settings_mut().attenuation_model = two.settings().attenuation_model.clone();
         world.add_component(entity, two);
         world.add_component(entity, three);
         let ffi = entity.into();

@@ -4,7 +4,7 @@ use std::os::unix::net::UnixListener;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioBackend, AudioDevices};
+use acacia_audio::AudioBackend;
 use cpal::traits::{DeviceTrait, HostTrait};
 use serde_json::json;
 
@@ -28,12 +28,12 @@ fn assert_available() {
     assert_eq!(format.channels(), 2);
     assert_eq!(format.sample_rate(), 48000);
     assert!(
-        AudioDevices::enumerate()
+        acacia_audio::engine::enumerate_devices()
             .unwrap()
             .iter()
             .any(|device| { device.backend == AudioBackend::PipeWire && device.id == "pipewire:acacia_sink" })
     );
-    let backend = AudioBackend::enumerate()
+    let backend = acacia_audio::engine::audio_backends()
         .into_iter()
         .find(|info| info.backend == AudioBackend::PipeWire)
         .unwrap();

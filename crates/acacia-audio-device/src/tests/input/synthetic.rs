@@ -13,7 +13,7 @@ use acacia_audio_io::{AudioInput, AudioInputSession};
 use acacia_audio_mixer::input::types::AudioInputOptions;
 
 fn input(microphone: &SyntheticMicrophone) -> AudioInput {
-    let mut input = AudioInput::new();
+    let mut input = AudioInput::default();
     input.attach_microphone(microphone.clone());
     input
 }
@@ -45,10 +45,13 @@ fn asking_goes_pending_and_the_answer_arrives_as_a_notice() {
     input.request_permission().unwrap();
     assert_eq!(input.permission(), AudioInputPermission::Pending);
     assert_eq!(microphone.requests(), 1);
-    assert!(input.take_permission_change().is_some());
+    assert!(acacia_audio_io::engine::watch_input(&mut input, |_| {}).is_some());
 
     microphone.answer(AudioInputPermission::Granted);
-    assert_eq!(input.take_permission_change(), Some(AudioInputPermission::Granted));
+    assert_eq!(
+        acacia_audio_io::engine::watch_input(&mut input, |_| {}),
+        Some(AudioInputPermission::Granted)
+    );
     assert!(open(&mut input).is_ok());
 }
 

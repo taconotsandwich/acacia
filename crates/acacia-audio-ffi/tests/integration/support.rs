@@ -7,6 +7,7 @@
 //! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
+use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

@@ -48,7 +48,8 @@ Package: `acacia-audio`. Zone: runtime.
   `acacia-audio-mixer-control`) call on a registry: `new`, `admit`,
   `entry`, `switch_language`, `retain_references`, `inspect`, and every
   call that takes an `AudioBank` (`info`, `set_pinned`, `unload`,
-  `insert`, `asset`, `load_clip`, `retain`).
+  `insert`, `asset`, `load_clip`, `retain`), `memory`, `language` and
+  `resolve`.
 - `AudioBank`: the handle of one bank. Its script methods are
   `AudioBankScriptExt` in `acacia-audio-device`, which owns the registry
   a script's calls reach.

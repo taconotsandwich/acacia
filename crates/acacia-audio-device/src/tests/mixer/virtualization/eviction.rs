@@ -82,5 +82,8 @@ fn a_pcm_start_retires_its_scheduled_capacity_victim_before_the_future_start() {
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert!(h.mixer.scheduled_voices.is_empty());
-    assert_eq!(writer.completion().playback_state(), AudioRenderState::Playing);
+    assert_eq!(
+        acacia_audio_pcm::engine::pcm_stream_completion(&writer).playback_state(),
+        AudioRenderState::Playing
+    );
 }
