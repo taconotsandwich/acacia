@@ -35,7 +35,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
 | `src/world_view/view.rs` | The editor's 2D camera (`pixels_per_unit`, `camera_guides`); the `GizmoIconComponent` marking `Camera2D` |
 | `src/world_view/guides2d.rs` | `Guides2dExtension`: non-`Free` `Camera2D` safe-frame corner brackets, 9-slice border lines, and Select-tool `SpriteRenderer` pivot/size handles |
 | `src/world_view/picking.rs`, `src/world_view/geometry.rs` | Sprite and canvas picking; quad hit tests |
-| `src/world_view/assets.rs`, `src/world_view/stats.rs` | Sprite loading status; sprite counters |
+| `src/world_view/assets.rs`, `src/world_view/stats.rs` | Sprite loading status, and whether a self-scrolling `ParallaxLayer` keeps the world from being moved in place; sprite counters |
 
 ## Key types
 

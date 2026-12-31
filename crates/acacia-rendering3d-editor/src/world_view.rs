@@ -7,6 +7,7 @@ pub mod camera;
 mod camera_effects;
 pub mod grid;
 mod guides;
+mod history;
 mod picking;
 mod preview_markers;
 mod runtime_camera;
@@ -15,6 +16,7 @@ mod stats;
 mod view;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    history::register(registry);
     stages::register(registry);
     stats::register(registry);
     view::register(registry);

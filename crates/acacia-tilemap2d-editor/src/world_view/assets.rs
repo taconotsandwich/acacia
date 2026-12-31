@@ -10,7 +10,7 @@ use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, preload_world_view_assets,
     push_world_view_asset_id,
 };
-use acacia_tilemap::{TileData2D, Tilemap2D, Tileset2D};
+use acacia_tilemap::{TileData2D, Tilemap2D, TilemapAnimator, Tileset2D};
 
 fn tile_refs(world: &World) -> (HashSet<AssetId>, HashSet<AssetId>) {
     let mut tilesets = HashSet::new();
@@ -46,6 +46,13 @@ impl WorldViewExtension for TileAssets {
         status
     }
 
+    /// Tile playback runs on from frame to frame, so only a load restarts it.
+    fn start_over(&self, world: &mut World) -> bool {
+        let mut animated = false;
+        world.for_each_instance::<TilemapAnimator>(IncludeInactive, |_, _| animated = true);
+        !animated
+    }
+
     fn startup_stats(&self, world: &World, stats: &mut ViewportDebugStats) {
         self.asset_status(world).add_to_startup_stats(stats);
     }
@@ -60,3 +67,7 @@ const TILE_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(TILE_ASSETS);
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/assets.rs"]
+mod tests;

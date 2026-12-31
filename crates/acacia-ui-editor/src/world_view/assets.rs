@@ -16,6 +16,13 @@ impl WorldViewExtension for UIDocumentAssets {
         );
     }
 
+    /// Every canvas mounts its document again in the next frame, as a loaded
+    /// one does in its first.
+    fn start_over(&self, world: &mut World) -> bool {
+        acacia_ui_mount::UIDocumentStore::retain_live(world, |_| false);
+        true
+    }
+
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
         single_world_view_asset_status::<acacia_ui_mount::UICanvas, acacia_node::NodeAsset>(
             world,
@@ -34,3 +41,7 @@ const UI_DOCUMENT_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvide
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(UI_DOCUMENT_ASSETS);
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/assets.rs"]
+mod tests;
