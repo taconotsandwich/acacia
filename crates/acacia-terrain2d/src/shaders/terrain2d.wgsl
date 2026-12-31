@@ -100,7 +100,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     let result = vec4<f32>(color, alpha);
 #ifdef LIT
-    if alpha <= 0.0 {
+    if alpha <= 0.0 && all(color <= vec3<f32>(0.0)) {
         discard;
     }
     let tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;

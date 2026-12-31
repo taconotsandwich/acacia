@@ -274,3 +274,21 @@ fn normal_index_reserves_slot_zero_and_tracks_revisions() {
     assert_eq!(normals.metadata_revision, 3);
     assert_eq!(normals.textures(), &[GpuTextureId::PLACEHOLDER, tex_a2, tex_b]);
 }
+
+#[test]
+fn atlas_index_clamps_at_16_bit_instance_capacity() {
+    let mut index = SpriteAtlasIndex::new();
+    let max_entries = (INSTANCE_ATLAS_MASK as usize) + 1;
+    index.entries = (0..max_entries)
+        .map(|i| AtlasEntry {
+            asset_id: AssetId::from_uuid(uuid::Uuid::from_u128(i as u128 + 1)),
+            texture: GpuTextureId::PLACEHOLDER,
+            alpha_mode: SpriteAlphaEncoding::Premultiplied,
+            filter_mode: FilterMode::Nearest,
+        })
+        .collect();
+    let overflow = AssetId::from_uuid(uuid::Uuid::from_u128(max_entries as u128 + 10));
+    let assigned = index.register(overflow, None, SpriteAlphaEncoding::Premultiplied, FilterMode::Nearest);
+    assert_eq!(assigned, INSTANCE_ATLAS_MASK);
+    assert_eq!(index.index_of(overflow), Some(INSTANCE_ATLAS_MASK));
+}

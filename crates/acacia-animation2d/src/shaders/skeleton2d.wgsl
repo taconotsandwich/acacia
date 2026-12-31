@@ -142,7 +142,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let result = vec4<f32>(out_rgb, out_alpha);
 
 #ifdef LIT
-    if (out_alpha <= 0.0) {
+    if (out_alpha <= 0.0 && all(out_rgb <= vec3<f32>(0.0))) {
         discard;
     }
     let normal_sample = textureSample(normal_texture, normal_sampler, uv);

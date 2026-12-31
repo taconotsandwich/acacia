@@ -366,8 +366,9 @@ impl AcaciaSpritesFeature {
             return;
         }
         let format = render2d_target_format(world, graph, &settings, &self.target);
-        let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
-        let forward_lit = self.layer == Render2DLayer::World3D && light2d_active(world);
+        let is_world_3d = self.layer == Render2DLayer::World3D || matches!(view, Some(Render2DView::World3D { .. }));
+        let lit = !is_world_3d && light2d_active(world);
+        let forward_lit = is_world_3d && light2d_active(world);
         #[cfg(feature = "lighting-2d")]
         if lit || forward_lit {
             acacia_render::engine::run_feature_passes(&acacia_light2d::AcaciaShadowRenderFeature2D, graph, world);

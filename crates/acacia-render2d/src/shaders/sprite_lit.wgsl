@@ -167,7 +167,16 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     let lit = evaluate_light_2d(rgb, view_normal, in.world_position, dither_cell, in.sort_layer);
     return vec4<f32>(lit, out_alpha);
 #else
-    if (out_alpha <= 0.0) {
+#ifdef BINDLESS
+    let empty_fragment = out_alpha <= 0.0 && all(rgb <= vec3<f32>(0.0));
+#else
+#ifdef PREMULTIPLIED_ALPHA
+    let empty_fragment = out_alpha <= 0.0 && all(rgb <= vec3<f32>(0.0));
+#else
+    let empty_fragment = out_alpha <= 0.0;
+#endif
+#endif
+    if (empty_fragment) {
         discard;
     }
     var out: FragmentOutput;
@@ -181,7 +190,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
 fn fs_clear() -> FragmentOutput {
     var out: FragmentOutput;
     out.color = vec4<f32>(1.0);
-    out.normal = vec4<f32>(1.0);
+    out.normal = vec4<f32>(0.0);
     return out;
 }
 

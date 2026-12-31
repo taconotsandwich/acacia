@@ -382,7 +382,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     var out: FragmentOutput;
     out.color = vec4<f32>(encoded * alpha, alpha);
 #ifdef LIT_TARGET
-    if (alpha <= 0.0) {
+    if (out.color.a <= 0.0 && all(out.color.rgb <= vec3<f32>(0.0))) {
         discard;
     }
     let normal_sample = textureSample(normal_texture, normal_sampler, uv);

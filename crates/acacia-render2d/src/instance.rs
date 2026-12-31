@@ -76,20 +76,21 @@ pub(crate) const INSTANCE_ALPHA_STRAIGHT: u32 = 1 << 2;
 pub(crate) const INSTANCE_TARGET_SRGB_ENCODE: u32 = 1 << 3;
 pub const INSTANCE_ATLAS_SHIFT: u32 = 8;
 pub const INSTANCE_ATLAS_MASK: u32 = 0x0000_FFFF; // 16 bits
-pub const INSTANCE_SORT_LAYER_SHIFT: u32 = 24;
-pub const INSTANCE_SORT_LAYER_MASK: u32 = 0xFF;
+pub(crate) const INSTANCE_SORT_LAYER_SHIFT: u32 = 24;
+pub(crate) const INSTANCE_SORT_LAYER_MASK: u32 = 0xFF;
 
 /// Pack `flip_x`, `flip_y`, and a 16-bit atlas index (with sort layer 0) into
-/// `flags_atlas`. The atlas index is silently clamped to 16 bits.
+/// `flags_atlas`. Indices above `INSTANCE_ATLAS_MASK` clamp to 16 bits.
 #[inline]
 pub fn pack_flags_atlas(flip_x: bool, flip_y: bool, atlas_index: u32) -> u32 {
     pack_flags_atlas_with_layer(flip_x, flip_y, atlas_index, 0)
 }
 
 /// Pack `flip_x`, `flip_y`, a 16-bit atlas index, and an 8-bit effective
-/// [`acacia_app::SortLayer`] index into `flags_atlas`.
+/// [`acacia_app::SortLayer`] index into `flags_atlas`. Indices above
+/// `INSTANCE_ATLAS_MASK` clamp to `INSTANCE_ATLAS_MASK`.
 #[inline]
-pub fn pack_flags_atlas_with_layer(flip_x: bool, flip_y: bool, atlas_index: u32, sort_layer: u8) -> u32 {
+pub(crate) fn pack_flags_atlas_with_layer(flip_x: bool, flip_y: bool, atlas_index: u32, sort_layer: u8) -> u32 {
     let mut bits = 0u32;
     if flip_x {
         bits |= INSTANCE_FLIP_X;
@@ -97,7 +98,7 @@ pub fn pack_flags_atlas_with_layer(flip_x: bool, flip_y: bool, atlas_index: u32,
     if flip_y {
         bits |= INSTANCE_FLIP_Y;
     }
-    bits |= (atlas_index & INSTANCE_ATLAS_MASK) << INSTANCE_ATLAS_SHIFT;
+    bits |= atlas_index.min(INSTANCE_ATLAS_MASK) << INSTANCE_ATLAS_SHIFT;
     bits |= (u32::from(sort_layer) & INSTANCE_SORT_LAYER_MASK) << INSTANCE_SORT_LAYER_SHIFT;
     bits
 }
@@ -108,7 +109,7 @@ pub fn unpack_atlas_index(flags_atlas: u32) -> u32 {
 }
 
 #[inline]
-pub fn unpack_sort_layer(flags_atlas: u32) -> u8 {
+pub(crate) fn unpack_sort_layer(flags_atlas: u32) -> u8 {
     ((flags_atlas >> INSTANCE_SORT_LAYER_SHIFT) & INSTANCE_SORT_LAYER_MASK) as u8
 }
 

@@ -17,10 +17,16 @@ fn flags_atlas_round_trip() {
 
 #[test]
 fn flags_atlas_clamps_atlas_index_to_16_bits() {
-    let bits = pack_flags_atlas_with_layer(false, true, 0xFFFF_FFFF, 255);
-    assert_eq!(unpack_atlas_index(bits), 0x0000_FFFF);
-    assert_eq!(unpack_sort_layer(bits), 255);
-    assert!(unpack_flip_y(bits));
+    for raw in [INSTANCE_ATLAS_MASK + 1, 0x1234_0000, 0xFFFF_FFFF] {
+        let bits = pack_flags_atlas_with_layer(false, true, raw, 255);
+        assert_eq!(
+            unpack_atlas_index(bits),
+            INSTANCE_ATLAS_MASK,
+            "atlas index {raw:#x} must clamp to 16 bits instead of wrapping"
+        );
+        assert_eq!(unpack_sort_layer(bits), 255);
+        assert!(unpack_flip_y(bits));
+    }
 }
 
 #[test]

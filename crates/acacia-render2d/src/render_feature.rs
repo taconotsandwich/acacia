@@ -25,7 +25,6 @@ use acacia_ecs::{Active, RenderLayers};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::CullingParams;
-use acacia_render::sort_key::MAX_ATLAS_INDEX;
 use glam::{Vec2, Vec3};
 
 use crate::atlas_index::SpriteAtlasIndex;
@@ -33,7 +32,9 @@ use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera_selection::{Render2DView, active_render_camera_2d};
 use crate::camera2d::{Render2DSettings, camera_2d_target_size, viewport_rect};
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
-use crate::instance::{SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::instance::{
+    INSTANCE_ATLAS_MASK, SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16,
+};
 use crate::parallax::ParallaxOffset;
 use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sort::{IsometricProjection, sprite_sort_key};
@@ -284,7 +285,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         }
     } else {
         for (i, id) in output.atlases.iter().enumerate() {
-            atlas_index_by_id.insert(*id, (i as u32).min(MAX_ATLAS_INDEX));
+            atlas_index_by_id.insert(*id, (i as u32).min(INSTANCE_ATLAS_MASK));
         }
     }
 
