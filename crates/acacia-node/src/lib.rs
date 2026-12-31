@@ -123,7 +123,7 @@ pub use registry::{
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use registry::{DefaultFn, SerializeFn};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use save::{save_node, to_toml_string, write_node_file};
+pub use save::{ChangedNodes, NodeWatch, save_node, to_toml_string, write_node_file};
 
 pub use plugin::preparation::ScenePreparers;
 

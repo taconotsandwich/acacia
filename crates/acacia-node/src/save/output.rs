@@ -1,10 +1,10 @@
 use super::writer::*;
-use crate::load::remap::bfs_index_order;
+use crate::load::remap::{bfs_index_order, tree_place};
 
 /// Sort nodes in BFS order: roots first, then their children, etc.
 /// Siblings are ordered by the `order` field.
 pub(super) fn topological_sort_nodes(mut nodes: Vec<NodeData>) -> Vec<NodeData> {
-    let order = bfs_index_order(&nodes);
+    let order = bfs_index_order(&nodes, tree_place);
 
     // Reorder nodes by the BFS ordering. Handle any nodes not reached by BFS
     // (shouldn't happen, but be safe).
@@ -26,17 +26,6 @@ pub(super) fn topological_sort_nodes(mut nodes: Vec<NodeData>) -> Vec<NodeData> 
     result
 }
 
-pub(super) fn count_roots(world: &World, entities: &[(Entity, Uuid)], entity_set: &HashSet<Entity>) -> usize {
-    entities
-        .iter()
-        .filter(|&&(entity, _)| {
-            world
-                .get_component::<Parent>(entity)
-                .is_none_or(|parent| !entity_set.contains(&parent.0))
-        })
-        .count()
-}
-
 /// The entity carries no authoritative `NodeDimension` marker, so its kind is
 /// unknown and it cannot be serialized.
 pub(super) fn missing_dimension_marker_error(uuid: Uuid, name: &str) -> NodeError {
@@ -55,26 +44,6 @@ pub(super) fn marker_component_mismatch(uuid: Uuid, name: &str, detail: &str) ->
         name: name.to_string(),
         detail: detail.to_string(),
     }
-}
-
-/// Derive sibling order from position in parent's Children list.
-pub(super) fn derive_sibling_order(world: &World, entity: Entity) -> i32 {
-    let parent = match world.get_component::<Parent>(entity) {
-        Some(p) => p.0,
-        None => return 0,
-    };
-
-    let children = match world.get_component::<Children>(parent) {
-        Some(c) => c,
-        None => return 0,
-    };
-
-    children
-        .0
-        .iter()
-        .position(|&e| e == entity)
-        .map(|i| (i as i32) * 10)
-        .unwrap_or(0)
 }
 
 /// Serialize a `NodeFile` to a TOML string.
