@@ -416,7 +416,6 @@ _lint-runtime *args:
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
-        --features acacia-terrain/source \
         --features acacia-terrain2d/authoring \
         --features acacia-terrain2d/shader-authoring \
         --features acacia-terrain2d-shader-aot/acacia-lighting2d \
@@ -483,6 +482,7 @@ _lint-editor *args:
         -p acacia-rendering3d-editor \
         -p acacia-rendering-editor \
         -p acacia-terrain2d-editor \
+        -p acacia-terrain3d-editor \
         -p acacia-tilemap-editor \
         -p acacia-tilemap2d-editor \
         -p acacia-tilemap3d-editor \
@@ -520,6 +520,7 @@ _lint-editor *args:
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \
         --features acacia-tilemap2d-editor/host \
+        --features acacia-terrain3d-editor/host \
         --features acacia-tilemap2d-editor/world-view \
         --features acacia-tilemap3d-editor/host \
         --features acacia-tilemap3d-editor/world-view \

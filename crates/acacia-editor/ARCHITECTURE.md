@@ -8,24 +8,23 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Owns one authoring session (`EditorSession`): project open and replacement,
-  world and node edits, asset create, import, rename and delete, settings,
-  scripts, builds, jobs, previews, play and remote inspection.
-- Reports Project, Import (each asset as an item) and World steps while opening a project
-  (`project::open_project_into_state_with_progress`); `EditorSession::from_project` wraps the
-  opened state. Opening takes the import worker, or `None` for the installed one, and keeps it for
-  every import service (including package refreshes and replacements).
+- Owns one authoring session (`EditorSession`): project open/replace, world/node edits, asset
+  create/import/rename/delete, settings, scripts, builds, jobs, previews, play and remote inspection.
+- Reports Project, Import (per asset) and World steps on open
+  (`project::open_project_into_state_with_progress`); `EditorSession::from_project` wraps the state.
+  Opening takes the import worker (or `None` for installed) and keeps it across refreshes and replaces.
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
   its `RouteSpec`, dispatches it to the session and publishes the result.
   A bare session has no route for builds, script reloads and built-in tools.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle` other threads read;
   the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last
   (`wake_on_remote_inspection` hands the host's waker to remote inspection transports).
-- Records undoable commands with an `EditorTransactionId` and journals file moves and rewrites so
-  undo and redo restore exact bytes; an edit or a replay that fails part way puts every file back.
-  Folders and imports with an effect are steps through the editor trash, a batch's imports one at its
-  outermost stop, a background import one while the history replays from its base (`apply_requested_import`);
-  a custom step runs loaded extension code's `CustomOperationCommands`; a barrier drops it on unload.
+- Records undoable commands with an `EditorTransactionId` and journals file moves, multi-file asset
+  creation (`create_project_assets_journaled`), and rewrites so undo/redo restore exact bytes and IDs,
+  warning in the Console with dependents on move or delete. A mid-way failure restores every file.
+  Folders and effective imports step through editor trash, batched imports at outermost stop,
+  background imports while replaying from base (`apply_requested_import`); custom steps run loaded
+  extension code's `CustomOperationCommands`, dropped on unload.
 - Holds editor view state apart from widgets (`EditorPresentation`) and the dock (`dock`).
 - Defines the seams package editor crates register into (`package`) and serves
   their routes (`PackageRouteHandler`). `acacia-editor-ffi` exports the C ABI.

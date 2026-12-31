@@ -99,7 +99,8 @@ use acacia_scripting_build::msbuild_property_arg;
 pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub(crate) use asset_bytes::{resolve_tilemap_data_path, unique_project_asset_path};
 pub use asset_create::{
-    create_data_asset, create_material_asset, create_project_asset, create_unimported_project_asset,
+    NewProjectAssetFile, create_data_asset, create_material_asset, create_project_asset,
+    create_project_assets_journaled, create_unimported_project_asset,
 };
 pub use asset_document::{AssetDocument, OnImportFailure, SourceRewrite};
 pub use asset_field_dispatch::set_project_asset_field_journaled;

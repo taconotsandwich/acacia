@@ -6,19 +6,13 @@
 /// a 32-vertex collider, small enough to reject a 64-vertex one.
 const SETTINGS_HEIGHTMAP_RESOLUTION: u32 = 33;
 
-/// A terrain whose component holds the harness defaults plus
-/// `auto_save`, so a write that drops the editor-only flag is caught.
+/// A terrain whose component holds the harness defaults.
 fn spawn_settings_terrain(world: &mut World) -> Entity {
-    let terrain = spawn_empty_terrain(
+    spawn_empty_terrain(
         world,
         HeightmapFormat::R16Unorm,
         SETTINGS_HEIGHTMAP_RESOLUTION,
-    );
-    let mut terrain_comp = world
-        .get_component_mut::<Terrain3D>(terrain)
-        .expect("terrain component");
-    set_terrain_auto_save(&mut terrain_comp, true);
-    terrain
+    )
 }
 
 fn settings_written() -> FfiTerrainSettings {
@@ -51,14 +45,13 @@ fn read_settings(entity: FfiEntity) -> Result<FfiTerrainSettings, StatusCode> {
     }
 }
 
-fn component_settings(world: &World, terrain: Entity) -> (u32, u32, u32, StreamingConfig, bool) {
+fn component_settings(world: &World, terrain: Entity) -> (u32, u32, u32, StreamingConfig) {
     let terrain = world.get_component::<Terrain3D>(terrain).expect("terrain");
     (
         terrain.clipmap_levels(),
         terrain.clipmap_base_resolution(),
         terrain.collision_resolution(),
         terrain.streaming_config(),
-        terrain_auto_save(&terrain),
     )
 }
 
@@ -106,8 +99,8 @@ fn settings_read_and_write_the_terrain_component() {
     });
     assert_eq!(
         component_settings(&world, terrain),
-        (3, 48, 32, streaming_written(before.3), true),
-        "the write must land on the component and keep auto_save",
+        (3, 48, 32, streaming_written(before.3)),
+        "the write must land on the component",
     );
 }
 
@@ -237,8 +230,7 @@ fn deferred_settings_write_reads_through_and_lands_on_flush() {
 
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     clear_commands();
-    let (levels, base, collision, streaming, auto_save) = component_settings(&world, terrain);
+    let (levels, base, collision, streaming) = component_settings(&world, terrain);
     assert_eq!((levels, base, collision), (3, 48, 32));
     assert_eq!(streaming.load_distance, 250.0);
-    assert!(auto_save, "the flushed write must keep auto_save");
 }

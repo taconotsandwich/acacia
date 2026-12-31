@@ -150,6 +150,7 @@ acacia-terrain3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-terrain3d",
     "dep:acacia-terrain",
+    "acacia-terrain/terrain3d",
     "dep:acacia-terrain3d-shader-aot",
 ]
 acacia-tilemap3d = [

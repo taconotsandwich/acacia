@@ -77,7 +77,6 @@ explicit	breadth.acacia-terrain.authoring	acacia-terrain.authoring breadth tests
 explicit	breadth.acacia-terrain.physics	acacia-terrain.physics breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,terrain3d|--test|integration|--|streaming_collider_integration::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.physics-render	acacia-terrain.physics-render breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-3d,render-3d|--test|integration|--|multi_terrain::|terrain_despawn_cleanup::	test:integration	600	none	none
 explicit	breadth.acacia-terrain.shader	acacia-terrain.shader breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|shader-authoring,render-3d|--test|integration|--|shader_parse::	test:integration	600	none	none
-explicit	breadth.acacia-terrain.source	acacia-terrain.source breadth tests	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|source|--test|integration|--|directory_loader::	test:integration	600	none	none
 explicit	breadth.acacia-tilemap.authoring	acacia-tilemap server authoring breadth tests	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|physics-2d,authoring|--lib|--test|integration	lib,test:integration	600	none	none
 explicit	breadth.acacia-tween.dimension-3d	acacia-tween dimension-3d breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d|--test|integration|--|property_tests::|snapshot_tests::|system_tests::	test:integration	600	none	none
 explicit	breadth.acacia-tween.profiler	acacia-tween.profiler breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|integration|--|profiler_tests::	test:integration	600	none	none
@@ -156,6 +155,7 @@ default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
 default	-	-	acacia-terrain2d-editor	test|-p|acacia-terrain2d-editor|--features|host,world-view	-	600	none	none
+default	-	-	acacia-terrain3d-editor	test|-p|acacia-terrain3d-editor|--features|host,shell	-	1200	import-worker	dotnet-toolchain
 default	-	-	acacia-terrain3d-ffi	test|-p|acacia-terrain3d-ffi|--features|authoring	-	1800	none	dotnet-toolchain
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|navigation-2d	-	600	none	none
 default	-	-	acacia-tilemap3d	test|-p|acacia-tilemap3d|--features|authoring	-	600	none	none

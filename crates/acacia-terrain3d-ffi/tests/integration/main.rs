@@ -22,7 +22,6 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::engine::terrain3d::{set_terrain_auto_save, terrain_auto_save};
 use acacia_terrain::{
     HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainTile,
     TerrainTileData, TexelRect, TileState, write_heights_region,
@@ -55,7 +54,7 @@ fn flat_terrain_data() -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     })
 }
 
@@ -89,17 +88,13 @@ fn spawn_terrain(world: &mut World) -> Entity {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(glam::Vec2::ZERO)
-            .with_streaming_config({
-                let mut streaming = StreamingConfig::default();
-                streaming.load_distance = 1_000.0;
-                streaming.hysteresis_margin = 100.0;
-                streaming.memory_budget_mb = 0;
-                streaming.max_concurrent_loads = u32::MAX;
-                streaming.mip_streaming = true;
-                streaming
+            .with_streaming_config(StreamingConfig {
+                load_distance: 1_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: u32::MAX,
+                mip_streaming: true,
             })
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)
@@ -121,7 +116,6 @@ fn spawn_active_tile(world: &mut World, parent: Entity) {
             tile_data: Some(tile_handle),
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },
@@ -190,7 +184,7 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: String::new(),
+            tiles: std::collections::BTreeMap::new(),
         });
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&data_handle);
@@ -200,17 +194,13 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(glam::Vec2::ZERO)
-            .with_streaming_config({
-                let mut streaming = StreamingConfig::default();
-                streaming.load_distance = 1_000.0;
-                streaming.hysteresis_margin = 100.0;
-                streaming.memory_budget_mb = 0;
-                streaming.max_concurrent_loads = u32::MAX;
-                streaming.mip_streaming = true;
-                streaming
+            .with_streaming_config(StreamingConfig {
+                load_distance: 1_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: u32::MAX,
+                mip_streaming: true,
             })
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

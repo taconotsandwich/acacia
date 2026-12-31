@@ -71,6 +71,7 @@ acacia-light2d-editor = { path = "../acacia-light2d-editor", optional = true }
 acacia-tilemap-editor = { path = "../acacia-tilemap-editor", optional = true }
 acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", optional = true }
+acacia-terrain3d-editor = { path = "../acacia-terrain3d-editor", default-features = false, optional = true }
 # Its 3D panels follow the 3D packages, which forward them below.
 acacia-editor-ui = { path = "assets/scripts/rust", default-features = false, optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = [
@@ -540,6 +541,9 @@ editor-package-acacia-terrain3d = [
     "acacia-import/acacia-terrain3d",
     "acacia-editor-shaders/acacia-terrain3d",
     "acacia-runtime/internal-terrain-authoring",
+    "acacia-terrain3d-editor/host",
+    "acacia-terrain3d-editor/shell",
+    "dep:acacia-terrain3d-editor",
 ]
 editor-package-acacia-tweening = [
     "acacia-runtime/acacia-tweening",

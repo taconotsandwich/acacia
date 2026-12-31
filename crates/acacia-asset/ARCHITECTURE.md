@@ -55,11 +55,10 @@ Package: `acacia-core`. Zone: runtime.
   content hash, other source inputs, asset dependencies, settings, target,
   and importer identity and implementation), normalized and hashed with
   `sha256`.
-- `ImportManifest`: per target, one `ImportRecord` per source plus
-  optional `CompiledOutput` entries and a `CompiledShaderLibrary`.
-  `published_outputs` serves `Ready` and `Failed` `last_good` compiled
-  objects, omits `BuildOnly` and uncompiled `Failed` assets, and falls
-  back to Stage 1 outputs otherwise.
+- `ImportManifest`: per target, one `ImportRecord` per source plus optional
+  `CompiledOutput` entries and a `CompiledShaderLibrary`. `published_outputs`
+  serves `Ready` / `Failed` `last_good` compiled objects and omits `BuildOnly`;
+  `dependents_of` / `dependent_sources_of` cover outputs and action deps.
 - `ProjectImportStore`: one validated, immutable generation of the
   registry and every target's manifest, selected by a HEAD file.
 - `ProjectImportWrite`: a write transaction over the store, with

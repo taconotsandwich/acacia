@@ -3,8 +3,7 @@
 //! The settings travel as one [`FfiTerrainSettings`] value. Writes route
 //! through [`acacia_scripting_core::checked_write::write_component`] so
 //! deferred writes validate immediately against the script overlay and never
-//! drop errors on flush, while preserving editor-only
-//! `StreamingConfig::auto_save`.
+//! drop errors on flush.
 
 use crate::ffi_types::FfiTerrainSettings;
 use acacia_ffi_abi::{ArgError, In, Out, required};

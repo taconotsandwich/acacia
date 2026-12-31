@@ -52,26 +52,22 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
     let handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, data);
     Terrain3D::default()
         .with_terrain_data(handle)
-        .with_grid_size(grid)
-        .with_tile_world_size(tile_world_size)
         .with_world_origin_xz(glam::Vec2::ZERO)
-        .with_streaming_config({
-            let mut streaming = StreamingConfig::default();
-            streaming.load_distance = 100_000.0;
-            streaming.hysteresis_margin = 10_000.0;
-            streaming.memory_budget_mb = 0; // No eviction during the integration.
+        .with_streaming_config(StreamingConfig {
+            load_distance: 100_000.0,
+            hysteresis_margin: 10_000.0,
+            memory_budget_mb: 0, // No eviction during the integration.
             // Unlimited concurrent loads — the collider integration
             // wants every tile to advance to Active in one tick.
-            streaming.max_concurrent_loads = u32::MAX;
-            streaming.mip_streaming = true;
-            streaming
+            max_concurrent_loads: u32::MAX,
+            mip_streaming: true,
         })
         .with_clipmap_levels(6)
         .with_clipmap_base_resolution(64)
@@ -93,6 +89,12 @@ fn register_components(world: &mut World) {
 /// tests; the real implementation lands when the asset I/O is
 /// wired.
 fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
+    let resolution = world
+        .get_component::<Terrain3D>(terrain_entity)
+        .and_then(|terrain| terrain.terrain_data().get())
+        .map_or(513, |data| {
+            acacia_terrain::engine::terrain3d::terrain_data_heightmap_resolution(&data)
+        });
     let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
         Some(c) => c.0.iter().copied().collect(),
         None => return,
@@ -104,7 +106,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         if tile.state == TileState::Loading
             && let Some(handle) = &tile.tile_data
         {
-            let mut data = flat_tile(513);
+            let mut data = flat_tile(resolution);
             acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
             acacia_loader::engine::handle_set_loaded(handle, data);
         }

@@ -10,12 +10,12 @@
 //! - [`Terrain3D`]: root ECS component referencing a [`TerrainData`] asset
 //! - [`StreamingConfig`], [`TileState`]: streaming inputs and the per-tile
 //!   lifecycle enum (state machine wiring lands with the streaming slice)
-//! - [`TerrainDirectoryLoader`]: loader for the sole v1
-//!   `*.acaciadata/terrain.toml` descriptor
+//! - [`TerrainDataLoader`]: binary-value loader producing [`TerrainData`]
+//!   from baked `acacia.terrain.terraindata` payloads
 //! - [`TerrainTileDataLoader`]: binary loader producing [`TerrainTileData`]
 //!   from the shared typed payload envelope
-//! - [`StoredTerrainData`], [`StoredTerrainLayer`]: TOML descriptor types
-//!   the loader deserialises before resolving handles
+//! - [`StoredTerrainData`], [`StoredTerrainLayer`], [`StoredTerrainTile`]:
+//!   baked descriptor types validated by importer and loader alike
 //!
 /// Hard upper bound on per-tile vertex resolution.
 ///
@@ -29,9 +29,8 @@ pub const MAX_RESOLUTION: u32 = 8192;
 
 /// Hard upper bound on tile grid axis count. `1024 * 1024 = ~1M tiles`
 /// is already past any sane terrain budget; values past this cap would
-/// let a malformed `terrain.toml` make `spawn_tiles_for_terrain`
-/// allocate billions of entities. Enforced by
-/// [`loader::TerrainDirectoryLoader`].
+/// let a malformed terrain asset make `spawn_tiles_for_terrain`
+/// allocate billions of entities. Enforced by [`stored::validate_stored_terrain_data`].
 pub const MAX_GRID_AXIS: u32 = 1024;
 
 /// Hard upper bound on clipmap LOD levels. Per
@@ -75,6 +74,8 @@ pub mod clipmap;
 pub mod components;
 #[cfg(feature = "terrain3d")]
 pub mod data;
+#[cfg(feature = "terrain3d")]
+pub mod data_loader;
 #[cfg(feature = "render-3d")]
 pub mod debug;
 #[cfg(feature = "terrain3d")]
@@ -93,8 +94,6 @@ pub mod hole_mask;
 pub mod layer;
 #[cfg(feature = "render-3d")]
 pub mod layer_upload;
-#[cfg(feature = "source")]
-pub mod loader;
 #[cfg(feature = "terrain3d")]
 pub mod node_descriptor;
 #[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
@@ -113,7 +112,7 @@ pub mod render_plugin;
 pub mod render_resources;
 #[cfg(all(feature = "native-scripts", feature = "terrain3d"))]
 mod script_world;
-#[cfg(feature = "source")]
+#[cfg(feature = "terrain3d")]
 pub mod stored;
 #[cfg(feature = "terrain3d")]
 pub mod streaming;
@@ -128,8 +127,6 @@ pub mod upload_system;
 #[cfg(feature = "render-3d")]
 pub mod view_buffer;
 
-#[cfg(all(feature = "authoring", feature = "terrain3d"))]
-pub use authoring::{persist_path, persist_tile_edits_system};
 #[cfg(feature = "terrain3d")]
 pub use blend::{BLEND_RANGE, MAX_LAYERS, height_blend};
 #[cfg(feature = "terrain3d")]
@@ -138,6 +135,8 @@ pub use clipmap::{ClipmapRingInstance, ClipmapState, compute_clipmap_state, ring
 pub use components::{StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState};
 #[cfg(feature = "terrain3d")]
 pub use data::{TerrainData, TerrainTileData};
+#[cfg(feature = "terrain3d")]
+pub use data_loader::TerrainDataLoader;
 #[cfg(feature = "render-3d")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 #[cfg(feature = "render-3d")]
@@ -155,11 +154,6 @@ pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
 pub use layer::TerrainLayer;
 #[cfg(feature = "render-3d")]
 pub use layer_upload::upload_terrain_layer_textures_system;
-#[cfg(feature = "source")]
-pub use loader::{
-    ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR,
-    TerrainDirectoryLoader,
-};
 #[cfg(feature = "terrain3d")]
 pub use node_descriptor::register_terrain_descriptor;
 #[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
@@ -186,8 +180,11 @@ pub use render_plugin::TerrainRenderPlugin3D;
 pub use render_resources::{
     TerrainRenderResources, prepare_terrain_render_resources_system, register_lazy_init_system,
 };
-#[cfg(feature = "source")]
-pub use stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
+#[cfg(feature = "terrain3d")]
+pub use stored::{
+    StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer, StoredTerrainTile,
+    TerrainDataValidationError, validate_stored_header, validate_stored_physics, validate_stored_terrain_data,
+};
 #[cfg(feature = "terrain3d")]
 pub use streaming::{
     TerrainGpuReleaseQueue, TileTransition, camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system,

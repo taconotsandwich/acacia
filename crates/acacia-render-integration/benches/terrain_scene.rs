@@ -233,17 +233,17 @@ fn spawn_terrain(app: &mut App) -> Entity {
         friction: 0.5,
         restitution: 0.0,
         collision_filter: Default::default(),
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
-    let mut streaming = StreamingConfig::default();
-    streaming.max_concurrent_loads = u32::MAX;
+    let streaming = StreamingConfig {
+        max_concurrent_loads: u32::MAX,
+        ..StreamingConfig::default()
+    };
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
         Terrain3D::default()
             .with_terrain_data(scenes::loaded(data))
-            .with_grid_size(UVec2::splat(SIDE))
-            .with_tile_world_size(TILE_SIZE)
             .with_streaming_config(streaming),
     );
     terrain

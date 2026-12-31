@@ -3,15 +3,19 @@ use acacia_ffi_abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_terrain::engine::terrain3d::{check_tile_content, fill_script_tile, replace_tile_content};
+use acacia_terrain::engine::terrain3d::{
+    check_tile_cell_unlisted, check_tile_content, fill_script_tile, replace_tile_content,
+};
 use acacia_terrain::{Terrain3D, TerrainTile, TerrainTileContent, TerrainTileError};
 use glam::UVec2;
 
 /// Create a script-owned tile at grid cell `(x, y)`, filling it with the
-/// caller-supplied content. The cell must currently be empty (no
-/// resident or in-flight tile); the new tile becomes immediately
-/// resident (`Active`) and rendering/physics-eligible regardless of
-/// camera distance.
+/// caller-supplied content. The cell must be empty and not listed in
+/// `TerrainData`; the new tile becomes immediately resident (`Active`) and
+/// rendering/physics-eligible regardless of camera distance. Streaming and
+/// `TerrainData` reloads never evict or remove script-created tiles; if a
+/// reloaded `TerrainData` later lists this cell, the script's tile stays until
+/// released with one warning.
 ///
 /// `heights_ptr` is `resolution * resolution` world-space `f32` heights
 /// in row-major order (required). `splats_ptr` is optional RGBA8 layer
@@ -63,7 +67,9 @@ pub unsafe extern "C" fn acacia_terrain3d_create_tile(
 
 /// Replace the entire content of an already-resident script-created or
 /// streamed tile at `(x, y)`. The tile must be resident (`Loaded` or
-/// `Active`). Parameters mirror [`acacia_terrain3d_create_tile`].
+/// `Active`). On a cell listed by `TerrainData`, this changes only the
+/// running copy without modifying the asset on disk or the shared asset cache.
+/// Parameters mirror [`acacia_terrain3d_create_tile`].
 ///
 /// Returns [`StatusCode::Ok`] on success. Status codes:
 /// `EntityDead`, `ComponentNotFound`, `InvalidArgument` (coord out of
@@ -144,7 +150,14 @@ fn write_tile_content(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::ComponentNotFound;
             };
-            check_tile_content(&terrain, coord, &content)
+            let checked = check_tile_content(&terrain, coord, &content);
+            match mode {
+                WriteMode::Create => checked.and_then(|c| {
+                    check_tile_cell_unlisted(&terrain, coord)?;
+                    Ok(c)
+                }),
+                WriteMode::Update => checked,
+            }
         };
         let written = checked.and_then(|checked| {
             let child = find_tile_child(world, e, coord);

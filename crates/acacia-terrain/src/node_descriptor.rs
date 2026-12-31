@@ -6,9 +6,6 @@
 //! ```toml
 //! [node.components.Terrain3D]
 //! TerrainData = "00000000-0000-0000-0000-000000000000"
-//! GridSizeX = 2
-//! GridSizeY = 2
-//! TileWorldSize = 256.0
 //! WorldOriginX = 0.0
 //! WorldOriginZ = 0.0
 //! ClipmapLevels = 6
@@ -20,69 +17,36 @@
 //! HysteresisMargin = 128.0
 //! MemoryBudgetMb = 512
 //! MaxConcurrentLoads = 4
+//! MipStreaming = true
 //! ```
 //!
-//! `TerrainData` is an asset reference serialised as a UUID string. All
-//! other fields mirror the corresponding `Terrain3D` ECS component field,
-//! with scalar `glam` vectors split per axis per the project convention
-//! used by `sprite_renderer_serde.rs`. The nested `[Streaming]` table
-//! holds the [`StreamingConfig`] sub-fields.
-//!
-//! Most fields are optional and fall back to the defaults
-//! ([`StreamingConfig::default`], clipmap level 6, base resolution 64,
-//! collision resolution auto). `GridSizeX`/`GridSizeY`/`TileWorldSize`
-//! mirror the values stored on the referenced `[terrain]` asset header
-//! and must be supplied here for the streaming + clipmap math to run
-//! before the asset finishes loading — the descriptor caches them on
-//! the [`Terrain3D`] component the same way [`crate::plugin::TerrainPlugin3D`]
-//! tests do when spawning by hand.
+//! `TerrainData` is an asset reference serialised as a UUID string. Grid
+//! dimensions and tile world size come exclusively from the loaded
+//! [`TerrainData`] asset rather than from `.node` fields.
 
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId};
-use acacia_node::node_component::group_key;
+use acacia_node::node_component::{expect_table, field_error, group_key};
 use acacia_node::{
     DescriptorField, DescriptorFieldGroup, DeserializeFn, NodeComponent, NodeComponentDescriptor,
     NodeComponentRegistry, NodeError,
 };
-use glam::{UVec2, Vec2};
+use glam::Vec2;
 
 use crate::components::{StreamingConfig, Terrain3D, TerrainStreamingSource};
 use crate::data::TerrainData;
 
-/// The two authored scalar keys that cache a terrain's tile-grid dimensions.
-pub(crate) struct GridSizeKeys;
-
-impl DescriptorFieldGroup for GridSizeKeys {
-    type Value = UVec2;
-
-    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        ["X", "Y"]
-            .into_iter()
-            .map(|axis| {
-                desc::field_descriptor!(
-                    format!("{field}{axis}"),
-                    format!("{_display} {axis}"),
-                    desc::FieldType::U32,
-                )
-            })
-            .collect()
-    }
-
-    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        table.insert(format!("{field}X"), value.x.encode_field());
-        table.insert(format!("{field}Y"), value.y.encode_field());
-    }
-
-    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        Ok(UVec2::new(
-            group_key(component, &format!("{field}X"), table, 0)?,
-            group_key(component, &format!("{field}Y"), table, 0)?,
-        ))
-    }
-}
+/// Known keys of the nested `[Streaming]` table.
+const STREAMING_ALLOWED_KEYS: &[&str] = &[
+    "LoadDistance",
+    "HysteresisMargin",
+    "MemoryBudgetMb",
+    "MaxConcurrentLoads",
+    "MipStreaming",
+];
 
 /// The X/Z node-file scalars stored in the component's X/Y `Vec2`.
 pub(crate) struct WorldOriginKeys;
@@ -158,7 +122,12 @@ impl DescriptorFieldGroup for StreamingConfigTable {
         };
         let streaming = value
             .as_table()
-            .ok_or_else(|| acacia_node::node_component::field_error(component, field, "must be a value table"))?;
+            .ok_or_else(|| field_error(component, field, "must be a value table"))?;
+        for key in streaming.keys() {
+            if !STREAMING_ALLOWED_KEYS.contains(&key.as_str()) {
+                return Err(field_error(component, &format!("{field}.{key}"), "is an unknown key"));
+            }
+        }
         let max_concurrent_loads = group_key(
             component,
             "MaxConcurrentLoads",
@@ -166,11 +135,7 @@ impl DescriptorFieldGroup for StreamingConfigTable {
             defaults.max_concurrent_loads,
         )?;
         if max_concurrent_loads == 0 {
-            return Err(acacia_node::node_component::field_error(
-                component,
-                "MaxConcurrentLoads",
-                "must be at least 1",
-            ));
+            return Err(field_error(component, "MaxConcurrentLoads", "must be at least 1"));
         }
 
         Ok(StreamingConfig {
@@ -179,9 +144,19 @@ impl DescriptorFieldGroup for StreamingConfigTable {
             memory_budget_mb: group_key(component, "MemoryBudgetMb", streaming, defaults.memory_budget_mb)?,
             max_concurrent_loads,
             mip_streaming: group_key(component, "MipStreaming", streaming, defaults.mip_streaming)?,
-            auto_save: group_key(component, "AutoSave", streaming, defaults.auto_save)?,
         })
     }
+}
+
+fn reject_unknown_terrain_keys(value: &Value) -> Result<(), NodeError> {
+    let table = expect_table(value, Terrain3D::COMPONENT_NAME)?;
+    let descriptor = Terrain3D::component_descriptor();
+    for key in table.keys() {
+        if !descriptor.fields.iter().any(|field| field.name == *key) {
+            return Err(field_error(Terrain3D::COMPONENT_NAME, key, "is an unknown key"));
+        }
+    }
+    Ok(())
 }
 
 /// Register the [`Terrain3D`] and [`TerrainStreamingSource`] components with the
@@ -194,6 +169,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(TerrainStreamingSource::node_component_registration());
 
     let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
+        reject_unknown_terrain_keys(value)?;
         let mut terrain = Terrain3D::decode_component(value)?;
 
         // Server resolution starts the asset and its transitive dependencies at node
@@ -201,7 +177,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         if terrain.terrain_data.id() != AssetId::NIL
             && let Some(server) = world.get_resource::<acacia_loader::AssetServer>()
         {
-            terrain.terrain_data = server.load::<TerrainData>(terrain.terrain_data.id());
+            terrain.set_terrain_data(server.load::<TerrainData>(terrain.terrain_data.id()));
         }
 
         world.add_component(entity, terrain);

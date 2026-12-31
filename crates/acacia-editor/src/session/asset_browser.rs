@@ -75,6 +75,19 @@ impl EditorSession {
             folder
         };
         let name = unique_asset_stem(self.assets(), name_folder, base);
+        let scope = self.workspace.state.begin_operation_scope(&format!("Create {name}"));
+        let result = self.run_create_and_select_asset(request, folder, &selected_node, &name);
+        let _ = self.workspace.state.end_operation_scope(scope);
+        result
+    }
+
+    fn run_create_and_select_asset(
+        &mut self,
+        request: AssetCreation<'_>,
+        folder: &str,
+        selected_node: &str,
+        name: &str,
+    ) -> EditorCommandResult {
         let (result, asset_id) = match request {
             AssetCreation::Tween => {
                 let Some(kind) = crate::package::new_asset("tween") else {
@@ -85,22 +98,22 @@ impl EditorSession {
                         Vec::new(),
                     );
                 };
-                let (result, path) = (kind.create)(self, &name);
+                let (result, path) = (kind.create)(self, name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
-            AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),
-            AssetCreation::Material => self.create_material(&name, [1.0, 1.0, 1.0, 1.0]),
+            AssetCreation::Data(type_name) => self.create_data_asset(type_name, name),
+            AssetCreation::Material => self.create_material(name, [1.0, 1.0, 1.0, 1.0]),
             AssetCreation::Script => {
-                let (result, path) = self.create_script_asset(&name);
+                let (result, path) = self.create_script_asset(name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::SelectedNode => {
-                let (result, path) = self.create_node_asset(&selected_node, &name);
+                let (result, path) = self.create_node_asset(selected_node, name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::Template { kind, template } => {
                 let provider = crate::package::new_asset_template(kind).expect("validated asset provider");
-                let (result, path) = (provider.create)(self, template, &name);
+                let (result, path) = (provider.create)(self, template, name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
 
@@ -113,7 +126,7 @@ impl EditorSession {
                         Vec::new(),
                     );
                 };
-                let (result, path) = (kind.create)(self, &name);
+                let (result, path) = (kind.create)(self, name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::SpriteClip => {
@@ -125,7 +138,7 @@ impl EditorSession {
                         Vec::new(),
                     );
                 };
-                let (result, path) = (kind.create)(self, &name);
+                let (result, path) = (kind.create)(self, name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::Timeline => {
@@ -137,7 +150,7 @@ impl EditorSession {
                         Vec::new(),
                     );
                 };
-                let (result, path) = (kind.create)(self, &name);
+                let (result, path) = (kind.create)(self, name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
         };

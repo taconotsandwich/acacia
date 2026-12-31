@@ -88,15 +88,13 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: String::new(),
+            tiles: std::collections::BTreeMap::new(),
         });
         let terrain = app.world.spawn();
         app.world.add_component(
             terrain,
             Terrain3D::default()
                 .with_terrain_data(loaded(data))
-                .with_grid_size(UVec2::ONE)
-                .with_tile_world_size(TILE_SIZE)
                 .with_world_origin_xz(centre - Vec2::splat(TILE_SIZE / 2.0))
                 .with_clipmap_levels(1)
                 .with_clipmap_base_resolution(clipmap_base_resolution)
@@ -111,7 +109,6 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
                 tile_data: Some(loaded(tile)),
                 dirty_region: None,
                 pending_collider_rebuild: false,
-                pending_save: false,
                 target_mip: 0,
                 scripted: true,
             },
@@ -475,19 +472,19 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
-    let mut streaming = StreamingConfig::default();
-    streaming.load_distance = load_distance;
-    streaming.hysteresis_margin = 50.0;
-    streaming.mip_streaming = mip_streaming;
+    let streaming = StreamingConfig {
+        load_distance,
+        hysteresis_margin: 50.0,
+        mip_streaming,
+        ..StreamingConfig::default()
+    };
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
-            .with_grid_size(UVec2::ONE)
-            .with_tile_world_size(tile_size)
             .with_world_origin_xz(Vec2::splat(-tile_size * 0.5))
             .with_clipmap_levels(4)
             .with_clipmap_base_resolution(32)
@@ -504,7 +501,6 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
             tile_data: Some(loaded(tile)),
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },
@@ -580,15 +576,13 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
-            .with_grid_size(UVec2::new(2, 1))
-            .with_tile_world_size(tile_size)
             .with_world_origin_xz(Vec2::new(-tile_size, -tile_size * 0.5))
             .with_clipmap_levels(clipmap_levels)
             .with_clipmap_base_resolution(64)
@@ -606,7 +600,6 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
                 tile_data: Some(loaded(tile)),
                 dirty_region: None,
                 pending_collider_rebuild: false,
-                pending_save: false,
                 target_mip: 0,
                 scripted: true,
             },
@@ -715,5 +708,255 @@ fn multi_tile_terrain_debug_lod_reads_each_tiles_own_slot() {
     assert!(
         lod0_pink.matches(right),
         "right half over tall tile (1, 0) must show LOD 0 overlay, got {right:?}"
+    );
+}
+
+#[test]
+fn asset_server_loaded_single_tile_terrain_renders_non_empty_pixels() {
+    use std::time::{Duration, Instant};
+
+    use acacia_asset::encode_asset_group;
+    use acacia_core::{AssetState, PackCompression};
+    use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
+    use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, LocalProvider, compress};
+    use acacia_terrain::{
+        StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainTile, TerrainData,
+    };
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+
+    let terrain_id = AssetId::new();
+    let tile_id = AssetId::new();
+
+    #[derive(serde::Serialize)]
+    struct RawTileBlob {
+        coord: UVec2,
+        heightmap_resolution: u32,
+        heightmap: Vec<u8>,
+        heightmap_mips_resolution: u32,
+        heightmap_mips: Vec<Vec<u8>>,
+        splatmaps: Vec<()>,
+        hole_mask: HoleMask,
+        detail_density_resolution: u32,
+        detail_density: Vec<u8>,
+        normal_map_resolution: u32,
+        normal_map: Vec<u8>,
+    }
+
+    // Stored TerrainData requires 2^n + 1 heightmap resolution (e.g. 5 = 2^2 + 1).
+    let resolution = 5_u32;
+    let heightmap = 0x8000_u16.to_le_bytes().repeat((resolution * resolution) as usize);
+    let heightmap_mips =
+        acacia_terrain::tile_loader::derived::build_heightmap_mips(&heightmap, resolution, HeightmapFormat::R16Unorm)
+            .expect("build heightmap mips");
+    let normal_map = acacia_terrain::tile_loader::derived::bake_normal_map(
+        &heightmap,
+        resolution,
+        HeightmapFormat::R16Unorm,
+        HEIGHT_RANGE,
+        TILE_SIZE,
+    )
+    .expect("bake normal map");
+    let raw_tile = RawTileBlob {
+        coord: UVec2::ZERO,
+        heightmap_resolution: resolution,
+        heightmap,
+        heightmap_mips_resolution: resolution,
+        heightmap_mips,
+        splatmaps: Vec::new(),
+        hole_mask: HoleMask::new(resolution),
+        detail_density_resolution: resolution,
+        detail_density: vec![0u8; (resolution * resolution) as usize],
+        normal_map_resolution: resolution,
+        normal_map,
+    };
+    let tile_bytes =
+        acacia_binary::typed_payload::encode("acacia.terrain.tiledata", &raw_tile).expect("encode tile payload");
+
+    let stored = StoredTerrainData {
+        type_name: Some("acacia.terrain.terraindata".to_owned()),
+        terrain: StoredTerrainHeader {
+            grid_size: [1, 1],
+            tile_world_size: TILE_SIZE,
+            height_range: [HEIGHT_RANGE.0, HEIGHT_RANGE.1],
+            heightmap_resolution: resolution,
+            splatmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            collision_resolution: 0,
+        },
+        layers: Vec::new(),
+        physics: StoredPhysicsSection {
+            friction: 1.0,
+            restitution: 0.0,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: u32::MAX,
+                mask: u32::MAX,
+            },
+        },
+        tiles: vec![StoredTerrainTile {
+            coord: [0, 0],
+            tile: tile_id,
+        }],
+    };
+    let terrain_bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(&stored).expect("serialize StoredTerrainData"))
+            .expect("encode StoredTerrainData AVAL");
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let compressed_terrain = compress(&terrain_bytes, PackCompression::Lz4).expect("compress terrain");
+    let compressed_tile = compress(&tile_bytes, PackCompression::Lz4).expect("compress tile");
+    let group = encode_asset_group(
+        PackCompression::Lz4,
+        &[
+            (terrain_id, compressed_terrain.as_slice()),
+            (tile_id, compressed_tile.as_slice()),
+        ],
+    )
+    .expect("encode terrain group");
+    let entries = vec![
+        CatalogEntry {
+            asset_id: terrain_id,
+            type_name: "acacia.terrain.terraindata".to_owned(),
+            content_group: GroupId(0),
+            offset: group.records()[0].offset,
+            compressed_size: group.records()[0].compressed_size,
+            uncompressed_size: terrain_bytes.len() as u32,
+            dependencies: Vec::new(),
+            keys: vec!["project://assets/terrains/render.acaciadata".to_owned()],
+            labels: Vec::new(),
+        },
+        CatalogEntry {
+            asset_id: tile_id,
+            type_name: "acacia.terrain.tiledata".to_owned(),
+            content_group: GroupId(0),
+            offset: group.records()[1].offset,
+            compressed_size: group.records()[1].compressed_size,
+            uncompressed_size: tile_bytes.len() as u32,
+            dependencies: Vec::new(),
+            keys: vec!["project://assets/terrains/render/render-x0-y0.terrain-tile".to_owned()],
+            labels: Vec::new(),
+        },
+    ];
+    let descriptor = GroupDescriptor {
+        id: GroupId(0),
+        file: "default.group".to_owned(),
+        compression: PackCompression::Lz4,
+        always_loaded: false,
+    };
+    std::fs::write(dir.path().join("default.group"), group.as_bytes()).expect("write group");
+    let catalog_bytes = BinaryCatalog::encode(&entries, &[descriptor]).expect("encode catalog");
+    let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("decode catalog");
+
+    let (mut app, target, camera) = super::composed_mixed_app(&gpu, false, TERRAIN_REGISTRIES, true, 1);
+    if app.world.get_resource::<AssetServer>().is_none() {
+        app.add_plugin(AssetLoaderPlugin);
+    }
+    app.add_plugin(TerrainPlugin3D);
+    app.add_plugin(TerrainRenderPlugin3D);
+    app.world.register_component::<Parent>("Parent");
+    app.world
+        .register_component::<acacia_ecs::hierarchy::Children>("Children");
+    app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    {
+        let mut server = app.world.resource_mut::<AssetServer>();
+        server.add_catalog(catalog);
+        server.add_provider(LocalProvider::new(dir.path()));
+    }
+
+    // Configure deferred path and straight-down sun, matching `lit_below_middle`.
+    let config = acacia_render::config::AcaciaRendererConfig {
+        asset_type: Some("AcaciaRenderer3DAsset".into()),
+        rendering_path: Some(2),
+        settings: Default::default(),
+        features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
+    };
+    acacia_render::config::apply_authored_pipeline(&mut app.world, &config)
+        .expect("deferred authored pipeline applies");
+    super::look_at_z0_from_z111(&mut app, camera);
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 111.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
+    app.world.add_component(camera, TerrainStreamingSource::default());
+
+    let sun = app.world.spawn();
+    app.world.add_component(sun, DirectionalLight3D::default());
+    app.world.add_component(
+        sun,
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::from_rotation_x(FRAC_PI_2), Vec3::ONE),
+    );
+
+    let terrain_handle = app.world.resource::<AssetServer>().load::<TerrainData>(terrain_id);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while terrain_handle.state() == AssetState::Loading {
+        assert!(Instant::now() < deadline, "TerrainData load timed out");
+        app.world.resource::<AssetServer>().process_dependencies();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(
+        terrain_handle.state(),
+        AssetState::Loaded,
+        "TerrainData failed to load: {:?}",
+        acacia_loader::engine::handle_error(&terrain_handle)
+    );
+    assert!(
+        app.world
+            .resource::<AssetServer>()
+            .get_untyped_handle(tile_id)
+            .is_none(),
+        "loading TerrainData alone must not eagerly load the tile"
+    );
+
+    let terrain = app.world.spawn();
+    app.world.add_component(
+        terrain,
+        Terrain3D::default()
+            .with_terrain_data(terrain_handle)
+            .with_world_origin_xz(Vec2::splat(-TILE_SIZE * 0.5))
+            .with_clipmap_levels(1)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0)
+            .with_streaming_config(StreamingConfig {
+                load_distance: 1024.0,
+                hysteresis_margin: 64.0,
+                memory_budget_mb: 64,
+                max_concurrent_loads: 4,
+                mip_streaming: false,
+            }),
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.run_once();
+        let active = app
+            .world
+            .get_component::<acacia_ecs::hierarchy::Children>(terrain)
+            .is_some_and(|children| {
+                children.0.iter().any(|&child| {
+                    app.world.get_component::<TerrainTile>(child).is_some_and(|tile| {
+                        tile.coord == UVec2::ZERO
+                            && tile.state == TileState::Active
+                            && tile.tile_data.as_ref().is_some_and(|h| h.get().is_some())
+                    })
+                })
+            });
+        if active {
+            break;
+        }
+        assert!(Instant::now() < deadline, "streamed tile did not become active");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    fill_green(&app, &target, &gpu);
+    let pixels = render(&mut app, &target, &gpu);
+    let got = below_middle(&pixels);
+    let [r, g, b, a] = got;
+    assert!(
+        r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1 && a == 255 && r >= 64,
+        "AssetServer-loaded 1-tile terrain must render non-empty lit grey pixels, got {got:?}"
     );
 }

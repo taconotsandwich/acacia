@@ -21,7 +21,7 @@ pub fn create_project_script_asset(
     let project_dir = open_project_dir_from_state(state)?;
     let path = write_project_script(&project_dir, script_name)?;
     let store = publish_registered_asset(service, &project_dir, &path, asset_type_for_path(&path))
-        .map_err(|error| take_back_files(error, &[(project_dir.join(&path), None)], &[]))?;
+        .map_err(|error| take_back_files(error, Some(&project_dir), &[(project_dir.join(&path), None)], &[]))?;
     state.mark_scripts_dirty();
     show_registered_asset(service, state, &project_dir, &store, &path);
     state.report_info(format!("Created C# script {path}."), "scripting");

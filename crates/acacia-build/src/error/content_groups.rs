@@ -241,4 +241,56 @@ pub enum ContentGroupBuildError {
 
     #[error("particle systems are invalid:\n  - {}", problems.join("\n  - "))]
     InvalidParticleSystems { problems: Vec<String> },
+
+    #[error("terrain asset '{path}' ({asset_id}) failed to decode imported binary output: {message}")]
+    DecodeTerrainData {
+        path: String,
+        asset_id: AssetId,
+        message: String,
+    },
+
+    #[error(
+        "terrain asset '{terrain_path}' ({terrain_id}) lists tile {tile_id} at coord [{}, {}], \
+         but {tile_id} was not packed into any content group",
+        coord[0],
+        coord[1]
+    )]
+    TerrainTileNotPacked {
+        terrain_path: String,
+        terrain_id: AssetId,
+        coord: [u32; 2],
+        tile_id: AssetId,
+    },
+
+    #[error(
+        "terrain asset '{terrain_path}' ({terrain_id}) lists tile {tile_id} at coord [{}, {}], \
+         which has packed type '{actual}' instead of '{expected}'",
+        coord[0],
+        coord[1]
+    )]
+    TerrainTileTypeMismatch {
+        terrain_path: String,
+        terrain_id: AssetId,
+        coord: [u32; 2],
+        tile_id: AssetId,
+        expected: &'static str,
+        actual: String,
+    },
+
+    #[error(
+        "terrain asset '{terrain_path}' ({terrain_id}) in content group '{terrain_group}' lists tile \
+         '{tile_path}' ({tile_id}) at coord [{}, {}] in content group '{tile_group}', which is neither \
+         the terrain's own group nor an always_loaded group",
+        coord[0],
+        coord[1]
+    )]
+    TerrainTileIncompatibleGroup {
+        terrain_path: String,
+        terrain_id: AssetId,
+        terrain_group: String,
+        coord: [u32; 2],
+        tile_id: AssetId,
+        tile_path: String,
+        tile_group: String,
+    },
 }

@@ -32,6 +32,7 @@ pub const RESERVED_PACKAGE_TYPE_NAMES: &[(&str, &str)] = &[
     ("acacia.light3d.reflectionprobedata", "acacia-rendering3d"),
     ("acacia.light3d.probevolumedata", "acacia-rendering3d"),
     ("acacia.light3d.lightmapdata", "acacia-rendering3d"),
+    ("acacia.terrain.terraindata", "acacia-terrain3d"),
     ("acacia.tilemap.tiledata3d", "acacia-tilemap3d"),
 ];
 

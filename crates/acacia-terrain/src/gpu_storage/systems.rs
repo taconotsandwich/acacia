@@ -147,9 +147,9 @@ fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
     out
 }
 
-fn tile_capacity_for(terrain: &Terrain3D, _data: &crate::data::TerrainData, gpu: &GpuDevice) -> u32 {
+fn tile_capacity_for(_terrain: &Terrain3D, data: &crate::data::TerrainData, gpu: &GpuDevice) -> u32 {
     let max_layers = gpu.limits().max_texture_array_layers;
-    let grid_tiles = terrain.grid_size.x.saturating_mul(terrain.grid_size.y);
+    let grid_tiles = data.grid_size.x.saturating_mul(data.grid_size.y);
     // Start with the whole grid (the simplest "every tile resident"
     // policy) and clamp by the GPU limit + the minimum.
     grid_tiles.max(MIN_TILE_CAPACITY).min(max_layers.max(MIN_TILE_CAPACITY))

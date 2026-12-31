@@ -40,14 +40,14 @@ Package: `acacia-terrain3d`. Zone: runtime.
    is never mutated in place.
 4. Settings reads and writes go through `acacia_scripting_core::checked_write`
    with `acacia_terrain::engine::terrain3d::{check_set_terrain_settings,
-   apply_set_terrain_settings}`, preserving editor-only
-   `StreamingConfig::auto_save` and checking against the deferred overlay.
+   apply_set_terrain_settings}`, checking against the deferred overlay.
 5. The queries and the tile writes run the code the Rust script twins run:
-   `TerrainSurface`, and `check_tile_content`, `fill_script_tile`,
-   `replace_tile_content` and `release_script_tile`, whose
+   `TerrainSurface`, and `check_tile_content`, `check_tile_cell_unlisted`,
+   `fill_script_tile`, `replace_tile_content` and `release_script_tile`, whose
    `TerrainTileError` maps to a status and the last error. A script tile
-   fills only an empty cell, becomes `Active` at once and sets
-   `TerrainTile::scripted`; release takes only such tiles. Height sampling
+   fills only an empty unlisted cell, becomes `Active` at once and sets
+   `TerrainTile::scripted`; updating a listed cell changes the running copy
+   only, and release takes only script-created tiles. Height sampling
    never returns the collider's hole sentinel.
 6. `acacia_terrain3d_get_physics` reads `Terrain3D::friction`,
    `restitution` and `collision_filter`, the accessors Rust scripts

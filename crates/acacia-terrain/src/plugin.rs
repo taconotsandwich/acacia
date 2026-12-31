@@ -44,9 +44,8 @@ use acacia_node::NodeComponentRegistry;
 use acacia_physics3d::Collider3D;
 use glam::Vec3;
 
-#[cfg(feature = "authoring")]
-use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain3D, TerrainStreamingSource, TerrainTile};
+use crate::data_loader::TerrainDataLoader;
 use crate::node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
 use crate::physics::{TerrainCollider, sync_terrain_colliders_system};
@@ -111,12 +110,13 @@ impl Plugin for TerrainPlugin3D {
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
                 "TerrainPlugin3D: AssetServer resource missing; \
-                 TerrainTileDataLoader will not be \
+                 TerrainDataLoader and TerrainTileDataLoader will not be \
                  registered. Add `AssetLoaderPlugin` before \
                  `TerrainPlugin3D`."
             );
         } else {
             let mut server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(TerrainDataLoader);
             server.register_loader(TerrainTileDataLoader);
         }
 
@@ -141,15 +141,6 @@ impl Plugin for TerrainPlugin3D {
         // in the previous frame.
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_sources);
-        // Persist authoring edits to disk on stroke end. It consumes
-        // its own `pending_save` latch, apart from the collider latch
-        // `sync_terrain_colliders_system` consumes, so neither system
-        // depends on the other's place in the phase.
-        // Gated by `StreamingConfig::auto_save` (default off) so
-        // production play-mode never touches disk; the editor flips
-        // the flag.
-        #[cfg(feature = "authoring")]
-        app.add_exclusive_system(Phase::EarlyUpdate, persist_tile_edits_system);
         #[cfg(feature = "physics-3d")]
         app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
     }

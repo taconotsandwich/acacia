@@ -139,13 +139,13 @@ impl AssetFilesystemOperation {
                         rewrite.before_bytes.as_deref(),
                     )
                 };
-                set_project_file(&file, contents)?;
+                set_project_file(Some(&self.project_dir), &file, contents)?;
                 written.push((file, held));
                 Ok(())
             })
             .and_then(|()| activation.commit().map(drop).map_err(EditorProjectError::from));
         if let Err(error) = replayed {
-            return Err(take_back_files(error, &written, &moves));
+            return Err(take_back_files(error, Some(&self.project_dir), &written, &moves));
         }
         Ok(self.replay_metadata(undo, head_path))
     }
@@ -215,12 +215,13 @@ impl AssetFilesystemOperation {
 /// back and so stays as the edit left it.
 pub(super) fn take_back_files(
     cause: EditorProjectError,
+    project_dir: Option<&std::path::Path>,
     written: &[(PathBuf, Option<&[u8]>)],
     moves: &[AssetFileMove],
 ) -> EditorProjectError {
     let mut left = Vec::new();
     for (file, held) in written.iter().rev() {
-        if let Err(error) = set_project_file(file, *held) {
+        if let Err(error) = set_project_file(project_dir, file, *held) {
             left.push(format!("{} still holds the edit: {error}", file.display()));
         }
     }
@@ -236,11 +237,44 @@ pub(super) fn take_back_files(
     }
 }
 
-/// Leave `file` holding `contents`, or remove it for `None`.
-fn set_project_file(file: &std::path::Path, contents: Option<&[u8]>) -> Result<(), EditorProjectError> {
+/// Leave `file` holding `contents`, or remove it for `None`. When removing a
+/// file inside `<project_dir>/assets`, also prune empty subdirectories
+/// strictly beneath `<project_dir>/assets` without removing `assets/` itself.
+fn set_project_file(
+    project_dir: Option<&std::path::Path>,
+    file: &std::path::Path,
+    contents: Option<&[u8]>,
+) -> Result<(), EditorProjectError> {
     match contents {
-        Some(bytes) => write_project_file_atomically(file, bytes),
-        None => Ok(std::fs::remove_file(file)?),
+        Some(bytes) => {
+            if let Some(parent) = file.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            write_project_file_atomically(file, bytes)
+        }
+        None => {
+            std::fs::remove_file(file)?;
+            if let Some(project_dir) = project_dir {
+                prune_empty_dirs_inside_assets(project_dir, file);
+            }
+            Ok(())
+        }
+    }
+}
+
+fn prune_empty_dirs_inside_assets(project_dir: &std::path::Path, removed_file: &std::path::Path) {
+    let Ok(assets_root) = std::fs::canonicalize(project_dir.join("assets")) else {
+        return;
+    };
+    let mut current = removed_file.parent().and_then(|dir| std::fs::canonicalize(dir).ok());
+    while let Some(dir) = current {
+        if dir == assets_root || !dir.starts_with(&assets_root) {
+            break;
+        }
+        if std::fs::remove_dir(&dir).is_err() {
+            break;
+        }
+        current = dir.parent().map(std::path::Path::to_path_buf);
     }
 }
 

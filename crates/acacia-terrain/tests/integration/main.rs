@@ -1,7 +1,5 @@
 //! The crate's one integration test binary.
 
-#[cfg(feature = "source")]
-mod directory_loader;
 #[cfg(all(feature = "authoring", feature = "terrain3d"))]
 mod end_to_end;
 #[cfg(all(feature = "authoring", feature = "terrain3d"))]
@@ -16,5 +14,7 @@ mod shader_parse;
 mod streaming_asset_io;
 #[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
 mod streaming_collider_integration;
+#[cfg(feature = "terrain3d")]
+mod terrain_data_loader;
 #[cfg(all(feature = "render-3d", feature = "physics-3d"))]
 mod terrain_despawn_cleanup;

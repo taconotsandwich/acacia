@@ -354,13 +354,25 @@ impl ImportManifest {
     }
 
     pub fn dependents_of(&self, asset_id: AssetId) -> Vec<AssetId> {
-        let mut dependents: Vec<AssetId> = self
-            .records
-            .values()
-            .flat_map(|record| record.outputs.iter())
-            .filter(|output| output.dependencies.contains(&asset_id))
-            .map(|output| output.asset_id)
-            .collect();
+        let mut dependents = Vec::new();
+        for record in self.records.values() {
+            let mut matched_output = false;
+            for output in &record.outputs {
+                if output.dependencies.contains(&asset_id) {
+                    dependents.push(output.asset_id);
+                    matched_output = true;
+                }
+            }
+            if !matched_output
+                && record
+                    .action
+                    .asset_dependencies()
+                    .iter()
+                    .any(|dep| dep.asset_id() == asset_id)
+            {
+                dependents.push(record.action.primary().asset_id());
+            }
+        }
         normalize_dependencies(&mut dependents);
         dependents
     }
@@ -374,6 +386,11 @@ impl ImportManifest {
                     .outputs
                     .iter()
                     .any(|output| output.dependencies.contains(&asset_id))
+                    || record
+                        .action
+                        .asset_dependencies()
+                        .iter()
+                        .any(|dep| dep.asset_id() == asset_id)
             })
             .map(|record| record.action.primary().source_key().clone())
             .collect();

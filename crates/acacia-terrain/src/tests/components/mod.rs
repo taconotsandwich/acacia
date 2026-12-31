@@ -18,10 +18,9 @@ load_distance = 1000.0
 hysteresis_margin = 128.0
 memory_budget_mb = 512
 max_concurrent_loads = 4
-mip_streaming = true
 "#;
-    let error = toml::from_str::<StreamingConfig>(text).expect_err("missing auto_save must not deserialize");
-    assert!(error.to_string().contains("auto_save"));
+    let error = toml::from_str::<StreamingConfig>(text).expect_err("missing mip_streaming must not deserialize");
+    assert!(error.to_string().contains("mip_streaming"));
 }
 
 #[test]
@@ -190,7 +189,7 @@ fn terrain_with_loaded_physics() -> Terrain3D {
         friction: 0.25,
         restitution: 0.75,
         collision_filter: LOADED_FILTER,
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     };
     let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -212,4 +211,15 @@ fn collider_material_and_filter_are_absent_until_the_terrain_data_loads() {
     assert_eq!(terrain.friction(), None);
     assert_eq!(terrain.restitution(), None);
     assert_eq!(terrain.collision_filter(), None);
+}
+
+#[test]
+fn grid_and_tile_size_read_from_loaded_terrain_data() {
+    let unloaded = Terrain3D::default();
+    assert_eq!(unloaded.grid_size(), UVec2::ZERO);
+    assert_eq!(unloaded.tile_world_size(), 256.0);
+
+    let loaded = terrain_with_loaded_physics();
+    assert_eq!(loaded.grid_size(), UVec2::new(2, 2));
+    assert_eq!(loaded.tile_world_size(), 64.0);
 }

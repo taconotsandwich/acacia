@@ -63,19 +63,16 @@ pub struct TerrainStreamingSource {}
 )]
 #[component(enableable)]
 pub struct Terrain3D {
-    /// Asset handle resolved against the loader catalog. Until the
-    /// asset is loaded, cached fields default to placeholders supplied
-    /// by the loader (next slice).
+    /// Asset handle resolved against the loader catalog.
     #[node_component(rename = "TerrainData")]
     pub(crate) terrain_data: Handle<TerrainData>,
-    /// Cached copy of `TerrainData::grid_size`.
-    #[node_component(
-        rename = "GridSize",
-        group = crate::node_descriptor::GridSizeKeys
-    )]
+    /// Cached copy of `TerrainData::grid_size`, populated only from the loaded
+    /// asset.
+    #[node_component(skip)]
     pub(crate) grid_size: UVec2,
-    /// Cached copy of `TerrainData::tile_world_size`.
-    #[node_component(rename = "TileWorldSize", default = 256.0)]
+    /// Cached copy of `TerrainData::tile_world_size`, populated only from the
+    /// loaded asset.
+    #[node_component(skip, default = 256.0)]
     pub(crate) tile_world_size: f32,
     /// World-space XZ offset for the `(0, 0)` tile corner.
     #[node_component(
@@ -122,37 +119,42 @@ impl Terrain3D {
 
     pub fn set_terrain_data(&mut self, terrain_data: Handle<TerrainData>) {
         self.terrain_data = terrain_data;
+        if let Some(data) = self.terrain_data.get() {
+            self.grid_size = data.grid_size;
+            self.tile_world_size = data.tile_world_size;
+        } else {
+            self.grid_size = UVec2::ZERO;
+            self.tile_world_size = 256.0;
+        }
     }
 
     pub fn with_terrain_data(mut self, terrain_data: Handle<TerrainData>) -> Self {
-        self.terrain_data = terrain_data;
+        self.set_terrain_data(terrain_data);
         self
+    }
+
+    /// Sync cached grid and tile size from the loaded [`TerrainData`] asset.
+    /// Returns `true` when either cached value changed.
+    pub(crate) fn sync_from_terrain_data(&mut self) -> bool {
+        let Some(data) = self.terrain_data.get() else {
+            return false;
+        };
+        if self.grid_size == data.grid_size && self.tile_world_size.to_bits() == data.tile_world_size.to_bits() {
+            return false;
+        }
+        self.grid_size = data.grid_size;
+        self.tile_world_size = data.tile_world_size;
+        true
     }
 
     pub fn grid_size(&self) -> UVec2 {
-        self.grid_size
-    }
-
-    pub fn set_grid_size(&mut self, grid_size: UVec2) {
-        self.grid_size = grid_size;
-    }
-
-    pub fn with_grid_size(mut self, grid_size: UVec2) -> Self {
-        self.grid_size = grid_size;
-        self
+        self.terrain_data.get().map_or(self.grid_size, |data| data.grid_size)
     }
 
     pub fn tile_world_size(&self) -> f32 {
-        self.tile_world_size
-    }
-
-    pub fn set_tile_world_size(&mut self, tile_world_size: f32) {
-        self.tile_world_size = tile_world_size;
-    }
-
-    pub fn with_tile_world_size(mut self, tile_world_size: f32) -> Self {
-        self.tile_world_size = tile_world_size;
-        self
+        self.terrain_data
+            .get()
+            .map_or(self.tile_world_size, |data| data.tile_world_size)
     }
 
     pub fn world_origin_xz(&self) -> glam::Vec2 {
@@ -211,13 +213,9 @@ impl Terrain3D {
         self.streaming_config
     }
 
-    /// Set the streaming distances, budget and load cap. Whether tile edits
-    /// save to disk stays as the node file set it.
+    /// Set the streaming distances, budget and load cap.
     pub fn set_streaming_config(&mut self, streaming_config: StreamingConfig) {
-        self.streaming_config = StreamingConfig {
-            auto_save: self.streaming_config.auto_save,
-            ..streaming_config
-        };
+        self.streaming_config = streaming_config;
     }
 
     pub fn with_streaming_config(mut self, streaming_config: StreamingConfig) -> Self {
@@ -279,28 +277,6 @@ pub struct StreamingConfig {
     /// only for deterministic frame timing without per-tick upload
     /// refinement.
     pub mip_streaming: bool,
-    /// Persist authoring edits to disk on stroke end. Only the node file
-    /// (`AutoSave`) sets it; scripts never see it.
-    ///
-    /// When `true`, the
-    /// [`crate::authoring::persistence::persist_tile_edits_system`]
-    /// re-encodes a tile via
-    /// [`crate::tile_loader::payload::encode_tile`] and writes the bytes to
-    /// the path implied by the parent terrain's
-    /// [`crate::data::TerrainData::tile_path_prefix`] whenever a
-    /// stroke ends on that tile. The save is fire-and-forget on a
-    /// detached background thread — failures are logged but do not
-    /// crash the editor.
-    ///
-    /// Default `false` (production / play-mode): edits stay in
-    /// memory until the editor explicitly saves them. Editor builds
-    /// (Slint shell) flip this to `true` so the brush tools feel
-    /// like a normal paint app where mouse-up = persisted.
-    /// Persistence is also OPT-IN at the data level: a terrain
-    /// without a `tile_path_prefix` (synthetic / programmatic
-    /// terrain not backed by disk) is always skipped, regardless
-    /// of this flag.
-    pub(crate) auto_save: bool,
 }
 
 /// Default for `StreamingConfig::max_concurrent_loads`: 4.
@@ -313,23 +289,17 @@ fn default_mip_streaming() -> bool {
     true
 }
 
-/// Default for `StreamingConfig::auto_save`: opt-in.
-fn default_auto_save() -> bool {
-    false
-}
-
 impl Default for StreamingConfig {
     fn default() -> Self {
         // Defaults: 1 km load radius,
         // 128 m hysteresis margin, 512 MB GPU residency budget,
-        // 4 concurrent loads, mip streaming enabled, auto-save off.
+        // 4 concurrent loads, mip streaming enabled.
         Self {
             load_distance: 1_000.0,
             hysteresis_margin: 128.0,
             memory_budget_mb: 512,
             max_concurrent_loads: default_max_concurrent_loads(),
             mip_streaming: default_mip_streaming(),
-            auto_save: default_auto_save(),
         }
     }
 }
@@ -455,30 +425,12 @@ pub struct TerrainTile {
     /// this and clears it after the partial `write_texture` completes.
     pub dirty_region: Option<TexelRect>,
     /// Stroke-end latch for the collider. Set by the upload system when
-    /// it clears a non-empty `dirty_region`, together with
-    /// [`Self::pending_save`]; consumed by
+    /// it clears a non-empty `dirty_region`; consumed by
     /// [`crate::physics::sync_terrain_colliders_system`] which
     /// rebuilds the heightfield collider so the Rapier collider
-    /// reflects post-edit heights: the collider is rebuilt from the
-    /// modified heightmap on mouse-up. Cleared by the physics sync
+    /// reflects post-edit heights. Cleared by the physics sync
     /// once the rebuild is queued.
-    ///
-    /// Distinct from `dirty_region`: `dirty_region` is the
-    /// upload-side signal ("GPU needs this rect") and clears
-    /// per-frame; `pending_collider_rebuild` is the physics-side
-    /// signal ("the heightmap changed at all this stroke") and
-    /// survives across the frame boundary so the EarlyUpdate
-    /// physics sync sees the transition driven by the PreRender
-    /// upload system on the previous frame.
     pub pending_collider_rebuild: bool,
-    /// Stroke-end latch for the disk, set together with
-    /// `pending_collider_rebuild` and consumed by the authoring
-    /// persistence system (`persist_tile_edits_system`), which saves the
-    /// tile once per stroke when its terrain auto-saves. It is a latch of
-    /// its own because the collider sync visits active tiles only and
-    /// does not run at all without physics: on the collider latch, an
-    /// inactive or physics-less tile would be saved again every tick.
-    pub pending_save: bool,
     /// Mip level the streaming system wants uploaded for this tile.
     /// Set per-tick by `terrain_streaming_system` from
     /// [`StreamingConfig::target_mip_for_distance`]; the upload
@@ -509,7 +461,6 @@ impl TerrainTile {
             tile_data: None,
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         }

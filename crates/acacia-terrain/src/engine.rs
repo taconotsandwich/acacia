@@ -2,7 +2,9 @@
 
 #[cfg(feature = "terrain3d")]
 pub mod terrain3d {
-    use acacia_core::HeightmapFormat;
+    use std::collections::BTreeMap;
+
+    use acacia_core::{AssetId, HeightmapFormat};
     use acacia_ecs::CollisionFilter;
     use glam::UVec2;
 
@@ -99,7 +101,7 @@ pub mod terrain3d {
         Ok(settings)
     }
 
-    /// Apply validated `settings` onto `terrain`, preserving editor-only `auto_save`.
+    /// Apply validated `settings` onto `terrain`.
     pub fn apply_set_terrain_settings(terrain: &mut Terrain3D, settings: TerrainSettings) {
         terrain.clipmap_levels = settings.clipmap_levels;
         terrain.clipmap_base_resolution = settings.clipmap_base_resolution;
@@ -110,18 +112,7 @@ pub mod terrain3d {
             memory_budget_mb: settings.memory_budget_mb,
             max_concurrent_loads: settings.max_concurrent_loads,
             mip_streaming: settings.mip_streaming,
-            auto_save: terrain.streaming_config.auto_save,
         };
-    }
-
-    /// Whether `terrain` saves tile edits to disk, which only its node file sets.
-    pub fn terrain_auto_save(terrain: &Terrain3D) -> bool {
-        terrain.streaming_config.auto_save
-    }
-
-    /// Turn saving tile edits to disk on or off for `terrain`.
-    pub fn set_terrain_auto_save(terrain: &mut Terrain3D, auto_save: bool) {
-        terrain.streaming_config.auto_save = auto_save;
     }
 
     /// Tile content checked against its terrain, ready to fill or replace a
@@ -132,9 +123,24 @@ pub mod terrain3d {
         data: TerrainTileData,
     }
 
+    /// Check that `coord` is not listed as an authored tile in `terrain`'s
+    /// loaded [`TerrainData`]. Creating a script tile on an asset-listed cell
+    /// is refused with [`TerrainTileError::Occupied`].
+    pub fn check_tile_cell_unlisted(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
+        if terrain
+            .terrain_data
+            .get()
+            .is_some_and(|data| data.tile_asset_id(coord).is_some())
+        {
+            return Err(TerrainTileError::Occupied);
+        }
+        Ok(())
+    }
+
     /// Check that `coord` names a cell of `terrain`'s grid.
     pub fn check_tile_coord(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
-        if coord.x < terrain.grid_size.x && coord.y < terrain.grid_size.y {
+        let grid_size = terrain.grid_size();
+        if coord.x < grid_size.x && coord.y < grid_size.y {
             Ok(())
         } else {
             Err(TerrainTileError::OutsideGrid)
@@ -148,8 +154,10 @@ pub mod terrain3d {
         coord: UVec2,
         content: &TerrainTileContent<'_>,
     ) -> Result<CheckedTileContent, TerrainTileError> {
-        check_tile_coord(terrain, coord)?;
         let data = terrain.terrain_data.get().ok_or(TerrainTileError::DataNotLoaded)?;
+        if coord.x >= data.grid_size.x || coord.y >= data.grid_size.y {
+            return Err(TerrainTileError::OutsideGrid);
+        }
         let resolution = data.heightmap_resolution;
         let texels = (resolution as usize)
             .checked_mul(resolution as usize)
@@ -214,20 +222,32 @@ pub mod terrain3d {
         tile.tile_data = Some(handle);
         tile.dirty_region = Some(TexelRect::full(content.resolution));
         tile.pending_collider_rebuild = false;
-        tile.pending_save = false;
         tile.scripted = true;
         tile.target_mip = 0;
         Ok(())
     }
 
     /// Replace the whole content of the resident `tile` with `content`.
+    ///
+    /// On a streamed (non-scripted) tile, swaps `tile.tile_data` to a fresh
+    /// in-memory handle keeping the same `AssetId` so the edit affects only
+    /// this running copy without mutating the shared `AssetServer` cache or
+    /// any asset on disk.
     pub fn replace_tile_content(tile: &mut TerrainTile, content: CheckedTileContent) -> Result<(), TerrainTileError> {
         if !matches!(tile.state, TileState::Loaded | TileState::Active) {
             return Err(TerrainTileError::NotResident);
         }
         let handle = tile.tile_data.as_ref().ok_or(TerrainTileError::NotResident)?;
-        if !acacia_loader::engine::handle_reload_with(handle, content.data) {
-            return Err(TerrainTileError::ReloadRaced);
+        if tile.scripted {
+            if !acacia_loader::engine::handle_reload_with(handle, content.data) {
+                return Err(TerrainTileError::ReloadRaced);
+            }
+        } else {
+            let id = handle.id();
+            tile.tile_data = Some(acacia_loader::Handle::from_loaded(
+                id,
+                std::sync::Arc::new(content.data),
+            ));
         }
         tile.mark_dirty(TexelRect::full(content.resolution));
         Ok(())
@@ -244,7 +264,6 @@ pub mod terrain3d {
         tile.tile_data = None;
         tile.dirty_region = None;
         tile.pending_collider_rebuild = false;
-        tile.pending_save = false;
         tile.scripted = false;
         tile.target_mip = 0;
         Ok(())
@@ -264,7 +283,7 @@ pub mod terrain3d {
         pub friction: f32,
         pub restitution: f32,
         pub collision_filter: CollisionFilter,
-        pub tile_path_prefix: String,
+        pub tiles: BTreeMap<[u32; 2], AssetId>,
     }
 
     pub fn new_terrain_data(fields: TerrainDataFields) -> TerrainData {
@@ -280,7 +299,7 @@ pub mod terrain3d {
             friction: fields.friction,
             restitution: fields.restitution,
             collision_filter: fields.collision_filter,
-            tile_path_prefix: fields.tile_path_prefix,
+            tiles: fields.tiles,
         }
     }
 
@@ -328,12 +347,12 @@ pub mod terrain3d {
         data.restitution
     }
 
-    pub fn terrain_data_tile_path_prefix(data: &TerrainData) -> &str {
-        &data.tile_path_prefix
+    pub fn terrain_data_tiles(data: &TerrainData) -> &BTreeMap<[u32; 2], AssetId> {
+        &data.tiles
     }
 
-    pub fn terrain_data_tile_asset_key(data: &TerrainData, coord: UVec2) -> Option<String> {
-        data.tile_asset_key(coord)
+    pub fn terrain_data_tile_id(data: &TerrainData, coord: UVec2) -> Option<AssetId> {
+        data.tile_asset_id(coord)
     }
 
     pub fn terrain_data_heightmap_blob_len(data: &TerrainData) -> usize {

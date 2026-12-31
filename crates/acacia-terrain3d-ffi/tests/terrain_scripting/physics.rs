@@ -31,14 +31,12 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
             membership: 0b0101,
             mask: 0b0011_0000,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
     let _ = terrain_data();
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_grid_size(UVec2::ONE)
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(Vec2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)

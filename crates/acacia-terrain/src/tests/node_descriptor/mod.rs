@@ -116,7 +116,6 @@ fn descriptor_round_trips() {
             memory_budget_mb: 1024,
             max_concurrent_loads: 8,
             mip_streaming: false,
-            auto_save: true,
         },
         clipmap_levels: 5,
         clipmap_base_resolution: 128,
@@ -135,8 +134,8 @@ fn descriptor_round_trips() {
 
     let t = world.get_component::<Terrain3D>(loaded).unwrap();
     assert_eq!(t.terrain_data.id(), data_id);
-    assert_eq!(t.grid_size, UVec2::new(4, 8));
-    assert!((t.tile_world_size - 256.5).abs() < 1e-5);
+    assert_eq!(t.grid_size, UVec2::ZERO);
+    assert!((t.tile_world_size - 256.0).abs() < 1e-5);
     assert!((t.world_origin_xz.x - -12.5).abs() < 1e-5);
     assert!((t.world_origin_xz.y - 42.0).abs() < 1e-5);
     assert!((t.streaming_config.load_distance - 2_000.0).abs() < 1e-3);
@@ -157,9 +156,6 @@ fn deserialize_with_missing_optional_fields_uses_defaults() {
     let toml_text = format!(
         r#"
 TerrainData = "{data_id}"
-GridSizeX = 2
-GridSizeY = 2
-TileWorldSize = 128.0
 "#
     );
     let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse minimal TOML");
@@ -170,8 +166,8 @@ TileWorldSize = 128.0
 
     let t = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(t.terrain_data.id(), data_id);
-    assert_eq!(t.grid_size, UVec2::new(2, 2));
-    assert!((t.tile_world_size - 128.0).abs() < 1e-5);
+    assert_eq!(t.grid_size, UVec2::ZERO);
+    assert!((t.tile_world_size - 256.0).abs() < 1e-5);
     // Defaults applied for fields not provided in the TOML.
     assert_eq!(t.world_origin_xz, Vec2::ZERO);
     assert_eq!(t.clipmap_levels, 6);
@@ -199,9 +195,6 @@ fn deserialize_refuses_a_zero_load_cap() {
     let toml_text = format!(
         r#"
 TerrainData = "{}"
-GridSizeX = 2
-GridSizeY = 2
-TileWorldSize = 128.0
 
 [Streaming]
 MaxConcurrentLoads = 0
@@ -313,5 +306,50 @@ fn an_empty_table_decodes_to_the_default_terrain() {
     assert_eq!(
         serialize(&world, decoded).unwrap().unwrap(),
         serialize(&world, default).unwrap().unwrap()
+    );
+}
+
+#[test]
+fn deserialize_refuses_removed_grid_and_tile_size_keys() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+    for (key, value) in [
+        ("GridSizeX", Value::Integer(4)),
+        ("GridSizeY", Value::Integer(4)),
+        ("TileWorldSize", Value::Float(64.0)),
+    ] {
+        let mut table = Table::new();
+        table.insert("TerrainData".to_string(), Value::String(AssetId::new().to_string()));
+        table.insert(key.to_string(), value);
+        let entity = world.spawn();
+        let err = (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table))
+            .expect_err("removed node key must be refused as unknown");
+        assert!(
+            matches!(&err, NodeError::ComponentDeserialize { message, .. } if message.contains(key)),
+            "expected unknown-key error mentioning {key}, got {err:?}"
+        );
+    }
+}
+
+#[test]
+fn deserialize_refuses_removed_auto_save_key() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let toml_text = format!(
+        r#"
+TerrainData = "{}"
+
+[Streaming]
+AutoSave = true
+"#,
+        AssetId::new()
+    );
+    let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse TOML");
+    let entity = world.spawn();
+    let err = (descriptor.deserialize_fn)(&mut world, entity, &value)
+        .expect_err("removed AutoSave key must be refused as unknown");
+    assert!(
+        matches!(&err, NodeError::ComponentDeserialize { message, .. } if message.contains("AutoSave")),
+        "expected unknown-key error mentioning AutoSave, got {err:?}"
     );
 }

@@ -20,11 +20,34 @@ fn make_app() -> App {
 }
 
 fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
+    let mut tiles = std::collections::BTreeMap::new();
+    for y in 0..grid.y {
+        for x in 0..grid.x {
+            tiles.insert([x, y], AssetId::new());
+        }
+    }
+    let data = TerrainData {
+        grid_size: grid,
+        tile_world_size,
+        height_range: (0.0, 100.0),
+        heightmap_resolution: 5,
+        splatmap_resolution: 4,
+        layers: Vec::new(),
+        heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
+        tiles,
+    };
     let terrain_entity = app.world.spawn();
     app.world.add_component(
         terrain_entity,
         Terrain3D {
-            terrain_data: Handle::<TerrainData>::new(AssetId::new()),
+            terrain_data: Handle::from_loaded(AssetId::new(), std::sync::Arc::new(data)),
             grid_size: grid,
             tile_world_size,
             world_origin_xz: glam::Vec2::ZERO,
@@ -34,7 +57,6 @@ fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
                 memory_budget_mb: 512,
                 max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
-                auto_save: false,
             },
             clipmap_levels: 6,
             clipmap_base_resolution: 64,
@@ -106,6 +128,22 @@ fn plugin_registers_tile_loader() {
         matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),
         "expected AssetError::Deserialize from TerrainTileDataLoader (proving the \
          loader was registered and invoked), got: {err:?}"
+    );
+}
+
+#[test]
+fn plugin_registers_terrain_data_loader() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(TerrainPlugin3D);
+
+    let server = app.world.resource::<AssetServer>();
+    let bad = server.load_from_bytes::<crate::data::TerrainData>(AssetId::new(), &[]);
+    assert!(matches!(bad.state(), acacia_core::AssetState::Failed));
+    let err = acacia_loader::engine::handle_error(&bad).expect("loader returned an error");
+    assert!(
+        matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),
+        "expected AssetError::Deserialize from TerrainDataLoader, got: {err:?}"
     );
 }
 

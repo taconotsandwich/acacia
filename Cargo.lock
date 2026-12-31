@@ -2241,6 +2241,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-terrain2d-editor",
+ "acacia-terrain3d-editor",
  "acacia-test",
  "acacia-test-host",
  "acacia-tilemap-editor",
@@ -2332,6 +2333,7 @@ dependencies = [
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
  "acacia-terrain2d-editor",
+ "acacia-terrain3d-editor",
  "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
@@ -5972,6 +5974,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-asset",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
@@ -5985,7 +5988,6 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-node",
- "acacia-paths",
  "acacia-physics3d",
  "acacia-render",
  "acacia-render3d",
@@ -5994,6 +5996,7 @@ dependencies = [
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-terrain",
+ "acacia-tracing-test-support",
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
@@ -6110,6 +6113,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-terrain3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-editor-ui",
+ "acacia-engine-packages",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-cs",
+ "acacia-scripting-build",
+ "acacia-scripting-core",
+ "acacia-terrain",
+ "acacia-terrain3d-ffi",
+ "glam 0.34.2",
+ "linkme",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-terrain3d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -6133,15 +6160,18 @@ name = "acacia-terrain3d-import"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-import-core",
  "acacia-import-support",
  "acacia-import-test-support",
+ "acacia-loader",
  "acacia-rendering-import",
  "acacia-terrain",
  "clap",
  "glam 0.34.2",
  "image",
+ "serde",
  "tempfile",
  "thiserror 2.0.21",
 ]

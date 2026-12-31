@@ -286,6 +286,23 @@ fn output_and_reverse_dependency_queries_are_manifest_scoped() {
 }
 
 #[test]
+fn reverse_dependency_queries_include_action_only_references() {
+    let target = ImportTarget::default();
+    let streamed_tile = AssetId::new();
+    let terrain = AssetId::new();
+    let source_key = AssetKey::project("terrain.acaciadata").unwrap();
+    let mut rec = record("terrain.acaciadata", terrain, target.clone(), vec![streamed_tile]);
+    // Lazy references stay in action.asset_dependencies without entering output.dependencies.
+    rec.outputs[0].dependencies.clear();
+    let mut manifest = ImportManifest::new(target);
+    manifest.upsert(rec).unwrap();
+
+    assert!(manifest.dependencies_of(terrain).is_empty());
+    assert_eq!(manifest.dependents_of(streamed_tile), vec![terrain]);
+    assert_eq!(manifest.dependent_sources_of(streamed_tile), vec![source_key]);
+}
+
+#[test]
 fn duplicate_output_ownership_is_rejected_but_objects_may_be_shared() {
     let target = ImportTarget::default();
     let shared_id = AssetId::new();

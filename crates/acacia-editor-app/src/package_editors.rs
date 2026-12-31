@@ -178,6 +178,13 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
             plugin: "acacia_terrain2d_editor",
         });
     }
+    #[cfg(feature = "editor-package-acacia-terrain3d")]
+    {
+        acacia_terrain3d_editor::register(_registry);
+        _registry.add(acacia_editor_protocol::LinkedPackageEditor {
+            plugin: "acacia_terrain3d_editor",
+        });
+    }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     {
         acacia_tilemap2d_editor::register(_registry);

@@ -23,7 +23,7 @@ fn editor_terrain_data() -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     })
 }
 
@@ -75,17 +75,13 @@ fn spawn_editor_terrain_at(
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(64.0)
             .with_world_origin_xz(world_origin_xz)
-            .with_streaming_config({
-                let mut streaming = StreamingConfig::default();
-                streaming.load_distance = 1_000.0;
-                streaming.hysteresis_margin = 100.0;
-                streaming.memory_budget_mb = 0;
-                streaming.max_concurrent_loads = u32::MAX;
-                streaming.mip_streaming = true;
-                streaming
+            .with_streaming_config(StreamingConfig {
+                load_distance: 1_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: u32::MAX,
+                mip_streaming: true,
             })
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)
@@ -104,7 +100,6 @@ fn spawn_editor_terrain_at(
             tile_data: Some(tile_handle),
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },
