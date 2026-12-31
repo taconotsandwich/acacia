@@ -1,10 +1,11 @@
 //! Host-side instruction counts for what the editor host does around a
-//! session each drawn frame: keeping the scene view's world in step with the
-//! authored one.
+//! session: keeping the scene view's world in step with the authored one on
+//! each drawn frame, and showing one move of a gizmo drag.
 
 use acacia_benchmark_support::{Instructions, criterion_case};
-use acacia_editor::session::EditorSession;
+use acacia_editor::session::{EditorRefreshHint, EditorSession};
 use acacia_editor::state::{EditorState, Node};
+use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use acacia_editor_host::viewport_preview::sync_authoring_viewport_preview;
 use acacia_editor_host::viewport_preview_key::ViewportPreviewKey;
 use acacia_editor_host::world_view::WorldView;
@@ -55,6 +56,43 @@ fn setup_viewport_preview(node_count: usize) -> ViewportPreviewState {
     }
 }
 
+struct GizmoDragState {
+    session: EditorSession,
+    render: RenderCoordinator,
+    moved: String,
+}
+
+/// Views that show the session's world of `node_count` nodes, four under
+/// each node, with a leaf for a gizmo to drag.
+fn setup_gizmo_drag(node_count: usize) -> GizmoDragState {
+    let mut nodes = Vec::with_capacity(node_count);
+    nodes.push(Node::new(node_id(0), "Root"));
+    for index in 1..node_count {
+        let mut node = Node::new(node_id(index), format!("Node {index}"));
+        node.parent_id = Some(node_id((index - 1) / 4));
+        node.order = index as i32;
+        nodes.push(node);
+    }
+    let moved = node_id(node_count - 1);
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/bench.acacia");
+    state.set_nodes(nodes);
+    state.select_node(&moved);
+    let mut session = EditorSession::from_state(state);
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: create_headless_world_view(64, 64),
+            asset_preview: create_headless_world_view(64, 64),
+            game_view: create_headless_world_view(64, 64),
+        }),
+        0,
+    );
+    render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
+    GizmoDragState { session, render, moved }
+}
+
+const DRAGGED_TO: [f32; 3] = [1.0, 2.0, 3.0];
+
 fn suite(c: &mut Criterion<Instructions>) {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
     let mut group = c.benchmark_group("editor_host");
@@ -68,6 +106,29 @@ fn suite(c: &mut Criterion<Instructions>) {
                 assert!(!reloaded.as_ref().expect("world syncs"), "an unchanged world is kept");
                 assert_eq!(state.active_key, Some(ViewportPreviewKey::World));
                 assert_eq!(state.renderer.selection(), [node_id(500)]);
+            },
+        );
+    });
+
+    criterion_case!(group, "editor.host.gizmo-drag-move.1000-nodes", |b| {
+        count(
+            b,
+            || setup_gizmo_drag(1_000),
+            |state| {
+                let moved = state.session.set_node_transform_preview(
+                    &state.moved,
+                    DRAGGED_TO,
+                    [0.0, 0.0, 0.0, 1.0],
+                    [1.0, 1.0, 1.0],
+                );
+                let refresh = state.render.refresh_editor(&mut state.session, &moved.refresh_hints);
+                (moved.is_success(), refresh)
+            },
+            |state, (moved, refresh)| {
+                assert!(moved, "the preview moves the node");
+                assert!(refresh.hints.contains(&EditorRefreshHint::World));
+                let node = refresh.snapshot.nodes.iter().find(|node| node.id == state.moved);
+                assert_eq!(node.map(|node| node.position), Some(DRAGGED_TO));
             },
         );
     });
