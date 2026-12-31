@@ -290,7 +290,9 @@ fn a_group_folds_its_fields_under_a_foldout() {
 
 /// A `Group` inside a nested table heads the table's rows after it with a
 /// foldout inside the table's own, its header and rows a step deeper than
-/// the outer one's, and a click on it folds its rows alone.
+/// the outer one's, and a click on it folds its rows alone. The table
+/// declares no default, so the row that says whether it is set leads its
+/// foldout.
 #[test]
 fn a_group_inside_a_table_folds_a_step_deeper() {
     let group = |label: &str| ("Group", serde_json::json!({ "label": label }));
@@ -311,14 +313,16 @@ fn a_group_inside_a_table_folds_a_step_deeper() {
         field("armor", FieldType::F32, &[]),
     ]);
     run_until_idle(&mut app);
-    let open = ["hp", "[Bounds]", "low", "[Upper]", "high", "cap", "armor"];
+    let open = ["hp", "[Bounds]", "limits", "low", "[Upper]", "high", "cap", "armor"];
     assert_eq!(shown(&thread), open);
     let name = |app: &mut App, name| {
         let found = row(app, &thread, entity, name);
         rect(app, entity, fields::element(app, entity, &found, "field-name"))[0]
     };
-    let [hp, low, high, cap, armor] = ["hp", "low", "high", "cap", "armor"].map(|label| name(&mut app, label));
+    let [hp, limits, low, high, cap, armor] =
+        ["hp", "limits", "low", "high", "cap", "armor"].map(|label| name(&mut app, label));
     assert!(low > hp + 8.0, "{hp} {low}");
+    assert_eq!(limits, low);
     assert!(high > low + 8.0, "{low} {high}");
     assert_eq!(cap, high);
     assert_eq!(armor, hp);
@@ -340,7 +344,8 @@ fn a_group_inside_a_table_folds_a_step_deeper() {
     assert!(upper > bounds + 8.0, "{bounds} {upper}");
     assert_eq!(bounds, low);
     assert_eq!(upper, high);
-    for expected in [vec!["hp", "[Bounds]", "low", "[Upper]", "armor"], open.to_vec()] {
+    let folded = vec!["hp", "[Bounds]", "limits", "low", "[Upper]", "armor"];
+    for expected in [folded, open.to_vec()] {
         let band = rect(
             &app,
             entity,
