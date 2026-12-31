@@ -155,6 +155,13 @@ impl BackgroundWorkCoordinator {
         state.model_thumbnails.render_now(session, asset_id)
     }
 
+    /// Have the thumbnail worker draw the models of `keys` again.
+    pub(crate) fn draw_models_again(&self, keys: &std::collections::HashSet<crate::model_assets::ThumbnailKey>) {
+        if let Some(state) = self.state.borrow_mut().as_mut() {
+            state.model_thumbnails.draw_again(keys);
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn set_model_thumbnail_world(&self, world: crate::model_thumbnails::ThumbnailWorld) {
         if let Some(state) = self.state.borrow_mut().as_mut() {

@@ -7,6 +7,7 @@ pub mod builds;
 pub mod extension_hooks;
 pub mod frame_diagnostics;
 pub mod game_view_metrics;
+pub(crate) mod image_cache;
 pub mod import_watcher;
 pub mod launcher;
 pub mod lighting_bakes;

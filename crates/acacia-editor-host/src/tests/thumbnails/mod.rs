@@ -182,6 +182,38 @@ fn clearing_renders_evicts_dependency_stale_model_thumbnails() {
     assert!(!cache.has_render("model-2", "same-fp"));
 }
 
+/// A render of 8 by 8 pixels takes 256 bytes, so the cache holds two.
+#[test]
+fn a_dropped_render_is_drawn_again_only_once_it_is_asked_for() {
+    let cache = ThumbnailCache::with_render_limit(std::convert::identity, 512);
+    for model in ["first", "second", "third"] {
+        cache.insert_render(model, "fp", solid_swatch_sized([0, 0, 0, 255], 8));
+    }
+    assert!(cache.take_renders_asked_again().is_empty());
+
+    assert!(!cache.has_render("first", "fp"));
+    let first: HashSet<ThumbnailKey> = [("first".to_string(), "fp".to_string())].into();
+    assert_eq!(cache.take_renders_asked_again(), first);
+    assert!(cache.take_renders_asked_again().is_empty());
+    assert!(cache.has_render("second", "fp") && cache.has_render("third", "fp"));
+
+    // A model the cache never held is not one it dropped.
+    assert!(!cache.has_render("unknown", "fp"));
+    assert!(cache.take_renders_asked_again().is_empty());
+}
+
+#[test]
+fn a_dropped_render_of_a_deleted_model_is_not_asked_for_again() {
+    let cache = ThumbnailCache::with_render_limit(std::convert::identity, 256);
+    cache.insert_render("deleted", "fp", solid_swatch_sized([0, 0, 0, 255], 8));
+    cache.insert_render("kept", "fp", solid_swatch_sized([0, 0, 0, 255], 8));
+
+    cache.retain_renders(&[("kept".to_string(), "fp".to_string())].into());
+
+    assert!(!cache.has_render("deleted", "fp"));
+    assert!(cache.take_renders_asked_again().is_empty());
+}
+
 fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> RgbaImage {
     RgbaImage::from_pixel(edge, edge, image::Rgba(rgba))
 }

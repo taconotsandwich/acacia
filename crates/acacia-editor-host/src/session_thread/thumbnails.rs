@@ -126,4 +126,17 @@ impl SessionState {
         }
         images
     }
+
+    /// Have the models drawn again that a thumbnail was just asked for and
+    /// whose render the cache no longer holds. Whether there were any.
+    pub(super) fn draw_dropped_thumbnails(&self) -> bool {
+        let Self::Live { services, .. } = self else {
+            return false;
+        };
+        let keys = services.thumbnails().take_renders_asked_again();
+        if !keys.is_empty() {
+            services.background().draw_models_again(&keys);
+        }
+        !keys.is_empty()
+    }
 }

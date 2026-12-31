@@ -257,6 +257,13 @@ impl ModelThumbnails {
             .map_or_else(Vec::new, |renderer| renderer.take_failed_loads())
     }
 
+    /// Draw the models of `keys` again, whose renders the thumbnail cache let
+    /// go of.
+    pub(crate) fn draw_again(&mut self, keys: &HashSet<ThumbnailKey>) {
+        self.cached.retain(|key| !keys.contains(key));
+        self.queue.dirty = true;
+    }
+
     pub(crate) fn mark_dirty(&mut self) {
         self.queue.dirty = true;
     }
