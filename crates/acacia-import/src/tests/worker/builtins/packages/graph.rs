@@ -9,7 +9,7 @@ use acacia_import_core::typed_data::{TypedDataImporter, TypedDataImporters};
 
 use crate::acaciadata_importer::AcaciaDataImporter;
 
-use super::{PACKAGE_GRAPH, PACKAGE_RENDER, register_graph_importers};
+use super::{PACKAGE_GRAPH, PACKAGE_RENDER, PACKAGE_RENDER3D, register_graph_importers};
 
 struct TestTypedRegistry {
     typed: TypedDataImporters,
@@ -28,7 +28,7 @@ impl ImporterRegistry for TestTypedRegistry {
 }
 
 #[test]
-fn register_graph_importers_enables_domain_compilers_only_when_graph_package_is_enabled() {
+fn the_shader_graph_compiler_needs_the_graph_and_the_3d_rendering_package() {
     let dir = tempfile::tempdir().expect("tempdir");
     let assets = dir.path().join("assets");
     fs::create_dir(&assets).expect("create assets");
@@ -47,25 +47,26 @@ fn register_graph_importers_enables_domain_compilers_only_when_graph_package_is_
     )
     .unwrap();
 
-    let mut disabled = TestTypedRegistry {
-        typed: TypedDataImporters::reserved(),
-    };
-    register_graph_importers(&mut disabled, |package| package == PACKAGE_RENDER);
-    let disabled_importer = AcaciaDataImporter::new(disabled.take_typed_data_importers());
-    let disabled_error = disabled_importer
-        .analyze(&request)
-        .expect_err("shader compiler stays unregistered when acacia-graph package is disabled")
-        .to_string();
-    assert!(
-        disabled_error.contains("no Graph compiler is registered"),
-        "{disabled_error}"
-    );
+    for enabled_packages in [[PACKAGE_RENDER, PACKAGE_RENDER3D], [PACKAGE_RENDER, PACKAGE_GRAPH]] {
+        let mut disabled = TestTypedRegistry {
+            typed: TypedDataImporters::reserved(),
+        };
+        register_graph_importers(&mut disabled, |package| enabled_packages.contains(&package));
+        let disabled_error = AcaciaDataImporter::new(disabled.take_typed_data_importers())
+            .analyze(&request)
+            .expect_err("the shader compiler stays unregistered without both packages")
+            .to_string();
+        assert!(
+            disabled_error.contains("no Graph compiler is registered"),
+            "{enabled_packages:?}: {disabled_error}"
+        );
+    }
 
     let mut enabled = TestTypedRegistry {
         typed: TypedDataImporters::reserved(),
     };
     register_graph_importers(&mut enabled, |package| {
-        matches!(package, PACKAGE_GRAPH | PACKAGE_RENDER)
+        matches!(package, PACKAGE_GRAPH | PACKAGE_RENDER3D)
     });
     let enabled_importer = AcaciaDataImporter::new(enabled.take_typed_data_importers());
     let enabled_error = enabled_importer

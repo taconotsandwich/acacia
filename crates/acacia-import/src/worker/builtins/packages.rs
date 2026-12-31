@@ -335,7 +335,7 @@ fn register_ui_importers(registry: &mut impl ImporterRegistry, package_enabled: 
 #[path = "../../tests/worker/builtins/packages/video.rs"]
 mod video_tests;
 
-#[cfg(all(test, feature = "acacia-graph", feature = "acacia-rendering"))]
+#[cfg(all(test, feature = "acacia-graph", feature = "acacia-rendering3d"))]
 #[path = "../../tests/worker/builtins/packages/graph.rs"]
 mod graph_tests;
 
