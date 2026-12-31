@@ -7,17 +7,24 @@ fn play_snapshot_overlay_preserves_geometry() {
     use acacia_editor_runtime::RuntimePlayBackend;
 
     crate::initialize_editor_registry();
-    // Run the real play runtime, snapshot its live world (the physics tier drops
-    // render components, so the snapshot has no meshes), then overlay those live
-    // transforms onto the authored world. The authored render components must
-    // remain in the base node file; the overlay must only patch live transforms.
-    // An empty project root: this crate's directory is the editor's own
-    // project, whose native plugins a build without native-play refuses.
-    let project = tempfile::tempdir().expect("empty project root");
+    // Run the real play runtime, snapshot its live world, then overlay those
+    // live transforms onto the authored world. The authored render components
+    // must remain in the base node file; the overlay must only patch live
+    // transforms.
+    // A project of its own that enables the package of the world's render
+    // components, which play refuses in a game without it: this crate's
+    // directory is the editor's own project, whose native plugins a build
+    // without native-play refuses.
+    let project = tempfile::tempdir().expect("project root");
+    std::fs::write(
+        project.path().join("test-project.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+    )
+    .expect("write the project manifest");
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin empty import store");
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().expect("commit empty editor manifest");
-    let mut backend = RuntimePlayBackend::new(&[]);
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     backend
         .enter(PlaySessionStart::new(&cube_world(), project.path()))
         .expect("enter play");
