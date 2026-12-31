@@ -76,6 +76,9 @@ pub(super) struct Scrolling<'a> {
     /// What each pointer, in the order the frame reports them, is over on a
     /// scrollbar.
     bars: Vec<Option<scroll::bar::BarHit>>,
+    /// The element each pointer on no bar is over, read by the hit test that
+    /// read `bars`.
+    elements: Vec<Option<Entity>>,
     /// Every box this canvas scrolled this frame, and the pixels each took.
     moved: Vec<(Entity, [f32; 2])>,
     /// How many of `moved` the pointers were last hit tested after.
@@ -105,31 +108,43 @@ impl<'a> Scrolling<'a> {
             modal,
             canvas,
             bars: Vec::new(),
+            elements: Vec::new(),
             seen: moved.len(),
             moved,
             moved_host: false,
         };
-        scrolling.bars = scrolling.bars(world, state, positions);
+        scrolling.land(world, state, positions);
         scrolling
     }
 
-    /// What every pointer, at its position in canvas space, is over on a bar
-    /// it can reach.
-    fn bars(
-        &self,
-        world: &World,
-        state: &MountedUIInstance,
-        positions: &[Option<[f32; 2]>],
-    ) -> Vec<Option<scroll::bar::BarHit>> {
-        positions
-            .iter()
-            .map(
-                |position| match canvas_target_at(world, state, self.canvas, (*position)?, self.modal)? {
-                    UICanvasTarget::Scrollbar(hit) => Some(*hit),
-                    UICanvasTarget::Element(_) => None,
-                },
-            )
-            .collect()
+    /// Hit test every pointer once, at its position in canvas space: the bar
+    /// it is over of those it can reach, or else the element.
+    fn land(&mut self, world: &World, state: &MountedUIInstance, positions: &[Option<[f32; 2]>]) {
+        self.bars.clear();
+        self.elements.clear();
+        for position in positions {
+            let target =
+                position.and_then(|position| canvas_target_at(world, state, self.canvas, position, self.modal));
+            let (bar, element) = match target {
+                Some(UICanvasTarget::Scrollbar(hit)) => (Some(*hit), None),
+                Some(UICanvasTarget::Element(node)) => (None, Some(node)),
+                None => (None, None),
+            };
+            self.bars.push(bar);
+            self.elements.push(element);
+        }
+    }
+
+    /// How many pointers were last hit tested: every one the canvas was given
+    /// a position for, reachable or not.
+    pub(super) fn landed(&self) -> usize {
+        self.elements.len()
+    }
+
+    /// The element the pointer at `index` was over when the pointers were
+    /// last hit tested, or `None` for one over a bar or over nothing.
+    pub(super) fn element(&self, index: usize) -> Option<Entity> {
+        self.elements.get(index).copied().flatten()
     }
 
     /// Whether the pointer at `index` belongs to a bar rather than to the
@@ -173,8 +188,7 @@ impl<'a> Scrolling<'a> {
     /// host's own turn of the routing pass.
     ///
     /// Says whether a box on this canvas moved, which leaves what every
-    /// pointer was found over stale: [`Self::reread`] reads the bars again,
-    /// and the caller hit tests the document again.
+    /// pointer was found over stale: [`Self::reread`] hit tests them again.
     pub(super) fn wheel(
         &mut self,
         world: &mut World,
@@ -219,9 +233,10 @@ impl<'a> Scrolling<'a> {
         self.moved.len() > before
     }
 
-    /// Read the bars again once the wheel has moved a box on this canvas.
+    /// Hit test the pointers again once the wheel has moved a box on this
+    /// canvas.
     pub(super) fn reread(&mut self, world: &World, state: &MountedUIInstance, positions: &[Option<[f32; 2]>]) {
-        self.bars = self.bars(world, state, positions);
+        self.land(world, state, positions);
         self.seen = self.moved.len();
     }
 

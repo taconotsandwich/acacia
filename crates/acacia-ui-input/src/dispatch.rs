@@ -16,9 +16,7 @@ use acacia_input::gesture::{
 use acacia_input::ui_bridge::InputDeviceKind;
 use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts};
 use acacia_ui_mount::systems::push_scroll;
-use acacia_ui_mount::systems::window_hit::{
-    UICanvasTarget, UIModalReach, UIPointerSample, UIWindowPointing, canvas_target_at,
-};
+use acacia_ui_mount::systems::window_hit::{UIPointerSample, UIWindowPointing};
 
 use super::frame_builder::{pointer_kind_to_feed, pointer_type_from_feed};
 
@@ -36,33 +34,29 @@ mod pointer;
 
 pub(super) use key_defaults::key_defaults;
 
-#[allow(clippy::too_many_arguments)]
+/// The element each pointer `scrolling` last hit tested is over on the canvas
+/// `entity`: none for a pointer bound to another canvas or belonging to a bar.
 fn hit_targets(
-    world: &World,
     state: &MountedUIInstance,
     scrolling: &Scrolling<'_>,
-    reachable: &[Option<[f32; 2]>],
     pointers: &UIInputPointerStep,
     captures: &UIPointerCapture,
     window: WindowId,
     entity: Entity,
-    modal: &UIModalReach,
 ) -> Vec<Option<Entity>> {
-    reachable
+    pointers
+        .all
         .iter()
-        .zip(&pointers.all)
+        .take(scrolling.landed())
         .enumerate()
-        .map(|(index, (position, frame))| {
+        .map(|(index, frame)| {
             if captures.is_bound_elsewhere(window, frame.pointer, entity) {
                 return None;
             }
             if scrolling.takes(state, index, frame.pointer) {
                 return None;
             }
-            match canvas_target_at(world, state, entity, (*position)?, modal)? {
-                UICanvasTarget::Element(node) => Some(node),
-                UICanvasTarget::Scrollbar(_) => None,
-            }
+            scrolling.element(index)
         })
         .collect()
 }
@@ -218,17 +212,7 @@ pub(super) fn route_step(
                                         &mut carried,
                                         now,
                                     );
-                                    let targets = hit_targets(
-                                        world,
-                                        state,
-                                        &scrolling,
-                                        &reachable,
-                                        pointers,
-                                        &captures,
-                                        window,
-                                        entity,
-                                        popups.modal(),
-                                    );
+                                    let targets = hit_targets(state, &scrolling, pointers, &captures, window, entity);
                                     let primary_index = pointers.primary;
                                     let hosts = pointing.hosts(entity, primary_index);
                                     let aim = scrolling.aim(pointers, &targets, &canvas_positions, hosts);
@@ -256,17 +240,7 @@ pub(super) fn route_step(
                             UIDocumentStore::with_instance_mut(world, entity, |world, state| {
                                 if turned {
                                     scrolling.reread(world, state, &reachable);
-                                    targets = hit_targets(
-                                        world,
-                                        state,
-                                        &scrolling,
-                                        &reachable,
-                                        pointers,
-                                        &captures,
-                                        window,
-                                        entity,
-                                        popups.modal(),
-                                    );
+                                    targets = hit_targets(state, &scrolling, pointers, &captures, window, entity);
                                 }
                                 let pressed = scrolling.owners(&targets);
                                 for ((stopped, frame), reached) in stopped.iter_mut().zip(&pointers.all).zip(&pressed) {
