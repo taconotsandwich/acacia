@@ -2,6 +2,7 @@ use acacia_node::{
     NodeData, NodeDimension, SerializedReferenceTable, TransformData2D, TransformData3D, component_table_enabled,
     node_instance::OverrideDelta,
 };
+use std::sync::Arc;
 use uuid::Uuid;
 
 use super::component_tables::{node_components_active, normalize_active_components};
@@ -291,4 +292,10 @@ impl Node {
             .map(component_table_enabled)
             .unwrap_or(true)
     }
+}
+
+/// `nodes`, each behind a pointer of its own, as the state holds a world: a
+/// change to one node then copies that node and the list of pointers.
+pub(super) fn share(nodes: Vec<Node>) -> Vec<Arc<Node>> {
+    nodes.into_iter().map(Arc::new).collect()
 }

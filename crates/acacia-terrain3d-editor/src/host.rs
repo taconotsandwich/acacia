@@ -2,6 +2,7 @@
 //! `Acacia.Editor.Session.Terrain3D.Query`.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use acacia_editor::host::command_response;
 use acacia_editor::host::package_routes::PackageRouteHandler;
@@ -69,7 +70,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
 fn execute_query(
     project_path: &str,
     world_document_path: Option<&str>,
-    nodes: &[Node],
+    nodes: &[Arc<Node>],
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     let query = match parse_terrain_query(request) {

@@ -20,9 +20,15 @@ impl EditorState {
         };
         let meta = self.expansion.get(node_id).cloned();
         let mut current_node = if meta.is_some() {
-            self.expanded_nodes.iter().find(|node| node.id == node_id).cloned()
+            self.expanded_nodes
+                .iter()
+                .find(|node| node.id == node_id)
+                .map(|node| (**node).clone())
         } else {
-            self.nodes.iter().find(|node| node.id == node_id).cloned()
+            self.nodes
+                .iter()
+                .find(|node| node.id == node_id)
+                .map(|node| (**node).clone())
         }
         .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
         self.rename_former_owner_keys(&mut current_node, owner);

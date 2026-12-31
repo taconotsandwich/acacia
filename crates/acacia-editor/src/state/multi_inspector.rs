@@ -45,7 +45,7 @@ impl EditorState {
                 if seen.insert(id.as_str())
                     && let Some(node) = self.expanded_nodes.iter().find(|node| node.id == *id)
                 {
-                    nodes.push(node);
+                    nodes.push(&**node);
                 }
             }
             return nodes;
@@ -53,6 +53,7 @@ impl EditorState {
         self.expanded_nodes
             .iter()
             .find(|node| node.id == target.node_id)
+            .map(|node| &**node)
             .into_iter()
             .collect()
     }

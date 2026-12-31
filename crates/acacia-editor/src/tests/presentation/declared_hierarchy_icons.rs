@@ -47,9 +47,9 @@ fn hierarchy_uses_visible_descriptors_in_declaration_order() {
     }
     snapshot.component_descriptors.swap(2, 3);
     assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::CAMERA);
-    let mut live = snapshot.nodes[0].clone();
+    let mut live = (*snapshot.nodes[0]).clone();
     live.components.remove("Alpha");
-    snapshot.play_nodes = Some(vec![live].into());
+    snapshot.play_nodes = Some(vec![std::sync::Arc::new(live)].into());
     assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::SUN);
 }
 

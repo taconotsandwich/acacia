@@ -128,7 +128,7 @@ impl EditorState {
             return Err(EditorStateError::UnknownScript { script: script_name });
         };
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = (*self.nodes[index]).clone();
         next_node.scripts.remove(&attached_key);
         let label_name = self.nodes[index].label_for_status();
         self.commit_world_owner_edit(

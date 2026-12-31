@@ -1,4 +1,5 @@
 use acacia_node::{COMPONENT_METADATA_TABLE, component_table_enabled, set_component_table_enabled};
+use std::sync::Arc;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::node_instance_overrides::{
@@ -34,7 +35,7 @@ impl EditorState {
                 message: format!("{section} does not support enablement"),
             });
         }
-        let mut changed = node.clone();
+        let mut changed = Node::clone(&node);
         let table = section_table_mut(&mut changed, script, section)?;
         if component_table_enabled(table) == enabled {
             return Ok(());
@@ -87,11 +88,11 @@ impl EditorState {
                 );
             }
             prune_overrides(&mut overrides);
-            after.nodes[index].overrides = (!overrides.is_empty()).then_some(overrides);
+            Arc::make_mut(&mut after.nodes[index]).overrides = (!overrides.is_empty()).then_some(overrides);
         } else {
-            after.nodes[index] = changed;
+            after.nodes[index] = Arc::new(changed);
         }
-        after.nodes[index].refresh_inspector_fields();
+        Arc::make_mut(&mut after.nodes[index]).refresh_inspector_fields();
         after.selection = SelectionState::node(node_id.to_string());
         let verb = if enabled { "Enable" } else { "Disable" };
         let label = format!("{verb} {section} on {}", node.label_for_status());

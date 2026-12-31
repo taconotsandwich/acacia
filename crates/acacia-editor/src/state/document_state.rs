@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_api_desc::ComponentDescriptor;
@@ -82,7 +83,7 @@ impl EditorState {
     }
 
     pub fn set_nodes(&mut self, nodes: Vec<Node>) {
-        self.nodes = nodes.into();
+        self.nodes = super::node_model::share(nodes).into();
         self.saved_nodes = self.nodes.clone();
         self.history.clear();
         self.rebuild_expanded();
@@ -352,7 +353,7 @@ impl EditorState {
         self.node_file_of(&self.expanded_nodes)
     }
 
-    fn node_file_of(&self, nodes: &[Node]) -> Result<NodeFile, EditorStateError> {
+    fn node_file_of(&self, nodes: &[Arc<Node>]) -> Result<NodeFile, EditorStateError> {
         let Some(document) = &self.world_document else {
             return Err(EditorStateError::NoWorldDocument);
         };

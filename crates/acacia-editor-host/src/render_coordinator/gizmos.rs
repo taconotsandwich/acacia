@@ -166,7 +166,11 @@ fn batch(published: &EditorPanelSnapshot, component: &str, drawers: &[GizmoDrawe
 
 fn parent<'a>(published: &'a EditorPanelSnapshot, node: &Node) -> Option<&'a Node> {
     let id = node.parent_id.as_deref()?;
-    published.nodes.iter().find(|candidate| candidate.id == id)
+    published
+        .nodes
+        .iter()
+        .find(|candidate| candidate.id == id)
+        .map(|candidate| &**candidate)
 }
 
 fn active_in_hierarchy(published: &EditorPanelSnapshot, node: &Node) -> bool {

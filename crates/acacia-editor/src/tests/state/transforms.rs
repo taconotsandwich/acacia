@@ -96,7 +96,7 @@ fn a_preview_of_one_node_shows_every_node_as_a_rebuild_from_the_authored_ones_do
 
     let mut rebuilt = EditorState::default();
     attach_world_document(&mut rebuilt);
-    rebuilt.set_nodes(state.nodes.to_vec());
+    rebuilt.set_nodes(state.nodes.iter().map(|node| (**node).clone()).collect());
     assert_eq!(state.expanded_nodes(), rebuilt.expanded_nodes());
     assert_eq!(state.expanded_nodes()[1].position, [1.0, 2.0, 3.0]);
     assert_eq!(state.expanded_nodes()[0], before[0]);

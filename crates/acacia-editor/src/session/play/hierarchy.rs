@@ -74,7 +74,7 @@ impl EditorSession {
 
     /// The nodes of the focused game, read from it now. A game that does not
     /// answer has none, and the Console says why.
-    pub(super) fn read_running_nodes(&mut self) -> Arc<Vec<Node>> {
+    pub(super) fn read_running_nodes(&mut self) -> Arc<Vec<Arc<Node>>> {
         match self.play.focused_mut().refresh_world() {
             Ok(_) => self.play.focused().live_nodes().unwrap_or_default(),
             Err(error) => {

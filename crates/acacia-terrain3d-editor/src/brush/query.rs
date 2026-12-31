@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_asset::ProjectImportStore;
 use acacia_editor::project_capabilities::editor_package_capabilities_for_project;
@@ -32,7 +33,7 @@ pub struct TerrainQuery {
 pub(crate) fn query_terrain(
     project_path: &str,
     world_document_path: Option<&str>,
-    nodes: &[Node],
+    nodes: &[Arc<Node>],
     query: &TerrainQuery,
 ) -> Result<Option<TerrainWorldRaycastHit>, BrushError> {
     if project_path.trim().is_empty() {

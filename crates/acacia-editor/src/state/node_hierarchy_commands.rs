@@ -5,6 +5,7 @@ use super::inspector::DropPosition;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::validate_node_graph;
 use super::{EditorState, EditorStateError, Node, dimension_label};
+use std::sync::Arc;
 
 /// Where a reparented node goes among its new siblings, and which of its
 /// transforms it keeps.
@@ -20,7 +21,7 @@ pub(crate) struct ReparentPlacement {
 /// Put `node_id`, already under `parent`, at `slot` among `parent`'s
 /// children in `nodes`, past the last when `slot` is past it, and number
 /// the children's orders from zero.
-pub(super) fn place_among_siblings(nodes: &mut [Node], node_id: &str, parent: Option<&str>, slot: usize) {
+pub(super) fn place_among_siblings(nodes: &mut [Arc<Node>], node_id: &str, parent: Option<&str>, slot: usize) {
     let mut siblings: Vec<(i32, String)> = nodes
         .iter()
         .filter(|node| node.parent_id.as_deref() == parent && node.id != node_id)
@@ -30,7 +31,7 @@ pub(super) fn place_among_siblings(nodes: &mut [Node], node_id: &str, parent: Op
     let mut ordered: Vec<String> = siblings.into_iter().map(|(_, id)| id).collect();
     ordered.insert(slot.min(ordered.len()), node_id.to_string());
     for (order, id) in ordered.iter().enumerate() {
-        if let Some(node) = nodes.iter_mut().find(|node| node.id == *id) {
+        if let Some(node) = nodes.iter_mut().find(|node| node.id == *id).map(Arc::make_mut) {
             node.order = i32::try_from(order).unwrap_or(i32::MAX);
             node.refresh_inspector_fields();
         }
@@ -132,11 +133,21 @@ impl EditorState {
 
         let source_name = self.nodes[source_index].label_for_status();
         let mut after = self.current_world_state();
-        if let Some(node) = after.nodes.iter_mut().find(|node| node.id == source_id) {
+        if let Some(node) = after
+            .nodes
+            .iter_mut()
+            .find(|node| node.id == source_id)
+            .map(Arc::make_mut)
+        {
             node.parent_id = new_parent.clone();
         }
         for (order, ordered_id) in ordered_ids.iter().enumerate() {
-            if let Some(node) = after.nodes.iter_mut().find(|node| node.id == *ordered_id) {
+            if let Some(node) = after
+                .nodes
+                .iter_mut()
+                .find(|node| node.id == *ordered_id)
+                .map(Arc::make_mut)
+            {
                 node.order = i32::try_from(order).unwrap_or(i32::MAX);
                 node.refresh_inspector_fields();
             }
@@ -222,12 +233,12 @@ impl EditorState {
         if placement.keep_world {
             self.keep_world_transform(&mut after.nodes, child_id, new_parent_id)?;
         }
-        after.nodes[index].parent_id = new_parent_id.map(str::to_string);
+        Arc::make_mut(&mut after.nodes[index]).parent_id = new_parent_id.map(str::to_string);
         match placement.sibling_index {
-            None => after.nodes[index].order = self.next_sibling_order(new_parent_id),
+            None => Arc::make_mut(&mut after.nodes[index]).order = self.next_sibling_order(new_parent_id),
             Some(slot) => place_among_siblings(&mut after.nodes, child_id, new_parent_id, slot),
         }
-        after.nodes[index].refresh_inspector_fields();
+        Arc::make_mut(&mut after.nodes[index]).refresh_inspector_fields();
         validate_node_graph(&after.nodes)?;
         if after.nodes == self.nodes {
             return Ok(());
@@ -269,7 +280,12 @@ impl EditorState {
 
         let mut after = self.current_world_state();
         for (order, ordered_id) in ordered_ids.iter().enumerate() {
-            if let Some(node) = after.nodes.iter_mut().find(|node| node.id == *ordered_id) {
+            if let Some(node) = after
+                .nodes
+                .iter_mut()
+                .find(|node| node.id == *ordered_id)
+                .map(Arc::make_mut)
+            {
                 node.order = i32::try_from(order).unwrap_or(i32::MAX);
                 node.refresh_inspector_fields();
             }

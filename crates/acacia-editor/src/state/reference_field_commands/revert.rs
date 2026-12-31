@@ -28,7 +28,7 @@ impl EditorState {
             .expanded_nodes
             .iter()
             .find(|node| node.id == entity)
-            .cloned()
+            .map(|node| (**node).clone())
             .ok_or_else(|| EditorStateError::InvalidNodeId(entity.to_string()))?;
         let mut baseline = current.clone();
         baseline.components = meta.source_baseline_components.clone();

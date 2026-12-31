@@ -16,6 +16,7 @@ use acacia_node::{NodeError, NodeInstanceResolver};
 #[cfg(test)]
 use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
 pub const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
@@ -222,17 +223,17 @@ pub struct EditorState {
     /// Authored world nodes. NodeAsset instances are stored as a single node
     /// carrying `instance` + `overrides`; their descendants live in the node_asset.
     /// This is the list that is saved and snapshotted for undo.
-    nodes: Revised<Vec<Node>>,
+    nodes: Revised<Vec<Arc<Node>>>,
     /// Derived view with node instances expanded (root + descendants merged
     /// with overrides). Rebuilt from `nodes` on every mutation. The
     /// inspector and hierarchy read this; identical to `nodes` when no
     /// instances are present.
-    expanded_nodes: Revised<Vec<Node>>,
+    expanded_nodes: Revised<Vec<Arc<Node>>>,
     /// Per-expanded-node override provenance, keyed by expanded node id.
     expansion: Revised<HashMap<String, ExpansionMeta>>,
     /// Cache of resolved node_asset `NodeFile`s, keyed by their `instance` path.
     node_asset_sources: HashMap<String, NodeFile>,
-    saved_nodes: Revised<Vec<Node>>,
+    saved_nodes: Revised<Vec<Arc<Node>>>,
     assets: Revised<Vec<AssetEntry>>,
     saved_assets: Revised<Vec<AssetEntry>>,
     /// The attach list every consumer reads: the two halves below merged and

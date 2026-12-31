@@ -12,9 +12,9 @@ fn selection_refresh_updates_renderer_without_consuming_pending_frames() {
     let render = render();
     render.set_viewport_selection(&["previous-document-node".to_string()]);
     render.request_game_view(9);
-    let refresh = render.refresh_editor(&mut session, &[EditorRefreshHint::Inspector]);
+    render.refresh_editor(&mut session, &[EditorRefreshHint::Inspector]);
     assert_eq!(render.selected_viewport_node_id(), None);
-    assert_eq!(refresh.snapshot.selected_node_id, "");
+    assert_eq!(session.snapshot().selected_node_id, "");
     let state = render.state();
     assert_eq!(state.game_view_requests, 9);
     assert!(state.viewport_requests > 0 && state.asset_preview_requests > 0);
@@ -82,25 +82,27 @@ fn render() -> RenderCoordinator {
 }
 
 #[test]
-fn a_world_refresh_that_reflects_the_world_builds_one_snapshot() {
+fn a_refresh_builds_no_snapshot() {
     crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.new_world("assets/worlds/main.acacia");
     state.create_node();
     let mut session = EditorSession::from_state(state);
+    let selected = session.snapshot().selected_node_id;
+    assert!(!selected.is_empty(), "the new node is selected");
     let render = render();
     let builds = EditorSession::snapshot_builds();
 
-    let refresh = render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
+    let hints = render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
 
-    assert_eq!(EditorSession::snapshot_builds(), builds + 1);
-    assert_eq!(refresh.hints, [EditorRefreshHint::World]);
-    assert!(refresh.snapshot == session.snapshot(), "the snapshot shows the session");
+    assert_eq!(EditorSession::snapshot_builds(), builds);
+    assert_eq!(hints, [EditorRefreshHint::World]);
+    assert_eq!(render.selected_viewport_node_id(), Some(selected));
     render.shutdown();
 }
 
 #[test]
-fn a_world_refresh_that_fails_to_reflect_shows_the_failure_it_reported() {
+fn a_world_refresh_that_fails_to_reflect_reports_the_failure_to_the_console() {
     crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.new_world("assets/worlds/main.acacia");
@@ -113,17 +115,16 @@ fn a_world_refresh_that_fails_to_reflect_shows_the_failure_it_reported() {
     let mut session = EditorSession::from_state(state);
     let render = render();
 
-    let refresh = render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
+    let hints = render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
 
-    assert_eq!(refresh.hints, [EditorRefreshHint::World, EditorRefreshHint::Console]);
+    assert_eq!(hints, [EditorRefreshHint::World, EditorRefreshHint::Console]);
     assert!(
-        refresh
-            .snapshot
+        session
+            .snapshot()
             .console_entries
             .iter()
             .any(|entry| entry.message.contains("reflect serialize failed"))
     );
-    assert!(refresh.snapshot == session.snapshot(), "the snapshot shows the session");
     render.shutdown();
 }
 
@@ -148,11 +149,11 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     );
     let command = session.close_world_document();
     assert!(command.is_success());
-    let refresh = render.refresh_editor(&mut session, &command.refresh_hints);
+    render.refresh_editor(&mut session, &command.refresh_hints);
     assert!(!session.has_world());
     assert!(
-        !refresh
-            .snapshot
+        !session
+            .snapshot()
             .console_entries
             .iter()
             .any(|entry| entry.message.contains("reflect serialize failed"))

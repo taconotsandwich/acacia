@@ -17,7 +17,7 @@ fn instance_reference_revert_keeps_an_added_entry_still_reachable_from_another_r
         )
         .unwrap();
 
-    let authored = state.nodes.iter_mut().find(|node| node.id == instance_id).unwrap();
+    let authored = std::sync::Arc::make_mut(state.nodes.iter_mut().find(|node| node.id == instance_id).unwrap());
     let overrides = authored.overrides.as_mut().unwrap();
     let components = overrides
         .get_mut("components")

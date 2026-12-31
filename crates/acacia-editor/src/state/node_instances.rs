@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_api_desc::DescriptorId;
 use acacia_api_manifest::DescriptorManifest;
@@ -212,7 +213,10 @@ fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>,
     load_named_field_map(&scripts_dir).map(Some).map_err(NodeError::IO)
 }
 
-pub(super) fn canonicalized_authored_nodes(authored: &[Node], project_path: &str) -> Result<Vec<Node>, String> {
+pub(super) fn canonicalized_authored_nodes(
+    authored: &[Arc<Node>],
+    project_path: &str,
+) -> Result<Vec<Arc<Node>>, String> {
     let Some(field_map) = load_editor_field_map(project_path).map_err(|error| error.to_string())? else {
         return Ok(authored.to_vec());
     };
@@ -221,7 +225,7 @@ pub(super) fn canonicalized_authored_nodes(authored: &[Node], project_path: &str
         .map(|node| {
             let mut data = node.to_node_data().map_err(|error| error.to_string())?;
             normalize_node_data_script_fields(&mut data, &field_map).map_err(|error| error.to_string())?;
-            Ok(Node::from_node_data(data))
+            Ok(Arc::new(Node::from_node_data(data)))
         })
         .collect()
 }
@@ -240,15 +244,15 @@ fn is_override_contract_error(error: &NodeError) -> bool {
 }
 
 fn record_failed_stub(
-    node: &Node,
+    node: &Arc<Node>,
     source_path: &str,
     kind: ExpansionFailureKind,
     reason: String,
-    expanded: &mut Vec<Node>,
+    expanded: &mut Vec<Arc<Node>>,
     expansion: &mut HashMap<String, ExpansionMeta>,
     failures: &mut Vec<ExpansionFailure>,
 ) {
-    expanded.push(node.clone());
+    expanded.push(Arc::clone(node));
     expansion.insert(
         node.id.clone(),
         ExpansionMeta {
@@ -325,7 +329,7 @@ fn decode_canonical_components(
 /// per-expanded-node override provenance, and every instance that could not be
 /// expanded.
 pub(super) struct Expansion {
-    pub(super) nodes: Vec<Node>,
+    pub(super) nodes: Vec<Arc<Node>>,
     pub(super) meta: HashMap<String, ExpansionMeta>,
     pub(super) failures: Vec<ExpansionFailure>,
 }
@@ -339,7 +343,7 @@ pub(super) struct Expansion {
 /// [`decode_canonical_components`]); the resolver cache keeps the raw source
 /// files so Apply and engine-parity paths merge against the authored bytes.
 pub(super) fn build_expansion(
-    authored: &[Node],
+    authored: &[Arc<Node>],
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
     manifest: Option<&DescriptorManifest>,
@@ -358,7 +362,7 @@ pub(super) fn build_expansion(
 
     for node in authored {
         let Some(path) = node.instance.clone() else {
-            expanded.push(node.clone());
+            expanded.push(Arc::clone(node));
             continue;
         };
         let mut node_data = match node.to_node_data() {
@@ -447,7 +451,7 @@ pub(super) fn build_expansion(
             if !provenance.is_empty() {
                 member_provenance.insert(expanded_node.id.to_string(), provenance);
             }
-            member_nodes.push(Node::from_node_data(expanded_node));
+            member_nodes.push(Arc::new(Node::from_node_data(expanded_node)));
         }
         for member in &subtree.meta {
             let baseline_node = cache.get(&member.source_path).and_then(|file| {

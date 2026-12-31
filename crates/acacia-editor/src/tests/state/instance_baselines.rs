@@ -194,7 +194,7 @@ fn f32_override_and_inspect_match_widened_prefab_baseline_while_f64_stays_exact(
         "FloatCompare".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
-    state.set_nodes(vec![state.nodes[0].clone(), plain]);
+    state.set_nodes(vec![(*state.nodes[0]).clone(), plain]);
     state
         .set_node_component_field(&plain_id, "FloatCompare", "gain", "0.3")
         .unwrap();

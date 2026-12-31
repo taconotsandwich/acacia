@@ -25,9 +25,9 @@ fn part_of(session: &EditorSession, instance: &str) -> String {
         .nodes
         .iter()
         .find(|node| node.parent_id.as_deref() == Some(instance) && node.name == "Part")
-        .cloned()
         .expect("the instance holds Part")
         .id
+        .clone()
 }
 
 fn position(session: &EditorSession, id: &str) -> [f32; 3] {

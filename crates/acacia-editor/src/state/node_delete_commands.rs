@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
@@ -141,6 +142,7 @@ impl EditorState {
             .nodes
             .iter()
             .filter(|child| child.parent_id.as_deref() == Some(id))
+            .map(|child| &**child)
             .collect();
         children.sort_by_key(|child| child.order);
         let children: Vec<String> = children.into_iter().map(|child| child.id.clone()).collect();
@@ -154,7 +156,12 @@ impl EditorState {
             let dimension = self.node_dimension_for_id(child);
             self.check_dimension_edge(DimensionEdgeFraming::Reparent { child_id: child }, dimension, parent)?;
             self.keep_world_transform(&mut after.nodes, child, parent)?;
-            if let Some(lifted) = after.nodes.iter_mut().find(|candidate| candidate.id == *child) {
+            if let Some(lifted) = after
+                .nodes
+                .iter_mut()
+                .find(|candidate| candidate.id == *child)
+                .map(Arc::make_mut)
+            {
                 lifted.parent_id = node.parent_id.clone();
             }
         }
@@ -182,7 +189,7 @@ impl EditorState {
 }
 
 /// The index of `node` among its siblings, by order.
-fn sibling_slot(nodes: &[Node], node: &Node) -> usize {
+fn sibling_slot(nodes: &[Arc<Node>], node: &Node) -> usize {
     nodes
         .iter()
         .filter(|sibling| sibling.parent_id == node.parent_id && sibling.order < node.order)
@@ -199,7 +206,11 @@ fn sibling_slot(nodes: &[Node], node: &Node) -> usize {
 /// ancestor survives (the whole chain up to some root was deleted), falls
 /// back to a surviving sibling at the same level -- preferring the previous
 /// sibling by order, else the next one.
-fn fallback_selection_after_delete(before_nodes: &[Node], deleted: &HashSet<String>, target: &Node) -> Option<String> {
+fn fallback_selection_after_delete(
+    before_nodes: &[Arc<Node>],
+    deleted: &HashSet<String>,
+    target: &Node,
+) -> Option<String> {
     let mut parent_id = target.parent_id.clone();
     while let Some(id) = parent_id {
         if !deleted.contains(&id) {

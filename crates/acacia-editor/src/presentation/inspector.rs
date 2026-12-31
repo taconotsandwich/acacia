@@ -36,6 +36,7 @@ use crate::state::{
 };
 use acacia_editor_theme::Rgba8;
 use std::collections::HashSet;
+use std::sync::Arc;
 mod rgba;
 pub use rgba::parse_swatch_color;
 use rgba::{color_channel_parts, rgba_row};
@@ -161,7 +162,7 @@ fn is_internal_node_field(field: &InspectorField) -> bool {
 /// while building each row, without an extra allocation.
 pub struct InspectorOptions<'a> {
     pub assets: &'a [AssetEntry],
-    pub nodes: &'a [Node],
+    pub nodes: &'a [Arc<Node>],
 }
 
 impl<'a> InspectorOptions<'a> {
@@ -230,7 +231,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
                 raw_value = String::from(field.value.as_str());
                 value = resolve_reference_label(
                     &field.value,
-                    options.nodes.iter().map(|node| (node.id.as_str(), node)),
+                    options.nodes.iter().map(|node| (node.id.as_str(), &**node)),
                     entity_label,
                 );
             }

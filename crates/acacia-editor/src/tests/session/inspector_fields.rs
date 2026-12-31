@@ -695,7 +695,13 @@ fn multi_select_keeps_non_opted_in_custom_component_editor_and_field_drawer_read
         "Game.Health".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
-    let first = session.snapshot().nodes.iter().next().cloned().unwrap();
+    let first = session
+        .snapshot()
+        .nodes
+        .iter()
+        .next()
+        .map(|node| (**node).clone())
+        .unwrap();
     let mut state = EditorState::default();
     state.set_project("Drawers", "/tmp/inspector-multi-drawers", "Loaded");
     state.set_script_behavior_manifest(session.snapshot().script_behaviors, None);
@@ -764,7 +770,13 @@ fn multi_select_mounts_opted_in_custom_component_editors_and_field_drawers_on_ev
         "Game.Health".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
-    let first = session.snapshot().nodes.iter().next().cloned().unwrap();
+    let first = session
+        .snapshot()
+        .nodes
+        .iter()
+        .next()
+        .map(|node| (**node).clone())
+        .unwrap();
     let mut state = EditorState::default();
     state.set_project("Drawers", "/tmp/inspector-multi-drawers", "Loaded");
     state.set_script_behavior_manifest(session.snapshot().script_behaviors, None);

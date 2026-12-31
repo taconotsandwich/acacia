@@ -517,12 +517,7 @@ impl EditorServices {
         // session as it is.
         let answered = (drained == 0 && self.snapshots.version() != version && is_query(&request.api))
             .then(|| self.snapshots.read().snapshot);
-        let hints = match &answered {
-            Some(snapshot) => self
-                .render
-                .refresh_from(&mut self.session.borrow_mut(), snapshot, &hints),
-            None => self.render.refresh_editor(&mut self.session.borrow_mut(), &hints).hints,
-        };
+        let hints = self.render.refresh_editor(&mut self.session.borrow_mut(), &hints);
         outcome.response.refresh_hints = hints.iter().map(|hint| format!("{hint:?}")).collect();
         // A run's own steps end first, so that a job one starts is followed by
         // that run and not adopted.
@@ -552,7 +547,7 @@ impl EditorServices {
     ) -> acacia_editor::session::EditorCommandResult {
         let mut session = self.session.borrow_mut();
         let mut result = job(&mut session);
-        result.refresh_hints = self.render.refresh_editor(&mut session, &result.refresh_hints).hints;
+        result.refresh_hints = self.render.refresh_editor(&mut session, &result.refresh_hints);
         result
     }
 

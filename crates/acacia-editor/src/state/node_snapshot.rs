@@ -2,6 +2,7 @@
 //! outside the undo history can be put back.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use acacia_node::{NODE_FILE_FORMAT, NodeFile, NodeHeader, NodeSettings, validate_dimension_edge_kinds};
 use uuid::Uuid;
@@ -83,7 +84,7 @@ impl NodeSnapshot {
 
 /// Refuse `node_id` in `nodes` under a parent of a kind the hierarchy does
 /// not allow it under.
-fn check_parent_kind(nodes: &[Node], node_id: &str) -> Result<(), EditorStateError> {
+fn check_parent_kind(nodes: &[Arc<Node>], node_id: &str) -> Result<(), EditorStateError> {
     let find = |id: &str| nodes.iter().find(|node| node.id == id);
     let Some(node) = find(node_id) else {
         return Ok(());
@@ -133,6 +134,7 @@ impl EditorState {
             .iter()
             .enumerate()
             .filter(|(_, node)| ids.contains(&node.id))
+            .map(|(index, node)| (index, &**node))
             .collect())
     }
 
@@ -179,7 +181,12 @@ impl EditorState {
     pub(crate) fn restore_node_snapshot(&mut self, snapshot: &NodeSnapshot) -> Result<(), EditorStateError> {
         let mut after = self.current_world_state();
         for (captured, index) in snapshot.nodes.iter().zip(&snapshot.indices) {
-            match after.nodes.iter_mut().find(|node| node.id == captured.id) {
+            match after
+                .nodes
+                .iter_mut()
+                .find(|node| node.id == captured.id)
+                .map(Arc::make_mut)
+            {
                 Some(node) => {
                     node.parent_id.clone_from(&captured.parent_id);
                     node.order = captured.order;
@@ -191,13 +198,14 @@ impl EditorState {
                 }
                 None => {
                     let at = (*index).min(after.nodes.len());
-                    after.nodes.insert(at, captured.clone());
+                    after.nodes.insert(at, Arc::new(captured.clone()));
                 }
             }
         }
         let parent = &snapshot.root().parent_id;
         for node in after.nodes.iter_mut().filter(|node| node.parent_id == *parent) {
             if let Some(order) = snapshot.sibling_orders.get(&node.id) {
+                let node = Arc::make_mut(node);
                 node.order = *order;
                 node.refresh_inspector_fields();
             }
@@ -227,7 +235,7 @@ impl EditorState {
             .position(|node| node.id == captured.id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(captured.id.clone()))?;
         let mut after = self.current_world_state();
-        let node = &mut after.nodes[index];
+        let node = Arc::make_mut(&mut after.nodes[index]);
         if self.expansion.contains_key(node_id) {
             node.overrides.clone_from(&captured.overrides);
         } else {

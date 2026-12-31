@@ -216,7 +216,7 @@ pub(super) fn graph_reference_component_state() -> (EditorState, String, u64, u6
 pub(super) fn graph_reference_script_state() -> (EditorState, String, u64, u64) {
     let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
     let fields = state.find_component_descriptor("Owner").unwrap().fields.clone();
-    let mut node = state.nodes.remove(0);
+    let mut node = std::sync::Arc::unwrap_or_clone(state.nodes.remove(0));
     let owner = node.components.remove("Owner").unwrap();
     node.scripts.insert("Game.OwnerScript".to_string(), owner);
     state.set_script_behavior_manifest(
@@ -243,7 +243,9 @@ pub(super) fn graph_reference_component_and_script_state() -> (EditorState, Stri
     let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
     let fields = state.find_component_descriptor("Owner").unwrap().fields.clone();
     let owner = state.nodes[0].components["Owner"].clone();
-    state.nodes[0].scripts.insert("Game.OwnerScript".to_string(), owner);
+    std::sync::Arc::make_mut(&mut state.nodes[0])
+        .scripts
+        .insert("Game.OwnerScript".to_string(), owner);
     state.set_script_behavior_manifest(
         vec![{
             let mut behavior = ScriptBehaviorEntry::managed(

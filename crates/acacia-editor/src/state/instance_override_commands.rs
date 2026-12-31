@@ -1,5 +1,6 @@
 use acacia_api_desc::FieldId;
 use acacia_node::NodeFile;
+use std::sync::Arc;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::field_hints::clamp_to_range;
@@ -212,12 +213,12 @@ impl EditorState {
             return Ok(());
         };
         let _ = read_override_delta(Some(existing), &root_id)?;
-        let mut next_root = self.nodes[index].clone();
+        let mut next_root = (*self.nodes[index]).clone();
         next_root.overrides = None;
         next_root.refresh_inspector_fields();
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_root;
+        after.nodes[index] = Arc::new(next_root);
         after.viewport_status = format!("Reverted all overrides on {label_name}.");
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
@@ -281,8 +282,8 @@ impl EditorState {
             let _ = read_override_delta(Some(existing), &root_id)?;
         }
         let mut after = self.current_world_state();
-        after.nodes[index].overrides = None;
-        after.nodes[index].refresh_inspector_fields();
+        Arc::make_mut(&mut after.nodes[index]).overrides = None;
+        Arc::make_mut(&mut after.nodes[index]).refresh_inspector_fields();
         after.viewport_status = format!("Applied overrides to {path}.");
         let sources_before = self.node_asset_sources.clone();
         let mut sources_after = sources_before.clone();
@@ -324,7 +325,7 @@ impl EditorState {
                     .get(&node.id)
                     .is_some_and(|meta| meta.instance_root_id == root_id)
             })
-            .cloned()
+            .map(|node| (**node).clone())
             .collect::<Vec<_>>();
         if replacement.is_empty() {
             return Err(EditorStateError::NotNodeInstance(entity.to_string()));
@@ -343,7 +344,9 @@ impl EditorState {
         }
         let label_name = self.nodes[root_index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes.splice(root_index..=root_index, replacement);
+        after
+            .nodes
+            .splice(root_index..=root_index, replacement.into_iter().map(Arc::new));
         after.selection = SelectionState::node(entity.to_string());
         after.viewport_status = "Unpacked node instance.".to_string();
         self.execute_command(EditorCommand::World {
@@ -393,12 +396,12 @@ impl EditorState {
         if next_overrides == self.nodes[index].overrides {
             return Ok(());
         }
-        let mut next_root = self.nodes[index].clone();
+        let mut next_root = (*self.nodes[index]).clone();
         next_root.overrides = next_overrides;
         next_root.refresh_inspector_fields();
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_root;
+        after.nodes[index] = Arc::new(next_root);
         after.viewport_status = format!("{verb} {label_name} {component}.{field}.");
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),

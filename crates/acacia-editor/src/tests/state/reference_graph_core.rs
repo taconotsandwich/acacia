@@ -3,15 +3,18 @@ use super::*;
 #[test]
 fn component_remove_and_reset_sweep_only_their_unreachable_cycle_with_exact_undo() {
     let (mut state, node_id, _, _) = graph_reference_component_and_script_state();
-    state.nodes[0].components.get_mut("Owner").unwrap()["holder"]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
+        .components
+        .get_mut("Owner")
+        .unwrap()["holder"]
         .as_table_mut()
         .unwrap()
         .insert("target".to_string(), acacia_binary::Value::Integer(4));
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .refs
         .insert(4, direct_reference_entry("Game.EnemyTarget", 10, 5))
         .unwrap();
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .refs
         .insert(5, direct_reference_entry("Game.FriendlyTarget", 20, 4))
         .unwrap();
@@ -38,15 +41,18 @@ fn component_remove_and_reset_sweep_only_their_unreachable_cycle_with_exact_undo
 #[test]
 fn script_detach_sweeps_only_its_unreachable_cycle_and_undo_restores_it() {
     let (mut state, node_id, _, _) = graph_reference_component_and_script_state();
-    state.nodes[0].scripts.get_mut("Game.OwnerScript").unwrap()["holder"]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
+        .scripts
+        .get_mut("Game.OwnerScript")
+        .unwrap()["holder"]
         .as_table_mut()
         .unwrap()
         .insert("target".to_string(), acacia_binary::Value::Integer(4));
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .refs
         .insert(4, direct_reference_entry("Game.EnemyTarget", 10, 5))
         .unwrap();
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .refs
         .insert(5, direct_reference_entry("Game.FriendlyTarget", 20, 4))
         .unwrap();
@@ -202,7 +208,7 @@ fn graph_reference_picker_threads_fixed_nested_and_all_dynamic_role_paths() {
 #[test]
 fn picker_mark_sweep_preserves_reachable_cycles_and_collects_orphan_cycles() {
     let (mut state, node_id, enemy_id, friendly_id) = graph_reference_component_state();
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .components
         .get_mut("Owner")
         .unwrap()
@@ -218,7 +224,10 @@ fn picker_mark_sweep_preserves_reachable_cycles_and_collects_orphan_cycles() {
         (8, direct_reference_entry("Game.EnemyTarget", 10, 9)),
         (9, direct_reference_entry("Game.FriendlyTarget", 20, 8)),
     ] {
-        state.nodes[0].refs.insert(rid, entry).unwrap();
+        std::sync::Arc::make_mut(&mut state.nodes[0])
+            .refs
+            .insert(rid, entry)
+            .unwrap();
     }
     state.rebuild_expanded();
 
@@ -241,7 +250,7 @@ fn picker_mark_sweep_preserves_reachable_cycles_and_collects_orphan_cycles() {
 #[test]
 fn graph_edit_fails_loudly_when_an_owner_descriptor_is_unknown() {
     let (mut state, node_id, _, friendly_id) = graph_reference_component_state();
-    state.nodes[0].components.insert(
+    std::sync::Arc::make_mut(&mut state.nodes[0]).components.insert(
         "UnknownOwner".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
@@ -265,7 +274,10 @@ fn same_type_noop_and_whole_document_pass_collect_preexisting_orphans() {
         (8, direct_reference_entry("Game.EnemyTarget", 10, 9)),
         (9, direct_reference_entry("Game.FriendlyTarget", 20, 8)),
     ] {
-        state.nodes[0].refs.insert(rid, entry).unwrap();
+        std::sync::Arc::make_mut(&mut state.nodes[0])
+            .refs
+            .insert(rid, entry)
+            .unwrap();
     }
     state.rebuild_expanded();
     let history_before = state.history.undo_stack.len();
@@ -286,7 +298,7 @@ fn same_type_noop_and_whole_document_pass_collect_preexisting_orphans() {
 #[test]
 fn project_save_boundary_sweeps_preexisting_orphan_cycle_before_writing() {
     let (fixture, _, _, _) = graph_reference_component_state();
-    let node = fixture.nodes[0].clone();
+    let node = (*fixture.nodes[0]).clone();
     let manifest = fixture.component_manifest.clone().unwrap();
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(temp.path().join("assets/worlds")).unwrap();
@@ -302,11 +314,11 @@ fn project_save_boundary_sweeps_preexisting_orphan_cycle_before_writing() {
     };
     state.set_world_document("assets/worlds/main.acacia", &header);
     state.set_nodes(vec![node]);
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .refs
         .insert(8, direct_reference_entry("Game.EnemyTarget", 10, 9))
         .unwrap();
-    state.nodes[0]
+    std::sync::Arc::make_mut(&mut state.nodes[0])
         .refs
         .insert(9, direct_reference_entry("Game.FriendlyTarget", 20, 8))
         .unwrap();

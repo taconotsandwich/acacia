@@ -20,7 +20,7 @@ pub struct EditorPanelSnapshot {
     pub log_panel: crate::presentation::activity::LogPanel,
     pub project_name: String,
     pub project_path: String,
-    pub nodes: Revised<Vec<Node>>,
+    pub nodes: Revised<Vec<Arc<Node>>>,
     pub inspector_fields: Vec<InspectorField>,
     pub assets: Revised<Vec<AssetEntry>>,
     pub camera_renderer_defaults: HashMap<String, String>,
@@ -156,7 +156,7 @@ pub struct EditorPanelSnapshot {
     pub package_refresh_recovery_message: String,
     /// The running world as the Hierarchy lists it while Play runs, as the
     /// editor last heard of it, or `None` while it holds none. Session-owned.
-    pub play_nodes: Option<Arc<Vec<Node>>>,
+    pub play_nodes: Option<Arc<Vec<Arc<Node>>>>,
     /// What a game of the role the Hierarchy is viewed as would not load, or
     /// `None` while it is viewed as both and while Play runs. Session-owned.
     pub(crate) outside_role: Option<Arc<crate::presentation::role_view::OutsideWorld>>,

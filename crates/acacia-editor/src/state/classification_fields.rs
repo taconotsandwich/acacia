@@ -138,7 +138,7 @@ impl super::EditorState {
         if let Some(old) = old.filter(|old| *old != new) {
             let before = self.current_world_state();
             let mut after = before.clone();
-            for node in after.nodes.iter_mut() {
+            for node in after.nodes.iter_mut().map(std::sync::Arc::make_mut) {
                 rewrite_tags(&mut node.components, old, new)?;
                 if let Some(overrides) = &mut node.overrides {
                     rewrite_tags(overrides, old, new)?;
@@ -210,6 +210,7 @@ impl super::EditorState {
             .nodes
             .iter_mut()
             .find(|node| node.id == node_id)
+            .map(std::sync::Arc::make_mut)
             .ok_or_else(|| super::EditorStateError::InvalidNodeId(node_id.to_string()))?;
         super::component_tables::ensure_component_table(&mut node.components, component)
             .insert(field.to_string(), value);

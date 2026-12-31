@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_api_desc::DescriptorKey;
 
@@ -181,6 +182,7 @@ impl EditorState {
         let nodes: Vec<&Node> = ids
             .iter()
             .filter_map(|id| self.expanded_nodes.iter().find(|node| &node.id == id))
+            .map(|node| &**node)
             .collect();
         let Some(active) = nodes.first() else {
             self.clear_selection();
@@ -198,7 +200,7 @@ impl EditorState {
     /// first id either world holds becomes the active node. The history
     /// records selections in the authored world alone, so this one is not
     /// recorded.
-    pub(crate) fn select_running_nodes(&mut self, ids: &[String], running: &[Node]) -> bool {
+    pub(crate) fn select_running_nodes(&mut self, ids: &[String], running: &[Arc<Node>]) -> bool {
         let authored = |id: &str| self.expanded_nodes.iter().any(|node| node.id == id);
         let held = |id: &str| running.iter().any(|node| node.id == id);
         if !ids.iter().any(|id| !authored(id) && held(id)) {
@@ -208,7 +210,7 @@ impl EditorState {
         true
     }
 
-    pub(crate) fn set_running_node_selection(&mut self, ids: &[String], running: &[Node]) {
+    pub(crate) fn set_running_node_selection(&mut self, ids: &[String], running: &[Arc<Node>]) {
         let authored = |id: &str| self.expanded_nodes.iter().any(|node| node.id == id);
         let held = |id: &str| running.iter().any(|node| node.id == id);
         let valid: Vec<String> = ids.iter().filter(|id| authored(id) || held(id)).cloned().collect();
@@ -259,7 +261,7 @@ impl EditorState {
     /// on, does not hold: they leave the selection, the Inspector lock and,
     /// when only a running game held them, the selections the history
     /// restores.
-    pub(crate) fn keep_selection_in(&mut self, world: &[Node]) {
+    pub(crate) fn keep_selection_in(&mut self, world: &[Arc<Node>]) {
         let held: HashSet<&str> = world.iter().map(|node| node.id.as_str()).collect();
         let is_gone = |id: &str| !held.contains(id);
         let gone = self.running_node_ids.iter().filter(|id| is_gone(id)).cloned().collect();
@@ -271,7 +273,7 @@ impl EditorState {
     }
 
     /// The selected nodes `world` holds, in their order.
-    fn selected_in(&self, world: &[Node]) -> Vec<String> {
+    fn selected_in(&self, world: &[Arc<Node>]) -> Vec<String> {
         let held = |id: &&String| world.iter().any(|node| node.id == **id);
         self.selected_node_ids.iter().filter(held).cloned().collect()
     }
@@ -343,7 +345,10 @@ impl EditorState {
         if self.selected_node_id.is_empty() {
             return None;
         }
-        self.expanded_nodes.iter().find(|node| node.id == self.selected_node_id)
+        self.expanded_nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+            .map(|node| &**node)
     }
 
     /// Current project assets as shown by the Assets panel.

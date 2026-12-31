@@ -6,6 +6,7 @@ fn knob(state: &EditorState) -> Node {
         .iter()
         .find(|node| node.name == "Knob")
         .expect("Knob expands from the fragment")
+        .as_ref()
         .clone()
 }
 

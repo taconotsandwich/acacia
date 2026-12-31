@@ -192,10 +192,11 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         .insert(path.to_string(), typed_node_asset_file(100.0));
     attach_world_document(&mut state);
     let id = state.instantiate_node_asset(path, None).unwrap();
-    state.nodes.iter_mut().find(|node| node.id == id).unwrap().overrides = Some(acacia_binary::Table::from_iter([(
-        "components".to_string(),
-        acacia_binary::Value::Table(acacia_binary::Table::new()),
-    )]));
+    std::sync::Arc::make_mut(state.nodes.iter_mut().find(|node| node.id == id).unwrap()).overrides =
+        Some(acacia_binary::Table::from_iter([(
+            "components".to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        )]));
 
     let nodes_before = state.nodes.clone();
     let history_before = state.history.undo_stack.len();
@@ -272,7 +273,7 @@ fn unresolved_instance_stays_as_failed_stub_and_reports_once_across_rebuilds() {
     assert!(failures[0].message.contains(&instance_id));
     assert!(failures[0].message.contains(&reason));
 
-    state.nodes[0].instance = Some("node_asset://different-missing".to_string());
+    std::sync::Arc::make_mut(&mut state.nodes[0]).instance = Some("node_asset://different-missing".to_string());
     state.rebuild_expanded();
     assert_eq!(
         state

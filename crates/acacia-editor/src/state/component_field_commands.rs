@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_api_desc::{FieldDescriptor, FieldType};
 
@@ -135,7 +136,7 @@ impl EditorState {
             if !currently_set {
                 return Ok(());
             }
-            let mut next_node = self.nodes[index].clone();
+            let mut next_node = Node::clone(&self.nodes[index]);
             if let Some(table) = next_node
                 .components
                 .get_mut(component)
@@ -171,7 +172,7 @@ impl EditorState {
             )
         };
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = Node::clone(&self.nodes[index]);
         {
             let table = ensure_component_table(&mut next_node.components, component);
             if !nested
@@ -243,7 +244,7 @@ impl EditorState {
         let descriptor = self
             .find_component_descriptor(component)
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = Node::clone(&self.nodes[index]);
         let table = ensure_component_table(&mut next_node.components, component);
         if field_path_value(table, segments).is_some() {
             return Ok(());
@@ -263,7 +264,7 @@ impl EditorState {
         next_node.refresh_inspector_fields();
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        after.nodes[index] = Arc::new(next_node);
         after.viewport_status = format!("Edited {label_name} {owner}.");
 
         self.execute_command(EditorCommand::World {
@@ -354,7 +355,7 @@ impl EditorState {
         let descriptor = self
             .find_component_descriptor(component)
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = Node::clone(&self.nodes[index]);
         {
             let table = ensure_component_table(&mut next_node.components, component);
             materialize_field_path(table, &descriptor.fields, &segments)

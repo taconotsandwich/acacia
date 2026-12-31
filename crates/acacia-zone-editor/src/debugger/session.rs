@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_app::ZoneLayerSettings;
 use acacia_asset::ProjectImportStore;
@@ -42,7 +43,7 @@ pub fn evaluate_snapshot(
 }
 
 fn evaluate_nodes_and_project(
-    nodes: &[Node],
+    nodes: &[Arc<Node>],
     descriptors: &[acacia_api_desc::ComponentDescriptor],
     project_dir: Option<&Path>,
     request: &ZoneDebugQueryRequest,
@@ -61,7 +62,7 @@ fn evaluate_nodes_and_project(
     let store = project_dir.and_then(|dir| ProjectImportStore::open_immutable(dir).ok());
     let mut loaded_profiles: HashMap<AssetId, Handle<ZoneProfile>> = HashMap::new();
 
-    let node_map: HashMap<&str, &Node> = nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let node_map: HashMap<&str, &Node> = nodes.iter().map(|n| (n.id.as_str(), &**n)).collect();
     let mut anchors = Vec::new();
     let anchor_descs = collect_anchor_descriptors(descriptors);
 

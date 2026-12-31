@@ -5,6 +5,7 @@
 //! transforms.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_node::{NodeDimension, TransformData2D, TransformData3D};
 use glam::{Affine2, Mat4, Quat, Vec2, Vec3};
@@ -87,7 +88,7 @@ impl EditorState {
     /// holds. A general node has no transform and keeps none.
     pub(super) fn keep_world_transform(
         &self,
-        nodes: &mut [Node],
+        nodes: &mut [Arc<Node>],
         node_id: &str,
         new_parent: Option<&str>,
     ) -> Result<(), EditorStateError> {
@@ -105,7 +106,7 @@ impl EditorState {
                 let world = (provider.compose)(&chain(&self.nodes, Some(node_id), NodeDimension::D3, transform_3d));
                 let parent = chain(nodes, new_parent, NodeDimension::D3, transform_3d);
                 let local = (provider.localize)(&parent, &world);
-                if let Some(target) = nodes.iter_mut().find(|node| node.id == node_id) {
+                if let Some(target) = nodes.iter_mut().find(|node| node.id == node_id).map(Arc::make_mut) {
                     target.position = local.position;
                     target.rotation = local.rotation;
                     target.scale = local.scale;
@@ -118,7 +119,7 @@ impl EditorState {
                 let world = (provider.compose)(&chain(&self.nodes, Some(node_id), NodeDimension::D2, transform_2d));
                 let parent = chain(nodes, new_parent, NodeDimension::D2, transform_2d);
                 let local = (provider.localize)(&parent, &world);
-                if let Some(target) = nodes.iter_mut().find(|node| node.id == node_id) {
+                if let Some(target) = nodes.iter_mut().find(|node| node.id == node_id).map(Arc::make_mut) {
                     target.transform_2d = Some(local);
                     target.refresh_inspector_fields();
                 }
@@ -143,7 +144,7 @@ fn transform_2d(node: &Node) -> TransformData2D {
 /// The local transforms of `start` and its unbroken run of `dimension`
 /// ancestors, root first; empty when `start` is no node of `dimension`. A
 /// node of `dimension` under `start` composes with this chain.
-fn chain<T>(nodes: &[Node], start: Option<&str>, dimension: NodeDimension, local: fn(&Node) -> T) -> Vec<T> {
+fn chain<T>(nodes: &[Arc<Node>], start: Option<&str>, dimension: NodeDimension, local: fn(&Node) -> T) -> Vec<T> {
     let mut chain = Vec::new();
     let mut visited = HashSet::new();
     let mut next = start;

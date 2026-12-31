@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use acacia_node::NodeSettings;
 use uuid::Uuid;
@@ -20,7 +21,7 @@ pub(super) struct WorldDocumentMetadata {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct WorldState {
-    pub(super) nodes: Revised<Vec<Node>>,
+    pub(super) nodes: Revised<Vec<Arc<Node>>>,
     pub(super) selection: SelectionState,
     pub(super) viewport_status: String,
 }

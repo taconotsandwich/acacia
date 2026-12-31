@@ -5,6 +5,7 @@ use super::node_instance_overrides::{
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError, Node, NodeDimension};
+use std::sync::Arc;
 
 impl EditorState {
     fn transform_override_delta_for(
@@ -57,12 +58,12 @@ impl EditorState {
         prune_overrides(&mut overrides);
         let next_overrides = if overrides.is_empty() { None } else { Some(overrides) };
 
-        let mut next_root = base.nodes[index].clone();
+        let mut next_root = Node::clone(&base.nodes[index]);
         next_root.overrides = next_overrides;
         next_root.refresh_inspector_fields();
 
         let mut next = base.clone();
-        next.nodes[index] = next_root;
+        next.nodes[index] = Arc::new(next_root);
         next.selection = SelectionState::node(node.id.clone());
         next.viewport_status = viewport_status;
         Ok(next)

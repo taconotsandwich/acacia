@@ -198,7 +198,7 @@ fn hierarchy_changed_diff_handles_ten_thousand_nodes_via_map() {
     state.new_world("assets/worlds/large.acacia");
     let root_id = state.expanded_nodes()[0].id.clone();
     let mut nodes = Vec::with_capacity(10_000);
-    nodes.push(state.expanded_nodes()[0].clone());
+    nodes.push((*state.expanded_nodes()[0]).clone());
     for index in 1..10_000 {
         let mut node = Node::new(format!("node-{index:05}"), format!("Item {index}"));
         node.parent_id = Some(root_id.clone());

@@ -177,7 +177,7 @@ fn range_on_an_array_bounds_and_clamps_its_elements() {
         field("counts", array(FieldType::I64), &range(0.0, 10.0)),
     ]);
     let id = Uuid::from_u128(0x7).to_string();
-    let mut node = state.nodes[0].clone();
+    let mut node = (*state.nodes[0]).clone();
     let values = |values: Vec<acacia_binary::Value>| acacia_binary::Value::Array(values);
     for tables in [&mut node.components, &mut node.scripts] {
         for table in tables.values_mut() {
@@ -370,7 +370,7 @@ fn a_number_row_carries_its_raw_value() {
         ),
     ]);
     let id = Uuid::from_u128(0x7).to_string();
-    let mut node = state.nodes[0].clone();
+    let mut node = (*state.nodes[0]).clone();
     for tables in [&mut node.components, &mut node.scripts] {
         for table in tables.values_mut() {
             let table = table.as_table_mut().unwrap();

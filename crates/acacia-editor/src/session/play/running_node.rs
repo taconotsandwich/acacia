@@ -17,7 +17,7 @@ use crate::state::{EditorState, EditorStateError, Node};
 
 impl EditorSession {
     /// The running world's nodes, while the editor holds them.
-    pub(in crate::session) fn play_world_nodes(&self) -> Option<Arc<Vec<Node>>> {
+    pub(in crate::session) fn play_world_nodes(&self) -> Option<Arc<Vec<Arc<Node>>>> {
         self.play.focused().live_nodes()
     }
 

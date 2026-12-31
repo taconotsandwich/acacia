@@ -8,7 +8,7 @@ use crate::presentation::role_view::RoleView;
 #[test]
 fn a_running_world_is_viewed_as_it_was_loaded_and_the_role_comes_back() {
     let mut state = lamp_state();
-    let lamp = state.snapshot().nodes.remove(0);
+    let lamp = std::sync::Arc::unwrap_or_clone(state.snapshot().nodes.remove(0));
     state.set_nodes(vec![in_role(lamp, "server")]);
     let mut session = EditorSession::from_state(state);
     session.presentation_mut().hierarchy.role = RoleScope::Client;

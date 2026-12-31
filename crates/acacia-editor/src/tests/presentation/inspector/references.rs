@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn entity_row_resolves_name_and_carries_raw_value() {
-    let nodes = vec![node("node-1", "Camera", None, 0), node("node-2", "Light", None, 1)];
+    let nodes = [node("node-1", "Camera", None, 0), node("node-2", "Light", None, 1)].map(std::sync::Arc::new);
     let field = ref_field("node", "node-2");
     let row = inspector_row(&field, &options(&[], &nodes));
 
@@ -12,7 +12,7 @@ fn entity_row_resolves_name_and_carries_raw_value() {
 
 #[test]
 fn entity_row_marks_dangling_reference() {
-    let nodes = vec![node("node-1", "Camera", None, 0)];
+    let nodes = [std::sync::Arc::new(node("node-1", "Camera", None, 0))];
     let field = ref_field("node", "ghost-id");
     let row = inspector_row(&field, &options(&[], &nodes));
 

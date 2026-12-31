@@ -547,7 +547,7 @@ fn diagnostics_flag_duplicates_out_of_range_bones_controller_body_and_zero_weigh
     left_arm.parent_id = Some("body_pelvis".into());
     let mut right_arm = Node::new_with_dimension("right_arm", "Arm", NodeDimension::D3);
     right_arm.parent_id = Some("body_spine".into());
-    let mut nodes = state.snapshot().nodes.to_vec();
+    let mut nodes: Vec<Node> = state.snapshot().nodes.iter().map(|node| (**node).clone()).collect();
     nodes.push(left_arm);
     nodes.push(right_arm);
     state.set_nodes(nodes);

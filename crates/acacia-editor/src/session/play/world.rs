@@ -22,7 +22,7 @@ use super::{PlayFrame, SessionPlayError};
 pub(super) struct PlayWorld {
     mirror: PlayWorldMirror,
     /// The mirror's nodes as the panels read them, rebuilt when it changes.
-    nodes: Arc<Vec<Node>>,
+    nodes: Arc<Vec<Arc<Node>>>,
     /// What the panels shown now read of the world, or `None` while none of
     /// them is shown.
     view: Option<PlayWorldView>,
@@ -63,7 +63,7 @@ impl PlayWorld {
             self.mirror
                 .nodes()
                 .iter()
-                .map(|node| Node::from_node_data(node.clone()))
+                .map(|node| Arc::new(Node::from_node_data(node.clone())))
                 .collect(),
         );
         self.generation += 1;
@@ -224,7 +224,7 @@ impl PlayInstance {
 
     /// The running world as the Hierarchy lists it, once the editor holds
     /// one.
-    pub(super) fn live_nodes(&self) -> Option<Arc<Vec<Node>>> {
+    pub(super) fn live_nodes(&self) -> Option<Arc<Vec<Arc<Node>>>> {
         (self.state.is_active() && self.world.mirror.revision() != 0).then(|| Arc::clone(&self.world.nodes))
     }
 
@@ -234,7 +234,7 @@ impl PlayInstance {
         if !self.state.is_active() || inspected.to_string() != id {
             return None;
         }
-        self.world.nodes.iter().find(|node| node.id == id)
+        self.world.nodes.iter().find(|node| node.id == id).map(|node| &**node)
     }
 
     /// The camera the game draws with, or why it shows no picture.
