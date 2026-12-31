@@ -107,7 +107,8 @@ pub struct TileDef3D {
     /// tile, as a child of the tilemap placed as the tile's parts are:
     /// at the cell's anchor point, turned by the cell's orientation. The
     /// asset has exactly one root. The instance goes when the cell's tile
-    /// changes.
+    /// changes. An asset that is not a node asset is refused when the
+    /// tilemap spawns it, with one error, and its cells hold no instance.
     pub scene: Option<AssetRef<NodeAsset>>,
     /// Whether the tile draws its parts. A scene tile whose scene brings
     /// its own visuals turns this off; collision and navigation do not

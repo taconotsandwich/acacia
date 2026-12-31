@@ -225,7 +225,8 @@ public sealed partial class Tilemap2D : Component2D
     /// new instance from the next <c>PreRender</c> on, or later while the node
     /// asset still loads. A cell keeps its instance while its tile and flips
     /// stay the same, and a destroyed instance is not spawned again until the
-    /// tile changes.</remarks>
+    /// tile changes. A scene that is not a node asset is refused when the
+    /// tilemap spawns it, with one error, and its cells answer null.</remarks>
     public unsafe Node? InstanceAt(Vector2Int cell)
     {
         Entity instance;

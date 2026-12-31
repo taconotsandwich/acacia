@@ -102,7 +102,9 @@ pub struct TileDef2D {
     /// A node asset the tilemap spawns once for every cell holding the
     /// tile, as a child of the tilemap with its root at the cell's centre
     /// and turned by the cell's flips. The asset has exactly one root. The
-    /// instance goes when the cell's tile changes.
+    /// instance goes when the cell's tile changes. An asset that is not a
+    /// node asset is refused when the tilemap spawns it, with one error,
+    /// and its cells hold no instance.
     pub scene: Option<AssetRef<NodeAsset>>,
     /// Whether the tile draws its sprite. A scene tile whose scene brings
     /// its own visuals turns this off; collision, navigation and occluders
