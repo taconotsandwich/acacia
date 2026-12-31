@@ -21,7 +21,8 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `lib.rs` | `WorkerInitialization`, `ImporterInvocation`, `CoordinatorFrame`, `WorkerReady`, `WorkerFrame`, `ImporterCompletion`, `ImporterInvocationOutcome`, `WorkerFatal`, `validate_operation_match`, `IMPORT_PROTOCOL_IDENTITY` |
-| `framing` | Length-prefixed frame readers and writers for each message, `MAX_FRAME_BYTES`, `FrameError`, and the unframed `encode_importer_request` family |
+| `coordinator` | `CoordinatorFrameWriter` and `CoordinatorFrameReader`: the two ends of the coordinator's pipe, and the messages a `CoordinatorFrame` crosses it as |
+| `framing` | Length-prefixed frame readers and writers for each other message, `MAX_FRAME_BYTES`, `FrameError`, and the unframed `encode_importer_response` and `decode_importer_response` |
 | `session` | `SessionToken`, `WorkerHello` and `HelloError` |
 | `managed` | `ManagedImporterRuntime` and `ManagedImporterAssembly`: the .NET host and the digest-pinned assemblies a worker loads managed importers from |
 | `provenance` | `WorkerReady::validate_catalog_provenance` and `WorkerCatalogProvenanceError` |
@@ -35,6 +36,9 @@ Package: none. Zone: tooling.
 - `CoordinatorFrame` (`Initialize`, `Invoke`, `Cancel`, `Shutdown`) and
   `WorkerFrame` (`Ready`, `Progress`, `Completed`, `Fatal`): the two
   directions of a session.
+- `CoordinatorFrameWriter` and `CoordinatorFrameReader`: the state of one
+  session on each side, the asset ids by key sent last. A
+  `CoordinatorFrame` has no encoding outside them.
 - `ImportFailure`: a failure with an `ImportFailurePhase`, an
   `ImportFailureKind`, an `ImportFailureContext` scoped to a project,
   importer, source or action, and the process error when a subprocess
@@ -50,7 +54,10 @@ worker's standard input; the worker answers with a `WorkerHello`
 carrying the token, its process id and `IMPORT_PROTOCOL_IDENTITY`. The
 coordinator then sends `Initialize`, the worker answers `Ready` with
 its catalog, and each `Invoke` gets any number of `Progress` frames
-and one `Completed` frame with the same request id. `Cancel` stops the
+and one `Completed` frame with the same request id. The writer puts an
+`asset_ids_by_key` message before the first analysis request that carries
+a map other than the last one sent, and the reader gives every analysis
+request the last map it read. `Cancel` stops the
 active invocation and `Shutdown` ends the session; `Fatal` reports a
 worker that cannot go on.
 
@@ -79,6 +86,11 @@ worker that cannot go on.
 7. A failure carries at most one first attempt, which carries none of
    its own; a worker failure carries none, because only the coordinator
    imports again.
+8. The asset ids by key name the whole project, so a session sends them
+   once for all the analysis requests that share them; a pass over n
+   sources would otherwise send n entries n times. Each worker process
+   has its own writer, so a replacement is sent them too. An analysis
+   request that arrives before any map is rejected.
 
 ## Dependencies
 
@@ -91,7 +103,7 @@ worker that cannot go on.
 ## Testing
 
 - `src/tests/` covers framing limits and strictness, the hello, frame
-  round trips, initialization validation, catalog provenance including
+  round trips, when the asset ids by key are sent, initialization validation, catalog provenance including
   managed assemblies and the editor folder rule, operation and failure
   matching, and failure wire values.
 - Steps: `breadth.acacia-import-protocol`.

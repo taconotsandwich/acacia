@@ -2,7 +2,7 @@ use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 
-use acacia_import_protocol::{CoordinatorFrame, FrameError, ImporterInvocation, read_coordinator_frame};
+use acacia_import_protocol::{CoordinatorFrame, CoordinatorFrameReader, FrameError, ImporterInvocation};
 
 pub(super) enum CoordinatorInputEvent {
     Invoke {
@@ -22,7 +22,7 @@ pub(super) struct CoordinatorInput {
 
 impl CoordinatorInput {
     pub(super) fn start(
-        reader: impl Read + Send + 'static,
+        reader: CoordinatorFrameReader<impl Read + Send + 'static>,
         on_cancel: Option<Arc<dyn Fn() + Send + Sync>>,
     ) -> Result<Self, std::io::Error> {
         let state = Arc::new(InvocationState::default());
@@ -48,13 +48,13 @@ impl CoordinatorInput {
 }
 
 fn read_frames(
-    mut reader: impl Read,
+    mut reader: CoordinatorFrameReader<impl Read>,
     state: &InvocationState,
     sender: &mpsc::Sender<CoordinatorInputEvent>,
     on_cancel: Option<&(dyn Fn() + Send + Sync)>,
 ) {
     loop {
-        let frame = match read_coordinator_frame(&mut reader) {
+        let frame = match reader.read_frame() {
             Ok(frame) => frame,
             Err(error) => {
                 let _ = sender.send(CoordinatorInputEvent::ReadFailed(error));

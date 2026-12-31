@@ -1,6 +1,7 @@
 //! Conversion profiles: what an encoder writes must read back through the
 //! runtime as the profile asked, and a failure must leave the last import alone.
 
+use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -466,7 +467,7 @@ fn analyze(reference: &str) -> Result<acacia_asset::ImportAnalysis, AssetRegistr
         "/project/assets",
         converted_settings("buffer", reference),
         ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     AudioImporter.analyze(&request)

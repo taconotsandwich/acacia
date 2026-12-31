@@ -10,8 +10,8 @@ use acacia_asset::{
     ImporterSettings, hash_file,
 };
 use acacia_import_protocol::{
-    CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady,
-    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token, write_worker_frame,
+    CoordinatorFrame, CoordinatorFrameWriter, ImporterInvocation, SessionToken, WorkerFrame, WorkerHello,
+    WorkerInitialization, WorkerReady, read_worker_frame, read_worker_hello, write_session_token, write_worker_frame,
     write_worker_hello,
 };
 
@@ -21,6 +21,7 @@ use super::{
 };
 use crate::test_support::fixture_worker_path;
 
+mod asset_ids;
 mod startup;
 
 #[test]
@@ -29,7 +30,7 @@ fn worker_authenticates_as_a_distinct_process_and_shuts_down() {
     let (mut child, mut stdin, _stdout) = ready_worker(&initialization);
     assert_ne!(child.id(), std::process::id());
 
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown).unwrap();
+    stdin.write_frame(&CoordinatorFrame::Shutdown).unwrap();
     drop(stdin);
     assert!(child.wait().unwrap().success());
 }
@@ -68,7 +69,7 @@ fn progress_for_another_request_is_a_protocol_violation_and_names_both_ids() {
         },
     )
     .unwrap();
-    let coordinator_output = Mutex::new(Vec::new());
+    let coordinator_output = Mutex::new(CoordinatorFrameWriter::new(Vec::new()));
     let mut next_request_id = 4;
     let request = ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
         settings: ImporterSettings::empty(),
@@ -105,9 +106,11 @@ fn a_cancel_for_an_inactive_request_is_a_protocol_violation_naming_both_ids() {
     let (mut child, mut stdin, mut stdout) = ready_worker(&initialization);
     let invocation = ImporterInvocation::new(4, "test-supervisor-probe", ImporterRequest::Execute(request)).unwrap();
 
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(invocation))).unwrap();
+    stdin
+        .write_frame(&CoordinatorFrame::Invoke(Box::new(invocation)))
+        .unwrap();
     wait_for_path(&source.with_extension("entered"));
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Cancel { request_id: 9 }).unwrap();
+    stdin.write_frame(&CoordinatorFrame::Cancel { request_id: 9 }).unwrap();
 
     let WorkerFrame::Fatal(fatal) = read_worker_frame(&mut stdout).unwrap() else {
         panic!("inactive cancellation must terminate the protocol session");
@@ -127,14 +130,14 @@ fn a_cancel_after_completion_is_ignored_and_the_completion_is_unchanged() {
     });
     let first = ImporterInvocation::new(4, "copy", request.clone()).unwrap();
 
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(first))).unwrap();
+    stdin.write_frame(&CoordinatorFrame::Invoke(Box::new(first))).unwrap();
     let WorkerFrame::Completed(first_completion) = read_worker_frame(&mut stdout).unwrap() else {
         panic!("first invocation did not complete");
     };
 
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Cancel { request_id: 4 }).unwrap();
+    stdin.write_frame(&CoordinatorFrame::Cancel { request_id: 4 }).unwrap();
     let second = ImporterInvocation::new(5, "copy", request).unwrap();
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(second))).unwrap();
+    stdin.write_frame(&CoordinatorFrame::Invoke(Box::new(second))).unwrap();
     let WorkerFrame::Completed(second_completion) = read_worker_frame(&mut stdout).unwrap() else {
         panic!("late cancellation changed the next response");
     };
@@ -142,7 +145,7 @@ fn a_cancel_after_completion_is_ignored_and_the_completion_is_unchanged() {
     assert_eq!(first_completion.request_id, 4);
     assert_eq!(second_completion.request_id, 5);
     assert_eq!(second_completion.outcome, first_completion.outcome);
-    write_coordinator_frame(&mut stdin, &CoordinatorFrame::Shutdown).unwrap();
+    stdin.write_frame(&CoordinatorFrame::Shutdown).unwrap();
     drop(stdin);
     assert!(child.wait().unwrap().success());
 }
@@ -190,7 +193,7 @@ fn dropped_startup_receiver_stops_driver_while_the_command_sender_remains_open()
     write_worker_hello(&mut worker_output, &WorkerHello::new(token.clone(), process_id)).unwrap();
     let ready = WorkerReady::new(ImporterCatalog::new(Vec::new()).unwrap(), build_identity).unwrap();
     write_worker_frame(&mut worker_output, &WorkerFrame::Ready(ready)).unwrap();
-    let stdin = Arc::new(Mutex::new(Vec::new()));
+    let stdin = Arc::new(Mutex::new(CoordinatorFrameWriter::new(Vec::new())));
     let stdout = Cursor::new(worker_output);
     let (commands_tx, commands_rx) = mpsc::channel();
     let (startup_tx, startup_rx) = mpsc::sync_channel(1);
@@ -224,7 +227,7 @@ fn dropped_startup_receiver_stops_driver_while_the_command_sender_remains_open()
     assert!(!accepted_command, "dropped startup receiver kept accepting commands");
 }
 
-fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, ChildStdout) {
+fn ready_worker(initialization: &WorkerInitialization) -> (Child, CoordinatorFrameWriter<ChildStdin>, ChildStdout) {
     let token = SessionToken::new([11; 32]);
     let mut child = Command::new(fixture_worker_path())
         .stdin(Stdio::piped())
@@ -233,18 +236,16 @@ fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, Ch
         .spawn()
         .unwrap();
     let child_id = child.id();
-    let mut stdin = child.stdin.take().unwrap();
+    let mut stdin = CoordinatorFrameWriter::new(child.stdin.take().unwrap());
     let mut stdout = child.stdout.take().unwrap();
 
-    write_session_token(&mut stdin, &token).unwrap();
+    write_session_token(stdin.get_mut(), &token).unwrap();
 
     let hello = read_worker_hello(&mut stdout).unwrap();
     hello.validate(&token, child_id).unwrap();
-    write_coordinator_frame(
-        &mut stdin,
-        &CoordinatorFrame::Initialize(Box::new(initialization.clone())),
-    )
-    .unwrap();
+    stdin
+        .write_frame(&CoordinatorFrame::Initialize(Box::new(initialization.clone())))
+        .unwrap();
     let ready = match read_worker_frame(&mut stdout).unwrap() {
         WorkerFrame::Ready(ready) => ready,
         other => panic!("worker did not become ready: {other:?}"),

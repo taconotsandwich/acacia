@@ -6,8 +6,8 @@ use std::{
 
 use acacia_asset::{ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
 use acacia_import_protocol::{
-    CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome, SessionToken, WorkerFrame, WorkerInitialization,
-    read_worker_frame, read_worker_hello, validate_failure_match, validate_operation_match, write_coordinator_frame,
+    CoordinatorFrame, CoordinatorFrameWriter, ImporterInvocation, ImporterInvocationOutcome, SessionToken, WorkerFrame,
+    WorkerInitialization, read_worker_frame, read_worker_hello, validate_failure_match, validate_operation_match,
     write_session_token,
 };
 
@@ -36,7 +36,7 @@ pub(super) enum InvocationEvent {
     reason = "driver ownership is explicit at its spawn boundary"
 )]
 pub(super) fn run_driver(
-    stdin: Arc<Mutex<impl Write>>,
+    stdin: Arc<Mutex<CoordinatorFrameWriter<impl Write>>>,
     mut stdout: impl Read,
     commands: mpsc::Receiver<DriverCommand>,
     startup: mpsc::SyncSender<Result<ImporterCatalog, WorkerStartupError>>,
@@ -97,7 +97,7 @@ pub(super) fn run_driver(
 }
 
 pub(super) fn invoke_protocol(
-    stdin: &Mutex<impl Write>,
+    stdin: &Mutex<CoordinatorFrameWriter<impl Write>>,
     stdout: &mut impl Read,
     next_request_id: &mut u64,
     importer_id: &str,
@@ -182,7 +182,10 @@ pub(super) fn invoke_protocol(
     }
 }
 
-pub(super) fn cancel_protocol(stdin: &Mutex<impl Write>, request_id: u64) -> Result<(), InvocationError> {
+pub(super) fn cancel_protocol(
+    stdin: &Mutex<CoordinatorFrameWriter<impl Write>>,
+    request_id: u64,
+) -> Result<(), InvocationError> {
     write_shared_frame(stdin, &CoordinatorFrame::Cancel { request_id }).map_err(|error| {
         InvocationError::Transport(WorkerTransportError::Protocol(format!(
             "failed to cancel import worker request {request_id}: {error}"
@@ -191,7 +194,7 @@ pub(super) fn cancel_protocol(stdin: &Mutex<impl Write>, request_id: u64) -> Res
 }
 
 fn startup_handshake(
-    stdin: &Mutex<impl Write>,
+    stdin: &Mutex<CoordinatorFrameWriter<impl Write>>,
     stdout: &mut impl Read,
     executable: &Path,
     process_id: u32,
@@ -260,21 +263,21 @@ fn startup_handshake(
 }
 
 fn write_shared_session_token(
-    stdin: &Mutex<impl Write>,
+    stdin: &Mutex<CoordinatorFrameWriter<impl Write>>,
     token: &SessionToken,
 ) -> Result<(), acacia_import_protocol::FrameError> {
     let mut stdin = stdin
         .lock()
         .map_err(|_| std::io::Error::other("import worker stdin lock was poisoned before the session token"))?;
-    write_session_token(&mut *stdin, token)
+    write_session_token(stdin.get_mut(), token)
 }
 
 fn write_shared_frame(
-    stdin: &Mutex<impl Write>,
+    stdin: &Mutex<CoordinatorFrameWriter<impl Write>>,
     frame: &CoordinatorFrame,
 ) -> Result<(), acacia_import_protocol::FrameError> {
     let mut stdin = stdin
         .lock()
         .map_err(|_| std::io::Error::other("import worker stdin lock was poisoned before a frame write"))?;
-    write_coordinator_frame(&mut *stdin, frame)
+    stdin.write_frame(frame)
 }

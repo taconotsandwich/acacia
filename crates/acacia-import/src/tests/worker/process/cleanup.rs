@@ -87,7 +87,7 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
     )
     .unwrap();
     let process_id = child.id();
-    let stdin = Arc::new(Mutex::new(child.stdin.take().unwrap()));
+    let stdin = Arc::new(Mutex::new(CoordinatorFrameWriter::new(child.stdin.take().unwrap())));
     let stdout = child.stdout.take().unwrap();
     let _fixture = Fixture(Arc::new(Mutex::new(ProcessState {
         child,
@@ -168,7 +168,7 @@ fn unacknowledged_shutdown_terminates_immediately_without_waiting_for_deadline()
     let worker = WorkerProcess {
         control: ImportPreparationControl::default(),
         process: Arc::clone(&process),
-        stdin: Arc::new(Mutex::new(stdin)),
+        stdin: Arc::new(Mutex::new(CoordinatorFrameWriter::new(stdin))),
         commands: Some(commands_tx),
         driver: Some(driver),
         reaper: Some(reaper),

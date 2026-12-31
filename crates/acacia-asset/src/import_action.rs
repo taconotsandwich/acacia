@@ -1,4 +1,5 @@
 use alloc::collections::BTreeMap;
+use alloc::sync::Arc;
 use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
@@ -22,8 +23,11 @@ pub struct ImportValidateSettingsRequest {
     pub settings: ImporterSettings,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "ImportAnalyzeRequestFields", into = "ImportAnalyzeRequestFields")]
+/// Asks an importer what one source needs.
+///
+/// The requests of a pass share the ids of the whole project. A session with
+/// a worker sends those once, so a request has no encoding of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportAnalyzeRequest {
     asset_id: AssetId,
     source_key: AssetKey,
@@ -31,19 +35,7 @@ pub struct ImportAnalyzeRequest {
     asset_root: String,
     settings: ImporterSettings,
     target: ImportTarget,
-    asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct ImportAnalyzeRequestFields {
-    asset_id: AssetId,
-    source_key: AssetKey,
-    source_path: String,
-    asset_root: String,
-    settings: ImporterSettings,
-    target: ImportTarget,
-    asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
+    asset_ids_by_key: Arc<BTreeMap<AssetKey, AssetId>>,
 }
 
 impl ImportAnalyzeRequest {
@@ -55,7 +47,7 @@ impl ImportAnalyzeRequest {
         asset_root: impl Into<String>,
         settings: ImporterSettings,
         target: ImportTarget,
-        asset_ids_by_key: BTreeMap<AssetKey, AssetId>,
+        asset_ids_by_key: impl Into<Arc<BTreeMap<AssetKey, AssetId>>>,
     ) -> Result<Self, ImportAnalyzeRequestError> {
         let request = Self {
             asset_id,
@@ -64,7 +56,7 @@ impl ImportAnalyzeRequest {
             asset_root: asset_root.into(),
             settings,
             target,
-            asset_ids_by_key,
+            asset_ids_by_key: asset_ids_by_key.into(),
         };
         request.validate()?;
         Ok(request)
@@ -94,7 +86,7 @@ impl ImportAnalyzeRequest {
         &self.target
     }
 
-    pub fn asset_ids_by_key(&self) -> &BTreeMap<AssetKey, AssetId> {
+    pub fn asset_ids_by_key(&self) -> &Arc<BTreeMap<AssetKey, AssetId>> {
         &self.asset_ids_by_key
     }
 
@@ -150,36 +142,6 @@ impl ImportAnalyzeRequest {
             None => Err(ImportAnalyzeRequestError::MissingSourceIdentity {
                 source_key: self.source_key.to_string(),
             }),
-        }
-    }
-}
-
-impl TryFrom<ImportAnalyzeRequestFields> for ImportAnalyzeRequest {
-    type Error = ImportAnalyzeRequestError;
-
-    fn try_from(fields: ImportAnalyzeRequestFields) -> Result<Self, Self::Error> {
-        Self::new(
-            fields.asset_id,
-            fields.source_key,
-            fields.source_path,
-            fields.asset_root,
-            fields.settings,
-            fields.target,
-            fields.asset_ids_by_key,
-        )
-    }
-}
-
-impl From<ImportAnalyzeRequest> for ImportAnalyzeRequestFields {
-    fn from(request: ImportAnalyzeRequest) -> Self {
-        Self {
-            asset_id: request.asset_id,
-            source_key: request.source_key,
-            source_path: request.source_path,
-            asset_root: request.asset_root,
-            settings: request.settings,
-            target: request.target,
-            asset_ids_by_key: request.asset_ids_by_key,
         }
     }
 }
@@ -529,9 +491,8 @@ fn reject_duplicate_paths(
     Ok(())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(clippy::large_enum_variant)]
-#[serde(tag = "action", content = "request", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImporterRequest {
     ValidateSettings(ImportValidateSettingsRequest),
     Analyze(ImportAnalyzeRequest),

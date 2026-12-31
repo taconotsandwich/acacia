@@ -47,7 +47,7 @@ impl Project {
 
     /// Analyze `name` against every asset of the project.
     pub(super) fn analyze(&self, name: &str) -> Result<ImportAnalysis, AssetRegistryError> {
-        let keys = self
+        let keys: BTreeMap<_, _> = self
             .ids
             .iter()
             .map(|(name, id)| (AssetKey::project(format!("assets/{name}")).unwrap(), *id))

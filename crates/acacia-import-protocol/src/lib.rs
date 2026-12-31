@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod coordinator;
 mod failure;
 mod framing;
 mod managed;
@@ -10,14 +11,14 @@ use acacia_asset::{AssetKey, ImportProgressUpdate, ImportTarget, ImporterCatalog
 use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
+pub use coordinator::{CoordinatorFrameReader, CoordinatorFrameWriter};
 pub use failure::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind, ImportFailureMatchError,
     ImportFailurePhase, validate_failure_match,
 };
 pub use framing::{
-    FrameError, MAX_FRAME_BYTES, decode_importer_request, decode_importer_response, encode_importer_request,
-    encode_importer_response, read_coordinator_frame, read_session_token, read_worker_frame, read_worker_hello,
-    write_coordinator_frame, write_session_token, write_worker_frame, write_worker_hello,
+    FrameError, MAX_FRAME_BYTES, decode_importer_response, encode_importer_response, read_session_token,
+    read_worker_frame, read_worker_hello, write_session_token, write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
 pub use provenance::WorkerCatalogProvenanceError;
@@ -139,17 +140,8 @@ pub enum WorkerInitializationError {
     DuplicateEnginePackage { package: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "ImporterInvocationFields", into = "ImporterInvocationFields")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImporterInvocation {
-    request_id: u64,
-    importer_id: String,
-    request: ImporterRequest,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct ImporterInvocationFields {
     request_id: u64,
     importer_id: String,
     request: ImporterRequest,
@@ -192,24 +184,6 @@ impl ImporterInvocation {
     }
 }
 
-impl TryFrom<ImporterInvocationFields> for ImporterInvocation {
-    type Error = ImporterInvocationError;
-
-    fn try_from(fields: ImporterInvocationFields) -> Result<Self, Self::Error> {
-        Self::new(fields.request_id, fields.importer_id, fields.request)
-    }
-}
-
-impl From<ImporterInvocation> for ImporterInvocationFields {
-    fn from(invocation: ImporterInvocation) -> Self {
-        Self {
-            request_id: invocation.request_id,
-            importer_id: invocation.importer_id,
-            request: invocation.request,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ImporterInvocationError {
     #[error("importer invocation request id must be nonzero")]
@@ -218,8 +192,9 @@ pub enum ImporterInvocationError {
     MalformedImporterId { importer_id: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
+/// What the coordinator asks of a worker. [`CoordinatorFrameWriter`] and
+/// [`CoordinatorFrameReader`] carry it over the pipe.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CoordinatorFrame {
     // Boxed, like the invocation: inline, either dwarfs the other frames,
     // and every frame read allocates the enum.

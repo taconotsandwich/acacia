@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
@@ -63,7 +63,7 @@ fn execute_request(source: &str) -> ImportExecuteRequest {
         asset_root.to_string_lossy().into_owned(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     let identity = ImportActionIdentity::new(

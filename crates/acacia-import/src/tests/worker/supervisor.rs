@@ -30,6 +30,9 @@ const PROGRESS_IMPORTER_ID: &str = "test-progress-reporting";
 #[path = "supervisor/control.rs"]
 mod control;
 
+#[path = "supervisor/asset_ids.rs"]
+mod asset_ids;
+
 #[path = "supervisor/request_hooks.rs"]
 mod request_hooks;
 

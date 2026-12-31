@@ -43,6 +43,20 @@ fn the_search_for_stale_assets_builds_the_asset_id_map_once_for_any_number_of_so
 }
 
 #[test]
+fn the_requests_of_a_pass_share_its_asset_id_map() {
+    let (asset_dir, pipeline) = pipeline_with_imported_sources(2);
+    let map = pipeline.asset_ids_by_key();
+    for entry in pipeline.registry().all_entries() {
+        let source = asset_dir.join(paths::source_path_from_registry_path(entry.path()).unwrap());
+        let settings = entry.importer().unwrap().settings().clone();
+        let request = pipeline
+            .analyze_request(entry.id(), entry.path(), &source, settings, &map)
+            .expect("analyze request");
+        assert!(Arc::ptr_eq(request.asset_ids_by_key(), &map));
+    }
+}
+
+#[test]
 fn the_asset_id_map_of_a_later_import_follows_removed_and_renamed_sources() {
     let (asset_dir, mut pipeline) = pipeline_with_imported_sources(3);
     fs::remove_file(asset_dir.join("source_1.txt")).expect("remove a source");
@@ -54,7 +68,7 @@ fn the_asset_id_map_of_a_later_import_follows_removed_and_renamed_sources() {
     let of_registry: std::collections::BTreeMap<_, _> =
         entries.iter().map(|entry| (entry.key().clone(), entry.id())).collect();
     let map = pipeline.asset_ids_by_key();
-    assert_eq!(map, of_registry);
+    assert_eq!(*map, of_registry);
     let sources: Vec<_> = map.keys().map(|key| key.as_str().rsplit('/').next().unwrap().to_owned()).collect();
     assert_eq!(sources, ["renamed.txt", "source_0.txt"]);
     assert_eq!(outcomes.len(), 2);

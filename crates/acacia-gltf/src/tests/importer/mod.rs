@@ -1,6 +1,7 @@
 use super::*;
 use acacia_asset::Importer;
 use acacia_core::AssetId;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -348,7 +349,7 @@ fn registered_importer_analyze_reports_external_inputs() {
         asset_root.to_string_lossy().into_owned(),
         registered.settings_schema().defaults(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
 

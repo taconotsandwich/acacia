@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use acacia_asset::{
     ImportAnalysis, ImportAnalyzeRequest, ImportValidateSettingsRequest, ImporterCatalogEntry, ImporterDeclaration,
@@ -64,8 +66,11 @@ fn frames_after_hello_roundtrip_without_negotiation() {
         .unwrap(),
     ));
     let mut encoded = Vec::new();
-    write_coordinator_frame(&mut encoded, &frame).unwrap();
-    assert_eq!(read_coordinator_frame(&mut encoded.as_slice()).unwrap(), frame);
+    CoordinatorFrameWriter::new(&mut encoded).write_frame(&frame).unwrap();
+    assert_eq!(
+        CoordinatorFrameReader::new(encoded.as_slice()).read_frame().unwrap(),
+        frame
+    );
 }
 
 #[test]
@@ -73,9 +78,12 @@ fn a_cancel_frame_roundtrips_with_its_request_id() {
     let frame = CoordinatorFrame::Cancel { request_id: 37 };
     let mut encoded = Vec::new();
 
-    write_coordinator_frame(&mut encoded, &frame).unwrap();
+    CoordinatorFrameWriter::new(&mut encoded).write_frame(&frame).unwrap();
 
-    assert_eq!(read_coordinator_frame(&mut encoded.as_slice()).unwrap(), frame);
+    assert_eq!(
+        CoordinatorFrameReader::new(encoded.as_slice()).read_frame().unwrap(),
+        frame
+    );
 }
 
 #[test]
@@ -284,20 +292,17 @@ fn ready_catalog_provenance_rejects_wrong_engine_package() {
 }
 
 #[test]
-fn action_payload_codecs_are_unframed_and_strict() {
-    let request = ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
-        settings: ImporterSettings::empty(),
-    });
-    let encoded_request = encode_importer_request(&request).unwrap();
-    assert_eq!(decode_importer_request(&encoded_request).unwrap(), request);
-
+fn response_payload_codecs_are_unframed_and_strict() {
     let response = ImporterResponse::SettingsValidated;
     let encoded_response = encode_importer_response(&response).unwrap();
     assert_eq!(decode_importer_response(&encoded_response).unwrap(), response);
 
-    let mut trailing = encoded_request;
+    let mut trailing = encoded_response;
     trailing.extend_from_slice(b"{}");
-    assert!(matches!(decode_importer_request(&trailing), Err(FrameError::Decode(_))));
+    assert!(matches!(
+        decode_importer_response(&trailing),
+        Err(FrameError::Decode(_))
+    ));
 }
 
 #[test]
@@ -312,7 +317,7 @@ fn operation_match_accepts_only_the_response_for_the_invoked_action() {
             "/project",
             ImporterSettings::empty(),
             ImportTarget::default(),
-            [(source_key, asset_id)].into_iter().collect(),
+            BTreeMap::from([(source_key, asset_id)]),
         )
         .unwrap(),
     );
@@ -340,7 +345,7 @@ fn failed_response_must_match_the_active_request() {
         "/project",
         ImporterSettings::empty(),
         target.clone(),
-        [(source_key.clone(), asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key.clone(), asset_id)]),
     )
     .unwrap();
     let request = ImporterRequest::Analyze(analyze);

@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeMap;
 use std::fs;
 
 #[test]
@@ -24,7 +25,7 @@ fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
         asset_root.to_string_lossy(),
         acacia_model_import::model_import_settings_schema(model_import_capabilities(true)).defaults(),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap()
 }
@@ -197,9 +198,7 @@ fn analysis_declares_model_registry_texture_references() {
         asset_root.to_string_lossy(),
         settings_with_texture_reference(&reference),
         acacia_asset::ImportTarget::default(),
-        [(source_key, source_id), (texture_key, texture_id)]
-            .into_iter()
-            .collect(),
+        BTreeMap::from([(source_key, source_id), (texture_key, texture_id)]),
     )
     .unwrap();
 
@@ -230,7 +229,7 @@ fn analysis_rejects_unknown_model_registry_texture_references() {
         asset_root.to_string_lossy(),
         settings_with_texture_reference(reference),
         acacia_asset::ImportTarget::default(),
-        [(source_key, source_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, source_id)]),
     )
     .unwrap();
 

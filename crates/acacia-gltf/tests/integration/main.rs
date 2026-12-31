@@ -19,6 +19,7 @@
 //! feature-independent tests locate outputs by role and the decoded-geometry
 //! assertions live in a feature-gated module.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -72,7 +73,7 @@ fn analyze_request(source: &Path, settings: acacia_asset::ImporterSettings) -> I
         asset_root.to_string_lossy().into_owned(),
         settings,
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap()
 }

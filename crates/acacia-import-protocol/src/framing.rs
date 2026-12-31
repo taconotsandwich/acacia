@@ -3,9 +3,9 @@ use std::io::{Read, Write};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use acacia_asset::{ImporterRequest, ImporterResponse};
+use acacia_asset::ImporterResponse;
 
-use crate::{CoordinatorFrame, SessionToken, WorkerFrame, WorkerHello};
+use crate::{SessionToken, WorkerFrame, WorkerHello};
 
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
@@ -42,28 +42,12 @@ pub fn read_worker_hello(reader: &mut impl Read) -> Result<WorkerHello, FrameErr
     read_json_frame(reader)
 }
 
-pub fn write_coordinator_frame(writer: &mut impl Write, frame: &CoordinatorFrame) -> Result<(), FrameError> {
-    write_json_frame(writer, frame)
-}
-
-pub fn read_coordinator_frame(reader: &mut impl Read) -> Result<CoordinatorFrame, FrameError> {
-    read_json_frame(reader)
-}
-
 pub fn write_worker_frame(writer: &mut impl Write, frame: &WorkerFrame) -> Result<(), FrameError> {
     write_json_frame(writer, frame)
 }
 
 pub fn read_worker_frame(reader: &mut impl Read) -> Result<WorkerFrame, FrameError> {
     read_json_frame(reader)
-}
-
-pub fn encode_importer_request(request: &ImporterRequest) -> Result<Vec<u8>, FrameError> {
-    encode_json_payload(request)
-}
-
-pub fn decode_importer_request(payload: &[u8]) -> Result<ImporterRequest, FrameError> {
-    decode_json_payload(payload)
 }
 
 pub fn encode_importer_response(response: &ImporterResponse) -> Result<Vec<u8>, FrameError> {
@@ -74,7 +58,7 @@ pub fn decode_importer_response(payload: &[u8]) -> Result<ImporterResponse, Fram
     decode_json_payload(payload)
 }
 
-fn write_json_frame<T: Serialize>(writer: &mut impl Write, value: &T) -> Result<(), FrameError> {
+pub(crate) fn write_json_frame<T: Serialize>(writer: &mut impl Write, value: &T) -> Result<(), FrameError> {
     let payload = encode_json_payload(value)?;
     let length = u32::try_from(payload.len()).map_err(|_| FrameError::TooLarge {
         actual: payload.len(),
@@ -100,7 +84,7 @@ fn encode_json_payload<T: Serialize>(value: &T) -> Result<Vec<u8>, FrameError> {
     Ok(payload)
 }
 
-fn read_json_frame<T: DeserializeOwned>(reader: &mut impl Read) -> Result<T, FrameError> {
+pub(crate) fn read_json_frame<T: DeserializeOwned>(reader: &mut impl Read) -> Result<T, FrameError> {
     let mut length_bytes = [0_u8; 4];
     reader.read_exact(&mut length_bytes)?;
     let length = u32::from_be_bytes(length_bytes) as usize;

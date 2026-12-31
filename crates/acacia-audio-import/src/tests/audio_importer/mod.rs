@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use acacia_audio_codec::stream::imported::{ImportedAudioBytes, parse_imported_audio};
 use acacia_core::AssetId;
@@ -136,7 +138,7 @@ fn analysis_accepts_complete_audio_settings() {
         "/project/assets",
         settings("streaming", 4.0),
         acacia_asset::ImportTarget::default(),
-        [(source_key, asset_id)].into_iter().collect(),
+        BTreeMap::from([(source_key, asset_id)]),
     )
     .unwrap();
     let analysis = AudioImporter.analyze(&request).expect("analyze audio");

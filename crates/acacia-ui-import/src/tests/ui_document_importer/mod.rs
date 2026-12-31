@@ -3,6 +3,7 @@ use acacia_asset::ImportExecuteRequest;
 use acacia_core::{Asset, AssetId};
 use acacia_node::NodeAsset;
 use acacia_ui_core::node_document::{UINodeDocument, UINodeKind};
+use std::collections::BTreeMap;
 use std::fs;
 
 fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
@@ -129,7 +130,7 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
         root.to_string_lossy(),
         acacia_asset::ImporterSettings::empty(),
         acacia_asset::ImportTarget::default(),
-        [(key, asset)].into_iter().collect(),
+        BTreeMap::from([(key, asset)]),
     )
     .unwrap();
     let analysis = UIDocumentImporter.analyze(&request).unwrap();

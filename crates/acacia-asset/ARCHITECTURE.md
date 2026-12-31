@@ -75,8 +75,8 @@ writes outputs into a savepoint's staging directory; `prepare` hashes them
 and `publish_savepoint` moves them into the content-addressed object
 store. `commit` writes the registry and manifests into a generation named
 by its own SHA-256, publishes it, loads it back, and then switches HEAD.
-`invoke_importer` runs the same three actions behind `ImporterRequest` and
-`ImporterResponse` for out-of-process workers.
+`invoke_importer` runs them behind `ImporterRequest` and `ImporterResponse`.
+Analysis requests share one id map; `acacia-import-protocol` encodes them.
 
 ## Invariants and decisions
 
