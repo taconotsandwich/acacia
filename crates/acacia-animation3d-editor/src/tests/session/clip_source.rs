@@ -294,7 +294,7 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
     let original = assets.iter().find(|asset| asset.path == relative).unwrap();
     let original = original.id.clone();
 
-    let copy = studio
+    let (_, copy) = studio
         .session
         .edit_context()
         .project(|service, state| crate::project::make_editable_clip_copy(service, state, &original))

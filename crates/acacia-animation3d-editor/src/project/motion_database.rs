@@ -42,13 +42,14 @@ pub(crate) fn open_motion_database_source(
 }
 
 /// A new database searches one imported clip on its own skeleton, by trajectory
-/// alone until pose bones are chosen for it.
+/// alone until pose bones are chosen for it. Creating it is one undo step;
+/// returns the step and the database.
 pub(crate) fn create_motion_database_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     clip: AssetId,
-) -> Result<AssetId, MotionDatabaseAuthoringError> {
+) -> Result<(AssetFilesystemOperation, AssetId), MotionDatabaseAuthoringError> {
     let (relative_path, imported): (String, AnimationClip3D) = prepare_animation_draft_creation(
         state,
         service.target(),

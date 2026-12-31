@@ -600,7 +600,7 @@ fn material_header_wins_over_data_dispatch() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     write_data_manifest(&project_dir, Some(manifest));
-    let (relative_path, asset_id) =
+    let (_, (relative_path, asset_id)) =
         create_material_asset(&service, &mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
     let source_file = project_dir.join(&relative_path);
     let asset_id = asset_id.to_string();

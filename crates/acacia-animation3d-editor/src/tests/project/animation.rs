@@ -84,7 +84,7 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let relative_path = create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let (_, relative_path) = create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")
@@ -193,7 +193,7 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     enable_test_engine_package(&project_dir, "acacia-animation3d");
     service.reload_importers().unwrap();
 
-    let relative_path = create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
+    let (_, relative_path) = create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&service, &state, &relative_path)
         .expect("asset lookup succeeds")
         .expect("registered animation clip asset")

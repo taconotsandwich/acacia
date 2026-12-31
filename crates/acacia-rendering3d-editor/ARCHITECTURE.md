@@ -22,7 +22,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 - Describes the 3D main camera for the Game View status line, binds
   camera and material tween previews, composes 3D world transforms and
   the local transform that keeps one under a new parent, frames model thumbnails, reads model meshes and creates primitive mesh
-  assets.
+  assets, each in one undo step.
 - Draws nothing itself: rendering is `acacia-render3d`, `acacia-material`
   and `acacia-post`, and the editor crates own the contracts it fills.
 

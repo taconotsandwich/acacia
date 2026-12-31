@@ -229,20 +229,15 @@ fn an_empty_graph_is_created_and_authored_from_its_schema_alone() {
     assert_eq!(session.graphs().graph_snapshot().unwrap().document, authored.document);
 }
 
-/// Undo takes a Graph made from a template out of the project and closes it,
-/// with nothing to warn about; redo puts it back as it was made. Selecting
-/// the new Graph is a step of its own, as every selection is.
+/// Creating a Graph from a template and selecting it are one undo step, named
+/// for the creation. One undo takes the Graph out of the project and closes
+/// it, with nothing to warn about; redo puts it back as it was made.
 #[test]
 fn creating_a_graph_from_a_template_is_one_undo_step() {
     let (_temp, mut session) = created_from(schema());
     let created = session.graphs().graph_snapshot().unwrap();
     let asset = created.asset_id.to_string();
-    let label = session.snapshot().undo_label;
-    assert!(label.starts_with("Select asset "), "{label}");
-    assert!(session.undo().is_success());
-    let label = session.snapshot().undo_label;
-    assert!(label.starts_with("Create Graph "), "{label}");
-    assert!(session.graphs().graph_snapshot().is_some(), "the Graph is still open");
+    assert_eq!(session.snapshot().undo_label, "Create EmptyGraph");
     let warnings = |session: &EditorSession| {
         session
             .snapshot()
@@ -258,12 +253,14 @@ fn creating_a_graph_from_a_template_is_one_undo_step() {
     assert!(!created.source_path.exists());
     assert!(session.graphs().graph_snapshot().is_none());
     assert!(session.snapshot().assets.iter().all(|entry| entry.id != asset));
+    assert_ne!(session.snapshot().selected_asset_id, asset);
     assert_eq!(warnings(&session), warned);
 
     let redone = session.redo();
     assert!(redone.is_success(), "{redone:?}");
     assert!(created.source_path.exists());
     assert!(session.snapshot().assets.iter().any(|entry| entry.id == asset));
+    assert_eq!(session.snapshot().selected_asset_id, asset);
     assert_eq!(warnings(&session), warned);
 }
 

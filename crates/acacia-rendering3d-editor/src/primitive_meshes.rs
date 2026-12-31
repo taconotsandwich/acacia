@@ -4,8 +4,11 @@
 
 use acacia_core::AssetId;
 use acacia_editor::package::NewAssetTemplateProvider;
-use acacia_editor::project::{EditorProjectError, create_project_asset, normalize_asset_stem};
-use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
+use acacia_editor::project::{
+    AssetFilesystemOperation, EditorProjectError, create_project_asset, normalize_asset_stem,
+};
+use acacia_editor::session::edit_context::ASSET_META_REFRESH_HINTS;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
@@ -28,38 +31,39 @@ fn primitive_mesh_name(shape: &str) -> &'static str {
     }
 }
 
-/// Create a `shape` mesh asset called `name`; the path it was written to.
+/// Create a `shape` mesh asset called `name` as one undo step; the path it was
+/// written to.
 fn create(session: &mut EditorSession, shape: &str, name: &str) -> (EditorCommandResult, Option<String>) {
     let outcome = session
         .edit_context()
         .project(|service, state| create_primitive_mesh_asset(service, state, shape, name));
-    match outcome {
-        Ok((path, _)) => (
-            EditorCommandResult::succeeded(
+    let (result, created) = session.edit_context().commit_with(
+        outcome,
+        "assets",
+        &ASSET_META_REFRESH_HINTS,
+        |_, (path, _)| {
+            (
                 format!("Created {shape} mesh asset {path}."),
-                "assets",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-            ),
-            Some(path),
-        ),
-        Err(err) => (
-            session.edit_context().report("Primitive create failed", "assets", err),
-            None,
-        ),
-    }
+                format!("{path} is already there."),
+            )
+        },
+        |_, _| {},
+        |session, err| session.edit_context().report("Primitive create failed", "assets", err),
+    );
+    (result, created.map(|(path, _)| path))
 }
 
 /// Generate a primitive mesh (cube/sphere/plane/capsule), write it to
 /// `assets/meshes/<name>.mesh` in the ACM runtime format, and import it so it
-/// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
-/// asset's project-relative path and id. This lets the editor create geometry
-/// without an external modeling tool.
+/// becomes a fully loadable `Mesh` asset (cache + registry), as one undo step.
+/// Returns the step and the new asset's project-relative path and id. This
+/// lets the editor create geometry without an external modeling tool.
 fn create_primitive_mesh_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     shape: &str,
     name: &str,
-) -> Result<(String, AssetId), EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, (String, AssetId)), EditorProjectError> {
     let mesh = match shape {
         "cube" => acacia_mesh::cube_mesh(),
         "sphere" => acacia_mesh::sphere_mesh(32, 16),
@@ -71,9 +75,9 @@ fn create_primitive_mesh_asset(
     let relative_path = format!("assets/meshes/{stem}.mesh");
     let bytes =
         acacia_mesh::encode_mesh(&mesh).map_err(|error| EditorProjectError::AssetEncodeFailed(error.to_string()))?;
-    let asset_id = create_project_asset(service, state, &relative_path, &bytes)?;
+    let (operation, asset_id) = create_project_asset(service, state, &relative_path, &bytes)?;
     state.report_info(format!("Created {shape} mesh {stem}."), "assets");
-    Ok((relative_path, asset_id))
+    Ok((operation, (relative_path, asset_id)))
 }
 
 #[cfg(test)]

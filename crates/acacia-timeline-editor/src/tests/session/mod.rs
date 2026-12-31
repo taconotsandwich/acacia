@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor::session::EditorCommandStatus;
+use acacia_editor::session::{EditorCommandStatus, EditorRefreshHint};
 
 mod asset_history;
 mod preview;

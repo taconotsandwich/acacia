@@ -48,7 +48,7 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let (relative_path, asset_id) = create_primitive_mesh_asset(&service, &mut state, "cube", "Block").unwrap();
+    let (_, (relative_path, asset_id)) = create_primitive_mesh_asset(&service, &mut state, "cube", "Block").unwrap();
 
     assert_eq!(relative_path, "assets/meshes/Block.mesh");
     assert!(!std::fs::read(project_dir.join(&relative_path)).unwrap().is_empty());
@@ -114,4 +114,18 @@ fn session_create_primitive_mesh_node_fails_without_a_node_when_the_asset_write_
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert!(node_id.is_none());
     assert_eq!(session.snapshot().nodes.len(), before);
+}
+
+#[test]
+fn creating_a_primitive_mesh_is_one_undo_step() {
+    let (_temp, mut session, _) = primitive_session();
+    for shape in ["cube", "sphere", "plane", "capsule"] {
+        let template = acacia_editor::session::AssetCreation::Template {
+            kind: "primitive-mesh",
+            template: shape,
+        };
+        acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, |session| {
+            session.create_and_select_asset(template)
+        });
+    }
 }

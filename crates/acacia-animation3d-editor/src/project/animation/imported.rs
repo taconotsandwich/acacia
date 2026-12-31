@@ -269,13 +269,13 @@ fn clip_title(asset: &AssetEntry) -> String {
     }
 }
 
-/// Copy the imported clip `asset_id` to a clip document the project owns.
-/// Returns the copy. Like every newly created clip it is not an undo step.
+/// Copy the imported clip `asset_id` to a clip document the project owns, as
+/// one undo step. Returns the step and the copy.
 pub(crate) fn make_editable_clip_copy(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
-) -> Result<AssetId, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, AssetId), EditorProjectError> {
     let source = parse_asset_id(asset_id)?;
     let asset = state
         .assets()

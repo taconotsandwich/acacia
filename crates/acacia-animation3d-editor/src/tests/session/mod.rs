@@ -26,6 +26,7 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
 mod animation_inspection;
 mod clip_preview;
 mod clip_source;
+mod creation;
 mod montage_preview;
 mod motion_database;
 mod retarget_preview;

@@ -87,7 +87,7 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
 
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-script-cs");
-    let path = create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
+    let (_, path) = create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
     assert_eq!(path, "assets/scripts/csharp/PlayerController.cs");
     let script_path = project_dir.join(path);
 
@@ -208,7 +208,7 @@ fn project_with_material() -> (
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let (relative_path, asset_id) =
+    let (_, (relative_path, asset_id)) =
         create_material_asset(&service, &mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
     let source_file = project_dir.join(&relative_path);
     assert!(source_file.exists());

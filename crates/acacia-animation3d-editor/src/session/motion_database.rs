@@ -201,9 +201,8 @@ impl MotionDatabaseEditing for EditorSession {
     }
 
     fn create_motion_database(&mut self, name: &str, clip: AssetId) -> EditorCommandResult {
-        create_draft_with::<MotionDatabaseEditorSession>(self, |service, state| {
-            let asset_id = project::create_motion_database_asset(service, state, name, clip)?;
-            Ok((None, asset_id))
+        create_draft_with::<MotionDatabaseEditorSession>(self, name, |service, state| {
+            project::create_motion_database_asset(service, state, name, clip)
         })
     }
 

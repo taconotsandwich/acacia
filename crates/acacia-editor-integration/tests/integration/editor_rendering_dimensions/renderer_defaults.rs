@@ -26,7 +26,7 @@ fn new_asset(type_name: &str) -> Table {
     let project_dir = dir.path().join("project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let (path, _) = create_data_asset(&service, &mut state, type_name, type_name).unwrap();
+    let (_, (path, _)) = create_data_asset(&service, &mut state, type_name, type_name).unwrap();
     toml::from_str(&std::fs::read_to_string(project_dir.join(path)).unwrap()).unwrap()
 }
 

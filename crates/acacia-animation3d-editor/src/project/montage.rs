@@ -43,13 +43,14 @@ pub(crate) fn open_montage_source(
     )
 }
 
-/// A new montage plays all of one imported clip once.
+/// A new montage plays all of one imported clip once. Creating it is one undo
+/// step; returns the step and the montage.
 pub(crate) fn create_montage_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     clip: AssetId,
-) -> Result<AssetId, MontageAuthoringError> {
+) -> Result<(AssetFilesystemOperation, AssetId), MontageAuthoringError> {
     let (relative_path, imported): (String, AnimationClip3D) = prepare_animation_draft_creation(
         state,
         service.target(),

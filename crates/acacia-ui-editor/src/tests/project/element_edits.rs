@@ -6,7 +6,7 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -49,7 +49,7 @@ pub(super) fn project_with_ui_fixture() -> (
     let mut state = EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     std::fs::write(&file, UI_ELEMENT_FIXTURE).unwrap();
     refresh_project_assets(&service, &mut state).unwrap();

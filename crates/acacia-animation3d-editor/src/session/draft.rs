@@ -213,28 +213,32 @@ pub(crate) fn open_draft<S: DraftPreviewSpec>(session: &mut EditorSession, asset
     }
 }
 
+/// What a draft's creator answers: the undo step that wrote the new asset,
+/// and the asset.
+type DraftCreated<E> = Result<(AssetFilesystemOperation, AssetId), E>;
+
+/// Create the asset `name` with `create_fn`, select it and open its draft, as
+/// one undo step named as the Create menu names one: undo takes the file and
+/// the selection back, and the draft of a file that is gone closes.
 pub(crate) fn create_draft_with<S: DraftPreviewSpec>(
     session: &mut EditorSession,
-    create_fn: impl FnOnce(
-        &ProjectImportService,
-        &mut EditorState,
-    ) -> Result<(Option<AssetFilesystemOperation>, AssetId), S::Error>,
+    name: &str,
+    create_fn: impl FnOnce(&ProjectImportService, &mut EditorState) -> DraftCreated<S::Error>,
 ) -> EditorCommandResult {
     if has_unsaved_draft::<S>(session) {
         return report_draft_error::<S>(session, S::unsaved_error());
     }
-    let outcome = session.edit_context().project(create_fn);
-    match outcome {
-        Ok((operation, asset_id)) => {
-            if let Some(operation) = operation {
+    session.in_operation_scope(&format!("Create {}", name.trim()), |session| {
+        match session.edit_context().project(create_fn) {
+            Ok((operation, asset_id)) => {
                 session.edit_context().record(operation);
+                session.set_asset_browser_folder("animations");
+                session.select_asset(&asset_id.to_string());
+                open_draft::<S>(session, asset_id)
             }
-            session.set_asset_browser_folder("animations");
-            session.select_asset(&asset_id.to_string());
-            open_draft::<S>(session, asset_id)
+            Err(error) => report_draft_error::<S>(session, error),
         }
-        Err(error) => report_draft_error::<S>(session, error),
-    }
+    })
 }
 
 pub(crate) fn edit_draft_with_message<S: DraftPreviewSpec>(

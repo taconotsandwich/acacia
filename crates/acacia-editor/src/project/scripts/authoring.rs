@@ -1,31 +1,33 @@
 use std::path::Path;
 
-use acacia_asset::asset_type_for_path;
 use acacia_import::ProjectImportService;
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::EditorState;
 
 use super::super::EditorProjectError;
-use super::super::asset_registry::{publish_registered_asset, show_registered_asset};
-use super::super::journal::take_back_files;
+use super::super::asset_create::register_new_source_journaled;
+use super::super::journal::{AssetFilesystemOperation, take_back_files};
 use super::super::paths::open_project_dir_from_state;
 
-/// Create a script in the open project and register its asset, answering the
-/// script's path in the project.
+/// Create a script in the open project and register its asset, as the undo
+/// step that creates it, answering the step and the script's path in the
+/// project. Undo takes the script away; the C# project written with the
+/// first script stays.
 pub fn create_project_script_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     script_name: &str,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let path = write_project_script(&project_dir, script_name)?;
-    let store = publish_registered_asset(service, &project_dir, &path, asset_type_for_path(&path))
-        .map_err(|error| take_back_files(error, Some(&project_dir), &[(project_dir.join(&path), None)], &[]))?;
+    let file = project_dir.join(&path);
+    let bytes = std::fs::read(&file)
+        .map_err(|error| take_back_files(error.into(), Some(&project_dir), &[(file.clone(), None)], &[]))?;
+    let (operation, _) = register_new_source_journaled(service, state, project_dir, &path, file, bytes)?;
     state.mark_scripts_dirty();
-    show_registered_asset(service, state, &project_dir, &store, &path);
     state.report_info(format!("Created C# script {path}."), "scripting");
-    Ok(path)
+    Ok((operation, path))
 }
 
 /// Write a script from the project template, with the C# project it belongs to

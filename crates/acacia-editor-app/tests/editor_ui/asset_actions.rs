@@ -261,10 +261,10 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
 }
 
 /// Creating an asset and selecting it are one undo step, named for the
-/// creation. Undoing it clears the selection with the tile's fill and leaves
-/// the step to Redo. Slint kept the fill (a stale highlight) after the undo.
+/// creation. Undoing it takes the asset's tile away with the selection and
+/// leaves the step to Redo, which brings the tile back selected.
 #[test]
-fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
+fn undoing_a_created_asset_takes_its_tile_away_and_offers_redo() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let handle = thread.handle();
     let before = handle.read().snapshot.selected_asset_id.clone();
@@ -288,11 +288,13 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
     run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
     assert_eq!(snapshot.selected_asset_id, before);
-    assert_eq!(menu_items::row_text(&app, entity, "assets", &key, "class"), "");
-    assert!(snapshot.can_redo, "the undone selection is there to redo");
+    let tile = acacia_ui_mount::UISelectionKey::Text(key.as_str().into());
+    assert!(activity::rows(&app, entity, "assets").iter().all(|row| row.key != tile));
+    assert!(snapshot.can_redo, "the undone creation is there to redo");
     handle.command(|session| session.redo()).unwrap();
     run_until_idle(&mut app);
     assert_eq!(handle.read().snapshot.selected_asset_id, created.id);
+    assert_eq!(menu_items::row_text(&app, entity, "assets", &key, "class"), "selected");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

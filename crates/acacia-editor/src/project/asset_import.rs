@@ -66,13 +66,7 @@ pub(super) fn show_imported_asset(
     relative_path: &str,
     outcome: &ImportOutcome,
 ) -> Result<(), EditorProjectError> {
-    let store = match reconcile_project_store(service, project_dir) {
-        Ok(store) => store,
-        Err(error) => {
-            state.report_error(format!("Could not register the project's new files: {error}"), "assets");
-            ProjectImportStore::open(project_dir)?
-        }
-    };
+    let store = register_new_sources(service, state, project_dir)?;
     let assets = asset_entries_after_edit(service, state, project_dir, &store);
     state.set_assets(assets);
     state.clear_asset_import_diagnostics_for_outcomes(std::slice::from_ref(outcome));
@@ -82,6 +76,23 @@ pub(super) fn show_imported_asset(
         "assets",
     );
     Ok(())
+}
+
+/// Register the source files of the project at `project_dir` that its store
+/// does not hold yet, and answer the store. When they can't be registered,
+/// the Console says why and the store stays as it was.
+pub(super) fn register_new_sources(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    project_dir: &std::path::Path,
+) -> Result<ProjectImportStore, EditorProjectError> {
+    match reconcile_project_store(service, project_dir) {
+        Ok(store) => Ok(store),
+        Err(error) => {
+            state.report_error(format!("Could not register the project's new files: {error}"), "assets");
+            Ok(ProjectImportStore::open(project_dir)?)
+        }
+    }
 }
 
 /// The project-relative source file an import of `path` reads, which for a

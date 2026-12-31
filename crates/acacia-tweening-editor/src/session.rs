@@ -5,7 +5,8 @@ mod controls;
 mod preview;
 pub(crate) mod registration;
 
-use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
+use acacia_editor::session::edit_context::ASSET_META_REFRESH_HINTS;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_tween::TweenClip;
 
 use crate::project;
@@ -64,17 +65,15 @@ impl TweenEditing for EditorSession {
 
     fn create_tween(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
         let mut cx = self.edit_context();
-        match cx.project(|service, state| project::create_tween_asset(service, state, name)) {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
-                    format!("Created tween {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(error) => (cx.report("Create tween failed", "assets", error), None),
-        }
+        let created = cx.project(|service, state| project::create_tween_asset(service, state, name));
+        cx.commit_with(
+            created,
+            "assets",
+            &ASSET_META_REFRESH_HINTS,
+            |_, path| (format!("Created tween {path}."), format!("{path} is already there.")),
+            |_, _| {},
+            |session, error| session.edit_context().report("Create tween failed", "assets", error),
+        )
     }
 
     fn tween_insert_clip(&mut self, asset_id: &str, parent: usize, at: f64, clip: &TweenClip) -> EditorCommandResult {
