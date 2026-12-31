@@ -208,3 +208,22 @@ fn a_dependency_of_many_parents_is_fetched_once() {
     assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(fetched_without_a_tick(&fetched, 10), 10);
 }
+
+#[test]
+fn dependencies_are_taken_in_the_order_of_their_text() {
+    let mut ids: Vec<AssetId> = (0..256).map(|_| AssetId::new()).collect();
+    ids.extend((0..=255u8).map(|byte| AssetId::from_uuid(uuid::Uuid::from_bytes([byte; 16]))));
+    ids.extend((0..16).map(|at| {
+        let mut bytes = [0x9a; 16];
+        bytes[at] = 0x0f;
+        AssetId::from_uuid(uuid::Uuid::from_bytes(bytes))
+    }));
+    ids.push(ids[0]);
+    let mut by_text = ids.clone();
+    by_text.sort_by_key(|id| id.to_string());
+    by_text.dedup();
+
+    crate::server::normalize_asset_ids(&mut ids);
+
+    assert_eq!(ids, by_text);
+}

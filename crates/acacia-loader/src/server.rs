@@ -282,8 +282,11 @@ fn pending_dependency_cycle_ids<'a>(pending: impl IntoIterator<Item = (AssetId, 
     in_cycle
 }
 
+/// Sort `ids` in the order of their text and drop the repeats. The text of an
+/// id is its bytes in hexadecimal, so the bytes sort the same and need no
+/// string.
 fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
-    ids.sort_by_key(|id| id.to_string());
+    ids.sort_unstable_by_key(AssetId::value);
     ids.dedup();
 }
 
