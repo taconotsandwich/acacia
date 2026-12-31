@@ -40,6 +40,8 @@ use crate::{
 
 #[path = "script_instance/callbacks.rs"]
 mod callbacks;
+#[path = "script_instance/modulation.rs"]
+mod modulation;
 #[path = "script_instance/scripts.rs"]
 mod scripts;
 

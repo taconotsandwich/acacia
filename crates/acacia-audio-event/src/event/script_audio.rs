@@ -1,13 +1,13 @@
 //! The script entry points of authored audio events on `Audio`, the notices
-//! a script's callbacks receive about an instance, and the script controls
-//! of an installed modulator.
+//! a script's callbacks receive about an instance, and what a script reads
+//! and controls of an installed modulator.
 
 use std::sync::Arc;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_event_model::AudioEvent;
-use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulatorOwner};
+use acacia_audio_voice::voice::modulation::{AudioModulation, AudioModulator, AudioModulatorOwner};
 use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
 
 use super::script_callbacks::{AudioSubscription, bind};
@@ -20,6 +20,14 @@ pub(super) fn missing_events() -> AudioError {
 
 pub(super) fn unknown_or_released() -> AudioError {
     AudioError::InvalidEvent("unknown or released event".into())
+}
+
+fn missing_audio() -> AudioError {
+    AudioError::InvalidEvent("Audio resource is not installed".into())
+}
+
+fn missing_mixer() -> AudioError {
+    AudioError::InvalidBus("AudioMixer resource is not installed".into())
 }
 
 /// The loader's handle of `asset`, which answers what the asset holds now.
@@ -159,14 +167,20 @@ impl AudioEventScriptExt for Audio {
     }
 }
 
-/// The script controls of an installed modulator, the twins of C#
-/// `AudioModulation.Restart` and `AudioModulation.Release`.
+/// What a script reads and controls of an installed modulator, the twins of
+/// C# `AudioModulation.Definition`, `AudioModulation.Restart` and
+/// `AudioModulation.Release`.
 ///
-/// `call_write(AudioEventInstance)` covers a modulator an event owns, the one
-/// [`AudioEventInstance::get_modulator`] answers. A declared-access script
-/// that controls a voice's or a bus's modulator also declares
-/// `resource_write` of `Audio` or of `AudioMixer`.
+/// `call_read(AudioEventInstance)` covers reading a modulator an event owns,
+/// the one [`AudioEventInstance::get_modulator`] answers, and
+/// `call_write(AudioEventInstance)` controlling it. A declared-access script
+/// that reads or controls a voice's or a bus's modulator also declares
+/// `resource_read` or `resource_write` of `Audio` or of `AudioMixer`.
 pub trait AudioModulationScriptExt: crate::engine::Sealed {
+    /// The definition the modulator was installed with. A replaced, removed
+    /// or retired modulator answers an error.
+    fn definition(&self, ctx: &ScriptCtx<'_>) -> Result<AudioModulator, AudioError>;
+
     /// Reset phase, random seed and sidechain history, and retrigger an AHDSR
     /// source even after key-off. The handle stays valid.
     fn restart(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), AudioError>;
@@ -188,9 +202,7 @@ fn control_modulator(ctx: &mut ScriptCtx<'_>, handle: AudioModulation, release: 
             }
         }
         AudioModulatorOwner::Voice => {
-            let mut audio = ctx
-                .resource_mut::<Audio>()
-                .ok_or_else(|| AudioError::InvalidEvent("Audio resource is not installed".into()))?;
+            let mut audio = ctx.resource_mut::<Audio>().ok_or_else(missing_audio)?;
             let state = AudioState::of_mut(&mut audio);
             if release {
                 state.release_modulator(handle)
@@ -199,9 +211,7 @@ fn control_modulator(ctx: &mut ScriptCtx<'_>, handle: AudioModulation, release: 
             }
         }
         AudioModulatorOwner::Bus => {
-            let mut mixer = ctx
-                .resource_mut::<AudioMixer>()
-                .ok_or_else(|| AudioError::InvalidBus("AudioMixer resource is not installed".into()))?;
+            let mut mixer = ctx.resource_mut::<AudioMixer>().ok_or_else(missing_mixer)?;
             if release {
                 mixer.release_modulator(handle)
             } else {
@@ -212,6 +222,23 @@ fn control_modulator(ctx: &mut ScriptCtx<'_>, handle: AudioModulation, release: 
 }
 
 impl AudioModulationScriptExt for AudioModulation {
+    fn definition(&self, ctx: &ScriptCtx<'_>) -> Result<AudioModulator, AudioError> {
+        match self.owner() {
+            AudioModulatorOwner::Event => {
+                let events = ctx.resource::<AudioEvents>().ok_or_else(missing_events)?;
+                events.modulator(*self)
+            }
+            AudioModulatorOwner::Voice => {
+                let audio = ctx.resource::<Audio>().ok_or_else(missing_audio)?;
+                audio.modulator(*self)
+            }
+            AudioModulatorOwner::Bus => {
+                let mixer = ctx.resource::<AudioMixer>().ok_or_else(missing_mixer)?;
+                mixer.modulator(*self)
+            }
+        }
+    }
+
     fn restart(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), AudioError> {
         control_modulator(ctx, *self, false)
     }

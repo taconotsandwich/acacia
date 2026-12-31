@@ -615,6 +615,8 @@ acacia-audio	Acacia.Engine	data_enum	AudioConcurrencyPlayback			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterShape			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterValue			script
 acacia-audio	Acacia.Engine	data_enum	AudioError			script
+acacia-audio	Acacia.Engine	data_enum	AudioModulationTarget			script
+acacia-audio	Acacia.Engine	data_enum	AudioModulator			script
 acacia-audio	Acacia.Engine	data_enum	AudioPlacement			script
 acacia-audio	Acacia.Engine	data_enum	AudioScheduledTime			script
 acacia-audio	Acacia.Engine	data_enum	MidiFileEventKind			script
@@ -648,11 +650,13 @@ acacia-audio	Acacia.Engine	enum	AudioHighShelfParam			script
 acacia-audio	Acacia.Engine	enum	AudioInputPermission			script
 acacia-audio	Acacia.Engine	enum	AudioInputProcessingMode			script
 acacia-audio	Acacia.Engine	enum	AudioInputProcessingState			script
+acacia-audio	Acacia.Engine	enum	AudioLfoWaveform			script
 acacia-audio	Acacia.Engine	enum	AudioLimiterParam			script
 acacia-audio	Acacia.Engine	enum	AudioListenerBlend			script
 acacia-audio	Acacia.Engine	enum	AudioLowPassParam			script
 acacia-audio	Acacia.Engine	enum	AudioLowShelfParam			script
 acacia-audio	Acacia.Engine	enum	AudioMemoryCategory			script
+acacia-audio	Acacia.Engine	enum	AudioModulationCombination			script
 acacia-audio	Acacia.Engine	enum	AudioModulatorOwner			script
 acacia-audio	Acacia.Engine	enum	AudioMultibandDynamicsParam			script
 acacia-audio	Acacia.Engine	enum	AudioNormalizeParam			script
@@ -1386,8 +1390,13 @@ acacia-audio	Acacia.Engine	method	AudioMixer	vcas	self	script
 acacia-audio	Acacia.Engine	method	AudioModulation	owner	self	script
 acacia-audio	Acacia.Engine	method	AudioModulation	owner_id	self	script
 acacia-audio	Acacia.Engine	method	AudioModulation	slot	self	script
+acacia-audio	Acacia.Engine	method	AudioModulationScriptExt	definition	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioModulationScriptExt	release	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioModulationScriptExt	restart	trait|fallible	script
+acacia-audio	Acacia.Engine	method	AudioModulator	combination	self	script
+acacia-audio	Acacia.Engine	method	AudioModulator	target	self	script
+acacia-audio	Acacia.Engine	method	AudioModulator	with_combination	self	script
+acacia-audio	Acacia.Engine	method	AudioModulator	with_target	self	script
 acacia-audio	Acacia.Engine	method	AudioOscillatorOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	format	self	script
@@ -1729,6 +1738,10 @@ acacia-audio	Acacia.Engine	variant	AudioInputProcessingMode	Required	unit	script
 acacia-audio	Acacia.Engine	variant	AudioInputProcessingState	Disabled	unit	script
 acacia-audio	Acacia.Engine	variant	AudioInputProcessingState	Enabled	unit	script
 acacia-audio	Acacia.Engine	variant	AudioInputProcessingState	Unknown	unit	script
+acacia-audio	Acacia.Engine	variant	AudioLfoWaveform	Saw	unit	script
+acacia-audio	Acacia.Engine	variant	AudioLfoWaveform	Sine	unit	script
+acacia-audio	Acacia.Engine	variant	AudioLfoWaveform	Square	unit	script
+acacia-audio	Acacia.Engine	variant	AudioLfoWaveform	Triangle	unit	script
 acacia-audio	Acacia.Engine	variant	AudioLimiterParam	CeilingDb	unit	script
 acacia-audio	Acacia.Engine	variant	AudioLimiterParam	LookaheadMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioLimiterParam	ReleaseMs	unit	script
@@ -1743,6 +1756,19 @@ acacia-audio	Acacia.Engine	variant	AudioMemoryCategory	Dsp	unit	script
 acacia-audio	Acacia.Engine	variant	AudioMemoryCategory	Recording	unit	script
 acacia-audio	Acacia.Engine	variant	AudioMemoryCategory	Samples	unit	script
 acacia-audio	Acacia.Engine	variant	AudioMemoryCategory	Streams	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulationCombination	Add	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulationCombination	Multiply	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulationCombination	Replace	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulationTarget	EffectParameter	data	script
+acacia-audio	Acacia.Engine	variant	AudioModulationTarget	Pan	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulationTarget	PlaybackRate	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulationTarget	SendLevel	data	script
+acacia-audio	Acacia.Engine	variant	AudioModulationTarget	Transposition	data	script
+acacia-audio	Acacia.Engine	variant	AudioModulationTarget	Volume	unit	script
+acacia-audio	Acacia.Engine	variant	AudioModulator	Ahdsr	data	script
+acacia-audio	Acacia.Engine	variant	AudioModulator	Lfo	data	script
+acacia-audio	Acacia.Engine	variant	AudioModulator	Random	data	script
+acacia-audio	Acacia.Engine	variant	AudioModulator	Sidechain	data	script
 acacia-audio	Acacia.Engine	variant	AudioModulatorOwner	Bus	unit	script
 acacia-audio	Acacia.Engine	variant	AudioModulatorOwner	Event	unit	script
 acacia-audio	Acacia.Engine	variant	AudioModulatorOwner	Voice	unit	script
@@ -1942,6 +1968,43 @@ acacia-audio	Acacia.Engine	variant_field	AudioError::SeekOutOfRange	requested		s
 acacia-audio	Acacia.Engine	variant_field	AudioError::SeekOutOfRange	total		script
 acacia-audio	Acacia.Engine	variant_field	AudioError::TooManyChannels	channels		script
 acacia-audio	Acacia.Engine	variant_field	AudioError::TooManyChannels	max_channels		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	amount		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	effect		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	parameter		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	slot		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::SendLevel	bus		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::SendLevel	pre_fader		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::Transposition	amount		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	attack		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	combination		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	decay		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	hold		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	release		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	sustain		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Ahdsr	target		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	combination		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	frequency_hz		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	max		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	min		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	phase		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	target		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Lfo	waveform		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Random	combination		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Random	max		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Random	min		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Random	rate_hz		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Random	seed		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Random	target		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	attack		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	ceiling_db		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	combination		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	floor_db		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	inverted		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	key_bus		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	max		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	min		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	release		script
+acacia-audio	Acacia.Engine	variant_field	AudioModulator::Sidechain	target		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::Meta	data		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::Meta	kind		script
 acacia-audio	Acacia.Engine	variant_field	MidiFileEventKind::SystemExclusive	data		script
