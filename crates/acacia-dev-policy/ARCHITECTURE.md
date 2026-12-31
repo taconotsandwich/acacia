@@ -43,7 +43,7 @@ Package: none. Zone: dev.
 | `tests/integration/coverage.rs`, `tests/integration/prove.rs`, `tests/integration/profile.rs`, `tests/integration/require_produced.rs`, `tests/integration/managed_native_ffi.rs` | `.config/just/coverage.just`, `.config/just/prove.just`, `.config/just/profile`, `.config/just/require-produced`, `.config/just/managed-native-ffi` and `.config/just/managed-editor-ffi` |
 | `tests/integration/architecture_docs.rs`, `tests/integration/zones.rs` | Every member from `cargo metadata`: the doc exists, its first line is `# <package name>`, its one Package line names the package ids from `crates/acacia-engine-packages/catalog/packages.toml` and the zone `zones` reaches it in, its `## ` headings follow the template order, it has at most 150 lines and cites no file line |
 | `tests/integration/lockfiles.rs` | Every committed `Cargo.lock` outside the workspace pins a package the workspace's `Cargo.lock` also holds at a version pinned there |
-| `tests/integration/compile_time_roots.rs` | Every runtime- and tooling-zone target but test, bench and example targets, through `source_modules::walk` and outside test-only code, names `env!("CARGO_MANIFEST_DIR")` only inside an `include_*!` or in `acacia-paths`, which resolves the engine source root |
+| `tests/integration/compile_time_roots.rs`, `tests/integration/lit_2d_producers.rs` | Shipped targets outside test-only code name `env!("CARGO_MANIFEST_DIR")` only inside `include_*!` or `acacia-paths`; every lit 2D pass producer targeting `SPRITE_NORMAL_FORMAT`/`SPRITE_NORMAL_TARGET` or `RenderDrawContributor2D::new` is inventoried and leaves the normal target unblended |
 
 ## Key types
 

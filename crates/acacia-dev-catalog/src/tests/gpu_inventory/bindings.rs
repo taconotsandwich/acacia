@@ -417,6 +417,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.render-integration"],
     ),
     (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/sort_layers.rs",
+        &["gpu.render-integration"],
+    ),
+    (
         "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/spot_lights.rs",
         &["gpu.render-integration"],
     ),

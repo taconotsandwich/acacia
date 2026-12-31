@@ -25,6 +25,8 @@ mod post_chain;
 #[cfg(feature = "acacia-lighting2d")]
 mod shadows;
 #[cfg(feature = "acacia-lighting2d")]
+mod sort_layers;
+#[cfg(feature = "acacia-lighting2d")]
 mod spot_lights;
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod vfx;
