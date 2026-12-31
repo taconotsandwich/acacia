@@ -285,6 +285,7 @@ fn point_descriptor_round_trips() {
             shadow_strength: 0.4,
             shadow_softness: 0.6,
             target_sort_layers: vec![SortLayer::new(0), SortLayer::new(3), SortLayer::new(255)],
+            cookie: acacia_core::TextureRef::nil(),
         },
     );
 
@@ -438,6 +439,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
             shadow_strength: 0.4,
             shadow_softness: 0.7,
             target_sort_layers: vec![SortLayer::new(5), SortLayer::new(9)],
+            cookie: acacia_core::TextureRef::nil(),
         },
     );
 

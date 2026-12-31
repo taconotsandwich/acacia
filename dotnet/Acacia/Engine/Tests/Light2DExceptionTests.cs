@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Acacia.Editor.Testing;
 using Acacia.Engine.Lighting2D;
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Serialization;
 using Acacia.Testing;
 using Xunit;
 
@@ -90,19 +91,20 @@ public sealed class Light2DExceptionTests
     [Fact]
     public void FfiPointLight2D_Layout_Matches_Rust()
     {
-        Assert.Equal(76, Marshal.SizeOf<FfiPointLight2D>());
+        Assert.Equal(112, Marshal.SizeOf<FfiPointLight2D>());
         Assert.Equal(24, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.Dither)).ToInt32());
         Assert.Equal(28, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.FalloffBands)).ToInt32());
         Assert.Equal(32, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.ShadowStrength)).ToInt32());
         Assert.Equal(36, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.ShadowSoftness)).ToInt32());
         Assert.Equal(40, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.TargetSortLayers)).ToInt32());
         Assert.Equal(72, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.CastsShadows)).ToInt32());
+        Assert.Equal(80, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.Cookie)).ToInt32());
     }
 
     [Fact]
     public void FfiSpotLight2D_Layout_Matches_Rust()
     {
-        Assert.Equal(84, Marshal.SizeOf<FfiSpotLight2D>());
+        Assert.Equal(120, Marshal.SizeOf<FfiSpotLight2D>());
         Assert.Equal(24, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.InnerAngle)).ToInt32());
         Assert.Equal(28, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.OuterAngle)).ToInt32());
         Assert.Equal(32, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.Dither)).ToInt32());
@@ -111,6 +113,7 @@ public sealed class Light2DExceptionTests
         Assert.Equal(44, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.ShadowSoftness)).ToInt32());
         Assert.Equal(48, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.TargetSortLayers)).ToInt32());
         Assert.Equal(80, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.CastsShadows)).ToInt32());
+        Assert.Equal(88, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.Cookie)).ToInt32());
     }
 
     [Fact]
@@ -276,5 +279,55 @@ public sealed class Light2DExceptionTests
 
         point.TargetSortLayers = Array.Empty<SortLayer>();
         Assert.Empty(point.TargetSortLayers);
+    }
+
+    [Fact]
+    public void A_Point_And_A_Spot_Light_Take_Any_Texture_As_Their_Cookie()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "2D light cookies",
+                "acacia_script_harness_install",
+                "acacia_script_harness_add_component",
+                "acacia_point_light2d_get",
+                "acacia_point_light2d_set",
+                "acacia_spot_light2d_get",
+                "acacia_spot_light2d_set"
+            )
+        )
+            return;
+        using var harness = new ScriptHarness();
+        PointLight2D point = harness.AddComponent<PointLight2D>(World.CreateNode(NodeDimension.D2));
+        SpotLight2D spot = harness.AddComponent<SpotLight2D>(World.CreateNode(NodeDimension.D2));
+        Assert.Equal(TextureRef.Empty, point.Cookie);
+        Assert.Equal(TextureRef.Empty, spot.Cookie);
+
+        AssetId id = AssetId.FromUuid(new Guid("0b6f1a52-3c1d-4f7e-9a40-6d2e8c5b7a11"));
+        TextureRef[] cookies =
+        [
+            AssetRef<TextureAsset>.From(id),
+            AssetRef<RenderTextureAsset>.From(id),
+            TextureRef.From(RuntimeTexture.WrapBorrowed(0x0000_0003_0000_0001)),
+            TextureRef.From(RenderTexture.WrapBorrowed(0x0000_0004_0000_0002)),
+        ];
+        foreach (TextureRef cookie in cookies)
+        {
+            point.Cookie = cookie;
+            spot.Cookie = cookie;
+            Assert.Equal(cookie, point.Cookie);
+            Assert.Equal(cookie, spot.Cookie);
+        }
+
+        point.Radius = 3f;
+        spot.OuterAngle = 1f;
+        Assert.Equal(cookies[^1], point.Cookie);
+        Assert.Equal(cookies[^1], spot.Cookie);
+
+        point.Cookie = TextureRef.Empty;
+        spot.Cookie = TextureRef.Empty;
+        Assert.Equal(TextureRef.Empty, point.Cookie);
+        Assert.Equal(TextureRef.Empty, spot.Cookie);
+        Assert.Equal(3f, point.Radius);
+        Assert.Equal(1f, spot.OuterAngle);
     }
 }

@@ -11,8 +11,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - Owns `PointLight2D`, `SpotLight2D`, `DirectionalLight2D`, `AmbientLight`
   and `ShadowCaster` (including `falloff_bands`, `dither`, `casts_shadows`,
-  `shadow_strength`, `shadow_softness`, `target_sort_layers`, and spot
-  `inner_angle`/`outer_angle`) with their node descriptors.
+  `shadow_strength`, `shadow_softness`, `target_sort_layers`, the point/spot
+  `cookie`, and spot `inner_angle`/`outer_angle`) with their node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.
@@ -104,6 +104,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
    and caster run the pair and return `Light2DError`; the C ABI and Rust
    scripts write through them. A refused write changes nothing. A light
    read from a file meets no rule. Nothing in `engine` adds a component.
+   A `cookie` is any `TextureRef`, so it has an `apply_set_*` and no check.
 8. Light colors are encoded in sRGB: `color()` and `set_color` move the
    channels of a `Color` as they are and leave its alpha out, and
    `prepare_lights_2d` decodes them to the linear light the shaders sum.

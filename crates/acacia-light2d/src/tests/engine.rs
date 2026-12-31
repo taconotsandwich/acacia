@@ -291,3 +291,40 @@ fn target_sort_layers_deduplicates_sorts_and_round_trips_bitset_on_every_light()
     assert_eq!(sort_layers_to_bitset(&all), [u32::MAX; 8]);
     assert_eq!(bitset_to_sort_layers([u32::MAX; 8]), all);
 }
+
+/// One reference of every kind a `TextureRef` has.
+fn every_texture_kind() -> [TextureRef; 4] {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    [
+        TextureRefParts::Asset(acacia_core::AssetId::new()),
+        TextureRefParts::RenderAsset(acacia_core::AssetId::new()),
+        TextureRefParts::Runtime(7),
+        TextureRefParts::Render(9),
+    ]
+    .map(texture_ref_from_parts)
+}
+
+/// A light has no cookie until one is set, takes a reference of any kind and
+/// drops it again for the nil one, and the write leaves its other fields.
+macro_rules! assert_cookie_rules {
+    ($light:ty) => {{
+        let start = <$light>::default();
+        assert!(start.cookie().is_nil());
+        for cookie in every_texture_kind() {
+            let mut light = start.clone();
+            light.set_cookie(cookie);
+            assert_eq!(light.cookie(), cookie);
+            assert_eq!(light, start.clone().with_cookie(cookie));
+            assert_ne!(light, start);
+
+            light.set_cookie(TextureRef::nil());
+            assert_eq!(light, start);
+        }
+    }};
+}
+
+#[test]
+fn a_point_and_a_spot_light_take_any_texture_as_their_cookie() {
+    assert_cookie_rules!(PointLight2D);
+    assert_cookie_rules!(SpotLight2D);
+}

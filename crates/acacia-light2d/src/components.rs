@@ -7,7 +7,7 @@
 //! in a post-pass.
 
 use acacia_app::SortLayer;
-use acacia_core::Color;
+use acacia_core::{Color, TextureRef};
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 
@@ -88,6 +88,10 @@ pub struct PointLight2D {
         group = crate::node_descriptors::lights::TargetSortLayersField
     )]
     pub(crate) target_sort_layers: Vec<SortLayer>,
+    /// Texture that shapes the light, or the nil reference for none.
+    #[serde(skip)]
+    #[node_component(skip, default = TextureRef::nil())]
+    pub(crate) cookie: TextureRef,
 }
 
 impl Default for PointLight2D {
@@ -103,6 +107,7 @@ impl Default for PointLight2D {
             shadow_strength: 1.0,
             shadow_softness: 0.0,
             target_sort_layers: Vec::new(),
+            cookie: TextureRef::nil(),
         }
     }
 }
@@ -312,6 +317,26 @@ impl PointLight2D {
         self.set_target_sort_layers(layers);
         self
     }
+
+    /// The texture that shapes this light, or the nil reference for none.
+    pub fn cookie(&self) -> TextureRef {
+        self.cookie
+    }
+
+    /// Set the texture that shapes this light. Its color times its alpha
+    /// scales the light over the square the radius spans around the light,
+    /// and the square turns with the node. The nil reference clears it. Any
+    /// reference is taken: one that names no live texture shapes nothing.
+    pub fn set_cookie(&mut self, cookie: TextureRef) {
+        engine::apply_set_point_light_2d_cookie(self, cookie);
+    }
+
+    /// This light with the given cookie texture.
+    #[must_use]
+    pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
+        self.set_cookie(cookie);
+        self
+    }
 }
 
 /// Emits light in a 2D cone from a single point.
@@ -397,6 +422,10 @@ pub struct SpotLight2D {
         group = crate::node_descriptors::lights::TargetSortLayersField
     )]
     pub(crate) target_sort_layers: Vec<SortLayer>,
+    /// Texture that shapes the light, or the nil reference for none.
+    #[serde(skip)]
+    #[node_component(skip, default = TextureRef::nil())]
+    pub(crate) cookie: TextureRef,
 }
 
 impl Default for SpotLight2D {
@@ -414,6 +443,7 @@ impl Default for SpotLight2D {
             shadow_strength: 1.0,
             shadow_softness: 0.0,
             target_sort_layers: Vec::new(),
+            cookie: TextureRef::nil(),
         }
     }
 }
@@ -666,6 +696,26 @@ impl SpotLight2D {
     #[must_use]
     pub fn with_target_sort_layers(mut self, layers: Vec<SortLayer>) -> Self {
         self.set_target_sort_layers(layers);
+        self
+    }
+
+    /// The texture that shapes this light, or the nil reference for none.
+    pub fn cookie(&self) -> TextureRef {
+        self.cookie
+    }
+
+    /// Set the texture that shapes this light. Its color times its alpha
+    /// scales the light over the square the radius spans around the light,
+    /// and the square turns with the node. The nil reference clears it. Any
+    /// reference is taken: one that names no live texture shapes nothing.
+    pub fn set_cookie(&mut self, cookie: TextureRef) {
+        engine::apply_set_spot_light_2d_cookie(self, cookie);
+    }
+
+    /// This light with the given cookie texture.
+    #[must_use]
+    pub fn with_cookie(mut self, cookie: TextureRef) -> Self {
+        self.set_cookie(cookie);
         self
     }
 }

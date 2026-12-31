@@ -41,6 +41,7 @@ fields = [
     { name = "shadow_softness", type = "f32" },
     { name = "target_sort_layers", type = "[u32; 8]" },
     { name = "casts_shadows", type = "u8" },
+    { name = "cookie", type = "TextureRef" },
 ]
 
 [[types]]
@@ -64,6 +65,7 @@ fields = [
     { name = "shadow_softness", type = "f32" },
     { name = "target_sort_layers", type = "[u32; 8]" },
     { name = "casts_shadows", type = "u8" },
+    { name = "cookie", type = "TextureRef" },
 ]
 
 [[types]]

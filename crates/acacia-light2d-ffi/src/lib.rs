@@ -46,5 +46,7 @@ mod component_probe_tests;
 mod overlay_tests;
 
 pub mod ffi_types {
+    use acacia_scripting_core::types::FfiTextureRef;
+
     include!("ffi_types_light2d.rs");
 }

@@ -38,7 +38,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
   `FfiAmbientLight`: one record per light, of sRGB colour, intensity,
   `target_sort_layers` (`[u32; 8]` 256-bit mask, all zero when empty), and
   the light's own fields (including `dither`, `falloff_bands`,
-  `casts_shadows`, `shadow_strength`, `shadow_softness`, and spot
+  `casts_shadows`, `shadow_strength`, `shadow_softness`, the point and
+  spot `cookie` as an `FfiTextureRef`, and spot
   `inner_angle`/`outer_angle`). Generated, as is the managed copy.
 - `Lighting2dCommand`: a caster write buffered during a deferred script
   callback.
@@ -48,8 +49,10 @@ Package: `acacia-lighting2d`. Zone: runtime.
 1. A light set builds the next light with the checked `with_*` builders of
    its kind and assigns it through
    `checked_write::write_component_with_status`. This crate holds no field
-   rule beyond refusing invalid boolean flag bytes (`casts_shadows > 1`
-   without setting `last_error`): a refused light value fails with
+   rule: it only refuses, without setting `last_error`, the bytes no Rust
+   value has, a boolean flag above 1 (`casts_shadows`) and a `cookie`
+   that `acacia_core::engine::texture_ref_from_wire` reads as no texture
+   reference. A refused light value fails with
    `InvalidArgument` and is kept per thread, until the next light set, as
    the `Light2DError` that crosses by position in the order of
    `api/lighting2d.toml`.
@@ -74,9 +77,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` drives the exports inside `enter_world`: light and caster
-  round trips, one kind beside another, sets without the component,
-  refused values and their last error, deferred overlays, null buffers
-  and the probe.
+  round trips with a cookie of every texture kind, one kind beside
+  another, sets without the component, refused values and their last
+  error, deferred overlays, null buffers and the probe.
 - Steps: `breadth.acacia-light2d-ffi`; `fast.bindgen-consistency`
   checks the bindings generated from `api/lighting2d.toml`.
 
