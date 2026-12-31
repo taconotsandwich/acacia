@@ -4,6 +4,7 @@
 use std::{collections::BTreeMap, fs::File};
 
 use acacia_asset::RuntimeRole;
+use acacia_build::TargetPlatform;
 use acacia_file_lock::FileLock;
 use acacia_project::play_plan::InstanceTarget;
 
@@ -148,7 +149,8 @@ impl Games {
     /// its folder with a bundle, and its lock file, which is returned.
     fn left_by_a_run(&self, name: &str) -> PathBuf {
         let runs = self.path("builds/runs");
-        std::fs::create_dir_all(runs.join(name).join("server-native")).unwrap();
+        let bundle = format!("server-{}", TargetPlatform::detect_host().package_token());
+        std::fs::create_dir_all(runs.join(name).join(bundle)).unwrap();
         let lock_file = runs.join(format!("{name}.lock"));
         std::fs::write(&lock_file, "").unwrap();
         lock_file

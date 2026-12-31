@@ -7,7 +7,6 @@ use std::{
 
 use acacia_asset::RuntimeRole;
 use acacia_build::{BuildProfile, TargetPlatform};
-use acacia_project::play_plan::InstanceTarget;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
@@ -23,7 +22,7 @@ pub(super) fn run_desktop(
 ) -> Result<(), RunError> {
     check_host(target)?;
     let folder = RunFolder::new(project);
-    let bundle_dir = folder.bundle_dir(RuntimeRole::Client, InstanceTarget::Native)?;
+    let bundle_dir = folder.bundle_dir(RuntimeRole::Client, target)?;
     let executable = build_player(project, profile, target, Some(bundle_dir), cancellation)?;
     run_executable(&executable, smoke, inspect, cancellation)
 }

@@ -189,7 +189,8 @@ impl GameBuilds {
             products,
         } = self;
         products.of(instance, |role, runs_on| {
-            build(source, role, runs_on, &folder.bundle_dir(role, runs_on)?)
+            let bundle_dir = folder.bundle_dir(role, source.platform(role, runs_on))?;
+            build(source, role, runs_on, &bundle_dir)
         })
     }
 }

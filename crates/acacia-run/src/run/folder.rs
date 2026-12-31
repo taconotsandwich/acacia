@@ -11,8 +11,8 @@ use std::{
 };
 
 use acacia_asset::RuntimeRole;
+use acacia_build::TargetPlatform;
 use acacia_file_lock::FileLock;
-use acacia_project::play_plan::InstanceTarget;
 
 use crate::error::RunError;
 
@@ -22,19 +22,21 @@ const RUNS: &str = "runs";
 /// What the lock file of a run adds to the name of its folder.
 const LOCK: &str = ".lock";
 
-/// The folder of one run of the games of a project, `builds/runs/<name>`. Each
-/// game that the run builds is bundled there in place of the `bundle` folder
-/// of its product, so no other build replaces what a game of the run starts
+/// The folder of one run of the games or tests of a project,
+/// `builds/runs/<name>`. Each game or test image that the run builds is
+/// bundled there, through `BuildOptions::bundle_dir`, in place of the `bundle`
+/// folder of its product, so no other build replaces what the run starts
 /// from. A build still stages its product, and keeps the caches that make the
 /// next one incremental, where every run finds them.
 ///
 /// From the first bundle it is asked for, the run holds a lock on
 /// `builds/runs/<name>.lock`, which no other process takes while the run
 /// lasts, whatever its process id means there. The folder and its lock file go
-/// when this drops. The folder of a run that ended first, such as one that was
-/// killed, goes with the next run of the project that finds its lock free.
+/// when this drops, so it lives as long as anything starts from it. The folder
+/// of a run that ended first, such as one that was killed, goes with the next
+/// run of the project that finds its lock free.
 #[derive(Debug)]
-pub(super) struct RunFolder {
+pub struct RunFolder {
     runs: PathBuf,
     held: OnceLock<Held>,
 }
@@ -42,16 +44,17 @@ pub(super) struct RunFolder {
 impl RunFolder {
     /// The folder of a run of the project at `project_dir`, which nothing has
     /// taken yet.
-    pub(super) fn new(project_dir: &Path) -> Self {
+    pub fn new(project_dir: &Path) -> Self {
         Self {
             runs: acacia_paths::project_builds_dir(project_dir).join(RUNS),
             held: OnceLock::new(),
         }
     }
 
-    /// Where the bundle of the game of `role` that runs on `target` goes. The
-    /// first call takes the folder for the run.
-    pub(super) fn bundle_dir(&self, role: RuntimeRole, target: InstanceTarget) -> Result<PathBuf, RunError> {
+    /// Where the bundle of what the run builds of `role` for `target` goes,
+    /// `<role>-<package token of target>`. The first call takes the folder for
+    /// the run.
+    pub fn bundle_dir(&self, role: RuntimeRole, target: TargetPlatform) -> Result<PathBuf, RunError> {
         let held = match self.held.get() {
             Some(held) => held,
             None => {
@@ -59,11 +62,8 @@ impl RunFolder {
                 self.held.get_or_init(|| held)
             }
         };
-        let target = match target {
-            InstanceTarget::Native => "native",
-            InstanceTarget::Web => "web",
-        };
-        Ok(held.folder.join(format!("{}-{target}", role.as_str())))
+        let name = format!("{}-{}", role.as_str(), target.package_token());
+        Ok(held.folder.join(name))
     }
 }
 

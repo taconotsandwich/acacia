@@ -489,13 +489,17 @@ fn each_run_bundles_its_games_into_a_folder_of_its_own_from_the_same_source() {
             (RuntimeRole::Client, InstanceTarget::Native),
         ]
     );
+    let host = TargetPlatform::detect_host().package_token();
     let folders = runs.each_ref().map(|requests| {
         let folder = requests[0].2.parent().unwrap().to_owned();
         let bundles: Vec<_> = requests
             .iter()
             .map(|(_, _, bundle_dir)| bundle_dir.strip_prefix(&folder).unwrap().to_str().unwrap().to_owned())
             .collect();
-        assert_eq!(bundles, ["server-native", "client-web", "client-native"]);
+        assert_eq!(
+            bundles,
+            [format!("server-{host}"), "client-web".into(), format!("client-{host}")]
+        );
         folder
     });
     assert_ne!(folders[0], folders[1]);
