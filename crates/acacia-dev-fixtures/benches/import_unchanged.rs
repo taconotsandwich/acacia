@@ -1,8 +1,11 @@
 //! Counts what an editor pays for a project whose sources have not changed:
 //! the import that skips every source, and the search for stale ones. The
-//! project is `samples/sample-core` with a few hundred small worlds added.
+//! project is `samples/sample-core` with a few hundred small worlds added, or
+//! with a few large files.
 
 use std::fs;
+use std::path::Path;
+use std::time::Duration;
 
 use acacia_asset::{ImportTarget, RuntimeRole};
 use acacia_benchmark_support::{Instructions, criterion_case};
@@ -14,6 +17,14 @@ use tempfile::TempDir;
 /// The worlds added to the sample project.
 const SOURCES: usize = 200;
 
+/// The large files added to the sample project, and the bytes of each.
+const LARGE_SOURCES: usize = 4;
+const LARGE_SOURCE_BYTES: usize = 4 * 1024 * 1024;
+
+/// How long a file must rest before its times tell the next write from the
+/// last: longer than the coarsest clock of a file system, two seconds.
+const REST: Duration = Duration::from_millis(2500);
+
 /// A world of one node, with ids no other world has.
 fn world(index: usize) -> String {
     format!(
@@ -24,28 +35,44 @@ fn world(index: usize) -> String {
     )
 }
 
-/// The sample project with `SOURCES` worlds added, all imported.
-fn imported_project() -> (TempDir, ProjectImportService) {
-    let scratch = tempfile::tempdir().expect("a folder for the project");
-    let project = scratch.path().join("sample-core");
-    let sample = workspace_root().expect("the workspace root").join(SAMPLE_CORE_REL);
-    copy_clean_project_tree(&sample, &project).expect("a copy of the sample project");
+fn add_worlds(project: &Path) {
     for index in 0..SOURCES {
         let path = project.join(format!("assets/worlds/world_{index:04}.acacia"));
         fs::write(path, world(index)).expect("a world of the project");
     }
+}
+
+fn add_large_sources(project: &Path) {
+    for index in 0..LARGE_SOURCES {
+        let path = project.join(format!("assets/large_{index}.txt"));
+        fs::write(path, vec![b'a' + index as u8; LARGE_SOURCE_BYTES]).expect("a large file of the project");
+    }
+}
+
+/// The sample project with the sources of `add`, all imported once they rested.
+fn imported_project(add: impl Fn(&Path)) -> (TempDir, ProjectImportService) {
+    let scratch = tempfile::tempdir().expect("a folder for the project");
+    let project = scratch.path().join("sample-core");
+    let sample = workspace_root().expect("the workspace root").join(SAMPLE_CORE_REL);
+    copy_clean_project_tree(&sample, &project).expect("a copy of the sample project");
+    add(&project);
+    std::thread::sleep(REST);
     let service = ProjectImportService::open(&project, RuntimeRole::Client, &ImportTarget::editor())
         .expect("the import service opens with the worker beside this program");
-    let imported = service.import_all().expect("the first import");
-    assert!(imported.len() > SOURCES);
+    assert!(!service.import_all().expect("the first import").is_empty());
     (scratch, service)
 }
 
 /// Count `work` alone on a project that is imported and unchanged.
-fn count<R>(b: &mut Bencher<'_, Instructions>, work: impl Fn(&ProjectImportService) -> R, check: impl Fn(R)) {
+fn count<R>(
+    b: &mut Bencher<'_, Instructions>,
+    add: impl Fn(&Path),
+    work: impl Fn(&ProjectImportService) -> R,
+    check: impl Fn(R),
+) {
     b.iter_custom(|iterations| {
         for _ in 0..iterations {
-            let (_scratch, service) = imported_project();
+            let (_scratch, service) = imported_project(&add);
             Instructions.start();
             let result = work(&service);
             let _ = Instructions.end(());
@@ -64,6 +91,7 @@ fn suite(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "import.unchanged.import-all.200-sources", |b| {
         count(
             b,
+            add_worlds,
             |service| service.import_all().expect("the unchanged import"),
             |outcomes| assert!(outcomes.len() > SOURCES && outcomes.iter().all(ImportOutcome::is_skipped)),
         );
@@ -71,6 +99,15 @@ fn suite(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "import.unchanged.stale-assets.200-sources", |b| {
         count(
             b,
+            add_worlds,
+            |service| service.stale_assets().expect("the search for stale assets"),
+            |stale| assert!(stale.is_empty()),
+        );
+    });
+    criterion_case!(group, "import.unchanged.stale-assets.large-sources", |b| {
+        count(
+            b,
+            add_large_sources,
             |service| service.stale_assets().expect("the search for stale assets"),
             |stale| assert!(stale.is_empty()),
         );
