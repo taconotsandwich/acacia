@@ -140,8 +140,9 @@ fn shape_points(shape: &ColliderShape2D) -> &[Vec2] {
     }
 }
 
-fn read_collider(entity: FfiEntity) -> Result<Collider2D, StatusCode> {
-    checked_write::read_component(Entity::from(entity), COLLIDER_OVERLAY_KEY, MISSING_COLLIDER)
+/// Run `read` on the entity's `Collider2D` as a script sees it.
+fn read_collider<T>(entity: FfiEntity, read: impl FnOnce(&Collider2D) -> T) -> Result<T, StatusCode> {
+    checked_write::read_component_with(Entity::from(entity), COLLIDER_OVERLAY_KEY, MISSING_COLLIDER, read)
 }
 
 /// Write the kind and scalar fields of the entity's `Collider2D` shape to
@@ -162,7 +163,7 @@ pub extern "C" fn acacia_collider2d_get_shape(
                 return report(name, ArgError::Null { len: None });
             }
         }
-        match read_collider(entity).and_then(|collider| shape_to_ffi(collider.shape())) {
+        match read_collider(entity, |collider| shape_to_ffi(collider.shape())).flatten() {
             Ok((shape, points)) => {
                 out_shape.write(shape);
                 out_point_count.write(points);
@@ -193,17 +194,16 @@ pub unsafe extern "C" fn acacia_collider2d_get_shape_points(
             Ok(slots) => slots,
             Err(err) => return report("out_points", err),
         };
-        let collider = match read_collider(entity) {
-            Ok(collider) => collider,
-            Err(status) => return status,
-        };
-        let points = shape_points(collider.shape());
-        if out.len() != points.len() {
-            set_last_error("shape point count differs from acacia_collider2d_get_shape");
-            return StatusCode::InvalidArgument;
-        }
-        let _ = copy_exact(out, points);
-        StatusCode::Ok
+        read_collider(entity, |collider| {
+            let points = shape_points(collider.shape());
+            if out.len() != points.len() {
+                set_last_error("shape point count differs from acacia_collider2d_get_shape");
+                return StatusCode::InvalidArgument;
+            }
+            let _ = copy_exact(out, points);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

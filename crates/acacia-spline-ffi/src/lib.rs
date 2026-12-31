@@ -245,20 +245,22 @@ unsafe fn write_points<R>(
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn read_spline<C: acacia_ecs::Component + Clone>(entity: FfiEntity, missing: &str) -> Result<C, StatusCode> {
+fn read_spline<C: acacia_ecs::Component, T>(
+    entity: FfiEntity,
+    missing: &str,
+    read: impl FnOnce(&C) -> Result<T, StatusCode>,
+) -> Result<T, StatusCode> {
     let entity = Entity::from(entity);
     read_world(|world: &World| {
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        world
-            .get_component::<C>(entity)
-            .map(|spline| spline.clone())
-            .ok_or_else(|| {
-                set_last_error(missing);
-                StatusCode::ComponentNotFound
-            })
+        let spline = world.get_component::<C>(entity).ok_or_else(|| {
+            set_last_error(missing);
+            StatusCode::ComponentNotFound
+        })?;
+        read(&spline)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -435,17 +437,18 @@ pub unsafe extern "C" fn acacia_spline2d_get(
         status((|| {
             required("out_count", &out_count)?;
             required("out_closed", &out_closed)?;
-            let spline = read_spline::<Spline2D>(entity, "entity has no Spline2D")?;
-            out_closed.write(u8::from(spline.closed()));
-            // SAFETY: forwarded caller contract.
-            unsafe {
-                write_points(
-                    spline.points().iter().map(FfiSplinePoint2D::encode),
-                    out_points,
-                    capacity,
-                    out_count,
-                )
-            }
+            read_spline(entity, "entity has no Spline2D", |spline: &Spline2D| {
+                out_closed.write(u8::from(spline.closed()));
+                // SAFETY: forwarded caller contract.
+                unsafe {
+                    write_points(
+                        spline.points().iter().map(FfiSplinePoint2D::encode),
+                        out_points,
+                        capacity,
+                        out_count,
+                    )
+                }
+            })
         })())
     })
 }
@@ -620,17 +623,18 @@ pub unsafe extern "C" fn acacia_spline3d_get(
         status((|| {
             required("out_count", &out_count)?;
             required("out_closed", &out_closed)?;
-            let spline = read_spline::<Spline3D>(entity, "entity has no Spline3D")?;
-            out_closed.write(u8::from(spline.closed()));
-            // SAFETY: forwarded caller contract.
-            unsafe {
-                write_points(
-                    spline.points().iter().map(FfiSplinePoint3D::encode),
-                    out_points,
-                    capacity,
-                    out_count,
-                )
-            }
+            read_spline(entity, "entity has no Spline3D", |spline: &Spline3D| {
+                out_closed.write(u8::from(spline.closed()));
+                // SAFETY: forwarded caller contract.
+                unsafe {
+                    write_points(
+                        spline.points().iter().map(FfiSplinePoint3D::encode),
+                        out_points,
+                        capacity,
+                        out_count,
+                    )
+                }
+            })
         })())
     })
 }

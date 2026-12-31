@@ -9,7 +9,7 @@ use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{
     AtmosphereLight, DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, RectLight, ShadowBias, SpotLight3D,
 };
-use acacia_scripting_core::checked_write::read_component;
+use acacia_scripting_core::checked_write::read_component_with;
 use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
@@ -403,13 +403,11 @@ where
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    match read_component::<C>(acacia_core::Entity::from(entity), overlay_key, missing) {
-        Ok(light) => {
-            out.write(encode(&light));
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    read_component_with(acacia_core::Entity::from(entity), overlay_key, missing, |light: &C| {
+        out.write(encode(light));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// Read the entity's [`DirectionalLight3D`] into `out`.

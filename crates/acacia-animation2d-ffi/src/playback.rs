@@ -7,7 +7,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::clock::parse_clock_id;
 use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_value, overlay_record_value, push_world_command,
+    is_deferred, overlay_change_value, overlay_read_value, overlay_record_value, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -49,11 +49,15 @@ pub extern "C" fn acacia_sprite_animator_play(entity: FfiEntity, asset_id_ptr: I
                     return StatusCode::EntityDead;
                 }
                 let handle = acacia_loader::Handle::<SpriteAnimationClip>::new(id);
-                let mut current = overlay_get_value::<SpriteAnimator>(e, SPRITE_ANIMATOR_OVERLAY)
-                    .or_else(|| world.get_component::<SpriteAnimator>(e).map(|player| player.clone()))
-                    .unwrap_or_else(|| engine::animator_new(handle.clone()));
-                engine::animator_play(&mut current, handle);
-                overlay_record_value(e, SPRITE_ANIMATOR_OVERLAY, current);
+                if overlay_read_value(e, SPRITE_ANIMATOR_OVERLAY, |_: &SpriteAnimator| ()).is_none() {
+                    let player = world
+                        .get_component::<SpriteAnimator>(e)
+                        .map_or_else(|| engine::animator_new(handle.clone()), |player| player.clone());
+                    overlay_record_value(e, SPRITE_ANIMATOR_OVERLAY, player);
+                }
+                overlay_change_value(e, SPRITE_ANIMATOR_OVERLAY, |player| {
+                    engine::animator_play(player, handle)
+                });
                 push_world_command(move |world| {
                     if world.is_alive(e) {
                         write_play(world, e, id);

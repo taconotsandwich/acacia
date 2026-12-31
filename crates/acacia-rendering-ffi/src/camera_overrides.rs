@@ -9,13 +9,13 @@ use acacia_render::engine::{
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_value, overlay_record_value, push_world_command,
+    is_deferred, overlay_observe_value, overlay_record_value, push_world_command,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const OVERLAY: &str = "acacia.render.CameraRenderOverrides";
 
-fn read_overrides(entity: Entity) -> Result<CameraRenderOverrides, StatusCode> {
+fn read_overrides<T>(entity: Entity, read: impl FnOnce(&CameraRenderOverrides) -> T) -> Result<T, StatusCode> {
     with_world(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
@@ -24,12 +24,12 @@ fn read_overrides(entity: Entity) -> Result<CameraRenderOverrides, StatusCode> {
             set_last_error("entity has no CameraRenderOverrides");
             return Err(StatusCode::ComponentNotFound);
         };
-        if is_deferred()
-            && let Some(pending) = overlay_get_value::<CameraRenderOverrides>(entity, OVERLAY)
-        {
-            return Ok(pending);
+        if !is_deferred() {
+            return Ok(read(&overrides));
         }
-        Ok(overrides.clone())
+        Ok(overlay_observe_value(entity, OVERLAY, |pending| {
+            read(pending.unwrap_or(&overrides))
+        }))
     })
     .unwrap_or(Err(StatusCode::InternalError))
 }
@@ -62,12 +62,11 @@ pub extern "C" fn acacia_camera_render_overrides_is_empty(entity: FfiEntity, out
         if out_empty.is_null() {
             return report("out_empty", ArgError::Null { len: None });
         }
-        let overrides = match read_overrides(Entity::from(entity)) {
-            Ok(overrides) => overrides,
-            Err(status) => return status,
-        };
-        out_empty.write(u8::from(overrides.is_empty()));
-        StatusCode::Ok
+        read_overrides(Entity::from(entity), |overrides| {
+            out_empty.write(u8::from(overrides.is_empty()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -99,21 +98,20 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_get_feature_enabled(
             set_last_error(&err.to_string());
             return StatusCode::InvalidArgument;
         }
-        let overrides = match read_overrides(Entity::from(entity)) {
-            Ok(overrides) => overrides,
-            Err(status) => return status,
-        };
-        match overrides.feature_enabled(feature_id) {
-            Some(enabled) => {
-                out_has_value.write(1);
-                out_enabled.write(u8::from(enabled));
+        read_overrides(Entity::from(entity), |overrides| {
+            match overrides.feature_enabled(feature_id) {
+                Some(enabled) => {
+                    out_has_value.write(1);
+                    out_enabled.write(u8::from(enabled));
+                }
+                None => {
+                    out_has_value.write(0);
+                    out_enabled.write(0);
+                }
             }
-            None => {
-                out_has_value.write(0);
-                out_enabled.write(0);
-            }
-        }
-        StatusCode::Ok
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -147,7 +145,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_set_feature_enabled(
             }
         };
         let entity = Entity::from(entity);
-        let mut overrides = match read_overrides(entity) {
+        let mut overrides = match read_overrides(entity, Clone::clone) {
             Ok(overrides) => overrides,
             Err(status) => return status,
         };
@@ -181,7 +179,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_clear_feature_enabled(
             return StatusCode::InvalidArgument;
         }
         let entity = Entity::from(entity);
-        let mut overrides = match read_overrides(entity) {
+        let mut overrides = match read_overrides(entity, Clone::clone) {
             Ok(overrides) => overrides,
             Err(status) => return status,
         };
@@ -248,43 +246,42 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_get_feature_setting(
             Ok(out) => out,
             Err(err) => return report("out_value_ptr", err),
         };
-        let overrides = match read_overrides(Entity::from(entity)) {
-            Ok(overrides) => overrides,
-            Err(status) => return status,
-        };
-        let Some(value) = overrides.feature_setting(feature_id, key) else {
-            out_has_value.write(0);
-            out_kind.write(0);
-            out_required.write(0);
-            return StatusCode::Ok;
-        };
-        let binary = match setting_value_to_binary_value(value) {
-            Ok(binary) => binary,
-            Err(err) => {
-                set_last_error(&err.to_string());
+        read_overrides(Entity::from(entity), |overrides| {
+            let Some(value) = overrides.feature_setting(feature_id, key) else {
+                out_has_value.write(0);
+                out_kind.write(0);
+                out_required.write(0);
+                return StatusCode::Ok;
+            };
+            let binary = match setting_value_to_binary_value(value) {
+                Ok(binary) => binary,
+                Err(err) => {
+                    set_last_error(&err.to_string());
+                    return StatusCode::InternalError;
+                }
+            };
+            let bytes = match acacia_binary::binary_value::encode(&binary) {
+                Ok(bytes) => bytes,
+                Err(err) => {
+                    set_last_error(&format!("failed to encode camera override setting value: {err}"));
+                    return StatusCode::InternalError;
+                }
+            };
+            let Ok(needed) = u32::try_from(bytes.len()) else {
+                set_last_error("encoded setting value is too large");
                 return StatusCode::InternalError;
+            };
+            out_has_value.write(1);
+            out_kind.write(setting_value_kind_to_u8(value.kind()));
+            out_required.write(needed);
+            if out.len() < bytes.len() {
+                set_last_error("insufficient setting value output capacity");
+                return StatusCode::InvalidArgument;
             }
-        };
-        let bytes = match acacia_binary::binary_value::encode(&binary) {
-            Ok(bytes) => bytes,
-            Err(err) => {
-                set_last_error(&format!("failed to encode camera override setting value: {err}"));
-                return StatusCode::InternalError;
-            }
-        };
-        let Ok(needed) = u32::try_from(bytes.len()) else {
-            set_last_error("encoded setting value is too large");
-            return StatusCode::InternalError;
-        };
-        out_has_value.write(1);
-        out_kind.write(setting_value_kind_to_u8(value.kind()));
-        out_required.write(needed);
-        if out.len() < bytes.len() {
-            set_last_error("insufficient setting value output capacity");
-            return StatusCode::InvalidArgument;
-        }
-        let _ = copy_exact(out, &bytes);
-        StatusCode::Ok
+            let _ = copy_exact(out, &bytes);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -346,7 +343,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_set_feature_setting(
             }
         };
         let entity = Entity::from(entity);
-        let mut overrides = match read_overrides(entity) {
+        let mut overrides = match read_overrides(entity, Clone::clone) {
             Ok(overrides) => overrides,
             Err(status) => return status,
         };
@@ -391,7 +388,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_clear_feature_setting(
             return StatusCode::InvalidArgument;
         }
         let entity = Entity::from(entity);
-        let mut overrides = match read_overrides(entity) {
+        let mut overrides = match read_overrides(entity, Clone::clone) {
             Ok(overrides) => overrides,
             Err(status) => return status,
         };
@@ -406,7 +403,7 @@ pub unsafe extern "C" fn acacia_camera_render_overrides_clear_feature_setting(
 pub extern "C" fn acacia_camera_render_overrides_clear_all(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let entity = Entity::from(entity);
-        let mut overrides = match read_overrides(entity) {
+        let mut overrides = match read_overrides(entity, Clone::clone) {
             Ok(overrides) => overrides,
             Err(status) => return status,
         };

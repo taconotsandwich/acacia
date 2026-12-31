@@ -7,8 +7,8 @@
 //! overlay nor the deferred command queue changes. Inside a deferred dispatch,
 //! an accepted write applies immediately to an overlay value (so later reads
 //! and checks in the same dispatch observe it), a clone of the component that
-//! the first write makes and later ones change in place, and enqueues the live mutation
-//! through [`script_commands::push_world_command`]. Outside deferred dispatch,
+//! the first write makes and later ones change in place, and enqueues the live
+//! mutation through [`script_commands::push_world_command`]. Outside deferred dispatch,
 //! the write applies directly in [`write_world`] after `check` succeeds so a
 //! rejected write never borrows component or resource storage mutably.
 
@@ -47,15 +47,6 @@ fn report_check_error<E: Display>(error: &E, map_error: impl FnOnce(&E) -> Statu
     map_error(error)
 }
 
-/// Read `entity`'s component `C` as a script sees it, as a copy.
-/// [`read_component_with`] reads part of it without one.
-pub fn read_component<C>(entity: Entity, overlay_key: &'static str, missing: &str) -> Result<C, StatusCode>
-where
-    C: Component + Clone,
-{
-    read_component_with(entity, overlay_key, missing, C::clone)
-}
-
 /// Run `read` on `entity`'s component `C` as a script sees it: the pending
 /// overlay value recorded under `overlay_key` during deferred dispatch, or the
 /// live component from `World` otherwise. `read` must not write an overlay.
@@ -74,34 +65,37 @@ where
 /// [`read_component_with`] for a domain whose deferred writes go through
 /// [`write_component_noted`]: during deferred dispatch, what `noted` finds in
 /// the domain's own record comes before the component.
-pub fn read_component_noted<C, T>(
+pub fn read_component_noted<C, T, F>(
     entity: Entity,
     overlay_key: &'static str,
     missing: &str,
     noted: impl FnOnce() -> Option<T>,
-    read: impl FnOnce(&C) -> T,
+    read: F,
 ) -> Result<T, StatusCode>
 where
     C: Component,
+    F: FnOnce(&C) -> T,
 {
     read_world(|world| {
         if !world.is_alive(entity) {
             return Err(dead_entity());
         }
-        let mut read = Some(read);
-        let mut run = |component: &C| read.take().map(|read| read(component));
-        if script_commands::is_deferred() {
-            if let Some(value) = noted() {
-                return Ok(value);
-            }
-            if let Some(value) = script_commands::overlay_read_value(entity, overlay_key, &mut run) {
-                return value.ok_or_else(|| missing_component(missing));
-            }
+        let live = |read: F| {
+            let component = world
+                .get_component::<C>(entity)
+                .ok_or_else(|| missing_component(missing))?;
+            Ok(read(&component))
+        };
+        if !script_commands::is_deferred() {
+            return live(read);
         }
-        world
-            .get_component::<C>(entity)
-            .and_then(|component| run(&component))
-            .ok_or_else(|| missing_component(missing))
+        if let Some(value) = noted() {
+            return Ok(value);
+        }
+        script_commands::overlay_observe_value(entity, overlay_key, |pending| match pending {
+            Some(pending) => Ok(read(pending)),
+            None => live(read),
+        })
     })
     .unwrap_or_else(|| Err(no_world()))
 }
@@ -261,28 +255,50 @@ fn write_live_component<C: Component, V, E: Display>(
     .unwrap_or_else(no_world)
 }
 
-/// Read resource `R` as a script sees it: the pending overlay value recorded
-/// under `overlay_key` during deferred dispatch, or the live resource from
-/// `World` otherwise.
+/// Run `read` on resource `R` as a script sees it: the pending overlay value
+/// recorded under `overlay_key` during deferred dispatch, or the live resource
+/// from `World` otherwise. `read` must not write an overlay.
 ///
 /// Resource overlay entries live under [`Entity::PLACEHOLDER`], which is never
 /// alive in a world and therefore disjoint from component overlay entries.
-pub fn read_resource<R>(overlay_key: &'static str, missing: &str) -> Result<R, StatusCode>
+pub fn read_resource_with<R, T>(
+    overlay_key: &'static str,
+    missing: &str,
+    read: impl FnOnce(&R) -> T,
+) -> Result<T, StatusCode>
 where
-    R: Resource + Clone,
+    R: Resource,
 {
     read_world(|world| {
-        if script_commands::is_deferred()
-            && let Some(pending) = script_commands::overlay_get_value::<R>(Entity::PLACEHOLDER, overlay_key)
-        {
-            return Ok(pending);
+        let observe = |pending: Option<&R>| match pending {
+            Some(pending) => Ok(read(pending)),
+            None => {
+                let resource = world.get_resource::<R>().ok_or_else(|| missing_resource(missing))?;
+                Ok(read(&resource))
+            }
+        };
+        if script_commands::is_deferred() {
+            script_commands::overlay_observe_value(Entity::PLACEHOLDER, overlay_key, observe)
+        } else {
+            observe(None)
         }
-        world
-            .get_resource::<R>()
-            .map(|resource| resource.clone())
-            .ok_or_else(|| missing_resource(missing))
     })
     .unwrap_or_else(|| Err(no_world()))
+}
+
+/// Show the rest of a deferred dispatch a write to resource `R`, in the one copy
+/// of it that the dispatch's first write makes.
+fn write_resource_overlay<R: Resource + Clone>(
+    overlay_key: &'static str,
+    missing: &str,
+    apply: impl FnOnce(&mut R),
+) -> Result<(), StatusCode> {
+    if script_commands::overlay_read_value(Entity::PLACEHOLDER, overlay_key, |_: &R| ()).is_none() {
+        let resource = read_resource_with(overlay_key, missing, R::clone)?;
+        script_commands::overlay_record_value(Entity::PLACEHOLDER, overlay_key, resource);
+    }
+    script_commands::overlay_change_value(Entity::PLACEHOLDER, overlay_key, apply)
+        .ok_or_else(|| missing_resource(missing))
 }
 
 /// Validate and apply a write to resource `R`, mapping any check error to
@@ -316,16 +332,15 @@ where
     E: Display,
 {
     if script_commands::is_deferred() {
-        let mut current = match read_resource::<R>(overlay_key, missing) {
-            Ok(value) => value,
+        let validated = match read_resource_with(overlay_key, missing, check) {
+            Ok(Ok(validated)) => validated,
+            Ok(Err(error)) => return report_check_error(&error, map_error),
             Err(status) => return status,
         };
-        let validated = match check(&current) {
-            Ok(validated) => validated,
-            Err(error) => return report_check_error(&error, map_error),
-        };
-        apply(&mut current, validated.clone());
-        script_commands::overlay_record_value(Entity::PLACEHOLDER, overlay_key, current);
+        let shown = validated.clone();
+        if let Err(status) = write_resource_overlay(overlay_key, missing, |resource| apply(resource, shown)) {
+            return status;
+        }
         script_commands::push_world_command(move |world| {
             if let Some(mut resource) = world.get_resource_mut::<R>() {
                 apply(&mut resource, validated);

@@ -7,7 +7,7 @@ use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::{StatusCode, report};
@@ -206,13 +206,15 @@ pub extern "C" fn acacia_application_get_target_frame_rate(out: Out<'_, i32>) ->
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_resource::<PlayerSettings>(PLAYER_SETTINGS_OVERLAY, MISSING_PLAYER_SETTINGS) {
-            Ok(settings) => {
+        read_resource_with(
+            PLAYER_SETTINGS_OVERLAY,
+            MISSING_PLAYER_SETTINGS,
+            |settings: &PlayerSettings| {
                 out.write(settings.target_frame_rate);
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

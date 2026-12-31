@@ -85,13 +85,19 @@ pub extern "C" fn acacia_collider3d_get_props(entity: FfiEntity, out: Out<'_, Ff
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let collider: Collider3D =
-            match checked_write::read_component(Entity::from(entity), COLLIDER_OVERLAY_KEY, MISSING_COLLIDER) {
-                Ok(collider) => collider,
-                Err(status) => return status,
-            };
-        out.write(props_to_ffi(&collider));
-        StatusCode::Ok
+        let props = checked_write::read_component_with(
+            Entity::from(entity),
+            COLLIDER_OVERLAY_KEY,
+            MISSING_COLLIDER,
+            |collider: &Collider3D| props_to_ffi(collider),
+        );
+        match props {
+            Ok(props) => {
+                out.write(props);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 

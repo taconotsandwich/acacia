@@ -212,8 +212,9 @@ fn shape_to_ffi(shape: &ColliderShape3D) -> Result<(FfiColliderShape3D, i32, i32
     Ok((ffi, points, indices))
 }
 
-fn read_collider(entity: FfiEntity) -> Result<Collider3D, StatusCode> {
-    checked_write::read_component(Entity::from(entity), COLLIDER_OVERLAY_KEY, MISSING_COLLIDER)
+/// Run `read` on the entity's `Collider3D` as a script sees it.
+fn read_collider<T>(entity: FfiEntity, read: impl FnOnce(&Collider3D) -> T) -> Result<T, StatusCode> {
+    checked_write::read_component_with(Entity::from(entity), COLLIDER_OVERLAY_KEY, MISSING_COLLIDER, read)
 }
 
 /// Write the kind and scalar fields of the entity's `Collider3D` shape to
@@ -236,7 +237,7 @@ pub extern "C" fn acacia_collider3d_get_shape(
                 return report(name, ArgError::Null { len: None });
             }
         }
-        let shape = read_collider(entity).and_then(|collider| shape_to_ffi(collider.shape()));
+        let shape = read_collider(entity, |collider| shape_to_ffi(collider.shape())).flatten();
         match shape {
             Ok((shape, points, indices)) => {
                 out_shape.write(shape);
@@ -282,27 +283,26 @@ pub unsafe extern "C" fn acacia_collider3d_get_shape_data(
             Ok(slots) => slots,
             Err(err) => return report("out_heights", err),
         };
-        let collider = match read_collider(entity) {
-            Ok(collider) => collider,
-            Err(status) => return status,
-        };
-        let (points, indices, heights): (&[Vec3], Vec<u32>, Vec<f32>) = match collider.shape() {
-            ColliderShape3D::ConvexHull { points } => (points, Vec::new(), Vec::new()),
-            ColliderShape3D::Mesh { vertices, indices } => (vertices, indices.concat(), Vec::new()),
-            ColliderShape3D::Heightfield { heights, .. } => (&[], Vec::new(), heights.concat()),
-            _ => (&[], Vec::new(), Vec::new()),
-        };
-        let fits = points_out.len() == points.len()
-            && indices_out.len() == indices.len()
-            && heights_out.len() == heights.len();
-        if !fits {
-            set_last_error("shape data counts differ from acacia_collider3d_get_shape");
-            return StatusCode::InvalidArgument;
-        }
-        let _ = copy_exact(points_out, points);
-        let _ = copy_exact(indices_out, &indices);
-        let _ = copy_exact(heights_out, &heights);
-        StatusCode::Ok
+        read_collider(entity, |collider| {
+            let (points, indices, heights): (&[Vec3], Vec<u32>, Vec<f32>) = match collider.shape() {
+                ColliderShape3D::ConvexHull { points } => (points, Vec::new(), Vec::new()),
+                ColliderShape3D::Mesh { vertices, indices } => (vertices, indices.concat(), Vec::new()),
+                ColliderShape3D::Heightfield { heights, .. } => (&[], Vec::new(), heights.concat()),
+                _ => (&[], Vec::new(), Vec::new()),
+            };
+            let fits = points_out.len() == points.len()
+                && indices_out.len() == indices.len()
+                && heights_out.len() == heights.len();
+            if !fits {
+                set_last_error("shape data counts differ from acacia_collider3d_get_shape");
+                return StatusCode::InvalidArgument;
+            }
+            let _ = copy_exact(points_out, points);
+            let _ = copy_exact(indices_out, &indices);
+            let _ = copy_exact(heights_out, &heights);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

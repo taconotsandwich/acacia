@@ -5,11 +5,16 @@ use acacia_animation_ffi::ffi_types::FfiRootMotionMode;
 use acacia_animation3d::{Animator3D, engine};
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
 use acacia_scripting_core::{StatusCode, report};
+
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
 
 pub(crate) const ANIMATOR3D_OVERLAY: &str = "acacia.animation3d.animator3d";
 pub(crate) const MISSING_ANIMATOR3D: &str = "entity has no Animator3D";
@@ -92,17 +97,16 @@ pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f3
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator3D>(
+        read_component_with(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
-        ) {
-            Ok(animator) => {
+            |animator: &Animator3D| {
                 out.write(animator.speed());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -130,20 +134,19 @@ pub extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: Out<
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
         }
-        match read_component::<Animator3D>(
+        read_component_with(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
-        ) {
-            Ok(animator) => {
+            |animator: &Animator3D| {
                 out.write(match animator.update_mode() {
                     AnimationUpdateMode::Frame => 0,
                     AnimationUpdateMode::Fixed => 1,
                 });
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -189,17 +192,16 @@ pub unsafe extern "C" fn acacia_animator3d_get_clock(
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }
-        match read_component::<Animator3D>(
+        read_component_with(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
-        ) {
-            Ok(animator) => {
+            |animator: &Animator3D| {
                 // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-                unsafe { write_clock_name(Some(engine::animator_clock_id(&animator)), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+                unsafe { write_clock_name(Some(engine::animator_clock_id(animator)), out_ptr, out_cap, out_len) }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -237,17 +239,16 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out:
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<Animator3D>(
+        read_component_with(
             acacia_core::Entity::from(entity),
             ANIMATOR3D_OVERLAY,
             MISSING_ANIMATOR3D,
-        ) {
-            Ok(animator) => {
+            |animator: &Animator3D| {
                 out.write(root_motion_mode_to_ffi(animator.root_motion_mode()).0);
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -356,6 +357,10 @@ pub use state_playback::{acacia_animator3d_play_state, acacia_animator3d_seek_st
 
 mod skeleton;
 pub use skeleton::{acacia_skeleton3d_bone_count, acacia_skeleton3d_get_bone_index};
+
+#[cfg(test)]
+#[path = "tests/property_reads.rs"]
+mod property_read_tests;
 
 #[cfg(test)]
 #[path = "tests/timing.rs"]

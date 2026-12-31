@@ -1,6 +1,6 @@
 use acacia_app::{LaunchValueError, LaunchValues};
 use acacia_ffi_abi::{copy_exact, query_out_slice, utf8};
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::ffi::access::with_world_status;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -56,15 +56,16 @@ pub unsafe extern "C" fn acacia_launch_values_get(
             with_world_status(|world| Ok(world.get_resource::<LaunchValues>().is_some()))
                 .and_then(|present| {
                     present
-                        .then(|| read_resource::<LaunchValues>(OVERLAY_KEY, MISSING))
+                        .then(|| {
+                            read_resource_with(OVERLAY_KEY, MISSING, |values: &LaunchValues| {
+                                values
+                                    .get(key)
+                                    .map_or(NO_VALUE, |value| copy_exact(out, value.as_bytes()).required as i32)
+                            })
+                        })
                         .transpose()
                 })
-                .map_or(FFI_ERROR_I32, |values| {
-                    values
-                        .as_ref()
-                        .and_then(|values| values.get(key))
-                        .map_or(NO_VALUE, |value| copy_exact(out, value.as_bytes()).required as i32)
-                })
+                .map_or(FFI_ERROR_I32, |length| length.unwrap_or(NO_VALUE))
         },
     )
 }

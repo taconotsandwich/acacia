@@ -6,7 +6,7 @@ use acacia_app::RenderLayerMask;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::engine;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
-use acacia_scripting_core::checked_write::read_component;
+use acacia_scripting_core::checked_write::read_component_with;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::with_alive_entity_mut;
 use acacia_scripting_core::script_commands;
@@ -91,13 +91,11 @@ pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, Ff
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<ReflectionProbe>(entity.into(), KEY, MISSING) {
-            Ok(probe) => {
-                out.write(encode(&probe));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(entity.into(), KEY, MISSING, |probe: &ReflectionProbe| {
+            out.write(encode(probe));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -117,8 +115,10 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
         clear_refused();
         let entity = entity.into();
         if script_commands::is_deferred() {
-            let probe = match read_component::<ReflectionProbe>(entity, KEY, MISSING) {
-                Ok(probe) => probe,
+            let checked = match read_component_with(entity, KEY, MISSING, |probe: &ReflectionProbe| {
+                engine::check_reflection_probe_capture(Some(probe))
+            }) {
+                Ok(checked) => checked,
                 Err(status) => {
                     if status == StatusCode::ComponentNotFound {
                         set_refused(Some(acacia_light3d::Light3DError::MissingReflectionProbe));
@@ -126,7 +126,7 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
                     return status;
                 }
             };
-            if let Err(error) = engine::check_reflection_probe_capture(Some(&probe)) {
+            if let Err(error) = checked {
                 set_refused(Some(error));
                 set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;

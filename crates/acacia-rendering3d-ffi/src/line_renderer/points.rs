@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_line::LineRenderer;
 use acacia_line::engine;
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -15,20 +15,20 @@ pub extern "C" fn acacia_line_renderer_get_point_count(entity: FfiEntity, out_co
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        let line = match read_component::<LineRenderer>(
+        read_component_with(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-        ) {
-            Ok(line) => line,
-            Err(status) => return status,
-        };
-        let Ok(count) = i32::try_from(line.point_count()) else {
-            set_last_error("point count exceeds i32");
-            return StatusCode::InternalError;
-        };
-        out_count.write(count);
-        StatusCode::Ok
+            |line: &LineRenderer| {
+                let Ok(count) = i32::try_from(line.point_count()) else {
+                    set_last_error("point count exceeds i32");
+                    return StatusCode::InternalError;
+                };
+                out_count.write(count);
+                StatusCode::Ok
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -52,37 +52,37 @@ pub unsafe extern "C" fn acacia_line_renderer_get_positions(
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        let line = match read_component::<LineRenderer>(
+        read_component_with(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-        ) {
-            Ok(line) => line,
-            Err(status) => return status,
-        };
-        let positions = line.positions();
-        let Ok(count) = i32::try_from(positions.len()) else {
-            set_last_error("point count exceeds i32");
-            return StatusCode::InternalError;
-        };
-        if out_positions.is_null() && capacity == 0 {
-            out_count.write(count);
-            return StatusCode::Ok;
-        }
-        // SAFETY: C# passes `out_positions` as `capacity` writable `x, y, z` triples.
-        let dest = match unsafe { abi::slice_mut(out_positions.cast::<[f32; 3]>(), capacity) } {
-            Ok(dest) => dest,
-            Err(err) => return report("out_positions", err),
-        };
-        out_count.write(count);
-        if dest.len() < positions.len() {
-            set_last_error("positions buffer is smaller than point count");
-            return StatusCode::InvalidArgument;
-        }
-        for (dst, src) in dest.iter_mut().zip(positions.iter()) {
-            *dst = src.to_array();
-        }
-        StatusCode::Ok
+            |line: &LineRenderer| {
+                let positions = line.positions();
+                let Ok(count) = i32::try_from(positions.len()) else {
+                    set_last_error("point count exceeds i32");
+                    return StatusCode::InternalError;
+                };
+                if out_positions.is_null() && capacity == 0 {
+                    out_count.write(count);
+                    return StatusCode::Ok;
+                }
+                // SAFETY: C# passes `out_positions` as `capacity` writable `x, y, z` triples.
+                let dest = match unsafe { abi::slice_mut(out_positions.cast::<[f32; 3]>(), capacity) } {
+                    Ok(dest) => dest,
+                    Err(err) => return report("out_positions", err),
+                };
+                out_count.write(count);
+                if dest.len() < positions.len() {
+                    set_last_error("positions buffer is smaller than point count");
+                    return StatusCode::InvalidArgument;
+                }
+                for (dst, src) in dest.iter_mut().zip(positions.iter()) {
+                    *dst = src.to_array();
+                }
+                StatusCode::Ok
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -151,26 +151,24 @@ pub extern "C" fn acacia_line_renderer_get_position(
             set_last_error("index out of bounds");
             return StatusCode::InvalidArgument;
         }
-        let line = match read_component::<LineRenderer>(
+        read_component_with(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,
             MISSING_LINE_RENDERER,
-        ) {
-            Ok(line) => line,
-            Err(status) => return status,
-        };
-        match line.get_position(index as usize) {
-            Some(pos) => {
-                out_x.write(pos.x);
-                out_y.write(pos.y);
-                out_z.write(pos.z);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("index out of bounds");
-                StatusCode::InvalidArgument
-            }
-        }
+            |line: &LineRenderer| match line.get_position(index as usize) {
+                Some(pos) => {
+                    out_x.write(pos.x);
+                    out_y.write(pos.y);
+                    out_z.write(pos.z);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("index out of bounds");
+                    StatusCode::InvalidArgument
+                }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

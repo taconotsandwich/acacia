@@ -6,7 +6,7 @@
 
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_read_value};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -55,13 +55,11 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(entity: FfiEntity, out_cell_siz
         if out_cell_size.is_null() {
             return report("out_cell_size", ArgError::Null { len: None });
         }
-        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
-            Ok(tilemap) => {
-                out_cell_size.write(ffi_vec3(tilemap.cell_size()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY_KEY, MISSING, |tilemap: &Tilemap3D| {
+            out_cell_size.write(ffi_vec3(tilemap.cell_size()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -90,13 +88,11 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(entity: FfiEntity, out_tile_a
         if out_tile_anchor.is_null() {
             return report("out_tile_anchor", ArgError::Null { len: None });
         }
-        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
-            Ok(tilemap) => {
-                out_tile_anchor.write(ffi_vec3(tilemap.tile_anchor()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY_KEY, MISSING, |tilemap: &Tilemap3D| {
+            out_tile_anchor.write(ffi_vec3(tilemap.tile_anchor()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -190,13 +186,11 @@ fn read_code(
     if out.is_null() {
         return report(name, ArgError::Null { len: None });
     }
-    match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
-        Ok(tilemap) => {
-            out.write(code(&tilemap));
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    read_component_with(Entity::from(entity), OVERLAY_KEY, MISSING, |tilemap: &Tilemap3D| {
+        out.write(code(tilemap));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// The value byte `code` names, or `InvalidArgument` naming the setting.
@@ -327,13 +321,11 @@ pub extern "C" fn acacia_tilemap3d_get_hex_side_length(
         if out_hex_side_length.is_null() {
             return report("out_hex_side_length", ArgError::Null { len: None });
         }
-        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
-            Ok(tilemap) => {
-                out_hex_side_length.write(tilemap.hex_side_length());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY_KEY, MISSING, |tilemap: &Tilemap3D| {
+            out_hex_side_length.write(tilemap.hex_side_length());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -361,13 +353,11 @@ pub extern "C" fn acacia_tilemap3d_get_auto_tile_seed(entity: FfiEntity, out_see
         if out_seed.is_null() {
             return report("out_seed", ArgError::Null { len: None });
         }
-        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
-            Ok(tilemap) => {
-                out_seed.write(tilemap.auto_tile_seed());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_component_with(Entity::from(entity), OVERLAY_KEY, MISSING, |tilemap: &Tilemap3D| {
+            out_seed.write(tilemap.auto_tile_seed());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

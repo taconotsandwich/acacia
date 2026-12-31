@@ -3,6 +3,10 @@ use acacia_core::Entity;
 use acacia_physics2d::{Joint2D, JointKind2D};
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 
+fn pending_joint(entity: Entity) -> Option<Option<Joint2D>> {
+    overlay_observe_joint(entity, |pending| pending.map(|joint| joint.cloned()))
+}
+
 #[test]
 fn joint_removal_is_distinct_from_no_pending_write_and_clears_with_scope() {
     let joint = Joint2D::default()
@@ -10,14 +14,14 @@ fn joint_removal_is_distinct_from_no_pending_write_and_clears_with_scope() {
         .with_kind(JointKind2D::Distance { max_distance: 2.0 });
     let entity = Entity::new(44, 1);
     begin_script_overlay();
-    assert_eq!(overlay_get_joint(entity), None);
+    assert_eq!(pending_joint(entity), None);
     overlay_record_joint_removed(entity);
-    assert_eq!(overlay_get_joint(entity), Some(None));
+    assert_eq!(pending_joint(entity), Some(None));
     overlay_record_joint(entity, joint.clone());
-    assert_eq!(overlay_get_joint(entity), Some(Some(joint)));
+    assert_eq!(pending_joint(entity), Some(Some(joint)));
     begin_script_overlay();
-    assert_eq!(overlay_get_joint(entity), None);
+    assert_eq!(pending_joint(entity), None);
     overlay_record_joint_removed(entity);
     end_script_overlay();
-    assert_eq!(overlay_get_joint(entity), None);
+    assert_eq!(pending_joint(entity), None);
 }

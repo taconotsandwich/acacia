@@ -1,10 +1,12 @@
 use super::*;
 use acacia_app::engine::{LaunchKey, LaunchValuesState, PublishedValue};
+use acacia_benchmark_support::{allocations_during, bytes_allocated_during};
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::{peek_last_error, set_last_error};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
+    DeferredCommandScope, begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
+    flush_core_commands,
 };
 
 const SECRET: &str = "s3cr3t-t0k3n";
@@ -278,4 +280,31 @@ fn a_deferred_publish_reads_back_at_once_and_reaches_the_world_at_the_flush() {
             "acacia:published net.join=abc",
         ]
     );
+}
+
+#[test]
+fn a_dispatch_copies_the_launch_values_for_its_first_write_only() {
+    let held = "v".repeat(4096);
+    let mut world = world_with(&[("player.story", &held), ("net.port", "1")]);
+    let read_without_allocating = |state: &str| {
+        let mut out = [0; 8];
+        let (length, allocations) = allocations_during(|| get(b"net.port", &mut out));
+        assert_eq!(length, 1, "{state}");
+        assert_eq!(allocations, 0, "{state}");
+    };
+    bound(&mut world, || {
+        read_without_allocating("immediate");
+        begin_script_overlay();
+        enter_deferred();
+        read_without_allocating("deferred");
+        assert_eq!(publish(b"net.port", b"2"), StatusCode::Ok);
+        read_without_allocating("after a deferred write");
+        let (status, bytes) = bytes_allocated_during(|| publish(b"net.port", b"3"));
+        assert_eq!(status, StatusCode::Ok);
+        assert!(bytes < held.len(), "a second write allocated {bytes} bytes");
+        assert_eq!(read("net.port").as_deref(), Some("3"));
+        exit_deferred();
+        end_script_overlay();
+        clear_commands();
+    });
 }

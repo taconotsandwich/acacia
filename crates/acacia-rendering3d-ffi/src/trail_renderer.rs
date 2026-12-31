@@ -8,7 +8,7 @@ use acacia_core::{Color, Entity};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_line::TrailRenderer;
 use acacia_line::engine;
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::validation::bool_from_u8;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -16,8 +16,15 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 const TRAIL_RENDERER_OVERLAY_KEY: &str = "acacia.render3d.trail_renderer";
 const MISSING_TRAIL_RENDERER: &str = "entity has no TrailRenderer";
 
-fn read_trail(entity: FfiEntity) -> Result<TrailRenderer, StatusCode> {
-    read_component::<TrailRenderer>(Entity::from(entity), TRAIL_RENDERER_OVERLAY_KEY, MISSING_TRAIL_RENDERER)
+/// Run `read` on the entity's `TrailRenderer` as a script sees it.
+fn read_trail(entity: FfiEntity, read: impl FnOnce(&TrailRenderer) -> StatusCode) -> StatusCode {
+    read_component_with(
+        Entity::from(entity),
+        TRAIL_RENDERER_OVERLAY_KEY,
+        MISSING_TRAIL_RENDERER,
+        read,
+    )
+    .unwrap_or_else(|status| status)
 }
 
 fn write_color_out(
@@ -41,13 +48,10 @@ pub extern "C" fn acacia_trail_renderer_get_time(entity: FfiEntity, out_time: Ou
         if out_time.is_null() {
             return report("out_time", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_time.write(trail.time());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_time.write(trail.time());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -75,13 +79,10 @@ pub extern "C" fn acacia_trail_renderer_get_min_vertex_distance(
         if out_distance.is_null() {
             return report("out_distance", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_distance.write(trail.min_vertex_distance());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_distance.write(trail.min_vertex_distance());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -106,13 +107,10 @@ pub extern "C" fn acacia_trail_renderer_get_start_width(entity: FfiEntity, out_w
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_width.write(trail.start_width());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_width.write(trail.start_width());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -137,13 +135,10 @@ pub extern "C" fn acacia_trail_renderer_get_end_width(entity: FfiEntity, out_wid
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_width.write(trail.end_width());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_width.write(trail.end_width());
+            StatusCode::Ok
+        })
     })
 }
 
@@ -183,10 +178,9 @@ pub extern "C" fn acacia_trail_renderer_get_start_color(
         if out_a.is_null() {
             return report("out_a", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => write_color_out(trail.start_color(), out_r, out_g, out_b, out_a),
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            write_color_out(trail.start_color(), out_r, out_g, out_b, out_a)
+        })
     })
 }
 
@@ -233,10 +227,9 @@ pub extern "C" fn acacia_trail_renderer_get_end_color(
         if out_a.is_null() {
             return report("out_a", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => write_color_out(trail.end_color(), out_r, out_g, out_b, out_a),
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            write_color_out(trail.end_color(), out_r, out_g, out_b, out_a)
+        })
     })
 }
 
@@ -262,17 +255,14 @@ pub extern "C" fn acacia_trail_renderer_get_corner_vertices(entity: FfiEntity, o
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                let Ok(count) = i32::try_from(trail.corner_vertices()) else {
-                    set_last_error("corner vertices exceeds i32");
-                    return StatusCode::InternalError;
-                };
-                out_count.write(count);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            let Ok(count) = i32::try_from(trail.corner_vertices()) else {
+                set_last_error("corner vertices exceeds i32");
+                return StatusCode::InternalError;
+            };
+            out_count.write(count);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -297,17 +287,14 @@ pub extern "C" fn acacia_trail_renderer_get_end_cap_vertices(entity: FfiEntity, 
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                let Ok(count) = i32::try_from(trail.end_cap_vertices()) else {
-                    set_last_error("end cap vertices exceeds i32");
-                    return StatusCode::InternalError;
-                };
-                out_count.write(count);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            let Ok(count) = i32::try_from(trail.end_cap_vertices()) else {
+                set_last_error("end cap vertices exceeds i32");
+                return StatusCode::InternalError;
+            };
+            out_count.write(count);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -332,13 +319,10 @@ pub extern "C" fn acacia_trail_renderer_get_alignment(entity: FfiEntity, out_val
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_value.write(trail.alignment() as i32);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_value.write(trail.alignment() as i32);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -363,13 +347,10 @@ pub extern "C" fn acacia_trail_renderer_get_texture_mode(entity: FfiEntity, out_
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_value.write(trail.texture_mode() as i32);
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_value.write(trail.texture_mode() as i32);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -394,13 +375,10 @@ pub extern "C" fn acacia_trail_renderer_get_autodestruct(entity: FfiEntity, out_
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_value.write(u8::from(trail.autodestruct()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_value.write(u8::from(trail.autodestruct()));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -429,13 +407,10 @@ pub extern "C" fn acacia_trail_renderer_get_emitting(entity: FfiEntity, out_valu
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        match read_trail(entity) {
-            Ok(trail) => {
-                out_value.write(u8::from(trail.emitting()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_trail(entity, |trail| {
+            out_value.write(u8::from(trail.emitting()));
+            StatusCode::Ok
+        })
     })
 }
 

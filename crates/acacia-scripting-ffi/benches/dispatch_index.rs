@@ -1,13 +1,18 @@
+use acacia_app::LaunchValues;
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
 use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_ecs::{Disabled, World};
 use acacia_ffi_abi::slice_mut;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 use acacia_scripting_core::script_packet::{
     PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
+use acacia_scripting_ffi::ffi::launch_values::acacia_launch_values_get;
 use acacia_scripting_ffi::systems::{
     ScriptDispatchIndex, script_active_transitions, script_fixed_update, script_late_update, script_update,
 };
@@ -205,12 +210,55 @@ fn bench_mixed_native_dispatch(c: &mut Criterion<acacia_benchmark_support::Instr
     group.finish();
 }
 
+/// Scripts that read one value of a resource through the export C# calls.
+fn bench_resource_read(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
+    let mut values = LaunchValues::default();
+    for key in ["net.listen", "net.connect", "net.port", "player.name"] {
+        LaunchValuesState::of_mut(&mut values).set(LaunchKey::new(key).expect("a valid key"), "127.0.0.1:40123");
+    }
+    let mut world = World::new();
+    world.insert_resource(values);
+    let key = "net.port";
+    let mut group = c.benchmark_group("script_resource_read");
+    criterion_parameterized_cases!(
+        group,
+        [
+            ("scripting-rs.resource-read.immediate.1024", false),
+            ("scripting-rs.resource-read.deferred.1024", true),
+        ],
+        |b, &deferred| {
+            enter_world(&mut world, |_| {
+                if deferred {
+                    enter_deferred();
+                }
+                b.iter(|| {
+                    let mut out = [0_u8; 32];
+                    for _ in 0..1024 {
+                        // SAFETY: Both pointers and lengths are those of live arrays.
+                        let length = unsafe {
+                            acacia_launch_values_get(key.as_ptr(), key.len() as i32, out.as_mut_ptr(), out.len() as i32)
+                        };
+                        assert_eq!(length, 15);
+                    }
+                    out
+                });
+                if deferred {
+                    exit_deferred();
+                }
+            })
+            .expect("no world is bound");
+        },
+    );
+    group.finish();
+}
+
 fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before scripting benchmarks run");
     let sample_seed = samples.workload_seed("sample-core").unwrap();
     bench_native_dispatch_index(c, sample_seed);
     bench_mixed_native_dispatch(c, sample_seed);
+    bench_resource_read(c);
 }
 
 acacia_benchmark_support::instruction_group!(benches, benchmark_suite);

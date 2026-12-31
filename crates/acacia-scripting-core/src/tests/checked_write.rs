@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 
 use super::{
-    read_component, read_component_noted, read_component_with, read_resource, write_component, write_component_noted,
+    read_component_noted, read_component_with, read_resource_with, write_component, write_component_noted,
     write_component_overlay, write_component_with_status, write_resource, write_resource_with_status,
 };
 use crate::error_buffer::{peek_last_error, set_last_error};
@@ -146,7 +146,7 @@ fn immediate_component_write_checks_and_applies() {
             StatusCode::Ok
         );
         assert_eq!(
-            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            read_component_with(entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
             Ok(Counter { value: 6, max: 10 })
         );
 
@@ -174,7 +174,7 @@ fn immediate_component_write_checks_and_applies() {
         );
         assert_eq!(peek_last_error(), "value 15 exceeds max 10");
         assert_eq!(
-            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            read_component_with(entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
             Ok(Counter { value: 6, max: 10 })
         );
     })
@@ -198,7 +198,7 @@ fn immediate_resource_write_checks_and_applies() {
             StatusCode::Ok
         );
         assert_eq!(
-            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
             Ok(Settings { volume: 7, limit: 10 })
         );
 
@@ -224,7 +224,7 @@ fn immediate_resource_write_checks_and_applies() {
         );
         assert_eq!(peek_last_error(), "value 12 exceeds max 10");
         assert_eq!(
-            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
             Ok(Settings { volume: 7, limit: 10 })
         );
     })
@@ -251,7 +251,7 @@ fn deferred_component_write_uses_overlay_for_subsequent_reads_and_checks_then_fl
             StatusCode::Ok
         );
         assert_eq!(
-            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            read_component_with(entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
             Ok(Counter { value: 7, max: 10 })
         );
 
@@ -268,7 +268,7 @@ fn deferred_component_write_uses_overlay_for_subsequent_reads_and_checks_then_fl
         );
         assert_eq!(peek_last_error(), "value 11 exceeds max 10");
         assert_eq!(
-            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            read_component_with(entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
             Ok(Counter { value: 7, max: 10 })
         );
 
@@ -283,7 +283,7 @@ fn deferred_component_write_uses_overlay_for_subsequent_reads_and_checks_then_fl
             StatusCode::Ok
         );
         assert_eq!(
-            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            read_component_with(entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
             Ok(Counter { value: 10, max: 10 })
         );
 
@@ -318,7 +318,7 @@ fn deferred_resource_write_uses_overlay_for_subsequent_reads_and_checks_then_flu
             StatusCode::Ok
         );
         assert_eq!(
-            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
             Ok(Settings { volume: 7, limit: 10 })
         );
 
@@ -334,7 +334,7 @@ fn deferred_resource_write_uses_overlay_for_subsequent_reads_and_checks_then_flu
         );
         assert_eq!(peek_last_error(), "value 11 exceeds max 10");
         assert_eq!(
-            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
             Ok(Settings { volume: 7, limit: 10 })
         );
 
@@ -348,7 +348,7 @@ fn deferred_resource_write_uses_overlay_for_subsequent_reads_and_checks_then_flu
             StatusCode::Ok
         );
         assert_eq!(
-            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
             Ok(Settings { volume: 9, limit: 10 })
         );
 
@@ -416,7 +416,7 @@ fn dead_entity_and_missing_targets_and_unbound_world_return_errors() {
     let bare = world.spawn();
 
     assert_eq!(
-        read_component::<Counter>(bare, COUNTER_OVERLAY, MISSING_COMPONENT),
+        read_component_with(bare, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
         Err(StatusCode::InternalError)
     );
     assert_eq!(peek_last_error(), "no world pointer set");
@@ -431,7 +431,7 @@ fn dead_entity_and_missing_targets_and_unbound_world_return_errors() {
         StatusCode::InternalError
     );
     assert_eq!(
-        read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+        read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
         Err(StatusCode::InternalError)
     );
     assert_eq!(
@@ -455,7 +455,7 @@ fn dead_entity_and_missing_targets_and_unbound_world_return_errors() {
             let _guard = deferred.then(DeferredGuard::enter);
 
             assert_eq!(
-                read_component::<Counter>(dead_in_empty, COUNTER_OVERLAY, MISSING_COMPONENT),
+                read_component_with(dead_in_empty, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
                 Err(StatusCode::EntityDead)
             );
             assert_eq!(peek_last_error(), "entity is not alive");
@@ -471,7 +471,7 @@ fn dead_entity_and_missing_targets_and_unbound_world_return_errors() {
             );
 
             assert_eq!(
-                read_component::<Counter>(empty_entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+                read_component_with(empty_entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
                 Err(StatusCode::ComponentNotFound)
             );
             assert_eq!(peek_last_error(), MISSING_COMPONENT);
@@ -487,7 +487,7 @@ fn dead_entity_and_missing_targets_and_unbound_world_return_errors() {
             );
 
             assert_eq!(
-                read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+                read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
                 Err(StatusCode::InternalError)
             );
             assert_eq!(peek_last_error(), MISSING_RESOURCE);
@@ -544,11 +544,11 @@ fn read_ignores_stale_overlay_outside_deferred_dispatch() {
         script_commands::overlay_record_value(Entity::PLACEHOLDER, SETTINGS_OVERLAY, Settings { volume: 9, limit: 10 });
 
         assert_eq!(
-            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            read_component_with(entity, COUNTER_OVERLAY, MISSING_COMPONENT, Counter::clone),
             Ok(Counter { value: 2, max: 10 })
         );
         assert_eq!(
-            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            read_resource_with(SETTINGS_OVERLAY, MISSING_RESOURCE, Settings::clone),
             Ok(Settings { volume: 3, limit: 10 })
         );
         script_commands::end_script_overlay();
@@ -576,6 +576,8 @@ impl acacia_ecs::Component for Tracked {
         "TestCheckedWriteTracked"
     }
 }
+
+impl acacia_ecs::Resource for Tracked {}
 
 const TRACKED_OVERLAY: &str = "test.checked_write.tracked";
 const MISSING_TRACKED: &str = "tracked component not found";
@@ -696,4 +698,52 @@ fn a_noted_write_hands_over_its_value_and_clones_nothing() {
     );
     assert_eq!(world.get_component::<Tracked>(entity).unwrap().0, 9);
     assert_eq!(CLONES.with(Cell::get), 0);
+}
+
+#[test]
+fn a_dispatch_clones_a_resource_only_for_its_first_accepted_write() {
+    reset_thread_state();
+    let mut world = World::new();
+    world.insert_resource(Tracked(2));
+    CLONES.with(|clones| clones.set(0));
+    let clones = || CLONES.with(Cell::get);
+    let read = || read_resource_with(TRACKED_OVERLAY, MISSING_TRACKED, |tracked: &Tracked| tracked.0);
+    let add = |delta: i32| {
+        write_resource(
+            TRACKED_OVERLAY,
+            MISSING_TRACKED,
+            |current: &Tracked| {
+                if current.0 + delta < 0 {
+                    Err("below zero")
+                } else {
+                    Ok(delta)
+                }
+            },
+            |target, delta| target.0 += delta,
+        )
+    };
+
+    let commands = enter_world(&mut world, |_scope| {
+        assert_eq!(read(), Ok(2));
+        assert_eq!(add(1), StatusCode::Ok);
+        let _deferred = DeferredGuard::enter();
+        assert_eq!(read(), Ok(3));
+        assert_eq!(add(-4), StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "below zero");
+        assert_eq!(clones(), 0);
+
+        assert_eq!(add(1), StatusCode::Ok);
+        assert_eq!(add(2), StatusCode::Ok);
+        assert_eq!(read(), Ok(6));
+        assert_eq!(clones(), 1);
+        script_commands::take_commands()
+    })
+    .unwrap();
+
+    assert_eq!(commands.len(), 2);
+    assert_eq!(
+        script_commands::apply_core_commands(&mut world, commands),
+        StatusCode::Ok
+    );
+    assert_eq!(world.get_resource::<Tracked>().unwrap().0, 6);
 }

@@ -45,7 +45,7 @@
                     high_percent: 80.0,
                 }
             );
-            assert_eq!(FfiCamera3D::from(camera), ffi);
+            assert_eq!(FfiCamera3D::from(&camera), ffi);
 
             // A camera that chooses no mode takes the project's, whatever mode
             // the struct carries alongside.

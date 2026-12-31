@@ -6,7 +6,7 @@ use acacia_ffi_abi::{ArgError, Out};
 use acacia_light3d::Shadows;
 use acacia_light3d::engine;
 use acacia_light3d::shadow::{ShadowFilter, ShadowQuality};
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -17,13 +17,11 @@ fn read_shadows<T>(out: Out<'_, T>, value: impl FnOnce(&Shadows) -> T) -> Status
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    match read_resource::<Shadows>(SHADOWS_OVERLAY, MISSING_SHADOWS) {
-        Ok(shadows) => {
-            out.write(value(&shadows));
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    read_resource_with(SHADOWS_OVERLAY, MISSING_SHADOWS, |shadows: &Shadows| {
+        out.write(value(shadows));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 fn write_shadows<V: Clone + Send + Sync + 'static>(value: V, apply: fn(&mut Shadows, V)) -> StatusCode {

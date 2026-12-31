@@ -8,7 +8,7 @@ use acacia_animation2d::{
 };
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_scripting_core::checked_write::{read_component, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
@@ -46,13 +46,16 @@ pub unsafe extern "C" fn acacia_skeleton_shadow_caster_get_source_slot(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match read_component::<SkeletonShadowCaster>(Entity::from(entity), SHADOW_OVERLAY, MISSING_SHADOW) {
-            Ok(caster) => {
+        read_component_with(
+            Entity::from(entity),
+            SHADOW_OVERLAY,
+            MISSING_SHADOW,
+            |caster: &SkeletonShadowCaster| {
                 // SAFETY: Caller upholds `out_ptr` having `out_cap` writable bytes.
                 unsafe { write_utf8_out(caster.source_slot().unwrap_or(""), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -96,8 +99,11 @@ pub extern "C" fn acacia_socket_attachment2d_get_source(
         if out_has.is_null() || out_source.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SocketAttachment2D>(Entity::from(entity), SOCKET_OVERLAY, MISSING_SOCKET) {
-            Ok(socket) => {
+        read_component_with(
+            Entity::from(entity),
+            SOCKET_OVERLAY,
+            MISSING_SOCKET,
+            |socket: &SocketAttachment2D| {
                 match socket.source() {
                     Some(src) => {
                         out_has.write(1);
@@ -109,9 +115,9 @@ pub extern "C" fn acacia_socket_attachment2d_get_source(
                     }
                 }
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -149,13 +155,16 @@ pub unsafe extern "C" fn acacia_socket_attachment2d_get_bone_name(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match read_component::<SocketAttachment2D>(Entity::from(entity), SOCKET_OVERLAY, MISSING_SOCKET) {
-            Ok(socket) => {
+        read_component_with(
+            Entity::from(entity),
+            SOCKET_OVERLAY,
+            MISSING_SOCKET,
+            |socket: &SocketAttachment2D| {
                 // SAFETY: Caller upholds `out_ptr` having `out_cap` writable bytes.
                 unsafe { write_utf8_out(socket.bone_name(), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -195,13 +204,16 @@ pub unsafe extern "C" fn acacia_socket_attachment2d_get_slot_name(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match read_component::<SocketAttachment2D>(Entity::from(entity), SOCKET_OVERLAY, MISSING_SOCKET) {
-            Ok(socket) => {
+        read_component_with(
+            Entity::from(entity),
+            SOCKET_OVERLAY,
+            MISSING_SOCKET,
+            |socket: &SocketAttachment2D| {
                 // SAFETY: Caller upholds `out_ptr` having `out_cap` writable bytes.
                 unsafe { write_utf8_out(socket.slot_name(), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -240,13 +252,16 @@ pub extern "C" fn acacia_socket_attachment2d_get_offset_position(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SocketAttachment2D>(Entity::from(entity), SOCKET_OVERLAY, MISSING_SOCKET) {
-            Ok(socket) => {
+        read_component_with(
+            Entity::from(entity),
+            SOCKET_OVERLAY,
+            MISSING_SOCKET,
+            |socket: &SocketAttachment2D| {
                 out.write(FfiVec2::from(socket.offset_position()));
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -278,13 +293,16 @@ pub extern "C" fn acacia_socket_attachment2d_get_offset_rotation(entity: FfiEnti
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SocketAttachment2D>(Entity::from(entity), SOCKET_OVERLAY, MISSING_SOCKET) {
-            Ok(socket) => {
+        read_component_with(
+            Entity::from(entity),
+            SOCKET_OVERLAY,
+            MISSING_SOCKET,
+            |socket: &SocketAttachment2D| {
                 out.write(socket.offset_rotation());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -309,13 +327,16 @@ pub extern "C" fn acacia_socket_attachment2d_get_offset_scale(entity: FfiEntity,
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SocketAttachment2D>(Entity::from(entity), SOCKET_OVERLAY, MISSING_SOCKET) {
-            Ok(socket) => {
+        read_component_with(
+            Entity::from(entity),
+            SOCKET_OVERLAY,
+            MISSING_SOCKET,
+            |socket: &SocketAttachment2D| {
                 out.write(FfiVec2::from(socket.offset_scale()));
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -351,13 +372,16 @@ pub extern "C" fn acacia_transform_animation_target2d_get_bone_index(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<TransformAnimationTarget2D>(Entity::from(entity), TARGET_OVERLAY, MISSING_TARGET) {
-            Ok(target) => {
+        read_component_with(
+            Entity::from(entity),
+            TARGET_OVERLAY,
+            MISSING_TARGET,
+            |target: &TransformAnimationTarget2D| {
                 out.write(target.bone_index());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -385,13 +409,16 @@ pub extern "C" fn acacia_transform_animation_target2d_get_import_scale(
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<TransformAnimationTarget2D>(Entity::from(entity), TARGET_OVERLAY, MISSING_TARGET) {
-            Ok(target) => {
+        read_component_with(
+            Entity::from(entity),
+            TARGET_OVERLAY,
+            MISSING_TARGET,
+            |target: &TransformAnimationTarget2D| {
                 out.write(target.import_scale());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -427,8 +454,11 @@ pub extern "C" fn acacia_skeleton_collider_get_source(
         if out_has.is_null() || out_source.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonCollider>(Entity::from(entity), COLLIDER_OVERLAY, MISSING_COLLIDER) {
-            Ok(collider) => {
+        read_component_with(
+            Entity::from(entity),
+            COLLIDER_OVERLAY,
+            MISSING_COLLIDER,
+            |collider: &SkeletonCollider| {
                 match collider.source() {
                     Some(src) => {
                         out_has.write(1);
@@ -440,9 +470,9 @@ pub extern "C" fn acacia_skeleton_collider_get_source(
                     }
                 }
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -480,13 +510,16 @@ pub unsafe extern "C" fn acacia_skeleton_collider_get_slot_name(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match read_component::<SkeletonCollider>(Entity::from(entity), COLLIDER_OVERLAY, MISSING_COLLIDER) {
-            Ok(collider) => {
+        read_component_with(
+            Entity::from(entity),
+            COLLIDER_OVERLAY,
+            MISSING_COLLIDER,
+            |collider: &SkeletonCollider| {
                 // SAFETY: Caller upholds `out_ptr` having `out_cap` writable bytes.
                 unsafe { write_utf8_out(collider.slot_name(), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -526,13 +559,16 @@ pub unsafe extern "C" fn acacia_skeleton_collider_get_attachment_override(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match read_component::<SkeletonCollider>(Entity::from(entity), COLLIDER_OVERLAY, MISSING_COLLIDER) {
-            Ok(collider) => {
+        read_component_with(
+            Entity::from(entity),
+            COLLIDER_OVERLAY,
+            MISSING_COLLIDER,
+            |collider: &SkeletonCollider| {
                 // SAFETY: Caller upholds `out_ptr` having `out_cap` writable bytes.
                 unsafe { write_utf8_out(collider.attachment_override(), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -568,13 +604,16 @@ pub extern "C" fn acacia_skeleton_collider_get_is_trigger(entity: FfiEntity, out
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<SkeletonCollider>(Entity::from(entity), COLLIDER_OVERLAY, MISSING_COLLIDER) {
-            Ok(collider) => {
+        read_component_with(
+            Entity::from(entity),
+            COLLIDER_OVERLAY,
+            MISSING_COLLIDER,
+            |collider: &SkeletonCollider| {
                 out.write(u8::from(collider.is_trigger()));
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -607,13 +646,16 @@ pub extern "C" fn acacia_ragdoll_mapping2d_get_mode(entity: FfiEntity, out: Out<
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(mapping) => {
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
                 out.write(mapping.mode() as u8);
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -641,13 +683,16 @@ pub extern "C" fn acacia_ragdoll_mapping2d_get_blend_duration(entity: FfiEntity,
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(mapping) => {
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
                 out.write(mapping.blend_duration());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -676,13 +721,16 @@ pub unsafe extern "C" fn acacia_ragdoll_mapping2d_get_recovery_root_bone(
     out_len: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(mapping) => {
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
                 // SAFETY: Caller upholds `out_ptr` having `out_cap` writable bytes.
                 unsafe { write_utf8_out(mapping.recovery_root_bone(), out_ptr, out_cap, out_len) }
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -718,8 +766,11 @@ pub extern "C" fn acacia_ragdoll_mapping2d_get_phase(entity: FfiEntity, out: Out
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(mapping) => {
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
                 let raw = match mapping.phase() {
                     RagdollPhase::Animated => 0,
                     RagdollPhase::Entering => 1,
@@ -728,9 +779,9 @@ pub extern "C" fn acacia_ragdoll_mapping2d_get_phase(entity: FfiEntity, out: Out
                 };
                 out.write(raw);
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -741,13 +792,16 @@ pub extern "C" fn acacia_ragdoll_mapping2d_get_blend_weight(entity: FfiEntity, o
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(mapping) => {
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
                 out.write(mapping.blend_weight());
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -758,13 +812,16 @@ pub extern "C" fn acacia_ragdoll_mapping2d_bone_count(entity: FfiEntity, out: Ou
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(mapping) => {
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
                 out.write(mapping.bones().len() as u32);
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -787,30 +844,34 @@ pub unsafe extern "C" fn acacia_ragdoll_mapping2d_get_bone(
         if out_has_body.is_null() || out_body.is_null() || out_weight.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let mapping = match read_component::<RagdollMapping2D>(Entity::from(entity), RAGDOLL_OVERLAY, MISSING_RAGDOLL) {
-            Ok(m) => m,
-            Err(status) => return status,
-        };
-        let Some(entry) = mapping.bones().get(index as usize) else {
-            return invalid_argument("ragdoll bone index out of range");
-        };
-        // SAFETY: Caller upholds `name_ptr` having `name_cap` writable bytes.
-        let status = unsafe { write_utf8_out(&entry.bone_name, name_ptr, name_cap, name_len) };
-        if status != StatusCode::Ok {
-            return status;
-        }
-        match entry.body_entity {
-            Some(body) => {
-                out_has_body.write(1);
-                out_body.write(FfiEntity::from(body));
-            }
-            None => {
-                out_has_body.write(0);
-                out_body.write(FfiEntity::from(Entity::PLACEHOLDER));
-            }
-        }
-        out_weight.write(entry.physics_weight);
-        StatusCode::Ok
+        read_component_with(
+            Entity::from(entity),
+            RAGDOLL_OVERLAY,
+            MISSING_RAGDOLL,
+            |mapping: &RagdollMapping2D| {
+                let Some(entry) = mapping.bones().get(index as usize) else {
+                    return invalid_argument("ragdoll bone index out of range");
+                };
+                // SAFETY: Caller upholds `name_ptr` having `name_cap` writable bytes.
+                let status = unsafe { write_utf8_out(&entry.bone_name, name_ptr, name_cap, name_len) };
+                if status != StatusCode::Ok {
+                    return status;
+                }
+                match entry.body_entity {
+                    Some(body) => {
+                        out_has_body.write(1);
+                        out_body.write(FfiEntity::from(body));
+                    }
+                    None => {
+                        out_has_body.write(0);
+                        out_body.write(FfiEntity::from(Entity::PLACEHOLDER));
+                    }
+                }
+                out_weight.write(entry.physics_weight);
+                StatusCode::Ok
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

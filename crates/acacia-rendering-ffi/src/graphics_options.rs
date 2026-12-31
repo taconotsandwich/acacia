@@ -8,7 +8,7 @@ use acacia_gpu::GpuDevice;
 use acacia_render::{
     CameraRenderers, Graphics, GraphicsDeviceLimits, MsaaSampleCount, RenderTargetSettings, ScreenSize, engine,
 };
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world_status};
 use acacia_scripting_core::types::FfiGraphicsDeviceLimits;
@@ -21,13 +21,11 @@ fn read_graphics<T>(out: Out<'_, T>, value: impl FnOnce(&Graphics) -> T) -> Stat
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    match read_resource::<Graphics>(GRAPHICS_OVERLAY, MISSING_GRAPHICS) {
-        Ok(graphics) => {
-            out.write(value(&graphics));
-            StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+    read_resource_with(GRAPHICS_OVERLAY, MISSING_GRAPHICS, |graphics: &Graphics| {
+        out.write(value(graphics));
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// Read the render scale the cameras draw at into `out`, or 0 when the

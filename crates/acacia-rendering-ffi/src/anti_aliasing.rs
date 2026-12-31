@@ -4,7 +4,7 @@
 
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_post::{AntiAliasing, AntiAliasingMode, engine};
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -20,17 +20,19 @@ pub extern "C" fn acacia_anti_aliasing_get_mode(out: Out<'_, i32>) -> StatusCode
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match read_resource::<AntiAliasing>(ANTI_ALIASING_OVERLAY, MISSING_ANTI_ALIASING) {
-            Ok(options) => {
+        read_resource_with(
+            ANTI_ALIASING_OVERLAY,
+            MISSING_ANTI_ALIASING,
+            |options: &AntiAliasing| {
                 out.write(match options.mode() {
                     None => -1,
                     Some(AntiAliasingMode::Fxaa) => 1,
                     Some(_) => 0,
                 });
                 StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+            },
+        )
+        .unwrap_or_else(|status| status)
     })
 }
 

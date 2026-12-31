@@ -5,7 +5,7 @@ use core::convert::Infallible;
 
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_ui_mount::{UIMediaPreferences, engine};
 
 use super::helpers::require_out;
@@ -21,13 +21,11 @@ pub extern "C" fn acacia_ui_media_preferences_get_text_scale(out_scale: Out<'_, 
         if let Err(status) = require_out("out_scale", &out_scale) {
             return status;
         }
-        match read_resource::<UIMediaPreferences>(OVERLAY_KEY, MISSING) {
-            Ok(preferences) => {
-                out_scale.write(preferences.text_scale());
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_resource_with(OVERLAY_KEY, MISSING, |preferences: &UIMediaPreferences| {
+            out_scale.write(preferences.text_scale());
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 
@@ -67,13 +65,11 @@ pub extern "C" fn acacia_ui_media_preferences_get_reduced_motion(out_reduced: Ou
         if let Err(status) = require_out("out_reduced", &out_reduced) {
             return status;
         }
-        match read_resource::<UIMediaPreferences>(OVERLAY_KEY, MISSING) {
-            Ok(preferences) => {
-                out_reduced.write(u8::from(preferences.reduced_motion()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_resource_with(OVERLAY_KEY, MISSING, |preferences: &UIMediaPreferences| {
+            out_reduced.write(u8::from(preferences.reduced_motion()));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
 }
 

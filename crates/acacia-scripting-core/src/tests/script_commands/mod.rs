@@ -24,6 +24,8 @@ mod flush;
 #[cfg(feature = "dimension-3d")]
 #[path = "overlay3d.rs"]
 mod overlay3d;
+#[path = "overlay_capacity.rs"]
+mod overlay_capacity;
 #[cfg(feature = "dimension-2d")]
 #[path = "transform2d.rs"]
 mod transform2d;

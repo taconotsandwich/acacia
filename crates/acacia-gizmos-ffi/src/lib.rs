@@ -2,7 +2,7 @@
 
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_gizmos::{GizmoCommandDecoder, GizmoConfig, GizmoGroup, Gizmos2D, Gizmos3D};
-use acacia_scripting_core::checked_write::{read_resource, write_resource};
+use acacia_scripting_core::checked_write::{read_resource_with, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands;
@@ -121,9 +121,12 @@ pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
 pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if script_commands::is_deferred()
-            && let Ok(cfg) = read_resource::<GizmoConfig>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
+            && let Ok(enabled) =
+                read_resource_with(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG, |cfg: &GizmoConfig| {
+                    cfg.is_enabled()
+                })
         {
-            out_enabled.write(u8::from(cfg.is_enabled()));
+            out_enabled.write(u8::from(enabled));
             return StatusCode::Ok;
         }
         read_world(|world| {
@@ -158,9 +161,12 @@ pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> St
 pub extern "C" fn acacia_gizmos_get_group_enabled(group: u16, out_enabled: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if script_commands::is_deferred()
-            && let Ok(cfg) = read_resource::<GizmoConfig>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
+            && let Ok(enabled) =
+                read_resource_with(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG, |cfg: &GizmoConfig| {
+                    cfg.is_group_enabled(GizmoGroup(group))
+                })
         {
-            out_enabled.write(u8::from(cfg.is_group_enabled(GizmoGroup(group))));
+            out_enabled.write(u8::from(enabled));
             return StatusCode::Ok;
         }
         read_world(|world| {

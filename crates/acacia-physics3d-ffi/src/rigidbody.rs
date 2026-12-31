@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::access::with_alive_entity;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, checked_write, report};
 
 mod access;
-use access::{MISSING_RIGIDBODY, RIGIDBODY_OVERLAY_KEY, read_body, rebuild_body, require_rigidbody};
+use access::{MISSING_RIGIDBODY, RIGIDBODY_OVERLAY_KEY, read_body, read_rigidbody, rebuild_body};
 
 mod forces;
 pub use forces::{
@@ -31,9 +31,9 @@ pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigi
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match require_rigidbody(Entity::from(entity)) {
+        match read_rigidbody(Entity::from(entity), |rigidbody| rigidbody_to_ffi(*rigidbody)) {
             Ok(rigidbody) => {
-                out.write(rigidbody_to_ffi(rigidbody));
+                out.write(rigidbody);
                 StatusCode::Ok
             }
             Err(status) => status,
@@ -56,8 +56,8 @@ pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigi
             Err(status) => return status,
         };
         let entity = Entity::from(entity);
-        let current = match require_rigidbody(entity) {
-            Ok(rigidbody) => rigidbody,
+        let body_type = match read_rigidbody(entity, acacia_physics3d::Rigidbody3D::body_type) {
+            Ok(body_type) => body_type,
             Err(status) => return status,
         };
         let status = checked_write::write_component(
@@ -67,7 +67,7 @@ pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigi
             |current| check_set_rigidbody_3d(current, next),
             apply_set_rigidbody_3d,
         );
-        if status != StatusCode::Ok || current.body_type() == next.body_type() {
+        if status != StatusCode::Ok || body_type == next.body_type() {
             return status;
         }
         rebuild_body(entity)
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity, out: Out<'_, f3
         let entity = Entity::from(entity);
         let mass = read_body(entity, |_| None, |physics| physics.mass(entity)).and_then(|mass| match mass {
             Some(mass) => Ok(mass),
-            None => require_rigidbody(entity).map(|rigidbody| unbuilt_mass(&rigidbody)),
+            None => read_rigidbody(entity, unbuilt_mass),
         });
         match mass {
             Ok(mass) => {

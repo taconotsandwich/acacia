@@ -4,7 +4,7 @@ use acacia_physics2d::{WorldId2D, engine};
 use acacia_scripting_core::checked_write;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::access::{MISSING_RIGIDBODY, RIGIDBODY_OVERLAY_KEY, rebuild_body, require_rigidbody};
+use super::access::{MISSING_RIGIDBODY, RIGIDBODY_OVERLAY_KEY, read_rigidbody, rebuild_body};
 use crate::ffi_types::FfiRigidbody2D;
 use crate::types::{rigidbody_from_ffi, rigidbody_to_ffi};
 
@@ -16,9 +16,9 @@ pub extern "C" fn acacia_rigidbody2d_get(entity: FfiEntity, out: Out<'_, FfiRigi
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        match require_rigidbody(Entity::from(entity)) {
+        match read_rigidbody(Entity::from(entity), |rigidbody| rigidbody_to_ffi(*rigidbody)) {
             Ok(rigidbody) => {
-                out.write(rigidbody_to_ffi(rigidbody));
+                out.write(rigidbody);
                 StatusCode::Ok
             }
             Err(status) => status,
@@ -41,8 +41,8 @@ pub extern "C" fn acacia_rigidbody2d_set(entity: FfiEntity, data: In<'_, FfiRigi
             Err(status) => return status,
         };
         let entity = Entity::from(entity);
-        let current = match require_rigidbody(entity) {
-            Ok(rigidbody) => rigidbody,
+        let (world_id, body_type) = match read_rigidbody(entity, |current| (current.world_id(), current.body_type())) {
+            Ok(current) => current,
             Err(status) => return status,
         };
         let status = checked_write::write_component(
@@ -52,11 +52,9 @@ pub extern "C" fn acacia_rigidbody2d_set(entity: FfiEntity, data: In<'_, FfiRigi
             |current| engine::check_set_rigidbody_2d(current, next),
             engine::apply_set_rigidbody_2d,
         );
-        if status != StatusCode::Ok
-            || (current.world_id() == next.world_id() && current.body_type() == next.body_type())
-        {
+        if status != StatusCode::Ok || (world_id == next.world_id() && body_type == next.body_type()) {
             return status;
         }
-        rebuild_body(entity, WorldId2D(current.world_id()), WorldId2D(next.world_id()))
+        rebuild_body(entity, WorldId2D(world_id), WorldId2D(next.world_id()))
     })
 }

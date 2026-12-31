@@ -40,13 +40,16 @@ pub(super) fn read_cloth<T>(entity: FfiEntity, out: Out<'_, T>, project: impl Fn
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    match checked_write::read_component::<Cloth>(Entity::from(entity), CLOTH_OVERLAY_KEY, MISSING_CLOTH) {
-        Ok(cloth) => {
-            out.write(project(&cloth));
+    checked_write::read_component_with(
+        Entity::from(entity),
+        CLOTH_OVERLAY_KEY,
+        MISSING_CLOTH,
+        |cloth: &Cloth| {
+            out.write(project(cloth));
             StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 /// [`read_cloth`] for a vector, written as its x, y and z to `out`.
@@ -60,15 +63,18 @@ pub(super) fn read_cloth_vec3(
             return report(name, ArgError::Null { len: None });
         }
     }
-    match checked_write::read_component::<Cloth>(Entity::from(entity), CLOTH_OVERLAY_KEY, MISSING_CLOTH) {
-        Ok(cloth) => {
-            for (slot, value) in out.into_iter().zip(project(&cloth).to_array()) {
+    checked_write::read_component_with(
+        Entity::from(entity),
+        CLOTH_OVERLAY_KEY,
+        MISSING_CLOTH,
+        |cloth: &Cloth| {
+            for (slot, value) in out.into_iter().zip(project(cloth).to_array()) {
                 slot.write(value);
             }
             StatusCode::Ok
-        }
-        Err(status) => status,
-    }
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 pub(super) fn reject_error<E: Display>(error: E) -> StatusCode {
