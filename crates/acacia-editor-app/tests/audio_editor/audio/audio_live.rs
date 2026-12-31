@@ -92,8 +92,9 @@ fn the_hub_follows_the_game_across_play_and_stop() {
 
     let game = RefCell::new(Game::start(editor.project.path(), TOKEN));
     editor.enter_play();
-    settle_line(&mut editor, &game, "Live:");
-    assert!(editor.shown(LINE).contains("0 voices"), "{}", editor.shown(LINE));
+    // One reading holds both: the line says it is connecting again as soon as
+    // the game stops running frames.
+    settle_line(&mut editor, &game, "Live: 0 voices");
 
     // Stop closes the connection with no help from the game's side.
     editor.exit_play();
