@@ -7,7 +7,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::instance::{SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::polygon_mesh::polygon_flip_transform;
 use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, sprite_size_world};
 use crate::renderer::{SpriteFilterMode, SpriteRenderer};
@@ -101,18 +101,6 @@ pub(crate) fn build_polygon_sprite_record(
         sprite.rect.max().x / aw,
         sprite.rect.max().y / ah,
     );
-    // Flip bits stay clear on polygon instances because `polygon_flip_transform`
-    // mirrors both the polygon silhouette and texture axes via signed scale.
-    let instance = SpriteInstance {
-        affine2_row0: r0,
-        affine2_row1: r1,
-        region_uv,
-        pivot: [quantize_unorm16(pivot_eff.x), quantize_unorm16(pivot_eff.y)],
-        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
-        flags_atlas: pack_flags_atlas(false, false, atlas_index),
-        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
-    };
-    let previous = previous.unwrap_or(instance);
     let (eff_layer, eff_order, eff_sort_mode, eff_sort_pos, translucent, sorting_group) = match group {
         Some(g) => (
             g.root_group.sort_layer,
@@ -134,6 +122,18 @@ pub(crate) fn build_polygon_sprite_record(
             None,
         ),
     };
+    // Flip bits stay clear on polygon instances because `polygon_flip_transform`
+    // mirrors both the polygon silhouette and texture axes via signed scale.
+    let instance = SpriteInstance {
+        affine2_row0: r0,
+        affine2_row1: r1,
+        region_uv,
+        pivot: [quantize_unorm16(pivot_eff.x), quantize_unorm16(pivot_eff.y)],
+        color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
+        flags_atlas: pack_flags_atlas_with_layer(false, false, atlas_index, eff_layer.index()),
+        fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
+    };
+    let previous = previous.unwrap_or(instance);
 
     #[cfg(not(feature = "lighting-2d"))]
     let _ = normal_index;

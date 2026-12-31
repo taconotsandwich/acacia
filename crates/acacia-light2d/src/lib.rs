@@ -32,10 +32,9 @@ mod shader_package;
 pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;
+mod viewport;
 
-pub use components::{
-    AmbientLight, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster, SpotLight2D,
-};
+pub use components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
 pub use error::Light2DError;
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
@@ -45,6 +44,7 @@ pub use node_descriptors::{
 pub use render_feature::AcaciaLightRenderFeature2D;
 pub use shadow::{GeneratedShadowOccluders2D, ShadowLightKind, ShadowPreparedFrame};
 pub use shadow_pass::{AcaciaShadowRenderFeature2D, SHADOW_MAP_2D_NAME, ShadowMap2D};
+pub use viewport::{LightActive2D, LightViewport2D};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;

@@ -68,7 +68,8 @@ fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
         .with_dither(data.dither)?
         .with_casts_shadows(data.casts_shadows != 0)
         .with_shadow_strength(data.shadow_strength)?
-        .with_shadow_softness(data.shadow_softness)?)
+        .with_shadow_softness(data.shadow_softness)?
+        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
 
 pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
@@ -84,6 +85,7 @@ pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
         falloff_bands: light.falloff_bands(),
         shadow_strength: light.shadow_strength(),
         shadow_softness: light.shadow_softness(),
+        target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
         casts_shadows: u8::from(light.casts_shadows()),
     }
 }
@@ -104,7 +106,8 @@ fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
         .with_dither(data.dither)?
         .with_casts_shadows(data.casts_shadows != 0)
         .with_shadow_strength(data.shadow_strength)?
-        .with_shadow_softness(data.shadow_softness)?)
+        .with_shadow_softness(data.shadow_softness)?
+        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
 
 pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
@@ -122,6 +125,7 @@ pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
         falloff_bands: light.falloff_bands(),
         shadow_strength: light.shadow_strength(),
         shadow_softness: light.shadow_softness(),
+        target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
         casts_shadows: u8::from(light.casts_shadows()),
     }
 }
@@ -130,7 +134,8 @@ fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D
     Ok(DirectionalLight2D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
-        .with_direction(Vec2::new(data.direction_x, data.direction_y))?)
+        .with_direction(Vec2::new(data.direction_x, data.direction_y))?
+        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLight2D {
@@ -143,13 +148,15 @@ pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLi
         intensity: light.intensity(),
         direction_x: direction.x,
         direction_y: direction.y,
+        target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
     }
 }
 
 fn decode_ambient(data: &FfiAmbientLight) -> Result<AmbientLight, RecordError> {
     Ok(AmbientLight::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
-        .with_intensity(data.intensity)?)
+        .with_intensity(data.intensity)?
+        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
 }
 
 pub(crate) fn encode_ambient(light: &AmbientLight) -> FfiAmbientLight {
@@ -159,6 +166,7 @@ pub(crate) fn encode_ambient(light: &AmbientLight) -> FfiAmbientLight {
         color_g: color.g,
         color_b: color.b,
         intensity: light.intensity(),
+        target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
     }
 }
 

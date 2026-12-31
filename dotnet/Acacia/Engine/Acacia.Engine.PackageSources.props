@@ -1402,6 +1402,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))))">
     <Compile Include="Lighting2D/FfiTypes.g.cs" />
     <Compile Include="Lighting2D/Light2DException.cs" />
+    <Compile Include="Lighting2D/TargetSortLayerMask.cs" />
     <Compile Include="Lighting2D/AmbientLight.cs" />
     <Compile Include="Enablement/AmbientLight.g.cs" />
     <Compile Include="Lighting2D/DirectionalLight2D.cs" />

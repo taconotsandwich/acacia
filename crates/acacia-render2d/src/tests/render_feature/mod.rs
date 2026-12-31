@@ -589,6 +589,89 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
     assert_eq!(visible, vec![sliced]);
 }
 
+#[test]
+fn collect_sprites_packs_effective_sort_layer_for_simple_sliced_tiled_and_sorting_group() {
+    use crate::instance::unpack_sort_layer;
+    use crate::renderer::SpriteDrawMode;
+    use crate::sorting_group::SortingGroup;
+    use acacia_ecs::{Children, Parent};
+    use glam::Vec4;
+
+    let mut world = world_with_camera((400, 400));
+    world.register_component::<SortingGroup>("SortingGroup");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    let atlas = loaded_atlas();
+    let mut inner = crate::engine::sprite_from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+        Vec2::splat(0.5),
+        100.0,
+    );
+    inner.border = Some(Vec4::new(16.0, 16.0, 16.0, 16.0));
+    let sprite = loaded(AssetId::new(), inner);
+
+    let simple = world.spawn();
+    world.add_component(
+        simple,
+        SpriteRenderer::new(sprite.clone()).with_sort_layer(SortLayer::new(3)),
+    );
+    world.add_component(simple, make_global(Vec2::ZERO));
+
+    let group = world.spawn();
+    world.add_component(group, SortingGroup::new().with_sort_layer(SortLayer::new(5)));
+    world.add_component(group, make_global(Vec2::ZERO));
+    let grouped_child = world.spawn();
+    world.add_component(
+        grouped_child,
+        SpriteRenderer::new(sprite.clone()).with_sort_layer(SortLayer::new(1)),
+    );
+    world.add_component(grouped_child, make_global(Vec2::ZERO));
+    world.add_component(grouped_child, Parent(group));
+    world.add_component(group, Children(vec![grouped_child].into()));
+
+    let sliced = world.spawn();
+    world.add_component(
+        sliced,
+        SpriteRenderer::new(sprite.clone())
+            .with_draw_mode(SpriteDrawMode::Sliced)
+            .with_size(Vec2::new(2.0, 1.5))
+            .unwrap()
+            .with_sort_layer(SortLayer::new(7)),
+    );
+    world.add_component(sliced, make_global(Vec2::ZERO));
+
+    let tiled = world.spawn();
+    world.add_component(
+        tiled,
+        SpriteRenderer::new(sprite)
+            .with_draw_mode(SpriteDrawMode::Tiled)
+            .with_size(Vec2::new(1.5, 1.5))
+            .unwrap()
+            .with_sort_layer(SortLayer::new(9)),
+    );
+    world.add_component(tiled, make_global(Vec2::ZERO));
+
+    let frame = collect_sprites(&world);
+    let layers_for = |entity: Entity| -> Vec<u8> {
+        frame
+            .sprites
+            .iter()
+            .filter(|s| s.entity == entity)
+            .map(|s| unpack_sort_layer(s.instance.flags_atlas))
+            .collect()
+    };
+
+    assert_eq!(layers_for(simple), vec![3]);
+    assert_eq!(layers_for(grouped_child), vec![5]);
+    let sliced_layers = layers_for(sliced);
+    assert_eq!(sliced_layers.len(), 9);
+    assert!(sliced_layers.iter().all(|&layer| layer == 7));
+    let tiled_layers = layers_for(tiled);
+    assert!(!tiled_layers.is_empty());
+    assert!(tiled_layers.iter().all(|&layer| layer == 9));
+}
+
 fn loaded<T: acacia_core::Asset>(id: AssetId, value: T) -> Handle<T> {
     let h = Handle::new(id);
     acacia_loader::engine::handle_set_loading(&h);

@@ -183,6 +183,8 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/output_stage/upscale.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/post_chain.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/shadows.rs",
+    "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/sort_layers.rs",
+    "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/sort_layers/special.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/spot_lights.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_camera_jobs/vfx.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render2d_frame.rs",

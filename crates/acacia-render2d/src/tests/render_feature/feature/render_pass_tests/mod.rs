@@ -357,6 +357,67 @@ fn non_world3d_sprites_ignore_existing_depth_resource() {
     assert!(!reads_depth);
 }
 
+#[cfg(feature = "lighting-2d")]
+#[test]
+fn lit_2d_normal_target_never_attaches_depth_and_stays_single_sampled_under_msaa() {
+    use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
+    use acacia_rhi::TextureFormat;
+    use glam::{Mat4, Quat};
+
+    // Camera2D view under MSAA 4x with an existing 3D depth target: the lit
+    // sprite pass declares SPRITE_NORMAL_TARGET without reading "depth", so
+    // the render graph keeps sprite_normal single-sampled (never averaged).
+    let mut world_2d = World::new();
+    world_2d.insert_resource(acacia_light2d::LightActive2D);
+    let mut graph_2d = RhiRenderGraph::new(64, 64);
+    graph_2d.set_sample_count(4);
+    graph_2d.add_pass("opaque", |builder| {
+        builder.write_color("hdr", TextureFormat::Rgba16Float);
+        builder.write_depth("depth", TextureFormat::Depth32Float);
+    });
+    acacia_render::engine::run_feature_passes(
+        &AcaciaSpritesFeature::with_target("sprite_color"),
+        &mut graph_2d,
+        &world_2d,
+    );
+    assert!(graph_2d.has_resource(SPRITE_NORMAL_TARGET));
+    assert!(
+        !acacia_render::debug::to_dot(&graph_2d).contains("[label=\"depth\"]"),
+        "lit 2D pass must not attach depth, keeping sprite_normal single-sampled under MSAA"
+    );
+
+    // World3D view under MSAA 4x with LightActive2D: uses forward 2D lighting
+    // directly into MSAA hdr with depth test and never declares sprite_normal.
+    let mut world_3d = World::new();
+    world_3d.insert_resource(acacia_light2d::LightActive2D);
+    world_3d.insert_resource(CurrentRenderCamera {
+        entity: None,
+        is_main: false,
+        target_texture: None,
+        kind: Some(CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
+    });
+    world_3d.insert_resource(CurrentRenderView::new(
+        None,
+        RenderViewSpace::World3D,
+        Mat4::IDENTITY,
+        Quat::IDENTITY,
+        None,
+    ));
+    let mut graph_3d = RhiRenderGraph::new(64, 64);
+    graph_3d.set_sample_count(4);
+    graph_3d.add_pass("opaque", |builder| {
+        builder.write_color("hdr", TextureFormat::Rgba16Float);
+        builder.write_depth("depth", TextureFormat::Depth32Float);
+    });
+    acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::with_target("hdr"), &mut graph_3d, &world_3d);
+    assert!(
+        !graph_3d.has_resource(SPRITE_NORMAL_TARGET),
+        "World3D view with LightActive2D must forward-light directly and never create MSAA sprite_normal"
+    );
+    assert!(acacia_render::debug::to_dot(&graph_3d).contains("[label=\"depth\"]"));
+}
+
 #[test]
 fn cull_and_sort_table_records_iso_projects_y_by_axis() {
     use crate::gpu_table::{SORT_MODE_ISO, encode_sort_meta};

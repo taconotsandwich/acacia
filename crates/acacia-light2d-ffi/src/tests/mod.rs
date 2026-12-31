@@ -81,6 +81,7 @@ fn lights_round_trip_through_their_own_exports() {
             falloff_bands: 4,
             shadow_strength: 0.6,
             shadow_softness: 0.4,
+            target_sort_layers: [1 << 3, 0, 0, 0, 0, 0, 0, 1 << 31],
             casts_shadows: 0,
         };
         let spot_data = FfiSpotLight2D {
@@ -96,6 +97,7 @@ fn lights_round_trip_through_their_own_exports() {
             falloff_bands: 3,
             shadow_strength: 0.7,
             shadow_softness: 0.3,
+            target_sort_layers: [1 << 1, 1, 0, 0, 0, 0, 0, 0],
             casts_shadows: 1,
         };
         let directional_data = FfiDirectionalLight2D {
@@ -105,12 +107,14 @@ fn lights_round_trip_through_their_own_exports() {
             intensity: 2.0,
             direction_x: 0.0,
             direction_y: -1.0,
+            target_sort_layers: [0, 0, 0, 1 << 31, 1, 0, 0, 0],
         };
         let ambient_data = FfiAmbientLight {
             color_r: 0.1,
             color_g: 0.1,
             color_b: 0.15,
             intensity: 0.3,
+            target_sort_layers: [1, 0, 0, 0, 0, 0, 0, 0],
         };
         assert_eq!(
             acacia_point_light2d_set(entity.into(), Some(&point_data)),
@@ -157,6 +161,14 @@ fn lights_round_trip_through_their_own_exports() {
             assert!(!point_light.casts_shadows());
             assert_eq!(point_light.shadow_strength(), 0.6);
             assert_eq!(point_light.shadow_softness(), 0.4);
+            assert_eq!(
+                point_light
+                    .target_sort_layers()
+                    .iter()
+                    .map(|l| l.index())
+                    .collect::<Vec<_>>(),
+                vec![3, 255]
+            );
             let spot_light = world.get_component::<SpotLight2D>(entity).unwrap();
             assert_eq!(spot_light.inner_angle(), 1.0);
             assert_eq!(spot_light.outer_angle(), 1.5);
@@ -166,10 +178,33 @@ fn lights_round_trip_through_their_own_exports() {
             assert_eq!(spot_light.shadow_strength(), 0.7);
             assert_eq!(spot_light.shadow_softness(), 0.3);
             assert_eq!(
-                world.get_component::<DirectionalLight2D>(entity).unwrap().direction(),
-                Vec2::new(0.0, -1.0)
+                spot_light
+                    .target_sort_layers()
+                    .iter()
+                    .map(|l| l.index())
+                    .collect::<Vec<_>>(),
+                vec![1, 32]
             );
-            assert_eq!(world.get_component::<AmbientLight>(entity).unwrap().intensity(), 0.3);
+            let dir_light = world.get_component::<DirectionalLight2D>(entity).unwrap();
+            assert_eq!(dir_light.direction(), Vec2::new(0.0, -1.0));
+            assert_eq!(
+                dir_light
+                    .target_sort_layers()
+                    .iter()
+                    .map(|l| l.index())
+                    .collect::<Vec<_>>(),
+                vec![127, 128]
+            );
+            let amb_light = world.get_component::<AmbientLight>(entity).unwrap();
+            assert_eq!(amb_light.intensity(), 0.3);
+            assert_eq!(
+                amb_light
+                    .target_sort_layers()
+                    .iter()
+                    .map(|l| l.index())
+                    .collect::<Vec<_>>(),
+                vec![0]
+            );
         });
     })
     .expect("no world is bound");
@@ -416,6 +451,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             falloff_bands: 3,
             shadow_strength: 0.7,
             shadow_softness: 0.3,
+            target_sort_layers: [1 << 5, 0, 0, 0, 0, 0, 0, 0],
             casts_shadows: 0,
         };
         let written_spot = FfiSpotLight2D {
@@ -431,6 +467,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             falloff_bands: 2,
             shadow_strength: 0.8,
             shadow_softness: 0.2,
+            target_sort_layers: [1 << 2, 0, 0, 0, 0, 0, 0, 0],
             casts_shadows: 0,
         };
         enter_deferred();

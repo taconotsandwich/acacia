@@ -64,11 +64,20 @@ fn sample_point_shadow_2d(
     return select(1.0, vis_sum / weight_sum, weight_sum > 0.0);
 }
 
+fn light_affects_sort_layer(light: GpuLight2D, sort_layer: u32) -> bool {
+    let word = (sort_layer >> 5u) & 7u;
+    let bit = 1u << (sort_layer & 31u);
+    let lane = word & 3u;
+    let mask = select(light.target_layers_lo[lane], light.target_layers_hi[lane], word >= 4u);
+    return (mask & bit) != 0u;
+}
+
 fn evaluate_light_2d(
     surface_color: vec3<f32>,
     view_normal: vec3<f32>,
     frag_world: vec2<f32>,
     dither_cell: vec2<i32>,
+    surface_sort_layer: u32,
 ) -> vec3<f32> {
     if (light_buffer.count == 0u) {
         return surface_color;
@@ -77,6 +86,9 @@ fn evaluate_light_2d(
 
     for (var i: u32 = 0u; i < light_buffer.count; i++) {
         let light = light_buffer.lights[i];
+        if (!light_affects_sort_layer(light, surface_sort_layer)) {
+            continue;
+        }
         let light_type = light.direction_type.w;
         let color = light.color_intensity.xyz;
         let intensity = light.color_intensity.w;

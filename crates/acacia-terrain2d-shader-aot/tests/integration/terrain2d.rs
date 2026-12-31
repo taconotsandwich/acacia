@@ -175,6 +175,7 @@ fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureI
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {
+        acacia_light2d::frame_prep::prepare_lights_2d(&mut app.world, None);
         acacia_render::engine::run_feature_passes(
             &AcaciaSpritesFeature::with_target("sprite_color"),
             &mut graph,
@@ -270,10 +271,10 @@ fn terrain2d_lit_target_uses_the_normal_map() {
         (
             [255, 255, 128, 255],
             false,
-            [diagonal, diagonal, 0.0, 1.0],
-            [-diagonal, diagonal, 0.0, 1.0],
+            [diagonal, diagonal, 0.0, 0.0],
+            [-diagonal, diagonal, 0.0, 0.0],
         ),
-        ([128, 128, 255, 255], true, [0.0, 0.0, -1.0, 1.0], [0.0, 0.0, -1.0, 1.0]),
+        ([128, 128, 255, 255], true, [0.0, 0.0, -1.0, 0.0], [0.0, 0.0, -1.0, 0.0]),
     ] {
         let (mut app, color, normal) = fixture(&gpu, true, rgba, reflected);
         let textures = draw(&mut app, &gpu, color, normal);
@@ -288,4 +289,100 @@ fn terrain2d_lit_target_uses_the_normal_map() {
             }
         }
     }
+}
+
+#[test]
+fn terrain2d_lit_target_writes_sort_layer_in_normal_alpha() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, color, normal) = fixture(&gpu, true, [128, 128, 255, 255], false);
+    let mut terrain_entity = None;
+    app.world
+        .query_each::<(acacia_core::Entity, &Terrain2D), acacia_ecs::Active, ()>(|(entity, _)| {
+            terrain_entity = Some(entity);
+        });
+    let terrain_entity = terrain_entity.expect("terrain entity");
+    app.world
+        .get_component_mut::<Terrain2D>(terrain_entity)
+        .expect("terrain component")
+        .set_sort_layer(acacia_app::SortLayer::new(3));
+    let textures = draw(&mut app, &gpu, color, normal);
+    let normal_tex = textures.texture(normal).unwrap();
+    for (x, y) in [(32, 32), (32, 18)] {
+        let actual = read_normal(&gpu, normal_tex, x, y);
+        assert_eq!(
+            actual[3], 3.0,
+            "lit Terrain2D pixel ({x}, {y}) must write sort_layer 3.0 in normal.a, got {}",
+            actual[3]
+        );
+    }
+}
+
+#[test]
+fn terrain2d_lit_color_respects_target_sort_layers() {
+    use acacia_app::SortLayer;
+    use acacia_light2d::AmbientLight;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+
+    let render_with_target = |target_layer: u8| {
+        let (mut app, color, normal) = fixture(&gpu, true, [128, 128, 255, 255], false);
+        let mut terrain_entity = None;
+        app.world
+            .query_each::<(acacia_core::Entity, &Terrain2D), acacia_ecs::Active, ()>(|(entity, _)| {
+                terrain_entity = Some(entity);
+            });
+        let terrain_entity = terrain_entity.expect("terrain entity");
+        app.world
+            .get_component_mut::<Terrain2D>(terrain_entity)
+            .expect("terrain component")
+            .set_sort_layer(SortLayer::new(3));
+        let light = app.world.spawn();
+        app.world.add_component(
+            light,
+            AmbientLight::default()
+                .with_intensity(1.0)
+                .unwrap()
+                .with_target_sort_layers(vec![SortLayer::new(target_layer)]),
+        );
+        let textures = draw(&mut app, &gpu, color, normal);
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(color).unwrap(),
+            SIZE,
+            SIZE,
+        ))
+    };
+
+    let px = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let start = ((y * SIZE + x) * 4) as usize;
+        buf[start..start + 4].try_into().unwrap()
+    };
+
+    let lit_3 = render_with_target(3);
+    assert!(
+        px(&lit_3, 32, 32)[2] > 180 && px(&lit_3, 32, 32)[0] == 0,
+        "layer-3 Terrain2D fill must be lit blue by layer-3 light: got {:?}",
+        px(&lit_3, 32, 32)
+    );
+    assert!(
+        px(&lit_3, 32, 18)[0] > 180 && px(&lit_3, 32, 18)[2] == 0,
+        "layer-3 Terrain2D edge must be lit red by layer-3 light: got {:?}",
+        px(&lit_3, 32, 18)
+    );
+
+    let lit_5 = render_with_target(5);
+    assert_eq!(
+        px(&lit_5, 32, 32),
+        [0, 0, 0, 255],
+        "layer-3 Terrain2D fill must stay dark under layer-5 light"
+    );
+    assert_eq!(
+        px(&lit_5, 32, 18),
+        [0, 0, 0, 255],
+        "layer-3 Terrain2D edge must stay dark under layer-5 light"
+    );
 }

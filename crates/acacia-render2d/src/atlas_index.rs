@@ -2,18 +2,19 @@
 //!
 //! Each distinct `AssetId(TextureAtlas)` registered in the world gets a dense
 //! `u32` index in ascending `AssetId::value()` order (capped at
-//! [`MAX_ATLAS_INDEX`]). Two atlases keep the same relative order they have
-//! under UUID sorting, and indices stay unchanged when sprites cull in and out
-//! of a view.
+//! [`INSTANCE_ATLAS_MASK`], the 16-bit capacity of
+//! [`crate::instance::SpriteInstance::flags_atlas`]). Two atlases keep the
+//! same relative order they have under UUID sorting, and indices stay
+//! unchanged when sprites cull in and out of a view.
 
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, FilterMode, Resource};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::AssetServer;
-use acacia_render::sort_key::MAX_ATLAS_INDEX;
 
 use crate::atlas_upload::SpriteAtlasTextures;
+use crate::instance::INSTANCE_ATLAS_MASK;
 use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
 
 /// Metadata stored per registered sprite atlas in [`SpriteAtlasIndex`].
@@ -148,13 +149,13 @@ impl SpriteAtlasIndex {
             },
         );
         for (i, entry) in self.entries.iter().enumerate().skip(pos) {
-            self.by_id.insert(entry.asset_id, (i as u32).min(MAX_ATLAS_INDEX));
+            self.by_id.insert(entry.asset_id, (i as u32).min(INSTANCE_ATLAS_MASK));
         }
         if shifted {
             self.index_revision += 1;
         }
         self.metadata_revision += 1;
-        (pos as u32).min(MAX_ATLAS_INDEX)
+        (pos as u32).min(INSTANCE_ATLAS_MASK)
     }
 }
 

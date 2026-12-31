@@ -9,7 +9,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::instance::{SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::polygon_mesh::polygon_flip_transform;
 use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, sprite_size_world};
 use crate::renderer::{SpriteFilterMode, SpriteRenderer};
@@ -86,6 +86,27 @@ pub(crate) fn build_masked_sprite_record(
     atlas_ready: bool,
     normal_index: u32,
 ) -> MaskedSpriteRecord {
+    let (eff_layer, eff_order, eff_sort_mode, eff_sort_pos, eff_translucent, sorting_group) = match group {
+        Some(g) => (
+            g.root_group.sort_layer,
+            g.root_group.sort_order,
+            g.root_sort_mode,
+            g.root_sort_pos,
+            true,
+            Some((
+                g.group_rank,
+                g.base_intra_rank.saturating_add(slot_cursor).min(u32::MAX - 1),
+            )),
+        ),
+        None => (
+            renderer.sort_layer,
+            renderer.sort_order,
+            sort_mode,
+            transform.position(),
+            renderer.color.a < 1.0 - f32::EPSILON,
+            None,
+        ),
+    };
     let effective_position = transform.position() + parallax;
     let pivot = effective_pivot(renderer, sprite);
     let (r0, r1, region_uv, bounds_pivot, pivot_packed, flags_atlas) = if is_polygon_mesh {
@@ -111,7 +132,7 @@ pub(crate) fn build_masked_sprite_record(
             region_uv,
             pivot_eff,
             [quantize_unorm16(pivot_eff.x), quantize_unorm16(pivot_eff.y)],
-            pack_flags_atlas(false, false, atlas_index),
+            pack_flags_atlas_with_layer(false, false, atlas_index, eff_layer.index()),
         )
     } else if let Some(patch) = patch {
         let (r0, r1) = compose_patch_affine(
@@ -130,7 +151,7 @@ pub(crate) fn build_masked_sprite_record(
             region_uv,
             Vec2::ZERO,
             [0, 0],
-            pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+            pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, eff_layer.index()),
         )
     } else {
         let (r0, r1) = compose_affine(
@@ -153,7 +174,7 @@ pub(crate) fn build_masked_sprite_record(
             region_uv,
             pivot,
             [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
-            pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+            pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, eff_layer.index()),
         )
     };
 
@@ -165,27 +186,6 @@ pub(crate) fn build_masked_sprite_record(
         color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
         flags_atlas,
         fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
-    };
-    let (eff_layer, eff_order, eff_sort_mode, eff_sort_pos, eff_translucent, sorting_group) = match group {
-        Some(g) => (
-            g.root_group.sort_layer,
-            g.root_group.sort_order,
-            g.root_sort_mode,
-            g.root_sort_pos,
-            true,
-            Some((
-                g.group_rank,
-                g.base_intra_rank.saturating_add(slot_cursor).min(u32::MAX - 1),
-            )),
-        ),
-        None => (
-            renderer.sort_layer,
-            renderer.sort_order,
-            sort_mode,
-            transform.position(),
-            renderer.color.a < 1.0 - f32::EPSILON,
-            None,
-        ),
     };
 
     #[cfg(not(feature = "lighting-2d"))]

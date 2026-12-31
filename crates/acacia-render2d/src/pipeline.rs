@@ -731,16 +731,21 @@ pub(crate) fn create_sprite_fill_pipeline_with_depth_stencil(
         dst_factor: BlendFactor::Zero,
         operation: BlendOperation::Add,
     };
-    let target = |format| ColorTargetState {
-        format,
+    let color_target = ColorTargetState {
+        format: color_format,
         blend: Some(BlendState {
             color: constant,
             alpha: constant,
         }),
         write_mask: ColorWrites::ALL,
     };
-    let lit_targets = [Some(target(color_format)), Some(target(SPRITE_NORMAL_FORMAT))];
-    let unlit_targets = [Some(target(color_format))];
+    let normal_target = ColorTargetState {
+        format: SPRITE_NORMAL_FORMAT,
+        blend: None,
+        write_mask: ColorWrites::ALL,
+    };
+    let lit_targets = [Some(color_target), Some(normal_target)];
+    let unlit_targets = [Some(color_target)];
     let targets: &[Option<ColorTargetState>] = if lit { &lit_targets } else { &unlit_targets };
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some(if lit {

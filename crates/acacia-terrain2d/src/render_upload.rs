@@ -201,7 +201,12 @@ fn upload_shape(
             u8::from(part.fill) as f32,
             0.0,
         ]);
-        uniform.extend([u8::from(premultiplied) as f32, 0.0, 0.0, 0.0]);
+        uniform.extend([
+            u8::from(premultiplied) as f32,
+            f32::from(terrain.sort_layer.index()),
+            0.0,
+            0.0,
+        ]);
         let bytes: &[u8] = bytemuck::cast_slice(&uniform);
         if uploaded.uniform_bytes != bytes {
             gpu.write_buffer(&uploaded.uniform, 0, bytes)?;

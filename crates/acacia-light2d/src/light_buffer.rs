@@ -23,6 +23,8 @@ const HEADER_SIZE: usize = 16;
 /// - `shadow_cone`: `[shadow_strength, shadow_softness, cos(inner_angle), cos(outer_angle)]` for
 ///   spot lights, `[shadow_strength, shadow_softness, 0, 0]` for point lights, zero for
 ///   ambient/directional
+/// - `target_layers_lo`: bitmask of targeted sort layers `0..=127` (`[u32::MAX; 4]` when empty)
+/// - `target_layers_hi`: bitmask of targeted sort layers `128..=255` (`[u32::MAX; 4]` when empty)
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight2D {
@@ -31,6 +33,8 @@ pub struct GpuLight2D {
     pub color_intensity: [f32; 4],
     pub spot_angles: [f32; 4],
     pub shadow_cone: [f32; 4],
+    pub target_layers_lo: [u32; 4],
+    pub target_layers_hi: [u32; 4],
 }
 
 pub const LIGHT_2D_TYPE_AMBIENT: f32 = 0.0;
@@ -143,7 +147,7 @@ impl LightBuffer2D {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<GpuLight2D>() == 80);
+const _: () = assert!(std::mem::size_of::<GpuLight2D>() == 112);
 
 #[cfg(test)]
 #[path = "tests/light_buffer/mod.rs"]

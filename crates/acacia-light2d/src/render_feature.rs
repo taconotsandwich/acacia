@@ -13,7 +13,7 @@ use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_rhi::BufferUsages;
 
-use crate::components::LightViewport2D;
+use crate::viewport::LightViewport2D;
 
 mod resources;
 use crate::light_buffer::LightBuffer2D;

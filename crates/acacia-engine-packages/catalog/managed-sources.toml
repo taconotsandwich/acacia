@@ -1476,6 +1476,7 @@ requirements = [["acacia-lighting2d"]]
 files = [
   "Lighting2D/FfiTypes.g.cs",
   "Lighting2D/Light2DException.cs",
+  "Lighting2D/TargetSortLayerMask.cs",
   "Lighting2D/AmbientLight.cs",
   "Enablement/AmbientLight.g.cs",
   "Lighting2D/DirectionalLight2D.cs",

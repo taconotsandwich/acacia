@@ -25,7 +25,6 @@ use acacia_ecs::{Active, RenderLayers};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::CullingParams;
-use acacia_render::sort_key::MAX_ATLAS_INDEX;
 use glam::{Vec2, Vec3};
 
 use crate::atlas_index::SpriteAtlasIndex;
@@ -33,7 +32,9 @@ use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera_selection::{Render2DView, active_render_camera_2d};
 use crate::camera2d::{Render2DSettings, camera_2d_target_size, viewport_rect};
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
-use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::instance::{
+    INSTANCE_ATLAS_MASK, SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16,
+};
 use crate::parallax::ParallaxOffset;
 use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sort::{IsometricProjection, sprite_sort_key};
@@ -284,7 +285,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         }
     } else {
         for (i, id) in output.atlases.iter().enumerate() {
-            atlas_index_by_id.insert(*id, (i as u32).min(MAX_ATLAS_INDEX));
+            atlas_index_by_id.insert(*id, (i as u32).min(INSTANCE_ATLAS_MASK));
         }
     }
 
@@ -363,6 +364,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             .gpu_texture
             .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(sprite.atlas.id())));
         let filter_mode = effective_filter_mode(renderer, &atlas);
+        let eff_layer = (outer_words[0] >> 24) as u8;
 
         if renderer.draw_mode() == SpriteDrawMode::Simple {
             let instance = build_instance(
@@ -373,6 +375,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                 &sprite,
                 &atlas,
                 atlas_index,
+                eff_layer,
             );
             sprites_with_entity.push(CollectedSpriteEntry {
                 outer_words,
@@ -411,6 +414,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
                     &sprite,
                     patch,
                     atlas_index,
+                    eff_layer,
                 );
                 if let Some(viewport) = viewport
                     && !quad_bounds((instance.affine2_row0, instance.affine2_row1), Vec2::ZERO)
@@ -455,6 +459,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
 }
 
 /// Build a `SpriteInstance` for one sub-quad patch of a `Sliced` or `Tiled` sprite.
+#[allow(clippy::too_many_arguments)]
 fn build_patch_instance(
     renderer: &SpriteRenderer,
     position: Vec2,
@@ -463,6 +468,7 @@ fn build_patch_instance(
     sprite: &Sprite,
     patch: SpritePatch,
     atlas_index: u32,
+    sort_layer: u8,
 ) -> SpriteInstance {
     let pivot = effective_pivot(renderer, sprite);
     let (affine_row0, affine_row1) = compose_patch_affine(
@@ -480,12 +486,13 @@ fn build_patch_instance(
         region_uv: pack_region_uv(patch.uv_min.x, patch.uv_min.y, patch.uv_max.x, patch.uv_max.y),
         pivot: [0, 0],
         color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
-        flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+        flags_atlas: pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, sort_layer),
         fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
     }
 }
 
 /// Build a `SpriteInstance` from a renderer, transform, sprite and atlas.
+#[allow(clippy::too_many_arguments)]
 fn build_instance(
     renderer: &SpriteRenderer,
     position: Vec2,
@@ -494,6 +501,7 @@ fn build_instance(
     sprite: &Sprite,
     atlas: &TextureAtlas,
     atlas_index: u32,
+    sort_layer: u8,
 ) -> SpriteInstance {
     let pivot = effective_pivot(renderer, sprite);
     let (affine_row0, affine_row1) = compose_affine(position, rotation, scale, sprite_size_world(sprite));
@@ -510,7 +518,7 @@ fn build_instance(
         region_uv: pack_region_uv(u0, v0, u1, v1),
         pivot: [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
         color: quantize_color([renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a]),
-        flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+        flags_atlas: pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, sort_layer),
         fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
     }
 }

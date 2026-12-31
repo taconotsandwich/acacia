@@ -13,7 +13,7 @@ use acacia_render::material::MaterialInstance;
 use glam::Vec2;
 
 use crate::atlas_index::SpriteAtlasIndex;
-use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::instance::{SpriteInstance, pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
 use crate::polygon_mesh::polygon_flip_transform;
 use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, sprite_size_world};
@@ -178,6 +178,27 @@ fn build_material_sprite_record(
     atlas_ready: bool,
     previous: Option<SpriteInstance>,
 ) -> CustomMaterialSpriteRecord {
+    let (eff_layer, eff_order, eff_sort_mode, eff_sort_pos, eff_translucent, sorting_group) = match group {
+        Some(g) => (
+            g.root_group.sort_layer,
+            g.root_group.sort_order,
+            g.root_sort_mode,
+            g.root_sort_pos,
+            true,
+            Some((
+                g.group_rank,
+                g.base_intra_rank.saturating_add(slot_cursor).min(u32::MAX - 1),
+            )),
+        ),
+        None => (
+            renderer.sort_layer,
+            renderer.sort_order,
+            sort_mode,
+            transform.position(),
+            renderer.color.a < 1.0 - f32::EPSILON,
+            None,
+        ),
+    };
     let effective_position = transform.position() + parallax;
     let pivot = effective_pivot(renderer, sprite);
     let (r0, r1, region_uv, bounds_pivot, pivot_packed, flags_atlas) = if is_polygon_mesh {
@@ -203,7 +224,7 @@ fn build_material_sprite_record(
             region_uv,
             pivot_eff,
             [quantize_unorm16(pivot_eff.x), quantize_unorm16(pivot_eff.y)],
-            pack_flags_atlas(false, false, atlas_index),
+            pack_flags_atlas_with_layer(false, false, atlas_index, eff_layer.index()),
         )
     } else if let Some(patch) = patch {
         let (r0, r1) = compose_patch_affine(
@@ -222,7 +243,7 @@ fn build_material_sprite_record(
             region_uv,
             Vec2::ZERO,
             [0, 0],
-            pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+            pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, eff_layer.index()),
         )
     } else {
         let (r0, r1) = compose_affine(
@@ -245,7 +266,7 @@ fn build_material_sprite_record(
             region_uv,
             pivot,
             [quantize_unorm16(pivot.x), quantize_unorm16(pivot.y)],
-            pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
+            pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, eff_layer.index()),
         )
     };
 
@@ -259,27 +280,6 @@ fn build_material_sprite_record(
         fill: quantize_color([renderer.fill.r, renderer.fill.g, renderer.fill.b, renderer.fill.a]),
     };
     let previous = previous.unwrap_or(instance);
-    let (eff_layer, eff_order, eff_sort_mode, eff_sort_pos, eff_translucent, sorting_group) = match group {
-        Some(g) => (
-            g.root_group.sort_layer,
-            g.root_group.sort_order,
-            g.root_sort_mode,
-            g.root_sort_pos,
-            true,
-            Some((
-                g.group_rank,
-                g.base_intra_rank.saturating_add(slot_cursor).min(u32::MAX - 1),
-            )),
-        ),
-        None => (
-            renderer.sort_layer,
-            renderer.sort_order,
-            sort_mode,
-            transform.position(),
-            renderer.color.a < 1.0 - f32::EPSILON,
-            None,
-        ),
-    };
 
     CustomMaterialSpriteRecord {
         entity,
@@ -398,7 +398,7 @@ pub(crate) fn refresh_material_records_atlas_metadata<'a>(
             rec.effective_filter = resolve_slot_filter_mode(rec.filter_override, entry.filter_mode);
             let flip_x = (rec.instance.flags_atlas & 1) != 0;
             let flip_y = (rec.instance.flags_atlas & 2) != 0;
-            rec.instance.flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
+            rec.instance.flags_atlas = pack_flags_atlas_with_layer(flip_x, flip_y, new_idx, rec.sort_layer.index());
             if became_drawable {
                 rec.previous = rec.instance;
             }

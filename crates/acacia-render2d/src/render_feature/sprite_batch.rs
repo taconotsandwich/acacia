@@ -421,7 +421,7 @@ pub(crate) fn cull_and_sort_table_records(
         let layer = SortLayer::new((rec.sort_meta & 0xFF) as u8);
         let order = SortOrder::new((((rec.sort_meta >> 8) & 0xFFFF) as i32 - 0x8000) as i16);
         let translucent = ((rec.sort_meta >> 24) & 1) != 0;
-        let atlas_index = (rec.flags_atlas >> 8) & 0x00FF_FFFF;
+        let atlas_index = (rec.flags_atlas >> 8) & 0xFFFF;
         let sort_words = if (rec.sort_meta & FLAG_IN_SORTING_GROUP) != 0 {
             let depth_bits = sort_depth_bits(depth);
             let w0 = (u32::from(layer.index()) << 24)

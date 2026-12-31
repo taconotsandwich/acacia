@@ -8,8 +8,9 @@
 //! authors a colour on the one `color` key rather than fanning it out.
 
 use acacia_api_desc as desc;
-use acacia_binary::Table;
-use acacia_node::node_component::group_key;
+use acacia_app::SortLayer;
+use acacia_binary::{Table, Value};
+use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::{Vec2, Vec3};
 
@@ -89,6 +90,56 @@ impl DescriptorFieldGroup for LightDirectionKeys {
             group_key(component, &format!("{field}X"), table, 0.0)?,
             group_key(component, &format!("{field}Y"), table, -1.0)?,
         ))
+    }
+}
+
+/// Authored adapter for a 2D light's `TargetSortLayers` list.
+///
+/// An empty list (all sort layers lit) leaves the key out of the authored
+/// table so existing scenes and default component tables stay unchanged.
+pub(crate) struct TargetSortLayersField;
+
+impl DescriptorFieldGroup for TargetSortLayersField {
+    type Value = Vec<SortLayer>;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field.to_string(),
+            _display.to_string(),
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::U8),
+            },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        if value.is_empty() {
+            return;
+        }
+        let encoded = crate::engine::normalize_sort_layers(value.clone())
+            .into_iter()
+            .map(|layer| Value::Integer(i64::from(layer.index())))
+            .collect();
+        table.insert(field.to_string(), Value::Array(encoded));
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(Vec::new());
+        };
+        let items = value
+            .as_array()
+            .ok_or_else(|| field_error(component, field, "must be an array"))?;
+        let mut layers = Vec::with_capacity(items.len());
+        for (index, item) in items.iter().enumerate() {
+            let raw = item
+                .as_integer()
+                .ok_or_else(|| field_error(component, &format!("{field}[{index}]"), "must be an integer in 0..=255"))?;
+            let byte = u8::try_from(raw)
+                .map_err(|_| field_error(component, &format!("{field}[{index}]"), "must be an integer in 0..=255"))?;
+            layers.push(SortLayer::new(byte));
+        }
+        Ok(crate::engine::normalize_sort_layers(layers))
     }
 }
 

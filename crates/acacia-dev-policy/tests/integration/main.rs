@@ -7,6 +7,7 @@ mod coverage;
 mod dependency_contract;
 mod host_profile;
 mod line_endings;
+mod lit2d_producers;
 mod local_env;
 mod local_tools;
 mod lockfiles;

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Editor.Testing;
 using Acacia.Engine.Lighting2D;
+using Acacia.Engine.Rendering;
 using Acacia.Testing;
 using Xunit;
 
@@ -89,25 +90,39 @@ public sealed class Light2DExceptionTests
     [Fact]
     public void FfiPointLight2D_Layout_Matches_Rust()
     {
-        Assert.Equal(44, Marshal.SizeOf<FfiPointLight2D>());
+        Assert.Equal(76, Marshal.SizeOf<FfiPointLight2D>());
         Assert.Equal(24, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.Dither)).ToInt32());
         Assert.Equal(28, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.FalloffBands)).ToInt32());
         Assert.Equal(32, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.ShadowStrength)).ToInt32());
         Assert.Equal(36, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.ShadowSoftness)).ToInt32());
-        Assert.Equal(40, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.CastsShadows)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.TargetSortLayers)).ToInt32());
+        Assert.Equal(72, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.CastsShadows)).ToInt32());
     }
 
     [Fact]
     public void FfiSpotLight2D_Layout_Matches_Rust()
     {
-        Assert.Equal(52, Marshal.SizeOf<FfiSpotLight2D>());
+        Assert.Equal(84, Marshal.SizeOf<FfiSpotLight2D>());
         Assert.Equal(24, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.InnerAngle)).ToInt32());
         Assert.Equal(28, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.OuterAngle)).ToInt32());
         Assert.Equal(32, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.Dither)).ToInt32());
         Assert.Equal(36, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.FalloffBands)).ToInt32());
         Assert.Equal(40, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.ShadowStrength)).ToInt32());
         Assert.Equal(44, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.ShadowSoftness)).ToInt32());
-        Assert.Equal(48, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.CastsShadows)).ToInt32());
+        Assert.Equal(48, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.TargetSortLayers)).ToInt32());
+        Assert.Equal(80, Marshal.OffsetOf<FfiSpotLight2D>(nameof(FfiSpotLight2D.CastsShadows)).ToInt32());
+    }
+
+    [Fact]
+    public void FfiDirectionalAndAmbientLight_Layouts_Match_Rust()
+    {
+        Assert.Equal(56, Marshal.SizeOf<FfiDirectionalLight2D>());
+        Assert.Equal(
+            24,
+            Marshal.OffsetOf<FfiDirectionalLight2D>(nameof(FfiDirectionalLight2D.TargetSortLayers)).ToInt32()
+        );
+        Assert.Equal(48, Marshal.SizeOf<FfiAmbientLight>());
+        Assert.Equal(16, Marshal.OffsetOf<FfiAmbientLight>(nameof(FfiAmbientLight.TargetSortLayers)).ToInt32());
     }
 
     [Fact]
@@ -122,6 +137,10 @@ public sealed class Light2DExceptionTests
                 "acacia_point_light2d_set",
                 "acacia_spot_light2d_get",
                 "acacia_spot_light2d_set",
+                "acacia_directional_light2d_get",
+                "acacia_directional_light2d_set",
+                "acacia_ambient_light_get",
+                "acacia_ambient_light_set",
                 "acacia_light2d_last_error"
             )
         )
@@ -220,5 +239,42 @@ public sealed class Light2DExceptionTests
         Assert.True(spot.CastsShadows);
         Assert.Equal(0.7f, spot.ShadowStrength);
         Assert.Equal(0.3f, spot.ShadowSoftness);
+
+        AssertTargetSortLayersRoundTrip(harness);
+    }
+
+    private static void AssertTargetSortLayersRoundTrip(ScriptHarness harness)
+    {
+        Node node = World.CreateNode(NodeDimension.D2);
+        PointLight2D point = harness.AddComponent<PointLight2D>(node);
+        SpotLight2D spot = harness.AddComponent<SpotLight2D>(node);
+        DirectionalLight2D dir = harness.AddComponent<DirectionalLight2D>(node);
+        AmbientLight amb = harness.AddComponent<AmbientLight>(node);
+
+        SortLayer[] unsorted = [new(255), new(3), new(0), new(3), new(128), new(127), new(31), new(32), new(0)];
+        SortLayer[] expected = [new(0), new(3), new(31), new(32), new(127), new(128), new(255)];
+
+        Assert.Empty(point.TargetSortLayers);
+        Assert.Empty(spot.TargetSortLayers);
+        Assert.Empty(dir.TargetSortLayers);
+        Assert.Empty(amb.TargetSortLayers);
+
+        Assert.Throws<ArgumentNullException>(() => point.TargetSortLayers = null!);
+        Assert.Throws<ArgumentNullException>(() => spot.TargetSortLayers = null!);
+        Assert.Throws<ArgumentNullException>(() => dir.TargetSortLayers = null!);
+        Assert.Throws<ArgumentNullException>(() => amb.TargetSortLayers = null!);
+
+        point.TargetSortLayers = unsorted;
+        spot.TargetSortLayers = unsorted;
+        dir.TargetSortLayers = unsorted;
+        amb.TargetSortLayers = unsorted;
+
+        Assert.Equal(expected, point.TargetSortLayers);
+        Assert.Equal(expected, spot.TargetSortLayers);
+        Assert.Equal(expected, dir.TargetSortLayers);
+        Assert.Equal(expected, amb.TargetSortLayers);
+
+        point.TargetSortLayers = Array.Empty<SortLayer>();
+        Assert.Empty(point.TargetSortLayers);
     }
 }

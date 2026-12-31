@@ -27,6 +27,7 @@ struct VertexInput {
     @location(4) dark_color: vec4<f32>,
     @location(5) fill_color: vec4<f32>,
     @location(6) tangent_basis: vec4<f32>,
+    @location(7) sort_layer: u32,
 };
 
 struct VertexOutput {
@@ -41,6 +42,7 @@ struct VertexOutput {
     @location(6) tangent: vec2<f32>,
     @location(7) bitangent: vec2<f32>,
     @location(8) normal_z: f32,
+    @location(9) @interpolate(flat) sort_layer: u32,
 #endif
 };
 
@@ -69,8 +71,10 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     out.bitangent = safe_direction_2d(by, vec2<f32>(0.0, 1.0));
     let det = tx.x * by.y - tx.y * by.x;
     out.normal_z = select(-1.0, 1.0, det >= 0.0);
+    out.sort_layer = input.sort_layer;
 #else
     let _unused_tangent = input.tangent_basis;
+    let _unused_sort_layer = input.sort_layer;
 #endif
     return out;
 }
@@ -138,6 +142,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let result = vec4<f32>(out_rgb, out_alpha);
 
 #ifdef LIT
+    if (out_alpha <= 0.0 && all(out_rgb <= vec3<f32>(0.0))) {
+        discard;
+    }
     let normal_sample = textureSample(normal_texture, normal_sampler, uv);
     let tangent_normal = normal_sample.rgb * 2.0 - vec3<f32>(1.0);
     let tangent = safe_direction_2d(input.tangent, vec2<f32>(1.0, 0.0));
@@ -153,7 +160,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
     var output: FragmentOutput;
     output.color = result;
-    output.normal = vec4<f32>(view_normal, 1.0);
+    output.normal = vec4<f32>(view_normal, f32(input.sort_layer));
     return output;
 #else
     return result;

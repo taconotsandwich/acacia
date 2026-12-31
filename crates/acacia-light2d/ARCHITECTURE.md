@@ -11,8 +11,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - Owns `PointLight2D`, `SpotLight2D`, `DirectionalLight2D`, `AmbientLight`
   and `ShadowCaster` (including `falloff_bands`, `dither`, `casts_shadows`,
-  `shadow_strength`, `shadow_softness`, and spot `inner_angle`/`outer_angle`)
-  with their node descriptors.
+  `shadow_strength`, `shadow_softness`, `target_sort_layers`, and spot
+  `inner_angle`/`outer_angle`) with their node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.
@@ -27,9 +27,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
-| `components` | The light and caster components (private fields with accessors), `LightActive2D`, `LightViewport2D` |
+| `components`, `viewport` | The light and caster components (private fields with accessors); `LightActive2D`, `LightViewport2D` |
 | `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field and `ShadowCaster` shape; `Light2DError`, one variant per rule |
-| `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
+| `node_descriptors` | Node descriptors; colour, direction and `TargetSortLayersField` key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame`, `GeneratedShadowOccluders2D` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
 | `render_feature` | `AcaciaLightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
@@ -46,12 +46,14 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - `LightViewport2D`: camera world rect, normalized viewport, active pixel
   rect, and `pixel_grid` (`[origin_x, origin_y, snap_step, dither_step]`),
   for local-light culling, world-position rebuild, and 4x4 dithering.
-- `GpuLight2D`: 80-byte light record; `spot_angles` holds falloff, shadow
+- `GpuLight2D`: 112-byte light record; `spot_angles` holds falloff, shadow
   slot, `falloff_bands`, and `dither`; `shadow_cone` holds
   `shadow_strength`, `shadow_softness`, `cos(inner_angle)`, and
-  `cos(outer_angle)`.
+  `cos(outer_angle)`; `target_layers_lo`/`target_layers_hi` carry the
+  256-bit `SortLayer` mask (all ones when `target_sort_layers` is empty).
 - `AcaciaLightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
-  `sprite_normal` (falling back to `(0, 0, 1)` on zero-length normals),
+  `sprite_normal` (`.xyz` view normal falling back to `(0, 0, 1)` on zero
+  length; `.a` integer `SortLayer` via `textureLoad` without filtering),
   and `shadow_map_2d`, uploads the 48-byte `LightViewUniform`, and writes
   its target, `ldr` when the pipeline has `acacia::composite` or
   `acacia::tonemap`, else the frame output (lighting into `light2d_virtual`

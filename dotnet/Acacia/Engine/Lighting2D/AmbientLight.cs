@@ -1,6 +1,7 @@
 #nullable enable
 
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Lighting2D;
 
@@ -64,6 +65,29 @@ public sealed partial class AmbientLight : Component2D
         {
             var data = ReadData();
             data.Intensity = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Sort layers this light affects, stored sorted by ascending index and deduplicated.
+    /// An empty list lights every sort layer.
+    /// Custom sprite shaders mask the lit normal/layer attachment, so their pixels keep the
+    /// sort layer of any lit pixel drawn beneath them and fall back to sort layer 0 only over
+    /// empty background.
+    /// </summary>
+    public unsafe IReadOnlyList<SortLayer> TargetSortLayers
+    {
+        get
+        {
+            FfiAmbientLight data = ReadData();
+            return TargetSortLayerMask.Read(data.TargetSortLayers);
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            FfiAmbientLight data = ReadData();
+            TargetSortLayerMask.Write(data.TargetSortLayers, value);
             WriteData(data);
         }
     }

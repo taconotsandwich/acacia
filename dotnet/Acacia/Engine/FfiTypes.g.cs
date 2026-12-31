@@ -2102,7 +2102,7 @@ internal struct FfiDiscLight
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiPointLight2D
+internal unsafe struct FfiPointLight2D
 {
     public float ColorR;
     public float ColorG;
@@ -2114,13 +2114,14 @@ internal struct FfiPointLight2D
     public uint FalloffBands;
     public float ShadowStrength;
     public float ShadowSoftness;
+    public fixed uint TargetSortLayers[8];
     public byte CastsShadows;
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiSpotLight2D
+internal unsafe struct FfiSpotLight2D
 {
     public float ColorR;
     public float ColorG;
@@ -2134,13 +2135,14 @@ internal struct FfiSpotLight2D
     public uint FalloffBands;
     public float ShadowStrength;
     public float ShadowSoftness;
+    public fixed uint TargetSortLayers[8];
     public byte CastsShadows;
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiDirectionalLight2D
+internal unsafe struct FfiDirectionalLight2D
 {
     public float ColorR;
     public float ColorG;
@@ -2148,17 +2150,19 @@ internal struct FfiDirectionalLight2D
     public float Intensity;
     public float DirectionX;
     public float DirectionY;
+    public fixed uint TargetSortLayers[8];
 }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAmbientLight
+internal unsafe struct FfiAmbientLight
 {
     public float ColorR;
     public float ColorG;
     public float ColorB;
     public float Intensity;
+    public fixed uint TargetSortLayers[8];
 }
 
 #endif
