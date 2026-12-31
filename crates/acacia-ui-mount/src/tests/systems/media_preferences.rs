@@ -131,3 +131,61 @@ fn text_scale_grows_mounted_controls_split_view_tooltip_and_picker() {
     let sep = split::separator(views.tree(&state), &state.layout_tree, split_node, split_rect).unwrap();
     assert_eq!(sep[2], 12.0, "separator width tracks the scaled gap");
 }
+
+#[test]
+fn mounted_controls_tooltip_and_picker_do_not_follow_the_pages_root_font_size() {
+    use acacia_ui_api::UIActionModifiers;
+
+    use crate::systems::controls::picker;
+    use crate::test_support::systems::{settle_documents, with_canvas_mut};
+
+    const DOC: &str = r##"<!DOCTYPE html><html><head><style>
+    html { font-size: 20px; }
+    </style></head><body>
+    <input id="chk" type="checkbox">
+    <input id="clr" type="color" value="#ff0000">
+    <button id="tip" title="Hint">Save</button>
+    </body></html>"##;
+
+    let (mut world, entity) = input_canvas(DOC, 600, 400);
+    let [chk, clr, tip] = ["#chk", "#clr", "#tip"].map(|s| node_index(&world, entity, s));
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(picker::open(
+            world,
+            state,
+            None,
+            entity,
+            clr,
+            UIActionModifiers::default()
+        ));
+    });
+    settle_documents(&mut world);
+    world.insert_resource(UIMediaPreferences::default());
+
+    for scale in [1.0f32, 2.0] {
+        world
+            .resource_mut::<UIMediaPreferences>()
+            .set_text_scale(scale)
+            .unwrap();
+        settle_documents(&mut world);
+
+        let state = canvas(&world, entity);
+        let button = state.style(&world, tip).font_size;
+        assert!(
+            (button - 13.333_333 * scale).abs() < 1e-3,
+            "button at {scale}: got {button}"
+        );
+        let chk_rect = state.layout_rect(&world, chk).unwrap();
+        assert_eq!((chk_rect.width, chk_rect.height), (13.0 * scale, 13.0 * scale));
+
+        let hint = state.tooltip_node(&world, tip).unwrap();
+        assert_eq!(state.style(&world, hint).font_size, 12.0 * scale);
+        let picker_ref = state.input_picker.as_ref().unwrap();
+        assert_eq!(state.style(&world, picker_ref.host()).font_size, 13.0 * scale);
+        let area = picker_ref.section(picker::PickerSection::Color)[1];
+        assert_eq!(
+            state.style(&world, area).height,
+            LengthPercentageAuto::Px(150.0 * scale)
+        );
+    }
+}

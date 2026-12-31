@@ -517,3 +517,166 @@ fn builtin_tooltip_picker_and_picker_parts_follow_the_text_scale() {
         assert_eq!(part("minutes", None).grid_template_columns, repeat_px(6, 28.0 * scale));
     }
 }
+
+/// A page that sizes its own root text, as one laid out in `rem` does.
+const PAGE_ROOT_CSS: &str = "html { font-size: 20px; }";
+
+#[test]
+fn an_unsized_control_does_not_follow_the_pages_root_font_size() {
+    let mut builder = TestDom::multi();
+    let html = builder.add_node("html", None, &[], None);
+    let body = builder.add_node("body", None, &[], Some(html));
+    let controls = ["button", "input", "select", "textarea"].map(|tag| {
+        (
+            tag,
+            builder.add_node(tag, None, &[], Some(body)),
+            builder.add_node(tag, None, &["inherits"], Some(body)),
+            builder.add_node(tag, None, &["sized"], Some(body)),
+        )
+    });
+    let nested = builder.add_node("button", None, &[], Some(controls[2].1));
+    let dom = builder.build();
+    let sheet = parse_stylesheet(&format!(
+        "{PAGE_ROOT_CSS} .inherits {{ font: inherit; }} .sized {{ font-size: 2rem; }}"
+    ))
+    .unwrap();
+    let sheets = [sheet];
+
+    for scale in [1.0f32, 2.0] {
+        let scope = StyleContext::on(scaled(scale));
+        let html_style = StyleResolver::resolve(&dom, ent(html), None, &sheets, scope);
+        let body_style = StyleResolver::resolve(&dom, ent(body), Some(&html_style), &sheets, scope);
+        let of = |idx, parent: &ComputedStyle| StyleResolver::resolve(&dom, ent(idx), Some(parent), &sheets, scope);
+        let expected = 13.333_333 * scale;
+
+        for (tag, unsized_control, inherits, sized) in controls {
+            let size = of(unsized_control, &body_style).font_size;
+            assert!((size - expected).abs() < 1e-3, "{tag} at scale {scale}: got {size}");
+            assert_eq!(of(inherits, &body_style).font_size, 20.0, "{tag} with `font: inherit`");
+            assert_eq!(of(sized, &body_style).font_size, 40.0, "an author's `rem` on {tag} is the page's");
+        }
+
+        let select_style = of(controls[2].1, &body_style);
+        let size = of(nested, &select_style).font_size;
+        assert!(
+            (size - expected).abs() < 1e-3,
+            "a button in a select at scale {scale}: got {size}"
+        );
+    }
+}
+
+#[test]
+fn native_control_boxes_do_not_follow_the_pages_font_sizes() {
+    let mut builder = TestDom::multi();
+    let html = builder.add_node("html", None, &[], None);
+    let body = builder.add_node("body", None, &[], Some(html));
+    let [checkbox, radio, range, color, date, file] =
+        ["checkbox", "radio", "range", "color", "date", "file"].map(|kind| {
+            let input = builder.add_node("input", None, &[], Some(body));
+            builder.nodes[input as usize]
+                .attributes
+                .push(("type".to_owned(), kind.to_owned()));
+            input
+        });
+    let select = builder.add_node("select", None, &[], Some(body));
+    let split = builder.add_node("acacia-split-view", None, &[], Some(body));
+    let table = builder.add_node("table", None, &[], Some(body));
+    builder.nodes[table as usize]
+        .attributes
+        .push(("acacia-items".to_owned(), "rows".to_owned()));
+    let thead = builder.add_node("thead", None, &[], Some(table));
+    let head_row = builder.add_node("tr", None, &[], Some(thead));
+    let dom = builder.build();
+    let sheet = parse_stylesheet(&format!(
+        "{PAGE_ROOT_CSS} input, select {{ font: inherit; }} select {{ appearance: base-select; }}"
+    ))
+    .unwrap();
+    let sheets = [sheet];
+
+    for scale in [1.0f32, 2.0] {
+        let scope = StyleContext::on(scaled(scale));
+        let px = |value: f32| LengthPercentageAuto::Px(value * scale);
+        let html_style = StyleResolver::resolve(&dom, ent(html), None, &sheets, scope);
+        let body_style = StyleResolver::resolve(&dom, ent(body), Some(&html_style), &sheets, scope);
+        let of = |idx| StyleResolver::resolve(&dom, ent(idx), Some(&body_style), &sheets, scope);
+
+        let style = of(checkbox);
+        assert_eq!(style.font_size, 20.0, "the page's own font reached the control");
+        assert_eq!((style.width, style.height), (px(13.0), px(13.0)), "checkbox at {scale}");
+        assert_eq!((style.margin.top, style.margin.left), (px(3.0), px(4.0)));
+        let style = of(radio);
+        assert_eq!((style.width, style.height), (px(13.0), px(13.0)), "radio at {scale}");
+        assert_eq!((style.margin.top, style.margin.left), (px(3.0), px(5.0)));
+        let style = of(range);
+        assert_eq!((style.width, style.height), (px(129.0), px(16.0)), "range at {scale}");
+        assert_eq!(style.margin, Sides::all(px(2.0)));
+        let style = of(color);
+        assert_eq!((style.width, style.height), (px(50.0), px(27.0)), "color at {scale}");
+        assert_eq!(of(date).padding.right, LengthPercentage::Px(22.0 * scale), "date at {scale}");
+        let style = of(select);
+        assert_eq!((style.min_width, style.min_height), (px(24.0), px(24.0)), "select at {scale}");
+
+        let button = StyleResolver::resolve_owned_box(
+            &dom,
+            ent(file),
+            PseudoElement::FileSelectorButton,
+            true,
+            &of(file),
+            &sheets,
+            scope,
+        );
+        assert_eq!(button.margin.right, px(4.0), "file button at {scale}");
+        assert_eq!(button.padding.top, LengthPercentage::Px(2.0 * scale));
+        assert_eq!(button.padding.left, LengthPercentage::Px(7.0 * scale));
+
+        let style = of(split);
+        assert_eq!(
+            (style.row_gap, style.column_gap),
+            (LengthPercentage::Px(6.0 * scale), LengthPercentage::Px(6.0 * scale)),
+            "split view at {scale}"
+        );
+
+        let thead_style = StyleResolver::resolve(&dom, ent(thead), Some(&of(table)), &sheets, scope);
+        let row = StyleResolver::resolve(&dom, ent(head_row), Some(&thead_style), &sheets, scope);
+        assert_eq!(
+            row.min_height,
+            LengthPercentageAuto::Px(30.0),
+            "a collection's header row holds the page's text, so it follows that text's size"
+        );
+    }
+}
+
+#[test]
+fn tooltip_and_picker_boxes_do_not_follow_the_pages_root_font_size() {
+    let mut builder = TestDom::multi();
+    let html = builder.add_node("html", None, &[], None);
+    let body = builder.add_node("body", None, &[], Some(html));
+    let input = builder.add_node("input", None, &[], Some(body));
+    let dom = builder.build();
+    let sheets = [parse_stylesheet(PAGE_ROOT_CSS).unwrap()];
+
+    for scale in [1.0f32, 2.0] {
+        let scope = StyleContext::on(scaled(scale));
+        let html_style = StyleResolver::resolve(&dom, ent(html), None, &sheets, scope);
+        let body_style = StyleResolver::resolve(&dom, ent(body), Some(&html_style), &sheets, scope);
+        let input_style = StyleResolver::resolve(&dom, ent(input), Some(&body_style), &sheets, scope);
+
+        let tip = StyleResolver::resolve_builtin_tooltip(&dom, ent(body), true, &body_style, scope);
+        assert_eq!(tip.font_size, 12.0 * scale, "tooltip at {scale}");
+        assert_eq!(tip.max_width, LengthPercentageAuto::Px(260.0 * scale));
+        assert_eq!(tip.padding.left, LengthPercentage::Px(8.0 * scale));
+
+        let mut picker = StyleResolver::resolve_builtin_picker(&dom, ent(input), true, &input_style, scope);
+        assert_eq!(picker.font_size, 13.0 * scale, "picker at {scale}");
+        assert_eq!(picker.padding.top, LengthPercentage::Px(8.0 * scale));
+        // A mounted document hands a changed root font size down to every
+        // node under the root, the picker's among them.
+        picker.root_font_size = html_style.font_size;
+        let part = |name: &str| {
+            let part = TestDom::single("div").with_attribute("part", name);
+            StyleResolver::resolve_picker_part(&part, ent(0), &picker, scope)
+        };
+        assert_eq!(part("color").width, LengthPercentageAuto::Px(200.0 * scale), "part at {scale}");
+        assert_eq!(part("weekday").font_size, 11.0 * scale);
+    }
+}
