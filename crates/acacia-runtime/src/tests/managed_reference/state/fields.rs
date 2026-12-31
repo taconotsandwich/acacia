@@ -349,10 +349,11 @@ fn run_missing_export_control(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn build_missing_bootstrap_export(project_dir: &Path) -> PathBuf {
+    // Not canonicalized: on Windows that gives a `\\?\` path, which the C# compiler refuses.
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("canonicalize workspace root");
+        .ancestors()
+        .nth(2)
+        .expect("the crate is two folders below the workspace root");
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("prepare pinned .NET SDK for missing-bootstrap fixture");
     std::fs::create_dir_all(project_dir).expect("create missing-bootstrap source directory");

@@ -50,6 +50,18 @@ fn cli_build_writes_the_sdk_pin_before_dotnet_runs() {
 
 #[cfg(feature = "scripting")]
 #[test]
+fn the_entry_csproj_is_named_as_the_project_directory_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = csharp_project(dir.path(), true);
+
+    assert_eq!(
+        entry_csproj_for_build(&ctx).unwrap(),
+        Some(ctx.asset_dir.join("scripts/csharp/SdkPin.csproj"))
+    );
+}
+
+#[cfg(feature = "scripting")]
+#[test]
 fn cli_build_without_a_csharp_project_writes_no_sdk_pin() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = csharp_project(dir.path(), false);
