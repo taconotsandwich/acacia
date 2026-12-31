@@ -77,12 +77,17 @@ impl ObservedObstacle2D {
     }
 }
 
+/// Take `observations` into the carving obstacles of `nav_world` and carve
+/// every loaded navmesh they changed. An agent type whose carve already
+/// follows the obstacles is left alone: its footprints are not built.
 pub fn update_nav_mesh_obstacles_2d(observations: &[ObservedObstacle2D], nav_world: &mut NavigationWorld2D) {
+    let known = nav_world.obstacles.len();
     nav_world.obstacles.retain(|entity, _| {
         observations
             .iter()
             .any(|obstacle| obstacle.entity == *entity && obstacle.carve_enabled())
     });
+    let mut changed = nav_world.obstacles.len() != known;
     for obstacle in observations.iter().filter(|obstacle| obstacle.carve_enabled()) {
         if nav_world
             .obstacles
@@ -90,12 +95,23 @@ pub fn update_nav_mesh_obstacles_2d(observations: &[ObservedObstacle2D], nav_wor
             .is_none_or(|previous| obstacle.changed_since(previous))
         {
             nav_world.obstacles.insert(obstacle.entity, obstacle.clone());
+            changed = true;
         }
+    }
+    if changed {
+        nav_world.carve_current.clear();
+    }
+    let stale: Vec<_> = nav_world
+        .loaded_agent_types()
+        .into_iter()
+        .filter(|id| !nav_world.carve_current.contains(id))
+        .collect();
+    if stale.is_empty() {
+        return;
     }
     let mut obstacles: Vec<_> = nav_world.obstacles.values().collect();
     obstacles.sort_by_key(|obstacle| obstacle.entity);
-    let updates: Vec<_> = nav_world
-        .loaded_agent_types()
+    let updates: Vec<_> = stale
         .into_iter()
         .map(|id| {
             let radius = nav_world.agent_radius(id);
@@ -110,6 +126,7 @@ pub fn update_nav_mesh_obstacles_2d(observations: &[ObservedObstacle2D], nav_wor
         .collect();
     for (id, footprints) in updates {
         nav_world.recarve(id, &footprints);
+        nav_world.carve_current.insert(id);
     }
 }
 
@@ -133,3 +150,7 @@ pub fn collect_nav_mesh_obstacles_2d(
     }
     observed
 }
+
+#[cfg(test)]
+#[path = "../tests/systems/obstacle.rs"]
+mod tests;

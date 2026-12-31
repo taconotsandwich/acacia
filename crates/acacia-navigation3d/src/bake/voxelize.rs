@@ -301,6 +301,8 @@ fn rasterize_triangle(hf: &mut Heightfield, a: Vec3, b: Vec3, c: Vec3, area: u8,
         // Clip against the row strip: z >= cell_z_lo and z <= cell_z_hi.
         row_buf.clear();
         row_buf.extend_from_slice(&[a, b, c]);
+        // The scratch buffer still holds the last column of the row before.
+        clip_buf.clear();
         clip_axis(&row_buf, &mut clip_buf, |v| v.z - cell_z_lo, true);
         std::mem::swap(&mut row_buf, &mut clip_buf);
         clip_buf.clear();

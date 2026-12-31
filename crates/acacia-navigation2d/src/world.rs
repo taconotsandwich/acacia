@@ -30,6 +30,10 @@ pub struct NavigationWorld2D {
     failed_carve_footprints: HashMap<NavAgentTypeId, Vec<Vec<Vec2>>>,
     pub(crate) auto_baked: HashSet<NavAgentTypeId>,
     pub(crate) obstacles: HashMap<acacia_core::Entity, ObservedObstacle2D>,
+    /// The agent types whose carve is the one `obstacles` gives. The
+    /// obstacle system carves the others; any change to `obstacles` or to
+    /// an agent type's navmesh or carve takes it out.
+    pub(crate) carve_current: HashSet<NavAgentTypeId>,
     /// Bumped on every load and unload, so agents drop paths planned on an
     /// older navmesh.
     generations: HashMap<NavAgentTypeId, u32>,
@@ -48,6 +52,7 @@ impl Default for NavigationWorld2D {
             failed_carve_footprints: HashMap::new(),
             auto_baked: HashSet::new(),
             obstacles: HashMap::new(),
+            carve_current: HashSet::new(),
             generations: HashMap::new(),
             area_costs: NavAreaCosts::default(),
             path_workers: WorkerPool::new("acacia-navigation2d-path", MAX_PATH_WORKERS),
@@ -111,6 +116,7 @@ impl NavigationWorld2D {
     pub(crate) fn load_nav_mesh(&mut self, agent_type_id: NavAgentTypeId, nav_mesh: NavMesh2D) {
         let nav_mesh = Arc::new(nav_mesh);
         self.base_meshes.insert(agent_type_id, nav_mesh.clone());
+        self.carve_current.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
         self.failed_carve_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
@@ -126,6 +132,7 @@ impl NavigationWorld2D {
     /// Drop the navmesh of `agent_type_id`.
     pub(crate) fn unload_nav_mesh(&mut self, agent_type_id: NavAgentTypeId) {
         self.base_meshes.remove(&agent_type_id);
+        self.carve_current.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
         self.failed_carve_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
@@ -194,6 +201,7 @@ impl NavigationWorld2D {
     where
         F: FnOnce(NavAgentTypeId, Vec<(Vec<Vec2>, u8)>, u8) -> Result<NavMesh2D, BakeError2D>,
     {
+        self.carve_current.remove(&agent_type_id);
         if footprints.is_empty() {
             self.clear_carved(agent_type_id);
             return;
@@ -264,6 +272,7 @@ impl NavigationWorld2D {
     }
 
     pub(crate) fn clear_carved(&mut self, agent_type_id: NavAgentTypeId) {
+        self.carve_current.remove(&agent_type_id);
         self.failed_carve_footprints.remove(&agent_type_id);
         if self.carved_footprints.remove(&agent_type_id).is_none() {
             return;

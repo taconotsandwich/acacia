@@ -78,7 +78,9 @@ Package: `acacia-navigation`. Zone: runtime.
 3. `RvoSimulation::step` is deterministic: velocities come from one
    snapshot, and an agent stuck for `STUCK_THRESHOLD` ticks gets a
    deterministic perturbation of its LP input only. It is a mitigation;
-   ORCA does not guarantee progress for every crowd.
+   ORCA does not guarantee progress for every crowd. An agent whose own
+   state, neighbours and obstacles are bit for bit those of its last
+   solve keeps that velocity, so a standing agent builds no half-plane.
 4. `install_navigation_runtime` runs once per app through a schedule
    marker. Both dimension plugins call it, so an app with both shares one
    settings resource, cost table and debug buffer.

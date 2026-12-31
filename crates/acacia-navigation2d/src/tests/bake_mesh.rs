@@ -131,3 +131,65 @@ fn degenerate_boundary_exceeding_cap_is_rejected_without_looping() {
         Some(BakeError2D::InvalidPolygon { index: 0 })
     );
 }
+
+fn square(min: Vec2, max: Vec2) -> Vec<Vec2> {
+    vec![min, Vec2::new(max.x, min.y), max, Vec2::new(min.x, max.y)]
+}
+
+#[test]
+fn seam_vertices_on_vertical_and_right_to_left_edges_join_the_polygons_beside_them() {
+    // The middle square meets two squares along its right edge and two along
+    // its top edge, which runs from x = 2 down to x = 0.
+    let polygons = vec![
+        (square(Vec2::ZERO, Vec2::splat(2.0)), 0),
+        (square(Vec2::new(2.0, 0.0), Vec2::new(4.0, 1.0)), 3),
+        (square(Vec2::new(2.0, 1.0), Vec2::new(4.0, 2.0)), 3),
+        (square(Vec2::new(0.0, 2.0), Vec2::new(1.0, 4.0)), 3),
+        (square(Vec2::new(1.0, 2.0), Vec2::new(2.0, 4.0)), 3),
+    ];
+
+    let mesh = build_mesh(NavAgentTypeId(0), polygons, 6).expect("the squares form a mesh");
+
+    let middle = mesh
+        .polygons()
+        .iter()
+        .find(|polygon| polygon.area == 0)
+        .expect("the middle square is kept");
+    let outline: Vec<Vec2> = middle
+        .vertex_indices
+        .iter()
+        .map(|&vertex| mesh.vertices()[vertex as usize])
+        .collect();
+    assert_eq!(
+        outline,
+        [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(2.0, 0.0),
+            Vec2::new(2.0, 1.0),
+            Vec2::new(2.0, 2.0),
+            Vec2::new(1.0, 2.0),
+            Vec2::new(0.0, 2.0),
+        ]
+    );
+    assert!(
+        middle
+            .neighbors
+            .iter()
+            .filter(|&&neighbor| neighbor != crate::nav_mesh::NavMeshPolygon2D::SENTINEL)
+            .count()
+            == 4,
+        "each half of a split edge has its own neighbour"
+    );
+}
+
+#[test]
+fn the_x_range_of_an_edge_reaches_past_both_ends_by_the_margin_and_no_further() {
+    let reach = 1024.0 * X_RANGE_MARGIN;
+    let left_to_right =
+        [-4.0 * reach, -reach, -0.5 * reach, 0.0, 512.0, 1024.0, 2048.0].map(|x| Vec2::new(x as f32, 7.0));
+    assert_eq!(vertices_in_x_range(&left_to_right, 0.0, 1024.0), &left_to_right[1..6]);
+
+    let right_to_left =
+        [-2048.0, -1024.0, -512.0, 0.0, 0.5 * reach, reach, 4.0 * reach].map(|x| Vec2::new(x as f32, 7.0));
+    assert_eq!(vertices_in_x_range(&right_to_left, 0.0, -1024.0), &right_to_left[1..6]);
+}

@@ -55,7 +55,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
   match the full bake.
 - `TiledNavMesh`: tiles keyed by `TileCoord`, knit together for cross-tile
   queries, with a generation and the streaming state driven by
-  `tick_streaming`.
+  `tick_streaming`. Each load and unload links the portals into and out
+  of the tile to the polygons across them, so a path search reads a link.
 
 ## Flow
 

@@ -238,3 +238,200 @@ fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
     }
     inside
 }
+
+fn polygon(indices: &[u32]) -> NavMeshPolygon3D {
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+    vertex_indices[..indices.len()].copy_from_slice(indices);
+    NavMeshPolygon3D {
+        vertex_indices,
+        neighbors: [NavMeshPolygon3D::SENTINEL; 6],
+        vertex_count: indices.len() as u8,
+        area: acacia_navigation::area::AREA_WALKABLE,
+    }
+}
+
+fn outline(polygon: &NavMeshPolygon3D) -> &[u32] {
+    &polygon.vertex_indices[..polygon.vertex_count as usize]
+}
+
+#[test]
+fn t_junction_repair_inserts_the_vertices_on_an_edge_in_order_along_it() {
+    // The first edge of the large triangle runs from x = 4 down to x = 0 and
+    // passes the two base vertices of the small one.
+    let vertices = [
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, -3.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(3.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, 2.0),
+    ];
+    let mut polygons = [polygon(&[0, 1, 2]), polygon(&[3, 4, 5])];
+
+    repair_t_junctions(&mut polygons, &vertices);
+
+    assert_eq!(outline(&polygons[0]), [0, 4, 3, 1, 2]);
+    assert_eq!(outline(&polygons[1]), [3, 4, 5]);
+}
+
+#[test]
+fn t_junction_repair_keeps_vertices_at_one_place_on_an_edge_in_index_order() {
+    // Vertices 3 and 4 project onto the same point of the edge from vertex 0
+    // to vertex 1; vertex 3 lies half a snap distance beside it.
+    let vertices = [
+        Vec3::new(2.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, 4.0),
+        Vec3::new(-1.0, 0.0, 2.0),
+        Vec3::new(2.0005, 0.0, 2.0),
+        Vec3::new(2.0, 0.0, 2.0),
+        Vec3::new(5.0, 0.0, 2.0),
+    ];
+    let mut polygons = [polygon(&[0, 1, 2]), polygon(&[3, 4, 5])];
+
+    repair_t_junctions(&mut polygons, &vertices);
+
+    assert_eq!(outline(&polygons[0]), [0, 3, 4, 1, 2]);
+}
+
+#[test]
+fn t_junction_repair_leaves_a_polygon_that_would_pass_six_vertices() {
+    let vertices = [
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(5.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, -3.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, 0.0),
+        Vec3::new(3.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+    ];
+    let mut polygons = [polygon(&[0, 1, 2]), polygon(&[3, 4, 5, 6])];
+
+    repair_t_junctions(&mut polygons, &vertices);
+
+    assert_eq!(outline(&polygons[0]), [0, 1, 2]);
+}
+
+#[test]
+fn t_junction_repair_skips_vertices_off_the_edge_or_on_another_floor() {
+    // Vertex 3 is beside the edge, vertex 4 a floor above it, vertex 5 past
+    // its end.
+    let vertices = [
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(2.0, 0.0, -3.0),
+        Vec3::new(1.0, 0.0, 0.01),
+        Vec3::new(2.0, 3.0, 0.0),
+        Vec3::new(4.5, 0.0, 0.0),
+    ];
+    let mut polygons = [polygon(&[0, 1, 2]), polygon(&[3, 4, 5])];
+
+    repair_t_junctions(&mut polygons, &vertices);
+
+    assert_eq!(outline(&polygons[0]), [0, 1, 2]);
+}
+
+#[test]
+fn a_vertex_without_an_x_order_is_tried_against_every_edge() {
+    let vertices = [
+        Vec3::new(f32::NAN, 0.0, 0.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 1.0),
+        Vec3::new(5.0, 0.0, 0.0),
+        Vec3::new(6.0, 0.0, 0.0),
+        Vec3::new(5.0, 0.0, 1.0),
+    ];
+    let mut polygons = [polygon(&[0, 1, 2]), polygon(&[3, 4, 5])];
+
+    repair_t_junctions(&mut polygons, &vertices);
+
+    assert_eq!(outline(&polygons[0]), [0, 3, 4, 1, 0, 2]);
+    assert_eq!(outline(&polygons[1]), [3, 0, 4, 0, 5, 0]);
+}
+
+fn snap_vertices(points: &[[f32; 3]]) -> SnapVertices {
+    SnapVertices::new(points.iter().copied().map(Vec3::from).collect())
+}
+
+#[test]
+fn a_vertex_snaps_onto_the_lowest_vertex_within_the_snap_distance_whatever_its_height() {
+    let near = 0.4 * VERTEX_SNAP_EPS;
+    let mut vertices = snap_vertices(&[
+        [5.0, 0.0, 5.0],
+        [1.0, 2.0, 1.0],
+        [1.0 + near, 7.0, 1.0],
+        [1.0, 0.0, 1.0 - near],
+    ]);
+
+    assert_eq!(vertices.intern(Vec3::new(1.0 - near, 30.0, 1.0 + near)), 1);
+    assert_eq!(vertices.intern(Vec3::new(1.0 + 2.0 * near, -4.0, 1.0)), 1);
+    assert_eq!(vertices.intern(Vec3::new(1.0 + 3.0 * near, 0.0, 1.0)), 2);
+    assert_eq!(vertices.intern(Vec3::new(1.0, 0.0, 1.0 - 3.0 * near)), 3);
+    assert_eq!(vertices.vertices.len(), 4);
+}
+
+#[test]
+fn a_vertex_snaps_across_every_side_of_its_grid_cell() {
+    let cell = SNAP_CELL as f32;
+    let near = 0.3 * VERTEX_SNAP_EPS;
+    for (index, (side_x, side_z)) in [
+        (-1.0, -1.0),
+        (-1.0, 0.0),
+        (-1.0, 1.0),
+        (0.0, -1.0),
+        (0.0, 1.0),
+        (1.0, -1.0),
+        (1.0, 0.0),
+        (1.0, 1.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // A cell corner or edge midpoint, far from the cells of the other rounds.
+        let border = Vec3::new(
+            (1000.0 * index as f32 + 0.5 + 0.5 * side_x) * cell,
+            0.0,
+            (0.5 + 0.5 * side_z) * cell,
+        );
+        let outside = border + Vec3::new(side_x * near, 0.0, side_z * near);
+        let inside = border - Vec3::new(side_x * near, 0.0, side_z * near);
+        assert_ne!(
+            SnapVertices::cell(outside),
+            SnapVertices::cell(inside),
+            "side {side_x}, {side_z}"
+        );
+        let mut vertices = snap_vertices(&[[-50.0, 0.0, -50.0], outside.to_array()]);
+
+        assert_eq!(vertices.intern(inside), 1, "side {side_x}, {side_z}");
+    }
+}
+
+#[test]
+fn a_vertex_past_the_snap_distance_is_appended_and_found_by_the_next() {
+    let mut vertices = snap_vertices(&[[1.0, 0.0, 1.0]]);
+    let apart = Vec3::new(1.0 + 1.5 * VERTEX_SNAP_EPS, 3.0, 1.0);
+
+    assert_eq!(vertices.intern(apart), 1);
+    assert_eq!(vertices.vertices[1], apart);
+    assert_eq!(vertices.intern(apart + Vec3::new(0.0, 9.0, 0.2 * VERTEX_SNAP_EPS)), 1);
+    assert_eq!(vertices.intern(Vec3::new(1.0, 0.0, 1.0 - 1.5 * VERTEX_SNAP_EPS)), 2);
+    assert_eq!(vertices.vertices.len(), 3);
+}
+
+#[test]
+fn a_vertex_snaps_by_distance_and_not_by_each_axis() {
+    let step = 0.8 * VERTEX_SNAP_EPS;
+    let mut vertices = snap_vertices(&[[1.0, 0.0, 1.0]]);
+
+    assert_eq!(vertices.intern(Vec3::new(1.0 + step, 0.0, 1.0 + step)), 1);
+    assert_eq!(vertices.intern(Vec3::new(1.0 - step, 0.0, 1.0)), 0);
+    assert_eq!(vertices.intern(Vec3::new(1.0, 0.0, 1.0 - step)), 0);
+}
+
+#[test]
+fn a_vertex_that_is_not_a_number_snaps_onto_nothing() {
+    let mut vertices = snap_vertices(&[[0.0, 0.0, 0.0]]);
+
+    assert_eq!(vertices.intern(Vec3::new(f32::NAN, 0.0, 0.0)), 1);
+    assert_eq!(vertices.intern(Vec3::new(f32::NAN, 0.0, 0.0)), 2);
+    assert_eq!(vertices.intern(Vec3::new(0.0, 0.0, 0.0)), 0);
+}

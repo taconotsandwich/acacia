@@ -13,8 +13,10 @@ use crate::tiled_streaming::{
     StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy, sphere_overlaps_tile_xz,
 };
 
+use crate::nav_mesh::NavMeshPolygon3D;
+
 use super::TileCoord;
-use super::format::{NavMeshTile, TileDeserializeError, read_tile};
+use super::format::{NavMeshTile, PORTAL_EDGE_EPS, TileDeserializeError, TilePortal, read_tile};
 use super::tile_bvh::TileBvh;
 
 /// A collection of [`NavMeshTile`] entries addressed by [`TileCoord`], plus a
@@ -63,6 +65,92 @@ pub(super) struct TiledNavMeshInner {
     /// Global tile BVH. Built over the loaded tiles' world AABBs. The leaf
     /// payload is the tile coord encoded as the index in `tile_index_order`.
     pub(super) tile_bvh: TileBvh,
+    /// For each loaded tile, the polygon each of its portals leads to in the
+    /// tile across it, in the order of the tile's portals: `None` while that
+    /// tile is not loaded or has no edge matching the portal. Brought up to
+    /// date on every load and unload, so a path search reads a link and
+    /// never scans a neighbor's polygons.
+    portal_targets: BTreeMap<TileCoord, PortalTargets>,
+}
+
+/// The polygon each portal of one tile leads to. See
+/// [`TiledNavMeshInner::portal_targets`].
+pub(super) type PortalTargets = Arc<Vec<Option<u32>>>;
+
+impl TiledNavMeshInner {
+    /// Bring the portal targets up to date after the tile at `changed` was
+    /// loaded, replaced or unloaded: the targets of that tile's own portals
+    /// and of every portal of another tile that leads into it.
+    fn relink_portals(&mut self, changed: TileCoord) {
+        let Self {
+            tiles, portal_targets, ..
+        } = self;
+        let target = |portal: &TilePortal| {
+            tiles
+                .get(&portal.to_tile)
+                .and_then(|neighbor| portal_destination(neighbor, portal))
+        };
+        match tiles.get(&changed) {
+            Some(tile) => {
+                portal_targets.insert(changed, Arc::new(tile.portals.iter().map(target).collect()));
+            }
+            None => {
+                portal_targets.remove(&changed);
+            }
+        }
+        for (coord, tile) in tiles.iter() {
+            if *coord == changed || tile.portals.iter().all(|portal| portal.to_tile != changed) {
+                continue;
+            }
+            let Some(targets) = portal_targets.get_mut(coord) else {
+                continue;
+            };
+            for (slot, portal) in Arc::make_mut(targets).iter_mut().zip(&tile.portals) {
+                if portal.to_tile == changed {
+                    *slot = target(portal);
+                }
+            }
+        }
+    }
+}
+
+/// The polygon of `neighbor` that `portal` leads to: the first one with an
+/// edge whose endpoints match the portal's within [`PORTAL_EDGE_EPS`].
+/// `None` when no edge matches, which is a partition consistency error.
+fn portal_destination(neighbor: &NavMeshTile, portal: &TilePortal) -> Option<u32> {
+    let polygons = neighbor.mesh.polygons();
+    let vertices = neighbor.mesh.vertices();
+    let ea = portal.edge_a;
+    let eb = portal.edge_b;
+    for (idx, poly) in polygons.iter().enumerate() {
+        let take = poly.vertex_count.min(6) as usize;
+        for slot in 0..take {
+            let v0 = poly.vertex_indices[slot];
+            let v1 = poly.vertex_indices[(slot + 1) % take];
+            if v0 == NavMeshPolygon3D::SENTINEL || v1 == NavMeshPolygon3D::SENTINEL {
+                continue;
+            }
+            let p0 = match vertices.get(v0 as usize) {
+                Some(v) => *v,
+                None => continue,
+            };
+            let p1 = match vertices.get(v1 as usize) {
+                Some(v) => *v,
+                None => continue,
+            };
+            // Edges are stored CCW on each side, so the matching edge on the
+            // neighbor is (p1, p0) reversed. Accept either orientation to
+            // tolerate minor inconsistencies.
+            if (vec3_close(p0, eb) && vec3_close(p1, ea)) || (vec3_close(p0, ea) && vec3_close(p1, eb)) {
+                return Some(idx as u32);
+            }
+        }
+    }
+    None
+}
+
+fn vec3_close(a: Vec3, b: Vec3) -> bool {
+    (a.x - b.x).abs() <= PORTAL_EDGE_EPS && (a.y - b.y).abs() <= PORTAL_EDGE_EPS && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
 }
 
 type TileLoadResult = Result<Vec<u8>, TileSourceError>;
@@ -199,17 +287,28 @@ impl TiledNavMesh {
         inner.tiles.get(&coord).cloned()
     }
 
+    /// A loaded tile with the polygon each of its portals leads to, both
+    /// read under one lock.
+    pub(super) fn tile_with_portal_targets(&self, coord: TileCoord) -> Option<(Arc<NavMeshTile>, PortalTargets)> {
+        let inner = self.inner_read();
+        Some((
+            inner.tiles.get(&coord)?.clone(),
+            inner.portal_targets.get(&coord)?.clone(),
+        ))
+    }
+
     /// Load (or replace) the tile at the given coordinate. The supplied
     /// tile's coord is overwritten with `coord` so callers can stream
     /// fragments that originated from a different bake without juggling
-    /// metadata. Rebuilds the global tile BVH and bumps
-    /// [`generation`](Self::generation).
+    /// metadata. Rebuilds the global tile BVH, links the portals into and
+    /// out of the tile, and bumps [`generation`](Self::generation).
     pub fn load_tile(&self, coord: TileCoord, mut tile: NavMeshTile) {
         tile.coord = coord;
         {
             let mut inner = self.inner_write();
             inner.tiles.insert(coord, Arc::new(tile));
             inner.rebuild_tile_bvh();
+            inner.relink_portals(coord);
         }
         self.touch_streaming_lru(coord);
         self.bump_generation();
@@ -232,6 +331,7 @@ impl TiledNavMesh {
             let removed = inner.tiles.remove(&coord).is_some();
             if removed {
                 inner.rebuild_tile_bvh();
+                inner.relink_portals(coord);
             }
             removed
         };

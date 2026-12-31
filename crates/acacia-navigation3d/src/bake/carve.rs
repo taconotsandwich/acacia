@@ -31,6 +31,7 @@
 
 use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
+use hashbrown::HashMap;
 
 use crate::bake::mesh::build_adjacency;
 use crate::bvh::NavBvh;
@@ -54,6 +55,10 @@ const Y_OVERLAP_TOLERANCE: f32 = 1.0;
 /// vertex in the navmesh's vertex buffer.
 const VERTEX_SNAP_EPS: f32 = 1e-3;
 const VERTEX_SNAP_EPS_SQ: f32 = VERTEX_SNAP_EPS * VERTEX_SNAP_EPS;
+
+/// Side of a [`SnapVertices`] grid cell. Wider than [`VERTEX_SNAP_EPS`], so
+/// two vertices that snap together are in the same cell or in adjacent ones.
+const SNAP_CELL: f64 = 4.0 * VERTEX_SNAP_EPS as f64;
 
 /// Carve a baked navmesh by clipping every polygon whose XZ projection
 /// overlaps any of `obstacles` AND whose Y range overlaps the obstacle's
@@ -132,7 +137,7 @@ pub(crate) fn carve_nav_mesh(base: &NavMesh3D, obstacles: &[ObstacleVolume], max
     // Build the carved polygon set. Start with the base vertex buffer; new
     // vertices introduced by clipping are appended (and deduped against
     // existing ones within VERTEX_SNAP_EPS).
-    let mut new_vertices: Vec<Vec3> = base_vertices.to_vec();
+    let mut new_vertices = SnapVertices::new(base_vertices.to_vec());
     let mut new_polygons: Vec<NavMeshPolygon3D> = Vec::with_capacity(base_polygons.len());
     let mut new_area_ids: Vec<u8> = Vec::with_capacity(base_polygons.len());
 
@@ -182,7 +187,7 @@ pub(crate) fn carve_nav_mesh(base: &NavMesh3D, obstacles: &[ObstacleVolume], max
             let mut outline: Vec<u32> = Vec::with_capacity(piece.len());
             for v in &piece {
                 let world = Vec3::new(v.x, poly_y, v.y);
-                let idx = intern_vertex(world, &mut new_vertices);
+                let idx = new_vertices.intern(world);
                 if outline.last() != Some(&idx) {
                     outline.push(idx);
                 }
@@ -212,6 +217,7 @@ pub(crate) fn carve_nav_mesh(base: &NavMesh3D, obstacles: &[ObstacleVolume], max
     // edges. Without this, an unchanged cell adjacent to a clipped
     // cell would see SENTINEL on the shared edge because the slab
     // boundary contains a vertex the unchanged cell does not.
+    let new_vertices = new_vertices.vertices;
     repair_t_junctions(&mut new_polygons, &new_vertices);
 
     // Rebuild adjacency across untouched and partitioned polygons.
@@ -266,20 +272,57 @@ fn collect_overlapping_obstacles(
     }
 }
 
-/// Find or append `v` into `vertices` (XZ + Y, snapping XZ on
-/// [`VERTEX_SNAP_EPS`]). Returns the vertex index. The Y value is only
-/// considered for new vertices -- snapping reuses the existing Y.
-fn intern_vertex(v: Vec3, vertices: &mut Vec<Vec3>) -> u32 {
-    for (i, existing) in vertices.iter().enumerate() {
-        let dx = existing.x - v.x;
-        let dz = existing.z - v.z;
-        if dx * dx + dz * dz < VERTEX_SNAP_EPS_SQ {
-            return i as u32;
+/// The vertex buffer of a carve with a grid over XZ, so a clipped vertex
+/// finds the vertex it snaps onto without reading the whole buffer.
+struct SnapVertices {
+    vertices: Vec<Vec3>,
+    /// The indices of the vertices in each grid cell.
+    cells: HashMap<(i64, i64), Vec<u32>>,
+}
+
+impl SnapVertices {
+    fn new(vertices: Vec<Vec3>) -> Self {
+        let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::with_capacity(vertices.len());
+        for (index, vertex) in vertices.iter().enumerate() {
+            cells.entry(Self::cell(*vertex)).or_default().push(index as u32);
         }
+        Self { vertices, cells }
     }
-    let idx = vertices.len() as u32;
-    vertices.push(v);
-    idx
+
+    fn cell(vertex: Vec3) -> (i64, i64) {
+        (
+            (f64::from(vertex.x) / SNAP_CELL).floor() as i64,
+            (f64::from(vertex.z) / SNAP_CELL).floor() as i64,
+        )
+    }
+
+    /// Find or append `v` (XZ + Y, snapping XZ on [`VERTEX_SNAP_EPS`]) and
+    /// return its index: the lowest one of the vertices it snaps onto. The
+    /// Y value is only considered for new vertices -- snapping reuses the
+    /// existing Y.
+    fn intern(&mut self, v: Vec3) -> u32 {
+        let (cell_x, cell_z) = Self::cell(v);
+        let mut snapped: Option<u32> = None;
+        for x in [cell_x.saturating_sub(1), cell_x, cell_x.saturating_add(1)] {
+            for z in [cell_z.saturating_sub(1), cell_z, cell_z.saturating_add(1)] {
+                for &index in self.cells.get(&(x, z)).map_or(&[][..], Vec::as_slice) {
+                    let existing = self.vertices[index as usize];
+                    let dx = existing.x - v.x;
+                    let dz = existing.z - v.z;
+                    if dx * dx + dz * dz < VERTEX_SNAP_EPS_SQ && snapped.is_none_or(|lowest| index < lowest) {
+                        snapped = Some(index);
+                    }
+                }
+            }
+        }
+        if let Some(index) = snapped {
+            return index;
+        }
+        let index = self.vertices.len() as u32;
+        self.vertices.push(v);
+        self.cells.entry((cell_x, cell_z)).or_default().push(index);
+        index
+    }
 }
 
 /// Repair T-junctions across the polygon set: for every edge of every
@@ -306,6 +349,9 @@ pub(super) fn repair_t_junctions_pub(polygons: &mut [NavMeshPolygon3D], vertices
     repair_t_junctions(polygons, vertices);
 }
 
+/// A vertex an edge may pass through: its index, then x, y and z.
+type Candidate = (u32, f32, f32, f32);
+
 fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
     // Collect a list of (index, x, y, z) for every vertex actively
     // used by some polygon. Orphan vertices (e.g. left over from
@@ -324,7 +370,9 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
             }
         }
     }
-    let candidates: Vec<(u32, f32, f32, f32)> = used
+    // Sorted by x, so an edge reads only the candidates inside its x range.
+    // A candidate with no x order is inside every range.
+    let (mut candidates, unordered): (Vec<Candidate>, Vec<Candidate>) = used
         .iter()
         .enumerate()
         .filter_map(|(i, u)| {
@@ -335,7 +383,8 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
                 None
             }
         })
-        .collect();
+        .partition(|candidate| !candidate.1.is_nan());
+    candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
 
     // For each polygon, walk its edges and insert any candidate vertex
     // that lies strictly between the endpoints. Edges go from
@@ -386,7 +435,10 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
             let edge_y_mid = 0.5 * (v0.y + v1.y);
             // Gather (t, idx) for candidates on this edge.
             let mut hits: Vec<(f32, u32)> = Vec::new();
-            for &(ci, cx, cy, cz) in &candidates {
+            let first = candidates.partition_point(|candidate| candidate.1 < ex_min);
+            let end = candidates.partition_point(|candidate| candidate.1 <= ex_max || ex_max.is_nan());
+            let in_x_range = candidates.get(first..end).unwrap_or(&[]);
+            for &(ci, cx, cy, cz) in in_x_range.iter().chain(&unordered) {
                 if ci == v0_idx || ci == v1_idx {
                     continue;
                 }
@@ -414,6 +466,8 @@ fn repair_t_junctions(polygons: &mut [NavMeshPolygon3D], vertices: &[Vec3]) {
                 }
                 hits.push((t, ci));
             }
+            // Hits tied along the edge stay in vertex order.
+            hits.sort_unstable_by_key(|hit| hit.1);
             hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
             for (_, idx) in hits {
                 // Avoid inserting the same vertex twice (e.g. two
