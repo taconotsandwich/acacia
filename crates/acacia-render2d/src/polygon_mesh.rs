@@ -111,12 +111,12 @@ impl SpritePolygonMeshCache {
         self.meshes.get(&sprite_id)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "shader-authoring"))]
     pub(crate) fn upload_count(&self) -> usize {
         self.upload_count
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "shader-authoring"))]
     pub(crate) fn len(&self) -> usize {
         self.meshes.len()
     }
