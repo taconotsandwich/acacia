@@ -107,6 +107,219 @@ fn android_export_device_launches_and_renders() {
     cargo_lock.assert_unchanged();
 }
 
+const ANDROID_MOTION_PROBE_SCRIPT: &str = r#"
+use acacia::input::{AccelerometerDevice, AttitudeSensorDevice, GyroscopeDevice, Input};
+use acacia::script::{Awake, ScriptCtx, Update, script};
+
+#[script]
+#[derive(Clone, Default)]
+pub struct Ticker {
+    #[field]
+    interval: f32,
+    frames: u32,
+    elapsed: f32,
+    logged_reading: bool,
+    logged_pacing: bool,
+    logged_disabled: bool,
+}
+
+impl Awake for Ticker {
+    fn awake(&mut self, cx: &mut ScriptCtx) {
+        if let Some(mut input) = cx.resource_mut::<Input>() {
+            input.set_motion_sensors_enabled(true);
+            tracing::info!("android_motion_awake enabled={}", input.motion_sensors_enabled());
+        }
+    }
+}
+
+impl Update for Ticker {
+    fn update(&mut self, cx: &mut ScriptCtx) {
+        self.frames = self.frames.saturating_add(1);
+        self.elapsed += cx.delta_time();
+        if self.logged_pacing && !self.logged_disabled {
+            if let Some(input) = cx.resource::<Input>() {
+                let sensor_count = input
+                    .devices()
+                    .into_iter()
+                    .filter(|d| {
+                        GyroscopeDevice::of(&input, d).is_some()
+                            || AccelerometerDevice::of(&input, d).is_some()
+                            || AttitudeSensorDevice::of(&input, d).is_some()
+                    })
+                    .count();
+                if !input.motion_sensors_enabled() && sensor_count == 0 {
+                    self.logged_disabled = true;
+                    tracing::info!("android_motion_disabled enabled=false devices=0");
+                }
+            }
+            return;
+        }
+        if let Some(input) = cx.resource::<Input>() {
+            let perm = input.motion_sensor_permission();
+            let mut accel = None;
+            let mut gyro = None;
+            let mut att = None;
+            for device in input.devices() {
+                if let Some(a) = AccelerometerDevice::of(&input, &device) {
+                    accel = Some(a.acceleration());
+                }
+                if let Some(g) = GyroscopeDevice::of(&input, &device) {
+                    gyro = Some(g.angular_velocity());
+                }
+                if let Some(o) = AttitudeSensorDevice::of(&input, &device) {
+                    att = Some(o.attitude());
+                }
+            }
+            if !self.logged_reading
+                && let Some(a) = accel
+                && a.length() > 1.0
+            {
+                self.logged_reading = true;
+                let g = gyro.unwrap_or_default();
+                let o = att.unwrap_or_default();
+                tracing::info!(
+                    concat!(
+                        "android_motion_reading perm={:?} ",
+                        "accel={:.2},{:.2},{:.2} mag={:.2} ",
+                        "gyro={:.2},{:.2},{:.2} att={:.2},{:.2},{:.2},{:.2}",
+                    ),
+                    perm,
+                    a.x,
+                    a.y,
+                    a.z,
+                    a.length(),
+                    g.x,
+                    g.y,
+                    g.z,
+                    o.x,
+                    o.y,
+                    o.z,
+                    o.w
+                );
+            }
+        }
+        if self.logged_reading && !self.logged_pacing && self.elapsed >= 1.5 {
+            self.logged_pacing = true;
+            let fps = self.frames as f32 / self.elapsed.max(0.001);
+            tracing::info!(
+                "android_motion_pacing frames={} elapsed={:.2} fps={:.1}",
+                self.frames,
+                self.elapsed,
+                fps
+            );
+            if let Some(mut input) = cx.resource_mut::<Input>() {
+                input.set_motion_sensors_enabled(false);
+            }
+        }
+    }
+}
+"#;
+
+#[test]
+#[ignore = "needs the Android emulator; proves ASensorManager worker thread delivers values with no ALooper spin"]
+fn android_motion_sensors_deliver_values_without_looper_spin() {
+    let cargo_lock = export_support::CargoLockSnapshot::capture(&support::workspace_root());
+    support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
+
+    let project_name = "android-motion-sensors";
+    let package_id = "com.acacia.android_motion_sensors";
+    let (staged, project) = export_support::stage_rust_script_project(
+        "android-motion-sensors",
+        project_name,
+        &[
+            "acacia-rendering2d",
+            "acacia-window",
+            "acacia-input",
+            "acacia-platform-build",
+            "acacia-platform-android",
+        ],
+        &["std", "script", "acacia-input"],
+        ANDROID_MOTION_PROBE_SCRIPT,
+        Some("type = \"PlayerSettingsAsset\"\ntarget_frame_rate = 10\n"),
+    );
+    let logs_dir = staged.path().join("logs");
+    fs::create_dir_all(&logs_dir).expect("create Android motion logs dir");
+
+    let _build_logs =
+        export_support::run_acacia_build(&project, &["--target", "android", "--profile", "dev"], &logs_dir);
+    let gradle_project = project
+        .join("builds/client")
+        .join(TargetPlatform::Android.package_token())
+        .join(BuildProfile::Dev.cargo_profile())
+        .join("bundle")
+        .join(format!("{project_name}-android"));
+    let apk_path = bundle::assemble_mobile_application(
+        &gradle_project,
+        project_name,
+        TargetPlatform::Android,
+        BuildProfile::Dev,
+        Some(Instant::now() + APK_ASSEMBLY_TIMEOUT),
+        &|| false,
+    )
+    .unwrap_or_else(|error| panic!("assemble Android motion APK at {}: {error}", gradle_project.display()));
+
+    let runner = resolve_target_device_runner();
+    let device_log = logs_dir.join("android-motion-device.log");
+    let mut command = Command::new(&runner);
+    command
+        .arg("android")
+        .arg("--apk")
+        .arg(&apk_path)
+        .arg("--package")
+        .arg(package_id)
+        .arg("--timeout-secs")
+        .arg("120")
+        .arg("--log-out")
+        .arg(&device_log)
+        .arg("--expect-log")
+        .arg("android_motion_awake enabled=true")
+        .arg("--expect-log")
+        .arg("android_motion_reading perm=Granted")
+        .arg("--expect-log")
+        .arg("android_motion_pacing ")
+        .arg("--expect-log")
+        .arg("android_motion_disabled enabled=false devices=0");
+
+    let deadline = Instant::now() + DEVICE_RUN_TIMEOUT;
+    let output =
+        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false)
+            .unwrap_or_else(|error| panic!("run target-device-runner android: {error}"));
+    assert!(
+        output.status.success(),
+        "target-device-runner android failed ({}):\nstdout:\n{}\nstderr:\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let captured =
+        fs::read_to_string(&device_log).unwrap_or_else(|error| panic!("read {}: {error}", device_log.display()));
+    assert!(
+        !captured.contains("Ignoring spurious ALooper event source"),
+        "main ALooper received spurious sensor events (loop spin):\n{captured}"
+    );
+    assert!(
+        !captured.contains("Motion sensors are unavailable on this platform"),
+        "startup enablement logged a false unavailability warning:\n{captured}"
+    );
+    let pacing_line = captured
+        .lines()
+        .find(|line| line.contains("android_motion_pacing "))
+        .unwrap_or_else(|| panic!("missing android_motion_pacing in logcat:\n{captured}"));
+    let fps: f32 = pacing_line
+        .split("fps=")
+        .nth(1)
+        .and_then(|rest| rest.split_whitespace().next())
+        .and_then(|token| token.parse().ok())
+        .unwrap_or_else(|| panic!("failed to parse fps from `{pacing_line}`"));
+    assert!(
+        fps <= 25.0,
+        "event loop did not remain idle between 10 Hz frames while 60 Hz sensors ran: `{pacing_line}`"
+    );
+
+    cargo_lock.assert_unchanged();
+}
+
 struct ExportedAndroidApk {
     _staged: tempfile::TempDir,
     logs_dir: PathBuf,

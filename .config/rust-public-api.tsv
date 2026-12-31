@@ -3815,6 +3815,7 @@ acacia-input	Acacia.Engine	enum	InputControlBindingKind			script
 acacia-input	Acacia.Engine	enum	InputDeviceChangeKind			script
 acacia-input	Acacia.Engine	enum	InputUserError			script
 acacia-input	Acacia.Engine	enum	Key			script
+acacia-input	Acacia.Engine	enum	MotionSensorPermission			script
 acacia-input	Acacia.Engine	enum	MouseButton			script
 acacia-input	Acacia.Engine	enum	PenButton			script
 acacia-input	Acacia.Engine	enum	TextInputError			script
@@ -3920,6 +3921,8 @@ acacia-input	Acacia.Engine	method	Input	devices	self	script
 acacia-input	Acacia.Engine	method	Input	frame_number	self	script
 acacia-input	Acacia.Engine	method	Input	frame_time	self	script
 acacia-input	Acacia.Engine	method	Input	load_binding_overrides	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	motion_sensor_permission	self	script
+acacia-input	Acacia.Engine	method	Input	motion_sensors_enabled	self	script
 acacia-input	Acacia.Engine	method	Input	new	assoc	script
 acacia-input	Acacia.Engine	method	Input	open_binding_panel	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	override_binding	self|fallible	script
@@ -3947,6 +3950,7 @@ acacia-input	Acacia.Engine	method	Input	rumble_triggers	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	save_binding_overrides	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	scheme	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	set_light_bar_color	self|fallible	script
+acacia-input	Acacia.Engine	method	Input	set_motion_sensors_enabled	self	script
 acacia-input	Acacia.Engine	method	Input	set_rumble_enabled	self	script
 acacia-input	Acacia.Engine	method	Input	set_rumble_strength	self|fallible	script
 acacia-input	Acacia.Engine	method	Input	set_scheme	self|fallible	script
@@ -4464,6 +4468,10 @@ acacia-input	Acacia.Engine	variant	Key	Tab	unit	script
 acacia-input	Acacia.Engine	variant	Key	Turbo	unit	script
 acacia-input	Acacia.Engine	variant	Key	Undo	unit	script
 acacia-input	Acacia.Engine	variant	Key	WakeUp	unit	script
+acacia-input	Acacia.Engine	variant	MotionSensorPermission	Denied	unit	script
+acacia-input	Acacia.Engine	variant	MotionSensorPermission	Granted	unit	script
+acacia-input	Acacia.Engine	variant	MotionSensorPermission	Pending	unit	script
+acacia-input	Acacia.Engine	variant	MotionSensorPermission	Undetermined	unit	script
 acacia-input	Acacia.Engine	variant	MouseButton	Back	unit	script
 acacia-input	Acacia.Engine	variant	MouseButton	Forward	unit	script
 acacia-input	Acacia.Engine	variant	MouseButton	Left	unit	script
@@ -4519,6 +4527,7 @@ acacia-input-core	Acacia.Engine	enum	GamepadStick			script
 acacia-input-core	Acacia.Engine	enum	GamepadTrigger			script
 acacia-input-core	Acacia.Engine	enum	InputControlBindingKind			script
 acacia-input-core	Acacia.Engine	enum	Key			script
+acacia-input-core	Acacia.Engine	enum	MotionSensorPermission			script
 acacia-input-core	Acacia.Engine	enum	TextInputPurpose			script
 acacia-input-core	Acacia.Engine	enum	TouchPhase			script
 acacia-input-core	Acacia.Engine	method	ActionId	from_key	assoc	script
@@ -4798,6 +4807,10 @@ acacia-input-core	Acacia.Engine	variant	Key	Tab	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Turbo	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	Undo	unit	script
 acacia-input-core	Acacia.Engine	variant	Key	WakeUp	unit	script
+acacia-input-core	Acacia.Engine	variant	MotionSensorPermission	Denied	unit	script
+acacia-input-core	Acacia.Engine	variant	MotionSensorPermission	Granted	unit	script
+acacia-input-core	Acacia.Engine	variant	MotionSensorPermission	Pending	unit	script
+acacia-input-core	Acacia.Engine	variant	MotionSensorPermission	Undetermined	unit	script
 acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Decimal	unit	script
 acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Email	unit	script
 acacia-input-core	Acacia.Engine	variant	TextInputPurpose	Number	unit	script

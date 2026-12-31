@@ -49,8 +49,8 @@ jni = "=0.22.4"
 objc2 = "=0.6.5"
 
 [target.'cfg(target_os = "ios")'.dependencies]
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSObject", "NSString"] }
-objc2-ui-kit = { version = "=0.3.2", default-features = false, features = ["UIApplication", "UIDevice", "UIGeometry", "UIOrientation", "UIResponder", "UIScene", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UIView", "UIWindow", "UIWindowScene", "UIWindowSceneGeometry", "objc2-core-foundation"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSObject", "NSSet", "NSString"] }
+objc2-ui-kit = { version = "=0.3.2", default-features = false, features = ["UIApplication", "UIDevice", "UIEvent", "UIGeometry", "UIGestureRecognizer", "UIOrientation", "UIResponder", "UIScene", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UITouch", "UIView", "UIWindow", "UIWindowScene", "UIWindowSceneGeometry", "objc2-core-foundation"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # AT-SPI is the Linux accessibility bus; async-io is the executor its adapter
@@ -81,12 +81,15 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # The raw density of the monitor a window is on, the reader's text scale
-# and animation settings, and keep-screen-awake execution state.
+# and animation settings, keep-screen-awake execution state, and pointer
+# pen reports.
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Graphics_Gdi",
     "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_UI_HiDpi",
+    "Win32_UI_Input_Pointer",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
@@ -94,6 +97,10 @@ windows-sys = { version = "=0.61.2", features = [
 wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = [
     "CssStyleDeclaration",
+    "DeviceAcceleration",
+    "DeviceMotionEvent",
+    "DeviceOrientationEvent",
+    "DeviceRotationRate",
     "Document",
     "DomRect",
     "Element",

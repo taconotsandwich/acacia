@@ -467,3 +467,27 @@ params = [
     { name = "user_index", type = "i32" },
 ]
 doc = "Get the platform account of the user's paired devices."
+
+[[functions]]
+name = "acacia_input_motion_sensors_get_enabled"
+returns = "StatusCode"
+params = [
+    { name = "out_enabled", type = "*mut u8" },
+]
+doc = "Read whether motion sensors have been enabled."
+
+[[functions]]
+name = "acacia_input_motion_sensors_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "enabled", type = "u8" },
+]
+doc = "Turn motion sensors on (1) or off (0)."
+
+[[functions]]
+name = "acacia_input_motion_sensor_permission"
+returns = "StatusCode"
+params = [
+    { name = "out_permission", type = "*mut u8" },
+]
+doc = "Read the platform's motion sensor permission state."

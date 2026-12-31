@@ -572,3 +572,18 @@ pub enum InputTriggerEffect {
     /// of the pull on.
     Vibration { start: f32, amplitude: f32, frequency: f32 },
 }
+
+/// Whether the app may read the device's motion sensors.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum MotionSensorPermission {
+    /// Nobody has asked to read motion sensors yet.
+    #[default]
+    Undetermined = 0,
+    /// A permission request is waiting for the user or for a user gesture.
+    Pending = 1,
+    /// The platform allows reading motion sensors.
+    Granted = 2,
+    /// The user, policy, or platform does not provide motion sensors.
+    Denied = 3,
+}

@@ -1400,6 +1400,7 @@ files = [
   "Input/InputUnpairedDeviceUse.cs",
   "Input/InputDeviceLayout.cs",
   "Input/InputLayouts.cs",
+  "Input/MotionSensorPermission.cs",
   "CompilerServices/InputFixedStep.cs",
   "InputStepHandler.cs",
   "CompilerServices/InputStepInvoker.cs",

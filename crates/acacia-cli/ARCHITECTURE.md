@@ -127,8 +127,8 @@ Package: none. Zone: tooling.
   (stdio, HTTP, tokens, TLS, logging, the server's own jobs), `managed_sdk` (C# package SDK pin),
   `pkg_install`, `project_test_process`, `network_manifest`, `net_impairment_readiness`. Ignored,
   run by step: `import_workflows`, `persistence` via `cli_support`, `managed_sdk::rust_inert`,
-  `linux_editor_hierarchy` (virtual KWin Wayland + EIS), `android_export`, `ios_export`,
-  `linux_export`, `web_export` via `export_support`, `nostd_export`, `server_images`.
+  `linux_editor_hierarchy` (virtual KWin Wayland + EIS), `android_export`, `ios_export`, `linux_export`,
+  `web_export`, `web_motion_sensors` via `export_support`, `nostd_export`, `server_images`.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (ignored) launch products through
   `tests/product_harness/`; `examples/network_workloads.rs` drives the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`, `fast.cli-command-output`,

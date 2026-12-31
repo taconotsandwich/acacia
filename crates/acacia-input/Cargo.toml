@@ -57,6 +57,7 @@ hidapi = { workspace = true, optional = true, features = ["windows-native"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 criterion.workspace = true
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }

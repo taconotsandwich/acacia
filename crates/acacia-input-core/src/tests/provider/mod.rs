@@ -251,4 +251,89 @@ fn replace_with_control_refresh_and_binding_panel_routing() {
     assert!(opened.load(std::sync::atomic::Ordering::SeqCst));
 }
 
+#[test]
+fn registry_forwards_motion_sensor_enable_and_picks_strongest_permission() {
+    struct SensorProvider {
+        permission: MotionSensorPermission,
+        enabled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl InputProvider for SensorProvider {
+        fn poll(&mut self, _: &mut Vec<RawInputEvent>, _: &mut Vec<TextInputEvent>, _: &mut ControlPathInterner) {}
+        fn devices(&self) -> &[InputDeviceDescription] {
+            &[]
+        }
+        fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+        fn stop_haptics(&mut self, _: InputDeviceId) {}
+        fn set_motion_sensors_enabled(&mut self, enabled: bool) {
+            self.enabled.store(enabled, std::sync::atomic::Ordering::SeqCst);
+        }
+        fn motion_sensor_permission(&self) -> Option<MotionSensorPermission> {
+            Some(self.permission)
+        }
+    }
+
+    let mut registry = InputProviderRegistry::new();
+    registry.add(Box::new(MockProvider::new()));
+    assert_eq!(registry.motion_sensor_permission(), None);
+
+    let first = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let second = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    registry.add(Box::new(SensorProvider {
+        permission: MotionSensorPermission::Denied,
+        enabled: first.clone(),
+    }));
+    assert_eq!(
+        registry.motion_sensor_permission(),
+        Some(MotionSensorPermission::Denied)
+    );
+    registry.add(Box::new(SensorProvider {
+        permission: MotionSensorPermission::Pending,
+        enabled: second.clone(),
+    }));
+    assert_eq!(
+        registry.motion_sensor_permission(),
+        Some(MotionSensorPermission::Pending)
+    );
+
+    registry.set_motion_sensors_enabled(true);
+    assert!(first.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(second.load(std::sync::atomic::Ordering::SeqCst));
+    registry.set_motion_sensors_enabled(false);
+    assert!(!first.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(!second.load(std::sync::atomic::Ordering::SeqCst));
+
+    // Verify full precedence matrix: Granted > Pending > Undetermined > Denied,
+    // independent of provider registration order and with None providers mixed in.
+    let ordered = [
+        MotionSensorPermission::Granted,
+        MotionSensorPermission::Pending,
+        MotionSensorPermission::Undetermined,
+        MotionSensorPermission::Denied,
+    ];
+    for (rank_a, &perm_a) in ordered.iter().enumerate() {
+        for (rank_b, &perm_b) in ordered.iter().enumerate() {
+            let expected = if rank_a <= rank_b { perm_a } else { perm_b };
+            for pair in [(perm_a, perm_b), (perm_b, perm_a)] {
+                let mut reg = InputProviderRegistry::new();
+                reg.add(Box::new(MockProvider::new()));
+                reg.add(Box::new(SensorProvider {
+                    permission: pair.0,
+                    enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                }));
+                reg.add(Box::new(MockProvider::new()));
+                reg.add(Box::new(SensorProvider {
+                    permission: pair.1,
+                    enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                }));
+                assert_eq!(
+                    reg.motion_sensor_permission(),
+                    Some(expected),
+                    "pair {pair:?} should resolve to {expected:?}"
+                );
+            }
+        }
+    }
+}
+
 include!("platform_users.rs");

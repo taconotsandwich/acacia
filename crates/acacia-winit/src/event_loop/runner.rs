@@ -116,6 +116,26 @@ fn run_with_event_loop(
     if input_enabled {
         key_labels::macos::watch(&input_queue);
     }
+    #[cfg(target_os = "android")]
+    if input_enabled {
+        let sensors = super::platform_devices::android_sensors::AndroidMotionSensors::new();
+        if sensors.has_any_sensor() {
+            input_queue
+                .lock()
+                .expect("input queue lock poisoned")
+                .install_motion_sensors(Box::new(sensors));
+        }
+    }
+    #[cfg(target_os = "ios")]
+    if input_enabled {
+        let sensors = super::platform_devices::ios_sensors::IosMotionSensors::new();
+        if sensors.is_available() {
+            input_queue
+                .lock()
+                .expect("input queue lock poisoned")
+                .install_motion_sensors(Box::new(sensors));
+        }
+    }
     let event_proxy = event_loop.create_proxy();
     #[cfg(target_os = "ios")]
     ios_scene::register(event_proxy.clone());
@@ -152,13 +172,31 @@ fn run_with_event_loop_and_canvas(
 ) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
+    let web_motion_sensors = if input_enabled && super::platform_devices::web_sensors::browser_has_motion_sensors() {
+        let needs_prompt = super::platform_devices::web_sensors::browser_needs_permission_prompt();
+        let (backend, shared) = super::platform_devices::web_sensors::WebMotionSensorBackend::new(event_proxy.clone());
+        input_queue
+            .lock()
+            .expect("input queue lock poisoned")
+            .install_motion_sensors(Box::new(backend));
+        Some(super::platform_devices::web_sensors::WebMotionSensors::new(
+            input_queue.clone(),
+            shared,
+            event_proxy.clone(),
+            needs_prompt,
+        ))
+    } else {
+        None
+    };
     // Animation frames pace a visible page and `about_to_wait` times a hidden
     // page's update-only frames. Chrome wakes a hidden page's main-thread
     // timers at most once a second, while a worker's timers are not throttled.
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
     event_loop.set_wait_until_strategy(winit::platform::web::WaitUntilStrategy::Worker);
 
-    let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, input_enabled, canvas, primary_surface, event_proxy);
+    let mut acacia_app =
+        AcaciaApp::new_with_canvas(app, input_queue, input_enabled, canvas, primary_surface, event_proxy);
+    acacia_app.web_motion_sensors = web_motion_sensors;
     event_loop.spawn_app(acacia_app);
     Ok(())
 }

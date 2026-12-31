@@ -2,10 +2,22 @@ use crate::control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceI
 use crate::raw::TextInputEvent;
 use crate::types::{
     GamepadModel, GamepadTrigger, InputControlBindingKind, InputTriggerEffect, InputValue, InputValueKind,
+    MotionSensorPermission,
 };
 use acacia_core::{AssetId, Color};
 use acacia_ecs::Resource;
 use std::borrow::Cow;
+
+/// Reserved device identities for built-in platform providers (`0..=5`).
+/// Dynamically allocated devices (such as gamepads) start at
+/// [`FIRST_DYNAMIC_DEVICE_ID`] so they never collide with built-in devices.
+pub const KEYBOARD_DEVICE_ID: InputDeviceId = InputDeviceId(0);
+pub const MOUSE_DEVICE_ID: InputDeviceId = InputDeviceId(1);
+pub const PEN_DEVICE_ID: InputDeviceId = InputDeviceId(2);
+pub const GYROSCOPE_DEVICE_ID: InputDeviceId = InputDeviceId(3);
+pub const ACCELEROMETER_DEVICE_ID: InputDeviceId = InputDeviceId(4);
+pub const ATTITUDE_SENSOR_DEVICE_ID: InputDeviceId = InputDeviceId(5);
+pub const FIRST_DYNAMIC_DEVICE_ID: u32 = 100;
 
 /// One control's new value. The control is interned in the interner the
 /// provider was polled with, so an event carries no string.
@@ -200,6 +212,14 @@ pub trait InputProvider: Send + Sync {
     fn binding_panel(&mut self, _user: InputUser, _devices: &[InputDeviceId]) -> Option<InputBindingPanel> {
         None
     }
+    /// Turns platform motion sensors on or off. Providers without motion
+    /// sensors ignore this call.
+    fn set_motion_sensors_enabled(&mut self, _enabled: bool) {}
+    /// The provider's motion sensor permission, or `None` when the provider
+    /// offers no motion sensors.
+    fn motion_sensor_permission(&self) -> Option<MotionSensorPermission> {
+        None
+    }
 }
 
 /// Input providers handed over by a platform backend before the input pipeline
@@ -250,6 +270,10 @@ impl InputProviderRegistry {
     pub fn clear(&mut self) {
         self.providers.clear();
         self.devices.clear();
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.providers.is_empty()
     }
 
     fn owner(&self, device_id: InputDeviceId) -> Option<&dyn InputProvider> {
@@ -406,6 +430,35 @@ impl InputProvider for InputProviderRegistry {
             .filter_map(|provider| provider.binding_panel(user, devices))
             .collect::<Vec<_>>();
         (!panels.is_empty()).then(|| InputBindingPanel::new(move || panels.into_iter().any(InputBindingPanel::open)))
+    }
+
+    fn set_motion_sensors_enabled(&mut self, enabled: bool) {
+        for provider in &mut self.providers {
+            provider.set_motion_sensors_enabled(enabled);
+        }
+        self.refresh_devices();
+    }
+
+    fn motion_sensor_permission(&self) -> Option<MotionSensorPermission> {
+        let mut best: Option<MotionSensorPermission> = None;
+        for provider in &self.providers {
+            let Some(permission) = provider.motion_sensor_permission() else {
+                continue;
+            };
+            best = Some(match (best, permission) {
+                (Some(MotionSensorPermission::Granted), _) | (_, MotionSensorPermission::Granted) => {
+                    MotionSensorPermission::Granted
+                }
+                (Some(MotionSensorPermission::Pending), _) | (_, MotionSensorPermission::Pending) => {
+                    MotionSensorPermission::Pending
+                }
+                (Some(MotionSensorPermission::Undetermined), _) | (_, MotionSensorPermission::Undetermined) => {
+                    MotionSensorPermission::Undetermined
+                }
+                _ => MotionSensorPermission::Denied,
+            });
+        }
+        best
     }
 }
 

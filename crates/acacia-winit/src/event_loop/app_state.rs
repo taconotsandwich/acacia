@@ -93,6 +93,12 @@ impl AcaciaApp {
             #[cfg(target_arch = "wasm32")]
             web_input_bridge: None,
             #[cfg(target_arch = "wasm32")]
+            web_motion_sensors: None,
+            #[cfg(target_os = "windows")]
+            windows_pen_hooks: BTreeMap::new(),
+            #[cfg(target_os = "ios")]
+            ios_pen_hooks: BTreeMap::new(),
+            #[cfg(target_arch = "wasm32")]
             web_frame_pump: None,
             #[cfg(target_arch = "wasm32")]
             web_frame_gate: Rc::new(Cell::new(false)),
@@ -216,6 +222,7 @@ impl AcaciaApp {
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),
             web_input_bridge: None,
+            web_motion_sensors: None,
             web_frame_pump: None,
             web_frame_gate: Rc::new(Cell::new(false)),
             web_last_frame_start: None,

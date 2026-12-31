@@ -86,6 +86,8 @@ mod system;
 
 pub use system::{
     acacia_input_get_frame_delta, acacia_input_get_frame_number, acacia_input_has_keyboard, acacia_input_has_mouse,
+    acacia_input_motion_sensor_permission, acacia_input_motion_sensors_get_enabled,
+    acacia_input_motion_sensors_set_enabled,
 };
 
 mod contexts;
@@ -343,6 +345,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_has_mouse,
         acacia_input_get_frame_number,
         acacia_input_get_frame_delta,
+        acacia_input_motion_sensors_get_enabled,
+        acacia_input_motion_sensors_set_enabled,
+        acacia_input_motion_sensor_permission,
         acacia_input_test_world_device_frame,
         acacia_input_test_world_haptics,
         acacia_input_test_world_install,

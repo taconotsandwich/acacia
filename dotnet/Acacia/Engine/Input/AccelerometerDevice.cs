@@ -22,7 +22,10 @@ public readonly struct AccelerometerDevice
     public bool IsConnected => Device.IsConnected;
     public string Name => Device.Name;
 
-    /// <summary>The device's acceleration along each axis, gravity included, in metres per second squared.</summary>
+    /// <summary>
+    /// The device's acceleration along each axis, gravity included, in metres per second squared,
+    /// using the reaction-to-gravity convention (+9.81 along the upward axis at rest, matching Android).
+    /// </summary>
     public Vector3 Acceleration =>
         InputControlPath.TryParse("Accelerometer/Acceleration", out var path)
         && Input.ReadDeviceControlValue(Device, path).TryGetVector3(out var value)

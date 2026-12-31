@@ -265,6 +265,23 @@ impl AcaciaApp {
         // unless the platform has no exclusive fullscreen.
         let (mode, video_mode, monitor) = self.display_of(&window, fullscreen);
         self.windows.insert(id, window);
+        #[cfg(target_os = "windows")]
+        if self.input_enabled
+            && id == PRIMARY_WINDOW_ID
+            && let Some(window) = self.windows.get(&id)
+            && let Some(hook) =
+                super::platform_devices::windows_pen::WindowsPenHook::install(window, self.input_queue.clone())
+        {
+            self.windows_pen_hooks.insert(id, hook);
+        }
+        #[cfg(target_os = "ios")]
+        if self.input_enabled
+            && id == PRIMARY_WINDOW_ID
+            && let Some(window) = self.windows.get(&id)
+            && let Some(hook) = super::platform_devices::ios_pen::IosPenHook::install(window, self.input_queue.clone())
+        {
+            self.ios_pen_hooks.insert(id, hook);
+        }
         self.update_window_state(id, |state| {
             state.width = size.width.max(1);
             state.height = size.height.max(1);
@@ -338,6 +355,10 @@ impl AcaciaApp {
         if let Some(mut accessibility) = self.app.world.get_resource_mut::<WindowAccessibility>() {
             accessibility.forget(id);
         }
+        #[cfg(target_os = "windows")]
+        self.windows_pen_hooks.remove(&id);
+        #[cfg(target_os = "ios")]
+        self.ios_pen_hooks.remove(&id);
         if let Some(window) = self.windows.remove(&id) {
             self.native_window_ids.remove(&window.id());
         }

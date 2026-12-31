@@ -542,4 +542,27 @@ fn test_world_frames_carry_sensor_values_and_refuse_two_values_in_one_event() {
     .expect("no world is bound");
 }
 
+#[test]
+fn motion_sensor_exports_toggle_opt_in_and_validate_arguments() {
+    let mut world = setup_world_with_input();
+    enter_world(&mut world, |_| {
+        let mut enabled = 99u8;
+        assert_eq!(acacia_input_motion_sensors_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(enabled, 0);
+        assert_eq!(acacia_input_motion_sensors_set_enabled(2), StatusCode::InvalidArgument);
+        assert_eq!(acacia_input_motion_sensors_set_enabled(1), StatusCode::Ok);
+        assert_eq!(acacia_input_motion_sensors_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(enabled, 1);
+        let mut permission = 99u8;
+        assert_eq!(acacia_input_motion_sensor_permission(Out::from(&mut permission)), StatusCode::Ok);
+        assert_eq!(permission, acacia_input::MotionSensorPermission::Denied as u8);
+        assert_eq!(acacia_input_motion_sensors_set_enabled(0), StatusCode::Ok);
+        assert_eq!(acacia_input_motion_sensors_get_enabled(Out::from(&mut enabled)), StatusCode::Ok);
+        assert_eq!(enabled, 0);
+        assert_eq!(acacia_input_motion_sensors_get_enabled(Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(acacia_input_motion_sensor_permission(Out::null()), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
+}
+
 // --- push/pop context ---

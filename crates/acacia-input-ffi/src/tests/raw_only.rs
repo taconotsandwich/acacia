@@ -1,11 +1,14 @@
 use crate::ffi_types::FfiTextInputPurpose;
 use crate::{
-    acacia_input_get_frame_number, acacia_input_keyboard_is_held, acacia_input_keyboard_text, acacia_input_pop_context,
-    acacia_input_push_context, acacia_input_test_world_hold_keys, acacia_input_test_world_text,
-    acacia_input_text_session_begin, acacia_input_text_session_end,
+    acacia_input_get_frame_number, acacia_input_keyboard_is_held, acacia_input_keyboard_text,
+    acacia_input_motion_sensor_permission, acacia_input_motion_sensors_get_enabled,
+    acacia_input_motion_sensors_set_enabled, acacia_input_pop_context, acacia_input_push_context,
+    acacia_input_test_world_hold_keys, acacia_input_test_world_text, acacia_input_text_session_begin,
+    acacia_input_text_session_end,
 };
 use acacia_ecs::World;
-use acacia_input::Input;
+use acacia_ffi_abi::Out;
+use acacia_input::{Input, MotionSensorPermission};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, StatusCode};
@@ -43,6 +46,40 @@ fn contexts_report_the_disabled_switch_and_raw_input_still_works() {
         assert_eq!(acacia_input_get_frame_number(), 1);
         assert_eq!(&output[..3], text);
         assert_eq!(acacia_input_text_session_end(text_session), StatusCode::Ok);
+
+        let mut enabled = 99u8;
+        assert_eq!(
+            acacia_input_motion_sensors_get_enabled(Out::from(&mut enabled)),
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 0);
+        assert_eq!(acacia_input_motion_sensors_set_enabled(2), StatusCode::InvalidArgument);
+        assert_eq!(acacia_input_motion_sensors_set_enabled(1), StatusCode::Ok);
+        assert_eq!(
+            acacia_input_motion_sensors_get_enabled(Out::from(&mut enabled)),
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 1);
+        let mut permission = 99u8;
+        assert_eq!(
+            acacia_input_motion_sensor_permission(Out::from(&mut permission)),
+            StatusCode::Ok
+        );
+        assert_eq!(permission, MotionSensorPermission::Denied as u8);
+        assert_eq!(acacia_input_motion_sensors_set_enabled(0), StatusCode::Ok);
+        assert_eq!(
+            acacia_input_motion_sensors_get_enabled(Out::from(&mut enabled)),
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 0);
+        assert_eq!(
+            acacia_input_motion_sensors_get_enabled(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_input_motion_sensor_permission(Out::null()),
+            StatusCode::InvalidArgument
+        );
     })
     .unwrap();
 }

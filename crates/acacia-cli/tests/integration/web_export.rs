@@ -1,8 +1,7 @@
 use std::{
     collections::BTreeSet,
     fs,
-    path::{Path, PathBuf},
-    process::Command,
+    path::Path,
     thread,
     time::{Duration, Instant},
 };
@@ -123,7 +122,7 @@ fn web_export_matches_contract_and_renders_frame_in_browser() {
     let sentinel_source = project.join(PUBLIC_SENTINEL_SOURCE);
     fs::create_dir_all(sentinel_source.parent().expect("sentinel parent")).expect("create web public dir");
     fs::write(&sentinel_source, PUBLIC_SENTINEL_BYTES).expect("write web public sentinel");
-    seed_locked_wasm_bindgen(&project);
+    export_support::seed_locked_wasm_bindgen(&project);
 
     let logs_dir = staged.path().join("logs");
     fs::create_dir_all(&logs_dir).expect("create web export log directory");
@@ -145,44 +144,6 @@ fn web_export_matches_contract_and_renders_frame_in_browser() {
     verify_canvas_lookup_failures_in_browser(&bundle_dir, &logs_dir);
     verify_boot_failure_reaches_the_page(&bundle_dir, &logs_dir);
     cargo_lock.assert_unchanged();
-}
-
-fn seed_locked_wasm_bindgen(project: &Path) {
-    let source = PathBuf::from(
-        std::env::var_os("ACACIA_WASM_BINDGEN_PATH")
-            .expect("ACACIA_WASM_BINDGEN_PATH must name the pinned wasm-bindgen binary"),
-    );
-    let output = Command::new(&source)
-        .arg("--version")
-        .output()
-        .unwrap_or_else(|error| panic!("run {} --version: {error}", source.display()));
-    assert!(
-        output.status.success(),
-        "{} --version failed: {}",
-        source.display(),
-        output.status
-    );
-    let version = String::from_utf8(output.stdout)
-        .expect("UTF-8 wasm-bindgen version")
-        .trim()
-        .strip_prefix("wasm-bindgen ")
-        .expect("`wasm-bindgen <version>` output")
-        .to_owned();
-
-    let binary_name = if cfg!(windows) {
-        "wasm-bindgen.exe"
-    } else {
-        "wasm-bindgen"
-    };
-    let destination = project
-        .join("caches/builds/tools/wasm-bindgen")
-        .join(version)
-        .join("bin")
-        .join(binary_name);
-    fs::create_dir_all(destination.parent().expect("wasm-bindgen cache parent"))
-        .expect("create wasm-bindgen cache dir");
-    fs::copy(&source, &destination)
-        .unwrap_or_else(|error| panic!("seed {} -> {}: {error}", source.display(), destination.display()));
 }
 
 fn validate_bundle_inventory_and_contents(linked_dir: &Path, bundle_dir: &Path) {

@@ -45,6 +45,7 @@ mod project_test_process;
 mod server_images;
 #[cfg(feature = "build")]
 mod web_export;
+mod web_motion_sensors;
 
 #[allow(dead_code)]
 #[path = "../product_harness/display.rs"]

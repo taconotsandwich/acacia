@@ -3432,6 +3432,7 @@ dependencies = [
  "acacia-events",
  "acacia-input-core",
  "acacia-input-macros",
+ "acacia-tracing-test-support",
  "criterion",
  "gilrs",
  "glam 0.34.2",

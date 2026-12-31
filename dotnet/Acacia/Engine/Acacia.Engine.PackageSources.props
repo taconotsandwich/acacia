@@ -1332,6 +1332,7 @@
     <Compile Include="Input/InputUnpairedDeviceUse.cs" />
     <Compile Include="Input/InputDeviceLayout.cs" />
     <Compile Include="Input/InputLayouts.cs" />
+    <Compile Include="Input/MotionSensorPermission.cs" />
     <Compile Include="CompilerServices/InputFixedStep.cs" />
     <Compile Include="InputStepHandler.cs" />
     <Compile Include="CompilerServices/InputStepInvoker.cs" />

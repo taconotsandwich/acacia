@@ -7,4 +7,5 @@ pub use crate::raw::touch::TouchPhase;
 pub use crate::raw::{Key, TextInputPurpose};
 pub use crate::types::{
     ActionPhase, GamepadStick, GamepadTrigger, InputControlBindingKind, InputTriggerEffect, InputValue, InputValueKind,
+    MotionSensorPermission,
 };
