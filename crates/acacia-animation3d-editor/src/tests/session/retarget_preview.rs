@@ -100,10 +100,8 @@ fn creating_a_map_opens_its_preview_and_undoing_creation_closes_it() {
     assert_eq!(panel.validation, Ok(()));
     assert!(!project.warned_about_its_source());
 
-    // Creating a map also selects it, which undoes first and changes no file.
-    assert!(project.session.undo().is_success());
-    assert_eq!(project.session.preview_owners(), vec![owner]);
-
+    // Creating a map, selecting it and opening it are one step: its undo
+    // takes the map's file away.
     assert!(project.session.undo().is_success());
     assert!(project.session.preview_owners().is_empty());
     assert_eq!(

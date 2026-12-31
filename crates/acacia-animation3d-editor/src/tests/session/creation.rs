@@ -1,4 +1,5 @@
-//! Making a clip is one undo step that takes the clip's file away.
+//! Making a clip, a montage, a motion database or a retarget map is one undo
+//! step that takes the new file away.
 
 use acacia_editor::session::AssetCreation;
 use acacia_editor::session::fixture::assert_creation_is_one_undo_step;
@@ -13,6 +14,14 @@ fn animated_project(temp: &tempfile::TempDir) -> EditorSession {
     enable_test_engine_package(&root, "acacia-animation3d");
     session.reload_packages().unwrap();
     session
+}
+
+/// A new project and where it is, for rigs to be imported into.
+fn rig_project(temp: &tempfile::TempDir) -> (EditorSession, std::path::PathBuf) {
+    crate::initialize_editor_registry();
+    let root = temp.path().join("project");
+    let (session, _) = EditorSession::create_project(&root, None).unwrap();
+    (session, root)
 }
 
 #[test]
@@ -36,14 +45,40 @@ fn creating_a_sprite_clip_is_one_undo_step() {
     });
 }
 
+/// The montage, its selection and its opened draft are one step.
+#[test]
+fn creating_a_montage_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, root) = rig_project(&temp);
+    let (clip, _) = import_rig(&mut session, &root, "hero");
+    assert_creation_is_one_undo_step(&mut session, |session| session.create_montage("Attack", clip));
+}
+
+#[test]
+fn creating_a_motion_database_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, root) = rig_project(&temp);
+    let (clip, _) = import_rig(&mut session, &root, "hero");
+    assert_creation_is_one_undo_step(&mut session, |session| session.create_motion_database("Walks", clip));
+}
+
+#[test]
+fn creating_a_retarget_map_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, root) = rig_project(&temp);
+    let (_, source) = import_rig(&mut session, &root, "source");
+    let (_, target) = import_rig(&mut session, &root, "target");
+    assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_retarget_map("Walk", source, target)
+    });
+}
+
 /// The copy and its selection are one step: undo takes the copy's file away
 /// and goes back to the imported clip, and redo makes the same copy again.
 #[test]
 fn making_an_editable_copy_is_one_undo_step() {
-    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().join("project");
-    let (mut session, _) = EditorSession::create_project(&root, None).unwrap();
+    let (mut session, root) = rig_project(&temp);
     let (imported, _) = import_rig(&mut session, &root, "hero");
     open_clip(&mut session, imported);
     let before = session.snapshot().undo_label;

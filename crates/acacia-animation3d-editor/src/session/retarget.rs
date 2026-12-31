@@ -260,7 +260,7 @@ impl RetargetEditing for EditorSession {
     }
 
     fn create_retarget_map(&mut self, name: &str, source: AssetId, target: AssetId) -> EditorCommandResult {
-        create_draft_with::<RetargetEditorSession>(self, |service, state| {
+        create_draft_with::<RetargetEditorSession>(self, name, |service, state| {
             project::create_retarget_map(service, state, name, source, target)
         })
     }
