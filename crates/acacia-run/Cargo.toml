@@ -240,6 +240,7 @@ acacia-import-spine = [
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", default-features = false }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-inspection = { path = "../acacia-inspection", features = ["remote"] }
 acacia-paths = { path = "../acacia-paths" }

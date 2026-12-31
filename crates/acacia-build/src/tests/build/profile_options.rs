@@ -137,3 +137,38 @@ fn import_cache_retry_reaches_the_build_import() {
     apply(&mut ctx, &options).unwrap();
     assert_eq!(ctx.import_cache_retry, Some(ImportCacheRetry::Off));
 }
+
+#[test]
+fn a_bundle_folder_of_its_own_leaves_the_product_and_its_caches_where_every_build_has_them() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("shared.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let context = || {
+        BuildContext::new(
+            root.path(),
+            BuildProfile::Dev,
+            TargetPlatform::Linux,
+            RuntimeRole::Server,
+            None,
+        )
+        .unwrap()
+    };
+    let shared = context();
+    let mut own = context();
+    let folder = root.path().join("builds/runs/7-0/server-native");
+    let options = BuildOptions {
+        bundle_dir: Some(folder.clone()),
+        ..Default::default()
+    };
+    apply(&mut own, &options).unwrap();
+
+    assert_eq!(own.paths.bundle_dir(), folder);
+    assert_ne!(shared.paths.bundle_dir(), folder);
+    assert_eq!(own.paths.product_dir(), shared.paths.product_dir());
+    assert_eq!(own.paths.cache_dir(), shared.paths.cache_dir());
+    assert_eq!(own.paths.linked_dir(), shared.paths.linked_dir());
+    assert_eq!(own.paths.data_dir(), shared.paths.data_dir());
+}

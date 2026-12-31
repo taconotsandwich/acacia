@@ -54,7 +54,7 @@ pub fn build_packaged_project_tests(
     }
     context.use_test_host(TestBuildHost::Player);
     context.process_deadline = Some(deadline);
-    let _lock = lock_build(context.paths.cache_dir(), deadline, canceled)?;
+    let _lock = super::lock_build(context.paths.cache_dir(), Some(deadline), Some(&**canceled))?;
     let product = context.product_name().to_owned();
     check()?;
     let paths = super::build_context(context, options)?;
@@ -101,29 +101,6 @@ pub fn build_packaged_project_tests(
         executable: Some(executable),
         bundle_id: None,
     })
-}
-
-fn lock_build(
-    directory: &Path,
-    deadline: Instant,
-    canceled: &Arc<AtomicBool>,
-) -> Result<acacia_file_lock::FileLock, BuildError> {
-    acacia_process_supervisor::check_cancellation("lock Player test build", Some(deadline), &|| {
-        canceled.load(std::sync::atomic::Ordering::Acquire)
-    })?;
-    std::fs::create_dir_all(directory)?;
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(directory.join("build.lock"))?;
-    Ok(acacia_process_supervisor::lock_file(
-        file,
-        "lock Player test build",
-        Some(deadline),
-        &|| canceled.load(std::sync::atomic::Ordering::Acquire),
-    )?)
 }
 
 #[cfg(test)]

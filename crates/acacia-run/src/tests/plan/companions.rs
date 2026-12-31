@@ -1,12 +1,19 @@
 //! Plans without one of their instances. The test stands in for the caller that
 //! runs the game of that one.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs::File};
+
+use acacia_asset::RuntimeRole;
+use acacia_file_lock::FileLock;
+use acacia_project::play_plan::InstanceTarget;
 
 use super::*;
 use crate::run::{
     Companions,
-    plan::{Products, companions::CompanionLaunch, tests::companions},
+    plan::{
+        companions::{CompanionLaunch, GameBuilds},
+        tests::{builds, companions},
+    },
 };
 
 /// Runs the script of its instance, as one executable plays every native
@@ -79,9 +86,169 @@ impl Games {
         let game = write_unix_script(self.directory.path(), "game", GAME);
         companions(&tables, replaced)
             .unwrap()
-            .launch(&mut Products::default(), |_, _| Ok(game.clone()))
+            .launch(&mut builds(self.directory.path()), |_, _, _, _| Ok(game.clone()))
             .unwrap()
     }
+
+    /// Start the game `server` alone as a run of this folder whose build of it
+    /// stages `run` and bundles what [`SERVES_ITS_DATA`] shows. The run's
+    /// builds come back with the game once it showed what it started with.
+    fn serve(&self, server: &ResolvedInstance, run: &str) -> (GameBuilds, Companions, Told) {
+        let mut builds = builds(self.directory.path());
+        let launch = builds
+            .alone(server, None, |_, role, runs_on, bundle_dir| {
+                assert_eq!((role, runs_on), (RuntimeRole::Server, InstanceTarget::Native));
+                Ok(self.build_server(run, bundle_dir))
+            })
+            .unwrap();
+        let companions = launch.start().unwrap();
+        let mut told = Told::default();
+        told.listen(&companions, |told| !told.lines.is_empty());
+        (builds, companions, told)
+    }
+
+    /// Build the server as `acacia-build` does: stage the data of `run` in the
+    /// product that every build of it shares, then bundle that data with the
+    /// game into `bundle_dir`, in place of what was there.
+    fn build_server(&self, run: &str, bundle_dir: &Path) -> PathBuf {
+        let staged = self.path("builds/server/host/dev/linked/data");
+        let _ = std::fs::remove_dir_all(&staged);
+        std::fs::create_dir_all(&staged).unwrap();
+        std::fs::write(staged.join("runtime.bin"), run).unwrap();
+        let _ = std::fs::remove_dir_all(bundle_dir);
+        std::fs::create_dir_all(bundle_dir.join("data")).unwrap();
+        std::fs::copy(staged.join("runtime.bin"), bundle_dir.join("data/runtime.bin")).unwrap();
+        let go = self.path("go");
+        write_unix_script(
+            bundle_dir,
+            "server",
+            &SERVES_ITS_DATA.replace("{go}", go.to_str().unwrap()),
+        )
+    }
+
+    /// The names of the folders of runs.
+    fn runs(&self) -> Vec<String> {
+        self.entries(|entry| entry.file_type().unwrap().is_dir())
+    }
+
+    /// The names in the folder that holds the folder of each run, of the
+    /// entries that `keep` keeps.
+    fn entries(&self, keep: impl Fn(&std::fs::DirEntry) -> bool) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.path("builds/runs"))
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(keep)
+            .map(|entry| entry.file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Leave what a run named `name` leaves when it ends without removing it:
+    /// its folder with a bundle, and its lock file, which is returned.
+    fn left_by_a_run(&self, name: &str) -> PathBuf {
+        let runs = self.path("builds/runs");
+        std::fs::create_dir_all(runs.join(name).join("server-native")).unwrap();
+        let lock_file = runs.join(format!("{name}.lock"));
+        std::fs::write(&lock_file, "").unwrap();
+        lock_file
+    }
+
+    /// Run a game of this folder's project from a build that bundles nothing,
+    /// and end the run.
+    fn run_once(&self) {
+        let mut builds = builds(self.directory.path());
+        let launch = builds
+            .alone(&server(), None, |_, _, _, bundle_dir| Ok(bundle_dir.join("server")))
+            .unwrap();
+        drop(launch);
+    }
+}
+
+/// A server that shows the data it started with, and once `{go}` exists the
+/// data it has then.
+const SERVES_ITS_DATA: &str = "echo \"started with $(cat data/runtime.bin)\"\n\
+                               while [ ! -e '{go}' ]; do sleep 0.02; done\n\
+                               echo \"now has $(cat data/runtime.bin 2>&1)\"\nexec sleep 60";
+
+/// The only instance of a plan of one essential server.
+fn server() -> ResolvedInstance {
+    plan(&[format!("{SERVER}\nessential = true").as_str()]).instances()[0].clone()
+}
+
+#[test]
+fn two_runs_in_one_project_folder_each_keep_the_server_they_built_and_started() {
+    let games = Games::new();
+    let server = server();
+    let (_first_builds, mut first, mut first_told) = games.serve(&server, "first");
+    let (_second_builds, mut second, mut second_told) = games.serve(&server, "second");
+    std::fs::write(games.path("go"), "").unwrap();
+    for (run, companions, told) in [
+        ("first", &mut first, &mut first_told),
+        ("second", &mut second, &mut second_told),
+    ] {
+        told.listen(companions, |told| told.lines.len() == 2);
+        assert_eq!(
+            told.lines,
+            [
+                format!("[server] started with {run}"),
+                format!("[server] now has {run}")
+            ]
+        );
+        told.stop(companions);
+    }
+}
+
+#[test]
+fn the_folder_of_a_run_goes_once_its_builds_and_launches_are_gone_and_its_games_have_ended() {
+    let games = Games::new();
+    let (started, mut companions, mut told) = games.serve(&server(), "only");
+    assert_eq!(games.runs().len(), 1);
+    drop(started);
+    assert_eq!(games.runs().len(), 1, "the server still runs from it");
+    told.stop(&mut companions);
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
+
+    let mut unstarted = builds(games.directory.path());
+    let launch = unstarted
+        .alone(&server(), None, |_, _, _, bundle_dir| {
+            Ok(games.build_server("unstarted", bundle_dir))
+        })
+        .unwrap();
+    drop(unstarted);
+    assert_eq!(games.runs().len(), 1, "the launch still holds it");
+    drop(launch);
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
+}
+
+#[test]
+fn a_run_keeps_the_folder_of_a_run_whose_lock_is_held_though_its_process_id_ended() {
+    let games = Games::new();
+    let mut ended = Command::new("true").spawn().unwrap();
+    ended.wait().unwrap();
+    let name = format!("{}-0", ended.id());
+    let lock_file = games.left_by_a_run(&name);
+    let file = File::options().read(true).write(true).open(lock_file).unwrap();
+    let held = FileLock::lock(file).unwrap();
+    games.run_once();
+    assert_eq!(games.runs(), [name]);
+    drop(held);
+}
+
+#[test]
+fn a_run_removes_the_folder_of_each_run_whose_lock_is_free_and_its_lock_file() {
+    let games = Games::new();
+    games.left_by_a_run("left");
+    games.run_once();
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
+}
+
+#[test]
+fn a_live_process_with_the_id_of_an_ended_run_keeps_nothing_of_it() {
+    let games = Games::new();
+    games.left_by_a_run(&format!("{}-7", std::process::id()));
+    games.run_once();
+    assert_eq!(games.entries(|_| true), Vec::<String>::new());
 }
 
 #[test]
@@ -144,14 +311,13 @@ fn a_game_alone_tells_each_value_it_publishes_and_any_end_of_its_own() {
     let script = format!("{PUBLISH}\n{}exit 0", after("go"));
     write_unix_script(games.directory.path(), "server.sh", &script);
     let game = write_unix_script(games.directory.path(), "game", GAME);
-    let mut products = Products::default();
-    let launch = CompanionLaunch::alone(&instance, &mut products, None, |_, _| Ok(game.clone())).unwrap();
+    let mut builds = builds(games.directory.path());
+    let launch = builds.alone(&instance, None, |_, _, _, _| Ok(game.clone())).unwrap();
     let names: Vec<&str> = launch.instances().map(|instance| instance.name()).collect();
     assert_eq!(names, ["server"]);
-    CompanionLaunch::alone(&instance, &mut products, None, |_, _| {
-        panic!("its role is built already")
-    })
-    .unwrap();
+    builds
+        .alone(&instance, None, |_, _, _, _| panic!("its role is built already"))
+        .unwrap();
 
     let mut companions = launch.start().unwrap();
     let mut told = Told::default();
@@ -336,7 +502,7 @@ fn a_companion_that_cannot_be_started_is_told_and_is_no_exit() {
     let missing = games.path("missing");
     let mut started = companions(&[SERVER, CLIENT], "client")
         .unwrap()
-        .launch(&mut Products::default(), |_, _| Ok(missing.clone()))
+        .launch(&mut builds(games.directory.path()), |_, _, _, _| Ok(missing.clone()))
         .unwrap()
         .start()
         .unwrap();

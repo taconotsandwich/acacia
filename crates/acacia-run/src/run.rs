@@ -26,13 +26,13 @@ use acacia_inspection::{ENV_INSPECT_TOKEN, InspectToken, parse_inspect_arg};
 use acacia_process_supervisor::{ProcessContainment, ProcessSpawnError, child_has_exited};
 use acacia_project::{manifest::ProjectManifest, play_plan::InstanceTarget};
 use acacia_web_bundle_server::HeadlessBrowser;
-use wait_timeout::ChildExt;
 
 use crate::error::RunError;
 
 mod android;
 mod browser;
 mod desktop;
+mod folder;
 mod ios;
 mod plan;
 mod web;
@@ -41,6 +41,7 @@ mod web_relay;
 pub use plan::companions::{CompanionEvent, CompanionLaunch, CompanionPlan, Companions, GameBuilds};
 
 use android::run_android;
+use folder::RunFolder;
 use ios::run_ios_simulator;
 #[cfg(test)]
 use ios::{SimctlDevice, parse_simctl_devices};
@@ -48,10 +49,12 @@ use ios::{SimctlDevice, parse_simctl_devices};
 /// How long a run waits for its app before it looks at its cancellation again.
 const CANCELLATION_POLL: Duration = Duration::from_millis(100);
 
-/// How long a run that ends leaves its server to end by itself. The Ctrl-C of a
-/// terminal reaches the server of a server run as well, and the servers and
-/// headless clients of a plan are asked to stop, so that each shuts down in
-/// order.
+/// How often a run looks whether a game it waits for has ended.
+const EXIT_POLL: Duration = Duration::from_millis(10);
+
+/// How long a run that ends leaves its server to end by itself. The server of a
+/// server run and the servers and headless clients of a plan are asked to
+/// stop, so that each shuts down in order.
 const SERVER_SHUTDOWN: Duration = Duration::from_secs(5);
 
 /// How `cmd_run` launches what it built.
@@ -135,14 +138,20 @@ pub fn cmd_run_server(
     inspect: Option<&str>,
     cancellation: Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let executable = build_server(project_dir, profile, target, overrides, &cancellation)?;
+    check_server_target(target)?;
+    let folder = RunFolder::new(project_dir);
+    let bundle_dir = folder.bundle_dir(RuntimeRole::Server, InstanceTarget::Native)?;
+    let executable = build_server(project_dir, profile, target, overrides, Some(bundle_dir), &cancellation)?
+        .bundle_executable()
+        .ok_or(RunError::ServerExecutableUnavailable { target })?;
     run_server_executable(&executable, inspect, &cancellation)
 }
 
 /// Run every instance of the project's Play plan `plan` until the plan ends: a
 /// native one as a process of its own on this host, which `target` names, and a
 /// web one as a page in the default browser, or in a browser of its own without
-/// a window if its view is headless.
+/// a window if its view is headless. Each starts from a bundle in a folder of
+/// the run's own.
 pub fn cmd_run_plan(
     project_dir: &Path,
     profile: BuildProfile,
@@ -155,8 +164,15 @@ pub fn cmd_run_plan(
     let smoke = smoke_duration(smoke_seconds)?;
     let plan = plan::resolve_plan(&ProjectManifest::load(project_dir)?, plan)?;
     let headless_browser = plan::headless_browser(&plan, HeadlessBrowser::locate)?;
+    let source = GameSource {
+        project_dir: project_dir.to_owned(),
+        profile,
+        target,
+        overrides,
+    };
+    let folder = RunFolder::new(project_dir);
     let launches = plan::build_roles(&plan, |role, runs_on| {
-        build_game(project_dir, profile, target, &overrides, &cancellation, role, runs_on)
+        source.build(role, runs_on, &folder.bundle_dir(role, runs_on)?, &cancellation)
     })?;
     let output = plan::supervisor::Output {
         stdout: &mut io::stdout(),
@@ -173,35 +189,83 @@ pub fn cmd_run_plan(
     )
 }
 
-/// Build what the instances of a plan with this role and target run: an
-/// executable of `target`, which names this host, or a Web bundle.
-fn build_game(
-    project_dir: &Path,
+/// What the games of a run are built from: the project, its profile, the target
+/// that names this host and the overrides of its servers.
+struct GameSource {
+    project_dir: PathBuf,
     profile: BuildProfile,
     target: TargetPlatform,
-    overrides: &EnvOverrides,
-    cancellation: &Arc<AtomicBool>,
-    role: RuntimeRole,
-    runs_on: InstanceTarget,
-) -> Result<PathBuf, RunError> {
-    match (role, runs_on) {
-        (RuntimeRole::Client, InstanceTarget::Web) => web::build_bundle(project_dir, profile, cancellation),
-        (RuntimeRole::Client, InstanceTarget::Native) => {
-            desktop::build_player(project_dir, profile, target, cancellation)
+    overrides: EnvOverrides,
+}
+
+impl GameSource {
+    /// Build what the instances of a plan with this role and target run, with
+    /// its bundle in `bundle_dir`, until the run is cancelled, and find it
+    /// there: an executable of the host's target, or a Web bundle.
+    fn build(
+        &self,
+        role: RuntimeRole,
+        runs_on: InstanceTarget,
+        bundle_dir: &Path,
+        cancellation: &Arc<AtomicBool>,
+    ) -> Result<PathBuf, RunError> {
+        let Self {
+            project_dir,
+            profile,
+            target,
+            overrides,
+        } = self;
+        let bundle_dir = Some(bundle_dir.to_owned());
+        match (role, runs_on) {
+            (RuntimeRole::Client, InstanceTarget::Web) => {
+                web::build_bundle(project_dir, *profile, bundle_dir, cancellation)
+            }
+            (RuntimeRole::Client, InstanceTarget::Native) => {
+                desktop::build_player(project_dir, *profile, *target, bundle_dir, cancellation)
+            }
+            (RuntimeRole::Server, _) => build_server(
+                project_dir,
+                *profile,
+                *target,
+                overrides.clone(),
+                bundle_dir,
+                cancellation,
+            )?
+            .bundle_executable()
+            .ok_or(RunError::ServerExecutableUnavailable { target: *target }),
         }
-        (RuntimeRole::Server, _) => build_server(project_dir, profile, target, overrides.clone(), cancellation),
     }
 }
 
-/// Build the server of `target`, until the run is cancelled, and find its
-/// executable. A target this host cannot run fails before the build.
+/// Build the server of `target`, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own. A target this host cannot run
+/// fails before the build.
 fn build_server(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
     overrides: EnvOverrides,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
-) -> Result<PathBuf, RunError> {
+) -> Result<BuildPaths, RunError> {
+    check_server_target(target)?;
+    let options = BuildOptions {
+        overrides,
+        bundle_dir,
+        cancellation: Some(Arc::clone(cancellation)),
+        ..Default::default()
+    };
+    Ok(cmd_build_with_options(
+        project_dir,
+        profile,
+        target,
+        RuntimeRole::Server,
+        options,
+    )?)
+}
+
+/// Refuse a server target that this host cannot run.
+fn check_server_target(target: TargetPlatform) -> Result<(), RunError> {
     if !target.supports_server_build() {
         return Err(RunError::ServerUnsupportedTarget { target });
     }
@@ -215,18 +279,11 @@ fn build_server(
             host_arch: std::env::consts::ARCH,
         });
     }
-
-    let options = BuildOptions {
-        overrides,
-        cancellation: Some(Arc::clone(cancellation)),
-        ..Default::default()
-    };
-    let paths = cmd_build_with_options(project_dir, profile, target, RuntimeRole::Server, options)?;
-    paths
-        .linked_executable()
-        .ok_or(RunError::ServerExecutableUnavailable { target })
+    Ok(())
 }
 
+/// Run the server `executable` until it ends, or until the run is cancelled.
+/// It does not outlive the run, as a game of a plan does not.
 fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation: &AtomicBool) -> Result<(), RunError> {
     if !executable.is_file() {
         return Err(RunError::ServerExecutableNotStaged {
@@ -245,22 +302,25 @@ fn run_server_executable(executable: &Path, inspect: Option<&str>, cancellation:
         cmd.env(acacia_inspection::ENV_INSPECT_LISTEN, inspect.listen_addr.to_string())
             .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
     }
-    let server = cmd.spawn().map_err(|source| RunError::ServerSpawn {
+    let server = RunningProcess::spawn(&mut cmd).map_err(|error| RunError::ServerSpawn {
         path: executable.to_path_buf(),
-        source,
+        source: io::Error::other(error),
     })?;
     wait_for_server(server, cancellation, SERVER_SHUTDOWN)
 }
 
-/// Wait until `server` ends. Once the run is cancelled, a server that does not
-/// end within `shutdown` is killed.
-fn wait_for_server(mut server: Child, cancellation: &AtomicBool, shutdown: Duration) -> Result<(), RunError> {
+/// Wait until `server` ends. Once the run is cancelled, the server is asked to
+/// stop, and one that does not end within `shutdown` is killed with what it
+/// started.
+fn wait_for_server(mut server: RunningProcess, cancellation: &AtomicBool, shutdown: Duration) -> Result<(), RunError> {
     loop {
-        let ended = server.wait_timeout(CANCELLATION_POLL)?;
+        let ended = server.exit_within(CANCELLATION_POLL)?;
         if cancellation.load(Ordering::Acquire) {
-            if ended.is_none() && server.wait_timeout(shutdown)?.is_none() {
-                server.kill()?;
-                server.wait()?;
+            if ended.is_none() {
+                // A server that could not be asked is killed with one that did
+                // not heed it.
+                let _ = server.containment.request_stop();
+                server.exit_within(shutdown)?;
             }
             return Err(RunError::Interrupted);
         }
@@ -272,14 +332,17 @@ fn wait_for_server(mut server: Child, cancellation: &AtomicBool, shutdown: Durat
     }
 }
 
-/// Build the client of `target`, until the run is cancelled.
+/// Build the client of `target`, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own.
 fn build_client(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<BuildPaths, BuildError> {
     let options = BuildOptions {
+        bundle_dir,
         cancellation: Some(Arc::clone(cancellation)),
         ..Default::default()
     };
@@ -309,6 +372,22 @@ impl RunningProcess {
         // Until the process is reaped, its id names no group but its own.
         self.containment.terminate()?;
         self.child.wait().map(Some)
+    }
+
+    /// The status of the process once it ended within `limit`, or `None` if it
+    /// still runs then.
+    fn exit_within(&mut self, limit: Duration) -> io::Result<Option<ExitStatus>> {
+        let end = Instant::now() + limit;
+        loop {
+            if let Some(status) = self.exit_status()? {
+                return Ok(Some(status));
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(None);
+            }
+            std::thread::sleep(left.min(EXIT_POLL));
+        }
     }
 }
 

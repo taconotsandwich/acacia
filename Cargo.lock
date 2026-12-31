@@ -5450,6 +5450,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-build",
+ "acacia-file-lock",
  "acacia-fs",
  "acacia-inspection",
  "acacia-paths",

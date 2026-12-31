@@ -23,7 +23,7 @@ pub(super) fn run_ios_simulator(
         });
     }
 
-    let paths = build_client(project_dir, profile, TargetPlatform::IosSimulator, cancellation)?;
+    let paths = build_client(project_dir, profile, TargetPlatform::IosSimulator, None, cancellation)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();

@@ -5,11 +5,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_asset::RuntimeRole;
 use acacia_build::{BuildProfile, TargetPlatform};
+use acacia_project::play_plan::InstanceTarget;
 use wait_timeout::ChildExt;
 
 use crate::error::RunError;
-use crate::run::{CANCELLATION_POLL, RunInspectConfig, RunningProcess, build_client, check_cancellation};
+use crate::run::{CANCELLATION_POLL, RunFolder, RunInspectConfig, RunningProcess, build_client, check_cancellation};
 
 pub(super) fn run_desktop(
     project: &Path,
@@ -19,27 +21,38 @@ pub(super) fn run_desktop(
     inspect: Option<&RunInspectConfig>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<(), RunError> {
-    let executable = build_player(project, profile, target, cancellation)?;
+    check_host(target)?;
+    let folder = RunFolder::new(project);
+    let bundle_dir = folder.bundle_dir(RuntimeRole::Client, InstanceTarget::Native)?;
+    let executable = build_player(project, profile, target, Some(bundle_dir), cancellation)?;
     run_executable(&executable, smoke, inspect, cancellation)
 }
 
-/// Build the player of `target`, until the run is cancelled, and find its
-/// executable. A target this host cannot run fails before the build.
+/// Build the player of `target`, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own, and find its executable. A
+/// target this host cannot run fails before the build.
 pub(super) fn build_player(
     project: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<PathBuf, RunError> {
-    if !target.is_native_host() {
-        return Err(RunError::DesktopHostMismatch {
-            target,
-            host_os: std::env::consts::OS,
-            host_arch: std::env::consts::ARCH,
-        });
-    }
-    let paths = build_client(project, profile, target, cancellation)?;
+    check_host(target)?;
+    let paths = build_client(project, profile, target, bundle_dir, cancellation)?;
     paths.bundle_executable().ok_or(RunError::UnsupportedTarget { target })
+}
+
+/// Refuse a target that this host cannot run.
+fn check_host(target: TargetPlatform) -> Result<(), RunError> {
+    if target.is_native_host() {
+        return Ok(());
+    }
+    Err(RunError::DesktopHostMismatch {
+        target,
+        host_os: std::env::consts::OS,
+        host_arch: std::env::consts::ARCH,
+    })
 }
 
 fn run_executable(

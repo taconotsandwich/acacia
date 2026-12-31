@@ -2,13 +2,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
+use acacia_asset::RuntimeRole;
 use acacia_build::{BuildProfile, TargetPlatform};
+use acacia_project::play_plan::InstanceTarget;
 use acacia_web_bundle_server::{WebBundleRoutes, WebBundleServer, WebBundleServerOptions};
 
 use super::browser::{PageOpener, open_page};
 use super::web_relay::WebInspectRelay;
 use crate::error::RunError;
-use crate::run::{CANCELLATION_POLL, RunInspectConfig, build_client, keep_running};
+use crate::run::{CANCELLATION_POLL, RunFolder, RunInspectConfig, build_client, keep_running};
 
 pub(super) fn run_web(
     project_dir: &Path,
@@ -22,7 +24,9 @@ pub(super) fn run_web(
     if let Some(inspect) = &inspect {
         WebInspectRelay::check_listen_addr(inspect.listen_addr)?;
     }
-    let bundle_dir = build_bundle(project_dir, profile, cancellation)?;
+    let folder = RunFolder::new(project_dir);
+    let run_bundle = folder.bundle_dir(RuntimeRole::Client, InstanceTarget::Web)?;
+    let bundle_dir = build_bundle(project_dir, profile, Some(run_bundle), cancellation)?;
     let relay = inspect.map(WebInspectRelay::bind).transpose()?;
     let result = start_server(&bundle_dir, port, relay.as_ref()).and_then(|server| {
         let port = server.address().port();
@@ -44,13 +48,15 @@ pub(super) fn run_web(
     result
 }
 
-/// Build the Web client, until the run is cancelled, and find its bundle.
+/// Build the Web client, until the run is cancelled, with its bundle in
+/// `bundle_dir` in place of the product's own, and find the bundle.
 pub(super) fn build_bundle(
     project_dir: &Path,
     profile: BuildProfile,
+    bundle_dir: Option<PathBuf>,
     cancellation: &Arc<AtomicBool>,
 ) -> Result<PathBuf, RunError> {
-    let bundle_dir = build_client(project_dir, profile, TargetPlatform::Web, cancellation)?.bundle_entry();
+    let bundle_dir = build_client(project_dir, profile, TargetPlatform::Web, bundle_dir, cancellation)?.bundle_entry();
     if !bundle_dir.join("index.html").is_file() {
         return Err(RunError::WebBundleNotFound { dir: bundle_dir });
     }

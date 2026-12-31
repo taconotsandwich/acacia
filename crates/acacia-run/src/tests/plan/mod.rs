@@ -1,8 +1,14 @@
+use std::path::Path;
+
 use acacia_app::LaunchValueError;
+use acacia_build::{BuildProfile, EnvOverrides, TargetPlatform};
 use acacia_project::play_plan::{PlayPlan, PlayPlanError};
 
-use super::{companions::CompanionPlan, *};
-use crate::run::tests::page_launch_values;
+use super::{
+    companions::{CompanionPlan, GameBuilds},
+    *,
+};
+use crate::run::{GameSource, tests::page_launch_values};
 
 fn manifest(plans: &str) -> ProjectManifest {
     ProjectManifest::from_toml(&format!("[project]\n[engine.packages]\nenabled = []\n{plans}")).unwrap()
@@ -31,6 +37,16 @@ pub(super) fn companions(instances: &[&str], replaced: &str) -> Result<Companion
 /// [`resolved`], for a plan that a run accepts.
 pub(super) fn plan(instances: &[&str]) -> ResolvedPlan {
     resolved(instances).unwrap()
+}
+
+/// The builds of a run of the project at `project` on this host.
+pub(super) fn builds(project: &Path) -> GameBuilds {
+    GameBuilds::new(
+        project,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        EnvOverrides::default(),
+    )
 }
 
 fn texts(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -396,7 +412,8 @@ fn an_instance_that_another_one_refers_to_cannot_be_replaced() {
 fn plans_that_share_their_products_build_each_role_once_and_never_for_the_replaced_instance_alone() {
     let duel = ["name = 'server'\nrole = 'server'", "name = 'client'"];
     let crowd = ["name = 'server'\nrole = 'server'", "name = 'client'", "name = 'bot'"];
-    let mut products = Products::default();
+    let project = tempfile::tempdir().unwrap();
+    let mut builds = builds(project.path());
     let mut built = Vec::new();
     for (instances, expected) in [
         (&duel[..], &[RuntimeRole::Server][..]),
@@ -405,7 +422,7 @@ fn plans_that_share_their_products_build_each_role_once_and_never_for_the_replac
     ] {
         companions(instances, "client")
             .unwrap()
-            .launch(&mut products, |role, _| {
+            .launch(&mut builds, |_, role, _, _| {
                 built.push(role);
                 Ok(PathBuf::from("game"))
             })
@@ -417,12 +434,74 @@ fn plans_that_share_their_products_build_each_role_once_and_never_for_the_replac
 #[test]
 fn a_build_that_fails_leaves_no_product_behind() {
     let plan = companions(&["name = 'server'\nrole = 'server'", "name = 'client'"], "client").unwrap();
-    let mut products = Products::default();
+    let project = tempfile::tempdir().unwrap();
+    let mut builds = builds(project.path());
     for _ in 0..2 {
-        let failed = plan.launch(&mut products, |_, _| Err(RunError::Interrupted));
+        let failed = plan.launch(&mut builds, |_, _, _, _| Err(RunError::Interrupted));
         assert!(matches!(failed, Err(RunError::Interrupted)));
     }
-    plan.launch(&mut products, |_, _| Ok("game".into())).unwrap();
+    plan.launch(&mut builds, |_, _, _, _| Ok("game".into())).unwrap();
+}
+
+#[test]
+fn each_run_bundles_its_games_into_a_folder_of_its_own_from_the_same_source() {
+    let project = tempfile::tempdir().unwrap();
+    let plan = companions(
+        &[
+            "name = 'server'\nrole = 'server'",
+            "name = 'browser'\ntarget = 'web'",
+            "name = 'bot'",
+            "name = 'client'",
+        ],
+        "client",
+    )
+    .unwrap();
+    let runs: [Vec<_>; 2] = std::array::from_fn(|_| {
+        let mut requests = Vec::new();
+        plan.launch(&mut builds(project.path()), |source, role, runs_on, bundle_dir| {
+            let GameSource {
+                project_dir,
+                profile,
+                target,
+                overrides,
+            } = source;
+            assert_eq!(
+                (project_dir.as_path(), *profile, *target, overrides),
+                (
+                    project.path(),
+                    BuildProfile::Dev,
+                    TargetPlatform::detect_host(),
+                    &EnvOverrides::default()
+                )
+            );
+            requests.push((role, runs_on, bundle_dir.to_owned()));
+            Ok(bundle_dir.join("game"))
+        })
+        .unwrap();
+        requests
+    });
+    let games: Vec<_> = runs[0].iter().map(|(role, runs_on, _)| (*role, *runs_on)).collect();
+    assert_eq!(
+        games,
+        [
+            (RuntimeRole::Server, InstanceTarget::Native),
+            (RuntimeRole::Client, InstanceTarget::Web),
+            (RuntimeRole::Client, InstanceTarget::Native),
+        ]
+    );
+    let folders = runs.each_ref().map(|requests| {
+        let folder = requests[0].2.parent().unwrap().to_owned();
+        let bundles: Vec<_> = requests
+            .iter()
+            .map(|(_, _, bundle_dir)| bundle_dir.strip_prefix(&folder).unwrap().to_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(bundles, ["server-native", "client-web", "client-native"]);
+        folder
+    });
+    assert_ne!(folders[0], folders[1]);
+    for folder in folders {
+        assert_eq!(folder.parent().unwrap(), project.path().join("builds/runs"));
+    }
 }
 
 #[test]

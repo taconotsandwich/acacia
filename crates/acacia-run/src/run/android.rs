@@ -19,7 +19,7 @@ pub(super) fn run_android(
 ) -> Result<(), RunError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never a server build.
-    let paths = build_client(project_dir, profile, TargetPlatform::Android, cancellation)?;
+    let paths = build_client(project_dir, profile, TargetPlatform::Android, None, cancellation)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
