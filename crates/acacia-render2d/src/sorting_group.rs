@@ -8,10 +8,11 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::engine::visual_world_transform_2d;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Component, Parent, World};
-use acacia_render::sort_key::bias_order;
+use acacia_render::sort_key::{bias_order, decode_layer, decode_order};
 use glam::Vec2;
 
 use crate::gpu_table::{SORT_MODE_ISO, SORT_MODE_YSORT, sort_mode_for};
+use crate::render_feature::RenderDrawRegistry2D;
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricProjection, IsometricSort, YSort, sort_depth};
 
@@ -27,10 +28,10 @@ pub(crate) const MAX_SORTING_GROUP_DEPTH: usize = 64;
 /// while still sorting strictly before `WorldUI`/`WorldText`.
 pub(crate) const SORTING_GROUP_W1_TAG: u32 = 0xFE;
 
-/// Groups descendant [`SpriteRenderer`] sprites so they sort atomically against
-/// the rest of the 2D scene at this group's `(sort_layer, sort_order,
-/// sort_depth)`, while sorting their own children recursively in true painter
-/// order across atlases.
+/// Groups descendant sprites, skeletons, tilemaps and 2D terrains so they sort
+/// atomically against the rest of the 2D scene at this group's `(sort_layer,
+/// sort_order, sort_depth)`, while sorting their own children recursively in
+/// true painter order across atlases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct SortingGroup {
@@ -324,14 +325,41 @@ impl SortingGroupIndex {
     }
 }
 
-/// Build the recursive intra-group painter-order key for `entity` within its
-/// outermost [`SortingGroup`] `chain[0]`.
-pub(crate) fn intra_group_key(
+/// The painter-order level of a sprite inside the innermost group around it.
+pub(crate) fn sprite_level(
     world: &World,
-    chain: &[(Entity, SortingGroup)],
     entity: Entity,
     renderer: &SpriteRenderer,
     position: Vec2,
+    iso_axis: Vec2,
+) -> IntraLevelKey {
+    (
+        renderer.sort_layer.index(),
+        bias_order(renderer.sort_order),
+        sort_depth_bits(group_sort_depth(world, entity, position, iso_axis)),
+        entity.generation(),
+        entity.index(),
+    )
+}
+
+/// The painter-order level, inside the innermost group around it, of a
+/// contributed draw of `entity` that sorts by `sort_key` outside a group.
+pub(crate) fn contributed_level(entity: Entity, sort_key: u128) -> IntraLevelKey {
+    (
+        decode_layer(sort_key).index(),
+        bias_order(decode_order(sort_key)),
+        (sort_key >> 40) as u32,
+        entity.generation(),
+        entity.index(),
+    )
+}
+
+/// Build the recursive intra-group painter-order key of a draw whose own level
+/// is `own`, inside the outermost [`SortingGroup`] `chain[0]`.
+pub(crate) fn intra_group_key(
+    world: &World,
+    chain: &[(Entity, SortingGroup)],
+    own: IntraLevelKey,
     iso_axis: Vec2,
     visual_alpha: Option<f32>,
 ) -> Vec<IntraLevelKey> {
@@ -355,14 +383,7 @@ pub(crate) fn intra_group_key(
             group_entity.index(),
         ));
     }
-    let sprite_depth = group_sort_depth(world, entity, position, iso_axis);
-    levels.push((
-        renderer.sort_layer.index(),
-        bias_order(renderer.sort_order),
-        sort_depth_bits(sprite_depth),
-        entity.generation(),
-        entity.index(),
-    ));
+    levels.push(own);
     levels
 }
 
@@ -382,11 +403,28 @@ pub(crate) fn group_sort_depth(world: &World, entity: Entity, position: Vec2, is
     0.0
 }
 
-/// Compute a single-entity `u128` sort key for [`crate::sort::sprite_sort_key`]
-/// when `entity` belongs to an active [`SortingGroup`], preserving group
-/// atomicity, root group tie-breaking, and recursive intra-group painter order
-/// for CPU inspection and editor World View picking.
-pub(crate) fn grouped_sprite_sort_key_u128(
+/// The sort layer 2D lights see `entity` on: the layer of the outermost active
+/// [`SortingGroup`] around it, or `sort_layer`, its own, outside a group.
+pub fn effective_sort_layer(world: &World, entity: Entity, sort_layer: SortLayer) -> SortLayer {
+    if !world_has_sorting_groups(world) {
+        return sort_layer;
+    }
+    root_sorting_group_for(world, entity).map_or(sort_layer, |(_, group)| group.sort_layer)
+}
+
+/// The key picking orders a contributed draw of `entity` by: `sort_key`, the
+/// key it draws with outside a group, or its place in the [`SortingGroup`]
+/// around it, which compares with [`crate::sort::sprite_sort_key`].
+pub fn contributed_sort_key(world: &World, entity: Entity, sort_key: u128) -> u128 {
+    if !world_has_sorting_groups(world) {
+        return sort_key;
+    }
+    grouped_sort_key(world, entity, contributed_level(entity, sort_key)).unwrap_or(sort_key)
+}
+
+/// The key picking orders a sprite of an active [`SortingGroup`] by, or `None`
+/// outside a group.
+pub(crate) fn grouped_sprite_sort_key(
     world: &World,
     entity: Entity,
     renderer: &SpriteRenderer,
@@ -395,6 +433,19 @@ pub(crate) fn grouped_sprite_sort_key_u128(
     if !world_has_sorting_groups(world) {
         return None;
     }
+    let iso_axis = world
+        .get_resource::<IsometricProjection>()
+        .map(|proj| proj.axis)
+        .unwrap_or(Vec2::ONE);
+    grouped_sort_key(world, entity, sprite_level(world, entity, renderer, position, iso_axis))
+}
+
+/// Compute the `u128` sort key of a draw of `entity` whose own level is `own`
+/// inside an active [`SortingGroup`], preserving group atomicity, root group
+/// tie-breaking, and recursive intra-group painter order for CPU inspection
+/// and editor World View picking. Its rank counts the group's sprites and
+/// contributed draws painted before it.
+fn grouped_sort_key(world: &World, entity: Entity, own: IntraLevelKey) -> Option<u128> {
     let chain = active_sorting_group_chain(world, entity);
     let &(root_entity, root_group) = chain.first()?;
     let iso_axis = world
@@ -427,7 +478,7 @@ pub(crate) fn grouped_sprite_sort_key_u128(
         }
     }
 
-    let target_intra = intra_group_key(world, &chain, entity, renderer, position, iso_axis, None);
+    let target_intra = intra_group_key(world, &chain, own, iso_axis, None);
     let mut intra_rank = 0u32;
     world.query_each::<(Entity, &SpriteRenderer, &WorldTransform2D), Active, ()>(|(other, other_r, other_tx)| {
         if other == entity {
@@ -437,11 +488,30 @@ pub(crate) fn grouped_sprite_sort_key_u128(
         if other_chain.first().map(|&(e, _)| e) != Some(root_entity) {
             return;
         }
-        let other_intra = intra_group_key(world, &other_chain, other, other_r, other_tx.position(), iso_axis, None);
-        if other_intra < target_intra {
+        let other_own = sprite_level(world, other, other_r, other_tx.position(), iso_axis);
+        if intra_group_key(world, &other_chain, other_own, iso_axis, None) < target_intra {
             intra_rank = intra_rank.saturating_add(1);
         }
     });
+    if let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() {
+        let mut contributed = Vec::new();
+        for contributor in registry.iter() {
+            contributor.collect(world, &mut contributed);
+        }
+        for draw in &contributed {
+            let Some(other) = draw.entity else {
+                continue;
+            };
+            let other_chain = active_sorting_group_chain(world, other);
+            if other_chain.first().map(|&(e, _)| e) != Some(root_entity) {
+                continue;
+            }
+            let other_own = contributed_level(other, draw.sort_key);
+            if intra_group_key(world, &other_chain, other_own, iso_axis, None) < target_intra {
+                intra_rank = intra_rank.saturating_add(1);
+            }
+        }
+    }
 
     let layer_bits = (u128::from(root_group.sort_layer.index())) << 88;
     let order_bits = (u128::from(bias_order(root_group.sort_order))) << 72;

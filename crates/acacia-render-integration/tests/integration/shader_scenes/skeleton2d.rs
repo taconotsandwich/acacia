@@ -1016,3 +1016,5 @@ fn skeleton_gpu_buffers_and_texture_scans_reuse_steady_state_and_cull_offscreen(
     assert_eq!(world.resource::<SkeletonGpuFrame2D>().index_buffer_reallocations(), 1);
     assert_eq!(world.resource::<SkeletonGpuFrame2D>().vertex_uploads(), 5);
 }
+
+mod grouped;

@@ -337,6 +337,7 @@ impl SpriteGpuTable {
         if !has_groups {
             let previous: Vec<Entity> = self.group_assignments.keys().copied().collect();
             self.group_assignments.clear();
+            self.group_ranks.clear();
             self.last_group_snapshot.clear();
             self.sorting_group_index = SortingGroupIndex::default();
             self.had_sorting_groups = false;
@@ -376,7 +377,7 @@ impl SpriteGpuTable {
         }
 
         let new_index = SortingGroupIndex::build(world, any_previous, visual_alpha);
-        let new_assignments = compute_group_assignments(world, &new_index, any_previous, visual_alpha);
+        let (new_assignments, new_ranks) = compute_group_assignments(world, &new_index, any_previous, visual_alpha);
 
         let mut changed_members = Vec::new();
         for (&entity, old) in &self.group_assignments {
@@ -392,6 +393,7 @@ impl SpriteGpuTable {
         }
         self.sorting_group_index = new_index;
         self.group_assignments = new_assignments;
+        self.group_ranks = new_ranks;
         self.last_group_snapshot = snapshot;
         self.last_group_iso_axis = iso_axis_bits;
         self.had_sorting_groups = true;

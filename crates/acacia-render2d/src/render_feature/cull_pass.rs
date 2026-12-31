@@ -14,6 +14,7 @@ use crate::gpu_cull::{
     NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule_from_boundaries,
     can_use_bindless, can_use_gpu_indirect,
 };
+use crate::gpu_table::groups::GroupedDrawPlacer;
 use crate::gpu_table::{
     PreparedMaskedSpriteDraw, PreparedMaterialSpriteDraw, PreparedPolygonDraw, SpriteCullParams, SpriteGpuTable,
     encode_slice_boundary_key,
@@ -120,6 +121,7 @@ pub(crate) fn collect_view_masks(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn collect_non_sprite_draws(
     world: &World,
+    table: Option<&SpriteGpuTable>,
     contributes: bool,
     world_ui_keys: &[u128],
     world_text_keys: &[u128],
@@ -129,20 +131,30 @@ pub(crate) fn collect_non_sprite_draws(
     mask_ops: &[ScheduledMaskOp],
 ) -> Vec<NonSpriteDraw> {
     let mut ordered = Vec::new();
-    let mut contributed = Vec::new();
     if contributes && let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() {
+        let placer = table.and_then(|table| GroupedDrawPlacer::new(world, table));
+        let mut contributed = Vec::new();
+        let mut placed = Vec::new();
         for (contributor_index, contributor) in registry.iter().enumerate() {
             contributed.clear();
             contributor.collect(world, &mut contributed);
-            ordered.extend(contributed.iter().map(|draw| NonSpriteDraw {
-                boundary_key: encode_slice_boundary_key(draw.sort_key),
-                kind: NonSpriteDrawKind::Contributor {
+            placed.extend(contributed.iter().map(|draw| {
+                let (boundary_key, levels) = placer.as_ref().and_then(|placer| placer.place(draw)).map_or_else(
+                    || (encode_slice_boundary_key(draw.sort_key), Vec::new()),
+                    |place| (place.boundary_key, place.levels),
+                );
+                let kind = NonSpriteDrawKind::Contributor {
                     contributor_index,
                     item_index: draw.item_index,
                     mask_interaction: draw.mask_interaction,
-                },
+                };
+                (levels, NonSpriteDraw { boundary_key, kind })
             }));
         }
+        // Draws of one group that fall between the same two sprites share a
+        // boundary, so their own levels order them.
+        placed.sort_by(|(a_levels, a), (b_levels, b)| (a.boundary_key, a_levels).cmp(&(b.boundary_key, b_levels)));
+        ordered.extend(placed.into_iter().map(|(_, draw)| draw));
     }
     for (poly_index, poly) in polygon_draws.iter().enumerate() {
         ordered.push(NonSpriteDraw {
@@ -277,6 +289,7 @@ pub(crate) fn add_sprite_cull_pass(
             let contributes = matches!(active_view, Render2DView::Camera2D(_));
             let non_sprite_draws = collect_non_sprite_draws(
                 world,
+                Some(&table),
                 contributes,
                 &ui_keys_for_cull,
                 &text_keys_for_cull,
@@ -424,6 +437,7 @@ pub(crate) fn resolve_pass_draws(
     }
     let non_sprite_draws = collect_non_sprite_draws(
         world,
+        table.as_deref(),
         matches!(view, Render2DView::Camera2D(_)),
         world_ui_keys,
         world_text_keys,

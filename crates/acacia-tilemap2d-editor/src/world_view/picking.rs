@@ -45,11 +45,12 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
             &tileset,
             ppu.0.abs().max(f32::EPSILON),
         ) {
-            keep_world_view_hit(
-                &mut best,
-                WorldViewPickOrder::Painter(encode_tilemap_sort_key(tilemap.sort_layer(), tilemap.sort_order(), 0)),
+            let sort_key = acacia_render2d::engine::contributed_sort_key(
+                context.world,
                 entity,
+                encode_tilemap_sort_key(tilemap.sort_layer(), tilemap.sort_order(), 0),
             );
+            keep_world_view_hit(&mut best, WorldViewPickOrder::Painter(sort_key), entity);
         }
     });
     best

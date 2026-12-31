@@ -66,8 +66,9 @@ Package: `acacia-tilemap`. Zone: tooling.
    with an asset error.
 5. `host` depends only on `acacia-tilemap/tilemap2d`, `acacia-ecs/std` and
    `acacia-render2d/asset-data` (no GPU or renderer crates).
-6. Picking hits order by `encode_tilemap_sort_key` with atlas index 0; the
-   grid overlay skips views holding more than `MAX_GRID_CELLS` cells.
+6. Picking hits order by `encode_tilemap_sort_key` with atlas index 0, or by
+   their place in the `SortingGroup` around the tilemap; the grid overlay
+   skips views holding more than `MAX_GRID_CELLS` cells.
 
 ## Dependencies
 

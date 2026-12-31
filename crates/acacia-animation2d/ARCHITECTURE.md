@@ -93,6 +93,7 @@ Package: `acacia-animation2d`. Zone: runtime.
    invalidates resident skin texture scans on `AssetEvent` reload, unload
    or removal, and in lit passes discards zero-alpha fragments while writing
    `SkeletonVertex2D::sort_layer` into `@location(1).a` (replace, unblended).
+   Its draws carry their entity, so a `SortingGroup` sorts and lights them.
 4. `graph-authoring` stays opt-in so runtime and script crates never pull
    `acacia-graph`; `ANIMATION_GRAPH_2D_DOMAIN_KEY` remains available without it.
 5. `sync_skeleton_shadow_caster_system`, `SocketAttachment2D`,

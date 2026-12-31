@@ -28,6 +28,8 @@ pub use crate::camera2d::{PixelPerfectDefaults, Render2DSettings};
 use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer, SpriteRendererError, SpriteRendererFlags};
 #[cfg(feature = "render")]
 use crate::sort::{ParallaxLayer, ParallaxLayerError};
+#[cfg(feature = "render")]
+pub use crate::sorting_group::{contributed_sort_key, effective_sort_layer};
 use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, TextureAtlas};
 #[cfg(feature = "render")]
 use crate::sprite_mask::{SpriteMask, SpriteMaskError, SpriteMaskInteraction};

@@ -59,7 +59,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
    `terrain2dPointSelectionChanged` without asking the tool.
 3. Picking places a Terrain2D as the 2D pass draws it (at the origin with
    no transform), hit-tests its fill and edge triangles, and orders hits by
-   the pass's sort key. A degenerate transform is a miss.
+   `engine::terrain_2d_sort_key`. A degenerate transform is a miss.
 4. The World View gets a 2D surface while the world holds any Terrain2D,
    active or not.
 5. `plugin` runs in the editor's script runtime; the headless editor CLI
@@ -70,7 +70,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
 - `acacia-editor-protocol` always; `acacia-spline` (`plugin`, `host`);
   `acacia-editor-rs`, `acacia-script-rs`, `thiserror` (`plugin`);
   `acacia-editor`, `acacia-core` (`host`); `acacia-editor-host`,
-  `acacia-ecs`, `acacia-render`, `acacia-core` (`world-view`); `acacia-terrain2d` (plus
+  `acacia-ecs`, `acacia-core` (`world-view`); `acacia-terrain2d` (plus
   `render-2d` for `world-view`); `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`host`, `world-view`),
   `acacia-editor-cli` and `acacia-editor-cdylib` (`host`).

@@ -125,6 +125,7 @@ fn one_draw_item_per_terrain2d() {
                 .filter(|item| frame.draws[item.item_index].0 == entity)
                 .collect();
             assert_eq!(matching.len(), 1, "fill and edges must share one item");
+            assert_eq!(matching[0].entity, Some(entity), "a sorting group finds the terrain");
             assert_eq!(
                 matching[0].sort_key,
                 sort_key::encode(SortLayer::new(layer), true, SortOrder::new(order), 0.0, 0, 0)

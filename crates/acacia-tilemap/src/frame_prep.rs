@@ -18,6 +18,7 @@
 //! [`crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR`] and consumes the
 //! prepared frame each graph execute.
 
+use acacia_app::SortLayer;
 use acacia_core::Rect;
 use std::{
     collections::{HashMap, HashSet},
@@ -283,6 +284,12 @@ impl CollectedTilemap {
     fn set_range(&mut self, range: TileRange) {
         self.info.range_origin = [range.min_x, range.min_y];
         self.info.range_size = [range.width(), range.height()];
+        self.upload_keys.info = TilemapInfoKey::new(&self.info);
+    }
+
+    /// Light the tilemap on `sort_layer` instead of its own layer.
+    fn set_lit_sort_layer(&mut self, sort_layer: SortLayer) {
+        self.info.sort_layer = u32::from(sort_layer.index());
         self.upload_keys.info = TilemapInfoKey::new(&self.info);
     }
 }

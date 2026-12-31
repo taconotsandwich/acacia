@@ -28,8 +28,8 @@ pub(crate) fn collect_tilemap_draws(world: &World, output: &mut Vec<RenderDraw2D
     };
 
     for (draw_index, draw) in gpu_frame.draws().iter().enumerate() {
-        if prepared.tilemaps.get(draw.prepared_index).is_some() {
-            output.push(RenderDraw2D::new(draw.sort_key, draw_index));
+        if let Some(tilemap) = prepared.tilemaps.get(draw.prepared_index) {
+            output.push(RenderDraw2D::new(draw.sort_key, draw_index).with_entity(tilemap.entity));
         }
     }
 }

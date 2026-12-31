@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_app::SortOrder;
+use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{Asset, AssetId, Color, Entity, FilterMode, Rect, Resource, TextureRef};
 use acacia_ecs::{Active, RenderLayers, World, WorldTransform2D};
 use acacia_gpu::GpuTextureId;
@@ -316,6 +316,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
             skin.as_deref(),
             runtime_skin.as_deref(),
             &renderer,
+            acacia_render2d::engine::effective_sort_layer(world, entity, renderer.sort_layer),
             &ctx,
             &mut scratch,
             &mut prepared,
@@ -397,6 +398,7 @@ fn batch_single_entity(
     skin: Option<&Skin2D>,
     runtime_skin: Option<&RuntimeSkinData2D>,
     renderer: &SkeletonRenderer,
+    sort_layer: SortLayer,
     ctx: &BatchResolveContext<'_>,
     scratch: &mut SkeletonBatchScratch2D,
     prepared: &mut SkeletonPreparedFrame2D,
@@ -503,6 +505,7 @@ fn batch_single_entity(
                                 default_tx,
                                 default_by,
                                 renderer,
+                                sort_layer,
                                 scratch,
                                 prepared,
                             );
@@ -569,6 +572,7 @@ fn batch_single_entity(
                                     default_tx,
                                     default_by,
                                     renderer,
+                                    sort_layer,
                                     scratch,
                                     prepared,
                                 );
@@ -735,6 +739,7 @@ fn emit_clipped_attachment(
     default_tx: Vec2,
     default_by: Vec2,
     renderer: &SkeletonRenderer,
+    sort_layer: SortLayer,
     scratch: &mut SkeletonBatchScratch2D,
     prepared: &mut SkeletonPreparedFrame2D,
 ) {
@@ -810,7 +815,6 @@ fn emit_clipped_attachment(
     let base_vertex_usize = prepared.draws[draw_idx].base_vertex as usize;
     let local_base = (prepared.vertices.len() - base_vertex_usize) as u16;
 
-    let sort_layer = u32::from(renderer.sort_layer.index());
     prepared.vertices.reserve(vcount);
     for i in 0..vcount {
         let p = scratch.clipped_positions[i];
@@ -825,7 +829,7 @@ fn emit_clipped_attachment(
             dark_color,
             fill_color,
             tangent_basis: [tx.x, tx.y, by.x, by.y],
-            sort_layer,
+            sort_layer: u32::from(sort_layer.index()),
         });
     }
 

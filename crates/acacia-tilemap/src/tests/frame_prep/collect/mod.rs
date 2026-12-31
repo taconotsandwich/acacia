@@ -225,3 +225,39 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     let frame = world.resource::<TilemapPreparedFrame>();
     assert_eq!(frame.tilemaps.len(), 1);
 }
+
+#[test]
+fn a_sorting_group_lights_its_tilemap_on_the_group_layer() {
+    use acacia_ecs::Parent;
+    use acacia_render2d::SortingGroup;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<SortingGroup>("SortingGroup");
+    world.register_component::<Parent>("Parent");
+    world.insert_resource(ScreenSize::new(200, 100));
+    world.insert_resource(PixelsPerUnit(16.0));
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, WorldTransform2D::default());
+    let tilemap = spawn_tilemap(&mut world, &loaded_tileset(), 0.0);
+    let prepared = |world: &mut World| {
+        prepare_tilemap_frame_system(world);
+        world.resource::<TilemapPreparedFrame>().tilemaps[0].clone()
+    };
+    let ungrouped = prepared(&mut world);
+    assert_eq!(ungrouped.info.sort_layer, 0);
+
+    let group = world.spawn();
+    world.add_component(group, SortingGroup::new().with_sort_layer(SortLayer::new(5)));
+    world.add_component(tilemap, Parent(group));
+    let grouped = prepared(&mut world);
+    assert_eq!(grouped.info.sort_layer, 5);
+    assert_eq!(grouped.sort_key, ungrouped.sort_key);
+    assert_ne!(grouped.upload_keys, ungrouped.upload_keys, "the new layer is uploaded");
+
+    world.set_component_enabled::<SortingGroup>(group, false);
+    assert_eq!(prepared(&mut world).info.sort_layer, 0);
+}

@@ -227,6 +227,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render-integration/tests/integration/shader_scenes/render3d_bindings.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render_pass_scenes.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d.rs",
+    "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d/grouped.rs",
     "crates/acacia-render/src/tests/allocator/mod.rs",
     "crates/acacia-render/src/tests/allocator/reuse.rs",
     "crates/acacia-render/src/tests/execute/mod.rs",

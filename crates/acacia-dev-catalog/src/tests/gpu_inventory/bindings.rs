@@ -520,6 +520,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d.rs",
         &["gpu.render-integration"],
     ),
+    (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d/grouped.rs",
+        &["gpu.render-integration"],
+    ),
     ("crates/acacia-render/src/tests/allocator/mod.rs", &["gpu.render-allocator"]),
     ("crates/acacia-render/src/tests/allocator/reuse.rs", &["gpu.render-allocator"]),
     ("crates/acacia-render/src/tests/execute/mod.rs", &["gpu.render-execute"]),
