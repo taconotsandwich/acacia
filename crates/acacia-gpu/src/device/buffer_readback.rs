@@ -1,12 +1,24 @@
 use std::ops::Range;
 
-use acacia_rhi::{BufferDescriptor, BufferReadback, BufferUsages, SubmissionId};
+use acacia_rhi::{BufferReadback, BufferUsages, SubmissionId};
 
 use super::GpuDevice;
-use crate::api::{Buffer, CommandEncoderDescriptor};
+use crate::api::Buffer;
 use crate::error::GpuError;
+use crate::readback::BufferCopy;
 
 impl GpuDevice {
+    pub(crate) fn check_submission_submitted(&self, required: SubmissionId) -> Result<(), GpuError> {
+        let latest = *self.latest_submission.lock().unwrap();
+        if latest.is_none_or(|latest| latest.value() < required.value()) {
+            return Err(GpuError::Command(format!(
+                "buffer readback dependency {} has not been submitted",
+                required.value()
+            )));
+        }
+        Ok(())
+    }
+
     pub async fn read_buffer(
         &self,
         buffer: &Buffer,
@@ -29,64 +41,7 @@ impl GpuDevice {
                 .await?;
             return Ok(bytes);
         }
-        if !buffer.usage().contains(BufferUsages::COPY_SRC) {
-            return Err(GpuError::Command(
-                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency".to_string(),
-            ));
-        }
-        if !range.start.is_multiple_of(4) {
-            return Err(GpuError::Command(
-                "buffer readback offset must be four-byte aligned".to_string(),
-            ));
-        }
-        if let Some(required) = after {
-            let latest = *self.latest_submission.lock().unwrap();
-            if latest.is_none_or(|latest| latest.value() < required.value()) {
-                return Err(GpuError::Command(format!(
-                    "buffer readback dependency {} has not been submitted",
-                    required.value()
-                )));
-            }
-        }
-
-        let requested_size = range.end - range.start;
-        let copy_size = requested_size
-            .checked_add(3)
-            .map(|size| size & !3)
-            .ok_or_else(|| GpuError::Command("buffer readback size overflows".to_string()))?;
-        let copy_end = range
-            .start
-            .checked_add(copy_size)
-            .ok_or_else(|| GpuError::Command("buffer readback range overflows".to_string()))?;
-        if copy_end > buffer.size() {
-            return Err(GpuError::Command(
-                "unaligned buffer tail cannot be copied for readback".to_string(),
-            ));
-        }
-        let staging = self.create_buffer(&BufferDescriptor::labeled(
-            "buffer readback staging",
-            copy_size,
-            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        ))?;
-        let mut encoder = self.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("buffer readback copy"),
-        });
-        encoder.copy_buffer_to_buffer(buffer, range.start, &staging, 0, copy_size);
-        let copy_submission = self.submit(encoder.finish())?;
-        let result = self
-            .raw
-            .read_buffer(BufferReadback {
-                buffer: staging.raw(),
-                range: 0..copy_size,
-                after: copy_submission,
-            })
-            .await;
-        let mut data = self.checked(result)?;
-        data.truncate(
-            usize::try_from(requested_size)
-                .map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?,
-        );
-        Ok(data)
+        BufferCopy::submit_range(self, buffer, range, after)?.read(self).await
     }
 
     /// Calls `visit` once with the bytes of `range` in a MAP_READ `buffer`, mapped in place

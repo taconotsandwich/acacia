@@ -333,9 +333,8 @@ fn report_probe(result: &Result<AvailableGpu, GpuProbeFailure>) {
 #[path = "tests/test_helpers/mod.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-fixtures"))]
 use crate as gpu;
-#[cfg(test)]
-#[allow(dead_code)]
+#[cfg(any(test, feature = "test-fixtures"))]
 #[path = "tests/support/backend.rs"]
-pub(crate) mod backend;
+pub mod backend;

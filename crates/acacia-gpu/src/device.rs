@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::Resource;
-#[cfg(any(feature = "editor-backend", test))]
+#[cfg(any(feature = "editor-backend", feature = "test-fixtures", test))]
 use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
     AdapterInfo, BindGroupLayoutDescriptor, BufferDataLayout, BufferDescriptor, BufferUsages, GraphicsCapabilities,

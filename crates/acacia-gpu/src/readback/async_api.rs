@@ -6,13 +6,15 @@ use acacia_ecs::Resource;
 use acacia_rhi::Handle;
 
 #[cfg(feature = "compute")]
-use crate::api::Buffer;
+use crate::buffer_store::BufferStore;
+#[cfg(feature = "compute")]
+use crate::compute_buffer::{ComputeBufferHandle, ComputeBufferRegistry};
 use crate::device::GpuDevice;
 use crate::render_texture::{RenderTextureEntry, RenderTextureRegistry};
 use crate::texture_store::TextureStore;
 
 use super::TextureCopy;
-use super::registry::{ReadbackEntry, ReadbackStatus, poll_pending_request};
+use super::registry::{ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus, poll_pending_request};
 
 struct SharedReadback {
     gpu: Option<GpuDevice>,
@@ -26,21 +28,6 @@ pub struct GpuReadbackRequest {
 }
 
 impl GpuReadbackRequest {
-    /// A readback of the first `size` bytes of `source`, read on a worker
-    /// thread.
-    #[cfg(feature = "compute")]
-    pub(crate) fn of_buffer(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
-        Self::new(Some(gpu.clone()), ReadbackEntry::from_buffer_read(gpu, source, size))
-    }
-
-    /// A readback of `source`'s color texture, or `None` when `source` has
-    /// no GPU backing texture, has zero dimensions, uses MSAA
-    /// (`sample_count != 1`), or cannot submit the copy.
-    pub(crate) fn of_render_texture(source: &RenderTextureEntry) -> Option<Self> {
-        let (gpu, entry) = start_render_texture_copy(source)?;
-        Some(Self::new(Some(gpu), entry))
-    }
-
     fn queued() -> Self {
         Self::new(None, ReadbackEntry::pending())
     }
@@ -105,13 +92,18 @@ impl GpuReadbackRequest {
     }
 }
 
-/// A script render texture readback waiting for the host to submit its GPU copy.
-pub struct PendingTextureReadback {
-    pub render_texture: Handle<RenderTextureEntry>,
-    request: Arc<Mutex<SharedReadback>>,
+enum ReadbackTarget {
+    Script(Arc<Mutex<SharedReadback>>),
+    Registry(ReadbackHandle),
 }
 
-/// Queue of script render texture readback requests submitted by `GpuPlugin`.
+/// A render texture readback waiting for the host to submit its GPU copy.
+pub struct PendingTextureReadback {
+    pub render_texture: Handle<RenderTextureEntry>,
+    target: ReadbackTarget,
+}
+
+/// Queue of render texture readback requests submitted by `GpuPlugin`.
 pub struct TextureReadbackQueue {
     pending: Vec<PendingTextureReadback>,
 }
@@ -123,19 +115,31 @@ impl TextureReadbackQueue {
         Self { pending: Vec::new() }
     }
 
-    /// Queue a readback of `render_texture` without making any GPU call.
+    /// Queue a readback of `render_texture` for a Rust script without making
+    /// any GPU call.
     ///
-    /// The host submits the copy in `Phase::PostRender`, after this frame's
-    /// rendering, so the request reads the picture of the frame in which it
-    /// was asked for. C# `AsyncGpuReadback.Request(RenderTexture)` submits
-    /// immediately and therefore reads the last finished picture.
+    /// The host submits the copy at frame end (`Phase::PostRender` on rendered
+    /// frames, or `end_unrendered_frame` on update-only frames), after this
+    /// frame's compute dispatches and rendering, so the request reads the
+    /// picture of the frame in which it was asked for.
     pub fn enqueue(&mut self, render_texture: Handle<RenderTextureEntry>) -> GpuReadbackRequest {
         let request = GpuReadbackRequest::queued();
         self.pending.push(PendingTextureReadback {
             render_texture,
-            request: Arc::clone(&request.shared),
+            target: ReadbackTarget::Script(Arc::clone(&request.shared)),
         });
         request
+    }
+
+    /// Queue a readback of `render_texture` that fulfils a pending
+    /// [`ReadbackRegistry`] slot at frame end (`Phase::PostRender` on rendered
+    /// frames, or `end_unrendered_frame` on update-only frames), matching the
+    /// Rust script path.
+    pub fn enqueue_registry(&mut self, render_texture: Handle<RenderTextureEntry>, handle: ReadbackHandle) {
+        self.pending.push(PendingTextureReadback {
+            render_texture,
+            target: ReadbackTarget::Registry(handle),
+        });
     }
 
     /// Number of queued requests waiting to be submitted.
@@ -162,31 +166,193 @@ impl Default for TextureReadbackQueue {
 
 /// Submit every queued render texture readback against `render_textures`,
 /// allocating a GPU color target first if nothing has drawn to the texture
-/// yet (matching C# `AsyncGpuReadback.Request`). Requests whose handle is
-/// gone, multisampled, zero-sized, or in an unsupported format are marked
-/// failed without allocating a target.
+/// yet. Requests whose handle is gone, multisampled, zero-sized, or in an
+/// unsupported format are marked failed without allocating a target.
 pub fn execute_texture_readbacks(
     queue: &mut TextureReadbackQueue,
     render_textures: &mut RenderTextureRegistry,
+    mut readbacks: Option<&mut ReadbackRegistry>,
     gpu: &GpuDevice,
     textures: &mut TextureStore,
 ) {
+    if let Some(readbacks) = readbacks.as_deref_mut()
+        && !readbacks.dropped_handles().is_empty()
+    {
+        readbacks.drain_dropped();
+    }
     for pending in queue.drain() {
-        if Arc::strong_count(&pending.request) == 1 {
-            continue;
-        }
-        let started = prepare_and_start_render_texture_copy(render_textures, pending.render_texture, gpu, textures);
-        let mut shared = pending.request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        match started {
-            Some((gpu, entry)) => {
-                shared.gpu = Some(gpu);
-                shared.entry = entry;
+        match pending.target {
+            ReadbackTarget::Script(request) => {
+                if Arc::strong_count(&request) == 1 {
+                    continue;
+                }
+                let started =
+                    prepare_and_start_render_texture_copy(render_textures, pending.render_texture, gpu, textures);
+                let mut shared = request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                match started {
+                    Some((gpu, entry)) => {
+                        shared.gpu = Some(gpu);
+                        shared.entry = entry;
+                    }
+                    None => {
+                        shared.entry.status = ReadbackStatus::Error;
+                    }
+                }
             }
-            None => {
-                shared.entry.status = ReadbackStatus::Error;
+            ReadbackTarget::Registry(handle) => {
+                let Some(readbacks) = readbacks.as_deref_mut() else {
+                    continue;
+                };
+                if readbacks.status(handle) != Some(ReadbackStatus::Pending) {
+                    continue;
+                }
+                match prepare_and_start_render_texture_copy(render_textures, pending.render_texture, gpu, textures) {
+                    Some((gpu, entry)) => {
+                        let _ = readbacks.attach_entry(handle, &gpu, entry);
+                    }
+                    None => {
+                        let _ = readbacks.fail(handle);
+                    }
+                }
             }
         }
     }
+}
+
+/// A compute buffer readback waiting for the host to submit its GPU copy.
+#[cfg(feature = "compute")]
+pub struct PendingBufferReadback {
+    pub buffer: ComputeBufferHandle,
+    target: ReadbackTarget,
+}
+
+/// Queue of compute buffer readback requests submitted by `GpuComputePlugin`.
+#[cfg(feature = "compute")]
+pub struct BufferReadbackQueue {
+    pending: Vec<PendingBufferReadback>,
+}
+
+#[cfg(feature = "compute")]
+impl Resource for BufferReadbackQueue {}
+
+#[cfg(feature = "compute")]
+impl BufferReadbackQueue {
+    pub fn new() -> Self {
+        Self { pending: Vec::new() }
+    }
+
+    /// Queue a readback of `buffer` for a Rust script without making any GPU
+    /// call. The host submits the copy at frame end (`Phase::PostRender` on
+    /// rendered frames, or `end_unrendered_frame` on update-only frames),
+    /// after this frame's compute dispatches and render graph passes.
+    pub fn enqueue(&mut self, buffer: ComputeBufferHandle) -> GpuReadbackRequest {
+        let request = GpuReadbackRequest::queued();
+        self.pending.push(PendingBufferReadback {
+            buffer,
+            target: ReadbackTarget::Script(Arc::clone(&request.shared)),
+        });
+        request
+    }
+
+    /// Queue a readback of `buffer` that fulfils a pending [`ReadbackRegistry`]
+    /// slot at frame end (`Phase::PostRender` on rendered frames, or
+    /// `end_unrendered_frame` on update-only frames), matching the Rust script
+    /// path.
+    pub fn enqueue_registry(&mut self, buffer: ComputeBufferHandle, handle: ReadbackHandle) {
+        self.pending.push(PendingBufferReadback {
+            buffer,
+            target: ReadbackTarget::Registry(handle),
+        });
+    }
+
+    /// Number of queued requests waiting to be submitted.
+    pub fn len(&self) -> usize {
+        self.pending.len()
+    }
+
+    /// Whether no requests are waiting to be submitted.
+    pub fn is_empty(&self) -> bool {
+        self.pending.is_empty()
+    }
+
+    /// Take all queued requests in submission order.
+    pub fn drain(&mut self) -> Vec<PendingBufferReadback> {
+        std::mem::take(&mut self.pending)
+    }
+}
+
+#[cfg(feature = "compute")]
+impl Default for BufferReadbackQueue {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Submit every queued compute buffer readback against `compute_buffers`,
+/// uploading dirty CPU data first when no dispatch already did. Requests whose
+/// handle is gone are marked failed without submitting a copy.
+#[cfg(feature = "compute")]
+pub fn execute_buffer_readbacks(
+    queue: &mut BufferReadbackQueue,
+    compute_buffers: &mut ComputeBufferRegistry,
+    mut readbacks: Option<&mut ReadbackRegistry>,
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+) {
+    if let Some(readbacks) = readbacks.as_deref_mut()
+        && !readbacks.dropped_handles().is_empty()
+    {
+        readbacks.drain_dropped();
+    }
+    for pending in queue.drain() {
+        match pending.target {
+            ReadbackTarget::Script(request) => {
+                if Arc::strong_count(&request) == 1 {
+                    continue;
+                }
+                let started = prepare_and_start_buffer_copy(compute_buffers, pending.buffer, gpu, buffers);
+                let mut shared = request.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                match started {
+                    Some((gpu, entry)) => {
+                        shared.gpu = Some(gpu);
+                        shared.entry = entry;
+                    }
+                    None => {
+                        shared.entry.status = ReadbackStatus::Error;
+                    }
+                }
+            }
+            ReadbackTarget::Registry(handle) => {
+                let Some(readbacks) = readbacks.as_deref_mut() else {
+                    continue;
+                };
+                if readbacks.status(handle) != Some(ReadbackStatus::Pending) {
+                    continue;
+                }
+                match prepare_and_start_buffer_copy(compute_buffers, pending.buffer, gpu, buffers) {
+                    Some((gpu, entry)) => {
+                        let _ = readbacks.attach_entry(handle, &gpu, entry);
+                    }
+                    None => {
+                        let _ = readbacks.fail(handle);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "compute")]
+fn prepare_and_start_buffer_copy(
+    compute_buffers: &mut ComputeBufferRegistry,
+    handle: ComputeBufferHandle,
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+) -> Option<(GpuDevice, ReadbackEntry)> {
+    let gpu_buffer = compute_buffers.ensure_gpu_buffer(handle, gpu, buffers)?;
+    let size = compute_buffers.get(handle)?.data.len() as u64;
+    let source = buffers.get(gpu_buffer).ok()?;
+    Some((gpu.clone(), ReadbackEntry::from_buffer_read(gpu, source, size)))
 }
 
 fn prepare_and_start_render_texture_copy(

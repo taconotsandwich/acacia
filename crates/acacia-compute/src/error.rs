@@ -95,8 +95,8 @@ impl From<ComputeDispatchError> for ComputeShaderError {
 #[non_exhaustive]
 pub enum ComputeBufferError {
     /// The world lacks the named resource. `GpuComputePlugin` installs
-    /// `ComputeBufferRegistry`, and a readback also needs `GpuPlugin`'s
-    /// `GpuDevice` and `BufferStore`.
+    /// `ComputeBufferRegistry` and `BufferReadbackQueue`, and `GpuPlugin`
+    /// installs `TextureReadbackQueue`.
     #[error("the world has no {0}, which compute buffers need")]
     MissingResource(&'static str),
 

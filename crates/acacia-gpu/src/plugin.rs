@@ -1,8 +1,8 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-use acacia_ecs::Phase;
 use acacia_ecs::system::param::Res;
 use acacia_ecs::system::param::ResMut;
+use acacia_ecs::{Phase, World};
 
 use crate::GraphicsConfig;
 use crate::bind_group_store::BindGroupStore;
@@ -20,8 +20,8 @@ use crate::frame_upload_batch::FrameUploadBatch;
 #[cfg(any(feature = "compute", test))]
 use crate::pipeline_cache::PipelineCache;
 #[cfg(feature = "compute")]
-use crate::readback::ReadbackRegistry;
-use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
+use crate::readback::{BufferReadbackQueue, execute_buffer_readbacks};
+use crate::readback::{ReadbackRegistry, TextureReadbackQueue, execute_texture_readbacks};
 use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_info::GraphicsRuntimeInfo;
 use crate::runtime_texture::RuntimeTextureRegistry;
@@ -77,9 +77,9 @@ impl GpuPlugin {
         app.schedule
             .add_system_to_set(Phase::Render, "FlushFrameUploads", flush_frame_uploads_system);
         app.schedule
-            .add_system_to_set(Phase::PostRender, "TextureReadback", execute_texture_readbacks_system);
+            .add_frame_end_system_to_set("TextureReadback", execute_texture_readbacks_system);
         app.schedule
-            .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+            .add_frame_end_system_to_set("TextureRelease", drain_dropped_textures_system);
         app.schedule
             .configure_set_order(Phase::PostRender, "TextureReadback", "TextureRelease");
     }
@@ -109,26 +109,30 @@ impl Plugin for GpuComputePlugin {
         assert!(
             app.world.get_resource::<ComputeShaderRegistry>().is_none()
                 && app.world.get_resource::<ComputeBufferRegistry>().is_none()
-                && app.world.get_resource::<ComputeDispatchQueue>().is_none(),
+                && app.world.get_resource::<ComputeDispatchQueue>().is_none()
+                && app.world.get_resource::<BufferReadbackQueue>().is_none(),
             "GpuComputePlugin was installed more than once"
         );
 
         app.add_resource(ComputeShaderRegistry::new());
         app.add_resource(ComputeBufferRegistry::new());
         app.add_resource(ComputeDispatchQueue::new());
+        app.add_resource(BufferReadbackQueue::new());
         // Screen capture shares the registry, so rendering may have
         // installed it already.
-        if app.world.get_resource::<crate::readback::ReadbackRegistry>().is_none() {
-            app.add_resource(crate::readback::ReadbackRegistry::new());
+        if app.world.get_resource::<ReadbackRegistry>().is_none() {
+            app.add_resource(ReadbackRegistry::new());
         }
         app.schedule
             .add_system_to_set(Phase::PreRender, "ComputeDispatch", compute_dispatch_system);
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
         app.schedule
-            .add_system_to_set(Phase::PreRender, "ComputeRelease", drain_dropped_compute_objects_system);
+            .add_frame_end_system_to_set("BufferReadback", execute_buffer_readbacks_system);
         app.schedule
-            .configure_set_order(Phase::PreRender, "ComputeDispatch", "ComputeRelease");
+            .add_frame_end_system_to_set("ComputeRelease", drain_dropped_compute_objects_system);
+        app.schedule
+            .configure_set_order(Phase::PostRender, "BufferReadback", "ComputeRelease");
     }
 }
 
@@ -177,60 +181,138 @@ fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUplo
     uploads.submit(&gpu).expect("validated frame buffer uploads");
 }
 
-/// Submit queued script render texture readbacks before dropped textures are
-/// released.
-fn execute_texture_readbacks_system(
-    mut queue: ResMut<TextureReadbackQueue>,
-    mut render_textures: ResMut<RenderTextureRegistry>,
-    gpu: Res<GpuDevice>,
-    mut textures: ResMut<TextureStore>,
-) {
-    // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
-    // not mark these resources changed.
-    if queue.is_empty() {
+/// Submit queued render texture readbacks before dropped textures are
+/// released. Runs in `Phase::PostRender` on rendered frames and at frame end
+/// on unrendered frames, skipping mutable borrows when idle.
+fn execute_texture_readbacks_system(world: &mut World) {
+    if world
+        .get_resource::<TextureReadbackQueue>()
+        .as_deref()
+        .is_none_or(TextureReadbackQueue::is_empty)
+    {
         return;
     }
-    execute_texture_readbacks(&mut queue, &mut render_textures, &gpu, &mut textures);
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+        return;
+    };
+    world.resource_scope::<TextureReadbackQueue, _>(|world, mut queue| {
+        world.resource_scope::<RenderTextureRegistry, _>(|world, mut render_textures| {
+            world.resource_scope::<TextureStore, _>(|world, mut textures| {
+                let mut readbacks = world.get_resource_mut::<ReadbackRegistry>();
+                execute_texture_readbacks(
+                    &mut queue,
+                    &mut render_textures,
+                    readbacks.as_deref_mut(),
+                    &gpu,
+                    &mut textures,
+                );
+            });
+        });
+    });
+}
+
+/// Submit queued compute buffer readbacks after dispatches and rendering,
+/// before dropped compute objects are released. Runs in `Phase::PostRender` on
+/// rendered frames and at frame end on unrendered frames, skipping mutable
+/// borrows when idle.
+#[cfg(feature = "compute")]
+fn execute_buffer_readbacks_system(world: &mut World) {
+    if world
+        .get_resource::<BufferReadbackQueue>()
+        .as_deref()
+        .is_none_or(BufferReadbackQueue::is_empty)
+    {
+        return;
+    }
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+        return;
+    };
+    world.resource_scope::<BufferReadbackQueue, _>(|world, mut queue| {
+        world.resource_scope::<ComputeBufferRegistry, _>(|world, mut compute_buffers| {
+            world.resource_scope::<BufferStore, _>(|world, mut buffers| {
+                let mut readbacks = world.get_resource_mut::<ReadbackRegistry>();
+                execute_buffer_readbacks(
+                    &mut queue,
+                    &mut compute_buffers,
+                    readbacks.as_deref_mut(),
+                    &gpu,
+                    &mut buffers,
+                );
+            });
+        });
+    });
 }
 
 /// Destroy the runtime and render textures whose owners dropped them since
-/// the last frame, after rendering finishes. Safe in headless worlds without
-/// a [`TextureStore`], and avoids marking resources changed on idle frames.
-pub fn drain_dropped_textures_system(
-    runtime_textures: Option<ResMut<RuntimeTextureRegistry>>,
-    render_textures: Option<ResMut<RenderTextureRegistry>>,
-    mut textures: Option<ResMut<TextureStore>>,
-) {
-    if let Some(mut runtime_textures) = runtime_textures {
-        for handle in runtime_textures.dropped_handles().take() {
-            if runtime_textures.get(handle).is_none() {
-                continue;
+/// the last frame, at frame end after readbacks submit. Safe in headless
+/// worlds without a [`TextureStore`], and avoids marking resources changed on
+/// idle frames.
+pub fn drain_dropped_textures_system(world: &mut World) {
+    let dropped_runtime = world
+        .get_resource::<RuntimeTextureRegistry>()
+        .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
+    if !dropped_runtime.is_empty() {
+        let live: Vec<_> = world
+            .get_resource::<RuntimeTextureRegistry>()
+            .map(|reg| {
+                dropped_runtime
+                    .into_iter()
+                    .filter(|&handle| reg.get(handle).is_some())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !live.is_empty() {
+            let has_store = world.get_resource::<TextureStore>().is_some();
+            let mut gpu_textures = Vec::new();
+            if let Some(mut runtime_textures) = world.get_resource_mut::<RuntimeTextureRegistry>() {
+                for handle in live {
+                    if !has_store {
+                        runtime_textures.destroy(handle);
+                    } else if let Some(Some(gpu_texture)) = runtime_textures.remove_entry(handle) {
+                        gpu_textures.push(gpu_texture);
+                    }
+                }
             }
-            if textures.is_none() {
-                runtime_textures.destroy(handle);
-                continue;
-            }
-            if let Some(Some(gpu_texture)) = runtime_textures.remove_entry(handle)
-                && let Some(store) = textures.as_deref_mut()
+            if !gpu_textures.is_empty()
+                && let Some(mut store) = world.get_resource_mut::<TextureStore>()
             {
-                let _ = store.destroy(gpu_texture);
+                for gpu_texture in gpu_textures {
+                    let _ = store.destroy(gpu_texture);
+                }
             }
         }
     }
-    if let Some(mut render_textures) = render_textures {
-        for handle in render_textures.dropped_handles().take() {
-            if render_textures.get(handle).is_none() {
-                continue;
-            }
-            if textures.is_none() {
-                render_textures.destroy(handle);
-                continue;
-            }
-            if let Some(gpu_textures) = render_textures.remove_entry(handle) {
-                for gpu_texture in gpu_textures.into_iter().flatten() {
-                    if let Some(store) = textures.as_deref_mut() {
-                        let _ = store.destroy(gpu_texture);
+
+    let dropped_render = world
+        .get_resource::<RenderTextureRegistry>()
+        .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
+    if !dropped_render.is_empty() {
+        let live: Vec<_> = world
+            .get_resource::<RenderTextureRegistry>()
+            .map(|reg| {
+                dropped_render
+                    .into_iter()
+                    .filter(|&handle| reg.get(handle).is_some())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !live.is_empty() {
+            let has_store = world.get_resource::<TextureStore>().is_some();
+            let mut gpu_textures = Vec::new();
+            if let Some(mut render_textures) = world.get_resource_mut::<RenderTextureRegistry>() {
+                for handle in live {
+                    if !has_store {
+                        render_textures.destroy(handle);
+                    } else if let Some(removed) = render_textures.remove_entry(handle) {
+                        gpu_textures.extend(removed.into_iter().flatten());
                     }
+                }
+            }
+            if !gpu_textures.is_empty()
+                && let Some(mut store) = world.get_resource_mut::<TextureStore>()
+            {
+                for gpu_texture in gpu_textures {
+                    let _ = store.destroy(gpu_texture);
                 }
             }
         }
@@ -310,78 +392,131 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
 }
 
 #[cfg(feature = "compute")]
-type ComputeReleaseSystemParams<'w> = (
-    Option<ResMut<'w, ComputeShaderRegistry>>,
-    Option<ResMut<'w, ComputeBufferRegistry>>,
-    Option<ResMut<'w, ReadbackRegistry>>,
-    Option<ResMut<'w, ShaderModuleStore>>,
-    Option<ResMut<'w, BindGroupStore>>,
-    Option<ResMut<'w, BufferStore>>,
-    Option<ResMut<'w, TextureStore>>,
-    Option<ResMut<'w, PipelineCache>>,
-);
+fn optional_resource_scope<R: acacia_ecs::Resource, T>(
+    world: &mut World,
+    run: impl FnOnce(&mut World, Option<acacia_ecs::MutRef<'_, R>>) -> T,
+) -> T {
+    let mut run = Some(run);
+    if let Some(value) = world.resource_scope::<R, _>(|world, res| (run.take().unwrap())(world, Some(res))) {
+        value
+    } else {
+        (run.take().unwrap())(world, None)
+    }
+}
 
 /// Destroy the compute shaders, buffers, readbacks and replaced asset textures
-/// whose owners dropped or replaced them since the last frame, after that
-/// frame's dispatches ran. Safe in headless worlds without GPU stores, and
+/// whose owners dropped or replaced them since the last frame, at frame end
+/// after readbacks submit. Safe in headless worlds without GPU stores, and
 /// avoids marking resources changed on idle frames.
 #[cfg(feature = "compute")]
-pub fn drain_dropped_compute_objects_system(params: ComputeReleaseSystemParams<'_>) {
-    let (
-        mut shaders,
-        mut compute_buffers,
-        mut readbacks,
-        mut shader_modules,
-        mut bind_groups,
-        mut buffer_store,
-        mut texture_store,
-        mut pipelines,
-    ) = params;
-    let dropped_shaders = shaders
-        .as_deref()
+pub fn drain_dropped_compute_objects_system(world: &mut World) {
+    let dropped_shaders = world
+        .get_resource::<ComputeShaderRegistry>()
         .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
-    let has_retired = shaders
+    let live_shaders: Vec<_> = world
+        .get_resource::<ComputeShaderRegistry>()
+        .map(|reg| {
+            dropped_shaders
+                .into_iter()
+                .filter(|&handle| reg.get(handle).is_some())
+                .collect()
+        })
+        .unwrap_or_default();
+    let has_retired = world
+        .get_resource::<ComputeShaderRegistry>()
         .as_deref()
         .is_some_and(ComputeShaderRegistry::has_retired_textures);
-    if (!dropped_shaders.is_empty() || has_retired)
-        && let Some(shaders) = shaders.as_deref_mut()
-    {
-        for handle in dropped_shaders {
-            if let Some(shader_modules) = shader_modules.as_deref_mut() {
-                shaders.destroy_with_gpu_resources(
-                    handle,
-                    shader_modules,
-                    bind_groups.as_deref_mut(),
-                    buffer_store.as_deref_mut(),
-                    texture_store.as_deref_mut(),
-                    pipelines.as_deref_mut(),
-                );
-            } else {
-                shaders.destroy(handle);
+    if !live_shaders.is_empty() || has_retired {
+        world.resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            if !live_shaders.is_empty() {
+                optional_resource_scope::<ShaderModuleStore, _>(world, |world, mut shader_modules| {
+                    optional_resource_scope::<BindGroupStore, _>(world, |world, mut bind_groups| {
+                        optional_resource_scope::<BufferStore, _>(world, |world, mut buffer_store| {
+                            optional_resource_scope::<TextureStore, _>(world, |world, mut texture_store| {
+                                optional_resource_scope::<PipelineCache, _>(world, |_world, mut pipelines| {
+                                    for handle in live_shaders {
+                                        let Some(entry) = shaders.get(handle) else {
+                                            continue;
+                                        };
+                                        let has_module = entry.module.is_some();
+                                        let has_uniform_buffer = entry.uniform_buffer.is_some();
+                                        let has_bind_group_layout =
+                                            entry.kernels.iter().any(|kernel| kernel.bind_group_layout.is_some());
+                                        let has_owned_textures = entry
+                                            .texture_bindings
+                                            .values()
+                                            .any(|binding| binding.owns_resolved && binding.resolved.is_some());
+                                        shaders.destroy_with_optional_gpu_resources(
+                                            handle,
+                                            if has_module {
+                                                shader_modules.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_bind_group_layout {
+                                                bind_groups.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_uniform_buffer {
+                                                buffer_store.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_owned_textures {
+                                                texture_store.as_deref_mut()
+                                            } else {
+                                                None
+                                            },
+                                            if has_module { pipelines.as_deref_mut() } else { None },
+                                        );
+                                    }
+                                });
+                            });
+                        });
+                    });
+                });
             }
-        }
-        if has_retired && let Some(texture_store) = texture_store.as_deref_mut() {
-            shaders.drain_retired_textures(texture_store);
-        }
+            if shaders.has_retired_textures()
+                && let Some(mut texture_store) = world.get_resource_mut::<TextureStore>()
+            {
+                shaders.drain_retired_textures(&mut texture_store);
+            }
+        });
     }
-    let dropped_buffers = compute_buffers
-        .as_deref()
+
+    let dropped_buffers = world
+        .get_resource::<ComputeBufferRegistry>()
         .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
-    if !dropped_buffers.is_empty()
-        && let Some(compute_buffers) = compute_buffers.as_deref_mut()
-    {
-        for handle in dropped_buffers {
-            if let Some(buffer_store) = buffer_store.as_deref_mut() {
-                compute_buffers.destroy_with_gpu_buffer(handle, buffer_store);
-            } else {
-                compute_buffers.destroy(handle);
-            }
+    if !dropped_buffers.is_empty() {
+        let live: Vec<_> = world
+            .get_resource::<ComputeBufferRegistry>()
+            .map(|reg| {
+                dropped_buffers
+                    .into_iter()
+                    .filter(|&handle| reg.get(handle).is_some())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !live.is_empty() {
+            world.resource_scope::<ComputeBufferRegistry, _>(|world, mut compute_buffers| {
+                if let Some(mut buffer_store) = world.get_resource_mut::<BufferStore>() {
+                    for handle in live {
+                        compute_buffers.destroy_with_gpu_buffer(handle, &mut buffer_store);
+                    }
+                } else {
+                    for handle in live {
+                        compute_buffers.destroy(handle);
+                    }
+                }
+            });
         }
     }
-    let has_dropped_readbacks = readbacks
-        .as_deref()
+
+    let has_dropped_readbacks = world
+        .get_resource::<ReadbackRegistry>()
         .is_some_and(|reg| !reg.dropped_handles().is_empty());
-    if has_dropped_readbacks && let Some(readbacks) = readbacks.as_deref_mut() {
+    if has_dropped_readbacks && let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() {
         readbacks.drain_dropped();
     }
 }

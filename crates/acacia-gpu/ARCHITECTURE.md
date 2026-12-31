@@ -28,11 +28,11 @@ Package: `acacia-rendering`. Zone: runtime.
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace` and the presentation mode for a window's `PresentMode`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
-| `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), `TextureReadbackQueue` (`PendingTextureReadback`, `execute_texture_readbacks`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
+| `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`), `TextureReadbackQueue` (`execute_texture_readbacks`), `BufferReadbackQueue` (`execute_buffer_readbacks`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`), and `RenderTextureRegistry` (`RenderTextureEntry`, `RenderTextureError`); internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles`, `FinalizerRouter`, `RegisteredDroppedHandles`, `FinalizeOutcome` for owners and off-thread finalizers that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeTextureBinding`, `ComputeBindingError`, `check_set_texture`, `check_set_storage_texture`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
 | `plugin` | `GpuPlugin`, `GpuComputePlugin`, and headless-safe `drain_dropped_textures_system` / `drain_dropped_compute_objects_system` |
-| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`), `request_render_texture_readback`, and RHI/u8/depth/storage format conversions |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`) and RHI/u8/depth/storage format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, `GpuFacts` (the adapter identity tests and benchmarks record), exit teardown, `CompilerBlock` (holds the background compiler so a test sees pipelines pending) |
 
 ## Key types
@@ -57,8 +57,8 @@ Package: `acacia-rendering`. Zone: runtime.
 2. Submitting: a `CommandEncoder` records; `finish` gives a `CommandBuffer`. `submit` sends one packet,
    `submit_ordered` several in one `OrderedSubmission`. A frame marked by
    `schedule_present_with_submission` presents in the first submission that references its texture.
-3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts idle pooled objects (3 frames); `Phase::Render` submits
-   `FrameUploadBatch`; `Phase::PostRender` runs `TextureReadback` and `TextureRelease`; idle frames skip mutable writes.
+3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts idle pooled objects (3 frames) and runs `ComputeDispatch`; `Phase::Render` submits
+   `FrameUploadBatch`; `TextureReadback`, `BufferReadback`, `TextureRelease` and `ComputeRelease` run as frame-end systems (`Phase::PostRender` on rendered frames and `end_unrendered_frame` on update-only frames, with `TextureReadback` before `TextureRelease` and `BufferReadback` before `ComputeRelease`); idle frames skip mutable writes.
 4. Completion: `poll`, `wait_for` and `poll_wait` record progress; texture
    exchange sampling starts one lazy `gpu-submission-completions` waiter.
 
@@ -84,9 +84,8 @@ Package: `acacia-rendering`. Zone: runtime.
    (`Plane0`/`R8Unorm`, `Plane1`/`Rg8Unorm`) for `Nv12` and `Whole`
    otherwise. `mark_lent` protects published frames outside `latest`; a
    slot waits for sampling submissions to finish before reuse (2–3 slots).
-8. `ReadbackRegistry::attach_texture` submits its copy before returning,
-   so the texture can be presented right after; only the wait runs on an
-   `acacia-gpu-readback` thread. Without threads the request fails.
+8. `ReadbackRegistry::attach_texture` and `ReadbackEntry::from_buffer_read` submit their GPU copies before returning,
+   so later writes, destruction or presentation come after; only mapping runs on an `acacia-gpu-readback` thread. Without threads the request fails.
 9. `GraphicsRuntimeInfo` holds no device or command handle: callers reading it cannot submit work.
 10. A surface in linear color space keeps an sRGB swapchain format; gamma takes the same layout without sRGB. A surface is configured in its window's `PresentMode` when it is made, and a mode it lacks falls back in the order `PresentMode` documents, which always holds `Fifo`.
 11. An indirect dispatch reads its three `u32` workgroup counts from an `IndirectArguments` compute buffer
@@ -127,13 +126,15 @@ Package: `acacia-rendering`. Zone: runtime.
   that `acacia-video-vulkan` never turns it on.
 - `editor-backend`: `wgpu-alternative` plus `new_with_backend_factory`,
   so editor renderers and their Play children select the same backend set.
+- `test-fixtures`: enables `new_with_backend_factory` and `test_helpers::backend` for downstream managed test harnesses.
 
 ## Testing
 
 - `src/tests/`, a module per source module; `src/tests/support/backend.rs` opens a `GpuDevice` on a mock
-  backend (`Fixture`, `Fixture::with_resources`, `Fixture::with_limits`, `Fixture::with_formats` for an
-  adapter reporting given texture formats, `Fixture::with_surface` for surfaces that record their
-  configurations). `acacia-render` includes the same file for its device-free tests.
+  backend (`Fixture`, `Fixture::with_resources`, `Fixture::with_memory` for in-memory buffer and texture
+  round-trips, `Fixture::with_limits`, `Fixture::with_formats` for an adapter reporting given texture
+  formats, `Fixture::with_surface` for surfaces that record their configurations). `acacia-render` includes
+  the same file for its device-free tests, and `test-fixtures` exposes it as `test_helpers::backend`.
 - `tests/integration/main.rs` is the one integration binary, counting
   allocations with `ThreadCountingAllocator`; `benches/gpu_hot_paths.rs`.
 - Steps: `breadth.acacia-gpu` (needs a GPU adapter) skips the tests of each file that calls

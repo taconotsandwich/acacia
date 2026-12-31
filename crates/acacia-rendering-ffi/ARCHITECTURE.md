@@ -96,12 +96,15 @@ Package: `acacia-rendering`. Zone: runtime.
    sides against the world's `GpuDevice` limits, or `GraphicsLimits`
    defaults without one, through the `acacia-gpu` registries, and a refused
    size is `InvalidArgument` with the registry's reason as the last error.
-7. `acacia_runtime_texture_destroy`, `acacia_render_texture_destroy` and
-   `acacia_screen_capture_release` destroy immediately when a world is bound
-   on the calling thread; with no world bound (such as the CLR finalizer
-   thread), they route known registry handles through `queue_finalized` onto
-   their owning registry's `DroppedHandles` (returning `Ok` if queued or if
-   that registry already dropped, and `InternalError` for unknown handles).
+7. `acacia_runtime_texture_destroy` and `acacia_screen_capture_release`
+   destroy immediately when a world is bound, while
+   `acacia_render_texture_destroy` defers bound destroys onto
+   `DroppedHandles` for `TextureRelease` so a render texture disposed after
+   a same-frame readback request stays alive until copied; with no world
+   bound (such as the CLR finalizer thread), all three route known registry
+   handles through `queue_finalized` onto their owning registry's
+   `DroppedHandles` (returning `Ok` if queued or if that registry already
+   dropped, and `InternalError` for unknown handles).
 
 ## Dependencies
 

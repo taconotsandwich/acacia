@@ -10,6 +10,8 @@ default = ["submit-validation"]
 compute = []
 # Editor renderers and their Play children select the same backend set.
 editor-backend = ["wgpu-alternative"]
+# Fixture support for downstream managed test harnesses. Off in shipped builds.
+test-fixtures = []
 submit-validation = [
     "acacia-rhi-metal/submit-validation",
     "acacia-rhi-ash/submit-validation",

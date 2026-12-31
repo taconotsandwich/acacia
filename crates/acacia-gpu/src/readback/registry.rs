@@ -3,8 +3,12 @@ use std::sync::mpsc::{self, TryRecvError};
 
 use acacia_ecs::Resource;
 
+#[cfg(feature = "compute")]
+use super::BufferCopy;
 use super::TextureCopy;
-use crate::api::{Buffer, Texture};
+#[cfg(feature = "compute")]
+use crate::api::Buffer;
+use crate::api::Texture;
 use crate::device::GpuDevice;
 use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use crate::slot_map::SlotMap;
@@ -64,8 +68,9 @@ impl ReadbackRegistry {
     }
 
     /// Shared queue of readback handles whose script owners dropped without
-    /// calling `release`. The host drains and releases them in `PostRender`,
-    /// in `ComputeRelease` and before fulfilling screen captures.
+    /// calling `release`. The host drains and releases them at frame end
+    /// (`PostRender` on rendered frames, `end_unrendered_frame` on update-only
+    /// frames), in `ComputeRelease` and before fulfilling screen captures.
     pub fn dropped_handles(&self) -> DroppedHandles<ReadbackEntry> {
         self.dropped.handles()
     }
@@ -93,37 +98,6 @@ impl ReadbackRegistry {
             image_size: None,
             pending: None,
         })
-    }
-
-    pub fn request_gpu_buffer(&mut self, gpu: &GpuDevice, source: &Buffer, size: u64) -> ReadbackHandle {
-        self.device = Some(gpu.clone());
-        self.requests.insert(ReadbackEntry::from_buffer_read(gpu, source, size))
-    }
-
-    /// Submit a GPU-to-CPU copy of `width` x `height` pixels at `bytes_per_pixel`
-    /// bytes per pixel from the first mip of `texture` (which must have `COPY_SRC`
-    /// usage and `sample_count == 1`).
-    ///
-    /// The copy command is encoded and submitted before returning; mapping and
-    /// unpadding into tightly packed top-to-bottom rows run on a worker thread.
-    pub fn request_gpu_texture(
-        &mut self,
-        gpu: &GpuDevice,
-        texture: &Texture,
-        (width, height): (u32, u32),
-        bytes_per_pixel: u32,
-        swap_red_blue: bool,
-    ) -> ReadbackHandle {
-        self.device = Some(gpu.clone());
-        let entry = match TextureCopy::submit_with_bpp(gpu, texture, width, height, bytes_per_pixel) {
-            Ok(copy) => ReadbackEntry::from_texture_copy(gpu, copy, swap_red_blue),
-            Err(_) => {
-                let mut failed = ReadbackEntry::pending();
-                failed.status = ReadbackStatus::Error;
-                failed
-            }
-        };
-        self.requests.insert(entry)
     }
 
     /// A request that stays pending, with nothing to read, until a texture is
@@ -167,6 +141,20 @@ impl ReadbackRegistry {
             }
         };
         request.attach_copy_worker(gpu, copy, bgra);
+        true
+    }
+
+    /// Attach a submitted readback entry to the pending slot `handle`.
+    /// Returns `false` when `handle` is gone or no longer pending.
+    pub(crate) fn attach_entry(&mut self, handle: ReadbackHandle, gpu: &GpuDevice, entry: ReadbackEntry) -> bool {
+        self.device = Some(gpu.clone());
+        let Ok(request) = self.requests.get_mut(handle) else {
+            return false;
+        };
+        if request.status != ReadbackStatus::Pending || request.pending.is_some() {
+            return false;
+        }
+        *request = entry;
         true
     }
 
@@ -245,15 +233,20 @@ impl ReadbackEntry {
         }
     }
 
-    /// A request for the first `size` bytes of `source`, read on a worker
+    /// A request for the first `size` bytes of `source`. The GPU copy is
+    /// encoded and submitted before returning so later writes or buffer
+    /// destruction cannot race with it; only the map wait runs on a worker
     /// thread.
+    #[cfg(feature = "compute")]
     pub(crate) fn from_buffer_read(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
-        let gpu = gpu.clone();
-        let source = source.clone();
         let mut entry = Self::pending();
-        entry.wait_on_worker(move || {
-            pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
-        });
+        match BufferCopy::submit(gpu, source, size) {
+            Ok(copy) => {
+                let gpu = gpu.clone();
+                entry.wait_on_worker(move || pollster::block_on(copy.read(&gpu)).map_err(|error| error.to_string()));
+            }
+            Err(_) => entry.status = ReadbackStatus::Error,
+        }
         entry
     }
 

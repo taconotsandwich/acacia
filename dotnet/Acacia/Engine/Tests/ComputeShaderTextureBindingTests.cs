@@ -141,4 +141,110 @@ public sealed class ComputeShaderTextureBindingTests
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
         }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AsyncGpuReadback_SurvivesImmediateDisposeOfComputeBufferAndRenderTexture(bool unrendered)
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "compute-readback-dispose",
+                "acacia_test_compute_readback_world_install",
+                "acacia_test_compute_readback_world_uninstall",
+                "acacia_test_compute_readback_step",
+                "acacia_test_compute_readback_fill_texture",
+                "acacia_compute_buffer_create",
+                "acacia_compute_buffer_set_data",
+                "acacia_compute_buffer_get_count",
+                "acacia_compute_buffer_destroy",
+                "acacia_render_texture_create",
+                "acacia_render_texture_get_width",
+                "acacia_render_texture_destroy",
+                "acacia_readback_request_buffer",
+                "acacia_readback_request_texture",
+                "acacia_readback_poll",
+                "acacia_readback_get_data",
+                "acacia_readback_release",
+                "acacia_error_get_last",
+                "acacia_error_clear"
+            )
+        )
+            return;
+
+        ulong world = NativeTestFixtures.acacia_test_compute_readback_world_install();
+        Assert.NotEqual(0UL, world);
+        try
+        {
+            byte[] expectedBuffer = [11, 22, 33, 44, 55];
+            var buffer = new ComputeBuffer(expectedBuffer.Length, 1, ComputeBufferType.Raw);
+            ulong rawBufferHandle = buffer.Handle;
+            buffer.SetData<byte>(expectedBuffer);
+            using var bufferReadback = AsyncGpuReadback.Request(buffer);
+            buffer.Dispose();
+
+            byte[] expectedPixels = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255];
+            var renderTexture = new RenderTexture(2, 2, TextureFormat.Rgba8UnormSrgb);
+            ulong rawTextureHandle = renderTexture.Handle;
+            unsafe
+            {
+                fixed (byte* ptr = expectedPixels)
+                {
+                    Assert.Equal(
+                        StatusCode.Ok,
+                        NativeTestFixtures.acacia_test_compute_readback_fill_texture(
+                            rawTextureHandle,
+                            (nint)ptr,
+                            expectedPixels.Length
+                        )
+                    );
+                }
+            }
+            using var textureReadback = AsyncGpuReadback.Request(renderTexture);
+            renderTexture.Dispose();
+
+            byte stepFlag = unrendered ? (byte)1 : (byte)0;
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_compute_readback_step(world, stepFlag));
+
+            WaitUntilFinished(bufferReadback);
+            WaitUntilFinished(textureReadback);
+
+            Assert.False(bufferReadback.HasError);
+            Assert.True(bufferReadback.Done);
+            byte[] actualBuffer = new byte[expectedBuffer.Length];
+            Assert.Equal(expectedBuffer.Length, bufferReadback.GetData<byte>(actualBuffer));
+            Assert.Equal(expectedBuffer, actualBuffer);
+
+            Assert.False(textureReadback.HasError);
+            Assert.True(textureReadback.Done);
+            byte[] actualPixels = new byte[expectedPixels.Length];
+            Assert.Equal(expectedPixels.Length, textureReadback.GetData<byte>(actualPixels));
+            Assert.Equal(expectedPixels, actualPixels);
+
+            unsafe
+            {
+                int count;
+                Assert.Equal(
+                    StatusCode.InvalidArgument,
+                    NativeMethods.acacia_compute_buffer_get_count(rawBufferHandle, (nint)(&count))
+                );
+                uint width;
+                Assert.Equal(
+                    StatusCode.InvalidArgument,
+                    NativeMethods.acacia_render_texture_get_width(rawTextureHandle, (nint)(&width))
+                );
+            }
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_compute_readback_world_uninstall(world));
+        }
+    }
+
+    private static void WaitUntilFinished(GpuReadbackRequest request)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!request.Done && !request.HasError && DateTime.UtcNow < deadline)
+            Thread.Sleep(1);
+    }
 }

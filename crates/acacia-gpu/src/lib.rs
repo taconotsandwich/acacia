@@ -76,6 +76,8 @@ pub use pipeline_cache::{
 #[cfg(feature = "compute")]
 pub use plugin::GpuComputePlugin;
 pub use plugin::GpuPlugin;
+#[cfg(feature = "compute")]
+pub use readback::{BufferReadbackQueue, PendingBufferReadback, execute_buffer_readbacks};
 pub use readback::{
     GpuReadbackRequest, PendingTextureReadback, ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus,
     TextureReadbackQueue, execute_texture_readbacks, read_exchange_nv12, read_texture_rgba8, read_texture_rgba8_into,

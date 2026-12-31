@@ -279,4 +279,39 @@ internal static partial class NativeTestFixtures
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial ulong acacia_test_compute_render_texture_create(byte format, uint sample_count);
+
+    /// <summary>
+    /// Pin a native app with <c>GpuPlugin</c> (in-memory RHI device) and <c>GpuComputePlugin</c>
+    /// on this thread. Returns an opaque handle, or zero if a world is already pinned.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_compute_readback_world_install();
+
+    /// <summary>
+    /// Unpin and free an app from <see cref="acacia_test_compute_readback_world_install"/>.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_compute_readback_world_uninstall(ulong handle);
+
+    /// <summary>
+    /// Run one frame of the pinned compute-readback app (rendered when <paramref name="unrendered"/> is 0,
+    /// update-only plus <c>end_unrendered_frame</c> otherwise).
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_compute_readback_step(ulong handle, byte unrendered);
+
+    /// <summary>
+    /// Allocate the GPU target of <paramref name="render_texture_handle"/> if needed and upload
+    /// tightly packed pixel bytes into it.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_test_compute_readback_fill_texture(
+        ulong render_texture_handle,
+        nint pixels,
+        int len
+    );
 }

@@ -21,7 +21,7 @@ impl GpuDevice {
         Self::new_async_with_backend(compatible_surface, config, &backend).await
     }
 
-    #[cfg(any(feature = "editor-backend", test))]
+    #[cfg(any(feature = "editor-backend", feature = "test-fixtures", test))]
     pub fn new_with_backend_factory(
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
@@ -36,7 +36,7 @@ impl GpuDevice {
         ))
     }
 
-    #[cfg(any(feature = "editor-backend", test))]
+    #[cfg(any(feature = "editor-backend", feature = "test-fixtures", test))]
     pub async fn new_async_with_backend_factory(
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,

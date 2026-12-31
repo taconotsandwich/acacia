@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use acacia_core::SoftwareAdapterPolicy;
@@ -27,6 +27,22 @@ pub struct TextureCopyRecord {
     pub rows_per_image: Option<u32>,
 }
 
+struct TextureData {
+    width: u32,
+    bpp: usize,
+    bytes: Vec<u8>,
+}
+
+fn format_bpp(format: TextureFormat) -> usize {
+    match format {
+        TextureFormat::R8Unorm => 1,
+        TextureFormat::Rg8Unorm | TextureFormat::Rg16Float => 2,
+        TextureFormat::Rgba16Float => 8,
+        TextureFormat::Rgba32Float => 16,
+        _ => 4,
+    }
+}
+
 pub struct State {
     pub retired: HashSet<ObjectHandle>,
     pub queries: Vec<(QuerySetHandle, QuerySetDescriptor)>,
@@ -50,12 +66,20 @@ pub struct State {
     pub surface_configurations: Vec<SurfaceConfiguration>,
     objects: u32,
     responses: BTreeMap<SubmissionId, VecDeque<RhiResult<Option<TimestampResults>>>>,
+    buffers: HashMap<BufferHandle, Vec<u8>>,
+    textures: HashMap<TextureHandle, TextureData>,
 }
 
 impl State {
     fn next_object(&mut self) -> u32 {
         self.objects += 1;
         self.objects
+    }
+}
+
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -68,7 +92,7 @@ impl Fixture {
     }
 
     pub fn with_capabilities(features: GraphicsFeatures, period: Fact<u64>) -> Self {
-        Self::build(features, period, false, Vec::new(), GraphicsLimits::default())
+        Self::build(features, period, false, false, Vec::new(), GraphicsLimits::default())
     }
 
     /// A device whose adapter reports `limits`.
@@ -76,6 +100,7 @@ impl Fixture {
         Self::build(
             GraphicsFeatures::empty(),
             Fact::unavailable(),
+            false,
             false,
             Vec::new(),
             limits,
@@ -87,6 +112,20 @@ impl Fixture {
     /// every buffer idle, and records each object it destroys as retired.
     pub fn with_resources() -> Self {
         Self::with_formats(Vec::new())
+    }
+
+    /// [`Self::with_resources`], additionally storing buffer and texture bytes
+    /// in host memory so writes, copies and readback maps round-trip actual
+    /// bytes and fail on destroyed handles.
+    pub fn with_memory() -> Self {
+        Self::build(
+            GraphicsFeatures::empty(),
+            Fact::unavailable(),
+            true,
+            true,
+            Vec::new(),
+            GraphicsLimits::default(),
+        )
     }
 
     /// [`Self::with_resources`], with surfaces that report `capabilities`
@@ -104,6 +143,7 @@ impl Fixture {
             GraphicsFeatures::empty(),
             Fact::unavailable(),
             true,
+            false,
             formats,
             GraphicsLimits::default(),
         )
@@ -113,11 +153,13 @@ impl Fixture {
         features: GraphicsFeatures,
         period: Fact<u64>,
         resources: bool,
+        memory: bool,
         formats: Vec<TextureFormatCapabilities>,
         limits: GraphicsLimits,
     ) -> Self {
         let raw = Arc::new(TestDevice {
             resources,
+            memory,
             adapter: AdapterInfo {
                 backend: BackendId::new(0x74657374).unwrap(),
                 backend_adapter_index: 0,
@@ -158,6 +200,8 @@ impl Fixture {
                 surface_configurations: Vec::new(),
                 objects: 0,
                 responses: BTreeMap::new(),
+                buffers: HashMap::new(),
+                textures: HashMap::new(),
             }),
         });
         let mut config = gpu::GraphicsConfig::default();
@@ -195,6 +239,7 @@ impl Fixture {
 pub struct TestDevice {
     adapter: AdapterInfo,
     resources: bool,
+    memory: bool,
     state: Mutex<State>,
 }
 
@@ -263,7 +308,13 @@ impl RhiDevice for TestDevice {
         &self.adapter
     }
     fn video_decode_profile_support(&self, _: VideoDecodeProfile) -> RhiResult<Fact<bool>> {
-        Ok(self.state().video_decode.expect("unexpected video query"))
+        if let Some(answer) = self.state().video_decode {
+            return Ok(answer);
+        }
+        if self.memory {
+            return Ok(Fact::exact(false));
+        }
+        panic!("unexpected video query")
     }
 
     fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
@@ -287,6 +338,17 @@ impl RhiDevice for TestDevice {
                 state.retired.insert(object);
             }
             _ if self.resources => {
+                if self.memory {
+                    match object {
+                        ObjectHandle::Buffer(handle) => {
+                            state.buffers.remove(&handle);
+                        }
+                        ObjectHandle::Texture(handle) => {
+                            state.textures.remove(&handle);
+                        }
+                        _ => {}
+                    }
+                }
                 state.retired.insert(object);
             }
             _ => panic!("unexpected destruction: {object:?}"),
@@ -324,6 +386,32 @@ impl RhiDevice for TestDevice {
                             destination,
                             size,
                         } if self.resources => {
+                            if self.memory {
+                                let Some((bpp, src_stride, src_bytes)) = state
+                                    .textures
+                                    .get(&source.texture)
+                                    .map(|tex| (tex.bpp, (tex.width as usize) * tex.bpp, tex.bytes.clone()))
+                                else {
+                                    return Err(RhiError::InvalidHandle {
+                                        kind: ObjectHandle::Texture(source.texture).kind(),
+                                        bits: ObjectHandle::Texture(source.texture).bits(),
+                                    });
+                                };
+                                let Some(dst) = state.buffers.get_mut(&destination.buffer) else {
+                                    return Err(RhiError::InvalidHandle {
+                                        kind: ObjectHandle::Buffer(destination.buffer).kind(),
+                                        bits: ObjectHandle::Buffer(destination.buffer).bits(),
+                                    });
+                                };
+                                let row_bytes = (size.width as usize) * bpp;
+                                let dst_stride = destination.layout.bytes_per_row.map_or(row_bytes, |v| v as usize);
+                                let base = destination.layout.offset as usize;
+                                for row in 0..size.height as usize {
+                                    let src = &src_bytes[row * src_stride..row * src_stride + row_bytes];
+                                    let out = &mut dst[base + row * dst_stride..base + row * dst_stride + row_bytes];
+                                    out.copy_from_slice(src);
+                                }
+                            }
                             state.texture_copies.push(TextureCopyRecord {
                                 aspect: source.aspect,
                                 width: size.width,
@@ -333,8 +421,69 @@ impl RhiDevice for TestDevice {
                                 rows_per_image: destination.layout.rows_per_image,
                             });
                         }
-                        TransferCommand::WriteBuffer { .. } | TransferCommand::WriteTexture { .. }
-                            if self.resources => {}
+                        TransferCommand::WriteBuffer { buffer, offset, data } if self.resources => {
+                            if self.memory {
+                                let Some(dst) = state.buffers.get_mut(&buffer) else {
+                                    return Err(RhiError::InvalidHandle {
+                                        kind: ObjectHandle::Buffer(buffer).kind(),
+                                        bits: ObjectHandle::Buffer(buffer).bits(),
+                                    });
+                                };
+                                let start = offset as usize;
+                                dst[start..start + data.len()].copy_from_slice(&data);
+                            }
+                        }
+                        TransferCommand::WriteTexture {
+                            destination,
+                            layout,
+                            size,
+                            data,
+                        } if self.resources => {
+                            if self.memory {
+                                let Some(tex) = state.textures.get_mut(&destination.texture) else {
+                                    return Err(RhiError::InvalidHandle {
+                                        kind: ObjectHandle::Texture(destination.texture).kind(),
+                                        bits: ObjectHandle::Texture(destination.texture).bits(),
+                                    });
+                                };
+                                let row_bytes = (size.width as usize) * tex.bpp;
+                                let src_stride = layout.bytes_per_row.map_or(row_bytes, |v| v as usize);
+                                let dst_stride = (tex.width as usize) * tex.bpp;
+                                let base = layout.offset as usize;
+                                for row in 0..size.height as usize {
+                                    let src = &data[base + row * src_stride..base + row * src_stride + row_bytes];
+                                    let dst = &mut tex.bytes[row * dst_stride..row * dst_stride + row_bytes];
+                                    dst.copy_from_slice(src);
+                                }
+                            }
+                        }
+                        TransferCommand::CopyBufferToBuffer {
+                            source,
+                            source_offset,
+                            destination,
+                            destination_offset,
+                            size,
+                        } if self.resources => {
+                            if self.memory {
+                                let Some(bytes) = state.buffers.get(&source).map(|src| {
+                                    let start = source_offset as usize;
+                                    src[start..start + size as usize].to_vec()
+                                }) else {
+                                    return Err(RhiError::InvalidHandle {
+                                        kind: ObjectHandle::Buffer(source).kind(),
+                                        bits: ObjectHandle::Buffer(source).bits(),
+                                    });
+                                };
+                                let Some(dst) = state.buffers.get_mut(&destination) else {
+                                    return Err(RhiError::InvalidHandle {
+                                        kind: ObjectHandle::Buffer(destination).kind(),
+                                        bits: ObjectHandle::Buffer(destination).bits(),
+                                    });
+                                };
+                                let start = destination_offset as usize;
+                                dst[start..start + bytes.len()].copy_from_slice(&bytes);
+                            }
+                        }
                         _ => panic!("unexpected transfer command"),
                     }
                 }
@@ -386,6 +535,22 @@ impl RhiDevice for TestDevice {
     }
 
     fn map_buffer<'a>(&'a self, readback: BufferReadback, mut visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
+        if self.memory {
+            let bytes = {
+                let state = self.state();
+                let Some(buf) = state.buffers.get(&readback.buffer) else {
+                    return Box::pin(async move {
+                        Err(RhiError::InvalidHandle {
+                            kind: ObjectHandle::Buffer(readback.buffer).kind(),
+                            bits: ObjectHandle::Buffer(readback.buffer).bits(),
+                        })
+                    });
+                };
+                buf[readback.range.start as usize..readback.range.end as usize].to_vec()
+            };
+            visit(&bytes);
+            return Box::pin(async { Ok(()) });
+        }
         if self.resources {
             let bytes = {
                 let state = self.state();
@@ -413,17 +578,38 @@ impl RhiDevice for TestDevice {
         assert!(self.resources, "unexpected buffer allocation");
         let mut state = self.state();
         state.buffer_usages.push(descriptor.usage);
-        Ok(BufferHandle::from_parts(state.next_object(), 1).unwrap())
+        let handle = BufferHandle::from_parts(state.next_object(), 1).unwrap();
+        if self.memory {
+            state.buffers.insert(handle, vec![0; descriptor.size as usize]);
+        }
+        Ok(handle)
     }
-    fn create_texture(&self, _: &TextureDescriptor) -> RhiResult<TextureHandle> {
+    fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
         assert!(self.resources, "unexpected texture allocation");
-        Ok(TextureHandle::from_parts(self.state().next_object(), 1).unwrap())
+        let mut state = self.state();
+        let handle = TextureHandle::from_parts(state.next_object(), 1).unwrap();
+        if self.memory {
+            let bpp = format_bpp(descriptor.format);
+            let size = (descriptor.size.width as usize) * (descriptor.size.height as usize) * bpp;
+            state.textures.insert(
+                handle,
+                TextureData {
+                    width: descriptor.size.width,
+                    bpp,
+                    bytes: vec![0; size],
+                },
+            );
+        }
+        Ok(handle)
     }
     fn create_texture_view(&self, _: TextureHandle, _: &TextureViewDescriptor) -> RhiResult<TextureViewHandle> {
         assert!(self.resources, "unexpected texture view");
         Ok(TextureViewHandle::from_parts(self.state().next_object(), 1).unwrap())
     }
     fn create_sampler(&self, _: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
+        if self.memory {
+            return Ok(SamplerHandle::from_parts(self.state().next_object(), 1).unwrap());
+        }
         panic!("unexpected sampler")
     }
     fn create_shader(&self, _: &ShaderDescriptor) -> RhiResult<ShaderHandle> {

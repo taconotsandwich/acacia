@@ -168,19 +168,12 @@ pub extern "C" fn acacia_test_world_assemble_renderers(quality_levels: u32) -> a
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_drain_dropped_handles() -> acacia_scripting_core::StatusCode {
-    use acacia_ecs::{IntoSystem, System};
     use acacia_scripting_core::StatusCode;
     acacia_ffi_abi::guard(|| {
         let drained = acacia_scripting_core::ffi::access::write_world(|world| {
-            let mut textures = acacia_gpu::plugin::drain_dropped_textures_system.into_system();
-            textures.initialize(world);
-            textures.run(world);
+            acacia_gpu::plugin::drain_dropped_textures_system(world);
             #[cfg(feature = "acacia-compute")]
-            {
-                let mut compute = acacia_gpu::plugin::drain_dropped_compute_objects_system.into_system();
-                compute.initialize(world);
-                compute.run(world);
-            }
+            acacia_gpu::plugin::drain_dropped_compute_objects_system(world);
             acacia_render::engine::drain_dropped_readbacks_system(world);
             #[cfg(feature = "acacia-rendering3d")]
             acacia_render3d::engine::drain_dropped_runtime_meshes(world);
@@ -294,6 +287,172 @@ unsafe fn load_document<T: acacia_core::Asset>(bytes: *const u8, len: i32, out_i
             None => {
                 set_last_error("no test world with an asset server is installed on this thread");
                 false
+            }
+        }
+    })
+}
+
+#[cfg(feature = "acacia-compute")]
+thread_local! {
+    static READBACK_APP: std::cell::RefCell<Option<(u64, acacia_scripting_core::ffi::world_ptr::InstalledWorld<App>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(feature = "acacia-compute")]
+fn readback_app_world(app: &mut App) -> &mut World {
+    &mut app.world
+}
+
+/// Pin a fresh `App` with `GpuPlugin` (backed by `acacia-gpu`'s in-memory
+/// `TestDevice`) and `GpuComputePlugin` on this thread. Returns its handle, or
+/// zero when a world is already pinned here.
+#[cfg(feature = "acacia-compute")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_compute_readback_world_install() -> u64 {
+    acacia_ffi_abi::guard(|| {
+        let gpu = acacia_gpu::test_helpers::backend::Fixture::with_memory().gpu;
+        let mut app = Box::new(App::new());
+        app.add_plugins(MinimalPlugins);
+        acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
+        app.add_plugin(acacia_gpu::GpuComputePlugin);
+        let handle = &*app as *const App as u64;
+        let Ok(app) = acacia_scripting_core::ffi::world_ptr::InstalledWorld::install(app, readback_app_world) else {
+            set_last_error("script world pointer already set");
+            return 0;
+        };
+        READBACK_APP.with(|slot| *slot.borrow_mut() = Some((handle, app)));
+        handle
+    })
+}
+
+/// Unpin and free an app from [`acacia_test_compute_readback_world_install`].
+#[cfg(feature = "acacia-compute")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_compute_readback_world_uninstall(handle: u64) -> bool {
+    acacia_ffi_abi::guard(|| {
+        let removed = READBACK_APP.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let pinned = slot
+                .as_mut()
+                .is_some_and(|(pinned, app)| *pinned == handle && app.try_uninstall());
+            if pinned { slot.take() } else { None }
+        });
+        let uninstalled = removed.is_some();
+        drop(removed);
+        uninstalled
+    })
+}
+
+/// Run one frame of the pinned compute-readback app (`app.update()` when
+/// `unrendered == 0`, or `FrameExecution::UpdateOnly` + `end_unrendered_frame`
+/// otherwise).
+#[cfg(feature = "acacia-compute")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_compute_readback_step(handle: u64, unrendered: u8) -> bool {
+    acacia_ffi_abi::guard(|| {
+        READBACK_APP
+            .with(|slot| {
+                let mut slot = slot.borrow_mut();
+                let (_, app) = slot.as_mut().filter(|(pinned, _)| *pinned == handle)?;
+                app.with_owner(|app| {
+                    if unrendered == 0 {
+                        app.update();
+                    } else {
+                        app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+                        app.end_unrendered_frame();
+                    }
+                });
+                Some(())
+            })
+            .is_some()
+    })
+}
+
+/// Upload `len` tightly packed pixel bytes into the GPU color texture of
+/// `render_texture_handle`, allocating its GPU target first if needed.
+///
+/// # Safety
+///
+/// `pixels` must point to `len` readable bytes when `len > 0`.
+#[cfg(feature = "acacia-compute")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_compute_readback_fill_texture(
+    render_texture_handle: u64,
+    pixels: *const u8,
+    len: i32,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_gpu::api::TexelCopyTextureInfo;
+    use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureStore};
+    use acacia_rhi::{BufferDataLayout, Extent3d, Handle, Origin3d, TextureAspect};
+    use acacia_scripting_core::StatusCode;
+    use acacia_scripting_core::ffi::world_ptr::with_world_mut;
+
+    acacia_ffi_abi::guard(|| {
+        if pixels.is_null() || len <= 0 {
+            set_last_error("pixel buffer must be non-null and non-empty");
+            return StatusCode::InvalidArgument;
+        }
+        // SAFETY: caller guarantees `pixels` is valid for `len` readable bytes.
+        let data = unsafe { std::slice::from_raw_parts(pixels, len as usize) };
+        match with_world_mut(|world| {
+            let Some(gpu) = world.get_resource::<GpuDevice>().map(|g| g.clone()) else {
+                set_last_error("no GpuDevice installed");
+                return StatusCode::InternalError;
+            };
+            let rt_h = Handle::from_bits(render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
+            let result = world.resource_scope::<TextureStore, _>(|world, mut textures| {
+                let mut rt_reg = world.resource_mut::<RenderTextureRegistry>();
+                let Some(target) = rt_reg.ensure_gpu_target(rt_h, &gpu, &mut textures) else {
+                    return Err("invalid RenderTexture handle".to_owned());
+                };
+                let rt = rt_reg.get(rt_h).unwrap();
+                let bpp = rt.format.bytes_per_pixel();
+                let tex = textures.texture(target.color_texture).unwrap();
+                gpu.write_texture(
+                    TexelCopyTextureInfo {
+                        texture: tex,
+                        mip_level: 0,
+                        origin: Origin3d::default(),
+                        aspect: TextureAspect::All,
+                    },
+                    data,
+                    BufferDataLayout {
+                        offset: 0,
+                        bytes_per_row: Some(rt.width * bpp as u32),
+                        rows_per_image: Some(rt.height),
+                    },
+                    Extent3d {
+                        width: rt.width,
+                        height: rt.height,
+                        depth_or_array_layers: 1,
+                    },
+                )
+                .map_err(|error| error.to_string())
+            });
+            match result {
+                Some(Ok(_)) => StatusCode::Ok,
+                Some(Err(message)) => {
+                    set_last_error(&message);
+                    if message == "invalid RenderTexture handle" {
+                        StatusCode::InvalidArgument
+                    } else {
+                        StatusCode::InternalError
+                    }
+                }
+                None => {
+                    set_last_error("no TextureStore installed");
+                    StatusCode::InternalError
+                }
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
     })

@@ -394,6 +394,13 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
             "acacia_test_world_assemble_renderers",
             "acacia_test_world_drain_dropped_handles",
         ],
+        #[cfg(all(feature = "test-fixtures", feature = "acacia-compute"))]
+        &[
+            "acacia_test_compute_readback_world_install",
+            "acacia_test_compute_readback_world_uninstall",
+            "acacia_test_compute_readback_step",
+            "acacia_test_compute_readback_fill_texture",
+        ],
         #[cfg(all(feature = "test-fixtures", any(feature = "dimension-2d", feature = "dimension-3d")))]
         &["acacia_test_world_load_zone_profile"],
         #[cfg(feature = "test-fixtures")]

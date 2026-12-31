@@ -205,3 +205,338 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let expected = vec![200.0 + 150.0 * 256.0 + 50.0 * 65536.0; (SIDE * SIDE) as usize];
     assert_eq!(texels(&gpu, &texture_store, color), expected);
 }
+
+#[test]
+fn buffer_readback_requested_in_dispatch_frame_reads_post_dispatch_bytes() {
+    use acacia_app::App;
+    use acacia_gpu::{
+        BufferReadbackQueue, ComputeBufferType, GpuComputePlugin, GpuPlugin, ReadbackRegistry, ReadbackStatus,
+    };
+
+    const ADD_100: &str = "
+@group(0) @binding(0) var<storage, read_write> values: array<u32>;
+
+@compute @workgroup_size(4, 1, 1)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    values[id.x] = values[id.x] + 100u;
+}
+";
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let package = compute_package(&gpu, ADD_100);
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+
+    let shader = app
+        .world
+        .resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            let mut modules = world.resource_mut::<ShaderModuleStore>();
+            shaders.load_package(package, &gpu, &mut modules).unwrap()
+        })
+        .unwrap();
+    let buffer = {
+        let mut buffers = app.world.resource_mut::<ComputeBufferRegistry>();
+        let handle = buffers.create(4, 4, ComputeBufferType::Default).unwrap();
+        let initial: Vec<u8> = [1u32, 2, 3, 4].iter().flat_map(|v| v.to_le_bytes()).collect();
+        assert!(buffers.set_data(handle, &initial));
+        handle
+    };
+    assert!(
+        app.world
+            .resource_mut::<ComputeShaderRegistry>()
+            .set_buffer_binding(shader, "values", buffer.value())
+    );
+
+    // Queue dispatch, both Rust and C# registry readbacks, and drop the buffer
+    // in the same frame before app.update().
+    let kernel = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .find_kernel(shader, "main")
+        .unwrap();
+    app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: kernel,
+        size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
+    });
+    let rust_request = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buffer);
+    let csharp_slot = app.world.resource_mut::<ReadbackRegistry>().request_pending();
+    app.world
+        .resource_mut::<BufferReadbackQueue>()
+        .enqueue_registry(buffer, csharp_slot);
+    app.world
+        .resource::<ComputeBufferRegistry>()
+        .dropped_handles()
+        .push(buffer);
+
+    app.update();
+
+    assert!(
+        app.world.resource::<ComputeBufferRegistry>().get(buffer).is_none(),
+        "ComputeRelease must still destroy the dropped buffer after BufferReadback"
+    );
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !rust_request.done() && !rust_request.has_error() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(rust_request.done());
+    let mut bytes = Vec::new();
+    assert!(rust_request.get_data_into(&mut bytes));
+    let got_rust: Vec<u32> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&chunk| u32::from_le_bytes(chunk))
+        .collect();
+    assert_eq!(
+        got_rust,
+        vec![101, 102, 103, 104],
+        "Rust buffer readback requested in the dispatch frame must read the dispatch output"
+    );
+
+    while app
+        .world
+        .resource_mut::<ReadbackRegistry>()
+        .poll(csharp_slot, Some(&gpu))
+        == Some(ReadbackStatus::Pending)
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(
+        app.world.resource::<ReadbackRegistry>().status(csharp_slot),
+        Some(ReadbackStatus::Done)
+    );
+    let got_csharp: Vec<u32> = app
+        .world
+        .resource::<ReadbackRegistry>()
+        .get_data(csharp_slot)
+        .unwrap()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&chunk| u32::from_le_bytes(chunk))
+        .collect();
+    assert_eq!(
+        got_csharp,
+        vec![101, 102, 103, 104],
+        "C# buffer readback requested in the dispatch frame must read the dispatch output"
+    );
+}
+
+#[test]
+fn render_texture_readbacks_requested_in_dispatch_frame_read_current_frame_in_both_languages() {
+    use acacia_app::App;
+    use acacia_gpu::{GpuComputePlugin, GpuPlugin, ReadbackRegistry, ReadbackStatus, TextureReadbackQueue};
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let package = compute_package(&gpu, SOURCE);
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+
+    let shader = app
+        .world
+        .resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            let mut modules = world.resource_mut::<ShaderModuleStore>();
+            shaders.load_package(package, &gpu, &mut modules).unwrap()
+        })
+        .unwrap();
+    let image = app
+        .world
+        .resource_scope::<RenderTextureRegistry, _>(|world, mut render_textures| {
+            let mut textures = world.resource_mut::<TextureStore>();
+            let handle = render_textures
+                .create_with_gpu(SIDE, SIDE, TextureFormat::R32Float, &gpu, &mut textures)
+                .unwrap();
+            let color = RenderTextureState::of(render_textures.get(handle).unwrap())
+                .color_texture
+                .unwrap();
+            let zeros = vec![0u8; (SIDE * SIDE * 4) as usize];
+            textures
+                .write(
+                    &gpu,
+                    color,
+                    &zeros,
+                    acacia_rhi::BufferDataLayout {
+                        offset: 0,
+                        bytes_per_row: Some(SIDE * 4),
+                        rows_per_image: Some(SIDE),
+                    },
+                    acacia_rhi::Extent3d {
+                        width: SIDE,
+                        height: SIDE,
+                        depth_or_array_layers: 1,
+                    },
+                )
+                .unwrap();
+            handle
+        })
+        .unwrap();
+    assert_eq!(
+        app.world
+            .resource_mut::<ComputeShaderRegistry>()
+            .set_storage_texture_binding(shader, "image", image, TextureFormat::R32Float, 1),
+        Ok(())
+    );
+
+    let kernel = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .find_kernel(shader, "main")
+        .unwrap();
+    app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: kernel,
+        size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
+    });
+    let rust_request = app.world.resource_mut::<TextureReadbackQueue>().enqueue(image);
+    let csharp_slot = app.world.resource_mut::<ReadbackRegistry>().request_pending();
+    app.world
+        .resource_mut::<TextureReadbackQueue>()
+        .enqueue_registry(image, csharp_slot);
+
+    app.update();
+
+    let expected: Vec<f32> = (0..SIDE * SIDE).map(|index| index as f32 + 0.5).collect();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !rust_request.done() && !rust_request.has_error() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(rust_request.done());
+    let mut rust_bytes = Vec::new();
+    assert!(rust_request.get_data_into(&mut rust_bytes));
+    let got_rust: Vec<f32> = rust_bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&chunk| f32::from_le_bytes(chunk))
+        .collect();
+    assert_eq!(got_rust, expected);
+
+    while app
+        .world
+        .resource_mut::<ReadbackRegistry>()
+        .poll(csharp_slot, Some(&gpu))
+        == Some(ReadbackStatus::Pending)
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(
+        app.world.resource::<ReadbackRegistry>().status(csharp_slot),
+        Some(ReadbackStatus::Done)
+    );
+    let got_csharp: Vec<f32> = app
+        .world
+        .resource::<ReadbackRegistry>()
+        .get_data(csharp_slot)
+        .unwrap()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&chunk| f32::from_le_bytes(chunk))
+        .collect();
+    assert_eq!(got_csharp, expected);
+}
+
+#[test]
+fn frame_one_buffer_readback_is_isolated_from_frame_two_overwrite() {
+    use acacia_app::App;
+    use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, GpuComputePlugin, GpuPlugin};
+
+    const ADD_100: &str = "
+@group(0) @binding(0) var<storage, read_write> values: array<u32>;
+
+@compute @workgroup_size(4, 1, 1)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    values[id.x] = values[id.x] + 100u;
+}
+";
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let package = compute_package(&gpu, ADD_100);
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+
+    let shader = app
+        .world
+        .resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            let mut modules = world.resource_mut::<ShaderModuleStore>();
+            shaders.load_package(package, &gpu, &mut modules).unwrap()
+        })
+        .unwrap();
+    let buffer = app
+        .world
+        .resource_mut::<ComputeBufferRegistry>()
+        .create(4, 4, ComputeBufferType::Default)
+        .unwrap();
+    assert!(
+        app.world
+            .resource_mut::<ComputeShaderRegistry>()
+            .set_buffer_binding(shader, "values", buffer.value())
+    );
+    let kernel = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .find_kernel(shader, "main")
+        .unwrap();
+
+    // Frame 1: upload [1, 2, 3, 4], dispatch (+100 -> [101..104]), request readback.
+    let frame1_in: Vec<u8> = [1u32, 2, 3, 4].iter().flat_map(|v| v.to_le_bytes()).collect();
+    assert!(
+        app.world
+            .resource_mut::<ComputeBufferRegistry>()
+            .set_data(buffer, &frame1_in)
+    );
+    app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: kernel,
+        size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
+    });
+    let req1 = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buffer);
+    app.update();
+
+    // Frame 2: immediately overwrite with [500, 600, 700, 800], dispatch (+100 -> [600..900]).
+    let frame2_in: Vec<u8> = [500u32, 600, 700, 800].iter().flat_map(|v| v.to_le_bytes()).collect();
+    assert!(
+        app.world
+            .resource_mut::<ComputeBufferRegistry>()
+            .set_data(buffer, &frame2_in)
+    );
+    app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: kernel,
+        size: ComputeDispatchSize::groups([1, 1, 1]).unwrap(),
+    });
+    let req2 = app.world.resource_mut::<BufferReadbackQueue>().enqueue(buffer);
+    app.update();
+
+    let read_u32s = |req: &acacia_gpu::GpuReadbackRequest| -> Vec<u32> {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !req.done() && !req.has_error() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert!(req.done());
+        let mut bytes = Vec::new();
+        assert!(req.get_data_into(&mut bytes));
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&chunk| u32::from_le_bytes(chunk))
+            .collect()
+    };
+
+    assert_eq!(read_u32s(&req1), vec![101, 102, 103, 104]);
+    assert_eq!(read_u32s(&req2), vec![600, 700, 800, 900]);
+}

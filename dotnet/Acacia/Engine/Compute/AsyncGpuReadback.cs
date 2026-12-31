@@ -9,7 +9,8 @@ namespace Acacia.Engine.Compute;
 public static class AsyncGpuReadback
 {
     /// <summary>
-    /// Request a readback from a compute buffer.
+    /// Request a readback from a compute buffer. The GPU copy runs at the end
+    /// of the current frame after compute dispatches and rendering.
     /// </summary>
     public static GpuReadbackRequest Request(ComputeBuffer src)
     {
@@ -26,7 +27,8 @@ public static class AsyncGpuReadback
     }
 
     /// <summary>
-    /// Request a readback from a render texture.
+    /// Request a readback from a render texture. The GPU copy runs at the end
+    /// of the current frame after compute dispatches and rendering.
     /// </summary>
     public static GpuReadbackRequest Request(RenderTexture src)
     {

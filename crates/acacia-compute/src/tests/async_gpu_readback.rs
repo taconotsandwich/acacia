@@ -1,23 +1,54 @@
-use acacia_gpu::{ComputeBufferType, RenderTextureRegistry, TextureReadbackQueue};
+use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, RenderTextureRegistry, TextureReadbackQueue};
 use acacia_rendering_script::{RenderTexture, RenderTextureDescriptor};
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::*;
 
 #[test]
-fn request_buffer_reports_a_world_without_a_gpu_device() {
+fn request_buffer_reports_a_world_without_a_readback_queue() {
     let mut harness = ScriptHarness::new();
     harness.insert_resource(ComputeBufferRegistry::new());
-    harness.insert_resource(BufferStore::new());
     let node = harness.spawn();
     harness.ctx(node, |ctx| {
         let buffer = ComputeBuffer::new(ctx, 1, 4, ComputeBufferType::Default).unwrap();
 
         assert_eq!(
             AsyncGpuReadback::request_buffer(ctx, &buffer).err(),
-            Some(ComputeBufferError::MissingResource("GpuDevice"))
+            Some(ComputeBufferError::MissingResource("BufferReadbackQueue"))
         );
     });
+}
+
+#[test]
+fn request_buffer_queues_without_a_gpu_device_or_submission_and_refuses_dead_handles() {
+    let mut harness = ScriptHarness::new();
+    harness.insert_resource(ComputeBufferRegistry::new());
+    harness.insert_resource(BufferReadbackQueue::new());
+    let node = harness.spawn();
+
+    let request = harness.ctx(node, |ctx| {
+        let buffer = ComputeBuffer::new(ctx, 1, 4, ComputeBufferType::Default).unwrap();
+        let request = AsyncGpuReadback::request_buffer(ctx, &buffer).unwrap();
+        assert_eq!(ctx.resource::<BufferReadbackQueue>().unwrap().len(), 1);
+        assert!(!request.done());
+        assert!(!request.has_error());
+        assert!(request.get_data().is_none());
+
+        assert!(
+            ctx.resource_mut::<ComputeBufferRegistry>()
+                .unwrap()
+                .destroy(buffer.handle())
+        );
+        assert_eq!(
+            AsyncGpuReadback::request_buffer(ctx, &buffer).err(),
+            Some(ComputeBufferError::GpuBufferUnavailable)
+        );
+        request
+    });
+
+    assert!(!request.done());
+    assert!(!request.has_error());
+    assert!(request.get_data().is_none());
 }
 
 #[test]
@@ -55,4 +86,42 @@ fn request_texture_queues_without_a_gpu_device_or_submission() {
     assert!(!request.done());
     assert!(!request.has_error());
     assert!(request.get_data().is_none());
+}
+
+#[test]
+fn declared_access_script_queues_buffer_and_texture_readbacks() {
+    use std::sync::Arc;
+
+    use acacia_script_rs::script::{Update, script};
+
+    #[script(access(call_write(ComputeBuffer, RenderTexture, AsyncGpuReadback)))]
+    #[derive(Clone, Default)]
+    struct ReadbackRequester {
+        buffer_req: Option<Arc<GpuReadbackRequest>>,
+        texture_req: Option<Arc<GpuReadbackRequest>>,
+    }
+
+    impl Update for ReadbackRequester {
+        fn update(&mut self, cx: &mut ScriptCtx) {
+            let buffer = ComputeBuffer::new(cx, 1, 4, ComputeBufferType::Default).unwrap();
+            let texture = RenderTexture::new(cx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+            self.buffer_req = Some(Arc::new(AsyncGpuReadback::request_buffer(cx, &buffer).unwrap()));
+            self.texture_req = Some(Arc::new(AsyncGpuReadback::request_texture(cx, &texture).unwrap()));
+        }
+    }
+
+    let mut harness = ScriptHarness::new();
+    harness.insert_resource(ComputeBufferRegistry::new());
+    harness.insert_resource(RenderTextureRegistry::new());
+    harness.insert_resource(BufferReadbackQueue::new());
+    harness.insert_resource(TextureReadbackQueue::new());
+    let node = harness.spawn();
+    harness.attach(node, ReadbackRequester::default());
+
+    harness.update();
+
+    harness.ctx(node, |ctx| {
+        assert_eq!(ctx.resource::<BufferReadbackQueue>().unwrap().len(), 1);
+        assert_eq!(ctx.resource::<TextureReadbackQueue>().unwrap().len(), 1);
+    });
 }

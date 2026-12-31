@@ -1,8 +1,6 @@
 //! A project compute shader baked for the test device, and the texels it wrote.
 
-use std::time::{Duration, Instant};
-
-use acacia_gpu::{ComputeShaderPackage, GpuDevice, GpuTextureId, ReadbackRegistry, ReadbackStatus, TextureStore};
+use acacia_gpu::{ComputeShaderPackage, GpuDevice, GpuTextureId, TextureStore, read_texture_rgba8};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_shader_test_support::shader_backend;
 
@@ -24,16 +22,8 @@ pub(crate) fn compute_package(gpu: &GpuDevice, source: &str) -> ComputeShaderPac
 
 /// The values of an `R32Float` texture of `SIDE` by `SIDE` texels.
 pub(crate) fn texels(gpu: &GpuDevice, textures: &TextureStore, texture: GpuTextureId) -> Vec<f32> {
-    let mut readbacks = ReadbackRegistry::new();
-    let request = readbacks.request_gpu_texture(gpu, textures.texture(texture).unwrap(), (SIDE, SIDE), 4, false);
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while readbacks.poll(request, Some(gpu)) == Some(ReadbackStatus::Pending) && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert_eq!(readbacks.status(request), Some(ReadbackStatus::Done));
-    readbacks
-        .get_data(request)
-        .unwrap()
+    let bytes = pollster::block_on(read_texture_rgba8(gpu, textures.texture(texture).unwrap(), SIDE, SIDE));
+    bytes
         .as_chunks::<4>()
         .0
         .iter()

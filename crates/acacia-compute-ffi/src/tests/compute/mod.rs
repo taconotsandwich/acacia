@@ -597,7 +597,6 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
 fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
     use std::sync::Arc;
 
-    use acacia_ecs::system::{IntoSystem, System};
     use acacia_gpu::api::{ShaderArtifactPackage, ShaderEntryPoint};
     use acacia_gpu::compute_shader::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
     use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
@@ -643,10 +642,6 @@ fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
 
     let mut world_a = setup_world();
     let mut world_b = setup_world();
-    let mut drain_a = acacia_gpu::plugin::drain_dropped_compute_objects_system.into_system();
-    drain_a.initialize(&mut world_a);
-    let mut drain_b = acacia_gpu::plugin::drain_dropped_compute_objects_system.into_system();
-    drain_b.initialize(&mut world_b);
 
     let shader_a = world_a
         .resource_mut::<ComputeShaderRegistry>()
@@ -683,7 +678,7 @@ fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
         )
     );
 
-    drain_b.run(&mut world_b);
+    acacia_gpu::plugin::drain_dropped_compute_objects_system(&mut world_b);
     assert!(world_b.resource::<ComputeShaderRegistry>().get(shader_b).is_some());
     assert!(
         world_b
@@ -693,7 +688,7 @@ fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
     );
     assert!(world_b.resource::<ReadbackRegistry>().status(rb_b).is_some());
 
-    drain_a.run(&mut world_a);
+    acacia_gpu::plugin::drain_dropped_compute_objects_system(&mut world_a);
     assert!(world_a.resource::<ComputeShaderRegistry>().get(shader_a).is_none());
     assert!(
         world_a
