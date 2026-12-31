@@ -30,8 +30,8 @@ use crate::{MountedUIInstance, UIDocumentStore};
 /// callback where only shared `&World` access is available.
 pub type DeferredDomOp = Box<dyn FnOnce(&mut World) + Send + Sync>;
 
-/// Host seam pushing a deferred DOM mutation and any pre-reserved entities.
-pub type PushDomOp = fn(Vec<Entity>, DeferredDomOp);
+/// Host seam pushing a deferred DOM mutation.
+pub type PushDomOp = fn(DeferredDomOp);
 
 pub(crate) enum DomBackend<'w> {
     Direct(RefCell<&'w mut World>),
@@ -97,14 +97,11 @@ impl<'w> Document<'w> {
             DomBackend::Deferred { push, .. } => {
                 self.check_target(element)?;
                 let canvas = self.canvas;
-                push(
-                    Vec::new(),
-                    Box::new(move |world| {
-                        if let Err(error) = write(world) {
-                            log_refused_write(world, None, operation, canvas, element, error);
-                        }
-                    }),
-                );
+                push(Box::new(move |world| {
+                    if let Err(error) = write(world) {
+                        log_refused_write(world, None, operation, canvas, element, error);
+                    }
+                }));
                 Ok(queued)
             }
         }

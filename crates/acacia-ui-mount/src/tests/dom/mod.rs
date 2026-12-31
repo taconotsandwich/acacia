@@ -272,7 +272,7 @@ fn deferred_document_queues_writes_and_applies_them_on_flush() {
     thread_local! {
         static OPS: RefCell<Vec<DeferredDomOp>> = const { RefCell::new(Vec::new()) };
     }
-    fn push(_reserved: Vec<Entity>, op: DeferredDomOp) {
+    fn push(op: DeferredDomOp) {
         OPS.with(|ops| ops.borrow_mut().push(op));
     }
 
@@ -323,7 +323,7 @@ fn deferred_document_queues_writes_and_applies_them_on_flush() {
 
 #[test]
 fn a_listener_without_an_event_type_is_refused() {
-    fn push(_reserved: Vec<Entity>, _op: DeferredDomOp) {}
+    fn push(_op: DeferredDomOp) {}
     let listener = || {
         acacia_ui_api::engine::ui_listener(Arc::new(RecordingListener {
             log: Arc::default(),

@@ -34,7 +34,7 @@ thread_local! {
     static QUEUED: RefCell<Vec<DeferredDomOp>> = const { RefCell::new(Vec::new()) };
 }
 
-fn push(_reserved: Vec<Entity>, op: DeferredDomOp) {
+fn push(op: DeferredDomOp) {
     QUEUED.with(|queued| queued.borrow_mut().push(op));
 }
 

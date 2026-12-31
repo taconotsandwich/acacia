@@ -17,6 +17,7 @@
 // editor APIs instead of silently querying a dangling entity.
 #nullable enable
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Acacia.Engine.Physics;
 
 namespace Acacia.Engine.Terrain3D;
@@ -842,12 +843,13 @@ public sealed partial class Terrain3D : Component3D
         var (resolution, splatResolution) = ReadResolutions();
         ValidateTileContent(in data, resolution, splatResolution, method);
 
+        byte[] holeFlags = HoleFlags(data.Holes);
         StatusCode status;
         unsafe
         {
             fixed (float* heightsPtr = data.Heights)
             fixed (byte* splatsPtr = data.Splats)
-            fixed (bool* holesPtr = data.Holes)
+            fixed (byte* holesPtr = holeFlags)
             {
                 if (isCreate)
                 {
@@ -860,7 +862,7 @@ public sealed partial class Terrain3D : Component3D
                         (nint)splatsPtr,
                         (uint)data.Splats.Length,
                         (nint)holesPtr,
-                        (uint)data.Holes.Length
+                        (uint)holeFlags.Length
                     );
                 }
                 else
@@ -874,12 +876,27 @@ public sealed partial class Terrain3D : Component3D
                         (nint)splatsPtr,
                         (uint)data.Splats.Length,
                         (nint)holesPtr,
-                        (uint)data.Holes.Length
+                        (uint)holeFlags.Length
                     );
                 }
             }
         }
         ThrowIfContentFailed(status, method);
+    }
+
+    /// <summary>
+    /// The hole flags as the C ABI takes them: one byte a texel, 1 for a hole and 0 for ground,
+    /// whatever bits a <see cref="bool"/> of <paramref name="holes"/> holds.
+    /// </summary>
+    internal static byte[] HoleFlags(ReadOnlySpan<bool> holes)
+    {
+        if (holes.IsEmpty)
+            return [];
+        ReadOnlySpan<byte> bits = MemoryMarshal.AsBytes(holes);
+        byte[] flags = new byte[bits.Length];
+        for (int i = 0; i < bits.Length; i++)
+            flags[i] = bits[i] != 0 ? (byte)1 : (byte)0;
+        return flags;
     }
 
     // Checks that need no terrain run before the entity guard; checks

@@ -217,10 +217,6 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.ExternalAcceleration = new Vector3(0f, float.NaN, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.Gravity = new Vector3(float.PositiveInfinity, 0f, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClothSkinningCoefficient(-0.01f, 0f));
-
-        Assert.Equal(1.0f, cloth.StretchStiffness);
-        Assert.Equal(10u, cloth.SolverFrequency);
-        Assert.Equal(new Vector3(0f, -9.81f, 0f), cloth.Gravity);
     }
 
     [Fact]

@@ -23799,6 +23799,246 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the stretch stiffness of the cloth (0..1).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_stretch_stiffness")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_stretch_stiffness_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_stretch_stiffness(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_stretch_stiffness_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_stretch_stiffness_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_stretch_stiffness", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the bend stiffness of the cloth (0..1).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_bend_stiffness")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_bend_stiffness_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_bend_stiffness(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_bend_stiffness_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_bend_stiffness_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_bend_stiffness", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the damping factor of the cloth (0..1).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_damping")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_damping_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_damping(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_damping_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_damping_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_damping", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the external acceleration vector applied to the cloth.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_external_acceleration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_external_acceleration_native(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_z);
+
+    internal static StatusCode acacia_cloth_get_external_acceleration(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_external_acceleration_native(entity, out_x, out_y, out_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_external_acceleration_native(entity, out_x, out_y, out_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_external_acceleration", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the gravity vector applied to the cloth while gravity is on.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_gravity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_gravity_native(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_z);
+
+    internal static StatusCode acacia_cloth_get_gravity(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_gravity_native(entity, out_x, out_y, out_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_gravity_native(entity, out_x, out_y, out_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_gravity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read whether gravity is applied to the cloth: 1 when it is, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_use_gravity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_use_gravity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_use_gravity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_use_gravity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_use_gravity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_use_gravity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the friction coefficient of the cloth (0..1).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_friction")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_friction_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_friction(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_friction_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_friction_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_friction", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the self-collision distance. 0 means self-collision is off.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_self_collision_distance")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_self_collision_distance_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_self_collision_distance(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_self_collision_distance_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_self_collision_distance_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_self_collision_distance", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the world collision skin thickness.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_world_collision_distance")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_world_collision_distance_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_world_collision_distance(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_world_collision_distance_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_world_collision_distance_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_world_collision_distance", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
+    /// <summary>Read the solver frequency (number of substeps per simulation tick).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_get_solver_frequency")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_cloth_get_solver_frequency_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cloth_get_solver_frequency(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_get_solver_frequency_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_get_solver_frequency_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_get_solver_frequency", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Allocate a new SpatialMap3D with the given root bounds and subdivision configuration. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_spatial_map3d_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map3d_new")]

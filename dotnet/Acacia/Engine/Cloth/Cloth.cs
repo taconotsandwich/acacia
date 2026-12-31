@@ -7,6 +7,10 @@ namespace Acacia.Engine.Cloth;
 /// Cloth simulation component providing Position-Based Dynamics (PBD) cloth
 /// solving for fabric, capes, flags, banners, and soft-body deformation.
 /// </summary>
+/// <remarks>
+/// Every property reads and writes the native component, so it shows the value
+/// the cloth was authored with until a script sets another.
+/// </remarks>
 public sealed partial class Cloth : Component3D
 {
     internal Cloth(Entity entity)
@@ -19,68 +23,99 @@ public sealed partial class Cloth : Component3D
     [Range(0f, 1f)]
     public float StretchStiffness
     {
-        get => _stretchStiffness;
+        get
+        {
+            float value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_stretch_stiffness(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_stretch_stiffness(Entity, value));
-            _stretchStiffness = value;
         }
     }
-    private float _stretchStiffness = 1.0f;
 
     /// <summary>Bend constraint stiffness (0..1). Default 0.0.</summary>
     [Range(0f, 1f)]
     public float BendStiffness
     {
-        get => _bendStiffness;
+        get
+        {
+            float value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_bend_stiffness(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_bend_stiffness(Entity, value));
-            _bendStiffness = value;
         }
     }
-    private float _bendStiffness = 0.0f;
 
     /// <summary>Velocity damping factor (0..1). Default 0.0.</summary>
     [Range(0f, 1f)]
     public float Damping
     {
-        get => _damping;
+        get
+        {
+            float value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_damping(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_damping(Entity, value));
-            _damping = value;
         }
     }
-    private float _damping = 0.0f;
 
     /// <summary>Constant external acceleration applied to all cloth particles (wind, etc.).</summary>
     public Vector3 ExternalAcceleration
     {
-        get => _externalAcceleration;
+        get
+        {
+            float x,
+                y,
+                z;
+            unsafe
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_cloth_get_external_acceleration(Entity, (nint)(&x), (nint)(&y), (nint)(&z))
+                );
+            }
+            return new Vector3(x, y, z);
+        }
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_external_acceleration(Entity, value.X, value.Y, value.Z));
-            _externalAcceleration = value;
         }
     }
-    private Vector3 _externalAcceleration;
 
     /// <summary>Whether gravity is applied. Default true.</summary>
     public bool UseGravity
     {
-        get => _useGravity;
-        set
+        get
         {
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_use_gravity(Entity, value ? (byte)1 : (byte)0));
-            _useGravity = value;
+            byte value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_use_gravity(Entity, (nint)(&value)));
+            }
+            return value != 0;
         }
+        set { ThrowIfFailed(NativeMethods.acacia_cloth_set_use_gravity(Entity, value ? (byte)1 : (byte)0)); }
     }
-    private bool _useGravity = true;
 
     /// <summary>
     /// Gravity applied to all cloth particles while <see cref="UseGravity"/> is on.
@@ -88,60 +123,94 @@ public sealed partial class Cloth : Component3D
     /// </summary>
     public Vector3 Gravity
     {
-        get => _gravity;
+        get
+        {
+            float x,
+                y,
+                z;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_gravity(Entity, (nint)(&x), (nint)(&y), (nint)(&z)));
+            }
+            return new Vector3(x, y, z);
+        }
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_gravity(Entity, value.X, value.Y, value.Z));
-            _gravity = value;
         }
     }
-    private Vector3 _gravity = new(0f, -9.81f, 0f);
 
     /// <summary>Surface friction coefficient (0..1). Default 0.0.</summary>
     [Range(0f, 1f)]
     public float Friction
     {
-        get => _friction;
+        get
+        {
+            float value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_friction(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_friction(Entity, value));
-            _friction = value;
         }
     }
-    private float _friction = 0.0f;
 
     /// <summary>Self-collision distance. 0 disables self-collision. Default 0.0.</summary>
     public float SelfCollisionDistance
     {
-        get => _selfCollisionDistance;
+        get
+        {
+            float value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_self_collision_distance(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_self_collision_distance(Entity, value));
-            _selfCollisionDistance = value;
         }
     }
-    private float _selfCollisionDistance = 0.0f;
 
     /// <summary>World collision skin thickness. Default 0.0.</summary>
     public float WorldCollisionDistance
     {
-        get => _worldCollisionDistance;
+        get
+        {
+            float value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_world_collision_distance(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_cloth_set_world_collision_distance(Entity, value));
-            _worldCollisionDistance = value;
         }
     }
-    private float _worldCollisionDistance = 0.0f;
 
     /// <summary>Number of constraint solver substeps per tick. Default 10.</summary>
     public uint SolverFrequency
     {
-        get => _solverFrequency;
+        get
+        {
+            uint value;
+            unsafe
+            {
+                ThrowIfFailed(NativeMethods.acacia_cloth_get_solver_frequency(Entity, (nint)(&value)));
+            }
+            return value;
+        }
         set
         {
             if (value == 0)
@@ -151,10 +220,8 @@ public sealed partial class Cloth : Component3D
                     $"{nameof(value)} must be greater than zero."
                 );
             ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity, value));
-            _solverFrequency = value;
         }
     }
-    private uint _solverFrequency = 10;
 
     private static void ThrowIfFailed(StatusCode status)
     {

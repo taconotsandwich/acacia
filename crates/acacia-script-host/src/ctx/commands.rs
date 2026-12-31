@@ -32,7 +32,6 @@
 //! its docs for the per-arm timing.
 
 use alloc::boxed::Box;
-use alloc::vec::Vec;
 
 use acacia_core::{NodePose2D, NodePose3D};
 use acacia_ecs::{Entity, World};
@@ -59,8 +58,8 @@ pub enum ReparentMode {
 /// One deferred world mutation pushed through [`CommandSeam`].
 pub(crate) type WorldCommandOp = Box<dyn FnOnce(&mut World) + Send + Sync>;
 
-/// Seam function pointer enqueueing a world mutation with reserved entities.
-pub(crate) type PushWorldCommandFn = fn(Vec<Entity>, WorldCommandOp);
+/// Seam function pointer enqueueing a world mutation.
+pub(crate) type PushWorldCommandFn = fn(WorldCommandOp);
 
 /// The structural operations a [`ScriptCtx`] issues, as pointers into the image
 /// that owns the world and deferred-command queue.
@@ -110,7 +109,7 @@ pub struct CommandSeam {
     set_active: fn(Entity, bool),
     /// Enqueue a deep clone of `source`'s subtree onto the reserved `root`.
     clone_recursive_into: fn(Entity, Entity),
-    /// Enqueue a world mutation owning any pre-reserved entities.
+    /// Enqueue a world mutation.
     push_world_command: PushWorldCommandFn,
 }
 
@@ -144,14 +143,11 @@ impl CommandSeam {
             clone_recursive_into: |source, root| {
                 script_commands::push_command(CoreCommand::CloneRecursiveInto { source, root })
             },
-            push_world_command: |entities, command| {
+            push_world_command: |command| {
                 if !script_commands::is_deferred() {
                     panic!("structural commands require a deferred callback scope");
                 }
-                script_commands::push_reserved_world_command(entities, move |world| {
-                    command(world);
-                    StatusCode::Ok
-                });
+                script_commands::push_world_command(command);
             },
         }
     }
@@ -276,7 +272,7 @@ fn enqueue_created_node(
 impl ScriptCtx<'_> {
     /// Queue `command` in the image that owns the world.
     pub(crate) fn push_world_command(&self, command: WorldCommandOp) {
-        (self.seams().commands().push_world_command)(Vec::new(), command);
+        (self.seams().commands().push_world_command)(command);
     }
 
     /// Instantiate `prototype`: reserve a fresh entity id - returned immediately,

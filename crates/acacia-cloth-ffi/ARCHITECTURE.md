@@ -1,28 +1,32 @@
 # acacia-cloth-ffi
 
-The C ABI that C# scripts use for cloth: tuning the solver of a `Cloth`.
+The C ABI that C# scripts use for cloth: reading and tuning the solver of a
+`Cloth`.
 
 Package: `acacia-cloth`. Zone: runtime.
 
 ## Responsibilities
 
-- Sets the solver parameters of `Cloth`; the skinning coefficients and
+- Reads and sets the solver parameters of `Cloth`; the skinning coefficients and
   the `Collider3D` entities a cloth collides with are authored on the
   component and have no export.
-- Holds no cloth logic: each export validates and writes the component.
+- Holds no cloth logic: each export reads the component, or validates and
+  writes it.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The export table and `register` |
-| `config` | Solver parameters |
-| `common` | The checked component write and the argument-rejection status |
+| `config` | Setters of the solver parameters |
+| `get` | Getters of the solver parameters |
+| `common` | The component read, the checked component write and the argument-rejection status |
 | `component_probe` | `exists`: component kind `11` (cloth) |
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `cloth` table, ten exports.
+- `DOMAIN_FFI_EXPORTS`: the `cloth` table, twenty exports: a getter and a
+  setter for each of the ten solver parameters.
 
 ## Invariants and decisions
 
@@ -33,6 +37,10 @@ Package: `acacia-cloth`. Zone: runtime.
    `acacia_scripting_core::checked_write` and `acacia_cloth::engine`, so
    deferred dispatch records an overlay clone and queues the live write
    while immediate calls land at once.
+3. A getter reads through `acacia_scripting_core::checked_write::read_component`
+   under the overlay key the setters record, so a script reads back its own
+   deferred write in the same dispatch and the authored value otherwise. The
+   C# wrapper keeps no copy of a parameter.
 
 ## Dependencies
 
@@ -43,7 +51,8 @@ Package: `acacia-cloth`. Zone: runtime.
 ## Testing
 
 - `tests/integration/main.rs`: rejection before world access, a gravity
-  write landing on the component, and
+  write landing on the component, every getter reading an authored
+  component, a getter refusing a null output and a missing cloth, and
   `domain_table_registers_every_no_mangle_export`.
 - Steps: `breadth.acacia-cloth-ffi`, `fast.bindgen-consistency`.
 
