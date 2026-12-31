@@ -26,6 +26,33 @@ mod runner;
 #[path = "bench/storage.rs"]
 mod storage;
 
+/// The exit status of a gate on a machine without its baseline: what a
+/// verifier step exits with when it cannot run here.
+pub(super) const UNAVAILABLE_EXIT: u8 = 77;
+
+/// Why a command did not complete.
+#[derive(Debug)]
+pub(super) struct Failure {
+    pub(super) message: String,
+    /// The command could not run on this machine; nothing is wrong with the source.
+    pub(super) unavailable: bool,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            unavailable: false,
+        }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
 const COMMANDS: [&str; 9] = [
     "list",
     "check",
@@ -38,7 +65,7 @@ const COMMANDS: [&str; 9] = [
     "gate",
 ];
 
-pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
+pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, Failure> {
     if action == "help" {
         print_help();
         return Ok(false);
@@ -47,13 +74,14 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         return Err(format!(
             "unknown benchmark command '{action}'; expected one of {}",
             COMMANDS.join(", ")
-        ));
+        )
+        .into());
     }
     let gate_value = match env::var("ACACIA_BENCH_GATE") {
         Ok(value) => Some(value),
         Err(env::VarError::NotPresent) => None,
         Err(env::VarError::NotUnicode(value)) => {
-            return Err(format!("unknown ACACIA_BENCH_GATE value {value:?}"));
+            return Err(format!("unknown ACACIA_BENCH_GATE value {value:?}").into());
         }
     };
     let comparison_gate = storage::ComparisonGate::parse(gate_value.as_deref())?;
@@ -104,7 +132,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         "build" => {
             prepare::build(&root, &selection, &options.set, options.engine_profile.as_deref())?;
         }
-        "run" => return runner::run(&root, &selection, &options),
+        "run" => return Ok(runner::run(&root, &selection, &options)?),
         "show" => {
             let home = storage::namespace::Namespace::open(&storage::home()?, &root, "show")?.directory;
             for line in storage::latest_run_lines(&home, &options.set)? {
@@ -117,7 +145,12 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
             let open = || storage::namespace::Namespace::open(&storage::home()?, &root, action);
             if action == "gate" {
                 let targets = selection.targets.iter().map(|target| target.id.clone()).collect();
-                storage::require_baseline(&open()?.directory, &options.set, &name, &targets)?;
+                storage::require_baseline(&open()?.directory, &options.set, &name, &targets).map_err(|message| {
+                    Failure {
+                        message,
+                        unavailable: true,
+                    }
+                })?;
             }
             if action != "compare" {
                 runner::run(&root, &selection, &options)?;
@@ -131,7 +164,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
                 comparison_gate,
             )?;
             return if action == "gate" {
-                judged.gate().map(|()| false)
+                Ok(judged.gate().map(|()| false)?)
             } else {
                 Ok(judged.inconclusive > 0)
             };
@@ -160,8 +193,8 @@ fn print_help() {
     println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline;");
     println!("                       each verdict shows the baseline and current medians and the change.");
     println!("  record [SET|TARGET]   Run, then save the results as a named baseline.");
-    println!("  gate [SET|TARGET]     Run, then fail on a regression against a named baseline, on a");
-    println!("                       missing baseline, and when no sample could be judged.");
+    println!("  gate [SET|TARGET]     Run, then fail on a regression against a named baseline and when");
+    println!("                       no sample could be judged; exit {UNAVAILABLE_EXIT} without the baseline.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");
     println!();
     println!("Build, run, record and gate options:");
