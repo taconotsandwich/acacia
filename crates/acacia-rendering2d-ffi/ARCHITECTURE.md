@@ -51,7 +51,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Key types
 
 - `FfiCamera2D` and `FfiParallaxLayer`: POD records crossing the C ABI
-  for `Camera2D` and `ParallaxLayer`.
+  for `Camera2D` and `ParallaxLayer`, their layout asserted at compile
+  time against the C# structs.
 - `PendingCamera2D`, `PendingSpriteRenderer`, `PendingParallaxLayer`,
   `PendingSortingGroup`, and `PendingSpriteMask`: what a deferred
   callback has written and the flush has still to apply.

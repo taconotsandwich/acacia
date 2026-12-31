@@ -28,6 +28,32 @@ pub struct FfiCamera2D {
     pub upscale_filter: u8,
     pub smooth_camera: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiCamera2D>() == 128);
+    assert!(core::mem::offset_of!(FfiCamera2D, zoom) == 0);
+    assert!(core::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
+    assert!(core::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
+    assert!(core::mem::offset_of!(FfiCamera2D, background_color_b) == 12);
+    assert!(core::mem::offset_of!(FfiCamera2D, background_color_a) == 16);
+    assert!(core::mem::offset_of!(FfiCamera2D, viewport_x) == 20);
+    assert!(core::mem::offset_of!(FfiCamera2D, viewport_y) == 24);
+    assert!(core::mem::offset_of!(FfiCamera2D, viewport_width) == 28);
+    assert!(core::mem::offset_of!(FfiCamera2D, viewport_height) == 32);
+    assert!(core::mem::offset_of!(FfiCamera2D, target_texture) == 40);
+    assert!(core::mem::offset_of!(FfiCamera2D, zone_anchor) == 72);
+    assert!(core::mem::offset_of!(FfiCamera2D, culling_mask) == 80);
+    assert!(core::mem::offset_of!(FfiCamera2D, zone_layers) == 84);
+    assert!(core::mem::offset_of!(FfiCamera2D, priority) == 88);
+    assert!(core::mem::offset_of!(FfiCamera2D, clear_mode) == 92);
+    assert!(core::mem::offset_of!(FfiCamera2D, renderer_id) == 93);
+    assert!(core::mem::offset_of!(FfiCamera2D, scaling_mode) == 109);
+    assert!(core::mem::offset_of!(FfiCamera2D, framing_mode) == 110);
+    assert!(core::mem::offset_of!(FfiCamera2D, pixel_snap_mode) == 111);
+    assert!(core::mem::offset_of!(FfiCamera2D, reference_width) == 112);
+    assert!(core::mem::offset_of!(FfiCamera2D, reference_height) == 116);
+    assert!(core::mem::offset_of!(FfiCamera2D, upscale_filter) == 120);
+    assert!(core::mem::offset_of!(FfiCamera2D, smooth_camera) == 121);
+};
 
 /// FFI-safe `ParallaxLayer` scalar payload (`scroll_factor`, `repeat_size`, `autoscroll`).
 #[repr(C)]
