@@ -98,7 +98,6 @@ name = "acacia_runtime_texture_apply"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "update_mipmaps", type = "u8" },
 ]
 doc = "Upload the CPU buffer to the GPU texture. Currently marks dirty flag."
 

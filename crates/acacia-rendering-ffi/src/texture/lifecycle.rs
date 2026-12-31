@@ -83,7 +83,7 @@ pub extern "C" fn acacia_runtime_texture_destroy(handle: u64) -> StatusCode {
 /// Upload the texture to the GPU when GPU resources are available.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_runtime_texture_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_apply(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| apply(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))) {
             Some(status) => status,

@@ -5608,7 +5608,7 @@ acacia_status_code acacia_runtime_texture_set_pixel(uint64_t handle, int32_t x, 
 acacia_status_code acacia_runtime_texture_get_pixel(uint64_t handle, int32_t x, int32_t y, float* out_r, float* out_g, float* out_b, float* out_a);
 acacia_status_code acacia_runtime_texture_set_pixels(uint64_t handle, const uint8_t* data, int32_t len);
 acacia_status_code acacia_runtime_texture_get_pixels(uint64_t handle, uint8_t* out_data, int32_t buf_len);
-acacia_status_code acacia_runtime_texture_apply(uint64_t handle, uint8_t update_mipmaps);
+acacia_status_code acacia_runtime_texture_apply(uint64_t handle);
 acacia_status_code acacia_runtime_texture_get_width(uint64_t handle, uint32_t* out);
 acacia_status_code acacia_runtime_texture_get_height(uint64_t handle, uint32_t* out);
 acacia_status_code acacia_runtime_texture_set_filter_mode(uint64_t handle, uint8_t mode);
