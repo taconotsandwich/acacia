@@ -58,7 +58,9 @@ Package: `acacia-physics3d`. Zone: runtime.
 1. Building the plugin twice is a no-op: it returns when
    `PhysicsWorld3D` exists.
 2. Syncing a tracked body writes to Rapier only when its pose or settings
-   differ, so a resting body is not woken every step.
+   differ, so a resting body is not woken every step. Its collider takes
+   its collision groups from the collider it is synced with; synced with
+   none, the body loses its collider.
 3. A trimesh on a non-static body is decomposed into convex parts; a
    heightfield on a non-static body is refused with an error. A convex
    hull or trimesh Rapier rejects, and a `ColliderShape3D` this backend

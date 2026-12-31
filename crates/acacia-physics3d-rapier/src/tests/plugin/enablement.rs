@@ -34,6 +34,23 @@ fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
 }
 
 #[test]
+fn a_body_that_loses_its_collider_component_loses_its_collider() {
+    let mut app = ticking_app();
+    let entity = spawn_body(&mut app, Vec3::ZERO);
+    app.update();
+    assert!(has_collider(&app, entity));
+
+    app.world.remove_component::<Collider3D>(entity);
+    app.update();
+
+    assert!(
+        !has_collider(&app, entity),
+        "the collider of a removed component must leave the simulation"
+    );
+    assert!(has_body(&app, entity), "the body keeps simulating");
+}
+
+#[test]
 fn a_disabled_child_collider_leaves_the_simulation() {
     let mut app = ticking_app();
     let body = spawn_body(&mut app, Vec3::ZERO);

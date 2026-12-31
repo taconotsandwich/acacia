@@ -30,16 +30,22 @@ impl PhysicsBackend3D for RapierBackend3D {
         config: &PhysicsSettings3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
-            let groups = collider_interaction_groups(collider);
-            if let Some(handle) = self.lookup_collider(entity)
-                && self
-                    .core
-                    .collider_set
-                    .get(handle)
-                    .is_some_and(|collider| collider.collision_groups() != groups)
-                && let Some(collider) = self.core.collider_set.get_mut(handle)
-            {
-                collider.set_collision_groups(groups);
+            match (collider, self.lookup_collider(entity)) {
+                (Some(component), Some(handle)) => {
+                    let groups = collider_interaction_groups(Some(component));
+                    if self
+                        .core
+                        .collider_set
+                        .get(handle)
+                        .is_some_and(|collider| collider.collision_groups() != groups)
+                        && let Some(collider) = self.core.collider_set.get_mut(handle)
+                    {
+                        collider.set_collision_groups(groups);
+                    }
+                }
+                // The entity lost its collider component.
+                (None, Some(_)) => self.remove_collider(entity),
+                (_, None) => {}
             }
             let iso = isometry_to_rapier(global.position(), global.rotation());
             let Some(matches) = self
