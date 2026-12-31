@@ -1,13 +1,20 @@
-//! Every producer that renders into the lit 2D pass (`sprite_color` +
-//! `sprite_normal`) must write its effective `SortLayer` index as `f32` into
-//! `@location(1).a` (`SPRITE_NORMAL_FORMAT`) with `blend: None` (never
-//! blended) and discard `alpha <= 0.0` fragments so transparent margins never
-//! clobber lower layers.
+//! Guard for the lit 2D pass (`sprite_color` + `sprite_normal`).
 //!
-//! This guard walks every shipped workspace Rust target via `syn` and fails
-//! if any new crate targets `SPRITE_NORMAL_FORMAT`/`SPRITE_NORMAL_TARGET` or
-//! registers a `RenderDrawContributor2D`, or if any `ColorTargetState` for
-//! `SPRITE_NORMAL_FORMAT` enables blending.
+//! What this AST test proves across every shipped (non-test, non-bench,
+//! non-example) workspace Rust target walked via `source_modules::walk`:
+//! 1. **Per-crate producer inventory:** the exact set of crates whose non-test
+//!    Rust sources reference `SPRITE_NORMAL_FORMAT`, `SPRITE_NORMAL_TARGET`,
+//!    or `RenderDrawContributor2D::new` matches [`VERIFIED_LIT_2D_PRODUCERS`].
+//! 2. **No blended normal attachment:** no direct `ColorTargetState` literal
+//!    with `format: SPRITE_NORMAL_FORMAT` and no local helper function or
+//!    closure called with `SPRITE_NORMAL_FORMAT` enables blending (`blend`
+//!    must be `None`).
+//!
+//! Shader-side guarantees — writing `f32(sort_layer)` into `@location(1).a`
+//! and discarding only empty (`alpha <= 0`, `rgb <= 0`) fragments — are not
+//! checked by this Rust AST walk; they are proved by the real-GPU tests in
+//! `acacia-render-integration` (`render2d_camera_jobs::sort_layers`,
+//! `mixed_camera_jobs::lighting`) and `acacia-terrain2d-shader-aot`.
 
 use std::{
     collections::BTreeSet,
@@ -17,24 +24,26 @@ use std::{
 
 use acacia_dev_catalog::source_modules::{is_test_attribute, requires_test, walk};
 use syn::{
-    Attribute, Expr, ExprCall, ExprPath, ExprStruct, ImplItem, Item, Member, TraitItem,
+    Attribute, Expr, ExprCall, ExprClosure, ExprPath, ExprStruct, FnArg, ImplItem, Item, ItemFn, Local, Member, Pat,
+    TraitItem,
     visit::{self, Visit},
 };
 
 use crate::zones;
 
-/// Crates verified to produce the lit 2D pass with unblended `SortLayer`
-/// writes in `@location(1).a` and zero-alpha fragment discard:
+/// Crates inventoried as producers of the lit 2D pass:
 /// - `acacia-render2d`: sprites (`sprite_lit.wgsl`; custom sprite materials
-///   mask `@location(1)` with `ColorWrites::empty()` and count as layer 0).
+///   mask `@location(1)` with `ColorWrites::empty()`, so they keep the sort
+///   layer of any lit pixel beneath them and fall back to layer 0 only over
+///   empty background).
 /// - `acacia-tilemap`: `Tilemap2D` (`tilemap.wgsl`, `acacia::tilemap2d`).
 /// - `acacia-terrain2d`: `Terrain2D` (`terrain2d.wgsl`, `acacia::terrain2d`).
 /// - `acacia-animation2d`: `SkeletonRenderer` (`skeleton2d.wgsl`, `acacia::skeleton2d`).
 ///
 /// World text, world UI, and particles do not draw into the lit 2D pass.
-/// Adding a new producer here requires writing `f32(sort_layer)` into
-/// `@location(1).a` with `blend: None`, discarding `alpha <= 0.0`, and adding
-/// a real-GPU sort-layer pixel test.
+/// Adding a new producer crate here requires writing `f32(sort_layer)` into
+/// `@location(1).a` with `blend: None`, discarding only empty (`alpha <= 0`,
+/// `rgb <= 0`) fragments, and adding a real-GPU sort-layer pixel test.
 const VERIFIED_LIT_2D_PRODUCERS: [&str; 4] = [
     "acacia-animation2d",
     "acacia-render2d",
@@ -98,7 +107,8 @@ fn lit_2d_producers_are_inventoried_and_never_blend_normal_target() {
         producers, expected,
         "lit 2D pass producers changed (expected {expected:?}, found {producers:?}); \
          every lit 2D producer must write f32(sort_layer) into @location(1).a with blend: None, \
-         discard alpha <= 0.0, add a GPU sort-layer test, and update VERIFIED_LIT_2D_PRODUCERS"
+         discard empty (alpha <= 0, rgb <= 0) fragments, add a GPU sort-layer test, \
+         and update VERIFIED_LIT_2D_PRODUCERS"
     );
     assert!(
         blended_normal_targets.is_empty(),
@@ -137,6 +147,31 @@ fn the_lit_2d_guard_detects_new_producers_and_blended_normal_targets() {
     assert!(blended_normal.is_lit_2d_producer);
     assert_eq!(blended_normal.blended_normal_targets, 1);
 
+    let blended_via_closure = inspect_lit_2d_source(concat!(
+        "fn bad_closure() { ",
+        "let target = |format| ColorTargetState { format, ",
+        "blend: Some(BlendState::REPLACE), write_mask: ColorWrites::ALL }; ",
+        "let _ = target(SPRITE_NORMAL_FORMAT); }",
+    ));
+    assert!(blended_via_closure.is_lit_2d_producer);
+    assert_eq!(blended_via_closure.blended_normal_targets, 1);
+
+    let blended_via_fn = inspect_lit_2d_source(concat!(
+        "fn target(format: TextureFormat) -> ColorTargetState { ",
+        "ColorTargetState { format, blend: Some(BlendState::ALPHA_BLENDING), write_mask: ColorWrites::ALL } } ",
+        "fn make() { let _ = target(SPRITE_NORMAL_FORMAT); }",
+    ));
+    assert!(blended_via_fn.is_lit_2d_producer);
+    assert_eq!(blended_via_fn.blended_normal_targets, 1);
+
+    let unblended_via_closure = inspect_lit_2d_source(concat!(
+        "fn ok_closure() { ",
+        "let target = |format| ColorTargetState { format, blend: None, write_mask: ColorWrites::ALL }; ",
+        "let _ = target(SPRITE_NORMAL_FORMAT); }",
+    ));
+    assert!(unblended_via_closure.is_lit_2d_producer);
+    assert_eq!(unblended_via_closure.blended_normal_targets, 0);
+
     let test_only = inspect_lit_2d_source(concat!(
         "#[cfg(test)] mod tests { fn t() { let _ = SPRITE_NORMAL_FORMAT; ",
         "let _ = RenderDrawContributor2D::new(\"x\", a, b); } }",
@@ -149,18 +184,146 @@ fn the_lit_2d_guard_detects_new_producers_and_blended_normal_targets() {
 struct Lit2DSourceFindings {
     is_lit_2d_producer: bool,
     blended_normal_targets: usize,
+    blended_target_helpers: BTreeSet<String>,
 }
 
 fn inspect_lit_2d_source(source: &str) -> Lit2DSourceFindings {
     let mut findings = Lit2DSourceFindings::default();
     match syn::parse_file(source) {
-        Ok(file) => findings.visit_file(&file),
+        Ok(file) => {
+            let mut helpers = BlendedTargetHelperCollector::default();
+            helpers.visit_file(&file);
+            findings.blended_target_helpers = helpers.helpers;
+            findings.visit_file(&file);
+        }
         Err(error) => match syn::parse_str::<Expr>(source) {
-            Ok(expr) => findings.visit_expr(&expr),
+            Ok(expr) => {
+                let mut helpers = BlendedTargetHelperCollector::default();
+                helpers.visit_expr(&expr);
+                findings.blended_target_helpers = helpers.helpers;
+                findings.visit_expr(&expr);
+            }
             Err(_) => panic!("cannot parse shipped source: {error}"),
         },
     }
     findings
+}
+
+/// First pass: finds local helper functions and closures that accept a format
+/// parameter and build a `ColorTargetState` whose `blend` is not `None`.
+#[derive(Default)]
+struct BlendedTargetHelperCollector {
+    helpers: BTreeSet<String>,
+}
+
+impl<'ast> Visit<'ast> for BlendedTargetHelperCollector {
+    fn visit_file(&mut self, file: &'ast syn::File) {
+        if !test_only(&file.attrs) {
+            visit::visit_file(self, file);
+        }
+    }
+
+    fn visit_item(&mut self, item: &'ast Item) {
+        if !test_only(item_attrs(item)) {
+            visit::visit_item(self, item);
+        }
+    }
+
+    fn visit_item_fn(&mut self, func: &'ast ItemFn) {
+        if test_only(&func.attrs) {
+            return;
+        }
+        let params: BTreeSet<String> = func
+            .sig
+            .inputs
+            .iter()
+            .filter_map(|arg| match arg {
+                FnArg::Typed(pat_ty) => pat_ident_name(&pat_ty.pat),
+                FnArg::Receiver(_) => None,
+            })
+            .collect();
+        if !params.is_empty() && block_builds_blended_target_for_param(&func.block, &params) {
+            self.helpers.insert(func.sig.ident.to_string());
+        }
+        visit::visit_item_fn(self, func);
+    }
+
+    fn visit_local(&mut self, local: &'ast Local) {
+        if let Some(init) = &local.init
+            && let Some(name) = pat_ident_name(&local.pat)
+            && let Some(closure) = unwrap_closure(&init.expr)
+        {
+            let params: BTreeSet<String> = closure.inputs.iter().filter_map(pat_ident_name).collect();
+            if !params.is_empty() && expr_builds_blended_target_for_param(&closure.body, &params) {
+                self.helpers.insert(name);
+            }
+        }
+        visit::visit_local(self, local);
+    }
+}
+
+fn unwrap_closure(expr: &Expr) -> Option<&ExprClosure> {
+    match expr {
+        Expr::Closure(closure) => Some(closure),
+        Expr::Group(group) => unwrap_closure(&group.expr),
+        Expr::Paren(paren) => unwrap_closure(&paren.expr),
+        _ => None,
+    }
+}
+
+fn pat_ident_name(pat: &Pat) -> Option<String> {
+    match pat {
+        Pat::Ident(ident) => Some(ident.ident.to_string()),
+        Pat::Type(pat_ty) => pat_ident_name(&pat_ty.pat),
+        Pat::Reference(pat_ref) => pat_ident_name(&pat_ref.pat),
+        _ => None,
+    }
+}
+
+struct BlendedTargetParamFinder<'a> {
+    params: &'a BTreeSet<String>,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for BlendedTargetParamFinder<'_> {
+    fn visit_expr_struct(&mut self, expr: &'ast ExprStruct) {
+        let is_color_target = expr
+            .path
+            .segments
+            .last()
+            .is_some_and(|seg| seg.ident == "ColorTargetState");
+        if is_color_target {
+            let mut format_uses_param = false;
+            let mut blend_is_none = false;
+            for field in &expr.fields {
+                let Member::Named(name) = &field.member else {
+                    continue;
+                };
+                if name == "format" && self.params.iter().any(|p| expr_references_ident(&field.expr, p)) {
+                    format_uses_param = true;
+                }
+                if name == "blend" && expr_is_none(&field.expr) {
+                    blend_is_none = true;
+                }
+            }
+            if format_uses_param && !blend_is_none {
+                self.found = true;
+            }
+        }
+        visit::visit_expr_struct(self, expr);
+    }
+}
+
+fn block_builds_blended_target_for_param(block: &syn::Block, params: &BTreeSet<String>) -> bool {
+    let mut finder = BlendedTargetParamFinder { params, found: false };
+    finder.visit_block(block);
+    finder.found
+}
+
+fn expr_builds_blended_target_for_param(expr: &Expr, params: &BTreeSet<String>) -> bool {
+    let mut finder = BlendedTargetParamFinder { params, found: false };
+    finder.visit_expr(expr);
+    finder.found
 }
 
 impl<'ast> Visit<'ast> for Lit2DSourceFindings {
@@ -217,6 +380,15 @@ impl<'ast> Visit<'ast> for Lit2DSourceFindings {
             let segs: Vec<String> = func.path.segments.iter().map(|s| s.ident.to_string()).collect();
             if segs.len() >= 2 && segs[segs.len() - 2] == "RenderDrawContributor2D" && segs[segs.len() - 1] == "new" {
                 self.is_lit_2d_producer = true;
+            }
+            if let Some(last) = segs.last()
+                && self.blended_target_helpers.contains(last)
+                && call
+                    .args
+                    .iter()
+                    .any(|arg| expr_references_ident(arg, "SPRITE_NORMAL_FORMAT"))
+            {
+                self.blended_normal_targets += 1;
             }
         }
         visit::visit_expr_call(self, call);
