@@ -27,7 +27,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
-| `components` | The light and caster components (private fields with accessors), `LightActive2D`, `LightViewport2D` |
+| `components`, `viewport` | The light and caster components (private fields with accessors); `LightActive2D`, `LightViewport2D` |
 | `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field and `ShadowCaster` shape; `Light2DError`, one variant per rule |
 | `node_descriptors` | Node descriptors; colour, direction and `TargetSortLayersField` key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |

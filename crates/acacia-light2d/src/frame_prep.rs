@@ -4,7 +4,8 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use acacia_gpu::GpuDevice;
 
-use crate::components::{AmbientLight, DirectionalLight2D, LightViewport2D, PointLight2D, SpotLight2D};
+use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, SpotLight2D};
+use crate::viewport::LightViewport2D;
 use crate::light_buffer::{
     GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LIGHT_2D_TYPE_SPOT,
     LightBuffer2D, MAX_LIGHTS_2D,
