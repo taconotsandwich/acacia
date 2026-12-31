@@ -136,6 +136,37 @@ pub extern "C" fn acacia_tilemap3d_get_tile(
     })
 }
 
+/// Read the live scene-tile root entity spawned at cell `(x, y, z)`.
+/// `out_found = 0` when the cell has no live spawned instance. During
+/// deferred dispatch this reads the committed spawned instances.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_instance_at(
+    entity: FfiEntity,
+    x: i32,
+    y: i32,
+    z: i32,
+    out_instance: Out<'_, FfiEntity>,
+    out_found: Out<'_, u8>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_instance.is_null() {
+            return report("out_instance", ArgError::Null { len: None });
+        }
+        if out_found.is_null() {
+            return report("out_found", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, _, tilemap| {
+            let instance = tilemap
+                .instance_at(IVec3::new(x, y, z))
+                .filter(|&instance| world.is_alive(instance));
+            out_instance.write(instance.map_or(FfiEntity(0), FfiEntity::from));
+            out_found.write(u8::from(instance.is_some()));
+            StatusCode::Ok
+        })
+    })
+}
+
 /// Write the tile id at `(x, y, z)` turned to orientation index
 /// `orientation` (`tile_id = -1` clears). A tile outside the bounds grows
 /// them to hold the cell. A real id is validated against the loaded

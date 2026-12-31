@@ -42,6 +42,7 @@ mod auto_tile;
 mod codec;
 mod layout;
 mod queries;
+mod scene_tiles;
 mod settings;
 
 fn setup_world() -> World {

@@ -21,7 +21,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cells`, `properties`, `coordinates` | Tiles, bounds, collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; cell to world and to local space, both ways, and `acacia_tilemap2d_neighbors` |
+| `cells`, `properties`, `coordinates` | Tiles, bounds, the scene-tile instance of a cell (`acacia_tilemap2d_instance_at`), collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; cell to world and to local space, both ways, and `acacia_tilemap2d_neighbors` |
 | `layout` | The projection, stagger axis, stagger index and hex side length, read and set through `Tilemap2D`'s setters |
 | `codec` | The `acacia_tilemap2d_tile_data_*` handle exports |
 | `auto_tile` | `acacia_tilemap2d_{get,set}_auto_tile_seed` and `acacia_tilemap2d_{set,erase}_auto_tile{,s}` with typed `AutoTileFfiError` out-codes and deferred overlay read-through |

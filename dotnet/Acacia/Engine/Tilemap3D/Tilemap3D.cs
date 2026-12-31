@@ -253,6 +253,32 @@ public sealed partial class Tilemap3D : Component3D
         return CellValues.Cell(tile, orientation);
     }
 
+    /// <summary>The root of the node instance spawned for the scene tile at
+    /// the cell: a tile whose tileset entry names a node asset. Null when the
+    /// cell is empty or its tile has no scene, when the scene has not spawned
+    /// yet, and when the instance was destroyed.</summary>
+    /// <remarks>Instances are spawned and removed in <c>PreRender</c>: after
+    /// a tile is set the cell answers with its new instance from the next
+    /// <c>PreRender</c> on, or later while the node asset still loads. A cell
+    /// keeps its instance while its tile and orientation stay the same, and a
+    /// destroyed instance is not spawned again until the tile changes.</remarks>
+    public unsafe Node? InstanceAt(Vector3Int cell)
+    {
+        Entity instance;
+        byte found;
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_instance_at(
+                Entity,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                (IntPtr)(&instance),
+                (IntPtr)(&found)
+            )
+        );
+        return found != 0 ? Node.TryFromEntity(instance) : null;
+    }
+
     /// <summary>Write the tile id turned to <paramref name="orientation"/> at
     /// the cell; <c>-1</c> clears it.</summary>
     /// <remarks>

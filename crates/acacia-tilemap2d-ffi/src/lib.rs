@@ -38,7 +38,8 @@ pub use codec::{
 mod cells;
 pub use cells::{
     acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_cell_has_navigation, acacia_tilemap2d_compress_bounds,
-    acacia_tilemap2d_get_cell_bounds, acacia_tilemap2d_get_tile, acacia_tilemap2d_resize_bounds,
+    acacia_tilemap2d_get_cell_bounds, acacia_tilemap2d_get_tile, acacia_tilemap2d_instance_at,
+    acacia_tilemap2d_resize_bounds,
     acacia_tilemap2d_set_tile, acacia_tilemap2d_tile_has_collision, acacia_tilemap2d_tile_has_navigation,
 };
 
@@ -95,6 +96,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_get_stagger_index,
         acacia_tilemap2d_get_tile,
         acacia_tilemap2d_get_tint_palette,
+        acacia_tilemap2d_instance_at,
         acacia_tilemap2d_local_to_tile,
         acacia_tilemap2d_neighbors,
         acacia_tilemap2d_resize_bounds,

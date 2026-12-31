@@ -8612,6 +8612,7 @@ acacia-tilemap	Acacia.Engine	method	Tilemap2D	erase_auto_tiles	self|fallible	scr
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	get_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	get_tint	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	hex_side_length	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	instance_at	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	is_empty	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	local_to_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	neighbors	self	script
@@ -8751,6 +8752,7 @@ acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	get_tile	self	script
 acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	get_used_cells	self	script
 acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	get_used_cells_by_tile	self	script
 acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	hex_side_length	self	script
+acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	instance_at	self	script
 acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	local_to_tile	self	script
 acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	neighbors	self	script
 acacia-tilemap3d	Acacia.Engine	method	Tilemap3D	new	assoc	script

@@ -4097,6 +4097,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_get_tint_palette();
         #[cfg(feature = "acacia-tilemap")]
+        fn acacia_tilemap2d_instance_at();
+        #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_local_to_tile();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_neighbors();
@@ -4200,6 +4202,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tilemap3d_get_used_cells();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_get_used_cells_by_tile();
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn acacia_tilemap3d_instance_at();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_local_to_tile();
         #[cfg(feature = "acacia-tilemap3d")]
@@ -9065,6 +9069,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_get_tint_palette as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
+    black_box(acacia_tilemap2d_instance_at as *const () as usize);
+    #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_local_to_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_neighbors as *const () as usize);
@@ -9168,6 +9174,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tilemap3d_get_used_cells as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_get_used_cells_by_tile as *const () as usize);
+    #[cfg(feature = "acacia-tilemap3d")]
+    black_box(acacia_tilemap3d_instance_at as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_local_to_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]

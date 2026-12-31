@@ -19,7 +19,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cells`, `settings`, `auto_tile` | Tiles, box fill, used cells and bounds; cell size, tile anchor, shadow casting mode, receive shadows, cell layout, stagger, hex side and auto-tile seed; single and batch auto-tile paint and erase with typed `AutoTileFfiError` out-codes |
+| `cells`, `settings`, `auto_tile` | Tiles, box fill, used cells, bounds and the scene-tile instance of a cell (`acacia_tilemap3d_instance_at`); cell size, tile anchor, shadow casting mode, receive shadows, cell layout, stagger, hex side and auto-tile seed; single and batch auto-tile paint and erase with typed `AutoTileFfiError` out-codes |
 | `coordinates`, `properties` | Cell, local and world conversion, neighbours and the world raycast; collision and typed property queries |
 | `codec` | The `acacia_tilemap3d_tile_data_*` handle exports |
 | `common`, `pending`, `component_probe` | Lookup, argument checks and the apply-or-queue path; a script's pending cell writes; the component-existence probe |
