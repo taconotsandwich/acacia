@@ -48,25 +48,26 @@ pub fn sync_authoring_viewport_preview(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, ViewportPreviewError> {
     let snapshot = session.snapshot();
-    let preview = match session.to_node_file() {
-        Ok(world) => ViewportPreviewWorld {
-            key: ViewportPreviewKey::World,
-            world,
-            selection: crate::world_view::view_selection(&snapshot),
-        },
-        Err(EditorStateError::NoWorldDocument) => empty_viewport_preview_world("world"),
-        Err(err) => return Err(ViewportPreviewError::SerializeWorld(err)),
+    let (key, selection) = if session.has_world() {
+        (ViewportPreviewKey::World, crate::world_view::view_selection(&snapshot))
+    } else {
+        (ViewportPreviewKey::Empty { context: "world" }, Vec::new())
     };
-    renderer.set_selection(&preview.selection);
-    if preview_content_matches(active_key.as_ref(), &preview.key) {
+    // The key says which world the view shows, so a view that shows this
+    // one is not handed it again: serializing it costs as much as the world
+    // is large, on every frame the view draws.
+    if preview_content_matches(active_key.as_ref(), &key) {
+        renderer.set_selection(&selection);
         renderer.sync_snapshot(&snapshot);
         return Ok(false);
     }
 
-    renderer.reload_world(&preview.world)?;
-    renderer.set_selection(&preview.selection);
+    let world = authoring_world(session)?;
+    renderer.set_selection(&selection);
+    renderer.reload_world(&world)?;
+    renderer.set_selection(&selection);
     renderer.sync_snapshot(&snapshot);
-    *active_key = Some(preview.key);
+    *active_key = Some(key);
     Ok(true)
 }
 

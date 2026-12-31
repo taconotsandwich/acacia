@@ -124,6 +124,11 @@ name = "control_shutdown"
 required-features = ["benchmarks"]
 
 [[bench]]
+name = "editor_host"
+harness = false
+required-features = ["benchmarks"]
+
+[[bench]]
 name = "editor_scripting_host"
 harness = false
 required-features = ["benchmarks"]
