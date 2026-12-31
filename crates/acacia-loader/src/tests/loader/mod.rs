@@ -91,11 +91,13 @@ fn asset_loader_is_object_safe_via_associated_type() {
 }
 
 /// The bytes the `.acaciadata` importer bakes from the authored `text`.
+#[cfg(feature = "std")]
 fn baked(text: &str) -> Vec<u8> {
     let value: acacia_binary::Value = toml::from_str(text).unwrap();
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
+#[cfg(feature = "std")]
 const RAMP: &str = r#"
 type = "acacia.curve.floatcurve"
 schema = 0
@@ -106,6 +108,7 @@ keys = [{ time = 0.0, value = 1.0 }, { time = 2.0, value = 5.0 }]
 "#;
 
 #[test]
+#[cfg(feature = "std")]
 fn float_curve_loader_reads_a_baked_document() {
     let loader = FloatCurveLoader;
     let asset = loader
@@ -122,6 +125,7 @@ fn float_curve_loader_reads_a_baked_document() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn float_curve_loader_refuses_what_is_not_a_float_curve() {
     let loader = FloatCurveLoader;
     let mut ctx = LoadContext::new(AssetId::new());
