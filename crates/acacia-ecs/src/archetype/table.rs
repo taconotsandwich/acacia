@@ -520,8 +520,9 @@ impl ArchetypeTable {
             .map(|trackers| !trackers.activity().inactive(row))
     }
 
-    /// Enable or disable `component` on `row`, stamping the flip with
-    /// `cursor` when the row is active. The column must exist.
+    /// Enable or disable `component` on `row`. The flip is stamped with
+    /// `cursor`, on the row when it is active and else on the column. The
+    /// column must exist.
     pub(crate) fn set_component_enabled(
         &mut self,
         component: ComponentTypeId,
@@ -531,12 +532,16 @@ impl ArchetypeTable {
     ) {
         let row_active = self.row_active(row);
         let enableable = self.component_is_enableable(component);
-        let activity = self
+        let trackers = self
             .changes
             .get_mut(&component)
-            .expect("component enable targets a column the table has")
-            .activity_mut();
-        activity.set_enabled(row, enabled, row_active, cursor, enableable);
+            .expect("component enable targets a column the table has");
+        let flipped = trackers
+            .activity_mut()
+            .set_enabled(row, enabled, row_active, cursor, enableable);
+        if flipped && !row_active {
+            trackers.stamp_inactive_flip(cursor);
+        }
     }
 
     /// Record that the row just became active or inactive, along with each of

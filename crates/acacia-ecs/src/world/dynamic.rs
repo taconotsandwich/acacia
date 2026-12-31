@@ -54,6 +54,13 @@ impl World {
         &self.archetypes
     }
 
+    /// The archetype `entity` is in, which names its set of components: two
+    /// entities, or one at two times, have the same set when it is equal.
+    /// `None` when the entity is not alive.
+    pub fn archetype_of(&self, entity: Entity) -> Option<ArchetypeId> {
+        self.entity_location(entity).map(|(archetype, _)| archetype)
+    }
+
     pub(crate) fn entity_location(&self, entity: Entity) -> Option<(ArchetypeId, usize)> {
         entity_location_in(&self.entities, &self.next_index, entity)
     }

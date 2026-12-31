@@ -14,7 +14,7 @@ Package: `acacia-core`. Zone: runtime.
   state, and the extra instances of multi-instance components.
 - Owns queries (`Query`, `ActiveQuery`, `AllQuery`, `QueryState`, the
   `With`, `Without`, `Added` and `Changed` filters) and change reading
-  (`ChangeReader`, `ChangeCursor`).
+  (`ChangeReader`, `ChangeCursor`), which covers entity ids through `entity_ids_changed_at`.
 - Owns systems (`System`, `SystemParam`, `FunctionSystem`, `IntoSystem`) and their
   run conditions (`Condition`, `IntoCondition`), commands (`Commands`, `CommandQueue`,
   `Bundle`) and double-buffered broadcast and per-entity targeted events (`Events`, `EventQueue`, pruned on despawn).
@@ -99,7 +99,8 @@ calling thread.
    set.
 6. `set_active` inserts or removes the `Disabled` marker on the entity
    itself; descendants keep their tables and get a per-row inactive bit.
-   `set_component_enabled` disables an `EnableableComponent` in place.
+   `set_component_enabled` disables an `EnableableComponent` in place. A flip on an inactive row changes
+   no activity: its column is stamped, and `iter_inactive_enable_changes` names the inactive rows.
 7. The first instance of a multi-instance component lives in the
    archetype; extras live in `MultiInstanceMap`, so ordinary queries see
    one instance.
@@ -121,8 +122,7 @@ calling thread.
   `acacia-derive`, `acacia-profiler` with `profiler`. External: `glam`,
   `hashbrown`, `serde`, `smallvec`, `thiserror`, `tracing`, `uuid`;
   `rayon` with `parallel`; `web-time` on `wasm32`.
-- `acacia-ui-api` depends on it optionally, as `dependency_contract` allows.
-- Dependents: about 150 crates, among them `acacia-app`, `acacia-node`,
+- `acacia-ui-api` depends on it optionally, as `dependency_contract` allows. Dependents: about 150 crates, among them `acacia-app`, `acacia-node`,
   `acacia-render`, `acacia-events` (`ecs`) and `acacia-runtime`.
 
 ## Features

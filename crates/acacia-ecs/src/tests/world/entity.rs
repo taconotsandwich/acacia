@@ -378,3 +378,38 @@ fn assign_specific_id_dead_entity_panics() {
     let id = Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
     world.assign_specific_id(e, id);
 }
+
+#[test]
+fn giving_an_id_is_stamped_and_reading_one_is_not() {
+    let mut world = World::new();
+    let first = world.spawn();
+    let second = world.spawn();
+    let before = world.entity_ids_changed_at();
+
+    world.assign_id(first);
+    let assigned = world.entity_ids_changed_at();
+    assert!(assigned > before);
+    assert!(assigned <= world.change_cursor());
+
+    world.assign_specific_id(second, Uuid::from_u128(7));
+    let specific = world.entity_ids_changed_at();
+    assert!(specific > assigned);
+
+    world.lookup_by_id(Uuid::from_u128(7));
+    assert_eq!(world.entity_ids_changed_at(), specific);
+}
+
+#[test]
+fn the_archetype_of_an_entity_names_its_set_of_components() {
+    let mut world = World::new();
+    world.register_component::<crate::tags::Name>("Name");
+    let with = world.spawn();
+    let without = world.spawn();
+    assert_eq!(world.archetype_of(with), world.archetype_of(without));
+
+    world.add_component(with, crate::tags::Name::new("a"));
+    assert_ne!(world.archetype_of(with), world.archetype_of(without));
+
+    world.despawn(with);
+    assert_eq!(world.archetype_of(with), None);
+}

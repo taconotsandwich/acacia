@@ -88,7 +88,8 @@ impl World {
     /// instance is.
     ///
     /// An enable bit flipped on an inactive entity changes no activity and is
-    /// not reported; neither is a component that left by its removal or by
+    /// not reported here but by [`World::iter_inactive_enable_changes`];
+    /// neither is a component that left by its removal or by
     /// its entity's despawn. [`World::iter_activity_changes`] reports the
     /// entity when it becomes active again and when it is despawned.
     pub fn iter_component_activity_changes(
@@ -132,6 +133,32 @@ impl World {
                             active,
                         })
                     })
+            })
+    }
+
+    /// Yield every inactive entity on which an enableable component may have
+    /// been added, enabled or disabled inside `read`, once for each such
+    /// component. The write is remembered for the component's column, so an
+    /// inactive entity beside the one that was written is reported too. An
+    /// entity that is active again is not: [`World::iter_activity_changes`]
+    /// reports it.
+    pub fn iter_inactive_enable_changes(&self, read: ChangeRead) -> impl Iterator<Item = Entity> + '_ {
+        self.archetypes
+            .active_ids()
+            .iter()
+            .map(|id| self.archetypes.get(*id))
+            .flat_map(move |table| {
+                table
+                    .enableable_components()
+                    .iter()
+                    .filter(move |&&component| {
+                        table
+                            .change_trackers(component)
+                            .is_some_and(|trackers| trackers.inactive_flip_may_match(read))
+                    })
+                    .flat_map(move |_| table.rows())
+                    .filter(move |&(row, _)| !table.row_active(row))
+                    .map(|(_, entity)| entity)
             })
     }
 
