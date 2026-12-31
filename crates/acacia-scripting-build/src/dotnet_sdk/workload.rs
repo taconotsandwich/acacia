@@ -50,6 +50,7 @@ pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk, control: &DotnetSdkControl) -> 
         "install pinned wasm-tools workload",
         control.deadline,
         &|| control.canceled(),
+        &[],
     )?;
     if !output.status.success() {
         return Err(DotnetSdkError::WorkloadNonZeroExit {

@@ -366,6 +366,7 @@ fn run_with(
             "mobile frame benchmark runner",
             Some(deadline),
             &|| false,
+            &[],
         )
         .map_err(|error| format!("{}: run target-device-runner: {error}", case.id))?;
         if !output.status.success() {

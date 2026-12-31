@@ -236,6 +236,7 @@ mod unix {
             "install child",
             Some(Instant::now() + Duration::from_secs(120)),
             &|| false,
+            &[],
         )
         .unwrap();
         assert!(

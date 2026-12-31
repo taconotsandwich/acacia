@@ -253,6 +253,7 @@ fn version(
         &format!("identify {fallback} for shared native builds"),
         deadline,
         should_cancel,
+        &[],
     )?;
     if !output.status.success() {
         return Err(PlayImageBuildError::ToolchainVersionNonZeroExit {

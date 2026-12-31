@@ -631,3 +631,19 @@ fn a_member_whose_main_thread_exited_while_another_thread_runs_keeps_the_group_n
         "a member whose main thread exited while another thread runs must keep the group non-empty"
     );
 }
+
+#[test]
+fn ps_program_parser_takes_the_file_names_of_live_group_members() {
+    let sample = "\
+   42 S+   /Applications/Some Tool.app/Contents/MacOS/some tool
+   42 Z    (gone)
+  555 Ss   /bin/sh
+   42 R    helper
+";
+    assert_eq!(
+        parse_ps_programs(sample, 42),
+        Some(vec!["some tool".into(), "helper".into()])
+    );
+    assert_eq!(parse_ps_programs(sample, 7), Some(Vec::new()));
+    assert_eq!(parse_ps_programs("   42 S+\n", 42), None);
+}

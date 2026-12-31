@@ -26,7 +26,7 @@ const REVIEWED_C_ABI_EXPORTS: [&str; 4] = [
 
 fn run_captured_checked(mut command: Command, description: &str, timeout: Duration) -> Output {
     let deadline = Instant::now() + timeout;
-    let output = acacia_process_supervisor::run_captured(&mut command, description, Some(deadline), &|| false)
+    let output = acacia_process_supervisor::run_captured(&mut command, description, Some(deadline), &|| false, &[])
         .unwrap_or_else(|error| panic!("{description} failed to run: {error}"));
     assert!(
         output.status.success(),

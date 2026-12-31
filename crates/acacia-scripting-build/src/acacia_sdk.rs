@@ -133,9 +133,13 @@ pub fn pack_workspace_acacia_sdk(
         .arg("-o")
         .arg(&staging_dir)
         .arg(msbuild_property_arg("Version", version));
-    let output = acacia_process_supervisor::run_captured(&mut command, "pack Acacia.Sdk", control.deadline, &|| {
-        control.canceled()
-    })?;
+    let output = acacia_process_supervisor::run_captured(
+        &mut command,
+        "pack Acacia.Sdk",
+        control.deadline,
+        &|| control.canceled(),
+        &[],
+    )?;
     if !output.status.success() {
         return Err(DotnetSdkError::InvalidInstall(format!(
             "packing Acacia.Sdk failed with {}: stdout: {}; stderr: {}",

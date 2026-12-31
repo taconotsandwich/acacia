@@ -1,4 +1,5 @@
 use std::{
+    ffi::OsString,
     fs::{self, File, Permissions},
     io::{self, Read, Write},
     os::unix::{fs::PermissionsExt, process::CommandExt},
@@ -138,6 +139,14 @@ impl ProcessGroup {
             Err(Errno::SRCH) => Ok(true),
             Err(error) => Err(error.into()),
         }
+    }
+
+    pub(super) fn holds_only(&self, programs: &[&str]) -> bool {
+        group_programs(self.id).is_some_and(|running| {
+            running
+                .iter()
+                .all(|name| programs.iter().any(|program| name == program))
+        })
     }
 
     pub(super) fn describe_remaining(&self) -> String {
@@ -309,6 +318,73 @@ fn ps_group_non_leader_zombies(ps_output: &str, target_pgrp: RawPid) -> Option<b
         saw_zombie = true;
     }
     Some(saw_zombie)
+}
+
+/// The executable file names of a group's processes, those that only wait to be
+/// reaped left out. `None` when one of them cannot be read.
+#[cfg(target_os = "linux")]
+fn group_programs(group: Pid) -> Option<Vec<OsString>> {
+    let gone = |error: &io::Error| {
+        error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(Errno::SRCH.raw_os_error())
+    };
+    let mut programs = Vec::new();
+    for entry in fs::read_dir("/proc").ok()? {
+        let entry = entry.ok()?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_none_or(|name| name.parse::<RawPid>().is_err())
+        {
+            continue;
+        }
+        let raw_stat = match fs::read_to_string(entry.path().join("stat")) {
+            Ok(raw_stat) => raw_stat,
+            Err(error) if gone(&error) => continue,
+            Err(_) => return None,
+        };
+        let stat = parse_proc_stat(&raw_stat)?;
+        if stat.pgrp != group.as_raw_nonzero().get() || (matches!(stat.state, "Z" | "X" | "x") && stat.num_threads <= 1)
+        {
+            continue;
+        }
+        match fs::read_link(entry.path().join("exe")) {
+            Ok(executable) => programs.push(executable.file_name()?.to_owned()),
+            Err(error) if gone(&error) => {}
+            Err(_) => return None,
+        }
+    }
+    Some(programs)
+}
+
+/// The executable file names of a group's processes, those that only wait to be
+/// reaped left out. `None` when they cannot be read.
+#[cfg(not(target_os = "linux"))]
+fn group_programs(group: Pid) -> Option<Vec<OsString>> {
+    let output = Command::new("/bin/ps")
+        .args(["-Aww", "-o", "pgid=,state=,comm="])
+        .stdin(Stdio::null())
+        .output()
+        .ok()
+        .filter(|output| output.status.success())?;
+    parse_ps_programs(&String::from_utf8_lossy(&output.stdout), group.as_raw_nonzero().get())
+}
+
+#[cfg(any(test, not(target_os = "linux")))]
+fn parse_ps_programs(ps_output: &str, target_pgrp: RawPid) -> Option<Vec<OsString>> {
+    let mut programs = Vec::new();
+    for line in ps_output.lines() {
+        let Some((pgid, rest)) = split_token(line) else {
+            continue;
+        };
+        if pgid.parse() != Ok(target_pgrp) {
+            continue;
+        }
+        let (state, executable) = split_token(rest)?;
+        if !state.starts_with('Z') {
+            programs.push(Path::new(executable.trim()).file_name()?.to_owned());
+        }
+    }
+    Some(programs)
 }
 
 #[cfg(target_os = "linux")]

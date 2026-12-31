@@ -205,6 +205,7 @@ impl HostImageStages for RealHostImageStages<'_> {
             "project test build",
             Some(self.deadline),
             &should_cancel,
+            &[],
         )
         .map_err(process_failure)?;
         if !output.status.success() {

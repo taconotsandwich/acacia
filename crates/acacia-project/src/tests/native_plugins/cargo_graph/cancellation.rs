@@ -33,6 +33,7 @@ fn pending_cargo_tree_is_canceled_or_times_out_with_complete_cleanup() {
         "prepare resolver fixture metadata",
         Some(Instant::now() + Duration::from_secs(20)),
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(metadata.status.success());
@@ -68,6 +69,7 @@ wait
             "run isolated resolver fixture",
             Some(Instant::now() + Duration::from_secs(10)),
             &|| false,
+            &[],
         )
         .unwrap();
         assert!(

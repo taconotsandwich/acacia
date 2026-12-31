@@ -222,6 +222,7 @@ fn resolve_script_graph(
         "resolve project script engine",
         deadline,
         should_cancel,
+        &[],
     )?;
     if !output.status.success() {
         return Err(PlayImageBuildError::ScriptGraphNonZeroExit {

@@ -556,6 +556,7 @@ fn run_cli_command(directory: &Path, home: Option<&Path>, arguments: &[&str]) ->
         &format!("acacia {arguments:?}"),
         Some(Instant::now() + Duration::from_secs(15)),
         &|| false,
+        &[],
     )
     .unwrap_or_else(|error| panic!("{error}"))
 }

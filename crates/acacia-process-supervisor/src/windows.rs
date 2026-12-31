@@ -234,6 +234,27 @@ impl Drop for OwnedHandle {
     }
 }
 
+/// A process of a job, as an error names it.
+struct Member {
+    pid: u32,
+    parent: u32,
+    exe: String,
+    command_line: Option<String>,
+}
+
+impl std::fmt::Display for Member {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "pid={} ppid={} exe={} cmd={}",
+            self.pid,
+            self.parent,
+            self.exe,
+            self.command_line.as_deref().unwrap_or("<unavailable>")
+        )
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Job {
     handle: isize,
@@ -304,6 +325,10 @@ impl Job {
     }
 
     pub(super) fn is_empty(&self) -> std::io::Result<bool> {
+        self.active_processes().map(|active| active == 0)
+    }
+
+    fn active_processes(&self) -> std::io::Result<u32> {
         let mut accounting = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
         // SAFETY: `self.handle` is the open job handle this Job owns, `accounting` is a live,
         // writable JOBOBJECT_BASIC_ACCOUNTING_INFORMATION on this stack frame whose exact size is
@@ -320,15 +345,38 @@ impl Job {
         if queried == 0 {
             Err(std::io::Error::last_os_error())
         } else {
-            Ok(accounting.ActiveProcesses == 0)
+            Ok(accounting.ActiveProcesses)
         }
     }
 
-    pub(super) fn describe_remaining(&self) -> String {
-        let snapshot = match OwnedHandle::process_snapshot() {
-            Ok(snapshot) => snapshot,
-            Err(error) => return format!("snapshot processes: {error}"),
+    /// Whether every process of the job is one of `programs`. File names on
+    /// Windows do not tell case apart.
+    pub(super) fn holds_only(&self, programs: &[&str]) -> bool {
+        let Ok(members) = self.members() else {
+            return false;
         };
+        // A process that refuses to be opened is missing from the members, and
+        // the job still counts it.
+        let every_process_is_known = self
+            .active_processes()
+            .is_ok_and(|active| usize::try_from(active).is_ok_and(|active| active <= members.len()));
+        every_process_is_known
+            && members
+                .iter()
+                .all(|member| programs.iter().any(|program| member.exe.eq_ignore_ascii_case(program)))
+    }
+
+    pub(super) fn describe_remaining(&self) -> String {
+        match self.members() {
+            Ok(members) if members.is_empty() => "none".to_owned(),
+            Ok(members) => members.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    /// The running processes of the job that can be opened, by process id.
+    fn members(&self) -> std::io::Result<Vec<Member>> {
+        let snapshot = OwnedHandle::process_snapshot()?;
         let mut entry = PROCESSENTRY32W {
             dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
             ..Default::default()
@@ -337,21 +385,21 @@ impl Job {
         // and `entry` is a live, writable PROCESSENTRY32W with dwSize initialized to its size.
         let mut has_entry = unsafe { Process32FirstW(snapshot.raw(), &mut entry) } != 0;
         if !has_entry {
-            return format!("enumerate processes: {}", std::io::Error::last_os_error());
+            return Err(contextual_error("enumerate processes", std::io::Error::last_os_error()));
         }
-        let mut members = std::collections::BTreeMap::new();
+        let mut members = Vec::new();
         while has_entry {
             let pid = entry.th32ProcessID;
             if pid != 0
                 && let Some(process) = OwnedHandle::open_process_query(pid)
                 && self.contains_process(process.raw())
             {
-                let exe = wide_c_string(&entry.szExeFile);
-                let cmd = query_process_command_line(process.raw()).unwrap_or_else(|| "<unavailable>".to_owned());
-                members.insert(
+                members.push(Member {
                     pid,
-                    format!("pid={pid} ppid={} exe={exe} cmd={cmd}", entry.th32ParentProcessID),
-                );
+                    parent: entry.th32ParentProcessID,
+                    exe: wide_c_string(&entry.szExeFile),
+                    command_line: query_process_command_line(process.raw()),
+                });
             }
             entry = PROCESSENTRY32W {
                 dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
@@ -361,11 +409,8 @@ impl Job {
             // PROCESSENTRY32W with dwSize reset to its size.
             has_entry = unsafe { Process32NextW(snapshot.raw(), &mut entry) } != 0;
         }
-        if members.is_empty() {
-            "none".to_owned()
-        } else {
-            members.into_values().collect::<Vec<_>>().join(", ")
-        }
+        members.sort_by_key(|member| member.pid);
+        Ok(members)
     }
 
     fn contains_process(&self, process: HANDLE) -> bool {

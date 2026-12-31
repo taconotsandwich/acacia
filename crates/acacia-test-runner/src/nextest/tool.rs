@@ -346,6 +346,7 @@ pub(super) fn verify_binary(
         &description,
         control.deadline,
         &|| control.canceled(),
+        &[],
     )
     .map_err(|source| {
         use acacia_process_supervisor::ProcessRunErrorKind;

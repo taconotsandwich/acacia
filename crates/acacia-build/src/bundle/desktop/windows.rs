@@ -79,6 +79,7 @@ fn tool_output(
         "resolve Windows runtime dependency",
         deadline,
         canceled,
+        &[],
     )?;
     if !output.status.success() {
         return Err(io::Error::other(format!(

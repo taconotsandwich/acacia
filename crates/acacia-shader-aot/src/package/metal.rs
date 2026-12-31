@@ -379,14 +379,20 @@ fn probe_metal_toolchain_fingerprint(
     find_command: &mut Command,
     version_command: &mut Command,
 ) -> Result<[u8; 32], ShaderLibraryBuildError> {
-    let find_output =
-        acacia_process_supervisor::run_captured(find_command, "locate Metal toolchain via xcrun", None, &|| false)?;
+    let find_output = acacia_process_supervisor::run_captured(
+        find_command,
+        "locate Metal toolchain via xcrun",
+        None,
+        &|| false,
+        &[],
+    )?;
     require_success("xcrun --find metal", &find_output)?;
     let version_output = acacia_process_supervisor::run_captured(
         version_command,
         "query Metal toolchain version via xcrun",
         None,
         &|| false,
+        &[],
     )?;
     require_success("xcrun metal --version", &version_output)?;
 
@@ -415,7 +421,8 @@ fn compile_air(
         .arg(source)
         .arg("-o")
         .arg(output);
-    let result = acacia_process_supervisor::run_captured(command, "compile Metal shader", deadline, should_cancel)?;
+    let result =
+        acacia_process_supervisor::run_captured(command, "compile Metal shader", deadline, should_cancel, &[])?;
     require_success("Metal compiler", &result).map_err(Into::into)
 }
 
@@ -432,7 +439,7 @@ fn link_metallib(
     }
     command.arg("-o").arg(output);
     let result =
-        acacia_process_supervisor::run_captured(command, "link Metal shader library", deadline, should_cancel)?;
+        acacia_process_supervisor::run_captured(command, "link Metal shader library", deadline, should_cancel, &[])?;
     require_success("metallib", &result).map_err(Into::into)
 }
 

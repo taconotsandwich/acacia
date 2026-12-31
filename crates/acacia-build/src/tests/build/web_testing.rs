@@ -129,6 +129,7 @@ export function installAcaciaAudioProducerHost(module) {
         "exercise generated browser startup",
         Some(Instant::now() + Duration::from_secs(10)),
         &|| false,
+        &[],
     )
     .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));

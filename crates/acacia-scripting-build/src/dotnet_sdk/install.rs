@@ -260,6 +260,7 @@ fn verify_reported_version(sdk: &DotnetSdk, control: &DotnetSdkControl) -> Resul
         "verify private .NET SDK version",
         control.deadline,
         &|| control.canceled(),
+        &[],
     )?;
     let reported = String::from_utf8_lossy(&output.stdout);
     if !output.status.success() || reported.trim() != sdk.version() {

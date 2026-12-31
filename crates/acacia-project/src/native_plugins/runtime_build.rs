@@ -151,7 +151,7 @@ pub fn build_plugin_library(
         },
     )?;
     let mut command = plugin_command(&project_dir, plugin, &build_dir)?;
-    let output = acacia_process_supervisor::run_captured(&mut command, key, deadline, should_cancel)?;
+    let output = acacia_process_supervisor::run_captured(&mut command, key, deadline, should_cancel, &[])?;
     if !output.status.success() {
         return Err(NativePluginError::BuildFailed {
             plugin: key.clone(),
@@ -176,7 +176,7 @@ pub(super) fn run_cancellable_cargo_build(
     mut command: Command,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Output, NativePluginError> {
-    acacia_process_supervisor::run_captured(&mut command, plugin, None, should_cancel)
+    acacia_process_supervisor::run_captured(&mut command, plugin, None, should_cancel, &[])
         .map_err(|error| process_failure(plugin, error))
 }
 

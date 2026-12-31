@@ -310,10 +310,13 @@ fn run_incremental_dotnet_build(
         .args(["-c", configuration, "--nologo", "-v", "quiet"])
         .args(msbuild_args)
         .args(extra_args);
-    let output =
-        acacia_process_supervisor::run_captured(&mut command, "prepare Acacia.Sdk engine", control.deadline, &|| {
-            is_canceled(control)
-        })?;
+    let output = acacia_process_supervisor::run_captured(
+        &mut command,
+        "prepare Acacia.Sdk engine",
+        control.deadline,
+        &|| is_canceled(control),
+        &[],
+    )?;
     if !output.status.success() {
         return Err(build_failure(&project.display().to_string(), &output));
     }

@@ -102,7 +102,7 @@ fn ios_export_launches_and_renders_on_simulator() {
 
     let deadline = Instant::now() + DEVICE_RUN_TIMEOUT;
     let output =
-        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false)
+        acacia_process_supervisor::run_captured(&mut command, "target-device-runner", Some(deadline), &|| false, &[])
             .unwrap_or_else(|error| panic!("run target-device-runner ios-sim: {error}"));
     assert!(
         output.status.success(),

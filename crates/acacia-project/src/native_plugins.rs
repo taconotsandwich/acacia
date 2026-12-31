@@ -621,6 +621,7 @@ fn rustc_host_target(
         "resolve Rust host target",
         deadline,
         should_cancel,
+        &[],
     )?;
     if !output.status.success() {
         return Err(NativePluginError::RustcFailed {

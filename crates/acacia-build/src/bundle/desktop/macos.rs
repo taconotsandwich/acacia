@@ -152,6 +152,7 @@ pub(super) fn macos_signing_identity(
         "resolve macOS signing identity",
         deadline,
         canceled,
+        &[],
     )?;
     if !output.status.success() {
         return Ok("-".to_string());
@@ -189,6 +190,7 @@ fn codesign(
         &format!("sign {}", target.display()),
         deadline,
         canceled,
+        &[],
     )?;
     if output.status.success() {
         return Ok(());

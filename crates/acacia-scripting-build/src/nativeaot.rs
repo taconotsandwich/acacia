@@ -206,6 +206,7 @@ impl NativeAotBuilder {
             "publish NativeAOT scripts",
             self.control.deadline,
             &|| self.control.canceled(),
+            &[],
         )?;
 
         if !output.status.success() {
@@ -357,6 +358,7 @@ fn ensure_source_generator_dll(
         "build NativeAOT source generator",
         control.deadline,
         &|| control.canceled(),
+        &[],
     )?;
 
     if output.status.success() {
@@ -494,6 +496,7 @@ fn pkg_config_lib_dir(package: &str, control: &DotnetSdkControl) -> Result<Optio
         "resolve NativeAOT host library",
         control.deadline,
         &|| control.canceled(),
+        &[],
     )?;
     if !output.status.success() {
         return Ok(None);

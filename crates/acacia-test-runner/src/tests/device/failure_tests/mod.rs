@@ -51,6 +51,7 @@ fn interrupted_device_operations_clean_up_effects_before_releasing_the_lease() {
             mode,
             Some(Instant::now() + Duration::from_secs(20)),
             &|| false,
+            &[],
         )
         .unwrap();
         assert!(
