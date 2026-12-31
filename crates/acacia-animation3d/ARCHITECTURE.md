@@ -14,7 +14,7 @@ Package: `acacia-animation3d`. Zone: runtime.
   motion, IK, inertialization, motion matching, retargeting, bone LOD, clip streaming, rollback snapshots and inspection
   readings.
 - With `native-scripts`, gives Rust scripts the `Animator3D` calls that read past the animator (skeleton bones, root
-  motion, graph and montage assets, ragdoll state) through `ScriptCtx`, running the engine code the C ABI runs.
+  motion, graph and montage assets, ragdoll state) and the `BlendShapes` calls, running the engine code the C ABI runs.
 - Holds no C ABI (`acacia-animation3d-ffi`), no source-file importer (`acacia-animation3d-import`,
   `acacia-model-import`) and no editor UI.
 
@@ -27,12 +27,13 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`, `src/clip/acl_keyframes.rs` over `gidgee` for ACL v10/v13) and segmented streaming; `AnimationClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraph3DLoader`), `node` (`GraphNode`, `AnimationGraph3D`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter` (`AnimationVector3`); `authoring` with `graph-authoring` |
 | `components` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment3D`; play requests, `AnimatorState`; `script_world` (`native-scripts`), the `ScriptCtx` calls of `Animator3D` |
+| `blend_shapes` | `BlendShapeError`; `script_world` (`native-scripts` with `runtime-render`), the `ScriptCtx` calls of `BlendShapes`. They and the exports behind the C# `SkinnedMeshRenderer` blend-shape members run one set of rules, `engine::blend_shapes`. `BlendShapes` reads the morph target asset through the host's asset table, so an asset the host cannot load reads as `Missing`; its first weight on a node is a world command that adds `ScriptedMorphWeights`, and later ones write in place |
 | `montage`, `root_motion`, `socket` | `Montage3D` and `MontageSection3D`; `RootMotionDelta`; `SocketAttachmentCache` |
 | `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries` (answered on an `acacia_core::WorkerPool`), `RetargetMap`; `RagdollMapping3D`, authored bone, body and weight rows with a recovery root, each body's placement against the controller taken before its first physics step (during `AnimationRagdollPrepare`, or in `AnimationPhysicsDrive` right after `PhysicsSync3D` if its first world transform arrived later in the same tick), before any check or skeleton, kept row by row and in `AnimationSnapshot`, and turned into its frame in its bone's space against the rest pose once every row has one and the skeleton loads; `RagdollControl`, the runtime state `AnimationRuntimePlugin` requires beside each mapping |
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationSnapshot`, `checkpoints` (`CHECKPOINT_DOMAIN_3D` capture), `benchmarks`; snapshot identity hashing |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
-| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition check and state read, both keyed on the authored mapping |
+| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers; `engine::ragdoll`, the ragdoll transition check and state read, both keyed on the authored mapping; `engine::blend_shapes`, the node, asset-state, name, index and weight rules of a blend-shape call and the write to `ScriptedMorphWeights` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -134,7 +135,8 @@ Package: `acacia-animation3d`. Zone: runtime.
   `ThreadCountingAllocator`. `tests/fixtures/` holds golden descriptor encodings; `benches/` its criterion benches.
 - `components::script_world` tests run a `ScriptCtx` in a `ScriptHarness` whose asset seam reaches the test binary's
   own asset table, and from declared scripts written with `#[script]` of the `acacia-script-rs` dev-dependency; the
-  self dev-dependency turns `native-scripts` on in every test build.
+  self dev-dependency turns `native-scripts` on in every test build. `engine::blend_shapes` tests judge each rule;
+  the `blend_shapes::script_world` tests run them through `BlendShapes` and need `runtime-render`.
 - Steps: `breadth.acacia-animation3d` (`authoring`), `formal.reachability.benchmark-workloads`,
   `gpu.animation-morph-target` (`acacia-rendering3d-shader-aot` `mesh_deform`), and exact-name steps in
   `.config/just/verify/animation.just` (`animation.playback.*`, `scheduling.*`, `identity.*`, `preview.*`) and
@@ -145,4 +147,4 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationSnapshot::capture`, `engine::checkpoints::CHECKPOINT_DOMAIN_3D`.
-- `script`: opt-in script surface re-exporting 3D animation assets, `AnimationVector3` and `Animator3D`.
+- `script`: opt-in script surface re-exporting 3D animation assets, `AnimationVector3`, `Animator3D`, `BlendShapeError` and `BlendShapes`.

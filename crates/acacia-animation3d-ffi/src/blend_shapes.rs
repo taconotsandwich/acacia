@@ -1,4 +1,5 @@
-use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights, engine};
+use acacia_animation3d::engine::{self, blend_shapes};
+use acacia_animation3d::{BlendShapeError, MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
 use acacia_core::AssetState;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
@@ -10,20 +11,35 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 const FFI_ERROR_I32: i32 = i32::MIN;
 
+/// The status a refused blend-shape call answers with.
+fn status_of(error: BlendShapeError) -> StatusCode {
+    match error {
+        BlendShapeError::DeadNode => StatusCode::EntityDead,
+        BlendShapeError::MissingRenderer
+        | BlendShapeError::MissingTargets
+        | BlendShapeError::UnassignedTargets
+        | BlendShapeError::UncatalogedTargets => StatusCode::ComponentNotFound,
+        BlendShapeError::TargetsLoading => StatusCode::NotReady,
+        BlendShapeError::TargetsUnreadable | BlendShapeError::TargetsWithoutData => StatusCode::InternalError,
+        BlendShapeError::UnknownShape | BlendShapeError::IndexOutOfRange | BlendShapeError::WeightOutOfRange => {
+            StatusCode::InvalidArgument
+        }
+    }
+}
+
+/// Record why a call is refused and answer its status.
+fn refuse(error: BlendShapeError) -> StatusCode {
+    set_last_error(&error.to_string());
+    status_of(error)
+}
+
 fn require_blend_shape_entity(world: &World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
-    if !world.is_alive(entity) {
-        set_last_error("entity is not alive");
-        return Err(StatusCode::EntityDead);
-    }
-    if world.get_component::<SkinnedMeshRenderer>(entity).is_none() {
-        set_last_error("entity has no SkinnedMeshRenderer");
-        return Err(StatusCode::ComponentNotFound);
-    }
-    if world.get_component::<MorphTargetRef>(entity).is_none() {
-        set_last_error("entity has no blend shape target data");
-        return Err(StatusCode::ComponentNotFound);
-    }
-    Ok(())
+    blend_shapes::check_node(
+        world.is_alive(entity),
+        world.get_component::<SkinnedMeshRenderer>(entity).is_some(),
+        world.get_component::<MorphTargetRef>(entity).is_some(),
+    )
+    .map_err(refuse)
 }
 
 fn morph_target_id(world: &World, entity: acacia_core::Entity) -> acacia_core::AssetId {
@@ -80,43 +96,25 @@ fn resolve_morph_payload(world: &mut World, entity: acacia_core::Entity) -> Opti
     morph_target_payload(world, entity)
 }
 
-/// Classify a morph asset that has no payload, and record why.
-///
-/// A load still in flight is the ordinary first-frame state, not a failure:
-/// `Start()` runs in `Phase::Update` while morph synchronisation resolves the
-/// handle later, in `Phase::PreRender`. Reporting that as an internal error
-/// made a normal startup look broken, so it is `NotReady` and the caller simply
-/// asks again next frame. Only a load that genuinely failed is an internal
-/// error.
+/// Classify a morph asset that has no payload, and record why:
+/// `blend_shapes::unready_error` holds the rule. A failed load adds the
+/// loader's own message to the recorded error.
 fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCode {
-    if morph_target_id(world, entity) == acacia_core::AssetId::NIL {
-        set_last_error("blend shape target asset is not assigned");
-        return StatusCode::ComponentNotFound;
-    }
-    match morph_target_state(world, entity) {
-        AssetState::NotLoaded | AssetState::Loading => {
-            set_last_error("blend shape target asset is still loading; retry on a later frame");
-            StatusCode::NotReady
-        }
-        AssetState::Failed => {
-            let detail = world
+    let assigned = morph_target_id(world, entity) != acacia_core::AssetId::NIL;
+    let error = blend_shapes::unready_error(assigned, morph_target_state(world, entity));
+    let detail = (error == BlendShapeError::TargetsUnreadable)
+        .then(|| {
+            world
                 .get_component::<MorphTargetRef>(entity)
                 .and_then(|morph_ref| acacia_loader::engine::handle_error(&morph_ref.morphs))
-                .map(|error| error.to_string());
-            match detail {
-                Some(detail) => set_last_error(&format!("blend shape target asset failed to load: {detail}")),
-                None => set_last_error("blend shape target asset failed to load"),
-            }
-            StatusCode::InternalError
+        })
+        .flatten();
+    match detail {
+        Some(detail) => {
+            set_last_error(&format!("{error}: {detail}"));
+            status_of(error)
         }
-        AssetState::Missing => {
-            set_last_error("blend shape target asset is not in the asset catalog");
-            StatusCode::ComponentNotFound
-        }
-        AssetState::Loaded => {
-            set_last_error("blend shape target asset reports loaded but carries no data");
-            StatusCode::InternalError
-        }
+        None => refuse(error),
     }
 }
 
@@ -125,11 +123,11 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
 /// Records no error: this is the poll managed code uses to wait out a load.
 fn blend_shape_load_state(world: &mut World, entity: acacia_core::Entity) -> Result<AssetState, StatusCode> {
     require_blend_shape_entity(world, entity)?;
-    if morph_target_id(world, entity) == acacia_core::AssetId::NIL {
-        return Ok(AssetState::Missing);
+    let assigned = morph_target_id(world, entity) != acacia_core::AssetId::NIL;
+    if assigned {
+        let _ = resolve_morph_payload(world, entity);
     }
-    let _ = resolve_morph_payload(world, entity);
-    Ok(morph_target_state(world, entity))
+    Ok(blend_shapes::load_state(assigned, morph_target_state(world, entity)))
 }
 
 /// The entity's morph payload, or the status explaining why it is absent.
@@ -144,42 +142,14 @@ fn loaded_morph_targets(
     }
 }
 
-/// Reject a blend shape name the loaded asset does not declare.
-///
-/// While the asset is unresolved every name is accepted: scripts routinely pose
-/// a mesh from `Start()`, frames before the morph asset lands, and there is
-/// nothing to check the name against yet. Once it is loaded a name that matches
-/// no target is a typo, and accepting one under a success status is what let
-/// `SetBlendShapeWeight("vrc.v_a")` against a `"vrc.v_aa"` target do nothing,
-/// forever, without a word.
+/// Reject a blend shape name the loaded asset does not declare, by
+/// `blend_shapes::check_known_shape`, and name it in the recorded error.
 fn require_known_blend_shape(world: &mut World, entity: acacia_core::Entity, name: &str) -> Result<(), StatusCode> {
-    let Some(morphs) = resolve_morph_payload(world, entity) else {
-        return Ok(());
-    };
-    if engine::morph_target_data_targets(&morphs)
-        .iter()
-        .any(|target| target.name == name)
-    {
-        return Ok(());
-    }
-    set_last_error(&format!("mesh has no blend shape target named '{name}'"));
-    Err(StatusCode::InvalidArgument)
-}
-
-/// Store a weight in the entity's scripted layer, creating it when this is the
-/// first weight a script has set.
-///
-/// The scripted layer is deliberately not `MorphWeights`: animation clears and
-/// refills that component every frame for any entity it drives, so a weight
-/// written there would never reach the renderer.
-fn write_scripted_weight(world: &mut World, entity: acacia_core::Entity, name: &str, weight: f32) {
-    if let Some(mut weights) = world.get_component_mut::<ScriptedMorphWeights>(entity) {
-        weights.set_weight(name, weight);
-    } else {
-        let mut weights = ScriptedMorphWeights::default();
-        weights.set_weight(name, weight);
-        world.add_component(entity, weights);
-    }
+    let morphs = resolve_morph_payload(world, entity);
+    blend_shapes::check_known_shape(morphs.as_deref(), name).map_err(|error| {
+        set_last_error(&format!("mesh has no blend shape target named '{name}'"));
+        status_of(error)
+    })
 }
 
 /// Read back a scripted weight, or the status explaining why the name cannot
@@ -188,10 +158,10 @@ fn write_scripted_weight(world: &mut World, entity: acacia_core::Entity, name: &
 fn blend_shape_weight_on_world(world: &mut World, entity: acacia_core::Entity, name: &str) -> Result<f32, StatusCode> {
     require_blend_shape_entity(world, entity)?;
     require_known_blend_shape(world, entity, name)?;
-    Ok(world
-        .get_component::<ScriptedMorphWeights>(entity)
-        .and_then(|weights| weights.get_weight(name))
-        .unwrap_or(0.0))
+    Ok(blend_shapes::scripted_weight(
+        world.get_component::<ScriptedMorphWeights>(entity).as_deref(),
+        name,
+    ))
 }
 
 fn set_blend_shape_weight_on_world(
@@ -203,14 +173,14 @@ fn set_blend_shape_weight_on_world(
     if let Err(status) = require_blend_shape_entity(world, entity) {
         return status;
     }
-    if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
-        set_last_error("blend shape weight must be finite and in [0, 1]");
-        return StatusCode::InvalidArgument;
-    }
+    let weight = match blend_shapes::check_weight(weight) {
+        Ok(weight) => weight,
+        Err(error) => return refuse(error),
+    };
     if let Err(status) = require_known_blend_shape(world, entity, name) {
         return status;
     }
-    write_scripted_weight(world, entity, name, weight);
+    blend_shapes::write_scripted_weight(world, entity, name, weight);
     StatusCode::Ok
 }
 
@@ -293,7 +263,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(entity:
                 return status;
             }
             if let Some(mut weights) = world.get_component_mut::<ScriptedMorphWeights>(e) {
-                weights.weights.clear();
+                blend_shapes::clear_scripted_weights(&mut weights);
             }
             StatusCode::Ok
         }) {
@@ -350,7 +320,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            out_count.write(engine::morph_target_data_targets(&morphs).len().min(u32::MAX as usize) as u32);
+            out_count.write(blend_shapes::shape_count(&morphs));
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -388,10 +358,10 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
                 Ok(morphs) => morphs,
                 Err(_) => return FFI_ERROR_I32,
             };
-            let Some(target) = engine::morph_target_data_targets(&morphs).get(index as usize) else {
+            let Some(name) = blend_shapes::shape_name(&morphs, index) else {
                 return 0;
             };
-            let copied = copy_exact(out, target.name.as_bytes());
+            let copied = copy_exact(out, name.as_bytes());
             if copied.is_complete() {
                 copied.required as i32
             } else {
@@ -433,10 +403,8 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            let index = engine::morph_target_data_targets(&morphs)
-                .iter()
-                .position(|target| target.name == name)
-                .map(|index| index as i32)
+            let index = blend_shapes::find_shape(&morphs, name)
+                .and_then(|index| i32::try_from(index).ok())
                 .unwrap_or(-1);
             out_index.write(index);
             StatusCode::Ok
@@ -464,11 +432,10 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            let Some(target) = engine::morph_target_data_targets(&morphs).get(index as usize) else {
-                set_last_error("blend shape index is out of range");
-                return StatusCode::InvalidArgument;
+            let name = match blend_shapes::check_shape_index(&morphs, index) {
+                Ok(name) => name.to_owned(),
+                Err(error) => return refuse(error),
             };
-            let name = target.name.clone();
             set_blend_shape_weight_on_world(world, e, &name, weight)
         }) {
             Some(status) => status,
@@ -497,11 +464,11 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            let Some(target) = engine::morph_target_data_targets(&morphs).get(index as usize) else {
-                set_last_error("blend shape index is out of range");
-                return StatusCode::InvalidArgument;
+            let name = match blend_shapes::check_shape_index(&morphs, index) {
+                Ok(name) => name,
+                Err(error) => return refuse(error),
             };
-            match blend_shape_weight_on_world(world, e, &target.name) {
+            match blend_shape_weight_on_world(world, e, name) {
                 Ok(weight) => {
                     out_weight.write(weight);
                     StatusCode::Ok

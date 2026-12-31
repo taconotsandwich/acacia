@@ -422,6 +422,7 @@ acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	Add	unit	script
 acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	First	unit	script
 acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	Replace	unit	script
 acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	Setup	unit	script
+acacia-animation3d	Acacia.Engine	enum	BlendShapeError			script
 acacia-animation3d	Acacia.Engine	enum	ChainIKSolver			script
 acacia-animation3d	Acacia.Engine	method	AnimationClip3D	duration	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip3D	sample_rate	self	script
@@ -479,10 +480,21 @@ acacia-animation3d	Acacia.Engine	method	Animator3D	speed	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	stop_playback	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	trigger	self	script
 acacia-animation3d	Acacia.Engine	method	Animator3D	update_mode	self	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	clear_weights	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	count	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	find	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	is_ready	ctx	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	name	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	set_weight	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	set_weight_index	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	state	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	weight	ctx|fallible	script
+acacia-animation3d	Acacia.Engine	method	BlendShapes	weight_index	ctx|fallible	script
 acacia-animation3d	Acacia.Engine	struct	AnimationClip3D			script
 acacia-animation3d	Acacia.Engine	struct	AnimationGraph3D			script
 acacia-animation3d	Acacia.Engine	struct	AnimationVector3			script
 acacia-animation3d	Acacia.Engine	struct	Animator3D			script
+acacia-animation3d	Acacia.Engine	struct	BlendShapes			script
 acacia-animation3d	Acacia.Engine	struct	MirrorMapping			script
 acacia-animation3d	Acacia.Engine	struct	Montage3D			script
 acacia-animation3d	Acacia.Engine	struct	MorphTargetData			script
@@ -490,6 +502,17 @@ acacia-animation3d	Acacia.Engine	struct	MotionDatabase			script
 acacia-animation3d	Acacia.Engine	struct	RetargetMap			script
 acacia-animation3d	Acacia.Engine	struct	Skeleton3D			script
 acacia-animation3d	Acacia.Engine	struct	Skin3D			script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	DeadNode	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	IndexOutOfRange	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	MissingRenderer	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	MissingTargets	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	TargetsLoading	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	TargetsUnreadable	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	TargetsWithoutData	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	UnassignedTargets	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	UncatalogedTargets	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	UnknownShape	unit	script
+acacia-animation3d	Acacia.Engine	variant	BlendShapeError	WeightOutOfRange	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Ccd	unit	script
 acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Fabrik	unit	script
 acacia-app	Acacia.Engine	const	RenderLayerMask	ALL		script

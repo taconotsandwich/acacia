@@ -13,6 +13,10 @@ pub use crate::Skeleton3D;
 #[cfg(feature = "runtime")]
 pub use crate::Skin3D;
 #[cfg(feature = "runtime")]
+pub use crate::blend_shapes::BlendShapeError;
+#[cfg(all(feature = "native-scripts", feature = "runtime-render"))]
+pub use crate::blend_shapes::BlendShapes;
+#[cfg(feature = "runtime")]
 pub use crate::graph::node::AnimationGraph3D;
 #[cfg(feature = "runtime")]
 pub use crate::graph::node::ChainIKSolver;
