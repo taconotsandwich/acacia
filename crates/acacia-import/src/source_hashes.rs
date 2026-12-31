@@ -225,7 +225,7 @@ impl SourceHashes {
 
     /// Take `path` as it is now for the file its known hash was taken from, as
     /// damage below the file system leaves it.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(crate) fn vouch_for(&self, project_root: &Path, path: &Path) {
         let stamp = SourceStamp::of(&path.metadata().unwrap(), self.now()).unwrap();
         let name = path.strip_prefix(project_root).unwrap().to_str().unwrap();

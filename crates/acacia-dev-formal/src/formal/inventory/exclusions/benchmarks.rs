@@ -26,7 +26,10 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target: "animation2d_parameters",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-animation2d-ffi benchmark `animation2d_parameters` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: concat!(
+            "acacia-animation2d-ffi benchmark `animation2d_parameters` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-animation3d",
@@ -47,7 +50,10 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target: "animation_parameters",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-animation3d-ffi benchmark `animation_parameters` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: concat!(
+            "acacia-animation3d-ffi benchmark `animation_parameters` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-audio",
@@ -239,7 +245,10 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target: "import_unchanged",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-dev-fixtures benchmark `import_unchanged` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: concat!(
+            "acacia-dev-fixtures benchmark `import_unchanged` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-ecs",
@@ -309,7 +318,10 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target: "editor_host",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-editor-host benchmark `editor_host` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: concat!(
+            "acacia-editor-host benchmark `editor_host` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-editor-host",
@@ -346,14 +358,20 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target: "play_world",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-play-child benchmark `play_world` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: concat!(
+            "acacia-play-child benchmark `play_world` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-render",
         target: "world_text_prepare",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-render benchmark `world_text_prepare` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: concat!(
+            "acacia-render benchmark `world_text_prepare` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-rendering3d-editor",

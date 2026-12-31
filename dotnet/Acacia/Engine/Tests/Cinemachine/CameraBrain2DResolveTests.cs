@@ -13,7 +13,9 @@ namespace Acacia.Engine.Tests.Cinemachine;
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public class CameraBrain2DResolveTests : IDisposable
 {
-    /// <summary>Forgets the epochs that <see cref="DetachedScripts"/> answered with, far above those of a native world.</summary>
+    /// <summary>
+    /// Forgets the epochs that <see cref="DetachedScripts"/> answered with, far above those of a native world.
+    /// </summary>
     public void Dispose() => ScriptOwnerCache.EvictAll();
 
     private static CameraState2D StateAt(Vector2 position) =>

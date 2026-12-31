@@ -632,12 +632,23 @@ acacia-audio	Acacia.Engine	const	AudioBusId	SFX		script
 acacia-audio	Acacia.Engine	const	AudioBusId	UI		script
 acacia-audio	Acacia.Engine	const	AudioBusId	VOICE		script
 acacia-audio	Acacia.Engine	const	AudioEffectKind	ALL		script
-acacia-audio	Acacia.Engine	const	AudioFade	NONE		script
+acacia-audio	Acacia.Engine	const	AudioFade	IMMEDIATE		script
+acacia-audio	Acacia.Engine	const	AudioLoudnessHistogram	BIN_COUNT		script
+acacia-audio	Acacia.Engine	const	AudioLoudnessHistogram	BIN_WIDTH_LU		script
+acacia-audio	Acacia.Engine	const	AudioLoudnessHistogram	MIN_LUFS		script
+acacia-audio	Acacia.Engine	const	AudioSpeaker	ALL		script
+acacia-audio	Acacia.Engine	const	AudioSpeakerLayout	MAX_CHANNELS		script
+acacia-audio	Acacia.Engine	data_enum	AudioAttenuationMode			script
+acacia-audio	Acacia.Engine	data_enum	AudioAutomationTarget			script
 acacia-audio	Acacia.Engine	data_enum	AudioClipData			script
 acacia-audio	Acacia.Engine	data_enum	AudioConcurrencyPlayback			script
+acacia-audio	Acacia.Engine	data_enum	AudioEffectLoadState			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterShape			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterValue			script
+acacia-audio	Acacia.Engine	data_enum	AudioEffectTargetKind			script
 acacia-audio	Acacia.Engine	data_enum	AudioError			script
+acacia-audio	Acacia.Engine	data_enum	AudioGraphSignal			script
+acacia-audio	Acacia.Engine	data_enum	AudioGraphValue			script
 acacia-audio	Acacia.Engine	data_enum	AudioModulationTarget			script
 acacia-audio	Acacia.Engine	data_enum	AudioModulator			script
 acacia-audio	Acacia.Engine	data_enum	AudioPlacement			script
@@ -645,6 +656,8 @@ acacia-audio	Acacia.Engine	data_enum	AudioScheduledTime			script
 acacia-audio	Acacia.Engine	data_enum	MidiFileEventKind			script
 acacia-audio	Acacia.Engine	data_enum	Quantization			script
 acacia-audio	Acacia.Engine	data_enum	StreamSource			script
+acacia-audio	Acacia.Engine	enum	AudioAmbisonicFormat			script
+acacia-audio	Acacia.Engine	enum	AudioAmbisonicSpace			script
 acacia-audio	Acacia.Engine	enum	AudioBackend			script
 acacia-audio	Acacia.Engine	enum	AudioBandPassParam			script
 acacia-audio	Acacia.Engine	enum	AudioBankAssetKind			script
@@ -662,12 +675,19 @@ acacia-audio	Acacia.Engine	enum	AudioConvolutionReverbParam			script
 acacia-audio	Acacia.Engine	enum	AudioDelayParam			script
 acacia-audio	Acacia.Engine	enum	AudioDeviceKind			script
 acacia-audio	Acacia.Engine	enum	AudioDistortionParam			script
+acacia-audio	Acacia.Engine	enum	AudioDuckingMode			script
 acacia-audio	Acacia.Engine	enum	AudioEffectKind			script
+acacia-audio	Acacia.Engine	enum	AudioEnvelopeMode			script
 acacia-audio	Acacia.Engine	enum	AudioEqParam			script
 acacia-audio	Acacia.Engine	enum	AudioFlangerParam			script
 acacia-audio	Acacia.Engine	enum	AudioGainParam			script
 acacia-audio	Acacia.Engine	enum	AudioGateParam			script
+acacia-audio	Acacia.Engine	enum	AudioGeometryDimension			script
+acacia-audio	Acacia.Engine	enum	AudioGeometryOcclusionStatus			script
+acacia-audio	Acacia.Engine	enum	AudioGrainEnvelope			script
+acacia-audio	Acacia.Engine	enum	AudioGraphReplacementState			script
 acacia-audio	Acacia.Engine	enum	AudioHarmonizerParam			script
+acacia-audio	Acacia.Engine	enum	AudioHdrReleaseMode			script
 acacia-audio	Acacia.Engine	enum	AudioHighPassParam			script
 acacia-audio	Acacia.Engine	enum	AudioHighShelfParam			script
 acacia-audio	Acacia.Engine	enum	AudioInputPermission			script
@@ -692,9 +712,12 @@ acacia-audio	Acacia.Engine	enum	AudioPitchShiftParam			script
 acacia-audio	Acacia.Engine	enum	AudioPlaybackState			script
 acacia-audio	Acacia.Engine	enum	AudioRenderState			script
 acacia-audio	Acacia.Engine	enum	AudioReverbParam			script
+acacia-audio	Acacia.Engine	enum	AudioSendTap			script
 acacia-audio	Acacia.Engine	enum	AudioSessionReason			script
 acacia-audio	Acacia.Engine	enum	AudioSessionRecovery			script
 acacia-audio	Acacia.Engine	enum	AudioSessionState			script
+acacia-audio	Acacia.Engine	enum	AudioSpatializer			script
+acacia-audio	Acacia.Engine	enum	AudioSpeaker			script
 acacia-audio	Acacia.Engine	enum	AudioSpectrumWindow			script
 acacia-audio	Acacia.Engine	enum	AudioTimeStretchQuality			script
 acacia-audio	Acacia.Engine	enum	AudioTimestampSource			script
@@ -704,9 +727,20 @@ acacia-audio	Acacia.Engine	enum	AudioTremoloParam			script
 acacia-audio	Acacia.Engine	enum	AudioWaveform			script
 acacia-audio	Acacia.Engine	enum	EventState			script
 acacia-audio	Acacia.Engine	enum	FadeShape			script
+acacia-audio	Acacia.Engine	enum	MidiAccessState			script
+acacia-audio	Acacia.Engine	enum	MidiDirection			script
 acacia-audio	Acacia.Engine	enum	MidiFileDivision			script
 acacia-audio	Acacia.Engine	enum	MidiFileFormat			script
 acacia-audio	Acacia.Engine	enum	MidiFrameRate			script
+acacia-audio	Acacia.Engine	field	AudioAmbisonicOptions	format		script
+acacia-audio	Acacia.Engine	field	AudioAmbisonicOptions	rotation		script
+acacia-audio	Acacia.Engine	field	AudioAmbisonicOptions	space		script
+acacia-audio	Acacia.Engine	field	AudioAttenuation	max_distance		script
+acacia-audio	Acacia.Engine	field	AudioAttenuation	min_distance		script
+acacia-audio	Acacia.Engine	field	AudioAttenuation	model		script
+acacia-audio	Acacia.Engine	field	AudioAutomationPoint	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioAutomationPoint	shape		script
+acacia-audio	Acacia.Engine	field	AudioAutomationPoint	value		script
 acacia-audio	Acacia.Engine	field	AudioBankLoadOptions	codec		script
 acacia-audio	Acacia.Engine	field	AudioBankLoadOptions	load_type		script
 acacia-audio	Acacia.Engine	field	AudioBankLoadOptions	max_frames		script
@@ -716,6 +750,14 @@ acacia-audio	Acacia.Engine	field	AudioBeatEvent	bar		script
 acacia-audio	Acacia.Engine	field	AudioBeatEvent	beat		script
 acacia-audio	Acacia.Engine	field	AudioBeatEvent	beat_in_bar		script
 acacia-audio	Acacia.Engine	field	AudioBeatEvent	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	effects		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	hdr		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	id		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	name		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	parent		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	sidechain		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	vca		script
+acacia-audio	Acacia.Engine	field	AudioBusConfig	volume_db		script
 acacia-audio	Acacia.Engine	field	AudioClip	channels		script
 acacia-audio	Acacia.Engine	field	AudioClip	duration		script
 acacia-audio	Acacia.Engine	field	AudioClip	frames		script
@@ -747,6 +789,37 @@ acacia-audio	Acacia.Engine	field	AudioConcurrencyDecision	replacement		script
 acacia-audio	Acacia.Engine	field	AudioConcurrencyDecision	rule		script
 acacia-audio	Acacia.Engine	field	AudioConcurrencyDecision	sample_rate		script
 acacia-audio	Acacia.Engine	field	AudioConcurrencyDecision	scope		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyDucking	attack_seconds		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyDucking	can_recover		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyDucking	mode		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyDucking	recovery_seconds		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyDucking	volume_scale		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyOptions	groups		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyOptions	owner		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencyOptions	protected		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencySettings	ducking		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencySettings	limit_to_owner		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencySettings	max_count		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencySettings	retrigger_seconds		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencySettings	rule		script
+acacia-audio	Acacia.Engine	field	AudioConcurrencySettings	steal_fade		script
+acacia-audio	Acacia.Engine	field	AudioCone	forward		script
+acacia-audio	Acacia.Engine	field	AudioCone	inner_angle		script
+acacia-audio	Acacia.Engine	field	AudioCone	outer_angle		script
+acacia-audio	Acacia.Engine	field	AudioCone	outer_gain		script
+acacia-audio	Acacia.Engine	field	AudioConstantQOptions	bands		script
+acacia-audio	Acacia.Engine	field	AudioConstantQOptions	bands_per_octave		script
+acacia-audio	Acacia.Engine	field	AudioConstantQOptions	hop_size		script
+acacia-audio	Acacia.Engine	field	AudioConstantQOptions	min_hz		script
+acacia-audio	Acacia.Engine	field	AudioConstantQOptions	window		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	bands_per_octave		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	magnitudes		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	min_hz		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	phases		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	sequence		script
+acacia-audio	Acacia.Engine	field	AudioConstantQSnapshot	window_size		script
 acacia-audio	Acacia.Engine	field	AudioCue	frame		script
 acacia-audio	Acacia.Engine	field	AudioCue	id		script
 acacia-audio	Acacia.Engine	field	AudioCue	label		script
@@ -771,6 +844,14 @@ acacia-audio	Acacia.Engine	field	AudioEffect	slot		script
 acacia-audio	Acacia.Engine	field	AudioEffect	target_kind		script
 acacia-audio	Acacia.Engine	field	AudioEffectParameterInfo	name		script
 acacia-audio	Acacia.Engine	field	AudioEffectParameterInfo	shape		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeOptions	attack_ms		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeOptions	hop_size		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeOptions	mode		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeOptions	release_ms		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeSnapshot	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeSnapshot	level		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeSnapshot	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioEnvelopeSnapshot	sequence		script
 acacia-audio	Acacia.Engine	field	AudioEventPlayOptions	concurrency_owner		script
 acacia-audio	Acacia.Engine	field	AudioEventPlayOptions	listeners		script
 acacia-audio	Acacia.Engine	field	AudioEventPlayOptions	placement		script
@@ -781,6 +862,56 @@ acacia-audio	Acacia.Engine	field	AudioEventPlayOptions	volume		script
 acacia-audio	Acacia.Engine	field	AudioEventStopped	event		script
 acacia-audio	Acacia.Engine	field	AudioFade	seconds		script
 acacia-audio	Acacia.Engine	field	AudioFade	shape		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusion	blocked		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusion	dimension		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusion	include_triggers		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusion	layer_mask		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusion	query_interval_seconds		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusion	surface_materials		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusionState	blocked_listeners		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusionState	checked_listeners		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusionState	options		script
+acacia-audio	Acacia.Engine	field	AudioGeometryOcclusionState	status		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	duration_spread		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	envelope		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	grain_pitch		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	grain_seconds		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	grains_per_second		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	looping		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	max_grains		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	pan		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	pan_spread		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	pitch_spread_semitones		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	playback_rate		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	position_spread_seconds		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	probability		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	seed		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	volume		script
+acacia-audio	Acacia.Engine	field	AudioGranularOptions	volume_spread		script
+acacia-audio	Acacia.Engine	field	AudioGranularStatus	active_grains		script
+acacia-audio	Acacia.Engine	field	AudioGranularStatus	dropped_grains		script
+acacia-audio	Acacia.Engine	field	AudioGranularStatus	playhead_seconds		script
+acacia-audio	Acacia.Engine	field	AudioGraphInterfacePin	name		script
+acacia-audio	Acacia.Engine	field	AudioGraphInterfacePin	signal		script
+acacia-audio	Acacia.Engine	field	AudioGraphInterfacePin	source		script
+acacia-audio	Acacia.Engine	field	AudioGraphLayout	delay_samples		script
+acacia-audio	Acacia.Engine	field	AudioGraphLayout	execution_order		script
+acacia-audio	Acacia.Engine	field	AudioGraphLayout	inputs		script
+acacia-audio	Acacia.Engine	field	AudioGraphLayout	nodes		script
+acacia-audio	Acacia.Engine	field	AudioGraphLayout	outputs		script
+acacia-audio	Acacia.Engine	field	AudioGraphNodeLayout	id		script
+acacia-audio	Acacia.Engine	field	AudioGraphNodeLayout	inputs		script
+acacia-audio	Acacia.Engine	field	AudioGraphNodeLayout	outputs		script
+acacia-audio	Acacia.Engine	field	AudioGraphNodePin	name		script
+acacia-audio	Acacia.Engine	field	AudioGraphNodePin	required		script
+acacia-audio	Acacia.Engine	field	AudioGraphNodePin	signal		script
+acacia-audio	Acacia.Engine	field	AudioGraphPin	node		script
+acacia-audio	Acacia.Engine	field	AudioGraphPin	pin		script
+acacia-audio	Acacia.Engine	field	AudioHdrConfig	attack_seconds		script
+acacia-audio	Acacia.Engine	field	AudioHdrConfig	ratio		script
+acacia-audio	Acacia.Engine	field	AudioHdrConfig	release_mode		script
+acacia-audio	Acacia.Engine	field	AudioHdrConfig	release_seconds		script
+acacia-audio	Acacia.Engine	field	AudioHdrConfig	threshold_db		script
 acacia-audio	Acacia.Engine	field	AudioInputDeviceLost	session		script
 acacia-audio	Acacia.Engine	field	AudioInputFormat	buffering		script
 acacia-audio	Acacia.Engine	field	AudioInputFormat	capture_channels		script
@@ -831,11 +962,91 @@ acacia-audio	Acacia.Engine	field	AudioListener3D	weight		script
 acacia-audio	Acacia.Engine	field	AudioListener3D	zone_layers		script
 acacia-audio	Acacia.Engine	field	AudioListenerSelection	blend		script
 acacia-audio	Acacia.Engine	field	AudioListenerSelection	mask		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessHistogram	counts		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessHistogram	snapshot		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	integrated_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	loudness_range_lu		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	max_momentary_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	max_short_term_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	momentary_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	percentile_10_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	percentile_95_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	sequence		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	short_term_lufs		script
+acacia-audio	Acacia.Engine	field	AudioLoudnessSnapshot	true_peak_dbtp		script
 acacia-audio	Acacia.Engine	field	AudioMarker	name		script
 acacia-audio	Acacia.Engine	field	AudioMarker	position		script
+acacia-audio	Acacia.Engine	field	AudioMasterConfig	effects		script
+acacia-audio	Acacia.Engine	field	AudioMasterConfig	hdr		script
+acacia-audio	Acacia.Engine	field	AudioMasterConfig	volume_db		script
+acacia-audio	Acacia.Engine	field	AudioMemoryUsage	limit_bytes		script
+acacia-audio	Acacia.Engine	field	AudioMemoryUsage	peak_bytes		script
+acacia-audio	Acacia.Engine	field	AudioMemoryUsage	rejected_allocations		script
+acacia-audio	Acacia.Engine	field	AudioMemoryUsage	reserved_bytes		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	ambisonic_order		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	audio_objects		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	buffer_size		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	bus_bindings		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	buses		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	command_queue_capacity		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	concurrency		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	haptic_buses		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	master		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	max_stream_voices		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	mix_layout		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	output_backend		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	output_device		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	output_fallback_backend		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	output_mode		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	physical_voices		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	retired_buses		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	secondary_outputs		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	sends		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	spatializer		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	speed_of_sound		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	stream_decode_frames		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	stream_prebuffer_percent		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	stream_read_chunk_bytes		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	stream_refill_percent		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	stream_ring_ms		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	vcas		script
+acacia-audio	Acacia.Engine	field	AudioMixerSettings	virtual_voices		script
+acacia-audio	Acacia.Engine	field	AudioMusicTriggerStatus	error		script
+acacia-audio	Acacia.Engine	field	AudioMusicTriggerStatus	last_start_sample		script
+acacia-audio	Acacia.Engine	field	AudioMusicTriggerStatus	pending		script
+acacia-audio	Acacia.Engine	field	AudioOcclusion	obstruction		script
+acacia-audio	Acacia.Engine	field	AudioOcclusion	occlusion		script
+acacia-audio	Acacia.Engine	field	AudioOnsetEvent	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioOnsetEvent	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioOnsetEvent	strength		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	event_capacity		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	history_ms		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	hop_size		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	min_interval_ms		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	sensitivity		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	silence_db		script
+acacia-audio	Acacia.Engine	field	AudioOnsetOptions	window_size		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	dropped_events		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	dsp_sample		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	flux		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	last_onset_sample		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	onset_count		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	rms		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	sequence		script
+acacia-audio	Acacia.Engine	field	AudioOnsetSnapshot	threshold		script
 acacia-audio	Acacia.Engine	field	AudioOscillatorOptions	frequency		script
 acacia-audio	Acacia.Engine	field	AudioOscillatorOptions	noise_seed		script
 acacia-audio	Acacia.Engine	field	AudioOscillatorOptions	waveform		script
+acacia-audio	Acacia.Engine	field	AudioOutputFormat	backend		script
+acacia-audio	Acacia.Engine	field	AudioOutputFormat	buffering		script
+acacia-audio	Acacia.Engine	field	AudioOutputFormat	channels		script
+acacia-audio	Acacia.Engine	field	AudioOutputFormat	device_id		script
+acacia-audio	Acacia.Engine	field	AudioOutputFormat	device_name		script
+acacia-audio	Acacia.Engine	field	AudioOutputFormat	sample_rate		script
 acacia-audio	Acacia.Engine	field	AudioPcmFormat	channels		script
 acacia-audio	Acacia.Engine	field	AudioPcmFormat	sample_rate		script
 acacia-audio	Acacia.Engine	field	AudioPcmOptions	capacity_frames		script
@@ -847,6 +1058,26 @@ acacia-audio	Acacia.Engine	field	AudioPcmRead	frames		script
 acacia-audio	Acacia.Engine	field	AudioPcmRead	host_time_nanos		script
 acacia-audio	Acacia.Engine	field	AudioPcmRead	source_frame		script
 acacia-audio	Acacia.Engine	field	AudioPcmRead	timestamp_source		script
+acacia-audio	Acacia.Engine	field	AudioPcmStatus	available_frames		script
+acacia-audio	Acacia.Engine	field	AudioPcmStatus	dropped_frames		script
+acacia-audio	Acacia.Engine	field	AudioPcmStatus	finished		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	ambisonic		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	bus		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	channels		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	concurrency		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	fade_in		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	latency_ms		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	priority		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	sample_rate		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamOptions	volume		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	buffered_frames		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	capacity_frames		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	cursor		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	finished		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	generation		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	underrun_frames		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	voice_finished		script
+acacia-audio	Acacia.Engine	field	AudioPcmStreamStatus	writable_frames		script
 acacia-audio	Acacia.Engine	field	AudioPlayOptions	ambisonic		script
 acacia-audio	Acacia.Engine	field	AudioPlayOptions	attenuation		script
 acacia-audio	Acacia.Engine	field	AudioPlayOptions	bus		script
@@ -874,11 +1105,24 @@ acacia-audio	Acacia.Engine	field	AudioPortal	back_room		script
 acacia-audio	Acacia.Engine	field	AudioPortal	front_room		script
 acacia-audio	Acacia.Engine	field	AudioPortal	name		script
 acacia-audio	Acacia.Engine	field	AudioPortal	openness		script
+acacia-audio	Acacia.Engine	field	AudioRecordedClip	clip		script
+acacia-audio	Acacia.Engine	field	AudioRecordedClip	status		script
+acacia-audio	Acacia.Engine	field	AudioRecordingOptions	max_frames		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	discontinuities		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	dropped_frames		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	finished		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	frames		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	limit_reached		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	max_frames		script
+acacia-audio	Acacia.Engine	field	AudioRecordingStatus	paused		script
 acacia-audio	Acacia.Engine	field	AudioReflectSettings	enabled		script
 acacia-audio	Acacia.Engine	field	AudioReflectSettings	level_db		script
 acacia-audio	Acacia.Engine	field	AudioReflectSettings	max_distance		script
 acacia-audio	Acacia.Engine	field	AudioReflectSettings	max_order		script
 acacia-audio	Acacia.Engine	field	AudioReflectSettings	max_reflections		script
+acacia-audio	Acacia.Engine	field	AudioRetiredBusConfig	id		script
+acacia-audio	Acacia.Engine	field	AudioRetiredBusConfig	name		script
+acacia-audio	Acacia.Engine	field	AudioRetiredBusConfig	replacement		script
 acacia-audio	Acacia.Engine	field	AudioReverbSend	bus		script
 acacia-audio	Acacia.Engine	field	AudioReverbSend	fade_seconds		script
 acacia-audio	Acacia.Engine	field	AudioReverbSend	level		script
@@ -893,11 +1137,36 @@ acacia-audio	Acacia.Engine	field	AudioSampleLoop	id		script
 acacia-audio	Acacia.Engine	field	AudioSampleLoop	kind		script
 acacia-audio	Acacia.Engine	field	AudioSampleLoop	play_count		script
 acacia-audio	Acacia.Engine	field	AudioSampleLoop	start		script
+acacia-audio	Acacia.Engine	field	AudioSampleMemory	encoded_bytes		script
+acacia-audio	Acacia.Engine	field	AudioSampleMemory	limit_bytes		script
+acacia-audio	Acacia.Engine	field	AudioSampleMemory	pcm_bytes		script
+acacia-audio	Acacia.Engine	field	AudioSampleMemory	peak_bytes		script
+acacia-audio	Acacia.Engine	field	AudioSampleMemory	rejected_allocations		script
+acacia-audio	Acacia.Engine	field	AudioSendConfig	level		script
+acacia-audio	Acacia.Engine	field	AudioSendConfig	source		script
+acacia-audio	Acacia.Engine	field	AudioSendConfig	tap		script
+acacia-audio	Acacia.Engine	field	AudioSendConfig	target		script
 acacia-audio	Acacia.Engine	field	AudioSessionChange	reason		script
 acacia-audio	Acacia.Engine	field	AudioSessionChange	recovery		script
 acacia-audio	Acacia.Engine	field	AudioSessionChange	state		script
+acacia-audio	Acacia.Engine	field	AudioSidechainConfig	attack_ms		script
+acacia-audio	Acacia.Engine	field	AudioSidechainConfig	key_bus		script
+acacia-audio	Acacia.Engine	field	AudioSidechainConfig	ratio		script
+acacia-audio	Acacia.Engine	field	AudioSidechainConfig	release_ms		script
+acacia-audio	Acacia.Engine	field	AudioSidechainConfig	threshold_db		script
+acacia-audio	Acacia.Engine	field	AudioSnapshot	bus_volumes		script
+acacia-audio	Acacia.Engine	field	AudioSnapshot	effect_params		script
+acacia-audio	Acacia.Engine	field	AudioSnapshot	fade_in_seconds		script
+acacia-audio	Acacia.Engine	field	AudioSnapshot	fade_out_seconds		script
+acacia-audio	Acacia.Engine	field	AudioSnapshot	name		script
+acacia-audio	Acacia.Engine	field	AudioSnapshot	priority		script
 acacia-audio	Acacia.Engine	field	AudioSource2D	settings		script
 acacia-audio	Acacia.Engine	field	AudioSource3D	settings		script
+acacia-audio	Acacia.Engine	field	AudioSourceGraphDefinition	connections		script
+acacia-audio	Acacia.Engine	field	AudioSourceGraphDefinition	nodes		script
+acacia-audio	Acacia.Engine	field	AudioSourceGraphDefinition	outputs		script
+acacia-audio	Acacia.Engine	field	AudioSourceGraphOptions	control_capacity		script
+acacia-audio	Acacia.Engine	field	AudioSourceGraphOptions	tail_seconds		script
 acacia-audio	Acacia.Engine	field	AudioSpawnOptions	auto_destroy		script
 acacia-audio	Acacia.Engine	field	AudioSpawnOptions	auto_play		script
 acacia-audio	Acacia.Engine	field	AudioSpawnOptions	placement		script
@@ -915,6 +1184,18 @@ acacia-audio	Acacia.Engine	field	AudioSpectrumSnapshot	rms		script
 acacia-audio	Acacia.Engine	field	AudioSpectrumSnapshot	sample_rate		script
 acacia-audio	Acacia.Engine	field	AudioSpectrumSnapshot	sequence		script
 acacia-audio	Acacia.Engine	field	AudioSpectrumSnapshot	window_size		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferOptions	decode_frames		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferOptions	prebuffer_percent		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferOptions	read_chunk_bytes		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferOptions	refill_percent		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferOptions	ring_ms		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	active_decoders		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	buffered_frames		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	capacity_frames		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	decoded_frames		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	pending_decoders		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	refill_count		script
+acacia-audio	Acacia.Engine	field	AudioStreamBufferStatus	requested_capacity_frames		script
 acacia-audio	Acacia.Engine	field	AudioStreamBuffering	callback_frames		script
 acacia-audio	Acacia.Engine	field	AudioStreamBuffering	device_latency_nanos		script
 acacia-audio	Acacia.Engine	field	AudioStreamBuffering	fragment_frames		script
@@ -924,6 +1205,8 @@ acacia-audio	Acacia.Engine	field	AudioStreamBuffering	prebuffer_frames		script
 acacia-audio	Acacia.Engine	field	AudioStreamBuffering	requested_frames		script
 acacia-audio	Acacia.Engine	field	AudioStreamBuffering	requested_latency_nanos		script
 acacia-audio	Acacia.Engine	field	AudioStreamBuffering	target_frames		script
+acacia-audio	Acacia.Engine	field	AudioStreamCursor	consumed_frames		script
+acacia-audio	Acacia.Engine	field	AudioStreamCursor	generation		script
 acacia-audio	Acacia.Engine	field	AudioSubdivisionEvent	bar		script
 acacia-audio	Acacia.Engine	field	AudioSubdivisionEvent	beat		script
 acacia-audio	Acacia.Engine	field	AudioSubdivisionEvent	dsp_sample		script
@@ -937,10 +1220,15 @@ acacia-audio	Acacia.Engine	field	AudioTransitionStatus	destination_seconds		scri
 acacia-audio	Acacia.Engine	field	AudioTransitionStatus	late_policy		script
 acacia-audio	Acacia.Engine	field	AudioTransitionStatus	phase		script
 acacia-audio	Acacia.Engine	field	AudioTransitionStatus	start_sample		script
+acacia-audio	Acacia.Engine	field	AudioVcaConfig	name		script
+acacia-audio	Acacia.Engine	field	AudioVcaConfig	volume_db		script
 acacia-audio	Acacia.Engine	field	AudioVoiceMarker	dsp_sample		script
 acacia-audio	Acacia.Engine	field	AudioVoiceMarker	index		script
 acacia-audio	Acacia.Engine	field	AudioVoiceStatus	dsp_sample		script
 acacia-audio	Acacia.Engine	field	AudioVoiceStatus	state		script
+acacia-audio	Acacia.Engine	field	MidiAccessStatus	last_error		script
+acacia-audio	Acacia.Engine	field	MidiAccessStatus	state		script
+acacia-audio	Acacia.Engine	field	MidiAccessStatus	sysex_enabled		script
 acacia-audio	Acacia.Engine	field	MidiArticulation	amplitude		script
 acacia-audio	Acacia.Engine	field	MidiArticulation	key_tracking		script
 acacia-audio	Acacia.Engine	field	MidiArticulation	lfo_delay_seconds		script
@@ -961,18 +1249,51 @@ acacia-audio	Acacia.Engine	field	MidiDecoderStatus	malformed		script
 acacia-audio	Acacia.Engine	field	MidiDecoderStatus	messages		script
 acacia-audio	Acacia.Engine	field	MidiDecoderStatus	oversized		script
 acacia-audio	Acacia.Engine	field	MidiDecoderStatus	partial_bytes		script
+acacia-audio	Acacia.Engine	field	MidiDispatch	actual_sample		script
+acacia-audio	Acacia.Engine	field	MidiDispatch	id		script
+acacia-audio	Acacia.Engine	field	MidiDispatch	message		script
+acacia-audio	Acacia.Engine	field	MidiDispatch	scheduled_sample		script
 acacia-audio	Acacia.Engine	field	MidiEnvelope	attack_seconds		script
 acacia-audio	Acacia.Engine	field	MidiEnvelope	decay_seconds		script
 acacia-audio	Acacia.Engine	field	MidiEnvelope	key_decay_cents		script
 acacia-audio	Acacia.Engine	field	MidiEnvelope	release_seconds		script
 acacia-audio	Acacia.Engine	field	MidiEnvelope	sustain		script
 acacia-audio	Acacia.Engine	field	MidiEnvelope	velocity_attack_cents		script
+acacia-audio	Acacia.Engine	field	MidiFileDispatch	actual_sample		script
+acacia-audio	Acacia.Engine	field	MidiFileDispatch	event		script
+acacia-audio	Acacia.Engine	field	MidiFileDispatch	iteration		script
+acacia-audio	Acacia.Engine	field	MidiFileDispatch	scheduled_sample		script
 acacia-audio	Acacia.Engine	field	MidiFileOptions	max_bytes		script
 acacia-audio	Acacia.Engine	field	MidiFileOptions	max_events		script
 acacia-audio	Acacia.Engine	field	MidiFileOptions	max_tracks		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	active		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	dispatched		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	finished		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	iteration		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	late		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	looping		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	paused		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	position_frame		script
+acacia-audio	Acacia.Engine	field	MidiFilePlaybackStatus	stopped		script
 acacia-audio	Acacia.Engine	field	MidiFileTimedEvent	event		script
 acacia-audio	Acacia.Engine	field	MidiFileTimedEvent	sample		script
 acacia-audio	Acacia.Engine	field	MidiFileTimedEvent	track		script
+acacia-audio	Acacia.Engine	field	MidiInputEvent	info		script
+acacia-audio	Acacia.Engine	field	MidiInputEvent	message		script
+acacia-audio	Acacia.Engine	field	MidiInputEventInfo	byte_count		script
+acacia-audio	Acacia.Engine	field	MidiInputEventInfo	clock_paused		script
+acacia-audio	Acacia.Engine	field	MidiInputEventInfo	dsp_sample		script
+acacia-audio	Acacia.Engine	field	MidiInputEventInfo	timestamp_micros		script
+acacia-audio	Acacia.Engine	field	MidiInputOptions	capacity		script
+acacia-audio	Acacia.Engine	field	MidiInputOptions	max_message_bytes		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	buffered		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	buffered_bytes		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	closed		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	connected		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	decoder		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	dropped		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	last_error		script
+acacia-audio	Acacia.Engine	field	MidiInputStatus	runtime_active		script
 acacia-audio	Acacia.Engine	field	MidiInstrument	articulation		script
 acacia-audio	Acacia.Engine	field	MidiInstrument	bank		script
 acacia-audio	Acacia.Engine	field	MidiInstrument	drums		script
@@ -981,8 +1302,25 @@ acacia-audio	Acacia.Engine	field	MidiInstrument	program		script
 acacia-audio	Acacia.Engine	field	MidiInstrument	regions		script
 acacia-audio	Acacia.Engine	field	MidiKeyRange	high		script
 acacia-audio	Acacia.Engine	field	MidiKeyRange	low		script
+acacia-audio	Acacia.Engine	field	MidiOutputStatus	closed		script
+acacia-audio	Acacia.Engine	field	MidiOutputStatus	connected		script
+acacia-audio	Acacia.Engine	field	MidiOutputStatus	failed		script
+acacia-audio	Acacia.Engine	field	MidiOutputStatus	last_error		script
+acacia-audio	Acacia.Engine	field	MidiOutputStatus	queue		script
+acacia-audio	Acacia.Engine	field	MidiOutputStatus	sent		script
+acacia-audio	Acacia.Engine	field	MidiPortInfo	direction		script
+acacia-audio	Acacia.Engine	field	MidiPortInfo	id		script
+acacia-audio	Acacia.Engine	field	MidiPortInfo	name		script
 acacia-audio	Acacia.Engine	field	MidiQueueOptions	capacity		script
 acacia-audio	Acacia.Engine	field	MidiQueueOptions	max_bytes		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	accepted		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	active		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	cancelled		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	dispatched		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	late		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	pending		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	pending_bytes		script
+acacia-audio	Acacia.Engine	field	MidiQueueStatus	rejected		script
 acacia-audio	Acacia.Engine	field	MidiRegion	articulation		script
 acacia-audio	Acacia.Engine	field	MidiRegion	key_group		script
 acacia-audio	Acacia.Engine	field	MidiRegion	keys		script
@@ -1142,6 +1480,17 @@ acacia-audio	Acacia.Engine	method	Audio	voice_reverb_level	self|fallible	script
 acacia-audio	Acacia.Engine	method	Audio	voice_state	self	script
 acacia-audio	Acacia.Engine	method	Audio	voice_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	Audio	web_autoplay_resumed	self	script
+acacia-audio	Acacia.Engine	method	AudioAmbisonicFormat	conversion_matrix	self	script
+acacia-audio	Acacia.Engine	method	AudioAmbisonicFormat	decoding_matrix	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioAmbisonicFormat	encoding_matrix	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioAmbisonicFormat	from_id	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioAmbisonicFormat	rotation_matrix	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioAmbisonicOptions	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioAttenuationMode	evaluate	self	script
+acacia-audio	Acacia.Engine	method	AudioAutomation	from_parts	assoc	script
+acacia-audio	Acacia.Engine	method	AudioAutomation	id	self	script
+acacia-audio	Acacia.Engine	method	AudioAutomation	target	self	script
+acacia-audio	Acacia.Engine	method	AudioAutomationTarget	validate_points	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioBackend	enumerate	assoc	script
 acacia-audio	Acacia.Engine	method	AudioBackend	from_device_id	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	AudioBackend	host_id	self|fallible	script
@@ -1192,6 +1541,14 @@ acacia-audio	Acacia.Engine	method	AudioClipAnalysis	read_spectrum	self	script
 acacia-audio	Acacia.Engine	method	AudioClipAnalysis	step	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioClipAnalysisOptions	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioClipData	load_type	self	script
+acacia-audio	Acacia.Engine	method	AudioConcurrencyDucking	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioConcurrencyOptions	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioConcurrencySettings	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioCone	gain	self	script
+acacia-audio	Acacia.Engine	method	AudioCone	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioConstantQOptions	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioConstantQSnapshot	band_hz	self	script
+acacia-audio	Acacia.Engine	method	AudioConstantQSnapshot	peak	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioDecoder	channels	trait	script
 acacia-audio	Acacia.Engine	method	AudioDecoder	decode	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioDecoder	sample_rate	trait	script
@@ -1217,6 +1574,7 @@ acacia-audio	Acacia.Engine	method	AudioDevices	unwatch	self	script
 acacia-audio	Acacia.Engine	method	AudioDevices	watch	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterInfo	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterValue	into_owned	self	script
+acacia-audio	Acacia.Engine	method	AudioEnvelopeOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	asset_reference	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	bus	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	cancel_transition	self|fallible	script
@@ -1287,13 +1645,18 @@ acacia-audio	Acacia.Engine	method	AudioFade	ease_out	assoc	script
 acacia-audio	Acacia.Engine	method	AudioFade	linear	assoc	script
 acacia-audio	Acacia.Engine	method	AudioFade	s_curve	assoc	script
 acacia-audio	Acacia.Engine	method	AudioFade	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioGeometryOcclusion	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioGranularOptions	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioGraphPin	new	assoc	script
+acacia-audio	Acacia.Engine	method	AudioGraphValue	signal	self	script
+acacia-audio	Acacia.Engine	method	AudioHdrConfig	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	close_all	self	script
-acacia-audio	Acacia.Engine	method	AudioInput	error	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	managed_session	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	managed_session_mut	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioInput	open	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	permission	self	script
+acacia-audio	Acacia.Engine	method	AudioInput	permission_error	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	processing_capabilities	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	release_managed	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	request_permission	self|fallible	script
@@ -1320,6 +1683,7 @@ acacia-audio	Acacia.Engine	method	AudioInputSession	start_recording	self|fallibl
 acacia-audio	Acacia.Engine	method	AudioInputSession	stop	self	script
 acacia-audio	Acacia.Engine	method	AudioInputSession	stop_monitor	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInputSession	subscribe_pcm	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioLoudnessHistogram	bin_lufs	self	script
 acacia-audio	Acacia.Engine	method	AudioMemory	samples	self	script
 acacia-audio	Acacia.Engine	method	AudioMemory	set_limit	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMemory	usage	self	script
@@ -1420,21 +1784,64 @@ acacia-audio	Acacia.Engine	method	AudioModulator	combination	self	script
 acacia-audio	Acacia.Engine	method	AudioModulator	target	self	script
 acacia-audio	Acacia.Engine	method	AudioModulator	with_combination	self	script
 acacia-audio	Acacia.Engine	method	AudioModulator	with_target	self	script
+acacia-audio	Acacia.Engine	method	AudioOcclusion	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioOnsetOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioOscillatorOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmOptions	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	completion	self	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	finish	self	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	flush	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	format	self	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	from_backend	assoc	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	status	self	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	try_resize_buffer	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	voice	self	script
+acacia-audio	Acacia.Engine	method	AudioPcmStream	write_interleaved	self	script
+acacia-audio	Acacia.Engine	method	AudioPcmStreamOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	format	self	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	read	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	status	self	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	stop	self	script
 acacia-audio	Acacia.Engine	method	AudioPortal	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioRecording	finish	self	script
+acacia-audio	Acacia.Engine	method	AudioRecording	format	self	script
+acacia-audio	Acacia.Engine	method	AudioRecording	set_paused	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioRecording	status	self	script
+acacia-audio	Acacia.Engine	method	AudioRecording	stop	self	script
 acacia-audio	Acacia.Engine	method	AudioRenderState	from_code	assoc	script
 acacia-audio	Acacia.Engine	method	AudioRenderState	is_terminal	self	script
 acacia-audio	Acacia.Engine	method	AudioRoom	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSampleMemory	resident_bytes	self	script
 acacia-audio	Acacia.Engine	method	AudioScheduledTime	dsp_sample	self	script
+acacia-audio	Acacia.Engine	method	AudioSnapshot	from_value	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSnapshot	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraph	instantiate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraph	layout	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraph	options	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraph	sample_rate	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	asset_references	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	asset_references_mut	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	audio_output_channels	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	compose	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	connect	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	from_runtime_bytes	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	from_value	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	node	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	output	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	prepare	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	rehost	self	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	structure_layout	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	to_runtime_bytes	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	validate	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	validate_assets	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	validate_structure	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSourceGraphDefinition	with_preset	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSpeaker	from_id	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	channels	self	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	discrete	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	for_channels	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	from_wave_mask	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	is_discrete	self	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	mono	assoc	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	new	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	AudioSpeakerLayout	quad	assoc	script
@@ -1450,6 +1857,7 @@ acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	bin_width_hz	self	script
 acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	centroid_hz	self	script
 acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	magnitude_at	self	script
 acacia-audio	Acacia.Engine	method	AudioSpectrumSnapshot	peak	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioStreamBufferOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioSubscription	release	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioTimeStretchOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioTimeStretchQuality	max_lookahead_frames	self	script
@@ -1460,6 +1868,7 @@ acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	position_seconds	self	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	read	self	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	read_marker	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioVoiceMonitor	sustaining	self	script
+acacia-audio	Acacia.Engine	method	AudioVoiceStatus	is_terminal	self	script
 acacia-audio	Acacia.Engine	method	FadeShape	sample	self	script
 acacia-audio	Acacia.Engine	method	MidiArticulation	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	MidiBankOptions	validate	self|fallible	script
@@ -1467,24 +1876,65 @@ acacia-audio	Acacia.Engine	method	MidiDecoder	new	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	MidiDecoder	push	self	script
 acacia-audio	Acacia.Engine	method	MidiDecoder	reset	self	script
 acacia-audio	Acacia.Engine	method	MidiDecoder	status	self	script
+acacia-audio	Acacia.Engine	method	MidiDevices	access_status	assoc	script
+acacia-audio	Acacia.Engine	method	MidiDevices	inputs	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiDevices	outputs	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiDevices	request_access	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	MidiFile	create_timeline	self|fallible	script
 acacia-audio	Acacia.Engine	method	MidiFile	parse	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	get_timeline	self	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	new	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	pop_due	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	seek	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	set_looping	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	set_paused	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	status	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiFilePlayback	stop	self	script
+acacia-audio	Acacia.Engine	method	MidiInput	close	self	script
+acacia-audio	Acacia.Engine	method	MidiInput	next_message_bytes	self	script
+acacia-audio	Acacia.Engine	method	MidiInput	open	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiInput	poll	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiInput	port	self	script
+acacia-audio	Acacia.Engine	method	MidiInput	read	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiInput	status	self	script
+acacia-audio	Acacia.Engine	method	MidiInputOptions	validate	self|fallible	script
 acacia-audio	Acacia.Engine	method	MidiKeyRange	contains	self	script
 acacia-audio	Acacia.Engine	method	MidiMessage	bytes	self	script
 acacia-audio	Acacia.Engine	method	MidiMessage	channel	self|fallible	script
 acacia-audio	Acacia.Engine	method	MidiMessage	is_sysex	self	script
 acacia-audio	Acacia.Engine	method	MidiMessage	new	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	MidiMessage	status	self	script
+acacia-audio	Acacia.Engine	method	MidiOutput	cancel	self	script
+acacia-audio	Acacia.Engine	method	MidiOutput	clear	self	script
+acacia-audio	Acacia.Engine	method	MidiOutput	close	self	script
+acacia-audio	Acacia.Engine	method	MidiOutput	open	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiOutput	port	self	script
+acacia-audio	Acacia.Engine	method	MidiOutput	schedule	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiOutput	send	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiOutput	status	self	script
 acacia-audio	Acacia.Engine	method	MidiSampleBank	from_dls	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiScheduleId	value	self	script
+acacia-audio	Acacia.Engine	method	MidiScheduler	cancel	self	script
+acacia-audio	Acacia.Engine	method	MidiScheduler	clear	self	script
+acacia-audio	Acacia.Engine	method	MidiScheduler	new	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	MidiScheduler	pop_due	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiScheduler	schedule	self|fallible	script
+acacia-audio	Acacia.Engine	method	MidiScheduler	status	self	script
 acacia-audio	Acacia.Engine	method	PreparedDecoder	new	assoc|fallible	script
 acacia-audio	Acacia.Engine	method	PreparedDecoder	open	self|fallible	script
 acacia-audio	Acacia.Engine	method	PreparedDecoder	read_limit	self	script
 acacia-audio	Acacia.Engine	method	StreamSource	open	self|fallible	script
 acacia-audio	Acacia.Engine	struct	AmbisonicOrder			script
 acacia-audio	Acacia.Engine	struct	Audio			script
+acacia-audio	Acacia.Engine	struct	AudioAmbisonicOptions		pub_fields=format,rotation,space	script
+acacia-audio	Acacia.Engine	struct	AudioAttenuation		pub_fields=min_distance,max_distance,model	script
+acacia-audio	Acacia.Engine	struct	AudioAutomation			script
+acacia-audio	Acacia.Engine	struct	AudioAutomationPoint		pub_fields=dsp_sample,value,shape	script
+acacia-audio	Acacia.Engine	struct	AudioBank			script
 acacia-audio	Acacia.Engine	struct	AudioBankLoadOptions		pub_fields=codec,load_type,max_frames	script
 acacia-audio	Acacia.Engine	struct	AudioBarEvent		pub_fields=bar,dsp_sample	script
 acacia-audio	Acacia.Engine	struct	AudioBeatEvent		pub_fields=beat,bar,beat_in_bar,dsp_sample	script
+acacia-audio	Acacia.Engine	struct	AudioBusConfig		pub_fields=name,id,parent,volume_db,vca,effects,sidechain,hdr	script
 acacia-audio	Acacia.Engine	struct	AudioBusId			script
 acacia-audio	Acacia.Engine	struct	AudioChannelMixMatrix			script
 acacia-audio	Acacia.Engine	struct	AudioClip		pub_fields=metadata,load_type,data,sample_rate,channels,frames,duration	script
@@ -1493,6 +1943,12 @@ acacia-audio	Acacia.Engine	struct	AudioClipAnalysisOptions		pub_fields=start_fra
 acacia-audio	Acacia.Engine	struct	AudioClipAnalysisProgress		pub_fields=start_frame,processed_frames,total_frames,sample_rate,channels,state,peak,rms	script
 acacia-audio	Acacia.Engine	struct	AudioClock			script
 acacia-audio	Acacia.Engine	struct	AudioConcurrencyDecision		pub_fields=kind,playback,replacement,owner,scope,name,reason,rule,dsp_sample,sample_rate	script
+acacia-audio	Acacia.Engine	struct	AudioConcurrencyDucking		pub_fields=volume_scale,mode,attack_seconds,recovery_seconds,can_recover	script
+acacia-audio	Acacia.Engine	struct	AudioConcurrencyOptions		pub_fields=groups,owner,protected	script
+acacia-audio	Acacia.Engine	struct	AudioConcurrencySettings		pub_fields=max_count,rule,limit_to_owner,retrigger_seconds,steal_fade,ducking	script
+acacia-audio	Acacia.Engine	struct	AudioCone		pub_fields=forward,inner_angle,outer_angle,outer_gain	script
+acacia-audio	Acacia.Engine	struct	AudioConstantQOptions		pub_fields=min_hz,bands,bands_per_octave,hop_size,window	script
+acacia-audio	Acacia.Engine	struct	AudioConstantQSnapshot		pub_fields=magnitudes,phases,min_hz,bands_per_octave,sample_rate,window_size,dsp_sample,sequence	script
 acacia-audio	Acacia.Engine	struct	AudioCue		pub_fields=id,frame,label,note	script
 acacia-audio	Acacia.Engine	struct	AudioDefaultDeviceChange		pub_fields=previous,current	script
 acacia-audio	Acacia.Engine	struct	AudioDeviceInfo		pub_fields=id,backend,name,kind,is_default,channels,sample_rate	script
@@ -1501,11 +1957,23 @@ acacia-audio	Acacia.Engine	struct	AudioDeviceUpdate		pub_fields=previous,current
 acacia-audio	Acacia.Engine	struct	AudioDevices			script
 acacia-audio	Acacia.Engine	struct	AudioEffect		pub_fields=target_kind,slot,generation	script
 acacia-audio	Acacia.Engine	struct	AudioEffectParameterInfo		pub_fields=name,shape	script
+acacia-audio	Acacia.Engine	struct	AudioEnvelopeOptions		pub_fields=attack_ms,release_ms,hop_size,mode	script
+acacia-audio	Acacia.Engine	struct	AudioEnvelopeSnapshot		pub_fields=level,sample_rate,dsp_sample,sequence	script
 acacia-audio	Acacia.Engine	struct	AudioEvent		pub_fields=listeners,time_stretch,concurrency,spatializer,name,bus,priority,max_instances,stealing,instrument,parameters,automation,modulators,sends,effects,timeline,fade_in,fade_out	script
 acacia-audio	Acacia.Engine	struct	AudioEventInstance			script
 acacia-audio	Acacia.Engine	struct	AudioEventPlayOptions		pub_fields=listeners,volume,playback_rate,time_stretch,concurrency_owner,quantize,placement	script
 acacia-audio	Acacia.Engine	struct	AudioEventStopped		pub_fields=event	script
 acacia-audio	Acacia.Engine	struct	AudioFade		pub_fields=seconds,shape	script
+acacia-audio	Acacia.Engine	struct	AudioGeometryOcclusion		pub_fields=dimension,layer_mask,include_triggers,blocked,query_interval_seconds,surface_materials	script
+acacia-audio	Acacia.Engine	struct	AudioGeometryOcclusionState		pub_fields=options,status,checked_listeners,blocked_listeners	script
+acacia-audio	Acacia.Engine	struct	AudioGranularOptions		pub_fields=max_grains,grains_per_second,grain_seconds,duration_spread,position_spread_seconds,grain_pitch,pitch_spread_semitones,pan,pan_spread,volume,volume_spread,probability,playback_rate,looping,envelope,seed	script
+acacia-audio	Acacia.Engine	struct	AudioGranularStatus		pub_fields=playhead_seconds,active_grains,dropped_grains	script
+acacia-audio	Acacia.Engine	struct	AudioGraphInterfacePin		pub_fields=name,signal,source	script
+acacia-audio	Acacia.Engine	struct	AudioGraphLayout		pub_fields=execution_order,inputs,outputs,delay_samples,nodes	script
+acacia-audio	Acacia.Engine	struct	AudioGraphNodeLayout		pub_fields=id,inputs,outputs	script
+acacia-audio	Acacia.Engine	struct	AudioGraphNodePin		pub_fields=name,signal,required	script
+acacia-audio	Acacia.Engine	struct	AudioGraphPin		pub_fields=node,pin	script
+acacia-audio	Acacia.Engine	struct	AudioHdrConfig		pub_fields=threshold_db,ratio,attack_seconds,release_seconds,release_mode	script
 acacia-audio	Acacia.Engine	struct	AudioInput			script
 acacia-audio	Acacia.Engine	struct	AudioInputDeviceLost		pub_fields=session	script
 acacia-audio	Acacia.Engine	struct	AudioInputFormat		pub_fields=buffering,device_id,device_name,device_sample_rate,device_channels,capture_sample_rate,capture_channels,sample_rate,channels	script
@@ -1523,59 +1991,106 @@ acacia-audio	Acacia.Engine	struct	AudioListener		pub_fields=state,volume,weight,
 acacia-audio	Acacia.Engine	struct	AudioListener2D		pub_fields=index,weight,volume,zone_layers	script
 acacia-audio	Acacia.Engine	struct	AudioListener3D		pub_fields=index,weight,volume,zone_layers	script
 acacia-audio	Acacia.Engine	struct	AudioListenerSelection		pub_fields=mask,blend	script
+acacia-audio	Acacia.Engine	struct	AudioLoudnessHistogram		pub_fields=snapshot,counts	script
+acacia-audio	Acacia.Engine	struct	AudioLoudnessSnapshot		pub_fields=momentary_lufs,short_term_lufs,integrated_lufs,max_momentary_lufs,max_short_term_lufs,true_peak_dbtp,loudness_range_lu,percentile_10_lufs,percentile_95_lufs,sample_rate,dsp_sample,sequence	script
 acacia-audio	Acacia.Engine	struct	AudioMarker		pub_fields=name,position	script
+acacia-audio	Acacia.Engine	struct	AudioMasterConfig		pub_fields=volume_db,effects,hdr	script
 acacia-audio	Acacia.Engine	struct	AudioMemory			script
+acacia-audio	Acacia.Engine	struct	AudioMemoryUsage		pub_fields=limit_bytes,reserved_bytes,peak_bytes,rejected_allocations	script
+acacia-audio	Acacia.Engine	struct	AudioMixerSettings		pub_fields=sample_rate,mix_layout,buffer_size,physical_voices,virtual_voices,command_queue_capacity,stream_ring_ms,stream_decode_frames,stream_read_chunk_bytes,stream_refill_percent,stream_prebuffer_percent,max_stream_voices,speed_of_sound,spatializer,buses,retired_buses,master,sends,vcas,bus_bindings,concurrency,output_device,output_backend,output_fallback_backend,output_mode,secondary_outputs,ambisonic_order,audio_objects,haptic_buses	script
 acacia-audio	Acacia.Engine	struct	AudioModulation			script
+acacia-audio	Acacia.Engine	struct	AudioMusicTriggerStatus		pub_fields=pending,last_start_sample,error	script
+acacia-audio	Acacia.Engine	struct	AudioOcclusion		pub_fields=occlusion,obstruction	script
+acacia-audio	Acacia.Engine	struct	AudioOnsetEvent		pub_fields=dsp_sample,strength,sample_rate	script
+acacia-audio	Acacia.Engine	struct	AudioOnsetOptions		pub_fields=window_size,hop_size,sensitivity,history_ms,min_interval_ms,silence_db,event_capacity	script
+acacia-audio	Acacia.Engine	struct	AudioOnsetSnapshot		pub_fields=flux,threshold,rms,sample_rate,dsp_sample,sequence,onset_count,last_onset_sample,dropped_events	script
 acacia-audio	Acacia.Engine	struct	AudioOscillatorOptions		pub_fields=waveform,frequency,noise_seed	script
 acacia-audio	Acacia.Engine	struct	AudioOutputDeviceChanged			script
 acacia-audio	Acacia.Engine	struct	AudioOutputDeviceFailed			script
+acacia-audio	Acacia.Engine	struct	AudioOutputFormat		pub_fields=buffering,backend,device_id,device_name,sample_rate,channels	script
 acacia-audio	Acacia.Engine	struct	AudioPcmFormat		pub_fields=sample_rate,channels	script
 acacia-audio	Acacia.Engine	struct	AudioPcmOptions		pub_fields=capacity_frames	script
 acacia-audio	Acacia.Engine	struct	AudioPcmRead		pub_fields=frames,source_frame,host_time_nanos,dsp_sample,dsp_sample_rate,dropped_frames,discontinuous,timestamp_source	script
+acacia-audio	Acacia.Engine	struct	AudioPcmStatus		pub_fields=available_frames,dropped_frames,finished	script
+acacia-audio	Acacia.Engine	struct	AudioPcmStream			script
+acacia-audio	Acacia.Engine	struct	AudioPcmStreamOptions		pub_fields=ambisonic,concurrency,sample_rate,channels,latency_ms,bus,volume,priority,fade_in	script
+acacia-audio	Acacia.Engine	struct	AudioPcmStreamStatus		pub_fields=capacity_frames,buffered_frames,writable_frames,underrun_frames,generation,cursor,finished,voice_finished	script
 acacia-audio	Acacia.Engine	struct	AudioPcmSubscription			script
 acacia-audio	Acacia.Engine	struct	AudioPlayOptions		pub_fields=ambisonic,mix_matrix,concurrency,time_stretch,spatializer,listeners,bus,volume,playback_rate,pan,start_time,looping,loop_region,marker_positions,use_clip_markers,priority,fade_in,attenuation,cone,occlusion,placement,start_at,quantize	script
 acacia-audio	Acacia.Engine	struct	AudioPortal		pub_fields=name,front_room,back_room,openness	script
 acacia-audio	Acacia.Engine	struct	AudioPriority			script
+acacia-audio	Acacia.Engine	struct	AudioRecordedClip		pub_fields=clip,status	script
+acacia-audio	Acacia.Engine	struct	AudioRecording			script
+acacia-audio	Acacia.Engine	struct	AudioRecordingOptions		pub_fields=max_frames	script
+acacia-audio	Acacia.Engine	struct	AudioRecordingStatus		pub_fields=frames,max_frames,dropped_frames,discontinuities,paused,finished,limit_reached	script
 acacia-audio	Acacia.Engine	struct	AudioReflectSettings		pub_fields=enabled,max_order,max_reflections,max_distance,level_db	script
+acacia-audio	Acacia.Engine	struct	AudioRetiredBusConfig		pub_fields=id,name,replacement	script
 acacia-audio	Acacia.Engine	struct	AudioReverbSend		pub_fields=bus,level,listener_mask,fade_seconds	script
 acacia-audio	Acacia.Engine	struct	AudioRoom		pub_fields=name,room_tone,room_tone_volume,wall_material	script
 acacia-audio	Acacia.Engine	struct	AudioSampleLoop		pub_fields=id,kind,start,end,fraction,play_count	script
+acacia-audio	Acacia.Engine	struct	AudioSampleMemory		pub_fields=limit_bytes,pcm_bytes,encoded_bytes,peak_bytes,rejected_allocations	script
+acacia-audio	Acacia.Engine	struct	AudioSendConfig		pub_fields=source,target,level,tap	script
 acacia-audio	Acacia.Engine	struct	AudioSessionChange		pub_fields=state,reason,recovery	script
+acacia-audio	Acacia.Engine	struct	AudioSidechainConfig		pub_fields=key_bus,threshold_db,ratio,attack_ms,release_ms	script
+acacia-audio	Acacia.Engine	struct	AudioSnapshot		pub_fields=name,priority,bus_volumes,effect_params,fade_in_seconds,fade_out_seconds	script
 acacia-audio	Acacia.Engine	struct	AudioSource2D		pub_fields=settings	script
 acacia-audio	Acacia.Engine	struct	AudioSource3D		pub_fields=settings	script
+acacia-audio	Acacia.Engine	struct	AudioSourceGraph			script
+acacia-audio	Acacia.Engine	struct	AudioSourceGraphOptions		pub_fields=tail_seconds,control_capacity	script
 acacia-audio	Acacia.Engine	struct	AudioSpawnOptions		pub_fields=placement,auto_play,auto_destroy,playback	script
 acacia-audio	Acacia.Engine	struct	AudioSpeakerLayout			script
 acacia-audio	Acacia.Engine	struct	AudioSpectrumOptions		pub_fields=window_size,window,hop_size,min_hz,max_hz	script
 acacia-audio	Acacia.Engine	struct	AudioSpectrumSnapshot		pub_fields=magnitudes,phases,first_bin,sample_rate,window_size,dsp_sample,sequence,rms	script
+acacia-audio	Acacia.Engine	struct	AudioStreamBufferOptions		pub_fields=ring_ms,decode_frames,read_chunk_bytes,refill_percent,prebuffer_percent	script
+acacia-audio	Acacia.Engine	struct	AudioStreamBufferStatus		pub_fields=active_decoders,pending_decoders,buffered_frames,capacity_frames,requested_capacity_frames,refill_count,decoded_frames	script
 acacia-audio	Acacia.Engine	struct	AudioStreamBuffering		pub_fields=requested_frames,requested_latency_nanos,callback_frames,maximum_frames,target_frames,prebuffer_frames,minimum_request_frames,fragment_frames,device_latency_nanos	script
+acacia-audio	Acacia.Engine	struct	AudioStreamCursor		pub_fields=generation,consumed_frames	script
 acacia-audio	Acacia.Engine	struct	AudioSubdivisionEvent		pub_fields=quantization,index,bar,beat,dsp_sample	script
 acacia-audio	Acacia.Engine	struct	AudioSubscription			script
 acacia-audio	Acacia.Engine	struct	AudioSurfaceMaterial		pub_fields=name,transmission,absorption	script
 acacia-audio	Acacia.Engine	struct	AudioTimeStretchOptions		pub_fields=tempo,transpose_semitones,quality	script
 acacia-audio	Acacia.Engine	struct	AudioTransitionStatus		pub_fields=cancellation_requested,phase,late_policy,destination_seconds,start_sample	script
+acacia-audio	Acacia.Engine	struct	AudioVcaConfig		pub_fields=name,volume_db	script
 acacia-audio	Acacia.Engine	struct	AudioVoiceId			script
 acacia-audio	Acacia.Engine	struct	AudioVoiceMarker		pub_fields=index,dsp_sample	script
 acacia-audio	Acacia.Engine	struct	AudioVoiceMonitor			script
 acacia-audio	Acacia.Engine	struct	AudioVoiceStatus		pub_fields=state,dsp_sample	script
+acacia-audio	Acacia.Engine	struct	MidiAccessStatus		pub_fields=state,sysex_enabled,last_error	script
 acacia-audio	Acacia.Engine	struct	MidiArticulation		pub_fields=amplitude,pitch,pitch_envelope_cents,key_tracking,pan,lfo_hz,lfo_delay_seconds,lfo_pitch_cents,lfo_gain_db,mod_wheel_pitch_cents,mod_wheel_gain_db	script
 acacia-audio	Acacia.Engine	struct	MidiBankOptions		pub_fields=max_file_bytes,max_decoded_bytes,max_samples,max_instruments,max_regions	script
 acacia-audio	Acacia.Engine	struct	MidiDecoder			script
 acacia-audio	Acacia.Engine	struct	MidiDecoderStatus		pub_fields=messages,malformed,oversized,partial_bytes	script
+acacia-audio	Acacia.Engine	struct	MidiDevices			script
+acacia-audio	Acacia.Engine	struct	MidiDispatch			script
 acacia-audio	Acacia.Engine	struct	MidiEnvelope		pub_fields=attack_seconds,decay_seconds,sustain,release_seconds,velocity_attack_cents,key_decay_cents	script
 acacia-audio	Acacia.Engine	struct	MidiFile			script
+acacia-audio	Acacia.Engine	struct	MidiFileDispatch		pub_fields=scheduled_sample,actual_sample,iteration,event	script
 acacia-audio	Acacia.Engine	struct	MidiFileEvent		pub_fields=tick,kind	script
 acacia-audio	Acacia.Engine	struct	MidiFileOptions		pub_fields=max_bytes,max_events,max_tracks	script
+acacia-audio	Acacia.Engine	struct	MidiFilePlayback			script
+acacia-audio	Acacia.Engine	struct	MidiFilePlaybackStatus		pub_fields=position_frame,iteration,dispatched,late,active,paused,looping,finished,stopped	script
 acacia-audio	Acacia.Engine	struct	MidiFileTimedEvent		pub_fields=sample,track,event	script
 acacia-audio	Acacia.Engine	struct	MidiFileTimeline			script
+acacia-audio	Acacia.Engine	struct	MidiInput			script
+acacia-audio	Acacia.Engine	struct	MidiInputEvent		pub_fields=info,message	script
+acacia-audio	Acacia.Engine	struct	MidiInputEventInfo		pub_fields=timestamp_micros,dsp_sample,byte_count,clock_paused	script
+acacia-audio	Acacia.Engine	struct	MidiInputOptions		pub_fields=capacity,max_message_bytes	script
+acacia-audio	Acacia.Engine	struct	MidiInputStatus		pub_fields=decoder,dropped,buffered,buffered_bytes,closed,runtime_active,connected,last_error	script
 acacia-audio	Acacia.Engine	struct	MidiInstrument		pub_fields=bank,program,drums,name,regions,articulation	script
 acacia-audio	Acacia.Engine	struct	MidiKeyRange		pub_fields=low,high	script
 acacia-audio	Acacia.Engine	struct	MidiMessage			script
+acacia-audio	Acacia.Engine	struct	MidiOutput			script
+acacia-audio	Acacia.Engine	struct	MidiOutputStatus		pub_fields=queue,sent,failed,closed,connected,last_error	script
+acacia-audio	Acacia.Engine	struct	MidiPortInfo		pub_fields=id,name,direction	script
 acacia-audio	Acacia.Engine	struct	MidiQueueOptions		pub_fields=capacity,max_bytes	script
+acacia-audio	Acacia.Engine	struct	MidiQueueStatus		pub_fields=pending,pending_bytes,accepted,dispatched,cancelled,rejected,late,active	script
 acacia-audio	Acacia.Engine	struct	MidiRegion		pub_fields=keys,velocities,sample,sample_options,key_group,self_non_exclusive,articulation	script
 acacia-audio	Acacia.Engine	struct	MidiSampleBank			script
 acacia-audio	Acacia.Engine	struct	MidiSampleLoop		pub_fields=start_frame,length_frames	script
 acacia-audio	Acacia.Engine	struct	MidiSampleOptions		pub_fields=root_key,fine_tune_cents,gain_db,loop_region	script
 acacia-audio	Acacia.Engine	struct	MidiSamplerOptions		pub_fields=max_voices,drum_channels,device_id,looping,queue,max_message_bytes	script
+acacia-audio	Acacia.Engine	struct	MidiScheduleId			script
+acacia-audio	Acacia.Engine	struct	MidiScheduler			script
 acacia-audio	Acacia.Engine	struct	PreparedDecoder			script
 acacia-audio	Acacia.Engine	trait	AudioDecoder			script
 acacia-audio	Acacia.Engine	trait	AudioEventScriptExt			script
@@ -1583,6 +2098,23 @@ acacia-audio	Acacia.Engine	trait	AudioModulationScriptExt			script
 acacia-audio	Acacia.Engine	type_alias	AudioBankLease		alias_of=acacia-audio-bank::AudioBankLease|alias_kind=struct	script
 acacia-audio	Acacia.Engine	type_alias	AudioBanks		alias_of=acacia-audio-bank::AudioBanks|alias_kind=struct	script
 acacia-audio	Acacia.Engine	type_alias	AudioMixer		alias_of=acacia-audio-mixer-control::AudioMixer|alias_kind=struct	script
+acacia-audio	Acacia.Engine	type_alias	AudioSourceGraphDefinition		alias_of=acacia-audio-source-graph::AudioSourceGraphDefinition|alias_kind=struct|pub_fields=nodes,connections,outputs	script
+acacia-audio	Acacia.Engine	variant	AudioAmbisonicFormat	Ambix	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAmbisonicFormat	Fuma	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAmbisonicSpace	Listener	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAmbisonicSpace	World	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAttenuationMode	Custom	data	script
+acacia-audio	Acacia.Engine	variant	AudioAttenuationMode	Inverse	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAttenuationMode	InverseSquared	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAttenuationMode	Linear	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAttenuationMode	Logarithmic	unit	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	BusGain	data	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	BusSend	data	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	EffectParameter	data	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	VoiceGain	data	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	VoicePan	data	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	VoiceSend	data	script
+acacia-audio	Acacia.Engine	variant	AudioAutomationTarget	VoiceTransposition	data	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	AAudio	unit	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	Alsa	unit	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	Asio	unit	script
@@ -1661,6 +2193,9 @@ acacia-audio	Acacia.Engine	variant	AudioDeviceKind	Output	unit	script
 acacia-audio	Acacia.Engine	variant	AudioDistortionParam	DriveDb	unit	script
 acacia-audio	Acacia.Engine	variant	AudioDistortionParam	Mix	unit	script
 acacia-audio	Acacia.Engine	variant	AudioDistortionParam	OutputDb	unit	script
+acacia-audio	Acacia.Engine	variant	AudioDuckingMode	Age	unit	script
+acacia-audio	Acacia.Engine	variant	AudioDuckingMode	Distance	unit	script
+acacia-audio	Acacia.Engine	variant	AudioDuckingMode	Priority	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectKind	BandPass	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectKind	Bitcrusher	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectKind	Chorus	unit	script
@@ -1688,6 +2223,10 @@ acacia-audio	Acacia.Engine	variant	AudioEffectKind	Phaser	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectKind	PitchShift	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectKind	Reverb	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectKind	Tremolo	unit	script
+acacia-audio	Acacia.Engine	variant	AudioEffectLoadState	Failed	data	script
+acacia-audio	Acacia.Engine	variant	AudioEffectLoadState	Loading	unit	script
+acacia-audio	Acacia.Engine	variant	AudioEffectLoadState	NeedsImpulse	unit	script
+acacia-audio	Acacia.Engine	variant	AudioEffectLoadState	Ready	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEffectParameterShape	Boolean	data	script
 acacia-audio	Acacia.Engine	variant	AudioEffectParameterShape	Data	data	script
 acacia-audio	Acacia.Engine	variant	AudioEffectParameterShape	Float	data	script
@@ -1696,6 +2235,10 @@ acacia-audio	Acacia.Engine	variant	AudioEffectParameterValue	Boolean	data	script
 acacia-audio	Acacia.Engine	variant	AudioEffectParameterValue	Data	data	script
 acacia-audio	Acacia.Engine	variant	AudioEffectParameterValue	Float	data	script
 acacia-audio	Acacia.Engine	variant	AudioEffectParameterValue	Integer	data	script
+acacia-audio	Acacia.Engine	variant	AudioEffectTargetKind	Bus	data	script
+acacia-audio	Acacia.Engine	variant	AudioEffectTargetKind	Voice	data	script
+acacia-audio	Acacia.Engine	variant	AudioEnvelopeMode	Peak	unit	script
+acacia-audio	Acacia.Engine	variant	AudioEnvelopeMode	Rms	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEqParam	AirFrequency	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEqParam	AirGainDb	unit	script
 acacia-audio	Acacia.Engine	variant	AudioEqParam	AirQ	unit	script
@@ -1741,11 +2284,36 @@ acacia-audio	Acacia.Engine	variant	AudioGateParam	AttackMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioGateParam	HoldMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioGateParam	ReleaseMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioGateParam	ThresholdDb	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGeometryDimension	ThreeD	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGeometryDimension	TwoD	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGeometryOcclusionStatus	NoPosition	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGeometryOcclusionStatus	Pending	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGeometryOcclusionStatus	Ready	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGeometryOcclusionStatus	WorldUnavailable	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGrainEnvelope	Hann	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGrainEnvelope	Sine	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGrainEnvelope	Trapezoid	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGrainEnvelope	Triangle	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphReplacementState	Active	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphReplacementState	Complete	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphReplacementState	Idle	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphReplacementState	Pending	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphReplacementState	Rejected	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphSignal	Audio	data	script
+acacia-audio	Acacia.Engine	variant	AudioGraphSignal	Boolean	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphSignal	Float	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphSignal	Integer	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphSignal	Trigger	unit	script
+acacia-audio	Acacia.Engine	variant	AudioGraphValue	Boolean	data	script
+acacia-audio	Acacia.Engine	variant	AudioGraphValue	Float	data	script
+acacia-audio	Acacia.Engine	variant	AudioGraphValue	Integer	data	script
 acacia-audio	Acacia.Engine	variant	AudioHarmonizerParam	Mix	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHarmonizerParam	Voice1Level	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHarmonizerParam	Voice1Semitones	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHarmonizerParam	Voice2Level	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHarmonizerParam	Voice2Semitones	unit	script
+acacia-audio	Acacia.Engine	variant	AudioHdrReleaseMode	Exponential	unit	script
+acacia-audio	Acacia.Engine	variant	AudioHdrReleaseMode	Linear	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHighPassParam	Cutoff	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHighPassParam	Q	unit	script
 acacia-audio	Acacia.Engine	variant	AudioHighShelfParam	Cutoff	unit	script
@@ -1850,7 +2418,7 @@ acacia-audio	Acacia.Engine	variant	AudioPlacement	At2D	data	script
 acacia-audio	Acacia.Engine	variant	AudioPlacement	At3D	data	script
 acacia-audio	Acacia.Engine	variant	AudioPlacement	Attached2D	data	script
 acacia-audio	Acacia.Engine	variant	AudioPlacement	Attached3D	data	script
-acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Inactive	unit	script
+acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Invalid	unit	script
 acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Paused	unit	script
 acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Playing	unit	script
 acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Stopping	unit	script
@@ -1872,6 +2440,8 @@ acacia-audio	Acacia.Engine	variant	AudioReverbParam	PreDelayMs	unit	script
 acacia-audio	Acacia.Engine	variant	AudioReverbParam	RoomSize	unit	script
 acacia-audio	Acacia.Engine	variant	AudioScheduledTime	DspSample	data	script
 acacia-audio	Acacia.Engine	variant	AudioScheduledTime	Musical	data	script
+acacia-audio	Acacia.Engine	variant	AudioSendTap	PostFader	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSendTap	PreFader	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSessionReason	AppSuspended	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSessionReason	AudioFocus	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSessionReason	BrowserFailure	unit	script
@@ -1893,6 +2463,26 @@ acacia-audio	Acacia.Engine	variant	AudioSessionState	Interrupted	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSessionState	ResumeRequired	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSessionState	Resuming	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSessionState	Unavailable	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpatializer	Hrtf	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpatializer	Panning	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	BackCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	BackLeft	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	BackRight	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	FrontCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	FrontLeft	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	FrontLeftOfCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	FrontRight	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	FrontRightOfCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	LowFrequency	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	SideLeft	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	SideRight	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopBackCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopBackLeft	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopBackRight	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopFrontCenter	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopFrontLeft	unit	script
+acacia-audio	Acacia.Engine	variant	AudioSpeaker	TopFrontRight	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSpectrumWindow	Blackman	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSpectrumWindow	BlackmanHarris	unit	script
 acacia-audio	Acacia.Engine	variant	AudioSpectrumWindow	Hamming	unit	script
@@ -1931,6 +2521,14 @@ acacia-audio	Acacia.Engine	variant	FadeShape	EaseIn	unit	script
 acacia-audio	Acacia.Engine	variant	FadeShape	EaseOut	unit	script
 acacia-audio	Acacia.Engine	variant	FadeShape	Linear	unit	script
 acacia-audio	Acacia.Engine	variant	FadeShape	SCurve	unit	script
+acacia-audio	Acacia.Engine	variant	MidiAccessState	Denied	unit	script
+acacia-audio	Acacia.Engine	variant	MidiAccessState	Failed	unit	script
+acacia-audio	Acacia.Engine	variant	MidiAccessState	Granted	unit	script
+acacia-audio	Acacia.Engine	variant	MidiAccessState	Pending	unit	script
+acacia-audio	Acacia.Engine	variant	MidiAccessState	Undetermined	unit	script
+acacia-audio	Acacia.Engine	variant	MidiAccessState	Unsupported	unit	script
+acacia-audio	Acacia.Engine	variant	MidiDirection	Input	unit	script
+acacia-audio	Acacia.Engine	variant	MidiDirection	Output	unit	script
 acacia-audio	Acacia.Engine	variant	MidiFileEventKind	Channel	data	script
 acacia-audio	Acacia.Engine	variant	MidiFileEventKind	Meta	data	script
 acacia-audio	Acacia.Engine	variant	MidiFileEventKind	SystemExclusive	data	script
@@ -1968,6 +2566,15 @@ acacia-audio	Acacia.Engine	variant	Quantization	NextWholeNote	unit	script
 acacia-audio	Acacia.Engine	variant	Quantization	NextWholeNoteTriplet	unit	script
 acacia-audio	Acacia.Engine	variant	StreamSource	Bytes	data	script
 acacia-audio	Acacia.Engine	variant	StreamSource	Path	data	script
+acacia-audio	Acacia.Engine	variant_field	AudioAttenuationMode::Custom	curve		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::BusSend	destination		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::BusSend	source		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::BusSend	tap		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::EffectParameter	effect		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::EffectParameter	index		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::VoiceSend	bus		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::VoiceSend	tap		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::VoiceSend	voice		script
 acacia-audio	Acacia.Engine	variant_field	AudioClipData::Streaming	codec		script
 acacia-audio	Acacia.Engine	variant_field	AudioClipData::Streaming	encoded		script
 acacia-audio	Acacia.Engine	variant_field	AudioClipData::Streaming	path		script
@@ -1991,6 +2598,7 @@ acacia-audio	Acacia.Engine	variant_field	AudioError::SeekOutOfRange	requested		s
 acacia-audio	Acacia.Engine	variant_field	AudioError::SeekOutOfRange	total		script
 acacia-audio	Acacia.Engine	variant_field	AudioError::TooManyChannels	channels		script
 acacia-audio	Acacia.Engine	variant_field	AudioError::TooManyChannels	max_channels		script
+acacia-audio	Acacia.Engine	variant_field	AudioGraphSignal::Audio	channels		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	amount		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	effect		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	parameter		script
