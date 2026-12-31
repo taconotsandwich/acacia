@@ -2,13 +2,14 @@
 //! resolved through `RoomGraph2D` / `RoomGraph3D` with co-located enabled
 //! `Zone2D` / `Zone3D` geometries at real world position, rotation, and scale.
 
+use acacia_audio::engine::Validate;
 #[cfg(feature = "dimension-2d")]
 use acacia_audio::spatial::rooms::RoomGraph2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio::spatial::rooms::RoomGraph3D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio::{
-    AudioDiffractionSettings, AudioOcclusion, AudioPortal, AudioRoom, AudioSurfaceMaterial,
+    AudioDiffractionSettings, AudioOcclusion, AudioPortal, AudioRoom, AudioSurfaceMaterialDefinition,
     spatial::{
         paths::VoicePath,
         rooms::{RoomGraph, RoomRoute, RoomSpace},
@@ -312,7 +313,7 @@ fn transmission(reference: &str) -> Option<AudioOcclusion> {
     };
     let source = host::read_bytes(&asset.ok()??.id).ok()?;
     let text = String::from_utf8(source).ok()?;
-    let material = parse_valid(&text, AudioSurfaceMaterial::validate).ok()?;
+    let material = parse_valid(&text, AudioSurfaceMaterialDefinition::validate).ok()?;
     Some(material.transmission)
 }
 

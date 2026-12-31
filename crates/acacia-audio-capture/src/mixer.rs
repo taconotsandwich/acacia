@@ -5,8 +5,6 @@ use acacia_audio_mixer::mixer::compensation::CompensationPreparation;
 use acacia_audio_spatial::RecordedAudioReverbZones;
 use serde::{Deserialize, Serialize};
 
-use acacia_audio_spatial::{PreparedAudioReverbZonesInternal, RecordedAudioReverbZonesInternal};
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum RecordedMixerCommand<G = Box<RecordedBusGraph>, Z = RecordedAudioReverbZones> {
@@ -69,7 +67,7 @@ impl RecordedMixerCommand {
                     .map(|preparation| preparation.build(analyzers.memory()))
                     .transpose()?,
             },
-            Self::SetReverbSends { sends } => AudioCommand::SetReverbSends(Box::new(sends.into_prepared_snapshot()?)),
+            Self::SetReverbSends { sends } => AudioCommand::SetReverbSends(Box::new(sends.into_prepared()?)),
         })
     }
 }

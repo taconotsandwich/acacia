@@ -88,7 +88,7 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
             .get()
             .unwrap()
     };
-    let acacia_audio::AudioClipData::Buffer(samples) = &retained.data else {
+    let acacia_audio::AudioClipData::Buffer(samples) = acacia_audio::engine::clip_data(&retained) else {
         unreachable!()
     };
     let payload = std::sync::Arc::downgrade(samples);

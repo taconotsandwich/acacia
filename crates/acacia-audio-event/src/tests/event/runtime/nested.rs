@@ -1,9 +1,10 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::engine::AssetReferences;
 use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
@@ -17,7 +18,7 @@ mod parameters;
 #[path = "nested/routing.rs"]
 mod routing;
 
-fn reference(name: &str, path: &str) -> AudioEvent {
+fn reference(name: &str, path: &str) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Nested {
         inherit_bus: false,
         inherit_parameters: false,
@@ -28,14 +29,14 @@ fn reference(name: &str, path: &str) -> AudioEvent {
     definition
 }
 
-fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
+fn asset(h: &mut Harness, path: &str, definition: AudioEventDefinition) {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, definition);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(definition));
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
@@ -185,11 +186,11 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     };
     parameters.insert("gain".into(), 0.25);
     assert_eq!(
-        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(
-        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(definition.asset_references_mut()[0].as_str(), "leaf");

@@ -311,7 +311,8 @@ public sealed unsafe class AudioInputSession : IDisposable
         }
     }
 
-    internal AudioInputDriftStatus? MonitorDrift
+    /// <summary>The monitor's clock correction; null without a monitor that corrects drift.</summary>
+    public AudioInputDriftStatus? MonitorDrift
     {
         get
         {

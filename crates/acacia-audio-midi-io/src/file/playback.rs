@@ -51,11 +51,11 @@ impl MidiFilePlayback {
         let runtime = super::super::runtime::Runtime::new(audio)?;
         let at = at.into();
         runtime.validate_time(&at)?;
-        if timeline.sample_rate() != runtime.clock.sample_rate() {
+        if timeline.info().sample_rate != runtime.clock.sample_rate() {
             return Err(invalid("timeline sample rate must match its DSP clock"));
         }
         at.dsp_sample()
-            .checked_add(timeline.duration_frames())
+            .checked_add(timeline.info().duration_frames)
             .ok_or_else(|| invalid("scheduled file exceeds the DSP sample range"))?;
         Ok(Self {
             runtime,
@@ -123,7 +123,7 @@ impl MidiFilePlayback {
             self.fixed_start
                 .unwrap_or_else(|| self.at.dsp_sample())
                 .checked_add(shift)
-                .and_then(|start| start.checked_add(self.get_timeline().duration_frames() - self.cursor.offset))
+                .and_then(|start| start.checked_add(self.get_timeline().info().duration_frames - self.cursor.offset))
                 .ok_or_else(|| invalid("resumed file exceeds the DSP sample range"))?;
             self.shift = shift;
             self.paused_at = None;
@@ -136,14 +136,14 @@ impl MidiFilePlayback {
     /// at the current (or locally paused) DSP position. Seeking re-arms EOF.
     pub fn seek(&mut self, frame: u64) -> Result<(), AudioError> {
         self.require_open()?;
-        if frame > self.get_timeline().duration_frames() {
+        if frame > self.get_timeline().info().duration_frames {
             return Err(invalid("seek exceeds the file duration"));
         }
         let now = self.paused_at.unwrap_or_else(|| self.runtime.clock.current_samples());
         let previous = self.start()?;
         let start = previous.max(now);
         start
-            .checked_add(self.get_timeline().duration_frames() - frame)
+            .checked_add(self.get_timeline().info().duration_frames - frame)
             .ok_or_else(|| invalid("seeked file exceeds the DSP sample range"))?;
         self.cursor.seek(frame)?;
         self.fixed_start = Some(start);
@@ -205,7 +205,7 @@ impl MidiFilePlaybackInternal for MidiFilePlayback {
             scheduled_sample: scheduled,
             actual_sample: actual,
             iteration: due.iteration,
-            event: self.cursor.timeline.event(due.index).unwrap(),
+            event: self.cursor.timeline.get_event(due.index as u32).unwrap(),
         };
         if !accept(&dispatch) {
             return Ok(None);
@@ -219,7 +219,7 @@ impl MidiFilePlaybackInternal for MidiFilePlayback {
             scheduled_sample: scheduled,
             actual_sample: actual,
             iteration: due.iteration,
-            event: self.cursor.timeline.event(due.index).unwrap(),
+            event: self.cursor.timeline.get_event(due.index as u32).unwrap(),
         }))
     }
 }

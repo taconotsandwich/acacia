@@ -85,7 +85,7 @@ impl AudioEffectProcessor for Tremolo {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        AudioEffectKind::Tremolo.name()
+        crate::engine::effect_name(AudioEffectKind::Tremolo)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Tremolo

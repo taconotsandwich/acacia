@@ -34,29 +34,10 @@ impl<H: ControlHost> AudioBanks<H> {
     ) -> Result<(), AudioError> {
         self.lock().load_clip(id, name, source, options, None)
     }
-
-    /// Copy encoded input only after checking room for the copy, then perform
-    /// the same bounded load. Useful for borrowed network or managed bytes.
-    #[doc(hidden)]
-    pub fn load_clip_bytes(
-        &self,
-        id: AudioBank,
-        name: &str,
-        bytes: &[u8],
-        options: AudioBankLoadOptions,
-    ) -> Result<(), AudioError> {
-        validate_name(name)?;
-        let mut registry = self.lock();
-        registry.bank(id)?.can_insert(name)?;
-        let initial = registry
-            .memory
-            .reserve(acacia_audio_core::AudioMemoryCategory::Samples, bytes.len() as u64)?;
-        registry.load_clip(id, name, StreamSource::Bytes(Arc::from(bytes)), options, Some(initial))
-    }
 }
 
 impl<H: ControlHost> Registry<H> {
-    fn load_clip(
+    pub(crate) fn load_clip(
         &mut self,
         id: AudioBank,
         name: &str,
@@ -78,10 +59,10 @@ impl<H: ControlHost> Registry<H> {
             return Err(AudioError::InvalidClipMetadata);
         }
         let frames = decoder.total_frames();
-        let source_clip = AudioClip {
-            metadata: acacia_audio_core::AudioClipMetadata::prepared_default(&registry.memory)?,
-            load_type: AudioClipLoadType::Streaming,
-            data: match &source {
+        let source_clip = acacia_audio_core::engine::clip_with_metadata(
+            acacia_audio_core::AudioClipMetadata::prepared_default(&registry.memory)?,
+            AudioClipLoadType::Streaming,
+            match &source {
                 StreamSource::Path(path) => acacia_audio_core::AudioClipData::Streaming {
                     path: path.clone(),
                     codec: options.codec,
@@ -93,11 +74,11 @@ impl<H: ControlHost> Registry<H> {
                     encoded: Some(Arc::clone(bytes)),
                 },
             },
-            sample_rate: rate,
+            rate,
             channels,
-            frames: frames.unwrap_or(0),
-            duration: frames.unwrap_or(0) as f64 / f64::from(rate),
-        };
+            frames.unwrap_or(0),
+            frames.unwrap_or(0) as f64 / f64::from(rate),
+        );
         let bound = match options.load_type {
             AudioClipLoadType::Streaming => {
                 if frames.is_none() && options.max_frames == 0 {

@@ -36,7 +36,8 @@ impl SnapshotRamp {
             } else {
                 ((sample - start) as f64 / self.duration_samples as f64).min(1.0) as f32
             };
-            self.from_weight + (self.to_weight - self.from_weight) * self.shape.sample(weight)
+            self.from_weight
+                + (self.to_weight - self.from_weight) * acacia_audio_clock::engine::sample_fade(self.shape, weight)
         }
     }
 }

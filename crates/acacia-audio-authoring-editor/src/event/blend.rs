@@ -1,7 +1,7 @@
 //! The blend panel: where in a parameter's range each layer sounds. A gesture
 //! on the curve is one journaled write, as the curve controls ask.
 
-use acacia_audio::{AudioEvent, EventLayer, Instrument};
+use acacia_audio::{AudioEventDefinition, EventLayer, Instrument};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::{CurveEdit, CurvePoint};
@@ -56,7 +56,7 @@ audio_panel! {
     make: || Box::new(BlendPanel::default()),
 }
 
-fn layer_mut(event: &mut AudioEvent, layer: usize) -> Result<&mut EventLayer, BlendError> {
+fn layer_mut(event: &mut AudioEventDefinition, layer: usize) -> Result<&mut EventLayer, BlendError> {
     match &mut event.instrument {
         Instrument::Layered { layers } => layers.get_mut(layer).ok_or(BlendError::MissingLayer),
         _ => Err(BlendError::NotLayered),
@@ -65,7 +65,7 @@ fn layer_mut(event: &mut AudioEvent, layer: usize) -> Result<&mut EventLayer, Bl
 
 /// Give the layer a crossfade over the whole range of `parameter`, or of the
 /// event's first parameter when none is named.
-pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &str) -> Result<(), BlendError> {
+pub(super) fn add_crossfade(event: &mut AudioEventDefinition, layer: usize, parameter: &str) -> Result<(), BlendError> {
     let parameter = match (parameter.trim(), event.parameters.first()) {
         ("", Some(first)) => first.name.clone(),
         ("", None) => return Err(BlendError::MissingParameter),
@@ -83,14 +83,14 @@ pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &st
     Ok(())
 }
 
-pub(super) fn remove_crossfade(event: &mut AudioEvent, layer: usize) -> Result<(), BlendError> {
+pub(super) fn remove_crossfade(event: &mut AudioEventDefinition, layer: usize) -> Result<(), BlendError> {
     layer_mut(event, layer)?.crossfade = None;
     Ok(())
 }
 
 /// Write what the curve's `points` draw as the layer's crossfade.
 pub(super) fn write_points(
-    event: &mut AudioEvent,
+    event: &mut AudioEventDefinition,
     layer: usize,
     points: &[CurvePoint<CurveShape>],
 ) -> Result<(), BlendError> {
@@ -127,9 +127,9 @@ fn values_text(crossfade: &LayerCrossfade) -> String {
 fn write_event(
     document: &mut DocumentSession,
     label: &str,
-    change: impl FnOnce(&mut AudioEvent) -> Result<(), BlendError>,
+    change: impl FnOnce(&mut AudioEventDefinition) -> Result<(), BlendError>,
 ) -> Result<bool, PanelError> {
-    let mut event: AudioEvent = document.read()?;
+    let mut event: AudioEventDefinition = document.read()?;
     if let Err(reason) = change(&mut event) {
         document.report(Diagnostic::error(Some("crossfade"), reason.to_string()));
         return Ok(false);
@@ -147,7 +147,7 @@ struct BlendPanel {
 
 impl BlendPanel {
     fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         let Instrument::Layered { layers } = &event.instrument else {
             show_part(host, FIELDS, false)?;
             host.set_text(NOTE, "Only a layered instrument blends.")?;
@@ -171,7 +171,7 @@ impl BlendPanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_curve(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
+    fn show_curve(&mut self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), PanelError> {
         let crossfade = match &event.instrument {
             Instrument::Layered { layers } => layers.get(self.layer).and_then(|layer| layer.crossfade.as_ref()),
             _ => None,
@@ -191,7 +191,7 @@ impl BlendPanel {
 
     fn type_parameter(&mut self, host: &mut PanelHost<'_>, text: &str) -> Result<(), PanelError> {
         text.trim().clone_into(&mut self.parameter);
-        let mut event: AudioEvent = host.document.read()?;
+        let mut event: AudioEventDefinition = host.document.read()?;
         let Ok(layer) = layer_mut(&mut event, self.layer) else {
             return Ok(());
         };
@@ -200,7 +200,8 @@ impl BlendPanel {
         };
         crossfade.parameter.clone_from(&self.parameter);
         let stored = event.clone();
-        host.document.stage(|document: &mut AudioEvent| *document = stored)?;
+        host.document
+            .stage(|document: &mut AudioEventDefinition| *document = stored)?;
         self.show_curve(host, &event)
     }
 

@@ -26,13 +26,16 @@ pub fn effect_kinds() -> impl Iterator<Item = AudioEffectKind> {
 /// The effect called `name` in a file.
 pub fn effect_kind(name: &str) -> Result<AudioEffectKind, MixerPlanError> {
     effect_kinds()
-        .find(|kind| kind.name() == name)
+        .find(|kind| acacia_audio_effects::engine::effect_name(*kind) == name)
         .ok_or_else(|| MixerPlanError::UnknownEffectKind { name: name.to_owned() })
 }
 
 /// The names [`effect_kind`] takes.
 pub fn kinds_text() -> String {
-    effect_kinds().map(AudioEffectKind::name).collect::<Vec<_>>().join(", ")
+    effect_kinds()
+        .map(acacia_audio_effects::engine::effect_name)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Where the value of a descriptor sits in an effect's table.
@@ -74,19 +77,21 @@ pub(super) fn descriptor(
     kind: AudioEffectKind,
     name: &str,
 ) -> Result<&'static AudioEffectParameterInfo, MixerPlanError> {
-    kind.params().iter().find(|param| param.name == name).ok_or_else(|| {
-        let available = kind
-            .params()
-            .iter()
-            .map(|param| param.name.as_ref())
-            .collect::<Vec<_>>()
-            .join(", ");
-        MixerPlanError::MissingParameter {
-            kind: kind.name(),
-            name: name.to_owned(),
-            available,
-        }
-    })
+    acacia_audio_effects::engine::effect_params(kind)
+        .iter()
+        .find(|param| param.name == name)
+        .ok_or_else(|| {
+            let available = acacia_audio_effects::engine::effect_params(kind)
+                .iter()
+                .map(|param| param.name.as_ref())
+                .collect::<Vec<_>>()
+                .join(", ");
+            MixerPlanError::MissingParameter {
+                kind: acacia_audio_effects::engine::effect_name(kind),
+                name: name.to_owned(),
+                available,
+            }
+        })
 }
 
 /// `value` as the parameter `param` takes it, when its range allows it.
@@ -149,11 +154,11 @@ pub(super) fn descriptor_text(param: &AudioEffectParameterInfo) -> String {
 
 /// The controls `kind` offers, for the page.
 pub fn descriptors_text(kind: AudioEffectKind) -> String {
-    if kind == AudioEffectKind::ConvolutionReverb && kind.params().is_empty() {
+    if kind == AudioEffectKind::ConvolutionReverb && acacia_audio_effects::engine::effect_params(kind).is_empty() {
         return "ConvolutionReverb is not built into this editor.".to_string();
     }
-    let mut lines = vec![format!("{}:", kind.name())];
-    for param in kind.params() {
+    let mut lines = vec![format!("{}:", acacia_audio_effects::engine::effect_name(kind))];
+    for param in acacia_audio_effects::engine::effect_params(kind) {
         let line = descriptor_text(param);
         lines.push(match param_place(kind, &param.name) {
             ParamPlace::NotStored => format!("  {line} (live only)"),
@@ -180,7 +185,9 @@ pub(super) fn holds_key(kind: AudioEffectKind, key: &str) -> bool {
                 )
             }
             AudioEffectKind::ConvolutionReverb => matches!(key, "ir" | "mix" | "gain_db"),
-            _ => kind.params().iter().any(|param| param.name == key),
+            _ => acacia_audio_effects::engine::effect_params(kind)
+                .iter()
+                .any(|param| param.name == key),
         }
 }
 
@@ -303,7 +310,10 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
     let kind = effect_kind(kind)?;
     let chain = bus_chain(text, bus)?;
     let mut effect = toml::Table::new();
-    effect.insert("type".to_string(), kind.name().into());
+    effect.insert(
+        "type".to_string(),
+        acacia_audio_effects::engine::effect_name(kind).into(),
+    );
     if !impulse.is_empty() {
         effect.insert("ir".to_string(), impulse.into());
     }
@@ -311,7 +321,7 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
         toml::Value::Table(effect)
             .try_into()
             .map_err(|source| MixerPlanError::EffectInitFailed {
-                kind: kind.name(),
+                kind: acacia_audio_effects::engine::effect_name(kind),
                 source,
             })?;
     check_chain(text, bus, |effects| effects.push(config))?;
@@ -322,7 +332,10 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
         edits.push(FieldEdit::set(path, "[]"));
     }
     edits.push(FieldEdit::Add { path: path.clone() });
-    edits.push(FieldEdit::set(format!("{path}[{index}].type"), kind.name()));
+    edits.push(FieldEdit::set(
+        format!("{path}[{index}].type"),
+        acacia_audio_effects::engine::effect_name(kind),
+    ));
     if !impulse.is_empty() {
         edits.push(FieldEdit::set(format!("{path}[{index}].ir"), impulse));
     }

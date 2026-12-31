@@ -1,11 +1,11 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_device::{Audio, AudioState};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, RoomGraph3D};
 use acacia_audio_spatial::{
     AudioGeometryDimension, AudioListener2D, AudioListener3D, AudioReverbSend, AudioZoneBindings, MAX_REVERB_BUSES,
-    PreparedAudioReverbZonesInternal, ZoneLayerMask,
+    ZoneLayerMask,
     schema::{AudioPortal, AudioRoom},
 };
 use acacia_core::SettingOverride;
@@ -24,8 +24,8 @@ use acacia_audio_event_model::{Instrument, StealingMode};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
+use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
-use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioListener};
 
 #[path = "emitters.rs"]
 mod emitters;
@@ -225,10 +225,7 @@ fn set_listener(app: &App, position: Vec3) {
         .set_listener(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    position,
-                    ..Default::default()
-                },
+                position,
                 ..Default::default()
             }),
         )
@@ -390,10 +387,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
         .set_listener(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    position: KITCHEN,
-                    ..Default::default()
-                },
+                position: KITCHEN,
                 ..Default::default()
             }),
         )
@@ -559,7 +553,7 @@ fn tone(app: &App, name: &str, amplitude: f32) -> String {
     banks
         .insert(bank, "clip", AudioBankAsset::try_from(&clip).unwrap())
         .unwrap();
-    let definition = loaded(AudioEvent {
+    let definition = loaded(acacia_audio_event_model::AudioEvent::from(AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -580,7 +574,7 @@ fn tone(app: &App, name: &str, amplitude: f32) -> String {
         timeline: Timeline::default(),
         fade_in: AudioFade::IMMEDIATE,
         fade_out: AudioFade::IMMEDIATE,
-    });
+    }));
     banks
         .insert(bank, "tone", AudioBankAsset::try_from(&definition).unwrap())
         .unwrap();

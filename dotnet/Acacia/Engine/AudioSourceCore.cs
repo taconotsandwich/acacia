@@ -195,7 +195,7 @@ internal sealed class AudioSourceCore(Entity entity, AudioSourceVtable vtable)
     {
         value?.Validate();
         FfiAudioSource data = ReadData();
-        AudioCone cone = value ?? AudioCone.Omnidirectional;
+        AudioCone cone = value ?? new AudioCone();
         data.ConeEnabled = value.HasValue ? (byte)1 : (byte)0;
         data.ConeInnerAngle = cone.InnerAngle;
         data.ConeOuterAngle = cone.OuterAngle;

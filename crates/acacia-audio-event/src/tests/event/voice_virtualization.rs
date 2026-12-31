@@ -9,7 +9,7 @@ use acacia_audio_core::{AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{
-    AudioEvent, EventLayer, EventTransition, Instrument, Marker, Region, StealingMode, TransitionDestination,
+    AudioEventDefinition, EventLayer, EventTransition, Instrument, Marker, Region, StealingMode, TransitionDestination,
 };
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -103,7 +103,7 @@ impl Harness {
         self.engine.drain_reclaims();
     }
 
-    fn begin(&mut self, definition: AudioEvent) -> AudioEventId {
+    fn begin(&mut self, definition: AudioEventDefinition) -> AudioEventId {
         let id = self.events.create(Arc::new(definition)).unwrap();
         self.events.start(id, Quantization::Immediate).unwrap();
         self.tick();
@@ -121,8 +121,8 @@ impl Harness {
     }
 }
 
-fn definition(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn definition(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -147,7 +147,7 @@ fn definition(instrument: Instrument) -> AudioEvent {
     }
 }
 
-fn single() -> AudioEvent {
+fn single() -> AudioEventDefinition {
     definition(Instrument::Single { clip: "short".into() })
 }
 
@@ -160,13 +160,13 @@ fn layer(clip: &str) -> EventLayer {
     }
 }
 
-fn layered() -> AudioEvent {
+fn layered() -> AudioEventDefinition {
     definition(Instrument::Layered {
         layers: vec![layer("short"), layer("long")],
     })
 }
 
-fn with_transition(mut data: AudioEvent, sting: bool) -> AudioEvent {
+fn with_transition(mut data: AudioEventDefinition, sting: bool) -> AudioEventDefinition {
     data.timeline.markers = vec![Marker {
         name: "chorus".into(),
         position_seconds: 0.75,

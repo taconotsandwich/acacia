@@ -5,7 +5,7 @@ fn layered_assets_use_the_existing_event_abi_for_playback_and_controls() {
     let (mut world, receiver) = audio_world();
     let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
-    let definition: AudioEvent = toml::from_str(
+    let definition: AudioEventDefinition = toml::from_str(
         r#"
 name = "layers"
 bus = "Master"
@@ -38,7 +38,7 @@ volume = 0.25
     .unwrap();
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, definition);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(definition));
     let asset = alloc_asset_handle(UntypedHandle::from_typed(&handle));
     let clip = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&clip);

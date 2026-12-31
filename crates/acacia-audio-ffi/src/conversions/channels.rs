@@ -41,7 +41,7 @@ impl FromFfi<FfiAudioSpeakerLayout> for AudioSpeakerLayout {
         Self::new(
             value.speakers[..usize::from(value.speaker_count)]
                 .iter()
-                .map(|id| AudioSpeaker::from_id(*id))
+                .map(|id| acacia_audio_core::engine::speaker_from_id(*id))
                 .collect::<Result<_, _>>()?,
         )
     }

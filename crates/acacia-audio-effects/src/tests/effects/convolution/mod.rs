@@ -168,7 +168,7 @@ fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
     effect.process(&mut samples, 2, 2, SAMPLE_RATE, None);
     assert!(samples.iter().all(|sample| sample.is_finite()));
     assert_eq!(effect.kind(), AudioEffectKind::ConvolutionReverb);
-    assert_eq!(effect.name(), effect.kind().name());
+    assert_eq!(effect.name(), crate::engine::effect_name(effect.kind()));
 }
 
 #[test]
@@ -177,18 +177,18 @@ fn parameter_table_clamps_values_and_rejects_unknown_indices() {
     for (index, param) in ConvolutionReverb::PARAMS.iter().enumerate() {
         assert!(effect.set_param(index, (f32::INFINITY).into()));
         assert_eq!(
-            effect.param(index).and_then(|value| value.float()),
-            Some(param.float_bounds().unwrap().1)
+            effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+            Some(crate::engine::float_bounds(param).unwrap().1)
         );
         assert!(effect.set_param(index, (f32::NEG_INFINITY).into()));
         assert_eq!(
-            effect.param(index).and_then(|value| value.float()),
-            Some(param.float_bounds().unwrap().0)
+            effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+            Some(crate::engine::float_bounds(param).unwrap().0)
         );
         assert!(effect.set_param(index, (f32::NAN).into()));
         assert_eq!(
-            effect.param(index).and_then(|value| value.float()),
-            Some(param.float_bounds().unwrap().2)
+            effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+            Some(crate::engine::float_bounds(param).unwrap().2)
         );
     }
     assert!(!effect.set_param(ConvolutionReverb::PARAMS.len(), (1.0).into()));

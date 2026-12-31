@@ -19,7 +19,7 @@ fn segment_event(stage: &Stage, name: &str, frames: u32) -> String {
         .insert(
             bank,
             name,
-            AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&event_playing(&clip)))),
+            AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&event_playing(&clip)).into())),
         )
         .unwrap();
     format!("bank:{}/{name}", bank.0)

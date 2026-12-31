@@ -1,5 +1,6 @@
 use crate::{MidiFileTimeline, MidiQueueOptions};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiSamplerOptions {
@@ -32,9 +33,8 @@ impl Default for MidiSamplerOptions {
     }
 }
 
-impl MidiSamplerOptions {
-    #[doc(hidden)]
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for MidiSamplerOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         self.queue.validate()?;
         if !(1..=256).contains(&self.max_voices)
             || self.device_id > 126

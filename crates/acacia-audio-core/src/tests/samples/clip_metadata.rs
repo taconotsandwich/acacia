@@ -132,7 +132,7 @@ fn clip_metadata_copy_on_write_retains_each_live_version_without_duplicate_sampl
 #[test]
 fn file_backed_clips_admit_metadata_without_counting_it_as_sample_bytes() {
     let memory = AudioMemory::default();
-    let source = AudioClip::streaming(
+    let source = crate::engine::streaming_clip(
         "unused.wav".into(),
         crate::AudioCodec::Wav,
         48_000,
@@ -236,7 +236,7 @@ fn metadata_preparation_accounts_for_its_entire_build_and_reuses_admission_at_th
     });
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(retained, operations.allocated_bytes - operations.deallocated_bytes);
-    let mut source = AudioClip::streaming(
+    let mut source = crate::engine::streaming_clip(
         "unused.wav".into(),
         crate::AudioCodec::Wav,
         48_000,

@@ -6,7 +6,7 @@ use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 fn device_namespace_controls_host_selection_and_rejects_mismatch() {
     let default = cpal::default_host().id();
     let backend = AudioBackend::from_host(default).unwrap();
-    let device = format!("{}:device:with:colons", backend.id());
+    let device = format!("{}:device:with:colons", crate::engine::backend_id(backend));
     assert_eq!(host_for(None, Some(&device)).unwrap().id(), default);
     assert_eq!(host_for(Some(backend), None).unwrap().id(), default);
     let other = AudioBackend::ALL.into_iter().find(|value| *value != backend).unwrap();
@@ -18,10 +18,10 @@ fn device_namespace_controls_host_selection_and_rejects_mismatch() {
         host_for(None, Some("unknown:device")),
         Err(AudioBackendError::InvalidDeviceId { .. })
     ));
-    assert_eq!(AudioBackend::from_device_id("alsa:"), None);
+    assert_eq!(crate::engine::backend_from_device_id("alsa:"), None);
     let unavailable = AudioBackend::ALL
         .into_iter()
-        .find(|value| value.host_id().is_none())
+        .find(|value| crate::engine::backend_host_id(*value).is_none())
         .unwrap();
     assert!(matches!(
         host_for(Some(unavailable), None),
@@ -46,7 +46,7 @@ fn backend_configuration_round_trips_and_fallback_keeps_the_selected_host() {
     for backend in AudioBackend::ALL {
         let config = crate::AudioMixerSettings {
             output_backend: Some(backend),
-            output_device: Some(format!("{}:device", backend.id())),
+            output_device: Some(format!("{}:device", crate::engine::backend_id(backend))),
             ..Default::default()
         };
         let json = serde_json::to_string(&config).unwrap();
@@ -83,7 +83,10 @@ fn inventory_reports_build_support_separately_from_host_availability() {
     assert_eq!(entries.iter().filter(|entry| entry.is_default).count(), 1);
     for entry in entries {
         let phase = cfg!(any(target_os = "macos", target_os = "ios")) && entry.backend == AudioBackend::Phase;
-        assert_eq!(entry.compiled, entry.backend.host_id().is_some() || phase);
+        assert_eq!(
+            entry.compiled,
+            crate::engine::backend_host_id(entry.backend).is_some() || phase
+        );
         if phase {
             assert!(entry.output);
             assert!(!entry.input);

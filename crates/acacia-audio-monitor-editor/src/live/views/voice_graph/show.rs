@@ -206,7 +206,7 @@ pub fn listeners_text(snapshot: &AudioInspection) -> String {
         .iter()
         .filter(|entry| entry.listener.enabled)
         .map(|entry| {
-            let pos = entry.listener.state.position;
+            let pos = entry.listener.position;
             format!(
                 "Listener {}: 3D at [{:.2}, {:.2}, {:.2}], layers 0xffffffff, outdoors",
                 entry.index, pos.x, pos.y, pos.z,

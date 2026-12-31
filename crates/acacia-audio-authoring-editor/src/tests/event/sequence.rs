@@ -1,9 +1,10 @@
 //! A multi instrument's sequence, through the merge a document stage makes and
 //! the runtime that plays it.
 
+use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
-use acacia_audio::{AudioEvent, AudioFade, FadeShape, Instrument, Region, SelectionMode};
+use acacia_audio::{AudioEventDefinition, AudioFade, FadeShape, Instrument, Region, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 
 use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck};
@@ -25,7 +26,7 @@ fn multi() -> String {
     })
 }
 
-fn sequence_of(event: &AudioEvent) -> (SelectionMode, Option<SequenceSettings>) {
+fn sequence_of(event: &AudioEventDefinition) -> (SelectionMode, Option<SequenceSettings>) {
     let Instrument::Multi {
         selection, sequence, ..
     } = &event.instrument

@@ -19,13 +19,16 @@ fn clip() -> BankAsset {
 fn document(reference: &str, german: &str) -> BankAsset {
     BankAsset::LanguageVariants(
         AssetId::new(),
-        Arc::new(AudioLanguageVariants {
-            reference: reference.into(),
-            variants: vec![AudioLanguageVariant {
-                language: "de".into(),
-                reference: german.into(),
-            }],
-        }),
+        Arc::new(
+            acacia_audio_event_model::schema::AudioLanguageVariantsDefinition {
+                reference: reference.into(),
+                variants: vec![AudioLanguageVariant {
+                    language: "de".into(),
+                    reference: german.into(),
+                }],
+            }
+            .into(),
+        ),
     )
 }
 

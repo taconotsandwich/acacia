@@ -1,4 +1,5 @@
 use acacia_audio_clock::clock::automation::AutomationTrack;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -92,12 +93,12 @@ impl EffectControl {
         let parameters = EffectParameters::new(descriptors, memory)?;
         let mut values = Vec::with_capacity(descriptors.len());
         for (index, parameter) in descriptors.iter().enumerate() {
-            values.push(
-                effect
+            values.push(acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+                &effect
                     .param(index)
-                    .unwrap_or_else(|| parameter.default_value())
-                    .prepare(memory)?,
-            );
+                    .unwrap_or_else(|| acacia_audio_effects::engine::default_value(parameter)),
+                memory,
+            )?);
         }
         Ok(Self {
             automation: (0..descriptors.len()).map(|_| Default::default()).collect(),
@@ -136,7 +137,7 @@ impl EffectControl {
         let (min, max, _) = self
             .parameters
             .get(index)
-            .and_then(AudioEffectParameterInfo::float_bounds)
+            .and_then(acacia_audio_effects::engine::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
         if (self.kind == AudioEffectKind::Limiter && index == acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS)
             || (self.kind == AudioEffectKind::MultibandDynamics
@@ -203,10 +204,12 @@ impl EffectControlInternal for EffectControl {
         index: usize,
         value: AudioEffectParameterValue<'a>,
     ) -> Result<AudioEffectParameterValue<'a>, AudioError> {
-        self.parameters
-            .get(index)
-            .ok_or_else(|| invalid("index", "unknown effect parameter"))?
-            .clamp(value)
+        acacia_audio_effects::engine::clamp_value(
+            self.parameters
+                .get(index)
+                .ok_or_else(|| invalid("index", "unknown effect parameter"))?,
+            value,
+        )
     }
 
     fn from_effect(effect: &dyn AudioEffectProcessor, memory: &AudioMemory) -> Result<Self, AudioError> {

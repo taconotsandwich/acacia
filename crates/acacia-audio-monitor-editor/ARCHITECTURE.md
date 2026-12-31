@@ -29,7 +29,7 @@ Package: `acacia-audio`. Zone: tooling.
 | `live::views::voice_graph` | `AudioVoiceGraphWindow` over `VoiceGraphView`: each voice's contribution, HDR windows, room routes; opens `ZoneQueryDebuggerWindow` for a listener; `VoiceGraphQueryError` |
 | `live::views::recording` | `AudioCaptureWindow` over `RecordingView`: start and stop a game's command capture, take looks, open a recording and replay it (`Reading`, `Pass`); `RecordingError` |
 | `remote` | `AudioRemoteWindow` and `RemoteSession`; `controls` lists what can be played, `mapping` maps an edit to a `RemoteTarget`, `changes` and `authored` say how a kept change stands, `save` writes them; `RemoteMixError` |
-| `workloads` | Fixed `ProfilerWorkload` and `AnalysisWorkload` for the benches; built with `benchmarks` or in tests, `#[doc(hidden)]` |
+| `workloads` | Fixed `ProfilerWorkload` and `AnalysisWorkload` for the benches; built with `benchmarks` or in tests |
 | `editor-assets/live/`, `editor-assets/remote/` | The window documents, compiled by `build.rs` |
 
 ## Key types

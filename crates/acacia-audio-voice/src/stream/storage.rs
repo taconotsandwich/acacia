@@ -1,4 +1,5 @@
 use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
+use acacia_audio_core::engine::Validate;
 
 use super::set::StreamRequest;
 

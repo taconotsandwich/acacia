@@ -74,7 +74,10 @@ fn effects() -> EffectChain {
     let effect = effects.slots[0].as_mut().unwrap();
     effect.replace_automation(0, &mut curve(-39.0, -9.0));
     assert!(effect.set_param(0, (-15.0).into()));
-    assert_eq!(effect.effect().param(0).unwrap().float(), Some(-3.0));
+    assert_eq!(
+        acacia_audio_effects::engine::float_value(&effect.effect().param(0).unwrap()),
+        Some(-3.0)
+    );
     effects
 }
 
@@ -126,13 +129,14 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
     clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId(0))));
     run.render(97);
     assert_eq!(
-        run.mixer.graph.buses[0].effects.slots[0]
-            .as_ref()
-            .unwrap()
-            .effect()
-            .param(0)
-            .unwrap()
-            .float(),
+        acacia_audio_effects::engine::float_value(
+            &run.mixer.graph.buses[0].effects.slots[0]
+                .as_ref()
+                .unwrap()
+                .effect()
+                .param(0)
+                .unwrap()
+        ),
         Some(-15.0)
     );
     let log = streams::finish(run, capture);

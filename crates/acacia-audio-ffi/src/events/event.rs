@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::AudioError;
@@ -5,6 +7,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event::event::EventInstance;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::engine::event_definition;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::loaded_asset;
@@ -117,10 +120,13 @@ pub extern "C" fn acacia_audio_event_create(asset: u64, out: Out<'_, u32>) -> St
             Ok(out) => out,
             Err(status) => return status,
         };
-        let Some(definition) = loaded_asset::<AudioEvent>(asset) else {
+        let Some(event) = loaded_asset::<AudioEvent>(asset) else {
             return value::invalid("asset is not a loaded AudioEventAsset");
         };
-        value::write(out, change(|events| events.create(definition).map(|id| id.0)))
+        value::write(
+            out,
+            change(|events| events.create(Arc::clone(event_definition(&event))).map(|id| id.0)),
+        )
     })
 }
 

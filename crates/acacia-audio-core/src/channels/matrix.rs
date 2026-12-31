@@ -59,7 +59,7 @@ impl AudioChannelMixMatrix {
         &self.gains
     }
 
-    pub fn gain(&self, output: usize, input: usize) -> Option<f32> {
+    pub fn get_gain(&self, output: usize, input: usize) -> Option<f32> {
         (output < self.output_channels() && input < self.input_channels())
             .then(|| self.gains[output * self.input_channels() + input])
     }

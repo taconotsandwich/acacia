@@ -3,6 +3,7 @@ use crate::mixer::state::MixerEngine;
 use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_voice::voice::source::VoiceSource;
 
 pub(super) fn configured_stream(

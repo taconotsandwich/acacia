@@ -2,11 +2,12 @@
 //! loop and marker, and a wall's material, each played from what its window
 //! saved. Then the documents are closed and opened again.
 
+use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
     AudioAttenuationMode, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D, AudioSourceSettings,
-    AudioSurfaceMaterial,
+    AudioSurfaceMaterialDefinition,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
@@ -120,7 +121,7 @@ pub(super) fn music(flow: &mut Flow) {
 
 /// The level of the sound in the hall, heard from the yard, with `wall` on the
 /// hall's walls or with no rooms at all.
-fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 {
+fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterialDefinition>) -> f32 {
     let (mut stage, _) = flow.stage();
     let sound = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&sound));
@@ -144,7 +145,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
             .insert(
                 stage.bank,
                 "wall",
-                AudioBankAsset::SurfaceMaterial(AssetId::new(), Arc::new(wall.clone())),
+                AudioBankAsset::SurfaceMaterial(AssetId::new(), Arc::new(wall.clone().into())),
             )
             .unwrap();
     }
@@ -207,7 +208,7 @@ pub(super) fn spatial(flow: &mut Flow) {
     let obstruction: f32 = editor.shown("material-obstruction").parse().unwrap();
 
     let saved = editor.disk(MATERIAL_PATH);
-    let material = parse_valid(&saved, AudioSurfaceMaterial::validate).unwrap();
+    let material = parse_valid(&saved, AudioSurfaceMaterialDefinition::validate).unwrap();
     let open = heard_from_the_yard(flow, None);
     let walled = heard_from_the_yard(flow, Some(&material));
     assert!(open > 1e-3, "the yard hears the voice: {open}");

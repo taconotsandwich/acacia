@@ -67,7 +67,7 @@ fn bank_retains_the_catalog_after_caller_drops_memory_and_rejects_without_alloca
         });
         assert_eq!(operations.allocations, 0);
         assert_eq!(memory.usage(category).reserved_bytes, baseline);
-        assert_eq!(bank.instrument(0, 0, false).unwrap().regions.len(), 1);
+        assert_eq!(bank.find_instrument(0, 0, false).unwrap().regions.len(), 1);
         memory.set_limit(category, u64::MAX).unwrap();
     }
 }
@@ -107,7 +107,7 @@ fn bank_replay_reserves_before_reconstruction_and_retains_shared_pcm_once() {
             assert_eq!(memory.samples().pcm_bytes, 256);
             assert_eq!(bank.0.sample_sources, [0, 0]);
             assert_eq!(bank.instruments()[0].name, source.instruments()[0].name);
-            assert_eq!(bank.decoded_bytes(), source.decoded_bytes());
+            assert_eq!(bank.info().decoded_bytes, source.info().decoded_bytes);
         }
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
@@ -136,7 +136,7 @@ fn dls_preparation_budget_rejects_before_allocation_and_cleans_partial_decode() 
             }
         } else {
             let bank = result.unwrap().unwrap();
-            assert_eq!(bank.decoded_bytes(), 16);
+            assert_eq!(bank.info().decoded_bytes, 16);
             assert_eq!(memory.samples().pcm_bytes, 16);
         }
         assert_eq!(memory.usage(None).reserved_bytes, 0);

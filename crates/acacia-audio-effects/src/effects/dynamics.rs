@@ -137,7 +137,7 @@ impl AudioEffectProcessor for Compressor {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Compressor.name()
+        crate::engine::effect_name(AudioEffectKind::Compressor)
     }
 
     fn kind(&self) -> AudioEffectKind {
@@ -317,7 +317,7 @@ impl AudioEffectProcessor for Limiter {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Limiter.name()
+        crate::engine::effect_name(AudioEffectKind::Limiter)
     }
 
     fn kind(&self) -> AudioEffectKind {
@@ -443,7 +443,7 @@ impl AudioEffectProcessor for Gate {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Gate.name()
+        crate::engine::effect_name(AudioEffectKind::Gate)
     }
 
     fn kind(&self) -> AudioEffectKind {

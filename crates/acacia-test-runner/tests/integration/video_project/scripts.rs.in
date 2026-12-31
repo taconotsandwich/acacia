@@ -100,7 +100,7 @@ mod tests {
                 1 if self.recording.as_ref().unwrap().status().frames >= 4096 => {
                     let take = self.recording.take().unwrap().finish();
                     Expect::equal(take.status.dropped_frames, 0)?;
-                    let AudioClipData::Buffer(samples) = &take.clip.data else {
+                    let AudioClipData::Buffer(samples) = acacia_audio::engine::clip_data(&take.clip) else {
                         return Err(failure("recording is not PCM"));
                     };
                     Expect::is_true(samples.iter().all(|sample| sample.is_finite()))?;
@@ -238,7 +238,7 @@ mod tests {
                     self.cleanup_capture = None;
                     let take = self.recording.take().unwrap().finish();
                     Expect::equal(take.status.dropped_frames, 0)?;
-                    let AudioClipData::Buffer(samples) = &take.clip.data else {
+                    let AudioClipData::Buffer(samples) = acacia_audio::engine::clip_data(&take.clip) else {
                         return Err(failure("cleanup recording is not PCM"));
                     };
                     Expect::is_true(

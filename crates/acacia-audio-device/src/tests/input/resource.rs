@@ -33,7 +33,7 @@ fn an_idle_input_reads_nothing() {
     assert_eq!(input.diagnostics(), AudioInputDiagnostics::default());
     assert_eq!(input.error(), None);
     input.stop();
-    assert!(!input.lock().take_lost());
+    assert!(!acacia_audio_io::engine::lock_input_session(&input).take_lost());
 }
 
 #[test]

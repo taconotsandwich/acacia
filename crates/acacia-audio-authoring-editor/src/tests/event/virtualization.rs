@@ -1,6 +1,7 @@
 //! Virtual behaviour and its threshold, through the merge a document stage makes.
 
 use acacia_audio::Instrument;
+use acacia_audio::engine::Validate;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 
 use super::super::virtualization::*;

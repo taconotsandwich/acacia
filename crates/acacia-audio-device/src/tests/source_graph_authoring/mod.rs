@@ -1,6 +1,7 @@
 //! Authored graphs against the runtime: each compiled document must be what
 //! the unchanged programmatic API builds, sample for sample.
 
+use acacia_audio_core::engine::AssetReferences;
 use std::collections::BTreeMap;
 
 use acacia_core::AssetId;

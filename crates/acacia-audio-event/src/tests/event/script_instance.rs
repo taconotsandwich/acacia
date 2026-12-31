@@ -7,7 +7,8 @@ use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
 use acacia_audio_event_model::{
-    AudioEvent, EventTransition, Instrument, Marker, StealingMode, Timeline, TransitionDestination,
+    AudioEvent, AudioEventDefinition, EventTransition, Instrument, Marker, StealingMode, Timeline,
+    TransitionDestination,
 };
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -129,8 +130,8 @@ impl<T: Asset + Clone + Send + Sync + 'static> AssetLoader for MemoryLoader<T> {
     }
 }
 
-fn base_event(name: &str, bus: &str, instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn base_event(name: &str, bus: &str, instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: AudioTimeStretchOptions::default(),
         concurrency: Vec::new(),
@@ -152,7 +153,7 @@ fn base_event(name: &str, bus: &str, instrument: Instrument) -> AudioEvent {
     }
 }
 
-fn single_event(name: &str, clip: &str) -> AudioEvent {
+fn single_event(name: &str, clip: &str) -> AudioEventDefinition {
     base_event(name, "SFX", Instrument::Single { clip: clip.to_owned() })
 }
 
@@ -211,9 +212,9 @@ impl ScriptEventRig {
         }
     }
 
-    fn register_event(&mut self, key: &str, def: AudioEvent) -> AssetRef<AudioEvent> {
+    fn register_event(&mut self, key: &str, def: AudioEventDefinition) -> AssetRef<AudioEvent> {
         let id = AssetId::new();
-        self.events_store.lock().unwrap().insert(id, def);
+        self.events_store.lock().unwrap().insert(id, def.into());
         let mut catalog = TestCatalog::new();
         catalog.push(id, key, AudioEvent::TYPE_NAME);
         let handle = self.harness.ctx(self.node, |ctx| {
@@ -395,7 +396,7 @@ fn missing_resource_and_unloaded_asset_return_errors() {
     events_store
         .lock()
         .unwrap()
-        .insert(id, single_event("no_resource", "clips/none"));
+        .insert(id, single_event("no_resource", "clips/none").into());
     let mut catalog = TestCatalog::new();
     catalog.push(id, "events/no_resource", AudioEvent::TYPE_NAME);
     server.add_catalog(catalog);

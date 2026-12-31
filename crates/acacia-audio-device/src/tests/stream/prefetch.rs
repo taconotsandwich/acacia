@@ -77,7 +77,7 @@ fn silent_wav(frames: usize, rate: u32, channels: u16) -> Vec<u8> {
 }
 
 fn streaming(frames: usize, rate: u32, channels: u16) -> AudioClip {
-    AudioClip::streaming_encoded(
+    acacia_audio_core::engine::streaming_encoded_clip(
         "prefetch.wav".into(),
         AudioCodec::Wav,
         wav(frames, rate, channels).into(),
@@ -90,7 +90,7 @@ fn streaming(frames: usize, rate: u32, channels: u16) -> AudioClip {
 
 /// What a voice of `clip` asks the stream driver to open: its bytes, else its file.
 fn stream_open(clip: &AudioClip, memory: &AudioMemory) -> StreamOpen {
-    let AudioClipData::Streaming { path, encoded, codec } = &clip.data else {
+    let AudioClipData::Streaming { path, encoded, codec } = acacia_audio_core::engine::clip_data(clip) else {
         unreachable!("streaming clip")
     };
     StreamOpen {
@@ -330,7 +330,7 @@ fn a_prefetched_voice_starts_on_the_same_sample_as_a_buffered_one_without_alloca
     const CALLBACKS: usize = 4;
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), wav(FRAMES, 48_000, 2)).unwrap();
-    let streamed = AudioClip::streaming(
+    let streamed = acacia_audio_core::engine::streaming_clip(
         file.path().to_path_buf(),
         AudioCodec::Wav,
         48_000,
@@ -398,7 +398,7 @@ fn a_block_is_not_served_for_a_file_rewritten_under_its_clip() {
     let memory = AudioMemory::default();
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), wav(FRAMES, RATE, 1)).unwrap();
-    let clip = AudioClip::streaming(
+    let clip = acacia_audio_core::engine::streaming_clip(
         file.path().to_path_buf(),
         AudioCodec::Wav,
         RATE,

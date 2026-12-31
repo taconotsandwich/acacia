@@ -1,6 +1,7 @@
 //! The document that holds early reflection settings, and its panel. A running
 //! game reads the document itself, and a live edit holds until it next changes.
 
+use acacia_audio::engine::Validate;
 use std::str::FromStr;
 
 use acacia_audio::AudioReflectSettings;
@@ -13,7 +14,7 @@ use acacia_audio_session_editor::{audio_panel, document_check};
 pub(super) const REFLECT_DATA_TYPE: &str = "acacia.audio.audioreflectsettings";
 /// A project has one set of settings, so the hub opens this one document.
 pub(super) const REFLECT_NAME: &str = "reflections";
-pub(super) const REFLECT_PATH: &str = AudioReflectSettings::DOCUMENT_PATH;
+pub(super) const REFLECT_PATH: &str = acacia_audio::engine::REFLECT_SETTINGS_PATH;
 
 const ENABLED: &str = "reflect-enabled";
 const MAX_ORDER: &str = "reflect-max-order";

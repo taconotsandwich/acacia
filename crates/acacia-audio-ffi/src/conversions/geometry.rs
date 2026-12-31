@@ -1,6 +1,7 @@
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_spatial::{AudioGeometryDimension, AudioGeometryOcclusion};
 
 impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
@@ -13,6 +14,7 @@ impl IntoFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
             layer_mask: value.layer_mask,
             dimension: value.dimension as u8,
             include_triggers: u8::from(value.include_triggers),
+            surface_materials: u8::from(value.surface_materials),
         }
     }
 }
@@ -33,6 +35,11 @@ impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
                 "include_triggers must be zero or one",
             ));
         }
+        if value.surface_materials > 1 {
+            return Err(acacia_audio_spatial::geometry::invalid(
+                "surface_materials must be zero or one",
+            ));
+        }
         let result = Self {
             dimension,
             layer_mask: value.layer_mask,
@@ -42,7 +49,7 @@ impl FromFfi<FfiAudioGeometryOcclusionOptions> for AudioGeometryOcclusion {
                 obstruction: value.obstruction,
             },
             query_interval_seconds: value.query_interval_seconds,
-            ..Self::default()
+            surface_materials: value.surface_materials != 0,
         };
         result.validate()?;
         Ok(result)

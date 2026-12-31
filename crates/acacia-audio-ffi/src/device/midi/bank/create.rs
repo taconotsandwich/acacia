@@ -91,7 +91,10 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
             let mut clips = Vec::with_capacity(samples.len());
             for handle in samples {
                 let clip = crate::device::clip::resolve_audio_clip_handle(*handle)?;
-                if !matches!(clip.data, acacia_audio_core::AudioClipData::Buffer(_)) {
+                if !matches!(
+                    *acacia_audio_core::engine::clip_data(&clip),
+                    acacia_audio_core::AudioClipData::Buffer(_)
+                ) {
                     return Err(value::invalid("sample banks require resident PCM"));
                 }
                 clips.push((*clip).clone());

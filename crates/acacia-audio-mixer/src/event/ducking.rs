@@ -1,5 +1,6 @@
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,8 +35,8 @@ impl Default for AudioConcurrencyDucking {
     }
 }
 
-impl AudioConcurrencyDucking {
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for AudioConcurrencyDucking {
+    fn validate(&self) -> Result<(), AudioError> {
         if !self.volume_scale.is_finite()
             || !(0.0..=1.0).contains(&self.volume_scale)
             || !self.attack_seconds.is_finite()

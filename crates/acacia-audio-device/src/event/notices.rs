@@ -299,7 +299,7 @@ pub fn publish_notice_to_engine_queue(
             beat,
             dsp_sample,
         }) => {
-            let (kind, multiple) = quantization.wire_code();
+            let (kind, multiple) = acacia_audio_clock::engine::wire_code(*quantization);
             queue
                 .push(EventDraft {
                     u32_0: u32::from(kind) | (u32::from(multiple) << 8),
@@ -414,7 +414,7 @@ impl EngineQueueNotice for AudioInputPermissionChanged {
     fn publish(&self, queue: &mut EngineEventQueue) -> bool {
         queue
             .push(EventDraft {
-                u32_0: u32::from(self.permission.code()),
+                u32_0: u32::from(acacia_audio_core::engine::permission_code(self.permission)),
                 ..EventDraft::new(EventId::AUDIO_INPUT_PERMISSION, EventPhase::End)
             })
             .is_some()
@@ -473,7 +473,8 @@ pub fn audio_input_watch(
     mut permissions: EventWriter<'_, AudioInputPermissionChanged>,
 ) {
     if let Some(mut input) = input
-        && let Some(permission) = input.watch(|session| lost.send(AudioInputDeviceLost { session }))
+        && let Some(permission) =
+            acacia_audio_io::engine::watch_input(&mut input, |session| lost.send(AudioInputDeviceLost { session }))
     {
         permissions.send(AudioInputPermissionChanged { permission });
     }

@@ -44,15 +44,15 @@ pub fn decode_buffered(
             .map_err(|_| acacia_audio_core::error::decode_error("decoded audio allocation failed"))?;
     }
     let total_frames = decode_chunks(decoder, frame_limit, |chunk| samples.extend_from_slice(chunk))?;
-    Ok(AudioClip {
+    Ok(acacia_audio_core::engine::clip_with_metadata(
         metadata,
-        load_type: acacia_audio_core::AudioClipLoadType::Buffer,
-        data: acacia_audio_core::AudioClipData::Buffer(Arc::from(samples)),
+        acacia_audio_core::AudioClipLoadType::Buffer,
+        acacia_audio_core::AudioClipData::Buffer(Arc::from(samples)),
         sample_rate,
         channels,
-        frames: total_frames,
-        duration: total_frames as f64 / f64::from(sample_rate),
-    })
+        total_frames,
+        total_frames as f64 / f64::from(sample_rate),
+    ))
 }
 
 pub fn scan_frames(decoder: &mut dyn AudioDecoder, limit: u64) -> Result<u64, AudioError> {

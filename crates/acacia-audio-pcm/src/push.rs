@@ -1,6 +1,7 @@
 use crate::AudioPcmFormat;
 use acacia_audio_capture_api::AudioStreamCursor;
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioBusId, AudioConcurrencyOptions, AudioError, AudioRenderState, AudioVoiceId};
 use acacia_audio_spatial::AudioAmbisonicOptions;
 
@@ -35,11 +36,11 @@ impl Default for AudioPcmStreamOptions {
     }
 }
 
-impl AudioPcmStreamOptions {
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioPcmStreamOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         self.concurrency.validate()?;
         if let Some(options) = self.ambisonic {
-            options.validate()?;
+            acacia_audio_spatial::engine::normalized_ambisonic_options(options)?;
             if self.channels != 4 {
                 return Err(invalid("ambisonic stream", "requires four source channels"));
             }
@@ -146,21 +147,12 @@ pub trait AudioPcmStreamBackend: std::fmt::Debug + Send {
 /// Calls run on a control thread. The mixer supplies the voice backend.
 #[derive(Debug)]
 pub struct AudioPcmStream {
-    backend: Box<dyn AudioPcmStreamBackend>,
-    completion: AudioPcmStreamCompletion,
-    finished: bool,
+    pub(crate) backend: Box<dyn AudioPcmStreamBackend>,
+    pub(crate) completion: AudioPcmStreamCompletion,
+    pub(crate) finished: bool,
 }
 
 impl AudioPcmStream {
-    pub fn from_backend(backend: impl AudioPcmStreamBackend + 'static) -> Self {
-        let completion = backend.completion();
-        Self {
-            backend: Box::new(backend),
-            completion,
-            finished: false,
-        }
-    }
-
     pub fn voice(&self) -> AudioVoiceId {
         self.backend.voice()
     }

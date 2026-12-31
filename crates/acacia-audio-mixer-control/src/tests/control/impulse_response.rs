@@ -268,7 +268,13 @@ fn prepared_impulse_survives_queue_backpressure_and_keeps_parameter_edits() {
     else {
         panic!("prepared effect")
     };
-    assert_eq!(effect.effect().param(0).and_then(|value| value.float()), Some(0.5));
+    assert_eq!(
+        effect
+            .effect()
+            .param(0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
+        Some(0.5)
+    );
 }
 
 #[test]
@@ -350,7 +356,13 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
         panic!("prepared effect")
     };
     assert!(bypass);
-    assert_eq!(effect.effect().param(0).and_then(|value| value.float()), Some(0.25));
+    assert_eq!(
+        effect
+            .effect()
+            .param(0)
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
+        Some(0.25)
+    );
     let other = mixer
         .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();

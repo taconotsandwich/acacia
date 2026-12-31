@@ -130,13 +130,14 @@ fn replay_automation_validation_reads_borrowed_points_without_allocations() {
     let points = [point(0, 0.0), point(10, 1.0)];
     let operations = measure_memory_operations(|| {
         AutomationCurve::validate_points(&points).unwrap();
-        AudioAutomationTarget::BusGain(AudioBusId(0))
-            .validate_points(&points)
+        acacia_audio_clock::engine::validate_automation_points(AudioAutomationTarget::BusGain(AudioBusId(0)), &points)
             .unwrap();
         assert!(
-            AudioAutomationTarget::VoicePan(acacia_audio_core::AudioVoiceId(0))
-                .validate_points(&[point(0, 2.0)])
-                .is_err()
+            acacia_audio_clock::engine::validate_automation_points(
+                AudioAutomationTarget::VoicePan(acacia_audio_core::AudioVoiceId(0)),
+                &[point(0, 2.0)]
+            )
+            .is_err()
         );
         assert!(AutomationCurve::validate_points(&[point(0, 0.0), point(0, 1.0)]).is_err());
     });

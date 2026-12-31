@@ -128,9 +128,11 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         voice_id: AudioVoiceId(0),
         slot: 0,
         index: 0,
-        value: acacia_audio_effects::effects::AudioEffectParameterValue::from(&[7; 1024][..])
-            .prepare(&audio.memory())
-            .unwrap(),
+        value: acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+            &acacia_audio_effects::effects::AudioEffectParameterValue::from(&[7; 1024][..]),
+            &audio.memory(),
+        )
+        .unwrap(),
     };
     begin(&rx, &mut mixer);
     audio.try_send(oversized).unwrap();

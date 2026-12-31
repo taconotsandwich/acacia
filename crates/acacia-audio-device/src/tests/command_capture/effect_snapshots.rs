@@ -25,7 +25,9 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let (min, max, _) = config.kind().params()[0].float_bounds().unwrap();
+    let (min, max, _) =
+        acacia_audio_effects::engine::float_bounds(&acacia_audio_effects::engine::effect_params(config.kind())[0])
+            .unwrap();
     effect.replace_automation(
         0,
         &mut AutomationCurve::new(

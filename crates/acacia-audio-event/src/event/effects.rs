@@ -7,7 +7,7 @@ use acacia_audio_effects::{
     effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectParameterValue,
     effects::PreparedAudioEffectParameterValue,
 };
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
@@ -25,7 +25,7 @@ fn invalid() -> AudioError {
 }
 
 pub(super) fn prepare(
-    definition: &AudioEvent,
+    definition: &AudioEventDefinition,
     processors: &acacia_audio_device::processor::AudioProcessors,
     memory: &AudioMemory,
 ) -> Result<DspBuffer<EventEffect>, AudioError> {
@@ -50,9 +50,10 @@ pub(super) fn prepare(
         let preset = &definition.effects[slot];
         let schema = schemas[slot].take().expect("validated effect schema");
         let values = DspBuffer::try_from_fn(schema.descriptors().len(), memory, |index| {
-            preset
-                .initial_value(index, &schema.descriptors()[index])?
-                .prepare(memory)
+            acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+                &preset.initial_value(index, &schema.descriptors()[index])?,
+                memory,
+            )
         })?;
         Ok(EventEffect {
             schema,
@@ -117,10 +118,10 @@ impl AudioEvents {
         index: usize,
         value: impl Into<AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
-        let value = self
-            .effect_param_info(event, slot, index)?
-            .clamp(value.into())?
-            .prepare(&self.memory)?;
+        let value = acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+            &acacia_audio_effects::engine::clamp_value(self.effect_param_info(event, slot, index)?, value.into())?,
+            &self.memory,
+        )?;
         self.voice_instance_mut(event)?.effects[slot].values[index] = value;
         Ok(())
     }

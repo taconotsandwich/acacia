@@ -93,7 +93,7 @@ fn ranged_streaming_analysis_matches_buffered_pcm_at_unaligned_boundaries() {
     }
     let sources = [
         clip(samples),
-        AudioClip::streaming_encoded(
+        acacia_audio_core::engine::streaming_encoded_clip(
             "range.wav".into(),
             acacia_audio_core::AudioCodec::Wav,
             bytes.into_inner().into(),

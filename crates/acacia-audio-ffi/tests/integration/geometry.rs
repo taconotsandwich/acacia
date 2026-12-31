@@ -14,6 +14,7 @@ fn options() -> FfiAudioGeometryOcclusionOptions {
         layer_mask: 1 << 31,
         dimension: if cfg!(feature = "physics-3d") { 3 } else { 2 },
         include_triggers: 1,
+        surface_materials: 1,
     }
 }
 
@@ -83,6 +84,10 @@ fn geometry_occlusion_ffi_validates_disabled_state_and_preserves_failed_outputs(
             },
             FfiAudioGeometryOcclusionOptions {
                 include_triggers: 2,
+                ..options()
+            },
+            FfiAudioGeometryOcclusionOptions {
+                surface_materials: 2,
                 ..options()
             },
             FfiAudioGeometryOcclusionOptions {

@@ -43,7 +43,7 @@ public sealed class AudioLiveUpdateTests
             new AudioLiveEdit.BusMute(0, true),
             new AudioLiveEdit.BusSolo(0, true),
             new AudioLiveEdit.BusPause(0, true),
-            new AudioLiveEdit.BusSend(0, 1, 0.5f, true),
+            new AudioLiveEdit.BusSend(0, 1, 0.5f, AudioSendTap.PreFader),
             new AudioLiveEdit.VcaVolume(2, 0.5f, fade),
             new AudioLiveEdit.EffectParameter(effect, 0, new AudioEffectParameterValue.Float(0.5f)),
             new AudioLiveEdit.EffectParameter(effect, 1, new AudioEffectParameterValue.Integer(3)),

@@ -8,5 +8,4 @@ public enum AudioPlaybackState : byte
     Paused = 2,
     Stopping = 3,
     Virtualized = 4,
-    Finished = 5,
 }

@@ -16,6 +16,7 @@ public sealed class AudioListenerTests
             Dimension = AudioGeometryDimension.TwoD,
             LayerMask = 0x80000000,
             IncludeTriggers = true,
+            SurfaceMaterials = true,
             QueryIntervalSeconds = 0,
             Blocked = new AudioOcclusion { Occlusion = 0.8f, Obstruction = 0.4f },
         };
@@ -33,6 +34,14 @@ public sealed class AudioListenerTests
                 .OffsetOf<FfiAudioGeometryOcclusionOptions>(nameof(FfiAudioGeometryOcclusionOptions.Dimension))
                 .ToInt32()
         );
+        Assert.Equal(
+            18,
+            Marshal
+                .OffsetOf<FfiAudioGeometryOcclusionOptions>(nameof(FfiAudioGeometryOcclusionOptions.SurfaceMaterials))
+                .ToInt32()
+        );
+        var plain = value with { SurfaceMaterials = false };
+        Assert.Equal(plain, AudioGeometryOcclusion.FromNative(plain.ToNative()));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             default(AudioVoice).SetGeometryOcclusion(default(AudioGeometryOcclusion))
         );

@@ -12,12 +12,12 @@ public class AudioClipAnalysisTests
         using var memory = AudioMemory.Create();
         using var clip = AudioClipAsset.Buffered([1f, 0.25f, -0.5f, 0.75f, 1f], 48_000, 1);
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            AudioClipAnalysis.Create(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 3, EndFrame = 2 })
+            new AudioClipAnalysis(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 3, EndFrame = 2 })
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            AudioClipAnalysis.Create(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 1, EndFrame = 6 })
+            new AudioClipAnalysis(clip.Asset, memory, new AudioClipAnalysisOptions { StartFrame = 1, EndFrame = 6 })
         );
-        using var analysis = AudioClipAnalysis.Create(
+        using var analysis = new AudioClipAnalysis(
             clip.Asset,
             memory,
             new AudioClipAnalysisOptions
@@ -47,7 +47,7 @@ public class AudioClipAnalysisTests
     {
         using var analysisMemory = AudioMemory.Create();
         var handle = AudioClipAsset.Generated(AudioWaveform.Sine, 1500, 0.04);
-        using var analysis = AudioClipAnalysis.Create(
+        using var analysis = new AudioClipAnalysis(
             handle.Asset,
             analysisMemory,
             new AudioClipAnalysisOptions
@@ -136,30 +136,30 @@ public class AudioClipAnalysisTests
             24,
             Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.Peak)).ToInt32()
         );
-        Assert.Throws<ArgumentNullException>(() => AudioClipAnalysis.Create(null!, analysisMemory));
+        Assert.Throws<ArgumentNullException>(() => new AudioClipAnalysis(null!, analysisMemory));
         using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            AudioClipAnalysis.Create(
+            new AudioClipAnalysis(
                 clip.Asset,
                 analysisMemory,
                 new AudioClipAnalysisOptions { Envelope = new AudioEnvelopeOptions { AttackMs = float.NaN } }
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AudioClipAnalysis.Create(
+            new AudioClipAnalysis(
                 clip.Asset,
                 analysisMemory,
                 new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { WindowSize = -1 } }
             )
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            AudioClipAnalysis.Create(
+            new AudioClipAnalysis(
                 clip.Asset,
                 analysisMemory,
                 new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { MaxHz = -1f } }
             )
         );
-        using var noTaps = AudioClipAnalysis.Create(
+        using var noTaps = new AudioClipAnalysis(
             clip.Asset,
             analysisMemory,
             new AudioClipAnalysisOptions { Loudness = false }
@@ -178,10 +178,10 @@ public class AudioClipAnalysisTests
         using var memory = AudioMemory.Create();
         using var clip = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
         memory.SetLimit(0, AudioMemoryCategory.Analysis);
-        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => AudioClipAnalysis.Create(clip.Asset, memory));
+        AudioExceptionTests.Refused(AudioError.MemoryBudget, () => new AudioClipAnalysis(clip.Asset, memory));
         Assert.Equal(0UL, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Analysis);
-        using var analysis = await Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
+        using var analysis = await Task.Run(() => new AudioClipAnalysis(clip.Asset, memory));
         Assert.Equal(8UL, memory.Samples.PcmBytes);
         Assert.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > 0);
         clip.Dispose();

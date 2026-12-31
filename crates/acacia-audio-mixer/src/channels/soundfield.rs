@@ -31,7 +31,7 @@ impl PreparedAmbisonic {
         output: &AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<Self>, AudioError> {
-        let options = options.validate()?;
+        let options = acacia_audio_spatial::engine::normalized_ambisonic_options(options)?;
         let matrix_bytes = (2 * output.channels() * 4 + 16) * size_of::<f32>();
         let storage = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,
@@ -109,8 +109,8 @@ impl PreparedAmbisonic {
             let listener_basis = if self.options.space == AudioAmbisonicSpace::Listener {
                 basis
             } else {
-                let forward = listener.state.forward.as_dvec3().normalize();
-                let left = listener.state.up.as_dvec3().cross(forward).normalize();
+                let forward = listener.forward.as_dvec3().normalize();
+                let left = listener.up.as_dvec3().cross(forward).normalize();
                 let up = forward.cross(left);
                 Mat3::from_cols(forward.as_vec3(), left.as_vec3(), up.as_vec3())
             };

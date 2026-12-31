@@ -124,13 +124,13 @@ fn parameter_tables_have_valid_defaults_and_runtime_clamping() {
     for mut effect in default_effects() {
         for param in effect.params() {
             assert!(
-                param.float_bounds().unwrap().0 <= param.float_bounds().unwrap().2,
+                crate::engine::float_bounds(param).unwrap().0 <= crate::engine::float_bounds(param).unwrap().2,
                 "{}: {}",
                 effect.name(),
                 param.name
             );
             assert!(
-                param.float_bounds().unwrap().2 <= param.float_bounds().unwrap().1,
+                crate::engine::float_bounds(param).unwrap().2 <= crate::engine::float_bounds(param).unwrap().1,
                 "{}: {}",
                 effect.name(),
                 param.name
@@ -141,26 +141,34 @@ fn parameter_tables_have_valid_defaults_and_runtime_clamping() {
         for (index, param) in parameters.iter().enumerate() {
             assert!(effect.set_param(index, (f32::INFINITY).into()));
             assert_eq!(
-                effect.param(index).and_then(|value| value.float()),
-                Some(param.float_bounds().unwrap().1)
+                effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+                Some(crate::engine::float_bounds(param).unwrap().1)
             );
             assert!(effect.set_param(index, (f32::NEG_INFINITY).into()));
             assert_eq!(
-                effect.param(index).and_then(|value| value.float()),
-                Some(param.float_bounds().unwrap().0)
+                effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+                Some(crate::engine::float_bounds(param).unwrap().0)
             );
             assert!(effect.set_param(index, (f32::NAN).into()));
             assert_eq!(
-                effect.param(index).and_then(|value| value.float()),
-                Some(param.float_bounds().unwrap().2)
+                effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+                Some(crate::engine::float_bounds(param).unwrap().2)
             );
         }
 
         let unknown = effect.params().len();
-        let prior = effect.param(0).and_then(|value| value.float());
+        let prior = effect.param(0).and_then(|value| crate::engine::float_value(&value));
         assert!(!effect.set_param(unknown, (1.0).into()));
-        assert_eq!(effect.param(unknown).and_then(|value| value.float()), None);
-        assert_eq!(effect.param(0).and_then(|value| value.float()), prior);
+        assert_eq!(
+            effect
+                .param(unknown)
+                .and_then(|value| crate::engine::float_value(&value)),
+            None
+        );
+        assert_eq!(
+            effect.param(0).and_then(|value| crate::engine::float_value(&value)),
+            prior
+        );
     }
 }
 
@@ -196,6 +204,6 @@ fn every_effect_processes_without_allocating() {
 #[test]
 fn effect_kind_names_are_stable() {
     for effect in default_effects() {
-        assert_eq!(effect.name(), effect.kind().name());
+        assert_eq!(effect.name(), crate::engine::effect_name(effect.kind()));
     }
 }

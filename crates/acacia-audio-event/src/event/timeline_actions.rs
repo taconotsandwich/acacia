@@ -85,7 +85,7 @@ impl AudioEvents {
                         ),
                     ));
                 }
-                let Some(definition) = handle.get() else {
+                let Some(definition) = acacia_audio_event_model::engine::loaded_event(handle) else {
                     break;
                 };
                 Some(definition)

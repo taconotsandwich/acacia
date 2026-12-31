@@ -19,7 +19,8 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
         257,
         257.0 / 44100.0,
     );
-    let mut instrument = bank(vec![region()], MidiArticulation::default()).instruments()[0].clone();
+    let mut instrument =
+        acacia_audio_midi::engine::bank_instruments(&bank(vec![region()], MidiArticulation::default()))[0].clone();
     instrument.regions[0].sample_options.loop_region = Some(MidiSampleLoop {
         start_frame: 13,
         length_frames: 239,

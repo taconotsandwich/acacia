@@ -1,4 +1,5 @@
-use acacia_binary::{Value, binary_value};
+use acacia_audio_core::engine::Validate;
+use acacia_binary::binary_value;
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
@@ -28,16 +29,8 @@ impl Asset for AudioSnapshot {
     const TYPE_NAME: &'static str = "acacia.audio.audiosnapshot";
 }
 
-impl AudioSnapshot {
-    /// Decode the binary value form and validate it.
-    pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let snapshot: Self =
-            acacia_binary::from_value(value).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
-        snapshot.validate()?;
-        Ok(snapshot)
-    }
-
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioSnapshot {
+    fn validate(&self) -> Result<(), AudioError> {
         if self.name.is_empty() {
             return Err(AudioError::InvalidEvent("name: must not be empty".to_string()));
         }
@@ -207,7 +200,7 @@ impl AssetLoader for AudioSnapshotLoader {
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioSnapshot, AssetError> {
         let value = binary_value::decode(bytes).map_err(acacia_loader::engine::asset_error_from_binary)?;
-        AudioSnapshot::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+        crate::engine::snapshot_from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

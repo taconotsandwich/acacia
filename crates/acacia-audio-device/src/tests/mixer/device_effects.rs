@@ -5,7 +5,6 @@ use crate::AudioState;
 use crate::control_host::DeviceHost;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioError, AudioSpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::effects::AudioEffectParameterInfo;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;

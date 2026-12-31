@@ -764,20 +764,21 @@ fn validate_strict_keys<T: CurveValue>(
 }
 
 /// Evaluate a sorted `(time, value)` table with linear clamping outside endpoints.
-pub fn sample_linear_pairs(samples: &[(f32, f32)], t: f32) -> f32 {
-    let Some(first) = samples.first() else {
+pub fn sample_linear_pairs<P: Copy + Into<(f32, f32)>>(samples: &[P], t: f32) -> f32 {
+    let Some(&first) = samples.first() else {
         return 0.0;
     };
+    let first = first.into();
     if samples.len() == 1 || t <= first.0 || t.is_nan() {
         return first.1;
     }
-    let last = &samples[samples.len() - 1];
+    let last = samples[samples.len() - 1].into();
     if t >= last.0 {
         return last.1;
     }
     for window in samples.windows(2) {
-        let (x0, y0) = window[0];
-        let (x1, y1) = window[1];
+        let (x0, y0) = window[0].into();
+        let (x1, y1) = window[1].into();
         if t >= x0 && t <= x1 {
             let span = x1 - x0;
             if span <= f32::EPSILON {

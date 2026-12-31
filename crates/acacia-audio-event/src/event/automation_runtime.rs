@@ -114,11 +114,10 @@ pub(super) fn spatial_builtins(
     let Some((_, listener)) = mix.dominant(&spatial) else {
         return [f32::MAX, 0.0, 0.0, speed];
     };
-    let pose = listener.state;
-    let direction = (location.as_dvec3() - pose.position.as_dvec3()).normalize_or_zero();
-    let forward = pose.forward.as_dvec3().normalize_or_zero();
+    let direction = (location.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
+    let forward = listener.forward.as_dvec3().normalize_or_zero();
     let right = forward
-        .cross(pose.up.as_dvec3().normalize_or_zero())
+        .cross(listener.up.as_dvec3().normalize_or_zero())
         .normalize_or_zero();
     let up = right.cross(forward).normalize_or_zero();
     [

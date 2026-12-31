@@ -60,7 +60,7 @@ audio_panel! {
     make: || Box::new(MaterialPanel),
 }
 
-/// The document as it is authored. An `AudioSurfaceMaterial` holds `f32`s, and
+/// The document as it is authored. An `AudioSurfaceMaterialDefinition` holds `f32`s, and
 /// those widen on their way into the file: a typed 0.1 would stay 0.1 here and
 /// read 0.10000000149011612 there. What the importer takes is still the
 /// source panel's check of the real type.

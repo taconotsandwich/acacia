@@ -1,3 +1,4 @@
+use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
 use acacia_audio::{
@@ -13,7 +14,7 @@ const THREE: &str = "one\ntwo\nthree";
 
 /// The event as a multi instrument, chosen by the button `selection`, authored
 /// through the panel's edits and read back from its document.
-fn multi(selection: &str) -> Arc<acacia_audio::AudioEvent> {
+fn multi(selection: &str) -> Arc<acacia_audio::AudioEventDefinition> {
     let text = authored(EVENT, |event| {
         apply_click(event, KIND_MULTI).unwrap();
         apply_text(event, CLIPS, THREE).unwrap();
@@ -25,7 +26,7 @@ fn multi(selection: &str) -> Arc<acacia_audio::AudioEvent> {
 }
 
 /// Which clip each of `starts` instances played, from one seed.
-fn picks(event: &Arc<acacia_audio::AudioEvent>, seed: u64, starts: usize) -> Vec<usize> {
+fn picks(event: &Arc<acacia_audio::AudioEventDefinition>, seed: u64, starts: usize) -> Vec<usize> {
     let mut runtime = Runtime::new(seed);
     runtime.clip("one", 4);
     runtime.clip("two", 8);
@@ -81,7 +82,7 @@ fn no_repeat_selection_never_plays_a_clip_twice_running() {
 }
 
 /// Which clip started on which tick, with the clock moving between ticks.
-fn scatter(event: &Arc<acacia_audio::AudioEvent>, seed: u64) -> Vec<(usize, usize)> {
+fn scatter(event: &Arc<acacia_audio::AudioEventDefinition>, seed: u64) -> Vec<(usize, usize)> {
     let mut runtime = Runtime::new(seed);
     runtime.clip("one", 4);
     runtime.clip("two", 8);

@@ -24,7 +24,7 @@ pub(super) fn section() -> SettingsSection {
         field(key, label, List { element })
     }
     let mut backends = vec![""];
-    backends.extend(crate::AudioBackend::ALL.map(|backend| backend.id()));
+    backends.extend(crate::AudioBackend::ALL.map(crate::engine::backend_id));
     let secondaries = vec![
         field("name", "Name", Text),
         field("bus", "Bus", Text),

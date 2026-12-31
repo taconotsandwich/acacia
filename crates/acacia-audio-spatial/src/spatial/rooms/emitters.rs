@@ -119,7 +119,7 @@ impl<S: RoomSpace> RoomGraphInternal for RoomGraph<S> {
         let mut paths = VoicePaths::default();
         for (index, listener) in listeners.iter() {
             if selection.mask & (1 << index) != 0 {
-                let listener = listener.state.position;
+                let listener = listener.position;
                 let position = emitter.nearest_position(listener);
                 paths.0[index] = self.emitter_path(voice, position, listener, settings);
             }

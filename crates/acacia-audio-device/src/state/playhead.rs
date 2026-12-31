@@ -20,9 +20,12 @@ impl TrackedVoice {
     }
 
     fn streamed(&self) -> bool {
-        self.clip
-            .as_ref()
-            .is_some_and(|clip| matches!(clip.data, AudioClipData::Streaming { .. }))
+        self.clip.as_ref().is_some_and(|clip| {
+            matches!(
+                *acacia_audio_core::engine::clip_data(clip),
+                AudioClipData::Streaming { .. }
+            )
+        })
     }
 
     /// The clip frame the mixer last reported for this voice.
@@ -142,7 +145,7 @@ impl AudioState {
         region: Option<Range<u64>>,
     ) -> Result<(), AudioError> {
         let clip = self.tracked(voice_id)?.clip()?;
-        let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
+        let AudioClipData::Streaming { path, codec, encoded } = acacia_audio_core::engine::clip_data(clip) else {
             return Ok(());
         };
         let source = match encoded {

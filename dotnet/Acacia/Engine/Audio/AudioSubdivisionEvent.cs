@@ -5,5 +5,5 @@ public readonly record struct AudioSubdivisionEvent(
     uint Index,
     uint Bar,
     double Beat,
-    double DspTime
+    ulong DspSample
 );

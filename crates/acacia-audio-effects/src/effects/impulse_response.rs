@@ -17,7 +17,7 @@ pub fn prepare_impulse_response<T>(
     memory: &AudioMemory,
     finish: impl FnOnce(Box<dyn AudioEffectProcessor>, &[f32], usize) -> Result<T, AudioError>,
 ) -> Result<T, AudioError> {
-    let AudioClipData::Buffer(samples) = &clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(clip) else {
         return Err(AudioError::Decode(
             "impulse response must be imported as buffered audio".into(),
         ));

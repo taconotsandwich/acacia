@@ -27,7 +27,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             min_distance: 2.0,
             max_distance: 20.0,
             model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Custom {
-                curve: vec![(0.0, 1.0), (1.0, 0.0)],
+                curve: vec![(0.0, 1.0).into(), (1.0, 0.0).into()],
             },
         };
         let voice = audio

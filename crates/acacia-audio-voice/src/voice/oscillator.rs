@@ -1,4 +1,5 @@
 use acacia_audio_core::WaveformInternal;
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_core::{AudioError, AudioWaveform};
 use serde::{Deserialize, Serialize};
 
@@ -31,8 +32,10 @@ impl Default for AudioOscillatorOptions {
     }
 }
 
-impl AudioOscillatorOptions {
-    pub fn validate(self, sample_rate: u32) -> Result<(), AudioError> {
+impl ValidateAt<u32> for AudioOscillatorOptions {
+    type Output = ();
+
+    fn validate_at(&self, sample_rate: u32) -> Result<Self::Output, AudioError> {
         if sample_rate == 0
             || !self.frequency.is_finite()
             || self.frequency <= 0.0

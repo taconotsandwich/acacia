@@ -128,75 +128,6 @@ impl AudioEffectKind {
         Self::MultibandDynamics,
         Self::Harmonizer,
     ];
-
-    #[doc(hidden)]
-    pub const fn params(self) -> &'static [AudioEffectParameterInfo] {
-        match self {
-            Self::LowPass => LowPass::PARAMS,
-            Self::HighPass => HighPass::PARAMS,
-            Self::BandPass => BandPass::PARAMS,
-            Self::Notch => Notch::PARAMS,
-            Self::LowShelf => LowShelf::PARAMS,
-            Self::HighShelf => HighShelf::PARAMS,
-            Self::Peaking => Peaking::PARAMS,
-            Self::Gain => Gain::PARAMS,
-            Self::Pan => Pan::PARAMS,
-            Self::Delay => Delay::PARAMS,
-            Self::Compressor => Compressor::PARAMS,
-            Self::Limiter => Limiter::PARAMS,
-            Self::Gate => Gate::PARAMS,
-            Self::Reverb => Reverb::PARAMS,
-            #[cfg(feature = "convolution")]
-            Self::ConvolutionReverb => ConvolutionReverb::PARAMS,
-            #[cfg(not(feature = "convolution"))]
-            Self::ConvolutionReverb => &[],
-            Self::Eq => Eq::PARAMS,
-            Self::Chorus => Chorus::PARAMS,
-            Self::Flanger => Flanger::PARAMS,
-            Self::Phaser => Phaser::PARAMS,
-            Self::Tremolo => Tremolo::PARAMS,
-            Self::Distortion => Distortion::PARAMS,
-            Self::Bitcrusher => Bitcrusher::PARAMS,
-            Self::PitchShift => PitchShift::PARAMS,
-            Self::Normalize => Normalize::PARAMS,
-            Self::Custom => &[],
-            Self::MultibandDynamics => MultibandDynamics::PARAMS,
-            Self::Harmonizer => Harmonizer::PARAMS,
-        }
-    }
-
-    #[doc(hidden)]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::LowPass => "LowPass",
-            Self::HighPass => "HighPass",
-            Self::BandPass => "BandPass",
-            Self::Notch => "Notch",
-            Self::LowShelf => "LowShelf",
-            Self::HighShelf => "HighShelf",
-            Self::Peaking => "Peaking",
-            Self::Gain => "Gain",
-            Self::Pan => "Pan",
-            Self::Delay => "Delay",
-            Self::Compressor => "Compressor",
-            Self::Limiter => "Limiter",
-            Self::Gate => "Gate",
-            Self::Reverb => "Reverb",
-            Self::ConvolutionReverb => "ConvolutionReverb",
-            Self::Eq => "Eq",
-            Self::Chorus => "Chorus",
-            Self::Flanger => "Flanger",
-            Self::Phaser => "Phaser",
-            Self::Tremolo => "Tremolo",
-            Self::Distortion => "Distortion",
-            Self::Bitcrusher => "Bitcrusher",
-            Self::PitchShift => "PitchShift",
-            Self::Normalize => "Normalize",
-            Self::Custom => "Custom",
-            Self::MultibandDynamics => "MultibandDynamics",
-            Self::Harmonizer => "Harmonizer",
-        }
-    }
 }
 
 impl TryFrom<u8> for AudioEffectKind {
@@ -305,7 +236,7 @@ pub fn smoothing_coefficient(time_ms: f32, sample_rate: u32) -> f32 {
 pub(crate) fn defaults<const N: usize>(params: &[AudioEffectParameterInfo]) -> [f32; N] {
     let mut values = [0.0; N];
     for (value, param) in values.iter_mut().zip(params) {
-        *value = param.default_value().float().expect("built-in float parameter");
+        *value = crate::engine::float_value(&crate::engine::default_value(param)).expect("built-in float parameter");
     }
     values
 }
@@ -317,8 +248,8 @@ pub fn clamp_param(
     index: usize,
     value: AudioEffectParameterValue<'_>,
 ) -> Option<f32> {
-    let (min, max, default) = params.get(index)?.float_bounds()?;
-    let value = value.float()?;
+    let (min, max, default) = crate::engine::float_bounds(params.get(index)?)?;
+    let value = crate::engine::float_value(&value)?;
     Some(if value.is_nan() { default } else { value.clamp(min, max) })
 }
 

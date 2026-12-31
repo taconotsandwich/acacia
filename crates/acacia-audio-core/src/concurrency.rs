@@ -1,4 +1,5 @@
 use crate::AudioError;
+use crate::engine::Validate;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AudioConcurrencyOptions {
@@ -9,8 +10,8 @@ pub struct AudioConcurrencyOptions {
     pub protected: bool,
 }
 
-impl AudioConcurrencyOptions {
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioConcurrencyOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         if self.groups.len() > 8 {
             return Err(AudioError::InvalidEvent(
                 "at most eight concurrency groups are supported".into(),

@@ -1,12 +1,14 @@
 //! What the language panel saved, played: the language a game sets plays the line
 //! the document names for it, and one the document does not name plays the reference.
 
+use acacia_audio::engine::Validate;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_audio::{
-    Audio, AudioBankAsset, AudioFade, AudioLanguageVariants, EventState, Instrument, Quantization, engine::AudioState,
+    Audio, AudioBankAsset, AudioFade, AudioLanguageVariantsDefinition, EventState, Instrument, Quantization,
+    engine::AudioState,
 };
 use acacia_audio_authoring_editor::event::event_template;
 use acacia_audio_session_editor::document::parse_valid;
@@ -78,11 +80,11 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
         let clip = stage.clip_of(name, &wave(&[sample; FRAMES]));
         text = text.replace(reference, &clip);
     }
-    let document = parse_valid(&text, AudioLanguageVariants::validate).unwrap();
+    let document = parse_valid(&text, AudioLanguageVariantsDefinition::validate).unwrap();
     let line = {
         let audio_audio = stage.engine.app.world.resource::<Audio>();
         let audio = AudioState::of(&audio_audio);
-        let asset = AudioBankAsset::LanguageVariants(AssetId::new(), Arc::new(document));
+        let asset = AudioBankAsset::LanguageVariants(AssetId::new(), Arc::new(document.into()));
         audio.banks().insert(stage.engine.bank, "line", asset).unwrap();
         audio.banks().asset_reference(stage.engine.bank, "line").unwrap()
     };

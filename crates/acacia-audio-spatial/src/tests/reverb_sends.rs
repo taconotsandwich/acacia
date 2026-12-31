@@ -49,8 +49,8 @@ use crate::reverb_snapshot::{RecordedAudioRoomSend2D, RecordedAudioSoftSend2D};
 use crate::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSoftSend3D};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::{
-    AudioGeometryDimension, AudioListener, AudioRoom, AudioZoneBindings, ListenerSet, ListenerState,
-    ListenerZoneFilter, ZoneLayerMask, ZoneMix, compile_audio_reverb_zones,
+    AudioGeometryDimension, AudioListener, AudioRoom, AudioZoneBindings, ListenerSet, ListenerZoneFilter,
+    ZoneLayerMask, ZoneMix, compile_audio_reverb_zones,
 };
 use crate::{AudioReverbSend, PreparedAudioReverbZones, RecordedAudioReverbZones};
 
@@ -77,10 +77,7 @@ fn listener_at(position: Vec3, dimension: AudioGeometryDimension, layers: u32) -
         .set(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    position,
-                    ..Default::default()
-                },
+                position,
                 ..Default::default()
             }),
         )
@@ -420,7 +417,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     assert_eq!(level(&mix, 2, 7), 1.0);
 
     let mut moved = *listeners.get(7).unwrap();
-    moved.state.position = Vec3::new(6.0, 0.0, 0.0);
+    moved.position = Vec3::new(6.0, 0.0, 0.0);
     listeners.set(7, Some(moved)).unwrap();
     assert!((level(&prepared.mix(&listeners), 2, 7) - 0.5).abs() < 1e-6);
 

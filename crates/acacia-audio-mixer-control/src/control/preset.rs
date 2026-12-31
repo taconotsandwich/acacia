@@ -122,8 +122,13 @@ impl<H: ControlHost> AudioMixer<H> {
                 if !effect.set_param(param, value.into()) {
                     return Err(invalid("bus preset", "effect rejected snapshot parameter"));
                 }
-                control.snapshot_values[param] =
-                    (value != base).then(|| effect.effect().param(param).and_then(|v| v.float()).unwrap_or(value));
+                control.snapshot_values[param] = (value != base).then(|| {
+                    effect
+                        .effect()
+                        .param(param)
+                        .and_then(|v| acacia_audio_effects::engine::float_value(&v))
+                        .unwrap_or(value)
+                });
             }
         }
         let order = prepared.chain.order();

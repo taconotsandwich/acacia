@@ -52,7 +52,7 @@ impl SpeakerOutput {
                 _ => 0,
             }),
             to_stereo: std::array::from_fn(|ear| {
-                std::array::from_fn(|channel| to_stereo.gain(ear, channel).unwrap_or(0.0))
+                std::array::from_fn(|channel| to_stereo.get_gain(ear, channel).unwrap_or(0.0))
             }),
             from_stereo,
         }))
@@ -78,7 +78,7 @@ impl SpeakerOutput {
     pub fn mono_normalizer(&self, default: Option<&AudioChannelMixMatrix>, channels: usize) -> f32 {
         let mut routed = [0.0; 18];
         for (index, gain) in routed.iter_mut().enumerate().take(channels) {
-            *gain = default.map_or(1.0, |matrix| matrix.gain(index, 0).unwrap_or(0.0));
+            *gain = default.map_or(1.0, |matrix| matrix.get_gain(index, 0).unwrap_or(0.0));
         }
         let gain = self.mono(&routed[..channels]);
         if gain.abs() > 1e-6 { 1.0 / gain } else { 0.0 }
@@ -102,7 +102,7 @@ impl SpeakerOutput {
 fn stereo_output(layout: &AudioSpeakerLayout, panner: &SpeakerPanner) -> [[f32; 2]; 18] {
     let matrix = AudioChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), layout);
     let mut output: [[f32; 2]; 18] =
-        std::array::from_fn(|channel| std::array::from_fn(|ear| matrix.gain(channel, ear).unwrap_or(0.0)));
+        std::array::from_fn(|channel| std::array::from_fn(|ear| matrix.get_gain(channel, ear).unwrap_or(0.0)));
     let mut full_range = layout
         .speakers()
         .unwrap()

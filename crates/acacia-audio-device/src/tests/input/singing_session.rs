@@ -211,7 +211,7 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
     assert_eq!(take.status.dropped_frames, 0);
     assert_eq!(take.status.discontinuities, 1);
     assert!(!take.status.limit_reached);
-    let AudioClipData::Buffer(samples) = &take.clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&take.clip) else {
         panic!("recorded clip must own buffered PCM")
     };
     assert_eq!(samples.as_ref(), expected);
@@ -319,7 +319,7 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
     let take = recording.finish();
     assert_eq!(take.clip.channels, 1);
     assert_eq!(take.status.frames, expected.len() as u64);
-    let AudioClipData::Buffer(samples) = take.clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&take.clip) else {
         panic!("buffered recording")
     };
     assert_eq!(samples.as_ref(), expected);

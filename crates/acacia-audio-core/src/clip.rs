@@ -1,6 +1,6 @@
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 pub(crate) mod generated;
@@ -49,8 +49,7 @@ impl AudioClipData {
 pub struct AudioClip {
     pub metadata: Arc<AudioClipMetadata>,
     pub load_type: AudioClipLoadType,
-    #[doc(hidden)]
-    pub data: AudioClipData,
+    pub(crate) data: AudioClipData,
     pub sample_rate: u32,
     pub channels: u16,
     pub frames: u64,
@@ -128,60 +127,6 @@ impl AudioClip {
             frames,
             duration,
         }
-    }
-
-    #[doc(hidden)]
-    pub fn streaming(
-        path: PathBuf,
-        codec: AudioCodec,
-        sample_rate: u32,
-        channels: u16,
-        frames: u64,
-        duration: f64,
-    ) -> Self {
-        Self {
-            metadata: Default::default(),
-            load_type: AudioClipLoadType::Streaming,
-            data: AudioClipData::Streaming {
-                path: path.into(),
-                codec,
-                encoded: None,
-            },
-            sample_rate,
-            channels,
-            frames,
-            duration,
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn streaming_encoded(
-        path: PathBuf,
-        codec: AudioCodec,
-        encoded: Arc<[u8]>,
-        sample_rate: u32,
-        channels: u16,
-        frames: u64,
-        duration: f64,
-    ) -> Self {
-        Self {
-            metadata: Default::default(),
-            load_type: AudioClipLoadType::Streaming,
-            data: AudioClipData::Streaming {
-                path: path.into(),
-                codec,
-                encoded: Some(encoded),
-            },
-            sample_rate,
-            channels,
-            frames,
-            duration,
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn load_type_matches_data(&self) -> bool {
-        self.load_type == self.data.load_type()
     }
 }
 

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent,
+    AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEventDefinition,
     AudioEventInspection, AudioFade, AudioHdrConfig, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId,
     ParameterKind,
 };
@@ -44,7 +44,7 @@ fn bus(mix: &AudioInspection, path: &str) -> AudioBusId {
 #[test]
 fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
     let mut audio = Audio::new();
-    let definition: AudioEvent = toml::from_str(EVENT).unwrap();
+    let definition: AudioEventDefinition = toml::from_str(EVENT).unwrap();
     let event = audio.events.create(Arc::new(definition)).unwrap();
     let mix = audio.snapshot();
     let music = mix.buses.iter().find(|held| held.path == "Music").unwrap();
@@ -189,7 +189,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
 #[test]
 fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
     let mut audio = Audio::new();
-    let definition: AudioEvent = toml::from_str(EVENT).unwrap();
+    let definition: AudioEventDefinition = toml::from_str(EVENT).unwrap();
     let event = audio.events.create(Arc::new(definition)).unwrap();
     let mix = audio.snapshot();
     let music = bus(&mix, "Music");
@@ -394,7 +394,7 @@ fn each_place_reads_and_writes_through_the_plans() {
         parameter: "surface".to_owned(),
     };
     assert_eq!(authored(&event, EVENT).unwrap(), Some(number(0.25)));
-    let mut definition: AudioEvent = toml::from_str(EVENT).unwrap();
+    let mut definition: AudioEventDefinition = toml::from_str(EVENT).unwrap();
     set_event_default(&mut definition, "surface", 0.75);
     assert!(matches!(
         definition.parameters[0].kind,

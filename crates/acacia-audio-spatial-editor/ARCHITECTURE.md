@@ -83,7 +83,7 @@ Package: `acacia-audio`. Zone: tooling.
    types, whose `f32` values would widen into the file; the runtime
    validators still check the document.
 5. A project has one reflection settings document, at
-   `AudioReflectSettings::DOCUMENT_PATH`; the hub opens it or creates it.
+   `REFLECT_SETTINGS_PATH`; the hub opens it or creates it.
 6. A dropped float keeps the digits a person would type (`decimal`), not
    the rounding error of a plain widening.
 7. Listener, emitter and path gizmos draw in the editor theme's viewport

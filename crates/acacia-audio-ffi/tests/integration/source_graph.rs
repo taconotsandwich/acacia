@@ -118,7 +118,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     }
     acacia_loader::engine::handle_set_loaded(
         &asset,
-        AudioClip::streaming_encoded(
+        acacia_audio_core::engine::streaming_encoded_clip(
             "missing-graph-source.wav".into(),
             AudioCodec::Wav,
             encoded.into(),

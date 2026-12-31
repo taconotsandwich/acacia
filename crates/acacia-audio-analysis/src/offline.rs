@@ -143,7 +143,10 @@ impl AudioClipAnalysis {
         options: &AudioClipAnalysisOptions,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
-        if !clip.load_type_matches_data() || clip.sample_rate == 0 || !(1..=64).contains(&clip.channels) {
+        if !acacia_audio_core::engine::load_type_matches_data(clip)
+            || clip.sample_rate == 0
+            || !(1..=64).contains(&clip.channels)
+        {
             return Err(AudioError::InvalidClipMetadata);
         }
         if options.end_frame.is_some_and(|end| end < options.start_frame) {
@@ -156,7 +159,7 @@ impl AudioClipAnalysis {
         )?;
         let layout = clip.speaker_layout()?;
         let taps = Taps::new(options, clip.sample_rate, &layout, memory)?;
-        let (mut source, source_frames) = match &clip.data {
+        let (mut source, source_frames) = match acacia_audio_core::engine::clip_data(clip) {
             AudioClipData::Buffer(samples) => {
                 if !samples.len().is_multiple_of(usize::from(clip.channels)) {
                     return Err(AudioError::InvalidClipMetadata);

@@ -1,26 +1,11 @@
 use crate::AudioState;
+use crate::engine::PlayOn;
 use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::preset::PlayPresetOptions;
 use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use std::sync::Arc;
-
-#[cfg(feature = "test-support")]
-pub mod sealed {
-    pub trait Sealed {}
-    impl Sealed for acacia_audio_core::AudioClip {}
-    impl Sealed for super::AudioSourceGraph {}
-    impl<T: super::AudioPlayable + ?Sized> Sealed for std::sync::Arc<T> {}
-}
-
-#[cfg(not(feature = "test-support"))]
-mod sealed {
-    pub trait Sealed {}
-    impl Sealed for acacia_audio_core::AudioClip {}
-    impl Sealed for super::AudioSourceGraph {}
-    impl<T: super::AudioPlayable + ?Sized> Sealed for std::sync::Arc<T> {}
-}
 
 pub(crate) struct BorrowedPlayPreset<'a> {
     pub(crate) options: &'a AudioPlayOptions,
@@ -39,18 +24,14 @@ impl PlayPresetOptions for BorrowedPlayPreset<'_> {
     }
 }
 
-/// Sources accepted by `AudioState::play`.
-pub trait AudioPlayable: sealed::Sealed {
-    #[doc(hidden)]
-    fn play_on(
-        &self,
-        audio: &mut AudioState,
-        options: &AudioPlayOptions,
-        preset: Option<&AudioPreset>,
-    ) -> Result<AudioVoiceId, AudioError>;
-}
+/// Sources accepted by `Audio::play`.
+pub trait AudioPlayable: crate::engine::PlayOn {}
 
-impl AudioPlayable for AudioClip {
+impl AudioPlayable for AudioClip {}
+impl AudioPlayable for AudioSourceGraph {}
+impl<T: AudioPlayable + ?Sized> AudioPlayable for Arc<T> {}
+
+impl PlayOn for AudioClip {
     fn play_on(
         &self,
         audio: &mut AudioState,
@@ -64,7 +45,7 @@ impl AudioPlayable for AudioClip {
     }
 }
 
-impl AudioPlayable for AudioSourceGraph {
+impl PlayOn for AudioSourceGraph {
     fn play_on(
         &self,
         audio: &mut AudioState,
@@ -78,7 +59,7 @@ impl AudioPlayable for AudioSourceGraph {
     }
 }
 
-impl<T: AudioPlayable + ?Sized> AudioPlayable for Arc<T> {
+impl<T: PlayOn + ?Sized> PlayOn for Arc<T> {
     fn play_on(
         &self,
         audio: &mut AudioState,

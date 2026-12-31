@@ -1,4 +1,5 @@
 use acacia_audio_codec::StreamBufferOptionsInternal;
+use acacia_audio_core::engine::Validate;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 

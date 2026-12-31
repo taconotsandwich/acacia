@@ -28,12 +28,13 @@ Package: `acacia-audio`. Zone: runtime.
 | `sampler` | `Sampler` and its `engine` (note slots, voice choice), `channel` controller state, `note` and `envelope` playback, the scheduled live-input `queue`, `MidiSamplerMonitor` |
 | `queue_options` | `MidiQueueOptions`, the capacity and byte bounds of a live-input queue |
 | `*/recording` | Serde snapshots (`RecordedBank`, `RecordedMidiSampler`, `RecordedQueue`, ...) for command capture and replay |
+| `engine` | For the voices, the C ABI and the editor: a bank's samples and instruments, a file's tracks, a timeline's events |
 
 ## Key types
 
 - `MidiSampleBank`: an `Arc` over validated samples (`AudioClip`) and
-  instruments, sorted by bank, program and drum flag so `instrument` can
-  look one up. Clips that share PCM are counted and serialized once.
+  instruments, sorted by bank, program and drum flag so `find_instrument`
+  can look one up; `sample`, `instrument` and `info` read it by index. Clips that share PCM are counted and serialized once.
 - `MidiFileTimeline`: the events of one sequence at sample positions for
   one sample rate, sharing the parsed file's data.
 - `Sampler`: a bank, an optional file cursor, a `MidiDecoder` for SysEx,

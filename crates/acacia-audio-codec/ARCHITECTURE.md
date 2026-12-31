@@ -59,7 +59,7 @@ Package: `acacia-audio`. Zone: runtime.
    An imported clip's header names its codec, which wins over the
    loader's, since a conversion profile may have changed it. A `Buffer`
    clip decodes whole through `decode_buffered`; a `Streaming` clip
-   becomes `AudioClip::streaming_encoded`, still encoded. WAV clips also
+   becomes `engine::streaming_encoded_clip`, still encoded. WAV clips also
    get their `AudioClipMetadata`; ambisonic clips get their format.
 2. Streaming: a voice builds `PreparedDecoder::new` with the clip's codec,
    source and known format, which reserves the working set under

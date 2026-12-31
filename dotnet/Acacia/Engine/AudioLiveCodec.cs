@@ -97,7 +97,7 @@ internal static class AudioLiveCodec
                 w.WriteNumber("source", v.Source);
                 w.WriteNumber("target", v.Target);
                 w.WriteNumber("level", v.Level);
-                w.WriteString("tap", v.PreFader ? "PreFader" : "PostFader");
+                w.WriteString("tap", v.Tap.ToString());
                 break;
             case AudioLiveEdit.VcaVolume v:
                 w.WriteNumber("vca", v.Vca);

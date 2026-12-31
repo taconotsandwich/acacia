@@ -34,7 +34,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState` and host-bound aliases; re-exports |
+| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState`, `engine::PlayOn` (what an `AudioPlayable` starts) and host-bound aliases; re-exports |
 | `state` | `Audio` (`state::audio`), `AudioState`, `TrackedVoice`, `AudioLaneStates`; `try_send`, `mixer_parts`, runtime install and replacement |
 | `state::play`, `state::playback`, `state::playhead` | `play`, voice controls and queries (`prepare`, `group`, `transition`, `command`); seek and loops |
 | `state::effects`, `state::preset`, `state::modulation`, `state::routing`, `state::automation` | Voice effect chains and impulse responses; voice presets; modulators; sends; `AutomationHost` for voices |

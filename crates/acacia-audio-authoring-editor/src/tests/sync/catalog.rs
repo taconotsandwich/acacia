@@ -1,6 +1,7 @@
 //! The Game Sync manager's project view: what is listed, searched and resolved, what
 //! is wrong across documents, and which renames and scopes it refuses.
 
+use acacia_audio::engine::Validate;
 use acacia_audio::{AudioEventParameterFlags, EventCommand};
 use acacia_audio_event_model::dialogue::DIALOGUE_WILDCARD;
 

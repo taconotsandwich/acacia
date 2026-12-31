@@ -5,11 +5,12 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 
-fn chain_event(clip: &str, next: &str) -> AudioEvent {
+fn chain_event(clip: &str, next: &str) -> AudioEventDefinition {
     let mut data = definition(Instrument::Single { clip: clip.into() });
     data.timeline.transitions = vec![jump_to(next, MusicSync::NextBeat, Quantization::Immediate)];
     data
@@ -137,8 +138,8 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
         )];
         data
     };
-    acacia_loader::engine::handle_set_loaded(&first, cycle(&second));
-    acacia_loader::engine::handle_set_loaded(&second, cycle(&first));
+    acacia_loader::engine::handle_set_loaded(&first, AudioEvent::from(cycle(&second)));
+    acacia_loader::engine::handle_set_loaded(&second, AudioEvent::from(cycle(&first)));
     banks
         .insert(clips, "tone", AudioBankAsset::try_from(&tone).unwrap())
         .unwrap();
@@ -148,7 +149,12 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
             .unwrap();
     }
 
-    let root = h.events.create(first.get().unwrap()).unwrap();
+    let root = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+            &first.get().unwrap(),
+        )))
+        .unwrap();
     h.events.start(root, Quantization::Immediate).unwrap();
     for bank in [clips, definitions] {
         assert_eq!(banks.info(bank).unwrap().residency_leases, 1);

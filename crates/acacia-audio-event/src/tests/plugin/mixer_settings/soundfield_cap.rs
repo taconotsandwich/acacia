@@ -32,7 +32,7 @@ fn expected_share(order: AmbisonicOrder) -> f32 {
     let decoder = order.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap();
     let energy = |output| {
         let gain: f32 = (0..decoder.input_channels())
-            .map(|input| decoder.gain(output, input).unwrap() * encoded.gain(input, 0).unwrap())
+            .map(|input| decoder.get_gain(output, input).unwrap() * encoded.get_gain(input, 0).unwrap())
             .sum();
         gain * gain
     };
@@ -46,7 +46,7 @@ fn played_share(mix: &mut Mix) -> f32 {
     let channels = usize::from(FIELD.channel_count());
     let mut pcm = Vec::with_capacity(FRAMES * channels);
     for _ in 0..FRAMES {
-        pcm.extend((0..channels).map(|channel| 0.25 * encoder.gain(channel, 0).unwrap()));
+        pcm.extend((0..channels).map(|channel| 0.25 * encoder.get_gain(channel, 0).unwrap()));
     }
     let clip = AudioClip::buffered(
         pcm.into(),

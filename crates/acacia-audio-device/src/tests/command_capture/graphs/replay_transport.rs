@@ -26,7 +26,7 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
             commands: vec![Some(AudioCommand::PlaySourceGraph {
                 voice_id: AudioVoiceId(91),
                 start: VoiceStart::default(),
-                graph: acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
+                graph: acacia_audio_source_graph::engine::replacement::GraphVoice::new(renderer).unwrap(),
             })]
             .into_boxed_slice(),
             start: gate,

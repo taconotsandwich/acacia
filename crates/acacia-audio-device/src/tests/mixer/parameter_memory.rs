@@ -112,12 +112,18 @@ fn prepared_parameter_clones_keep_the_owner_and_reject_before_copying() {
     memory.set_limit(None, 0).unwrap();
     let input = [9; 1024];
     let value = AudioEffectParameterValue::from(input.as_slice());
-    let operations =
-        measure_memory_operations(|| assert!(matches!(value.prepare(&memory), Err(AudioError::MemoryBudget { .. }))));
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            acacia_audio_effects::PreparedAudioEffectParameterValue::new(&value, &memory),
+            Err(AudioError::MemoryBudget { .. })
+        ))
+    });
     assert_eq!(operations.allocations, 0);
     memory.set_limit(None, u64::MAX).unwrap();
     let mut prepared = None;
-    let operations = measure_memory_operations(|| prepared = Some(value.prepare(&memory).unwrap()));
+    let operations = measure_memory_operations(|| {
+        prepared = Some(acacia_audio_effects::PreparedAudioEffectParameterValue::new(&value, &memory).unwrap())
+    });
     let reserved = memory.usage(None).reserved_bytes;
     assert_eq!(reserved, operations.allocated_bytes);
     let prepared = prepared.unwrap();

@@ -2,6 +2,7 @@
 //! first use.
 
 use acacia_audio_bank::AudioBanksInternal as _;
+use acacia_audio_core::engine::Validate;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use acacia_loader::{AssetServer, Handle};
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
+use acacia_audio_spatial::engine::surface_material_definition;
 use acacia_audio_spatial::{
     schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial, spatial::occlusion::AudioOcclusion,
 };
@@ -84,7 +86,7 @@ impl SurfaceMaterials {
         assets: Option<&AssetServer>,
     ) -> Option<AudioOcclusion> {
         let material = self.material(reference, banks, assets)?;
-        Some(material.transmission).filter(|value| value.validate().is_ok())
+        Some(surface_material_definition(&material).transmission).filter(|value| value.validate().is_ok())
     }
 
     /// The energy a bounce off a material takes, its three bands as one number.
@@ -96,7 +98,7 @@ impl SurfaceMaterials {
         assets: Option<&AssetServer>,
     ) -> Option<f32> {
         let material = self.material(reference, banks, assets)?;
-        let [low, mid, high] = material.absorption;
+        let [low, mid, high] = surface_material_definition(&material).absorption;
         Some((low + mid + high) / 3.0).filter(|value| (0.0..=1.0).contains(value))
     }
 

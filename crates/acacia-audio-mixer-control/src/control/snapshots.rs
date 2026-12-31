@@ -1,5 +1,6 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal as _;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 impl<H: ControlHost> AudioMixer<H> {
@@ -75,9 +76,7 @@ impl<H: ControlHost> AudioMixer<H> {
                         continue;
                     }
                     let value = entry.map_or(base, |cover| cover.over(base));
-                    let value = effect
-                        .clamp_value(index, value.into())?
-                        .float()
+                    let value = acacia_audio_effects::engine::float_value(&effect.clamp_value(index, value.into())?)
                         .ok_or_else(|| invalid("snapshot", "requires a float parameter"))?;
                     if previous.unwrap_or(base) != value {
                         self.sender.send(AudioCommand::SetBusEffectParam {
@@ -116,9 +115,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .and_then(|bus| bus.effects.get(slot))
             .and_then(Option::as_ref)
             .ok_or_else(|| invalid("slot", "no effect in slot"))?;
-        effect
-            .clamp_value(index, value.into())?
-            .float()
+        acacia_audio_effects::engine::float_value(&effect.clamp_value(index, value.into())?)
             .ok_or_else(|| invalid("snapshot", "requires a float parameter"))
     }
 

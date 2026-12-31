@@ -20,7 +20,7 @@ enum Source<'a> {
     Oscillator(&'a acacia_audio_voice::voice::oscillator::Oscillator),
     Granular(&'a acacia_audio_voice::voice::granular::Granulator),
     Stream(acacia_audio_voice::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
-    Graph(&'a acacia_audio_source_graph::runtime::GraphRenderer),
+    Graph(&'a acacia_audio_source_graph::engine::GraphRenderer),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
@@ -58,7 +58,7 @@ impl<'a> BorrowedSnapshot<'a> {
         })
     }
     pub fn graph(
-        processor: &'a acacia_audio_source_graph::runtime::GraphRenderer,
+        processor: &'a acacia_audio_source_graph::engine::GraphRenderer,
     ) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(Self {
             source: Source::Graph(processor),

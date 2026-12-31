@@ -1,3 +1,6 @@
+use acacia_audio_core::engine::{Validate, clip_data};
+use acacia_audio_event_model::engine::{event_definition, language_variants_definition};
+use acacia_audio_spatial::engine::surface_material_definition;
 use std::sync::Arc;
 
 use acacia_core::{Asset, AssetId};
@@ -61,14 +64,14 @@ impl<H: ControlHost> AudioBankAsset<H> {
         }
         match self {
             Self::Clip(_, clip) => acacia_audio_core::validate_clip(clip, clip.sample_rate),
-            Self::Event(_, event) => event.validate(),
+            Self::Event(_, event) => event_definition(event).validate(),
             Self::SourceGraph(_, graph) => graph
                 .validate_structure()
                 .map(|_| ())
                 .map_err(|error| AudioError::InvalidEvent(error.to_string())),
             Self::Snapshot(_, snapshot) => snapshot.validate(),
-            Self::LanguageVariants(_, document) => document.validate(),
-            Self::SurfaceMaterial(_, material) => material.validate(),
+            Self::LanguageVariants(_, document) => language_variants_definition(document).validate(),
+            Self::SurfaceMaterial(_, material) => surface_material_definition(material).validate(),
         }
     }
 
@@ -128,7 +131,7 @@ fn same_clip(left: &AudioClip, right: &AudioClip) -> bool {
     {
         return false;
     }
-    match (&left.data, &right.data) {
+    match (clip_data(left), clip_data(right)) {
         (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) => Arc::ptr_eq(left, right),
         (
             AudioClipData::Streaming {

@@ -526,7 +526,7 @@ impl<S: RoomSpace> RoomGraph<S> {
         let mut paths = VoicePaths::default();
         for (index, listener) in listeners.iter() {
             if selection.mask & (1 << index) != 0 {
-                paths.0[index] = self.path(source, S::from_vec3(listener.state.position), settings);
+                paths.0[index] = self.path(source, S::from_vec3(listener.position), settings);
             }
         }
         paths

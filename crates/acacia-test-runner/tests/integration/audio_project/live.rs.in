@@ -199,7 +199,7 @@ impl ScriptTest for LiveLifecycle {
                     let status = recording.status;
                     Expect::is_true(status.finished && status.frames >= 2048)?;
                     Expect::equal(0, status.dropped_frames)?;
-                    let AudioClipData::Buffer(samples) = &recording.clip.data else {
+                    let AudioClipData::Buffer(samples) = acacia_audio::engine::clip_data(&recording.clip) else {
                         return Err(failure("recording did not produce buffered PCM"));
                     };
                     for frame in samples.as_chunks::<2>().0 {

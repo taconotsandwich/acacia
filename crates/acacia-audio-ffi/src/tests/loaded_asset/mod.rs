@@ -33,7 +33,7 @@ fn audio_clip_load_type_reports_buffer() {
 #[test]
 fn audio_clip_load_type_reports_streaming() {
     crate::register();
-    let handle = make_loaded_audio_clip_handle(AudioClip::streaming(
+    let handle = make_loaded_audio_clip_handle(acacia_audio_core::engine::streaming_clip(
         std::path::PathBuf::from("music.ogg"),
         AudioCodec::Vorbis,
         48_000,

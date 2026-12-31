@@ -268,9 +268,7 @@ fn next_programmer(
         .find(|entry| {
             entry.subscription > after
                 && entry.subscription <= limit
-                && entry
-                    .asset
-                    .get()
+                && acacia_audio_event_model::engine::loaded_event(&entry.asset)
                     .is_some_and(|definition| std::ptr::eq(instance.definition(), Arc::as_ptr(&definition)))
         })
         .map(|entry| {

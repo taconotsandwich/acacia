@@ -2,7 +2,7 @@ use super::{Harness, definition};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::TimelineAction;
@@ -21,7 +21,7 @@ fn action(position_seconds: f32, value: f32) -> TimelineAction {
     }
 }
 
-fn source(actions: Vec<TimelineAction>) -> AudioEvent {
+fn source(actions: Vec<TimelineAction>) -> AudioEventDefinition {
     let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.max_instances = 16;
     data.parameters.push(AudioEventParameterInfo {
@@ -37,7 +37,7 @@ fn source(actions: Vec<TimelineAction>) -> AudioEvent {
     data
 }
 
-fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();

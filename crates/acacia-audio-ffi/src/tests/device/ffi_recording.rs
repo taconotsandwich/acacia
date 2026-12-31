@@ -91,7 +91,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         layout
     );
     assert_eq!(clip.speaker_layout().unwrap(), layout);
-    let AudioClipData::Buffer(samples) = &clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&clip) else {
         panic!("buffered asset")
     };
     assert_eq!(&**samples, [0.25, -0.25, 0.75, -0.75]);

@@ -122,7 +122,7 @@ fn rotating_a_field_keeps_it_under_the_cap() {
     let gains: Vec<f32> = (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())
-                .map(|column| (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap())
+                .map(|column| decoder.get_gain(row, column).unwrap() * encoded.get_gain(column, 0).unwrap())
                 .sum()
         })
         .collect();

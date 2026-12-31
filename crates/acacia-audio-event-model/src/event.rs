@@ -2,12 +2,15 @@ use crate::automation::AutomationTargetEventInternal;
 use crate::command::EventCommandInternal as _;
 use crate::instrument::InstrumentInternal as _;
 use crate::transition::TransitionDestinationInternal as _;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_voice::voice::modulation::ModulatorInternal as _;
 use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
+use std::sync::Arc;
 
 use crate::instrument::{EventLayer, Instrument};
 use crate::timeline::Timeline;
@@ -27,58 +30,41 @@ pub enum StealingMode {
     None,
 }
 
+/// What an event document authors. `AudioEvent` is the loaded asset around it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioEvent {
+pub struct AudioEventDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[doc(hidden)]
     pub listeners: Option<acacia_audio_spatial::spatial::listeners::AudioListenerSelection>,
     /// Initial independent tempo and transposition; nested quality is selected
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]
-    #[doc(hidden)]
     pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[doc(hidden)]
     pub concurrency: Vec<String>,
     #[serde(default)]
-    #[doc(hidden)]
     pub spatializer: Option<String>,
-    #[doc(hidden)]
     pub name: String,
-    #[doc(hidden)]
     pub bus: String,
-    #[doc(hidden)]
     pub priority: u8,
-    #[doc(hidden)]
     pub max_instances: u8,
-    #[doc(hidden)]
     pub stealing: StealingMode,
     #[serde(deserialize_with = "deserialize_instrument")]
-    #[doc(hidden)]
     pub instrument: Instrument,
     #[serde(default)]
-    #[doc(hidden)]
     pub parameters: Vec<AudioEventParameterInfo>,
     #[serde(default)]
-    #[doc(hidden)]
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[doc(hidden)]
     pub modulators: Vec<acacia_audio_voice::voice::modulation::AudioModulator>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[doc(hidden)]
     pub sends: Vec<acacia_audio_voice::voice::routing::VoiceSend>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[doc(hidden)]
     pub effects: Vec<acacia_audio_voice::voice::preset::AudioEffectPreset>,
     #[serde(default)]
-    #[doc(hidden)]
     pub timeline: Timeline,
     #[serde(default)]
-    #[doc(hidden)]
     pub fade_in: AudioFade,
     #[serde(default)]
-    #[doc(hidden)]
     pub fade_out: AudioFade,
 }
 
@@ -93,7 +79,7 @@ macro_rules! walk_asset_references {
         $reference:expr,
         $keep_ir:expr $(, $mutable:tt)?
     ) => {{
-        let AudioEvent {
+        let AudioEventDefinition {
             instrument,
             timeline,
             effects,
@@ -175,22 +161,90 @@ macro_rules! walk_asset_references {
     }};
 }
 
+/// An authored event. Scripts load it as an asset and play it; its content is
+/// made in the editor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioEvent {
+    pub(crate) definition: Arc<AudioEventDefinition>,
+}
+
+impl From<AudioEventDefinition> for AudioEvent {
+    fn from(definition: AudioEventDefinition) -> Self {
+        Self {
+            definition: Arc::new(definition),
+        }
+    }
+}
+
 impl Resource for AudioEvent {}
 
 impl Asset for AudioEvent {
     const TYPE_NAME: &'static str = "acacia.audio.audioevent";
 }
 
-impl AudioEvent {
-    #[doc(hidden)]
-    pub fn asset_references(&self) -> impl Iterator<Item = &str> {
+impl AudioEventDefinition {
+    /// Decode the binary value form and validate it.
+    pub fn from_value(value: Value) -> Result<Self, AudioError> {
+        let definition: Self =
+            acacia_binary::from_value(value).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        definition.validate()?;
+        Ok(definition)
+    }
+    fn validate_parameters(&self) -> Result<(), AudioError> {
+        for (index, parameter) in self.parameters.iter().enumerate() {
+            nested_field(&format!("parameters[{index}]"), parameter.validate())?;
+            if self.parameters[..index]
+                .iter()
+                .any(|earlier| earlier.name == parameter.name)
+            {
+                return Err(AudioError::InvalidEvent(format!(
+                    "parameters[{index}].name: duplicate parameter '{}'",
+                    parameter.name
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Every curve must drive a parameter the event defines or a built-in.
+    /// An event parameter may shadow a built-in name.
+    fn validate_automation(&self) -> Result<(), AudioError> {
+        for (index, automation) in self.automation.iter().enumerate() {
+            if automation.target == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
+                && !self.instrument.has_audio()
+            {
+                return Err(AudioError::InvalidEvent(format!(
+                    "automation[{index}].target: this instrument has no audio to transpose"
+                )));
+            }
+            let name = automation.parameter.as_str();
+            let defined = self.parameters.iter().find(|parameter| parameter.name == name);
+            if defined.is_none() && BuiltinParameter::from_name(name).is_err() {
+                let builtins: Vec<&str> = BuiltinParameter::ALL.into_iter().map(BuiltinParameter::name).collect();
+                return Err(AudioError::InvalidEvent(format!(
+                    "automation[{index}].parameter: unknown parameter '{name}'; it is neither \
+                     defined by the event nor one of the built-ins {builtins:?}"
+                )));
+            }
+            nested_field(
+                &format!("automation[{index}].target"),
+                automation
+                    .target
+                    .validate(&self.instrument, &self.bus, automation.points()),
+            )?;
+        }
+        Ok(())
+    }
+}
+
+impl AssetReferences for AudioEventDefinition {
+    fn asset_references(&self) -> impl Iterator<Item = &str> {
         walk_asset_references!(self, iter, event, references, String::as_str, |_| true)
     }
 
     /// Asset references used by importers, including per-voice impulse responses.
     /// An unset impulse response has nothing to rewrite, so it is left out.
-    #[doc(hidden)]
-    pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
+    fn asset_references_mut(&mut self) -> Vec<&mut String> {
         walk_asset_references!(
             self,
             iter_mut,
@@ -202,18 +256,10 @@ impl AudioEvent {
         )
         .collect()
     }
+}
 
-    /// Decode the binary value form and validate it.
-    #[doc(hidden)]
-    pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let definition: Self =
-            acacia_binary::from_value(value).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
-        definition.validate()?;
-        Ok(definition)
-    }
-
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), AudioError> {
+impl Validate for AudioEventDefinition {
+    fn validate(&self) -> Result<(), AudioError> {
         nested_field(
             "time_stretch",
             super::time_stretch::validate(&self.instrument, self.time_stretch),
@@ -309,52 +355,6 @@ impl AudioEvent {
         }
         self.timeline.validate_transitions(self)
     }
-
-    fn validate_parameters(&self) -> Result<(), AudioError> {
-        for (index, parameter) in self.parameters.iter().enumerate() {
-            nested_field(&format!("parameters[{index}]"), parameter.validate())?;
-            if self.parameters[..index]
-                .iter()
-                .any(|earlier| earlier.name == parameter.name)
-            {
-                return Err(AudioError::InvalidEvent(format!(
-                    "parameters[{index}].name: duplicate parameter '{}'",
-                    parameter.name
-                )));
-            }
-        }
-        Ok(())
-    }
-
-    /// Every curve must drive a parameter the event defines or a built-in.
-    /// An event parameter may shadow a built-in name.
-    fn validate_automation(&self) -> Result<(), AudioError> {
-        for (index, automation) in self.automation.iter().enumerate() {
-            if automation.target == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
-                && !self.instrument.has_audio()
-            {
-                return Err(AudioError::InvalidEvent(format!(
-                    "automation[{index}].target: this instrument has no audio to transpose"
-                )));
-            }
-            let name = automation.parameter.as_str();
-            let defined = self.parameters.iter().find(|parameter| parameter.name == name);
-            if defined.is_none() && BuiltinParameter::from_name(name).is_err() {
-                let builtins: Vec<&str> = BuiltinParameter::ALL.into_iter().map(BuiltinParameter::name).collect();
-                return Err(AudioError::InvalidEvent(format!(
-                    "automation[{index}].parameter: unknown parameter '{name}'; it is neither \
-                     defined by the event nor one of the built-ins {builtins:?}"
-                )));
-            }
-            nested_field(
-                &format!("automation[{index}].target"),
-                automation
-                    .target
-                    .validate(&self.instrument, &self.bus, automation.points()),
-            )?;
-        }
-        Ok(())
-    }
 }
 
 /// Wrap serde's own error so an unknown `type` tag names the field.
@@ -377,7 +377,9 @@ impl AssetLoader for AudioEventLoader {
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioEvent, AssetError> {
         let value = binary_value::decode(bytes).map_err(acacia_loader::engine::asset_error_from_binary)?;
-        AudioEvent::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+        AudioEventDefinition::from_value(value)
+            .map(AudioEvent::from)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -398,7 +400,7 @@ pub trait AudioEventInternal: Sized {
     >;
 }
 
-impl AudioEventInternal for AudioEvent {
+impl AudioEventInternal for AudioEventDefinition {
     fn initial_sends(
         &self,
     ) -> Result<

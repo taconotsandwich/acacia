@@ -44,7 +44,7 @@ impl PreparedAudioReverbZones {
         filter: ListenerZoneFilter,
     ) -> ListenerReverbInspection {
         let out = ListenerReverbInspection::default();
-        if !listener.enabled || !listener.state.position.is_finite() || slot >= 8 {
+        if !listener.enabled || !listener.position.is_finite() || slot >= 8 {
             return out;
         }
         if self.buses.iter().all(Option::is_none) {
@@ -92,7 +92,7 @@ impl PreparedAudioReverbZones {
                         evaluate_dimension_with(
                             &self.dim_2d,
                             &mut scratch,
-                            listener.state.position.truncate(),
+                            listener.position.truncate(),
                             filter.layers,
                             listener_bit,
                             |geom, point| {
@@ -112,7 +112,7 @@ impl PreparedAudioReverbZones {
                         evaluate_dimension_with(
                             &self.dim_3d,
                             &mut scratch,
-                            listener.state.position,
+                            listener.position,
                             filter.layers,
                             listener_bit,
                             |geom, point| {

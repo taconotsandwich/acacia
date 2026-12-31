@@ -190,7 +190,15 @@ fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
         acacia_loader::engine::handle_set_loading(&handle);
         acacia_loader::engine::handle_set_loaded(
             &handle,
-            AudioClip::streaming_encoded(path.into(), AudioCodec::Wav, Arc::clone(&bytes), 48_000, 1, 48_000, 1.0),
+            acacia_audio_core::engine::streaming_encoded_clip(
+                path.into(),
+                AudioCodec::Wav,
+                Arc::clone(&bytes),
+                48_000,
+                1,
+                48_000,
+                1.0,
+            ),
         );
         h.clips.insert(path.into(), handle);
     }

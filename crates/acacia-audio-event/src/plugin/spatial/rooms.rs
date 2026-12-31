@@ -24,7 +24,7 @@ use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
 use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_spatial::{
     AudioGeometryDimension, AudioPortal, AudioRoom, AudioSurface, AudioZoneBindings, MultiPositionEmitter,
-    PreparedAudioReverbZonesInternal, compile_audio_reverb_zones,
+    compile_audio_reverb_zones,
 };
 use acacia_core::{AssetId, AssetState, Entity};
 #[cfg(feature = "dimension-2d")]
@@ -485,7 +485,7 @@ fn run_room_update(
         let mut desired: HashMap<&str, (Vec3, AudioGeometryDimension, f32)> = HashMap::new();
         let listeners = audio.listeners();
         for (slot, listener) in listeners.iter().filter(|(_, listener)| listener.enabled) {
-            let position = listener.state.position;
+            let position = listener.position;
             let dimension = listeners.zone_filter(slot).dimension;
             let room: Option<&AudioRoom> = match dimension {
                 AudioGeometryDimension::TwoD => {
@@ -640,7 +640,7 @@ impl RoomTone {
         let id = match self.event {
             Some(id) => id,
             None => {
-                let Some(definition) = self.definition.get() else {
+                let Some(definition) = acacia_audio_event_model::engine::loaded_event(&self.definition) else {
                     return match self.definition.state() {
                         AssetState::Failed | AssetState::Missing => {
                             Err(AudioError::InvalidEvent("the event could not be loaded".to_string()))

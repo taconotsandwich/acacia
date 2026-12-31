@@ -1,6 +1,7 @@
 //! The marker strip, on an unsorted document: what a gesture does to which marker.
 
-use acacia_audio::{AudioEvent, Marker};
+use acacia_audio::engine::Validate;
+use acacia_audio::{AudioEventDefinition, Marker};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor, CurvePoint};
 
@@ -8,7 +9,7 @@ use super::super::marker_strip::{MarkerDomain, marker_curve, write_points};
 use super::{event_playing, parse};
 use crate::curve::curve_surface;
 
-fn event(markers: &[(f32, &str)]) -> AudioEvent {
+fn event(markers: &[(f32, &str)]) -> AudioEventDefinition {
     let mut event = parse(&event_playing("one"));
     event.timeline.markers = markers
         .iter()
@@ -20,12 +21,12 @@ fn event(markers: &[(f32, &str)]) -> AudioEvent {
     event
 }
 
-fn editor(event: &AudioEvent) -> CurveEditor<MarkerDomain> {
+fn editor(event: &AudioEventDefinition) -> CurveEditor<MarkerDomain> {
     let (domain, points) = marker_curve(event).unwrap();
     CurveEditor::new(curve_surface::<MarkerDomain>(), domain, points).unwrap()
 }
 
-fn positions(event: &AudioEvent) -> Vec<(&str, f32)> {
+fn positions(event: &AudioEventDefinition) -> Vec<(&str, f32)> {
     event
         .timeline
         .markers

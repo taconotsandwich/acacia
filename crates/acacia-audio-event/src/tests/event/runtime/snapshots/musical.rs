@@ -183,7 +183,7 @@ fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applie
             .unwrap()
             .effect()
             .param(0)
-            .and_then(|value| value.float()),
+            .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
         Some(-12.0)
     );
 }

@@ -213,8 +213,11 @@ fn the_kind_is_appended_and_builds_from_a_minimal_document() {
     assert_eq!(AudioEffectKind::MultibandDynamics as u8, 25);
     assert_eq!(AudioEffectKind::try_from(26).unwrap(), AudioEffectKind::Harmonizer);
     assert_eq!(AudioEffectKind::ALL[26], AudioEffectKind::Harmonizer);
-    assert_eq!(AudioEffectKind::Harmonizer.name(), "Harmonizer");
-    assert_eq!(AudioEffectKind::Harmonizer.params(), Harmonizer::PARAMS);
+    assert_eq!(crate::engine::effect_name(AudioEffectKind::Harmonizer), "Harmonizer");
+    assert_eq!(
+        crate::engine::effect_params(AudioEffectKind::Harmonizer),
+        Harmonizer::PARAMS
+    );
 
     let config: AudioEffectConfig = toml::from_str("type = \"Harmonizer\"").unwrap();
     assert_eq!(config.kind(), AudioEffectKind::Harmonizer);
@@ -228,7 +231,7 @@ fn the_kind_is_appended_and_builds_from_a_minimal_document() {
     assert_eq!(effect.kind(), AudioEffectKind::Harmonizer);
     assert_eq!(effect.name(), "Harmonizer");
     for (index, param) in Harmonizer::PARAMS.iter().enumerate() {
-        assert_eq!(effect.param(index), Some(param.default_value()));
+        assert_eq!(effect.param(index), Some(crate::engine::default_value(param)));
     }
 
     let authored: AudioEffectConfig = toml::from_str(

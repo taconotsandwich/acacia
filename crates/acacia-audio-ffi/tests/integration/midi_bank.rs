@@ -364,7 +364,7 @@ fn assert_bank_queries(bank: Bank) {
     drop(bank);
     let clip = loaded_asset::<AudioClip>(sample.0).unwrap();
     assert_eq!((clip.frames, clip.sample_rate, clip.channels), (4, 48_000, 1));
-    let AudioClipData::Buffer(pcm) = &clip.data else {
+    let AudioClipData::Buffer(pcm) = acacia_audio::engine::clip_data(&clip) else {
         panic!("DLS PCM");
     };
     assert_eq!(pcm.as_ref(), &[-1.0, 0.0, 127.0 / 128.0, -0.5]);
@@ -428,7 +428,10 @@ fn midi_bank_create_copies_definition_arrays_and_shares_pcm_after_source_release
     let sample = bank_sample(bank.0, 1);
     drop(bank);
     let returned = loaded_asset::<AudioClip>(sample.0).unwrap();
-    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (&original.data, &returned.data) else {
+    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (
+        acacia_audio::engine::clip_data(&original),
+        acacia_audio::engine::clip_data(&returned),
+    ) else {
         panic!("buffered samples");
     };
     assert!(Arc::ptr_eq(first, second));

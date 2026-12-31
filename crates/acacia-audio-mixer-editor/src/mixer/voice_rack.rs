@@ -64,7 +64,10 @@ fn appended(chain: &mut Vec<toml::Value>, effect: toml::Table) -> Result<(), Mix
 pub fn voice_add_builtin(text: &str, kind: &str, impulse: &str) -> Result<String, MixerDocumentError> {
     let kind = effect_kind(kind)?;
     let mut effect = toml::Table::new();
-    effect.insert("type".to_string(), kind.name().into());
+    effect.insert(
+        "type".to_string(),
+        acacia_audio_effects::engine::effect_name(kind).into(),
+    );
     if !impulse.is_empty() {
         effect.insert("ir".to_string(), impulse.into());
     }

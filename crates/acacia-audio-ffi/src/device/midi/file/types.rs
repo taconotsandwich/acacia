@@ -8,7 +8,8 @@ use acacia_audio_midi::{file::MidiFileDivision, file::MidiFileFormat, file::Midi
 /// The file's ABI info. `division` keeps the original SMF division encoding,
 /// including the signed SMPTE byte.
 pub(super) fn file_info(file: &MidiFile) -> FfiMidiFileInfo {
-    let division = match file.division() {
+    let info = file.info();
+    let division = match info.division {
         MidiFileDivision::TicksPerQuarter(ticks) => ticks,
         MidiFileDivision::TimeCode {
             frame_rate,
@@ -25,9 +26,9 @@ pub(super) fn file_info(file: &MidiFile) -> FfiMidiFileInfo {
     };
     FfiMidiFileInfo {
         division,
-        tracks: file.tracks().len() as u16,
-        sequences: file.sequence_count(),
-        format: match file.format() {
+        tracks: info.track_count,
+        sequences: info.sequence_count,
+        format: match info.format {
             MidiFileFormat::SingleTrack => 0,
             MidiFileFormat::SimultaneousTracks => 1,
             MidiFileFormat::IndependentSequences => 2,
@@ -53,11 +54,12 @@ pub(super) fn event_info(event: &MidiFileEvent) -> FfiMidiFileEventInfo {
 }
 
 pub(super) fn timeline_info(timeline: &MidiFileTimeline) -> FfiMidiFileTimelineInfo {
+    let info = timeline.info();
     FfiMidiFileTimelineInfo {
-        duration_frames: timeline.duration_frames(),
-        sample_rate: timeline.sample_rate(),
-        event_count: timeline.event_count() as u32,
-        sequence: timeline.sequence(),
+        duration_frames: info.duration_frames,
+        sample_rate: info.sample_rate,
+        event_count: info.event_count,
+        sequence: info.sequence,
     }
 }
 

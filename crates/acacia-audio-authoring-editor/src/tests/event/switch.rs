@@ -1,5 +1,6 @@
 //! The switch container's case table, through the merge a document stage makes.
 
+use acacia_audio::engine::Validate;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

@@ -28,8 +28,7 @@ pub mod replacement;
 #[cfg(not(feature = "test-support"))]
 mod replacement;
 pub use replacement::AudioGraphReplacementState;
-#[doc(hidden)]
-pub mod runtime;
+pub mod engine;
 pub use playback::{AudioSourceGraph, AudioSourceGraphOptions};
 #[cfg(feature = "test-support")]
 pub mod structure;

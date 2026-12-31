@@ -8,12 +8,12 @@ type HostOf = fn(AudioBackend) -> Option<cpal::HostId>;
 
 /// The cpal id behind an engine device id.
 pub fn parse(id: &str) -> Result<cpal::DeviceId, cpal::Error> {
-    parse_with(id, AudioBackend::host_id)
+    parse_with(id, crate::engine::backend_host_id)
 }
 
 /// The engine's device id for a cpal one.
 pub fn format(id: &cpal::DeviceId) -> String {
-    format_with(id, AudioBackend::host_id)
+    format_with(id, crate::engine::backend_host_id)
 }
 
 fn parse_with(id: &str, host_of: HostOf) -> Result<cpal::DeviceId, cpal::Error> {
@@ -25,7 +25,7 @@ fn parse_with(id: &str, host_of: HostOf) -> Result<cpal::DeviceId, cpal::Error> 
     })?;
     let host = AudioBackend::ALL
         .into_iter()
-        .find(|backend| backend.id().eq_ignore_ascii_case(name))
+        .find(|backend| crate::engine::backend_id(*backend).eq_ignore_ascii_case(name))
         .and_then(host_of)
         .ok_or_else(|| {
             cpal::Error::with_message(
@@ -42,7 +42,7 @@ fn format_with(id: &cpal::DeviceId, host_of: HostOf) -> String {
         .find(|backend| host_of(*backend) == Some(id.host()));
     format!(
         "{}:{}",
-        backend.map_or_else(|| id.host().name(), AudioBackend::id),
+        backend.map_or_else(|| id.host().name(), crate::engine::backend_id),
         id.id()
     )
 }

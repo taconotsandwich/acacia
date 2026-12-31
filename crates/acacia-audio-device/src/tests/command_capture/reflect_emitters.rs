@@ -2,7 +2,6 @@
 
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use std::collections::{HashMap, HashSet};
 
@@ -49,10 +48,7 @@ fn place_listener(scene: &Scene, position: Vec3) {
         .set_listener(
             0,
             Some(AudioListener {
-                state: ListenerState {
-                    position,
-                    ..Default::default()
-                },
+                position,
                 ..Default::default()
             }),
         )

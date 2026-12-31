@@ -82,7 +82,10 @@ impl RemoteTarget {
                 chain,
                 position,
                 name,
-            } => format!("{} {position} on {bus}, {name}", chain[*position].name()),
+            } => format!(
+                "{} {position} on {bus}, {name}",
+                acacia_audio::engine::effect_name(chain[*position])
+            ),
             Self::BusWindow { bus } => format!("HDR window on {bus}"),
             Self::SecondaryVolume { name } => format!("output {name} volume"),
             Self::EventParameter { event, parameter, .. } => format!("event {event} parameter {parameter} default"),

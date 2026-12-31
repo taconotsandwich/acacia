@@ -8,8 +8,8 @@ use acacia_audio_spatial::SpatialParams;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::hrtf::AudioSpatializer, spatial::listeners::AudioListener,
-    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
+    spatial::hrtf::AudioSpatializer, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
@@ -213,10 +213,7 @@ fn weighted_listeners_match_independent_surround_renders() {
                 .send(AudioCommand::SetListener {
                     index,
                     listener: Some(AudioListener {
-                        state: ListenerState {
-                            position,
-                            ..Default::default()
-                        },
+                        position,
                         weight,
                         ..Default::default()
                     }),

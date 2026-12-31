@@ -2,7 +2,8 @@ use super::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_core::engine::Validate;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -39,7 +40,7 @@ fn send(level: f32) -> VoiceSend {
     }
 }
 
-fn event() -> AudioEvent {
+fn event() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.bus = "Dry".into();
     definition.sends = vec![send(0.5)];

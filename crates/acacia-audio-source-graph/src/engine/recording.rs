@@ -32,7 +32,7 @@ impl GraphAssets {
                     return None;
                 };
                 if !matches!(
-                    program.clips[name].data,
+                    *acacia_audio_core::engine::clip_data(&program.clips[name]),
                     acacia_audio_core::AudioClipData::Streaming { .. }
                 ) {
                     return None;
@@ -53,7 +53,7 @@ impl GraphAssets {
         let sample_bytes = program
             .clips
             .values()
-            .filter_map(|clip| match &clip.data {
+            .filter_map(|clip| match acacia_audio_core::engine::clip_data(clip) {
                 acacia_audio_core::AudioClipData::Buffer(samples) => Some(samples),
                 _ => None,
             })

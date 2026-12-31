@@ -161,7 +161,7 @@ fn write_target(
                     reason: "bus binding target slot is empty",
                 })?;
             // The mirror holds the clamped value, so compare against that.
-            let wanted = effect.clamp_value(index, value.into())?.float();
+            let wanted = acacia_audio_effects::engine::float_value(&effect.clamp_value(index, value.into())?);
             if effect.values.get(index).and_then(|value| value.float()) != wanted {
                 let handle = mixer.effect_handle(bus, slot).expect("the slot holds an effect");
                 mixer.set_effect_param(handle, index, value)?;

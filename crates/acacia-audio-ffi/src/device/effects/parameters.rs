@@ -209,7 +209,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
                 .ok_or_else(missing_effect)?;
             let parameter = control.parameters.get(index as usize).ok_or_else(invalid_parameter)?;
             let data = if default_value != 0 {
-                parameter.default_value()
+                acacia_audio_effects::engine::default_value(parameter)
             } else {
                 control.values[index as usize].borrowed()
             };

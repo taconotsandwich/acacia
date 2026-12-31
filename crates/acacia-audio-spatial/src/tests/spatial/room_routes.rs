@@ -1,9 +1,7 @@
 use super::*;
 use crate::spatial::paths::{VoicePath, VoicePaths, VoicePathsInternal};
 use crate::spatial::rooms::{AudioDiffractionSettings, RoomGraph3D};
-use crate::{
-    AudioListener, AudioListenerSelection, AudioOcclusion, AudioPortal, AudioRoom, ListenerSet, ListenerState,
-};
+use crate::{AudioListener, AudioListenerSelection, AudioOcclusion, AudioPortal, AudioRoom, ListenerSet};
 use acacia_audio_effects::CurveShape;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::{Quat, Vec3};
@@ -339,10 +337,7 @@ fn the_curve_shape_bends_between_points_and_keeps_them() {
 
 fn at(position: Vec3) -> AudioListener {
     AudioListener {
-        state: ListenerState {
-            position,
-            ..Default::default()
-        },
+        position,
         ..Default::default()
     }
 }
@@ -361,7 +356,7 @@ fn a_routed_listener_moves_opposite_the_offset_and_a_direct_one_stays() {
     });
     let routed = paths.listeners(&listeners).unwrap();
     let moved = routed.get(0).unwrap();
-    assert_eq!(moved.state.position, KITCHEN - Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(moved.position, KITCHEN - Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(moved.volume, 0.5);
     assert_eq!(routed.get(1), listeners.get(1));
 }

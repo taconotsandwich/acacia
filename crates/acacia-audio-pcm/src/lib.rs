@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,6 +11,7 @@ use acacia_audio_core::AudioError;
 
 pub mod clock_stamp;
 pub mod definition;
+pub mod engine;
 #[cfg(feature = "wav")]
 pub mod file_recording;
 pub mod input;
@@ -239,8 +241,10 @@ impl AudioAnalyzer for Tap {
     }
 }
 
-impl AudioPcmOptions {
-    pub fn validate(self, format: AudioPcmFormat) -> Result<(), AudioError> {
+impl ValidateAt<AudioPcmFormat> for AudioPcmOptions {
+    type Output = ();
+
+    fn validate_at(&self, format: AudioPcmFormat) -> Result<Self::Output, AudioError> {
         let options = self;
         if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
             return Err(AudioError::InvalidParameter {
@@ -275,7 +279,7 @@ pub fn subscribe_with_capacity(
     capacity: (usize, usize),
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(Tap, AudioPcmSubscription), AudioError> {
-    options.validate(format)?;
+    options.validate_at(format)?;
     if capacity
         .0
         .checked_mul(usize::from(format.channels))

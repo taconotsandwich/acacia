@@ -395,7 +395,7 @@ impl AudioEffectProcessor for MultibandDynamics {
     }
 
     fn name(&self) -> &'static str {
-        self.kind().name()
+        crate::engine::effect_name(self.kind())
     }
 
     fn kind(&self) -> AudioEffectKind {

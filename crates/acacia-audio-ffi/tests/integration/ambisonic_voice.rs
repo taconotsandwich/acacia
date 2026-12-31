@@ -344,7 +344,10 @@ fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
     assert_eq!((format, present), (0, 1));
     let left = loaded_asset::<AudioClip>(original).unwrap();
     let right = loaded_asset::<AudioClip>(tagged).unwrap();
-    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&left.data, &right.data) else {
+    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (
+        acacia_audio::engine::clip_data(&left),
+        acacia_audio::engine::clip_data(&right),
+    ) else {
         unreachable!()
     };
     assert!(std::sync::Arc::ptr_eq(left, right));

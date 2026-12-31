@@ -781,6 +781,7 @@ struct acacia_audio_geometry_occlusion_options {
     uint32_t layer_mask;
     uint8_t dimension;
     uint8_t include_triggers;
+    uint8_t surface_materials;
 };
 
 struct acacia_audio_stream_buffer_options {

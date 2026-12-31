@@ -37,7 +37,7 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
                 load_type: AudioClipLoadType::Buffer,
                 max_frames: u64::from(LONG),
             };
-            banks.load_clip_bytes(bank, "tone", &flow.sound, options).unwrap();
+            acacia_audio::engine::load_clip_bytes(banks, bank, "tone", &flow.sound, options).unwrap();
             let sound = banks.asset::<AudioClip>(bank, "tone").unwrap().get().unwrap();
             let options = AudioPlayOptions {
                 bus,

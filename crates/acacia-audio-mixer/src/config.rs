@@ -1,4 +1,5 @@
 use crate::backend::AudioBackendInternal;
+use acacia_audio_core::engine::Validate;
 
 use crate::mixer::topology::config::GraphLayoutInternal;
 
@@ -393,7 +394,7 @@ impl AuthoringSettingsProvider for AudioMixerSettings {
                             field_type: SettingsFieldType::Enum,
                             tooltip: Some("Output host; absent selects the device backend or platform default".into()),
                             range: None,
-                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
+                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| crate::engine::backend_id(*backend).into()).collect()),
                         },
                         SettingsFieldDef {
                             key: "output_fallback_backend".into(),
@@ -401,7 +402,7 @@ impl AuthoringSettingsProvider for AudioMixerSettings {
                             field_type: SettingsFieldType::Enum,
                             tooltip: Some("Optional backend used when the selected output cannot open or recover".into()),
                             range: None,
-                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
+                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| crate::engine::backend_id(*backend).into()).collect()),
                         },
                         SettingsFieldDef {
                             key: "output_mode".into(),

@@ -94,8 +94,7 @@ pub extern "C" fn acacia_audio_input_start_recording(session: u64, max_frames: u
         pcm::register::<acacia_audio_io::AudioInput, _>(
             out,
             |source| {
-                source
-                    .managed_session(acacia_audio_io::AudioInputSessionId(session))?
+                acacia_audio_io::engine::managed_input(source, acacia_audio_io::AudioInputSessionId(session))?
                     .start_recording(AudioRecordingOptions { max_frames })
             },
             ManagedSubscriptions::insert_recording,

@@ -38,7 +38,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
     };
     let (mut clip, _) = clip(32, 1000);
     let file = tempfile::NamedTempFile::new().unwrap();
-    let AudioClipData::Streaming { path, encoded, .. } = &mut clip.data else {
+    let AudioClipData::Streaming { path, encoded, .. } = acacia_audio_core::engine::clip_data_mut(&mut clip) else {
         unreachable!()
     };
     std::fs::write(file.path(), encoded.take().unwrap()).unwrap();
@@ -103,7 +103,7 @@ fn clip(frames: usize, rate: u32) -> (AudioClip, Vec<f32>) {
     }
     writer.finalize().unwrap();
     (
-        AudioClip::streaming_encoded(
+        acacia_audio_core::engine::streaming_encoded_clip(
             "graph.wav".into(),
             AudioCodec::Wav,
             bytes.into_inner().into(),

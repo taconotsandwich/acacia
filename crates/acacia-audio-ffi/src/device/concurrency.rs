@@ -1,5 +1,6 @@
 use crate::ffi_types::FfiAudioConcurrencyOptions;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use acacia_ffi_abi::{self as abi, In};
 
 /// Copies the concurrency options a call passed beside its other arguments.

@@ -2,7 +2,7 @@ use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_spatial::schema::AudioRoom;
-use acacia_audio_spatial::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
+use acacia_audio_spatial::{schema::AudioReflectSettings, schema::AudioSurfaceMaterialDefinition};
 use acacia_benchmark_support::reflection_fixture::mirrored;
 use acacia_ecs::WorldTransform3D;
 use acacia_zone::{ZoneShape2D, ZoneShape3D};
@@ -79,11 +79,13 @@ fn a_moved_room_reflects_off_where_its_walls_are() {
 #[test]
 fn a_wall_material_takes_its_mean_absorption_off_every_bounce() {
     let mut app = reflecting_app();
-    let handle = loaded(AudioSurfaceMaterial {
-        name: "Felt".into(),
-        transmission: Default::default(),
-        absorption: [0.1, 0.2, 0.6],
-    });
+    let handle = loaded(acacia_audio_spatial::schema::AudioSurfaceMaterial::from(
+        AudioSurfaceMaterialDefinition {
+            name: "Felt".into(),
+            transmission: Default::default(),
+            absorption: [0.1, 0.2, 0.6],
+        },
+    ));
     app.world
         .resource_mut::<SurfaceMaterials>()
         .resolved

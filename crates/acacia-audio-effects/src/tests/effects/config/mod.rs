@@ -32,8 +32,8 @@ fn minimal_toml_fills_defaults_and_round_trips_every_config() {
         assert_eq!(effect.kind(), *expected_kind);
         for (index, param) in effect.params().iter().enumerate() {
             assert_eq!(
-                effect.param(index).and_then(|value| value.float()),
-                Some(param.float_bounds().unwrap().2),
+                effect.param(index).and_then(|value| crate::engine::float_value(&value)),
+                Some(crate::engine::float_bounds(param).unwrap().2),
                 "{tag}: {}",
                 param.name
             );
@@ -58,8 +58,10 @@ gain_db = 1000.0
         .build(512, 2, 48_000, &acacia_audio_core::AudioMemory::default())
         .unwrap();
     assert_eq!(
-        effect.param(Gain::GAIN_DB).and_then(|value| value.float()),
-        Some(Gain::PARAMS[Gain::GAIN_DB].float_bounds().unwrap().1)
+        effect
+            .param(Gain::GAIN_DB)
+            .and_then(|value| crate::engine::float_value(&value)),
+        Some(crate::engine::float_bounds(&Gain::PARAMS[Gain::GAIN_DB]).unwrap().1)
     );
 }
 
@@ -97,11 +99,15 @@ gain_db = -3.0
     assert!(error.is_none());
     assert_eq!(loaded.kind(), AudioEffectKind::ConvolutionReverb);
     assert_eq!(
-        loaded.param(ConvolutionReverb::MIX).and_then(|value| value.float()),
+        loaded
+            .param(ConvolutionReverb::MIX)
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(0.75)
     );
     assert_eq!(
-        loaded.param(ConvolutionReverb::GAIN_DB).and_then(|value| value.float()),
+        loaded
+            .param(ConvolutionReverb::GAIN_DB)
+            .and_then(|value| crate::engine::float_value(&value)),
         Some(-3.0)
     );
 
@@ -141,7 +147,7 @@ fn every_kind_with_a_config_builds_with_its_table_defaults() {
         for (index, param) in effect.params().iter().enumerate() {
             assert_eq!(
                 effect.param(index),
-                Some(param.default_value()),
+                Some(crate::engine::default_value(param)),
                 "{kind:?}: {}",
                 param.name
             );

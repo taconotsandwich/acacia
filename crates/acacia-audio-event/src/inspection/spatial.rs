@@ -175,7 +175,7 @@ pub(super) fn capture(
         inspected_listeners.push(ListenerSpatialInspection {
             index: slot,
             enabled: listener.enabled,
-            position: listener.state.position.to_array(),
+            position: listener.position.to_array(),
             dimension: filter.dimension,
             zone_layers: filter.layers,
             winning_room: room_entry.and_then(|entry| entry.room.clone()),

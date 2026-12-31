@@ -128,7 +128,7 @@ fn interleaved_ids_do_not_skip_new_nested_events_during_update() {
     let mut other = controller(&h);
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, event("leaf", &[]));
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(event("leaf", &[])));
     h.definitions.insert("leaf".into(), handle);
     let mut definition = event("root", &[]);
     definition.instrument = Instrument::Nested {

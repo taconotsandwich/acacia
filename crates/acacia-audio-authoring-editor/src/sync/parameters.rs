@@ -2,7 +2,8 @@
 //! labels and scope.
 
 use acacia_audio::{
-    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, BuiltinParameter, Instrument, ParameterKind,
+    AudioEventDefinition, AudioEventParameterFlags, AudioEventParameterInfo, BuiltinParameter, Instrument,
+    ParameterKind,
 };
 use acacia_ui_api::UIEvent;
 
@@ -246,7 +247,7 @@ impl ParameterPanel {
     fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), PanelError> {
         match id {
             NAME => {
-                let event: AudioEvent = host.document.read()?;
+                let event: AudioEventDefinition = host.document.read()?;
                 match event.parameters.iter().find(|known| known.name == text) {
                     Some(known) => {
                         self.form = ParameterForm::of(known);
@@ -307,14 +308,14 @@ impl ParameterPanel {
 }
 
 fn show_list(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-    let event: AudioEvent = host.document.read()?;
+    let event: AudioEventDefinition = host.document.read()?;
     let lines: Vec<String> = event.parameters.iter().map(parameter_line).collect();
     host.set_text(LIST, &lines.join("\n"))
 }
 
 impl AudioPanel for ParameterPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         self.form = event
             .parameters
             .iter()

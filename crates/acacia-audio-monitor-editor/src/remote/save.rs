@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 
-use acacia_audio::{AudioEvent, AudioEventInspection};
+use acacia_audio::{AudioEventDefinition, AudioEventInspection};
 
 use acacia_audio_session_editor::catalog::project_events;
 use acacia_audio_session_editor::catalog::{MIXER_CATEGORY, MIXER_DATA_TYPE};
@@ -84,7 +84,7 @@ impl Sources {
             };
             let document = self.asset(asset).map_err(|error| error.to_string())?;
             document
-                .stage(|event: &mut AudioEvent| {
+                .stage(|event: &mut AudioEventDefinition| {
                     set_event_default(event, parameter, value);
                 })
                 .map_err(|error| error.to_string())?;

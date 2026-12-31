@@ -1,6 +1,6 @@
 //! The mixer panel: the declared buses, and the commands that change them.
 
-use acacia_audio::{AudioEvent, AudioSnapshot};
+use acacia_audio::{AudioEventDefinition, AudioSnapshot};
 use acacia_ui_api::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -152,7 +152,7 @@ fn rename_in_documents(bus: &str, name: &str, label: &str) -> Result<(), String>
             .map_err(|message| format!("{}: {message}", asset.path))?;
         match document.data_type() {
             EVENT_DATA_TYPE => document
-                .stage(|event: &mut AudioEvent| {
+                .stage(|event: &mut AudioEventDefinition| {
                     if event.bus == bus {
                         event.bus = name.to_string();
                     }

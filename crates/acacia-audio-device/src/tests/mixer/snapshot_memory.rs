@@ -225,7 +225,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         .unwrap()
         .effect()
         .param(0)
-        .and_then(|value| value.float());
+        .and_then(|value| acacia_audio_effects::engine::float_value(&value));
     assert_eq!(value, Some(-12.0));
     mixer
         .deactivate_snapshot("Room", acacia_audio_clock::AudioFade::IMMEDIATE)
@@ -237,6 +237,6 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         .unwrap()
         .effect()
         .param(0)
-        .and_then(|value| value.float());
+        .and_then(|value| acacia_audio_effects::engine::float_value(&value));
     assert_eq!(value, Some(0.0));
 }

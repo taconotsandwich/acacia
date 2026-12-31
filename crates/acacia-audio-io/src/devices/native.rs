@@ -244,7 +244,7 @@ pub(super) fn merge_probes(
                 devices.extend(entries(probe));
             }
             Err(error) => {
-                errors.push(format!("{}: {error}", backend.id()));
+                errors.push(format!("{}: {error}", acacia_audio_mixer::engine::backend_id(backend)));
                 devices.extend(previous.iter().filter(|device| device.backend == backend).cloned());
             }
         }

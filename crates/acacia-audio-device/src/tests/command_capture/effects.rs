@@ -117,7 +117,10 @@ fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
     memory.set_limit(None, u64::MAX).unwrap();
     let restored = record.prepare(&memory).unwrap();
     assert!(memory.usage(None).reserved_bytes > 0);
-    assert_eq!(restored.effect().param(0).unwrap().float(), Some(-3.0));
+    assert_eq!(
+        acacia_audio_effects::engine::float_value(&restored.effect().param(0).unwrap()),
+        Some(-3.0)
+    );
     drop(original);
     assert_eq!(source_memory.usage(None).reserved_bytes, 0);
     assert!(memory.usage(None).reserved_bytes > 0);
@@ -189,7 +192,8 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
         });
         run.render(111);
         let handle = run.audio.effect_handle(voice, 0).unwrap();
-        let (min, max, default) = kind.params()[0].float_bounds().unwrap();
+        let (min, max, default) =
+            acacia_audio_effects::engine::float_bounds(&acacia_audio_effects::engine::effect_params(kind)[0]).unwrap();
         let value = (default * 0.8 + min * 0.2).clamp(min, max);
         run.audio.set_effect_param(handle, 0, value).unwrap();
         run.render(301);

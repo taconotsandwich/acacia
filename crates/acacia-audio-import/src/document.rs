@@ -1,6 +1,8 @@
 //! Parses, validates, and bakes an audio document with its runtime type, so
 //! authored sources and the binary loaders share one schema.
 
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_core::engine::Validate;
 use std::fs;
 use std::marker::PhantomData;
 use std::ops::Range;
@@ -9,13 +11,15 @@ use std::sync::Arc;
 
 use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_audio_core::AudioError;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::engine::event_definition;
 use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{
-    AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
+    AudioConversionProfile, AudioLanguageVariants, AudioLanguageVariantsDefinition, AudioStateGroup,
+    MidiSamplerDocument,
 };
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition};
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
-use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
+use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial, AudioSurfaceMaterialDefinition};
 use acacia_core::Asset;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::Serialize;
@@ -30,19 +34,22 @@ use acacia_import_core::typed_data::{
 
 pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
     vec![
-        Arc::new(DocumentImporter::<AudioEvent>::new()),
+        Arc::new(DocumentImporter::<AudioEventDefinition>::new()),
         Arc::new(DocumentImporter::<AudioSnapshot>::new()),
         Arc::new(DocumentImporter::<AudioStateGroup>::new()),
-        Arc::new(DocumentImporter::<AudioSurfaceMaterial>::new()),
+        Arc::new(DocumentImporter::<AudioSurfaceMaterialDefinition>::new()),
         Arc::new(DocumentImporter::<AudioConversionProfile>::new()),
-        Arc::new(DocumentImporter::<AudioLanguageVariants>::new()),
+        Arc::new(DocumentImporter::<AudioLanguageVariantsDefinition>::new()),
         Arc::new(DocumentImporter::<AudioReflectSettings>::new()),
         Arc::new(DocumentImporter::<MidiSamplerDocument>::new()),
     ]
 }
 
 /// What importing needs of a document beyond its serde form.
-trait AudioDocument: Asset + Serialize + DeserializeOwned {
+trait AudioDocument: Serialize + DeserializeOwned {
+    /// What the runtime loads it as.
+    type Asset: Asset;
+
     fn check(&self) -> Result<(), AudioError>;
 
     /// Check what it nests by the rule the runtime starts events by. `own` is
@@ -50,7 +57,7 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
     fn check_nesting(
         &self,
         _own: &str,
-        _load: impl FnMut(&str) -> Option<(String, AudioEvent)>,
+        _load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
     ) -> Result<(), AudioError> {
         Ok(())
     }
@@ -58,7 +65,10 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
     /// Check it against the documents it starts, as they imported. `load`
     /// reads the one a reference names as an event: `None` when it has not
     /// imported, and an error when it is no event.
-    fn check_started(&self, _load: impl Fn(&str) -> Option<Result<AudioEvent, AssetError>>) -> Result<(), AudioError> {
+    fn check_started(
+        &self,
+        _load: impl Fn(&str) -> Option<Result<AudioEventDefinition, AssetError>>,
+    ) -> Result<(), AudioError> {
         Ok(())
     }
 
@@ -68,7 +78,9 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
     }
 }
 
-impl AudioDocument for AudioEvent {
+impl AudioDocument for AudioEventDefinition {
+    type Asset = AudioEvent;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
@@ -76,12 +88,15 @@ impl AudioDocument for AudioEvent {
     fn check_nesting(
         &self,
         own: &str,
-        load: impl FnMut(&str) -> Option<(String, AudioEvent)>,
+        load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
     ) -> Result<(), AudioError> {
         self.validate_nesting(own, load)
     }
 
-    fn check_started(&self, load: impl Fn(&str) -> Option<Result<AudioEvent, AssetError>>) -> Result<(), AudioError> {
+    fn check_started(
+        &self,
+        load: impl Fn(&str) -> Option<Result<AudioEventDefinition, AssetError>>,
+    ) -> Result<(), AudioError> {
         self.validate_event_targets(|reference| Some(load(reference)?.is_ok()))?;
         self.validate_child_overrides(|reference| load(reference)?.ok())
     }
@@ -92,12 +107,16 @@ impl AudioDocument for AudioEvent {
 }
 
 impl AudioDocument for AudioSnapshot {
+    type Asset = Self;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
 }
 
 impl AudioDocument for AudioStateGroup {
+    type Asset = Self;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
@@ -107,19 +126,25 @@ impl AudioDocument for AudioStateGroup {
     }
 }
 
-impl AudioDocument for AudioSurfaceMaterial {
+impl AudioDocument for AudioSurfaceMaterialDefinition {
+    type Asset = AudioSurfaceMaterial;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
 }
 
 impl AudioDocument for AudioConversionProfile {
+    type Asset = Self;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
 }
 
-impl AudioDocument for AudioLanguageVariants {
+impl AudioDocument for AudioLanguageVariantsDefinition {
+    type Asset = AudioLanguageVariants;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
@@ -130,12 +155,16 @@ impl AudioDocument for AudioLanguageVariants {
 }
 
 impl AudioDocument for AudioReflectSettings {
+    type Asset = Self;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
 }
 
 impl AudioDocument for MidiSamplerDocument {
+    type Asset = Self;
+
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
     }
@@ -155,7 +184,7 @@ impl<T> DocumentImporter<T> {
 
 impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
     fn type_name(&self) -> &'static str {
-        T::TYPE_NAME
+        T::Asset::TYPE_NAME
     }
 
     fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
@@ -206,7 +235,7 @@ impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
         }
         let value =
             acacia_binary::to_value(&document).map_err(|error| AssetRegistryError::Import(error.to_string()))?;
-        write_typed_acaciadata(request, T::TYPE_NAME.to_string(), value)
+        write_typed_acaciadata(request, T::Asset::TYPE_NAME.to_string(), value)
     }
 }
 
@@ -235,7 +264,7 @@ fn field_references<T: AudioDocument>(document: &mut T, text: &str) -> Vec<Field
 /// the key that identifies it however it is named, its path, and the event.
 /// Anything else, or a source that does not read as an event, nests nothing
 /// here and is its own import's to judge.
-fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(String, PathBuf, AudioEvent)> {
+fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(String, PathBuf, AudioEventDefinition)> {
     let id = request.resolve_asset_reference(reference)?;
     let key = request
         .asset_ids_by_key()
@@ -257,10 +286,11 @@ fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(Str
 /// What `reference` imported to, read by the loader the runtime reads an event
 /// with, which fails on anything else. `None` for one not imported yet, which
 /// is left to the checks of references.
-fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<Result<AudioEvent, AssetError>> {
+fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<Result<AudioEventDefinition, AssetError>> {
     let id = request.resolve_asset_reference(reference)?;
     let bytes = request.read_asset_dependency(id).ok()?;
-    Some(AudioEventLoader.load(&bytes, &mut LoadContext::new(id)))
+    let event = AudioEventLoader.load(&bytes, &mut LoadContext::new(id));
+    Some(event.map(|event| AudioEventDefinition::clone(event_definition(&event))))
 }
 
 /// A parse failure on the field it names, or the bare error of a source that

@@ -61,7 +61,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
             let lookahead = audio
                 .time_stretch_lookahead_frames(voice)
                 .map_err(failure)?;
-            Expect::equal(quality.max_lookahead_frames(), lookahead)?;
+            Expect::equal(acacia_audio::engine::max_lookahead_frames(quality), lookahead)?;
             lookaheads.push(lookahead);
             audio.render(16384).map_err(failure)?;
             measure(audio, voice, 0.75, 440.0)?;

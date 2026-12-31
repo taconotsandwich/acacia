@@ -1,9 +1,10 @@
 //! Cues typed on the local grid against the lines the runtime's grid computes:
 //! in numbers, and on the output of the engine the saved document plays in.
 
+use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
-use acacia_audio::{Audio, AudioBankAsset, AudioEvent, Quantization, engine::AudioState};
+use acacia_audio::{Audio, AudioBankAsset, AudioEventDefinition, Quantization, engine::AudioState};
 use acacia_audio_event_model::{tempo::SegmentCues, tempo::TimelineTempo};
 use acacia_script_host::editor::AssetId;
 
@@ -32,7 +33,7 @@ fn tempo(bpm: f64, beats_per_bar: u8, offset_seconds: f64) -> TimelineTempo {
 }
 
 /// Type a grid into the panel's fields.
-fn local_grid(event: &mut AudioEvent, bpm: &str, beats_per_bar: &str, offset: &str) {
+fn local_grid(event: &mut AudioEventDefinition, bpm: &str, beats_per_bar: &str, offset: &str) {
     apply_click(event, GRID_ON).unwrap();
     apply_text(event, BPM, bpm).unwrap();
     apply_text(event, BEATS_PER_BAR, beats_per_bar).unwrap();
@@ -157,7 +158,7 @@ fn what_the_panel_cannot_read_leaves_the_event_as_it_was() {
 
 #[test]
 fn what_the_runtime_refuses_the_note_says_and_the_save_refuses() {
-    let refused = |edit: fn(&mut AudioEvent), word: &str| {
+    let refused = |edit: fn(&mut AudioEventDefinition), word: &str| {
         let mut event = parse(&event_playing("one"));
         edit(&mut event);
         assert!(refusal(&event).contains(word), "{}", refusal(&event));
@@ -239,7 +240,7 @@ fn saved_exit_and_entry_cues_hand_over_on_the_samples_their_grids_name() {
         .insert(
             bank,
             "destination",
-            AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&destination))),
+            AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&destination).into())),
         )
         .unwrap();
     let reference = format!("bank:{}/destination", bank.0);

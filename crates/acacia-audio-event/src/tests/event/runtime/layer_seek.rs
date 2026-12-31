@@ -4,14 +4,14 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-pub(super) fn layered() -> AudioEvent {
+pub(super) fn layered() -> AudioEventDefinition {
     let mut data = definition(Instrument::Layered {
         layers: vec![
             EventLayer {

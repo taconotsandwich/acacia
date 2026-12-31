@@ -1,5 +1,6 @@
 use super::super::mapping::SourceMapState;
 use super::*;
+use acacia_audio_core::engine::Validate;
 
 use acacia_audio_effects::effects::snapshot::Sequence;
 

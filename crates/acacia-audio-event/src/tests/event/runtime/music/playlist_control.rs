@@ -190,7 +190,12 @@ fn a_segment_nesting_its_own_playlist_is_refused_by_name() {
     let data = playlist_of(two_segments());
     define(&mut h, "b", data);
     let handle = h.definitions["b"].clone();
-    let id = h.events.create(handle.get().unwrap()).unwrap();
+    let id = h
+        .events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+            &handle.get().unwrap(),
+        )))
+        .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     render_for(&mut h, 960, 480);
@@ -276,7 +281,7 @@ fn a_bank_keeps_every_segment_of_a_playlist_resident() {
         data.name = name.into();
         let event = Handle::new(AssetId::new());
         acacia_loader::engine::handle_set_loading(&event);
-        acacia_loader::engine::handle_set_loaded(&event, data);
+        acacia_loader::engine::handle_set_loaded(&event, acacia_audio_event_model::AudioEvent::from(data));
         banks
             .insert(bank, name, AudioBankAsset::try_from(&event).unwrap())
             .unwrap();

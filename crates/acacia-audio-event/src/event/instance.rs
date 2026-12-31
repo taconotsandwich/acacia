@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::parameter_value::ParameterValue;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo};
@@ -65,7 +65,7 @@ pub struct EventInstance {
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    pub(super) definition: Arc<AudioEvent>,
+    pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
     pub(super) parameters: acacia_audio_core::memory::buffer::DspBuffer<ParameterValue>,
     pub(super) builtins: [f32; 4],
@@ -120,7 +120,7 @@ impl EventInstance {
     }
 
     pub(super) fn new(
-        definition: Arc<AudioEvent>,
+        definition: Arc<AudioEventDefinition>,
         effects: acacia_audio_core::memory::buffer::DspBuffer<super::effects::EventEffect>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
@@ -212,7 +212,7 @@ impl EventInstance {
         &self.nested.reference
     }
 
-    pub fn definition(&self) -> &AudioEvent {
+    pub fn definition(&self) -> &AudioEventDefinition {
         &self.definition
     }
 

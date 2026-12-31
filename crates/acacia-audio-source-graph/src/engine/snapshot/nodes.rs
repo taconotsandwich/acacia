@@ -1,6 +1,7 @@
 use super::*;
 use crate::modal::ModeState;
 use acacia_audio_capture_api::BorrowedSampleBits;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_effects::{AudioEffectProcessor, AudioProcessorSnapshotError};
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use std::io::Write;

@@ -3,7 +3,8 @@ use super::super::{
     scene::{Attached, WorldNode},
 };
 use super::fields;
-use acacia_audio::AudioSurfaceMaterial;
+use acacia_audio::AudioSurfaceMaterialDefinition;
+use acacia_audio::engine::Validate;
 use acacia_editor_rs::PropertyValue;
 
 const ROOM: &str = "acacia.audio.AudioRoom";
@@ -46,7 +47,7 @@ fn each_number_field_edits_its_own_value() {
 
 #[test]
 fn a_new_material_passes_the_runtimes_check() {
-    let material: AudioSurfaceMaterial = toml::from_str(&material_template("tile")).unwrap();
+    let material: AudioSurfaceMaterialDefinition = toml::from_str(&material_template("tile")).unwrap();
     assert_eq!(material.name, "tile");
     material.validate().unwrap();
 }

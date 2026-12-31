@@ -7,7 +7,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
-use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -121,7 +121,7 @@ impl Harness {
     }
 
     /// Starts a looping-free instance of `definition` bound to `owner`.
-    fn start(&mut self, definition: &Arc<AudioEvent>, owner: AudioOwnerId) -> AudioEventId {
+    fn start(&mut self, definition: &Arc<AudioEventDefinition>, owner: AudioOwnerId) -> AudioEventId {
         let id = self.events.create(Arc::clone(definition)).unwrap();
         self.events.set_audio_owner(id, owner).unwrap();
         self.events.start(id, Quantization::Immediate).unwrap();
@@ -158,8 +158,8 @@ fn continuous(name: &str, flags: AudioEventParameterFlags, default: f32) -> Audi
     }
 }
 
-fn event(instrument: Instrument) -> AudioEvent {
-    AudioEvent {
+fn event(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -182,7 +182,7 @@ fn event(instrument: Instrument) -> AudioEvent {
 }
 
 /// A tone whose volume follows `gain`, a parameter with `flags`.
-fn gain_event(flags: AudioEventParameterFlags) -> Arc<AudioEvent> {
+fn gain_event(flags: AudioEventParameterFlags) -> Arc<AudioEventDefinition> {
     let mut definition = event(Instrument::Single { clip: "tone".into() });
     definition.parameters = vec![continuous("gain", flags, 1.0)];
     definition.automation =

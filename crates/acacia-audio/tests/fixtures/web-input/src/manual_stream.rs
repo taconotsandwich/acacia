@@ -21,7 +21,7 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
     let duration = f64::from(frames) / f64::from(rate);
     let clips = [
         AudioClip::buffered(pcm, rate, 1, u64::from(frames), duration),
-        AudioClip::streaming_encoded(
+        acacia_audio::engine::streaming_encoded_clip(
             "manual.wav".into(),
             AudioCodec::Wav,
             wav.into(),

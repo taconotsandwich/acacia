@@ -63,7 +63,7 @@ impl Eq {
     fn default_band(band: usize, sample_rate: u32) -> Peaking {
         let mut filter = Peaking::new(sample_rate);
         for (index, param) in Self::PARAMS[band * 3..band * 3 + 3].iter().enumerate() {
-            filter.set_param(index, param.default_value());
+            filter.set_param(index, crate::engine::default_value(param));
         }
         filter
     }
@@ -73,7 +73,8 @@ impl Eq {
         let params = &Self::PARAMS[band * 3..band * 3 + 3];
         filter.is_idle()
             && params.iter().enumerate().all(|(index, param)| {
-                filter.param(index).and_then(|value| value.float()) == param.default_value().float()
+                filter.param(index).and_then(|value| crate::engine::float_value(&value))
+                    == crate::engine::float_value(&crate::engine::default_value(param))
             })
     }
 
@@ -161,7 +162,7 @@ impl AudioEffectProcessor for Eq {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        AudioEffectKind::Eq.name()
+        crate::engine::effect_name(AudioEffectKind::Eq)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Eq

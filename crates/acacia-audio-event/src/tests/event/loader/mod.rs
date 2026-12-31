@@ -1,4 +1,4 @@
-use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
+use acacia_audio_event_model::{AudioEvent, AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 use acacia_app::App;
@@ -11,7 +11,7 @@ use crate::AudioPlugin;
 
 #[test]
 fn audio_plugin_registers_event_and_snapshot_loaders() {
-    let event = AudioEvent {
+    let event = AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -60,6 +60,6 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         .get()
         .expect("registered snapshot loader decodes the blob");
 
-    assert_eq!(*loaded_event, event);
+    assert_eq!(*loaded_event, event.into());
     assert_eq!(*loaded_snapshot, snapshot);
 }

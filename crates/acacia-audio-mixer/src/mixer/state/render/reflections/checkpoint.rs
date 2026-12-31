@@ -3,6 +3,7 @@
 //!
 //! The audio thread serializes this, so the borrowed form holds no buffer.
 
+use acacia_audio_core::engine::Validate;
 use acacia_audio_spatial::RecordedOcclusionFilterInternal;
 use serde::Serializer;
 use serde::ser::SerializeSeq;

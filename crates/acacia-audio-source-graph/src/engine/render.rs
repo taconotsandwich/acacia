@@ -236,7 +236,7 @@ fn execute(
                         Sample::Boolean(value) => acacia_audio_effects::AudioEffectParameterValue::Boolean(*value),
                         _ => unreachable!("validated scalar effect pin"),
                     };
-                    if let Ok(target) = effect.params()[index].clamp(target)
+                    if let Ok(target) = acacia_audio_effects::engine::clamp_value(&effect.params()[index], target)
                         && effect.param(index).as_ref() != Some(&target)
                     {
                         effect.set_param(index, target);

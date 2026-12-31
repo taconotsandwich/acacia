@@ -48,7 +48,7 @@ fn instrument() -> MidiSampleBank {
     MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),
         vec![AudioClip::buffered(vec![1.0].into(), 48000, 1, 1, 1.0 / 48000.0)],
-        bank(vec![region()], MidiArticulation::default()).instruments().to_vec(),
+        acacia_audio_midi::engine::bank_instruments(&bank(vec![region()], MidiArticulation::default())).to_vec(),
         MidiBankOptions::default(),
     )
     .unwrap()
@@ -324,7 +324,7 @@ fn paused_file_seek_chases_notes_and_reclaims_replaced_sampler_off_callback() {
 fn file_voice_renders_exact_events_loops_and_live_controls_override_equal_file_deadlines() {
     let (mut audio, mut mixer, rx) = controls();
     let file = short_file();
-    assert_eq!(file.duration_frames(), 24);
+    assert_eq!(file.info().duration_frames, 24);
     let voice = audio
         .play_midi(
             &instrument(),

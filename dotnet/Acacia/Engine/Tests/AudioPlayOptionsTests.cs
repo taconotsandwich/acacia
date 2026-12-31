@@ -11,7 +11,7 @@ public sealed class AudioPlayOptionsTests
     {
         var matrix = new AudioChannelMixMatrix(1, 2, [0.5f, -0.25f]);
         using var scope = new AudioPlayScope(new AudioPlayOptions { MixMatrix = matrix });
-        matrix[0, 0] = 7;
+        matrix.SetGain(0, 0, 7);
         GC.Collect();
         var descriptor = Marshal.PtrToStructure<FfiAudioMixMatrix>(scope.MixMatrix);
         Assert.Equal((ushort)1, descriptor.InputChannels);

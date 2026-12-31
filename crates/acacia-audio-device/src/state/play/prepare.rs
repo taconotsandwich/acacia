@@ -4,10 +4,11 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_clock::ports::ScheduleHost;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::effects::chain::EffectChainInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
@@ -237,14 +238,16 @@ impl AudioState {
         };
         match source {
             StartSource::Clip(clip) | StartSource::Granular(clip, _) => self.banks.admit([clip])?,
-            StartSource::Midi(bank, ..) => self.banks.admit(bank.samples())?,
+            StartSource::Midi(bank, ..) => self.banks.admit(acacia_audio_midi::engine::bank_samples(bank))?,
             _ => {}
         }
         let start_seconds = start_frame as f64 / f64::from(sample_rate);
-        let offset = if source
-            .clip()
-            .is_some_and(|clip| matches!(clip.data, AudioClipData::Streaming { .. }))
-            && loop_region.is_none()
+        let offset = if source.clip().is_some_and(|clip| {
+            matches!(
+                *acacia_audio_core::engine::clip_data(clip),
+                AudioClipData::Streaming { .. }
+            )
+        }) && loop_region.is_none()
         {
             start_seconds
         } else {
@@ -371,7 +374,7 @@ impl AudioState {
         };
         if let AudioCommand::PlaySourceGraph { graph, .. } = &mut command {
             tracked.graph = graph.take_control().map(|control| {
-                acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl::new(
+                acacia_audio_source_graph::engine::replacement_control::VoiceGraphControl::new(
                     control,
                     graph.channels(),
                 )

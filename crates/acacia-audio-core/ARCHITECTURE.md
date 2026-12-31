@@ -33,6 +33,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `resample` | The windowed-sinc filter bank (`PreparedBank`), per-voice `ResampleHistory`, `SourceRates`, `convert_source_format_into`, `remix_frame`; NEON and x86 kernels in `src/resample/filter/` |
 | `render_limits`, `render_state`, `concurrency`, `snapshot_cover`, `units`, `validation` | Render block bounds; voice and stream lifecycle; concurrency groups; layered snapshot mixing (`SnapshotCover`); dB helpers; `validate_clip` and `validate_render_format` |
 | `wav_format`, `wav_metadata` | `WavFormat` header parsing; with `wav`, `AudioClipMetadata::from_wav` reads cue, label and `smpl` loop chunks |
+| `engine` | What engine crates need and scripts do not: the `Validate`, `ValidateAt` and `AssetReferences` traits, `clip_data` and the clip constructors, and the ids of permissions, speakers, ambisonic formats and render states |
 
 ## Key types
 

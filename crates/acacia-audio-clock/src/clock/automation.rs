@@ -129,7 +129,7 @@ impl AutomationCurve {
             return Some(left.value);
         };
         let t = (sample - left.dsp_sample) as f64 / (right.dsp_sample - left.dsp_sample) as f64;
-        let weight = f64::from(left.shape.sample(t as f32));
+        let weight = f64::from(crate::engine::sample_fade(left.shape, t as f32));
         Some((f64::from(left.value) * (1.0 - weight) + f64::from(right.value) * weight) as f32)
     }
 }

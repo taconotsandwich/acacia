@@ -2,7 +2,8 @@
 //! every typed audio document a working editor until its module mounts a
 //! richer panel, and a way out when a document no longer decodes.
 
-use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial};
+use acacia_audio::engine::Validate;
+use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterialDefinition};
 use acacia_ui_api::UIEvent;
 
 use super::check::{Diagnostic, DocumentCheck, asset_reference_diagnostics, parse_valid};
@@ -140,7 +141,7 @@ fn check_state_group(text: &str) -> Vec<Diagnostic> {
 }
 
 fn check_surface_material(text: &str) -> Vec<Diagnostic> {
-    parse_valid(text, AudioSurfaceMaterial::validate)
+    parse_valid(text, AudioSurfaceMaterialDefinition::validate)
         .err()
         .into_iter()
         .collect()

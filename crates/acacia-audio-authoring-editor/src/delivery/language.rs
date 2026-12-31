@@ -1,9 +1,11 @@
 //! The language document's panel: what one asset means in each language, and
 //! which languages the project's documents leave to their reference.
 
+use acacia_audio::engine::AssetReferences;
+use acacia_audio::engine::Validate;
 use std::collections::BTreeSet;
 
-use acacia_audio::{AudioLanguageVariant, AudioLanguageVariants};
+use acacia_audio::{AudioLanguageVariant, AudioLanguageVariantsDefinition};
 use acacia_ui_api::UIEvent;
 use serde::Deserialize;
 
@@ -37,7 +39,7 @@ audio_panel! {
 document_check!(LANGUAGE_DATA_TYPE, check_language);
 
 fn check_language(text: &str) -> Vec<Diagnostic> {
-    match parse_valid(text, AudioLanguageVariants::validate) {
+    match parse_valid(text, AudioLanguageVariantsDefinition::validate) {
         Ok(document) => asset_reference_diagnostics(document.asset_references()),
         Err(diagnostic) => vec![diagnostic],
     }
@@ -48,7 +50,8 @@ fn check_language(text: &str) -> Vec<Diagnostic> {
 pub fn language_template(reference: &str) -> Result<String, DeliveryTemplateError> {
     let reference = toml::Value::String(reference.to_owned());
     let text = format!("type = \"{LANGUAGE_DATA_TYPE}\"\nreference = {reference}\n");
-    let document = parse_valid(&text, AudioLanguageVariants::validate).map_err(DeliveryTemplateError::Validation)?;
+    let document =
+        parse_valid(&text, AudioLanguageVariantsDefinition::validate).map_err(DeliveryTemplateError::Validation)?;
     match asset_reference_diagnostics(document.asset_references())
         .into_iter()
         .next()
@@ -86,7 +89,11 @@ fn parse_variants(text: &str) -> Result<Vec<AudioLanguageVariant>, String> {
 
 /// The field `id` set from `text`. What could never import stops here, before
 /// it reaches the document.
-fn edited(document: &AudioLanguageVariants, id: &str, text: &str) -> Result<AudioLanguageVariants, String> {
+fn edited(
+    document: &AudioLanguageVariantsDefinition,
+    id: &str,
+    text: &str,
+) -> Result<AudioLanguageVariantsDefinition, String> {
     let mut document = document.clone();
     match id {
         REFERENCE => document.reference = text.trim().to_owned(),
@@ -99,7 +106,7 @@ fn edited(document: &AudioLanguageVariants, id: &str, text: &str) -> Result<Audi
 
 /// Every language some document names, then each document short of one. A
 /// document plays its reference in a language it does not name.
-fn missing_language_lines(documents: &[(String, AudioLanguageVariants)]) -> Vec<String> {
+fn missing_language_lines(documents: &[(String, AudioLanguageVariantsDefinition)]) -> Vec<String> {
     let languages: BTreeSet<&str> = documents
         .iter()
         .flat_map(|(_, document)| &document.variants)
@@ -132,7 +139,7 @@ fn missing_language_lines(documents: &[(String, AudioLanguageVariants)]) -> Vec<
 /// The project's language documents as last read from its files.
 #[derive(Default)]
 struct ProjectLanguages {
-    documents: Vec<(String, AudioLanguageVariants)>,
+    documents: Vec<(String, AudioLanguageVariantsDefinition)>,
     /// A line for each that does not decode.
     unreadable: Vec<String>,
 }
@@ -166,7 +173,7 @@ fn read_project() -> Result<ProjectLanguages, DocumentError> {
 }
 
 /// The report over the project, with `draft` standing in for the file at `path`.
-fn report(project: &ProjectLanguages, path: &str, draft: AudioLanguageVariants) -> String {
+fn report(project: &ProjectLanguages, path: &str, draft: AudioLanguageVariantsDefinition) -> String {
     let mut documents = project.documents.clone();
     match documents.iter_mut().find(|(other, _)| other == path) {
         Some((_, document)) => *document = draft,
@@ -194,7 +201,7 @@ struct LanguagePanel {
 
 impl AudioPanel for LanguagePanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let document: AudioLanguageVariants = host.document.read()?;
+        let document: AudioLanguageVariantsDefinition = host.document.read()?;
         host.set_text(REFERENCE, &document.reference)?;
         host.set_text(VARIANTS, &format_variants(&document.variants))?;
         if self.project.is_none() {
@@ -217,11 +224,11 @@ impl AudioPanel for LanguagePanel {
         let Some(text) = action_text(action)? else {
             return Ok(());
         };
-        let document: AudioLanguageVariants = host.document.read()?;
+        let document: AudioLanguageVariantsDefinition = host.document.read()?;
         match edited(&document, id, &text) {
             Ok(document) => {
                 host.document
-                    .stage(|draft: &mut AudioLanguageVariants| *draft = document)?;
+                    .stage(|draft: &mut AudioLanguageVariantsDefinition| *draft = document)?;
                 self.present(host)
             }
             Err(message) => {

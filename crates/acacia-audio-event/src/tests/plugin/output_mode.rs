@@ -78,7 +78,9 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
         state
             .output_error()
             .unwrap()
-            .contains(state.runtime_config().output_backend.unwrap().id())
+            .contains(acacia_audio_mixer::engine::backend_id(
+                state.runtime_config().output_backend.unwrap()
+            ))
     );
     assert_eq!(state.clock_handle().current_samples(), 3);
     assert_eq!(state.render(3).unwrap(), before);

@@ -2,7 +2,8 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_core::engine::AssetReferences;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -256,7 +257,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
         snapshot: "duck.acaciadata".into(),
         duration_seconds: None,
     });
-    let roundtrip = AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
+    let roundtrip = AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
     assert_eq!(data, roundtrip);
     assert_eq!(
         data.asset_references_mut()
@@ -279,7 +280,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, data);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(data));
     h.definitions.insert("snapshot-event".into(), handle);
     let parent = h
         .events

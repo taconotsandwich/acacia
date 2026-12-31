@@ -365,11 +365,11 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
     let source = MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),
         vec![sample.clone(), sample],
-        bank().instruments().to_vec(),
+        acacia_audio_midi::engine::bank_instruments(&bank()).to_vec(),
         Default::default(),
     )
     .unwrap();
-    assert_eq!(source.decoded_bytes(), 48000 * 2 * 4);
+    assert_eq!(source.info().decoded_bytes, 48000 * 2 * 4);
     let mut run = Run::new();
     let id = run
         .audio
@@ -442,7 +442,7 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
         .clone()
         .prepare(48000, &mut schedule, &acacia_audio_core::AudioMemory::default())
         .unwrap();
-    assert_eq!(restored.capture_bank().decoded_bytes(), 48000 * 2 * 4);
+    assert_eq!(restored.capture_bank().info().decoded_bytes, 48000 * 2 * 4);
     drop(capture);
     assert!(weak.upgrade().is_none());
     let actual = replay(log, &[1, 17, 211]);

@@ -187,7 +187,10 @@ fn synthetic_microphone_loss_closes_session_and_notifies_input_watch() {
     microphone.lose("unplugged");
 
     let mut lost = Vec::new();
-    assert_eq!(input.watch(|session_id| lost.push(session_id)), None);
+    assert_eq!(
+        crate::engine::watch_input(&mut input, |session_id| lost.push(session_id)),
+        None
+    );
     assert_eq!(lost, vec![id]);
     assert!(!session.is_capturing());
     assert_eq!(session.error().as_deref(), Some("unplugged"));

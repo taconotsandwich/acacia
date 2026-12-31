@@ -106,7 +106,7 @@ impl AudioEffectProcessor for PitchShift {
         Self::PARAMS
     }
     fn name(&self) -> &str {
-        AudioEffectKind::PitchShift.name()
+        crate::engine::effect_name(AudioEffectKind::PitchShift)
     }
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::PitchShift

@@ -21,11 +21,11 @@ fn running_status_preserves_channel_messages_and_end_silence() {
         MidiFileOptions::default(),
     )
     .unwrap();
-    assert_eq!(file.format(), MidiFileFormat::SingleTrack);
-    assert_eq!(file.division(), MidiFileDivision::TicksPerQuarter(96));
-    assert_eq!(file.sequence_count(), 1);
-    assert_eq!(file.tracks()[0].duration_ticks(), 288);
-    let messages: Vec<_> = file.tracks()[0]
+    assert_eq!(file.info().format, MidiFileFormat::SingleTrack);
+    assert_eq!(file.info().division, MidiFileDivision::TicksPerQuarter(96));
+    assert_eq!(file.info().sequence_count, 1);
+    assert_eq!(crate::engine::file_tracks(&file)[0].duration_ticks(), 288);
+    let messages: Vec<_> = crate::engine::file_tracks(&file)[0]
         .events()
         .iter()
         .filter_map(|event| {
@@ -47,17 +47,47 @@ fn running_status_preserves_channel_messages_and_end_silence() {
             vec![0x82, 61, 0]
         ]
     );
+    assert_eq!(file.info().track_count, 1);
+    assert_eq!(
+        file.get_track(0).unwrap(),
+        MidiFileTrackInfo {
+            duration_ticks: 288,
+            event_count: 7
+        }
+    );
+    assert_eq!(file.get_event(0, 1).unwrap().tick, 96);
+    let MidiFileEventKind::Channel(message) = &file.get_event(0, 1).unwrap().kind else {
+        panic!("channel message")
+    };
+    assert_eq!(message.bytes(), [0x92, 61, 90]);
+    let outside = invalid("track or event index is outside the file").to_string();
+    assert_eq!(file.get_track(1).unwrap_err().to_string(), outside);
+    assert_eq!(file.get_event(1, 0).unwrap_err().to_string(), outside);
+    assert_eq!(file.get_event(0, 7).unwrap_err().to_string(), outside);
     let timeline = file.create_timeline(0, 48_000).unwrap();
+    assert_eq!(
+        timeline.info(),
+        crate::file::MidiFileTimelineInfo {
+            duration_frames: 72_000,
+            sample_rate: 48_000,
+            event_count: 7,
+            sequence: 0
+        }
+    );
+    assert_eq!(
+        timeline.get_event(7).unwrap_err().to_string(),
+        invalid("event index is outside the timeline").to_string()
+    );
     assert_eq!(timeline.duration_frames(), 72_000);
     assert_eq!(
         timeline.events().map(|event| event.sample).collect::<Vec<_>>(),
         [0, 24_000, 24_000, 24_250, 48_000, 48_000, 72_000]
     );
-    assert!(timeline.event(timeline.event_count()).is_none());
+    assert!(timeline.timed_event(timeline.event_count()).is_none());
     assert!(file.create_timeline(1, 48_000).is_err());
     assert!(file.create_timeline(0, 0).is_err());
     drop(file);
-    assert_eq!(timeline.event(3).unwrap().event.tick, 97);
+    assert_eq!(timeline.get_event(3).unwrap().event.tick, 97);
 }
 
 #[test]
@@ -111,14 +141,14 @@ fn format_two_has_independent_tempos_and_sequence_lengths() {
         MidiFileOptions::default(),
     )
     .unwrap();
-    assert_eq!(file.sequence_count(), 2);
+    assert_eq!(file.info().sequence_count, 2);
     let first = file.create_timeline(0, 48_000).unwrap();
     let second = file.create_timeline(1, 48_000).unwrap();
     assert_eq!(first.duration_frames(), 24_000);
     assert_eq!(second.duration_frames(), 48_000);
     assert!(first.events().all(|event| event.track == 0));
     assert!(second.events().all(|event| event.track == 1));
-    assert_eq!(second.sequence(), 1);
+    assert_eq!(second.info().sequence, 1);
     assert_eq!(second.sample_rate(), 48_000);
     assert!(file.create_timeline(2, 48_000).is_err());
 }
@@ -160,7 +190,7 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
         MidiFileOptions::default(),
     )
     .unwrap();
-    let events = file.tracks()[0].events();
+    let events = crate::engine::file_tracks(&file)[0].events();
     assert_eq!(
         events.iter().map(|event| event.tick).collect::<Vec<_>>(),
         [0, 200, 300, 300, 300, 300]
@@ -187,7 +217,7 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
         }
     );
     assert_eq!(
-        file.create_timeline(0, 48_000).unwrap().event(1).unwrap().sample,
+        file.create_timeline(0, 48_000).unwrap().get_event(1).unwrap().sample,
         48_000
     );
 }
@@ -208,7 +238,7 @@ fn sample_clock_overflow_is_reported_without_losing_the_file() {
     .unwrap();
     assert!(file.create_timeline(0, u32::MAX).is_err());
     assert!(file.create_timeline(0, 48_000).is_ok());
-    assert_eq!(file.tracks()[0].duration_ticks(), 0x0fff_ffff);
+    assert_eq!(crate::engine::file_tracks(&file)[0].duration_ticks(), 0x0fff_ffff);
 }
 
 #[test]
@@ -219,15 +249,16 @@ fn header_extensions_and_odd_length_unknown_chunks_are_skipped() {
     chunk(&mut bytes, b"MTrk", &[0, 0xff, 0x2f, 2, 9, 8]);
     chunk(&mut bytes, b"TAIL", &[]);
     assert_eq!(
-        MidiFile::parse(
-            &acacia_audio_core::AudioMemory::default(),
-            &bytes,
-            MidiFileOptions::default()
-        )
-        .unwrap()
-        .tracks()[0]
-            .events()
-            .len(),
+        crate::engine::file_tracks(
+            &MidiFile::parse(
+                &acacia_audio_core::AudioMemory::default(),
+                &bytes,
+                MidiFileOptions::default()
+            )
+            .unwrap()
+        )[0]
+        .events()
+        .len(),
         1
     );
 }

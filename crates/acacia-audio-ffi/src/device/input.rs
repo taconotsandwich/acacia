@@ -45,7 +45,7 @@ fn change_manager<T>(operation: impl FnOnce(&mut AudioInput) -> Result<T, AudioE
 }
 
 pub(super) fn read<T>(session: u64, operation: impl FnOnce(&AudioInputSession) -> T) -> Result<T, StatusCode> {
-    read_manager(|input| input.managed_session(AudioInputSessionId(session)).map(operation))?
+    read_manager(|input| acacia_audio_io::engine::managed_input(input, AudioInputSessionId(session)).map(operation))?
         .map_err(status_from_audio_error)
 }
 
@@ -53,7 +53,12 @@ fn change<T>(
     session: u64,
     operation: impl FnOnce(&mut AudioInputSession) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
-    change_manager(|input| operation(input.managed_session_mut(AudioInputSessionId(session))?))
+    change_manager(|input| {
+        operation(acacia_audio_io::engine::managed_input_mut(
+            input,
+            AudioInputSessionId(session),
+        )?)
+    })
 }
 
 /// Run `operation` on the input and the resource it works with, borrowed
@@ -159,7 +164,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
             "AudioInput or AudioClock resource or world not found",
             |input, clock| {
                 let session = input.open(&options, clock, &memory)?;
-                Ok(input.retain_managed(session).0)
+                Ok(acacia_audio_io::engine::retain_managed_input(input, session).0)
             },
         );
         value::write(out, result)
@@ -396,9 +401,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
             },
         };
         let voice = change_with::<Audio, _>(WITH_STATE, |input, audio| {
-            input
-                .managed_session_mut(AudioInputSessionId(session))?
-                .monitor(audio, &options)
+            acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId(session))?.monitor(audio, &options)
         });
         value::write(out, voice.map(|voice| voice.0))
     })
@@ -414,9 +417,7 @@ pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fa
             Err(error) => return status_from_audio_error(error),
         };
         command(change_with::<Audio, _>(WITH_STATE, |input, audio| {
-            input
-                .managed_session_mut(AudioInputSessionId(session))?
-                .stop_monitor(audio, fade)
+            acacia_audio_io::engine::managed_input_mut(input, AudioInputSessionId(session))?.stop_monitor(audio, fade)
         }))
     })
 }
@@ -437,7 +438,7 @@ pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_
 pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         command(change_manager(|input| {
-            input.release_managed(AudioInputSessionId(session))
+            acacia_audio_io::engine::release_managed_input(input, AudioInputSessionId(session))
         }))
     })
 }
@@ -488,7 +489,7 @@ pub extern "C" fn acacia_audio_input_get_monitor_drift(session: u64, out: Out<'_
 
 /// The managed code of a permission state, `AudioInputPermission` in C#.
 pub fn permission_code(state: AudioInputPermission) -> u8 {
-    state.code()
+    acacia_audio_core::engine::permission_code(state)
 }
 
 #[cfg(test)]

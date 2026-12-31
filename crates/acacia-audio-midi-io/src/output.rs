@@ -4,6 +4,7 @@ use super::{MidiPortInfo, MidiQueueStatus, MidiScheduleId, MidiScheduler};
 use crate::MidiHost;
 use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_midi::{MidiQueueOptions, message::MidiMessage};
 #[cfg(not(target_arch = "wasm32"))]

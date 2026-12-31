@@ -162,7 +162,10 @@ fn harness() -> Harness {
     h.clip(TONE, 48_000);
     let sound = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&sound);
-    acacia_loader::engine::handle_set_loaded(&sound, definition(Instrument::Single { clip: TONE.into() }));
+    acacia_loader::engine::handle_set_loaded(
+        &sound,
+        acacia_audio_event_model::AudioEvent::from(definition(Instrument::Single { clip: TONE.into() })),
+    );
     h.definitions.insert(SOUND.into(), sound);
     let snapshot = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&snapshot);

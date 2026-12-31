@@ -79,9 +79,7 @@ pub(super) fn parameters(values: &[f32], params: &[AudioEffectParameterInfo]) ->
     values.len() >= params.len()
         && values.iter().all(|value| value.is_finite())
         && values.iter().zip(params).all(|(value, param)| {
-            param
-                .float_bounds()
-                .is_some_and(|(min, max, _)| (min..=max).contains(value))
+            crate::engine::float_bounds(param).is_some_and(|(min, max, _)| (min..=max).contains(value))
         })
 }
 

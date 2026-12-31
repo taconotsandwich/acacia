@@ -2,10 +2,10 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 
-fn idle(name: &str) -> AudioEvent {
+fn idle(name: &str) -> AudioEventDefinition {
     let mut data = definition(Instrument::Programmer { name: name.into() });
     data.name = name.into();
     data
@@ -32,8 +32,8 @@ fn event_table_refusal_is_atomic_and_update_reuses_admitted_slots() {
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(
         retained - baseline,
-        2 * (size_of::<(AudioEventId, crate::event::EventInstance)>() + size_of::<(AudioEventId, Arc<AudioEvent>)>())
-            as u64
+        2 * (size_of::<(AudioEventId, crate::event::EventInstance)>()
+            + size_of::<(AudioEventId, Arc<AudioEventDefinition>)>()) as u64
     );
     let next = h.events.next_id;
     memory.set_limit(None, retained).unwrap();
@@ -69,7 +69,7 @@ fn nested_admission_reserves_space_for_the_parent_temporarily_outside_the_table(
     let mut h = Harness::new(32);
     let child = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&child);
-    acacia_loader::engine::handle_set_loaded(&child, idle("child"));
+    acacia_loader::engine::handle_set_loaded(&child, acacia_audio_event_model::AudioEvent::from(idle("child")));
     h.definitions.insert("child".into(), child);
     let mut parent = definition(Instrument::Nested {
         event: "child".into(),

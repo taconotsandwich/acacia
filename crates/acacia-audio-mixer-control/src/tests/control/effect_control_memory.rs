@@ -32,7 +32,7 @@ fn effect_control_accounts_for_arrays_owned_descriptors_and_shared_parameter_val
     assert!(shared > 0 && shared < reserved);
     assert_eq!(parameters[0].name, "owned gain name");
     assert_eq!(
-        parameters[3].default_value(),
+        acacia_audio_effects::engine::default_value(&parameters[3]),
         AudioEffectParameterValue::from(&[2; 16][..])
     );
     assert_eq!(data.borrowed(), AudioEffectParameterValue::from(&[1][..]));

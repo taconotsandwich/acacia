@@ -2,8 +2,8 @@ use super::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_event_model::{Instrument, StealingMode, Timeline};
 
-fn definition(name: &str) -> AudioEvent {
-    AudioEvent {
+fn definition(name: &str) -> AudioEventDefinition {
+    AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

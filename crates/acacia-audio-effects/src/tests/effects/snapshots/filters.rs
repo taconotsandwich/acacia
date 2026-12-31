@@ -69,7 +69,8 @@ fn processor_snapshots_reject_invalid_modulated_delay_buffers_and_phase() {
         let mut effect = config
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
             .unwrap();
-        let values: [f32; 5] = std::array::from_fn(|index| effect.param(index).unwrap().float().unwrap());
+        let values: [f32; 5] =
+            std::array::from_fn(|index| crate::engine::float_value(&effect.param(index).unwrap()).unwrap());
         for fault in 0..6 {
             let mut lines = vec![0.25f32; 244];
             let mut capacity = 122usize;

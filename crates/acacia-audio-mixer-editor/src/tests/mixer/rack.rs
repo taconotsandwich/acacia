@@ -4,7 +4,7 @@
 
 use acacia_audio::{
     AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
-    AudioEvent, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
+    AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
 
@@ -60,7 +60,10 @@ fn inside(param: &AudioEffectParameterInfo) -> f64 {
 /// The config `kind` makes of `name = value`, written where its place says.
 fn config_with(kind: AudioEffectKind, name: &str, value: f64) -> Option<toml::Table> {
     let mut effect = toml::Table::new();
-    effect.insert("type".to_string(), kind.name().into());
+    effect.insert(
+        "type".to_string(),
+        acacia_audio_effects::engine::effect_name(kind).into(),
+    );
     match param_place(kind, name) {
         ParamPlace::Key(key) => {
             effect.insert(key, value.into());
@@ -97,23 +100,32 @@ fn every_descriptor_a_rack_writes_reaches_the_runtime_config() {
         if kind == AudioEffectKind::ConvolutionReverb {
             continue;
         }
-        for param in kind.params() {
+        for param in acacia_audio_effects::engine::effect_params(kind) {
             let value = inside(param);
             let Some(effect) = config_with(kind, &param.name, value) else {
                 continue;
             };
-            let config: AudioEffectConfig = toml::Value::Table(effect)
-                .try_into()
-                .unwrap_or_else(|error| panic!("{} {}: {error}", kind.name(), param.name));
+            let config: AudioEffectConfig = toml::Value::Table(effect).try_into().unwrap_or_else(|error| {
+                panic!(
+                    "{} {}: {error}",
+                    acacia_audio_effects::engine::effect_name(kind),
+                    param.name
+                )
+            });
             assert_eq!(config.kind(), kind);
             let table = toml::Table::try_from(&config).unwrap();
-            let kept = read_back(kind, &param.name, &table)
-                .unwrap_or_else(|| panic!("{} {} is gone: {table}", kind.name(), param.name));
+            let kept = read_back(kind, &param.name, &table).unwrap_or_else(|| {
+                panic!(
+                    "{} {} is gone: {table}",
+                    acacia_audio_effects::engine::effect_name(kind),
+                    param.name
+                )
+            });
             let kept = kept.as_float().unwrap();
             assert!(
                 (kept - value).abs() < 1e-2,
                 "{} {} kept {kept}, wrote {value}",
-                kind.name(),
+                acacia_audio_effects::engine::effect_name(kind),
                 param.name
             );
             written += 1;
@@ -358,7 +370,7 @@ fn a_value_out_of_range_never_goes_to_the_game() {
 
 #[test]
 fn a_whole_number_parameter_takes_only_whole_numbers_in_its_range() {
-    let steps = AudioEffectParameterInfo::integer("steps", 0, 4, 1);
+    let steps = acacia_audio_effects::engine::integer_parameter("steps", 0, 4, 1);
     assert_eq!(
         parameter_value(&steps, 3.0).unwrap(),
         AudioEffectParameterValue::Integer(3)
@@ -430,7 +442,7 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbu
 
 #[track_caller]
 fn event_chain(text: &str) -> Vec<acacia_audio::AudioEffectPreset> {
-    toml::from_str::<AudioEvent>(text).unwrap().effects
+    toml::from_str::<AudioEventDefinition>(text).unwrap().effects
 }
 
 #[test]

@@ -9,14 +9,14 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
 
-fn reference(name: &str, path: &str) -> AudioEvent {
+fn reference(name: &str, path: &str) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Nested {
         inherit_bus: false,
         inherit_parameters: false,
@@ -27,14 +27,14 @@ fn reference(name: &str, path: &str) -> AudioEvent {
     definition
 }
 
-fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
+fn asset(h: &mut Harness, path: &str, definition: AudioEventDefinition) {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, definition);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(definition));
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id

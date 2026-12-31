@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::mixer::state::render::reflections::ReflectionLimitsInternal;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

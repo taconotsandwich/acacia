@@ -2,6 +2,7 @@
 //! through the runtime's own serde form, so a new runtime field needs no new
 //! lowering.
 
+use acacia_audio_core::engine::AssetReferences;
 use std::collections::HashMap;
 
 use acacia_binary::{Table, Value};

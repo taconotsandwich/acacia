@@ -14,9 +14,9 @@ use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use super::*;
-use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
-use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
-use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
+use acacia_audio_source_graph::engine::replacement::GraphReplacementInternal;
+use acacia_audio_source_graph::engine::replacement::GraphVoiceInternal;
+use acacia_audio_source_graph::engine::replacement::{GraphReplacement, GraphVoice};
 use std::sync::Arc;
 
 fn replacement(log: &mut AudioCommandCaptureLog) -> &mut RecordedGraphReplacementState {

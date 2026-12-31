@@ -61,8 +61,8 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
             let mut original = config
                 .build(64, channels, 1000, &acacia_audio_core::AudioMemory::default())
                 .unwrap();
-            for (index, param) in kind.params().iter().enumerate() {
-                let (min, max, _) = param.float_bounds().unwrap();
+            for (index, param) in crate::engine::effect_params(kind).iter().enumerate() {
+                let (min, max, _) = crate::engine::float_bounds(param).unwrap();
                 original.set_param(index, (min * 0.6 + max * 0.4).into());
             }
             for frames in [41, 2089, 17] {
@@ -84,7 +84,7 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
                 assert_eq!(restored.latency_frames(), original.latency_frames());
             }
             for effect in [&mut original, &mut restored] {
-                let (min, _, _) = kind.params()[0].float_bounds().unwrap();
+                let (min, _, _) = crate::engine::float_bounds(&crate::engine::effect_params(kind)[0]).unwrap();
                 effect.set_param(0, min.into());
                 effect.reset();
             }

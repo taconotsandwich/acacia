@@ -1,6 +1,6 @@
 //! The switch container's panel: which event each label of a parameter plays.
 
-use acacia_audio::{AudioEvent, AudioFade, Instrument, ParameterKind};
+use acacia_audio::{AudioEventDefinition, AudioFade, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     child_options::ChildOptions, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, switch::SwitchCase,
     switch::SwitchContainer,
@@ -47,7 +47,7 @@ audio_panel! {
 }
 
 /// An empty switch on the first of the event's labeled parameters.
-pub(super) fn new_switch(event: &AudioEvent) -> Instrument {
+pub(super) fn new_switch(event: &AudioEventDefinition) -> Instrument {
     let parameter = event
         .parameters
         .iter()
@@ -88,7 +88,7 @@ pub(crate) fn cases_text(cases: &[SwitchCase]) -> String {
         .join("\n")
 }
 
-pub(crate) fn labels_of<'a>(event: &'a AudioEvent, parameter: &str) -> Option<&'a [String]> {
+pub(crate) fn labels_of<'a>(event: &'a AudioEventDefinition, parameter: &str) -> Option<&'a [String]> {
     event
         .parameters
         .iter()
@@ -100,7 +100,7 @@ pub(crate) fn labels_of<'a>(event: &'a AudioEvent, parameter: &str) -> Option<&'
 }
 
 /// What the switch's parameter can say that no case answers.
-pub(super) fn uncased_labels(event: &AudioEvent) -> Vec<String> {
+pub(super) fn uncased_labels(event: &AudioEventDefinition) -> Vec<String> {
     let Instrument::Switch(switch) = &event.instrument else {
         return Vec::new();
     };
@@ -160,7 +160,7 @@ pub fn relabel_cases<S: SwitchLabels>(switch: &mut S, old: &ParameterKind, new: 
 /// runtime would refuse to find apart: every case, and every rule of a music
 /// switch. Indices stay, so what sets the parameter by value, and its default,
 /// still mean the same label.
-pub fn rename_label(event: &mut AudioEvent, old: &str, new: &str) -> Result<(), Diagnostic> {
+pub fn rename_label(event: &mut AudioEventDefinition, old: &str, new: &str) -> Result<(), Diagnostic> {
     let name = match &event.instrument {
         Instrument::Switch(switch) => &switch.parameter,
         Instrument::MusicSwitch(switch) => &switch.parameter,
@@ -199,7 +199,7 @@ fn not_a_switch() -> Diagnostic {
 }
 
 /// The text of a field.
-pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     let Instrument::Switch(switch) = &mut event.instrument else {
         return Err(not_a_switch());
     };
@@ -221,7 +221,7 @@ pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result
 }
 
 /// The press of a button.
-pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     let Instrument::Switch(switch) = &mut event.instrument else {
         return Err(not_a_switch());
     };
@@ -236,7 +236,7 @@ pub(super) fn apply_click(event: &mut AudioEvent, id: &str) -> Result<(), Diagno
 }
 
 /// What a label with no case plays.
-fn uncased_text(event: &AudioEvent, switch: &SwitchContainer) -> String {
+fn uncased_text(event: &AudioEventDefinition, switch: &SwitchContainer) -> String {
     let uncased = uncased_labels(event);
     if uncased.is_empty() {
         return String::new();
@@ -248,7 +248,7 @@ fn uncased_text(event: &AudioEvent, switch: &SwitchContainer) -> String {
     format!("No case for {}: {plays}.", uncased.join("; "))
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
+fn show(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), PanelError> {
     let Instrument::Switch(switch) = &event.instrument else {
         show_part(host, FIELDS, false)?;
         return host.set_text(
@@ -281,7 +281,7 @@ struct SwitchPanel {
 
 impl AudioPanel for SwitchPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
+        let event: AudioEventDefinition = host.document.read()?;
         show(host, &event)
     }
 

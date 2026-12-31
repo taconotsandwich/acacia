@@ -151,7 +151,7 @@ fn ambisonic_matrix_construction_rejects_invalid_directions_rotations_and_layout
             .decoding_matrix(&AudioSpeakerLayout::new(vec![AudioSpeaker::LowFrequency]).unwrap())
             .is_err()
     );
-    assert!(AudioAmbisonicFormat::from_id(2).is_err());
+    assert!(crate::engine::ambisonic_format_from_id(2).is_err());
     assert!(
         format
             .encoding_matrix(Vec3::splat(f32::MAX))

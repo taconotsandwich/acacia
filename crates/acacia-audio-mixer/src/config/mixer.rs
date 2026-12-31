@@ -16,7 +16,7 @@ impl SecondaryOutputRow {
             id => Some(
                 AudioBackend::ALL
                     .into_iter()
-                    .find(|backend| backend.id() == id)
+                    .find(|backend| crate::engine::backend_id(*backend) == id)
                     .ok_or_else(|| AudioBackendError::UnknownBackend(id.to_owned()))?,
             ),
         };

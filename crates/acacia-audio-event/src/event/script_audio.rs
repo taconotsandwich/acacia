@@ -69,7 +69,7 @@ pub struct AudioEventStopped {
     pub event: AudioEventInstance,
 }
 
-/// Script-facing entry points on [`Audio`] for authored [`AudioEvent`]s: the
+/// Script-facing entry points on [`Audio`] for authored [`AudioEventDefinition`]s: the
 /// twins of C# `Audio.CreateEvent`, `Audio.PlayEvent`,
 /// `Audio.RegisterProgrammerCallback`, `Audio.SetGlobalParameter` and
 /// `Audio.GetGlobalParameter`.
@@ -114,7 +114,8 @@ impl AudioEventScriptExt for Audio {
         ctx: &mut ScriptCtx<'_>,
         asset: &AssetHandle<AudioEvent>,
     ) -> Result<AudioEventInstance, AudioError> {
-        let definition = resolve_loaded_asset(asset, "audio event asset")?;
+        let event = resolve_loaded_asset(asset, "audio event asset")?;
+        let definition = Arc::clone(acacia_audio_event_model::engine::event_definition(&event));
         let mut events = ctx.resource_mut::<AudioEvents>().ok_or_else(missing_events)?;
         let id = events.create(definition)?;
         Ok(AudioEventInstance::of(&events, id))
@@ -125,7 +126,8 @@ impl AudioEventScriptExt for Audio {
         asset: &AssetHandle<AudioEvent>,
         options: &AudioEventPlayOptions,
     ) -> Result<AudioEventInstance, AudioError> {
-        let definition = resolve_loaded_asset(asset, "audio event asset")?;
+        let event = resolve_loaded_asset(asset, "audio event asset")?;
+        let definition = Arc::clone(acacia_audio_event_model::engine::event_definition(&event));
         let mut events = ctx.resource_mut::<AudioEvents>().ok_or_else(missing_events)?;
         let id = events.play_event(definition, options)?;
         Ok(AudioEventInstance::of(&events, id))

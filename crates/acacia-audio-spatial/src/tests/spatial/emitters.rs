@@ -2,7 +2,7 @@ use glam::{Quat, Vec3};
 
 use super::*;
 use crate::spatial::rooms::RoomGraph3D;
-use crate::{AudioListener, AudioListenerBlend, AudioPortal, AudioRoom, ListenerState};
+use crate::{AudioListener, AudioListenerBlend, AudioPortal, AudioRoom};
 
 const FAR_LEFT: Vec3 = Vec3::new(-4.0, 0.0, 0.0);
 const FAR_RIGHT: Vec3 = Vec3::new(4.0, 0.0, 0.0);
@@ -21,10 +21,7 @@ fn listeners(positions: &[Vec3]) -> ListenerSet {
         set.set(
             slot,
             Some(AudioListener {
-                state: ListenerState {
-                    position: *position,
-                    ..Default::default()
-                },
+                position: *position,
                 ..Default::default()
             }),
         )

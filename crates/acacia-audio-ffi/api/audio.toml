@@ -162,6 +162,7 @@ fields = [
     { name = "layer_mask", type = "u32" },
     { name = "dimension", type = "u8" },
     { name = "include_triggers", type = "u8" },
+    { name = "surface_materials", type = "u8" },
 ]
 
 [[functions]]

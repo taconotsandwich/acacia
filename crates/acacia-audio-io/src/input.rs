@@ -13,12 +13,11 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_audio_voice::voice::stream::StreamingVoiceProducer;
-use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use convert::Converter;
 use monitor::Monitor;
 use permission::Permission;
 use session::{RetiredMonitors, SessionState};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 pub use monitor::{AudioInputMonitorOptions, MonitorHost, StreamPlay};
 
@@ -100,7 +99,7 @@ pub(crate) mod processing;
 pub mod session;
 
 #[cfg(not(feature = "test-support"))]
-mod session;
+pub(crate) mod session;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 
@@ -163,13 +162,13 @@ pub struct AudioInput {
     #[cfg(feature = "test-support")]
     pub sessions: Vec<(AudioInputSessionId, Weak<Mutex<SessionState>>)>,
     #[cfg(not(feature = "test-support"))]
-    sessions: Vec<(AudioInputSessionId, Weak<Mutex<SessionState>>)>,
+    pub(crate) sessions: Vec<(AudioInputSessionId, Weak<Mutex<SessionState>>)>,
     #[cfg(feature = "test-support")]
     pub retired: RetiredMonitors,
     #[cfg(not(feature = "test-support"))]
-    retired: RetiredMonitors,
+    pub(crate) retired: RetiredMonitors,
     #[cfg(feature = "script-bridge")]
-    managed: std::collections::BTreeMap<AudioInputSessionId, AudioInputSession>,
+    pub(crate) managed: std::collections::BTreeMap<AudioInputSessionId, AudioInputSession>,
     error: Option<String>,
     permission: Permission,
     permission_state: AudioInputPermission,
@@ -344,7 +343,7 @@ impl AudioInput {
         self.microphone = Some(microphone);
         self.refresh_permission();
     }
-    pub fn track(&mut self, session: &AudioInputSession) {
+    fn track(&mut self, session: &AudioInputSession) {
         self.sessions.retain(|(_, session)| session.strong_count() > 0);
         self.sessions.push((session.id(), Arc::downgrade(&session.state)));
     }
@@ -361,64 +360,9 @@ impl AudioInput {
             }
         }
     }
-    #[cfg(feature = "script-bridge")]
-    pub fn retain_managed(&mut self, mut session: AudioInputSession) -> AudioInputSessionId {
-        let id = session.id();
-        session.retired = Arc::clone(&self.retired);
-        self.managed.insert(id, session);
-        id
-    }
-
-    #[cfg(feature = "script-bridge")]
-    pub fn managed_session(&self, id: AudioInputSessionId) -> Result<&AudioInputSession, AudioError> {
-        self.managed.get(&id).ok_or(AudioError::InvalidParameter {
-            name: "input session",
-            reason: "unknown or released session",
-        })
-    }
-
-    #[cfg(feature = "script-bridge")]
-    pub fn managed_session_mut(&mut self, id: AudioInputSessionId) -> Result<&mut AudioInputSession, AudioError> {
-        self.managed.get_mut(&id).ok_or(AudioError::InvalidParameter {
-            name: "input session",
-            reason: "unknown or released session",
-        })
-    }
-    #[cfg(feature = "script-bridge")]
-    pub fn release_managed(&mut self, id: AudioInputSessionId) -> Result<(), AudioError> {
-        self.managed.remove(&id).ok_or(AudioError::InvalidParameter {
-            name: "input session",
-            reason: "unknown or released session",
-        })?;
-        Ok(())
-    }
     #[cfg(any(test, feature = "test-support"))]
     pub fn permission_host(&mut self) -> &mut Permission {
         &mut self.permission
-    }
-
-    /// Reap finished monitors and retired producers, report each session
-    /// whose device was lost to `lost`, and return a permission change since
-    /// the last call.
-    pub fn watch(&mut self, mut lost: impl FnMut(AudioInputSessionId)) -> Option<AudioInputPermission> {
-        self.sessions.retain(|(id, session)| {
-            let Some(session) = session.upgrade() else {
-                return false;
-            };
-            let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
-            #[cfg(target_arch = "wasm32")]
-            session.refresh_format();
-            session.reap_monitor();
-            if session.take_lost() {
-                lost(*id);
-            }
-            true
-        });
-        self.retired
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|producer| !producer.consumer_released());
-        self.take_permission_change()
     }
 }
 

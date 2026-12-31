@@ -128,17 +128,12 @@ internal static class AudioEventDispatcher
                 }
                 break;
             case EngineEventId.AudioBeat:
-                var beat = new AudioBeatEvent(
-                    evt.F640,
-                    evt.U321,
-                    checked((byte)evt.U320),
-                    DspTime(evt.U64Aux, evt.U322)
-                );
+                var beat = new AudioBeatEvent(evt.F640, evt.U321, checked((byte)evt.U320), evt.U64Aux);
                 foreach (var callback in Beats.ToArray())
                     callback.Invoke(beat);
                 break;
             case EngineEventId.AudioBar:
-                var bar = new AudioBarEvent(evt.U321, DspTime(evt.U64Aux, evt.U322));
+                var bar = new AudioBarEvent(evt.U321, evt.U64Aux);
                 foreach (var callback in Bars.ToArray())
                     callback.Invoke(bar);
                 break;
@@ -173,7 +168,7 @@ internal static class AudioEventDispatcher
                     evt.U323,
                     evt.U321,
                     evt.F640,
-                    DspTime(evt.U64Aux, evt.U322)
+                    evt.U64Aux
                 );
                 foreach (var callback in Subdivisions.ToArray())
                     callback.Invoke(subdivision);
@@ -300,12 +295,5 @@ internal static class AudioEventDispatcher
     {
         foreach (var callback in registrations.ToArray())
             callback.Invoke(default);
-    }
-
-    private static double DspTime(ulong dspSample, uint sampleRate)
-    {
-        if (sampleRate == 0)
-            throw new InvalidOperationException("Audio notice sample rate is zero.");
-        return dspSample / (double)sampleRate;
     }
 }

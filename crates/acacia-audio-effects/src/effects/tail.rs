@@ -14,7 +14,7 @@ pub(super) fn bounds(
     index: usize,
     current: f32,
 ) -> (f32, f32) {
-    let Some((min, max, _)) = table[index].float_bounds() else {
+    let Some((min, max, _)) = crate::engine::float_bounds(&table[index]) else {
         return (current, current);
     };
     let mut bounds = (current, current);

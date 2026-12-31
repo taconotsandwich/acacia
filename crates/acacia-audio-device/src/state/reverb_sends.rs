@@ -2,7 +2,7 @@ use super::AudioState;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_spatial::{PreparedAudioReverbZones, PreparedAudioReverbZonesInternal};
+use acacia_audio_spatial::PreparedAudioReverbZones;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 /// Control-side state of the active and pending compiled reverb send snapshots.

@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEventParameterFlags, AudioEvents,
-    AudioFade, AudioMixerSettings, AudioPlugin, EventInstance, EventState, Instrument, Quantization,
+    Audio, AudioBankAsset, AudioClip, AudioError, AudioEventDefinition, AudioEventId, AudioEventParameterFlags,
+    AudioEvents, AudioFade, AudioMixerSettings, AudioPlugin, EventInstance, EventState, Instrument, Quantization,
     engine::AudioState,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
@@ -34,7 +34,7 @@ type Lines = Vec<(String, String)>;
 /// What `starts` starts of the event play with `labels` on its arguments, in
 /// order. The same `seed` gives the same order.
 pub(super) fn rehearse(
-    event: &AudioEvent,
+    event: &AudioEventDefinition,
     dialogue: &DialogueEvent,
     labels: &[String],
     seed: u64,
@@ -62,8 +62,12 @@ fn text(error: AudioError) -> String {
 
 /// A bank of stand-ins, and the event with its lines pointed at them. Only what
 /// the pick reads stays of the event, with its parameters open to the test.
-fn stage(app: &App, event: &AudioEvent, dialogue: &DialogueEvent) -> Result<(AudioEvent, Lines), String> {
-    let template = |name: &str| -> Result<AudioEvent, String> {
+fn stage(
+    app: &App,
+    event: &AudioEventDefinition,
+    dialogue: &DialogueEvent,
+) -> Result<(AudioEventDefinition, Lines), String> {
+    let template = |name: &str| -> Result<AudioEventDefinition, String> {
         parse_document(&event_template(name)).map_err(|diagnostic| diagnostic.message)
     };
     let audio = app.world.resource::<Audio>();
@@ -81,7 +85,7 @@ fn stage(app: &App, event: &AudioEvent, dialogue: &DialogueEvent) -> Result<(Aud
         let mut line = template(name)?;
         line.instrument = Instrument::Single { clip: clip.clone() };
         banks
-            .insert(bank, name, AudioBankAsset::Event(AssetId::new(), Arc::new(line)))
+            .insert(bank, name, AudioBankAsset::Event(AssetId::new(), Arc::new(line.into())))
             .map_err(text)?;
         let reference = banks.asset_reference(bank, name).map_err(text)?;
         lines.push((reference.clone(), shown));

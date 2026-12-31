@@ -5,7 +5,6 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::AudioListener3D;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 
@@ -21,10 +20,7 @@ fn candidate(entity: u32, x: f32) -> Candidate {
             entity: Entity::new(entity, 0),
         },
         listener: AudioListener {
-            state: ListenerState {
-                position: glam::Vec3::X * x,
-                ..Default::default()
-            },
+            position: glam::Vec3::X * x,
             ..Default::default()
         },
         zone_filter: ListenerZoneFilter::default(),
@@ -49,15 +45,15 @@ fn independent_poses_track_velocity_volume_and_weight_without_redundant_commands
     assert_eq!(rx.len(), 2);
     assert_eq!(state.listener(7).unwrap().unwrap().volume, 0.25);
     assert_eq!(state.listener(7).unwrap().unwrap().weight, 3.0);
-    assert_eq!(state.listener(1).unwrap().unwrap().state.velocity, glam::Vec3::ZERO);
+    assert_eq!(state.listener(1).unwrap().unwrap().velocity, glam::Vec3::ZERO);
     rx.try_iter().for_each(drop);
     cache.update(&state, poses, 0.5);
     assert!(rx.is_empty());
-    poses[1].as_mut().unwrap().listener.state.position.x = 2.0;
-    poses[7].as_mut().unwrap().listener.state.position.x = 9.0;
+    poses[1].as_mut().unwrap().listener.position.x = 2.0;
+    poses[7].as_mut().unwrap().listener.position.x = 9.0;
     cache.update(&state, poses, 0.5);
-    assert_eq!(state.listener(1).unwrap().unwrap().state.velocity.x, 4.0);
-    assert_eq!(state.listener(7).unwrap().unwrap().state.velocity.x, -2.0);
+    assert_eq!(state.listener(1).unwrap().unwrap().velocity.x, 4.0);
+    assert_eq!(state.listener(7).unwrap().unwrap().velocity.x, -2.0);
 }
 
 #[test]
@@ -76,7 +72,7 @@ fn one_command_queue_eventually_publishes_every_moving_listener_without_velocity
             } = command
             {
                 seen |= 1 << index;
-                assert_eq!(listener.state.velocity.x, 4.0);
+                assert_eq!(listener.velocity.x, 4.0);
             }
         }
     }
@@ -110,8 +106,8 @@ fn replacement_clears_once_then_retries_the_new_owner_without_old_velocity() {
     else {
         panic!("new owner")
     };
-    assert_eq!(listener.state.position.x, 50.0);
-    assert_eq!(listener.state.velocity, glam::Vec3::ZERO);
+    assert_eq!(listener.position.x, 50.0);
+    assert_eq!(listener.velocity, glam::Vec3::ZERO);
     cache.update(&state, poses, 0.1);
     assert!(rx.is_empty());
     poses[3] = None;
@@ -181,7 +177,6 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
             .listener(7)
             .unwrap()
             .unwrap()
-            .state
             .position
             .x,
         1.0
@@ -194,7 +189,6 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
             .listener(7)
             .unwrap()
             .unwrap()
-            .state
             .position
             .x,
         2.0
@@ -205,8 +199,8 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         .listener(7)
         .unwrap()
         .unwrap();
-    assert_eq!(listener.state.position.x, 3.0);
-    assert_eq!(listener.state.forward, glam::Vec3::NEG_Z);
+    assert_eq!(listener.position.x, 3.0);
+    assert_eq!(listener.forward, glam::Vec3::NEG_Z);
     app.world.get_component_mut::<AudioListener2D>(c).unwrap().index = 3;
     app.run_once();
     assert!(
@@ -226,7 +220,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     let audio_audio = app.world.resource::<Audio>();
     let audio = AudioState::of(&audio_audio);
     assert!(audio.listener(3).unwrap().is_none());
-    assert_eq!(audio.listener(6).unwrap().unwrap().state.position.x, 99.0);
+    assert_eq!(audio.listener(6).unwrap().unwrap().position.x, 99.0);
     assert!(audio.listener(0).unwrap().is_some());
     assert!(rx.try_iter().any(|command| matches!(
         command,

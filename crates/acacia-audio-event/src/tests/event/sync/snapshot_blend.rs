@@ -166,7 +166,7 @@ fn first_gain(h: &mut Harness) -> f32 {
         .unwrap()
         .effect()
         .param(0)
-        .and_then(|value| value.float())
+        .and_then(|value| acacia_audio_effects::engine::float_value(&value))
         .unwrap()
 }
 

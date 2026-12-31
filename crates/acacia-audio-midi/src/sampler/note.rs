@@ -172,7 +172,7 @@ impl Note {
         let region = &instrument.regions[self.region];
         let art = region.articulation.unwrap_or(instrument.articulation);
         let clip = &bank.samples()[region.sample as usize];
-        let AudioClipData::Buffer(data) = &clip.data else {
+        let AudioClipData::Buffer(data) = acacia_audio_core::engine::clip_data(clip) else {
             unreachable!("prepared PCM bank");
         };
         let (lfo_pitch, lfo_gain) = self.lfo(&art, rate);

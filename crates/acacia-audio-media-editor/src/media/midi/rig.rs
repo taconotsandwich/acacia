@@ -241,9 +241,9 @@ impl Audition {
         AuditionStatus {
             sampler: self.monitor.read(),
             bus: self.bus.clone(),
-            samples: self.bank.samples().len(),
-            instruments: self.bank.instruments().len(),
-            decoded_bytes: self.bank.decoded_bytes(),
+            samples: acacia_audio::engine::bank_samples(&self.bank).len(),
+            instruments: acacia_audio::engine::bank_instruments(&self.bank).len(),
+            decoded_bytes: self.bank.info().decoded_bytes,
             routed: self.input.as_ref().map(|input| input.port().name.clone()),
         }
     }

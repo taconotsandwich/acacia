@@ -18,14 +18,6 @@ pub enum AudioAmbisonicFormat {
 }
 
 impl AudioAmbisonicFormat {
-    pub fn from_id(id: u8) -> Result<Self, AudioError> {
-        match id {
-            0 => Ok(Self::Ambix),
-            1 => Ok(Self::Fuma),
-            _ => Err(invalid("unknown first-order ambisonic format")),
-        }
-    }
-
     /// Encode mono PCM at a finite, nonzero direction. Magnitude does not
     /// change gain; distance attenuation remains the caller's responsibility.
     pub fn encoding_matrix(self, direction: Vec3) -> Result<AudioChannelMixMatrix, AudioError> {
@@ -143,7 +135,7 @@ impl AmbisonicFormatInternal for AudioAmbisonicFormat {
     }
 }
 
-fn invalid(reason: &'static str) -> AudioError {
+pub(crate) fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
         name: "ambisonic soundfield",
         reason,

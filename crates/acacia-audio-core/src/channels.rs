@@ -56,13 +56,6 @@ impl AudioSpeaker {
         Self::TopBackCenter,
         Self::TopBackRight,
     ];
-
-    pub fn from_id(id: u8) -> Result<Self, AudioError> {
-        Self::ALL
-            .get(usize::from(id))
-            .copied()
-            .ok_or_else(|| invalid("unknown speaker"))
-    }
 }
 
 pub trait SpeakerInternal {

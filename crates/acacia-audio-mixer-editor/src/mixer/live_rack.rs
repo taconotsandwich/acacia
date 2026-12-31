@@ -90,7 +90,7 @@ pub fn live_chain_text(effects: &[AudioEffectInspection], selected: Option<Audio
         let bypass = if effect.bypass { ", bypassed" } else { "" };
         lines.push(format!(
             "{mark}{index}: {}{bypass}, {}, latency {} frames",
-            effect.kind.name(),
+            acacia_audio_effects::engine::effect_name(effect.kind),
             load_text(&effect.load_state),
             effect.latency_frames
         ));
@@ -192,7 +192,7 @@ impl LiveRack {
             .iter()
             .position(|parameter| parameter.descriptor.name == name)
             .ok_or_else(|| LiveMixError::MissingParameter {
-                kind: playing.kind.name(),
+                kind: acacia_audio_effects::engine::effect_name(playing.kind),
                 name: name.to_owned(),
             })?;
         let value = parameter_value(&playing.parameters[index].descriptor, value)?;
@@ -208,12 +208,15 @@ impl LiveRack {
     ) -> Result<(), LiveMixError> {
         let kind = effect_kind(kind)?;
         let mut effect = toml::Table::new();
-        effect.insert("type".to_string(), kind.name().into());
+        effect.insert(
+            "type".to_string(),
+            acacia_audio_effects::engine::effect_name(kind).into(),
+        );
         let config: AudioEffectConfig =
             toml::Value::Table(effect)
                 .try_into()
                 .map_err(|source| LiveMixError::EffectInitFailed {
-                    kind: kind.name(),
+                    kind: acacia_audio_effects::engine::effect_name(kind),
                     source,
                 })?;
         source.send(AudioLiveEdit::EffectAdd {

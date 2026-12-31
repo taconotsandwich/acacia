@@ -1,6 +1,7 @@
 use super::Instrument;
 use super::parameter_value::invalid;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::AudioTimeStretchQuality};
 
 pub fn validate(instrument: &Instrument, options: AudioTimeStretchOptions) -> Result<(), AudioError> {

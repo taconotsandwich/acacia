@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;
@@ -168,7 +169,7 @@ impl AudioState {
             },
         )?;
         let completion = AudioPcmStreamCompletion::new(VoicePcmStreamCompletion(monitor.clone()));
-        Ok(acacia_audio_pcm::push::AudioPcmStream::from_backend(PcmStreamBackend {
+        Ok(acacia_audio_pcm::engine::pcm_stream_from_backend(PcmStreamBackend {
             producer,
             voice,
             completion,

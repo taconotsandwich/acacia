@@ -131,7 +131,7 @@ impl AudioEffectProcessor for NativeEffect {
         let Some(parameter) = self.definition.parameters.get(index) else {
             return false;
         };
-        let Ok(value) = parameter.clamp(value) else {
+        let Ok(value) = acacia_audio_effects::engine::clamp_value(parameter, value) else {
             return false;
         };
         if !self.instance.set_param(index, &parameters::to_ffi(&value)) {
@@ -141,7 +141,7 @@ impl AudioEffectProcessor for NativeEffect {
         true
     }
     fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>> {
-        self.values.get(index).map(AudioEffectParameterValue::borrowed)
+        self.values.get(index).map(acacia_audio_effects::engine::borrowed_value)
     }
     fn params(&self) -> &[AudioEffectParameterInfo] {
         &self.definition.parameters

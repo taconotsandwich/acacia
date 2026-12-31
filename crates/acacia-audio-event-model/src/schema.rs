@@ -12,7 +12,7 @@ pub use loaders::{
     AudioConversionProfileLoader, AudioLanguageVariantsLoader, AudioReflectSettingsLoader, AudioStateGroupLoader,
     AudioSurfaceMaterialLoader, MidiSamplerDocumentLoader,
 };
-pub use localization::{AudioLanguageVariant, AudioLanguageVariants};
+pub use localization::{AudioLanguageVariant, AudioLanguageVariants, AudioLanguageVariantsDefinition};
 pub use midi_sampler::MidiSamplerDocument;
 pub use state_group::{AudioStateEntry, AudioStateGroup, AudioStateTransition};
 

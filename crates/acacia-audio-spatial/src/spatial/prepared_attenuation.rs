@@ -1,4 +1,4 @@
-use crate::spatial::attenuation::AttenuationModelInternal;
+use crate::spatial::attenuation::{AttenuationModelInternal, AudioAttenuationPoint};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::{ops::Deref, sync::Arc};
 
@@ -25,7 +25,7 @@ pub struct PreparedAttenuation(Storage);
 impl PreparedAttenuation {
     pub fn new(model: AudioAttenuationMode, memory: &AudioMemory) -> Result<Self, AudioError> {
         let bytes = match &model {
-            AudioAttenuationMode::Custom { curve } => curve.capacity() * size_of::<(f32, f32)>(),
+            AudioAttenuationMode::Custom { curve } => curve.capacity() * size_of::<AudioAttenuationPoint>(),
             _ => 0,
         };
         Self::build(bytes, memory, || model)

@@ -111,7 +111,8 @@ impl Program {
                 }
             }
             if let SourceGraphNodeKind::Clip { clip, .. } = &node.kind
-                && let acacia_audio_core::AudioClipData::Streaming { codec, .. } = clips[clip].data
+                && let acacia_audio_core::AudioClipData::Streaming { codec, .. } =
+                    *acacia_audio_core::engine::clip_data(&clips[clip])
                 && !acacia_audio_codec::stream::decoder::codec_enabled(codec)
             {
                 return Err(GraphError::new(
@@ -170,9 +171,12 @@ impl Program {
     }
 
     pub(crate) fn has_streams(&self) -> bool {
-        self.clips
-            .values()
-            .any(|clip| matches!(clip.data, acacia_audio_core::AudioClipData::Streaming { .. }))
+        self.clips.values().any(|clip| {
+            matches!(
+                *acacia_audio_core::engine::clip_data(clip),
+                acacia_audio_core::AudioClipData::Streaming { .. }
+            )
+        })
     }
     pub fn clips(&self) -> impl Iterator<Item = &AudioClip> {
         self.clips.values().map(AsRef::as_ref)
@@ -313,7 +317,7 @@ fn node_state(
                     _ => fail(error.to_string()),
                 })?;
                 for (index, value) in &effect.parameters {
-                    if !processor.set_param(*index, value.borrowed()) {
+                    if !processor.set_param(*index, acacia_audio_effects::engine::borrowed_value(value)) {
                         return Err(fail("effect rejected a preset parameter".into()));
                     }
                 }

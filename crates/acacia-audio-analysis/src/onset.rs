@@ -16,6 +16,7 @@ pub mod snapshot;
 #[cfg(not(feature = "test-support"))]
 mod snapshot;
 
+use acacia_audio_core::engine::ValidateAt;
 use detect::Detector;
 
 pub use shared::OnsetShared;
@@ -90,8 +91,10 @@ pub struct OnsetAnalyzer {
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
-impl AudioOnsetOptions {
-    pub fn validate(&self, sample_rate: u32) -> Result<(AudioSpectrumOptions, usize), AudioError> {
+impl ValidateAt<u32> for AudioOnsetOptions {
+    type Output = (AudioSpectrumOptions, usize);
+
+    fn validate_at(&self, sample_rate: u32) -> Result<Self::Output, AudioError> {
         let options = self;
         let invalid = || AudioError::InvalidParameter {
             name: "onset",
@@ -117,7 +120,7 @@ impl AudioOnsetOptions {
             window: AudioSpectrumWindow::Hann,
             ..Default::default()
         };
-        spectrum_options.validate(sample_rate)?;
+        spectrum_options.validate_at(sample_rate)?;
         let history =
             (f64::from(options.history_ms) * f64::from(sample_rate) / 1000.0 / options.hop_size as f64).ceil() as usize;
         if !(1..=4096).contains(&history) {
@@ -145,7 +148,7 @@ impl OnsetAnalyzer {
         event_capacity: usize,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
-        let (spectrum_options, history) = options.validate(sample_rate)?;
+        let (spectrum_options, history) = options.validate_at(sample_rate)?;
         // crossbeam-channel 0.5.17 stores one stamp beside each queued event.
         // This covers its bounded slot array; private channel bookkeeping is separate.
         #[cfg(target_has_atomic = "64")]

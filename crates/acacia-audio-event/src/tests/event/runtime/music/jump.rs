@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -45,26 +45,26 @@ fn jump_to(target: &str, sync: MusicSync, quantization: Quantization) -> EventTr
 }
 
 /// A constant source that jumps to the event called `target`.
-fn source_to(target: &str, sync: MusicSync, quantization: Quantization) -> AudioEvent {
+fn source_to(target: &str, sync: MusicSync, quantization: Quantization) -> AudioEventDefinition {
     let mut data = definition(Instrument::Single { clip: "source".into() });
     data.timeline.transitions = vec![jump_to(target, sync, quantization)];
     data
 }
 
-fn destination() -> AudioEvent {
+fn destination() -> AudioEventDefinition {
     definition(Instrument::Single {
         clip: "destination".into(),
     })
 }
 
-fn load(h: &mut Harness, path: &str, data: AudioEvent) {
+fn load(h: &mut Harness, path: &str, data: AudioEventDefinition) {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, data);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(data));
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     h.clip("source", 8 * SECOND);
     if !h.clips.contains_key("destination") {
         // One second of ramp, so a sample's value is its clip position in seconds.
@@ -171,7 +171,7 @@ fn exit_cue_without_an_authored_exit_is_the_end_of_the_clip_or_of_the_loop() {
 }
 
 /// Keep a clip the test already put in place.
-fn begin_short(h: &mut Harness, data: AudioEvent) -> AudioEventId {
+fn begin_short(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     ramp(h, "destination", SECOND);
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -227,7 +227,7 @@ fn pending_destination_waits_and_then_takes_the_next_boundary() {
     assert!(output.iter().all(|sample| *sample > 0.1));
     assert_eq!(status(&h, id).phase, AudioTransitionPhase::WaitingForData);
 
-    acacia_loader::engine::handle_set_loaded(&pending, destination());
+    acacia_loader::engine::handle_set_loaded(&pending, destination().into());
     h.tick();
     assert_eq!(status(&h, id).start_sample, Some(48_000));
     let lead = h.beat.clock_sample() as usize;

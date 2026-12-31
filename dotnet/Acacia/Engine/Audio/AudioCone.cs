@@ -11,8 +11,6 @@ public readonly record struct AudioCone
     public float OuterGain { get; init; } = 1f;
     public Vector3 Forward { get; init; } = Vector3.UnitZ;
 
-    public static AudioCone Omnidirectional => new();
-
     internal void Validate()
     {
         float forwardLength = Forward.LengthSquared();

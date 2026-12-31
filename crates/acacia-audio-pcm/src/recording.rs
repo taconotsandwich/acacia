@@ -113,15 +113,15 @@ impl AudioRecording {
             let mut samples = vec![0.0; count];
             let (_, rest) = self.consumer.pop_partial_slice(&mut samples);
             debug_assert!(rest.is_empty());
-            AudioClip {
+            acacia_audio_core::engine::clip_with_metadata(
                 metadata,
-                load_type: acacia_audio_core::AudioClipLoadType::Buffer,
-                data: acacia_audio_core::AudioClipData::Buffer(samples.into()),
-                sample_rate: self.format.sample_rate,
-                channels: self.format.channels,
-                frames: status.frames,
-                duration: status.frames as f64 / f64::from(self.format.sample_rate),
-            }
+                acacia_audio_core::AudioClipLoadType::Buffer,
+                acacia_audio_core::AudioClipData::Buffer(samples.into()),
+                self.format.sample_rate,
+                self.format.channels,
+                status.frames,
+                status.frames as f64 / f64::from(self.format.sample_rate),
+            )
         };
         let clip = match output {
             Some(output) => output.finish(build),

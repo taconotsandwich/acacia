@@ -43,7 +43,7 @@ impl<'a> RecordedGraphClip<&'a AudioClipMetadata, &'a [f32]> {
     pub(super) fn capture(clip: &'a AudioClip) -> Self {
         Self {
             metadata: clip.metadata.as_ref(),
-            data: match &clip.data {
+            data: match acacia_audio_core::engine::clip_data(clip) {
                 AudioClipData::Buffer(samples) => RecordedGraphAsset::Buffer { samples },
                 AudioClipData::Streaming { codec, .. } => RecordedGraphAsset::Streaming { codec: *codec },
             },
@@ -67,14 +67,16 @@ impl RecordedGraphClip {
     pub(super) fn prepare(self, memory: &acacia_audio_core::AudioMemory) -> Result<Arc<AudioClip>, AudioError> {
         memory.allocate_clip_owner(|| {
             let metadata = memory.allocate_metadata(self.metadata.storage_bytes()?, || Ok(self.metadata))?;
-            let make = |data: AudioClipData| AudioClip {
-                load_type: data.load_type(),
-                data,
-                metadata,
-                sample_rate: self.sample_rate,
-                channels: self.channels,
-                frames: self.frames,
-                duration: self.duration,
+            let make = |data: AudioClipData| {
+                acacia_audio_core::engine::clip_with_metadata(
+                    metadata,
+                    data.load_type(),
+                    data,
+                    self.sample_rate,
+                    self.channels,
+                    self.frames,
+                    self.duration,
+                )
             };
             match self.data {
                 RecordedGraphAsset::Buffer { samples } => {
@@ -153,16 +155,17 @@ impl RecordedGraphClipSource {
             Self::Buffer { samples } => {
                 let working = (samples.capacity() as u64 + samples.len() as u64) * 4;
                 let restored = memory.allocate_clip(working, None, || {
-                    Ok(AudioClip {
-                        data: AudioClipData::Buffer(samples.into()),
-                        load_type: acacia_audio_core::AudioClipLoadType::Buffer,
-                        ..clip.clone()
+                    Ok({
+                        let mut changed = clip.clone();
+                        *acacia_audio_core::engine::clip_data_mut(&mut changed) = AudioClipData::Buffer(samples.into());
+                        changed.load_type = acacia_audio_core::AudioClipLoadType::Buffer;
+                        changed
                     })
                 })?;
-                let AudioClipData::Buffer(samples) = restored.data else {
+                let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&restored) else {
                     unreachable!("restored recorded PCM")
                 };
-                VoiceSampleSource::Buffer(samples)
+                VoiceSampleSource::Buffer(samples.clone())
             }
             Self::Stream { stream } => VoiceSampleSource::Stream(streams.prepare(stream)?.claim()),
         })

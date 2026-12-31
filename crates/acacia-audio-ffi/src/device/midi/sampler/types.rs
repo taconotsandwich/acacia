@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_midi::{MidiQueueOptions, sampler::MidiSamplerOptions, sampler::MidiSamplerStatus};
 
 /// The sampler configuration a script passed, refused when a flag is out of

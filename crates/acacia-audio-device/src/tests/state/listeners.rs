@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
     spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet,
     spatial::listeners::ListenerZoneFilter,
 };
@@ -22,10 +22,7 @@ use acacia_audio_mixer::{
 
 fn listener(x: f32) -> AudioListener {
     AudioListener {
-        state: ListenerState {
-            position: glam::Vec3::X * x,
-            ..Default::default()
-        },
+        position: glam::Vec3::X * x,
         ..Default::default()
     }
 }

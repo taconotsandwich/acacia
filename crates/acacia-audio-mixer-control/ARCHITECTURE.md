@@ -32,7 +32,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `control` | `AudioMixer`, `MixerParts`, `BusInfo`, `VcaInfo`; bus and VCA volume, mute, solo and pause queries and setters |
 | `control::effect_control`, `control::handles`, `control::effects` | `EffectControl`, `EffectParameters`, `AudioEffectLoadState`; add, move, remove, bypass and cost queries by `AudioEffect`; slot replacement |
 | `control::impulse_response`, `control::preset` | `PendingImpulse` and `update_impulse_responses` (`convolution`); `apply_preset` and its asset `loading` |
-| `control::routing`, `control::modulation`, `control::automation` | Sends and `Sidechain` settings; bus modulators; `AutomationHost` and the curve scheduling it shares with device voice state |
+| `control::routing`, `control::modulation`, `control::automation` | Sends and `Sidechain` settings; bus modulators; bus automation |
 | `control::snapshots`, `control::compensation` | Snapshot registration, activation and `update_snapshots`; `set_latency_compensation` |
 | `control::spectrum`, `control::constant_q`, `control::onset`, `control::loudness`, `control::envelope` | Analysis taps per bus; spectrum, constant-Q and onset need `analysis` |
 | `control::pcm`, `control::capture` | `subscribe_pcm`, `start_recording`, `reap_pcm`; WAV bus capture (`wav`) |
@@ -40,6 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `preset`, `preset::assets` | `PreparedPreset`, `PlayPresetOptions`, `PresetPlayOptions`; `PendingAssets`, `PendingPresetLoad` (`convolution`) |
 | `inspection` | `AudioBusInspection`, `AudioVcaInspection`, `AudioEffectInspection`, `AudioEffectParameterInspection`, `AudioVoiceInspection` |
 | `fixture`, `test_effect`, `control::custom_effect_workload` | `MixerFixture`, a mixer without a device; a typed test effect; the custom effect workload (tests and `test-support`) |
+| `engine` | `AutomationHost` and the curve scheduling the bus mixer shares with device voice state |
 
 ## Key types
 

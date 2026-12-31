@@ -19,33 +19,41 @@ fn a_buffered_clip_is_the_same_version_only_when_every_field_and_allocation_matc
     let clip = buffered();
     assert!(same(&clip, &clip.clone()));
     let differing = [
-        AudioClip {
-            sample_rate: 24_000,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            changed.sample_rate = 24_000;
+            changed
         },
-        AudioClip {
-            channels: 2,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            changed.channels = 2;
+            changed
         },
-        AudioClip {
-            frames: 2,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            changed.frames = 2;
+            changed
         },
-        AudioClip {
-            duration: 1.0,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            changed.duration = 1.0;
+            changed
         },
-        AudioClip {
-            load_type: AudioClipLoadType::Streaming,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            changed.load_type = AudioClipLoadType::Streaming;
+            changed
         },
-        AudioClip {
-            metadata: buffered().metadata,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            changed.metadata = buffered().metadata;
+            changed
         },
-        AudioClip {
-            data: buffered().data,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            *acacia_audio_core::engine::clip_data_mut(&mut changed) =
+                acacia_audio_core::engine::clip_data(&buffered()).clone();
+            changed
         },
     ];
     for other in &differing {
@@ -57,7 +65,7 @@ fn a_buffered_clip_is_the_same_version_only_when_every_field_and_allocation_matc
 #[test]
 fn a_streamed_clip_is_the_same_version_only_with_its_path_codec_and_bytes() {
     let bytes: Arc<[u8]> = vec![0; 8].into();
-    let clip = AudioClip::streaming_encoded(
+    let clip = acacia_audio_core::engine::streaming_encoded_clip(
         "voice.wav".into(),
         AudioCodec::Wav,
         bytes.clone(),
@@ -66,13 +74,14 @@ fn a_streamed_clip_is_the_same_version_only_with_its_path_codec_and_bytes() {
         4,
         4.0 / 48_000.0,
     );
-    let with = |path: &str, codec: AudioCodec, encoded: Option<Arc<[u8]>>| AudioClip {
-        data: AudioClipData::Streaming {
+    let with = |path: &str, codec: AudioCodec, encoded: Option<Arc<[u8]>>| {
+        let mut changed = clip.clone();
+        *acacia_audio_core::engine::clip_data_mut(&mut changed) = AudioClipData::Streaming {
             path: Path::new(path).into(),
             codec,
             encoded,
-        },
-        ..clip.clone()
+        };
+        changed
     };
     assert!(same(&clip, &clip.clone()));
     assert!(same(&clip, &with("voice.wav", AudioCodec::Wav, Some(bytes.clone()))));
@@ -83,9 +92,11 @@ fn a_streamed_clip_is_the_same_version_only_with_its_path_codec_and_bytes() {
         with("voice.wav", AudioCodec::Vorbis, Some(bytes.clone())),
         with("voice.wav", AudioCodec::Wav, Some(vec![0; 8].into())),
         on_disk,
-        AudioClip {
-            data: buffered().data,
-            ..clip.clone()
+        {
+            let mut changed = clip.clone();
+            *acacia_audio_core::engine::clip_data_mut(&mut changed) =
+                acacia_audio_core::engine::clip_data(&buffered()).clone();
+            changed
         },
     ];
     for other in &differing {
@@ -100,10 +111,13 @@ fn a_document_is_the_same_version_when_its_identity_and_value_are_equal() {
     let document = |id: AssetId, reference: &str| {
         BankAsset::LanguageVariants(
             id,
-            Arc::new(AudioLanguageVariants {
-                reference: reference.into(),
-                variants: Vec::new(),
-            }),
+            Arc::new(
+                acacia_audio_event_model::schema::AudioLanguageVariantsDefinition {
+                    reference: reference.into(),
+                    variants: Vec::new(),
+                }
+                .into(),
+            ),
         )
     };
     assert!(document(id, "voice/en").same_version(&document(id, "voice/en")));

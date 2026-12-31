@@ -65,7 +65,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
         .unwrap();
     let clip = banks.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
     assert_eq!(clip.frames, 4);
-    let AudioClipData::Buffer(samples) = &clip.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&clip) else {
         panic!("buffered clip expected");
     };
     assert_eq!(&**samples, &[0.25, -0.25, 0.5, 0.0]);
@@ -149,7 +149,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
     let clip = banks.asset::<AudioClip>(id, "a").unwrap().get().unwrap();
     let AudioClipData::Streaming {
         encoded: Some(encoded), ..
-    } = &clip.data
+    } = acacia_audio_core::engine::clip_data(&clip)
     else {
         panic!("encoded stream expected");
     };
@@ -427,7 +427,7 @@ fn bank_byte_loading_copies_its_input_and_a_refusal_keeps_nothing() {
         .set_limit(Some(AudioMemoryCategory::Samples), bytes.len() as u64 - 1)
         .unwrap();
     assert!(matches!(
-        budget.load_clip_bytes(id, "tone", &bytes, options),
+        crate::engine::load_clip_bytes(&budget, id, "tone", &bytes, options),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(budget.asset_names(id).unwrap().is_empty());
@@ -435,18 +435,18 @@ fn bank_byte_loading_copies_its_input_and_a_refusal_keeps_nothing() {
 
     let banks = AudioBanks::default();
     let id = banks.create("bytes").unwrap();
-    assert!(banks.load_clip_bytes(id, "", &bytes, options).is_err());
-    assert!(banks.load_clip_bytes(AudioBank(0), "tone", &bytes, options).is_err());
-    assert!(banks.load_clip_bytes(id, "tone", b"noise", options).is_err());
+    assert!(crate::engine::load_clip_bytes(&banks, id, "", &bytes, options).is_err());
+    assert!(crate::engine::load_clip_bytes(&banks, AudioBank(0), "tone", &bytes, options).is_err());
+    assert!(crate::engine::load_clip_bytes(&banks, id, "tone", b"noise", options).is_err());
     assert!(banks.asset_names(id).unwrap().is_empty());
     assert_eq!(banks.memory().samples().resident_bytes(), 0);
 
-    banks.load_clip_bytes(id, "tone", &bytes, options).unwrap();
-    assert!(banks.load_clip_bytes(id, "tone", &bytes, options).is_err());
+    crate::engine::load_clip_bytes(&banks, id, "tone", &bytes, options).unwrap();
+    assert!(crate::engine::load_clip_bytes(&banks, id, "tone", &bytes, options).is_err());
     let clip = banks.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
     let AudioClipData::Streaming {
         encoded: Some(encoded), ..
-    } = &clip.data
+    } = acacia_audio_core::engine::clip_data(&clip)
     else {
         panic!("byte-backed stream expected");
     };

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_capture_api::BorrowedSampleBits;
 #[derive(Serialize, Deserialize)]
-pub(in crate::runtime) enum SavedSample<A = Vec<u32>> {
+pub(in crate::engine) enum SavedSample<A = Vec<u32>> {
     Audio(A),
     Float(u32),
     Integer(i32),
@@ -10,7 +10,7 @@ pub(in crate::runtime) enum SavedSample<A = Vec<u32>> {
 }
 
 impl<'a> SavedSample<BorrowedSampleBits<'a>> {
-    pub(in crate::runtime) fn capture(value: &'a Sample) -> Self {
+    pub(in crate::engine) fn capture(value: &'a Sample) -> Self {
         match value {
             Sample::Audio(value) => Self::Audio(BorrowedSampleBits(value)),
             Sample::Float(value) => Self::Float(value.to_bits()),
@@ -22,7 +22,7 @@ impl<'a> SavedSample<BorrowedSampleBits<'a>> {
 }
 
 impl SavedSample {
-    pub(in crate::runtime) fn prepare(self, expected: &Sample) -> Result<Sample, AudioProcessorSnapshotError> {
+    pub(in crate::engine) fn prepare(self, expected: &Sample) -> Result<Sample, AudioProcessorSnapshotError> {
         Ok(match (self, expected) {
             (Self::Audio(values), Sample::Audio(_)) if values.len() == acacia_audio_core::MAX_AUDIO_CHANNELS => {
                 Sample::Audio(std::array::from_fn(|index| f32::from_bits(values[index])))

@@ -2,7 +2,6 @@ use crate::AudioState;
 use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
-use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::{
     spatial::hrtf::AudioSpatializer, spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
@@ -167,10 +166,7 @@ fn heard_by_two(listeners: AudioListenerSelection) -> (Vec<f32>, Vec<VoiceTap>) 
         .set_listener(
             1,
             Some(AudioListener {
-                state: ListenerState {
-                    position: SECOND_LISTENER,
-                    ..Default::default()
-                },
+                position: SECOND_LISTENER,
                 ..Default::default()
             }),
         )

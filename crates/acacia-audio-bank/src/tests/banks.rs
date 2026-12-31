@@ -199,7 +199,7 @@ fn banks_keep_encoded_payloads_distinct_from_pcm_and_reject_stale_handles() {
     let banks = AudioBanks::default();
     let id = banks.create("stream").unwrap();
     let bytes: Arc<[u8]> = vec![0; 128].into();
-    let source = AudioClip::streaming_encoded(
+    let source = acacia_audio_core::engine::streaming_encoded_clip(
         "stream.wav".into(),
         AudioCodec::Wav,
         bytes.clone(),

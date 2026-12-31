@@ -4,10 +4,7 @@ use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_
 
 fn at(x: f32, weight: f32) -> AudioListener {
     AudioListener {
-        state: ListenerState {
-            position: Vec3::X * x,
-            ..Default::default()
-        },
+        position: Vec3::X * x,
         weight,
         ..Default::default()
     }
@@ -213,31 +210,19 @@ fn invalid_updates_leave_the_previous_listener_intact() {
             ..Default::default()
         },
         AudioListener {
-            state: ListenerState {
-                position: Vec3::NAN,
-                ..Default::default()
-            },
+            position: Vec3::NAN,
             ..Default::default()
         },
         AudioListener {
-            state: ListenerState {
-                velocity: Vec3::INFINITY,
-                ..Default::default()
-            },
+            velocity: Vec3::INFINITY,
             ..Default::default()
         },
         AudioListener {
-            state: ListenerState {
-                forward: Vec3::ZERO,
-                ..Default::default()
-            },
+            forward: Vec3::ZERO,
             ..Default::default()
         },
         AudioListener {
-            state: ListenerState {
-                up: Vec3::Z,
-                ..Default::default()
-            },
+            up: Vec3::Z,
             ..Default::default()
         },
     ] {
@@ -266,7 +251,7 @@ fn serialized_listener_sets_validate_orientation_and_round_trip_empty_slots() {
         serde_json::from_value::<ListenerSet>(encoded.clone()).unwrap(),
         listeners
     );
-    encoded["slots"][7]["state"]["up"] = serde_json::json!([0.0, 0.0, 1.0]);
+    encoded["slots"][7]["up"] = serde_json::json!([0.0, 0.0, 1.0]);
     assert!(serde_json::from_value::<ListenerSet>(encoded).is_err());
 }
 

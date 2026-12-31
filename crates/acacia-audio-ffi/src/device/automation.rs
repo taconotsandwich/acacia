@@ -107,7 +107,7 @@ fn edit(
         Ok(target) => target,
         Err(error) => return error,
     };
-    let handle = AudioAutomation::from_parts(id, target);
+    let handle = acacia_audio_clock::engine::automation_from_parts(id, target);
     change(target, |state| voice(state, handle), |mixer| bus(mixer, handle))
         .map_or_else(|error| error, |()| StatusCode::Ok)
 }
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_audio_automation_schedule(
                 |state| state.schedule_automation(target, &points),
                 |mixer| mixer.schedule_automation(target, &points),
             )
-            .map(AudioAutomation::id),
+            .map(acacia_audio_clock::engine::automation_id),
         )
     })
 }
@@ -269,7 +269,7 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
         let Ok(target) = resolve_target(target) else {
             return -1;
         };
-        let handle = AudioAutomation::from_parts(id, target);
+        let handle = acacia_audio_clock::engine::automation_from_parts(id, target);
         let copy = |points: &[AudioAutomationPoint]| {
             if let Some(front) = out.get_mut(..points.len()) {
                 for (slot, point) in front.iter_mut().zip(points) {

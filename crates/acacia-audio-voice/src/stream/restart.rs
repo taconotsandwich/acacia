@@ -1,5 +1,6 @@
 use acacia_audio_codec::StreamBufferOptionsInternal;
 use acacia_audio_core::AudioClipMetadataInternal;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
     Arc,
@@ -77,7 +78,7 @@ impl GraphStreamContext<'_> {
     /// entirely in this cache; long assets keep decoding on the normal worker.
     pub fn open(self, clip: &AudioClip, looping: bool) -> Result<GraphStream, AudioError> {
         self.buffers.validate()?;
-        let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
+        let AudioClipData::Streaming { path, codec, encoded } = acacia_audio_core::engine::clip_data(clip) else {
             unreachable!("stream clip")
         };
         let source = encoded.as_ref().map_or_else(
@@ -171,22 +172,22 @@ pub(super) fn decode_prefix(
                 *sample = 0.0;
             }
         }
-        Ok(AudioClip {
+        Ok(acacia_audio_core::engine::clip_with_metadata(
             metadata,
-            load_type: acacia_audio_core::AudioClipLoadType::Buffer,
-            data: AudioClipData::Buffer(prefix.into()),
-            sample_rate: clip.sample_rate,
-            channels: clip.channels,
-            frames: read as u64,
-            duration: read as f64 / f64::from(clip.sample_rate),
-        })
+            acacia_audio_core::AudioClipLoadType::Buffer,
+            AudioClipData::Buffer(prefix.into()),
+            clip.sample_rate,
+            clip.channels,
+            read as u64,
+            read as f64 / f64::from(clip.sample_rate),
+        ))
     })?;
     drop(decoder);
-    let AudioClipData::Buffer(pcm) = cached.data else {
+    let AudioClipData::Buffer(pcm) = acacia_audio_core::engine::clip_data(&cached) else {
         unreachable!("decoded prefix")
     };
     Ok(DecodedPrefix {
-        pcm,
+        pcm: pcm.clone(),
         frames: read,
         ended,
     })

@@ -1,4 +1,4 @@
-use acacia_audio_core::{AudioAmbisonicFormat, AudioError};
+use acacia_audio_core::AudioAmbisonicFormat;
 use glam::Quat;
 use serde::{Deserialize, Serialize};
 
@@ -28,15 +28,6 @@ impl Default for AudioAmbisonicOptions {
             rotation: Quat::IDENTITY,
             space: AudioAmbisonicSpace::World,
         }
-    }
-}
-
-impl AudioAmbisonicOptions {
-    pub fn validate(self) -> Result<Self, AudioError> {
-        Ok(Self {
-            rotation: acacia_audio_core::channels::ambisonics::normalize_rotation(self.rotation)?,
-            ..self
-        })
     }
 }
 

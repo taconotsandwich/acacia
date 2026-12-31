@@ -18,8 +18,8 @@ use acacia_audio_mixer::{
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_spatial::{
-    schema::AudioPortal, schema::AudioRoom, schema::AudioSurfaceMaterial, spatial::ListenerState,
-    spatial::listeners::AudioListener, spatial::occlusion::AudioOcclusion,
+    schema::AudioPortal, schema::AudioRoom, schema::AudioSurfaceMaterialDefinition, spatial::listeners::AudioListener,
+    spatial::occlusion::AudioOcclusion,
 };
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
@@ -85,11 +85,11 @@ fn brick_in_a_bank(app: &App) -> String {
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(
         &handle,
-        AudioSurfaceMaterial {
+        acacia_audio_spatial::schema::AudioSurfaceMaterial::from(AudioSurfaceMaterialDefinition {
             name: "Brick".into(),
             transmission: BRICK,
             absorption: [0.0; 3],
-        },
+        }),
     );
     banks
         .insert(bank, "brick", AudioBankAsset::try_from(&handle).unwrap())
@@ -124,10 +124,7 @@ fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
 
 fn listen_at(app: &App, position: Vec3) {
     let listener = AudioListener {
-        state: ListenerState {
-            position,
-            ..Default::default()
-        },
+        position,
         ..Default::default()
     };
     let audio_audio = app.world.resource::<Audio>();

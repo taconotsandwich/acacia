@@ -65,7 +65,7 @@ public class MidiFileTests
         Array.Fill(source, (byte)0);
         Assert.Equal(MidiFileFormat.SingleTrack, file.Info.Format);
         Assert.Equal((ushort)96, file.Info.Division.TicksPerQuarter);
-        Assert.False(file.Info.Division.IsTimeCode);
+        Assert.Equal(MidiFileDivisionKind.TicksPerQuarter, file.Info.Division.Kind);
         Assert.Null(file.Info.Division.FrameRate);
         Assert.Null(file.Info.Division.TicksPerFrame);
         Assert.Equal((ushort)1, file.Info.TrackCount);
@@ -73,6 +73,8 @@ public class MidiFileTests
         Assert.Equal(new MidiFileTrackInfo(192, 3), file.GetTrack(0));
         var note = file.GetEvent(0, 1);
         Assert.Equal(new MidiFileEventInfo(96, 3, MidiFileEventKind.Channel, 0), note.Info);
+        Assert.Equal(96ul, note.Tick);
+        Assert.Equal(MidiFileEventKind.Channel, note.Kind);
         Assert.Equal(new byte[] { 0x92, 61, 90 }, note.ToArray());
         byte[] copy = note.ToArray();
         copy[1] = 1;
@@ -170,7 +172,7 @@ public class MidiFileTests
         Assert.Equal(48_000ul, second.Info.DurationFrames);
         Assert.Equal((ushort)1, second.GetEvent(1).Track);
         using var smpte = MidiFile.Parse(memory, Bytes(0, 0xe30a, [0x82, 0x2c, 0xff, 0x2f, 0]));
-        Assert.True(smpte.Info.Division.IsTimeCode);
+        Assert.Equal(MidiFileDivisionKind.TimeCode, smpte.Info.Division.Kind);
         Assert.Null(smpte.Info.Division.TicksPerQuarter);
         Assert.Equal(MidiFrameRate.DropFrame30, smpte.Info.Division.FrameRate);
         Assert.Equal((byte)10, smpte.Info.Division.TicksPerFrame);
@@ -208,12 +210,12 @@ public class MidiFileTests
             );
         }
         using var file = MidiFile.Parse(memory, bytes);
-        Assert.Throws<InvalidOperationException>(() => file.GetTrack(1));
-        Assert.Throws<InvalidOperationException>(() => file.GetEvent(0, 2));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => file.GetTrack(1));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => file.GetEvent(0, 2));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => file.CreateTimeline(1, 48_000));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => file.CreateTimeline(0, 0));
         using var timeline = file.CreateTimeline(0, 48_000);
-        Assert.Throws<InvalidOperationException>(() => timeline.GetEvent(2));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => timeline.GetEvent(2));
         Assert.Throws<InvalidOperationException>(() => timeline.CreatePlayback(0));
     }
 }

@@ -105,8 +105,7 @@ pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
             pcm::register::<acacia_audio_io::AudioInput, _>(
                 out,
                 |input| {
-                    input
-                        .managed_session(AudioInputSessionId(session))?
+                    acacia_audio_io::engine::managed_input(input, AudioInputSessionId(session))?
                         .start_file_recording(path, options)
                 },
                 ManagedSubscriptions::insert_file_recording,

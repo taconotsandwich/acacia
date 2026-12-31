@@ -1,5 +1,5 @@
 use super::*;
-use crate::{AudioListener, ListenerState};
+use crate::AudioListener;
 use acacia_zone::{ZoneGeometry3D, ZoneShape3D};
 use glam::Quat;
 
@@ -174,10 +174,7 @@ fn invalid_components_are_left_out_and_reported() {
 fn paths_cover_only_the_selected_listeners() {
     let graph = graph(&house(), &[portal("Hall", Some("Kitchen"), 0.5)]);
     let at = |position| AudioListener {
-        state: ListenerState {
-            position,
-            ..Default::default()
-        },
+        position,
         ..Default::default()
     };
     let mut listeners = ListenerSet::default();

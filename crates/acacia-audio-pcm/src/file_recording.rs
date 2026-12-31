@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -160,7 +161,7 @@ pub fn start(
     let pcm_options = AudioPcmOptions {
         capacity_frames: u32::try_from(capacity_frames).map_err(|_| invalid("queue is too large"))?,
     };
-    pcm_options.validate(format)?;
+    pcm_options.validate_at(format)?;
     let (tap, subscription) = subscribe(format, clock, pcm_options, memory)?;
     let shared = Arc::new(Shared {
         status: Mutex::new(AudioFileRecordingStatus {

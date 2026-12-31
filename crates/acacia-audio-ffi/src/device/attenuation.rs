@@ -4,7 +4,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::AttenuationModelInternal;
-use acacia_audio_spatial::{spatial::attenuation::AudioAttenuation, spatial::attenuation::AudioAttenuationMode};
+use acacia_audio_spatial::spatial::attenuation::{AudioAttenuation, AudioAttenuationMode, AudioAttenuationPoint};
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -85,7 +85,7 @@ fn inherited(
         };
     }
     if let AudioAttenuationMode::Custom { curve } = model.as_ref() {
-        validate_curve(curve.iter().copied())?;
+        validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
     }
     let storage = reserve(model.copy_storage_bytes(), memory)?;
     Ok((
@@ -121,9 +121,12 @@ pub fn explicit(
         3 => AudioAttenuationMode::Logarithmic,
         4 => {
             validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
-            storage = reserve(curve.len() * size_of::<(f32, f32)>(), memory)?;
+            storage = reserve(curve.len() * size_of::<AudioAttenuationPoint>(), memory)?;
             AudioAttenuationMode::Custom {
-                curve: curve.iter().map(|point| (point.distance, point.gain)).collect(),
+                curve: curve
+                    .iter()
+                    .map(|&FfiAudioAttenuationPoint { distance, gain }| AudioAttenuationPoint { distance, gain })
+                    .collect(),
             }
         }
         _ => return Err(invalid("model must be in 0..=4")),

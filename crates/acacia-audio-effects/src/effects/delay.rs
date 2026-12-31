@@ -177,7 +177,7 @@ impl AudioEffectProcessor for Delay {
     }
 
     fn name(&self) -> &'static str {
-        AudioEffectKind::Delay.name()
+        crate::engine::effect_name(AudioEffectKind::Delay)
     }
 
     fn kind(&self) -> AudioEffectKind {

@@ -14,8 +14,8 @@ enum Data {
         replacement: Option<acacia_audio_midi::MidiSampleBank>,
     },
     Graph {
-        current: Arc<acacia_audio_source_graph::runtime::GraphAssets>,
-        replacement: Option<Arc<acacia_audio_source_graph::runtime::GraphAssets>>,
+        current: Arc<acacia_audio_source_graph::engine::GraphAssets>,
+        replacement: Option<Arc<acacia_audio_source_graph::engine::GraphAssets>>,
     },
 }
 
@@ -40,10 +40,12 @@ impl Samples {
                 })?
             } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
                 let current = sampler.capture_bank();
-                let replacement = midi_replacement(voice).filter(|bank| !current.shares_storage(bank));
+                let replacement = midi_replacement(voice)
+                    .filter(|bank| !acacia_audio_midi::engine::banks_share_storage(current, bank));
                 let bytes = current
-                    .decoded_bytes()
-                    .checked_add(replacement.map_or(0, |bank| bank.decoded_bytes()))?;
+                    .info()
+                    .decoded_bytes
+                    .checked_add(replacement.map_or(0, |bank| bank.info().decoded_bytes))?;
                 usize::try_from(bytes).ok()?
             } else {
                 Self::pcm(voice)
@@ -154,7 +156,7 @@ fn midi_replacement(voice: &ActiveVoice) -> Option<&acacia_audio_midi::MidiSampl
     }
 }
 
-fn restore_graph(graph: &mut crate::RecordedGraph, assets: &acacia_audio_source_graph::runtime::GraphAssets) -> bool {
+fn restore_graph(graph: &mut crate::RecordedGraph, assets: &acacia_audio_source_graph::engine::GraphAssets) -> bool {
     use crate::{RecordedGraphAsset, RecordedGraphClipSource};
     use acacia_audio_core::AudioClipData;
     if graph.clips.len() != assets.clips_len() {
@@ -164,7 +166,7 @@ fn restore_graph(graph: &mut crate::RecordedGraph, assets: &acacia_audio_source_
         let Some(asset) = assets.clip(name) else {
             return false;
         };
-        match (&mut clip.data, &asset.data) {
+        match (&mut clip.data, acacia_audio_core::engine::clip_data(asset)) {
             (RecordedGraphAsset::Buffer { samples }, AudioClipData::Buffer(data)) if samples.is_empty() => {
                 *samples = data.to_vec()
             }

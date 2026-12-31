@@ -1,5 +1,6 @@
 mod status;
 
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 pub use status::AudioStreamBufferStatus;
 
@@ -58,8 +59,8 @@ impl Default for AudioStreamBufferOptions {
     }
 }
 
-impl AudioStreamBufferOptions {
-    pub fn validate(self) -> Result<(), AudioError> {
+impl Validate for AudioStreamBufferOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         if !(1..=10_000).contains(&self.ring_ms) {
             return Err(AudioError::InvalidParameter {
                 name: "stream_ring_ms",

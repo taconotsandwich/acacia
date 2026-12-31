@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -7,8 +8,8 @@ pub struct AudioOcclusion {
     pub obstruction: f32,
 }
 
-impl AudioOcclusion {
-    pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
+impl Validate for AudioOcclusion {
+    fn validate(&self) -> Result<(), acacia_audio_core::AudioError> {
         let params = self;
         if [params.occlusion, params.obstruction]
             .into_iter()

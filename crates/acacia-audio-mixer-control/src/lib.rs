@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod control;
+pub mod engine;
 pub mod inspection;
 pub mod preset;
 

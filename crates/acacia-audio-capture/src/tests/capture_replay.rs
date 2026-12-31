@@ -407,8 +407,8 @@ fn a_stream_playing_at_the_checkpoint_replays_from_its_recorded_reads() {
 fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
     use acacia_audio_mixer::graph_runtime::instantiate_source_graph;
     use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
-    use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
-    use acacia_audio_source_graph::runtime::replacement::{
+    use acacia_audio_source_graph::engine::GraphRendererControlInternal;
+    use acacia_audio_source_graph::engine::replacement::{
         GraphReplacement, GraphReplacementInternal, GraphVoice, GraphVoiceInternal,
     };
     use acacia_audio_source_graph::{AudioGraphPin, AudioSourceGraph};

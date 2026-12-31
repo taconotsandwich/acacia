@@ -54,19 +54,23 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
     assert_eq!(managed.len(), AudioEffectKind::ALL.len());
     let expected: BTreeMap<_, _> = AudioEffectKind::ALL
         .iter()
-        .map(|kind| (kind.name().to_string(), *kind as usize))
+        .map(|kind| {
+            (
+                acacia_audio_effects::engine::effect_name(*kind).to_string(),
+                *kind as usize,
+            )
+        })
         .collect();
     assert_eq!(managed["AudioEffectKind"], expected);
     for kind in AudioEffectKind::ALL {
         assert_eq!(AudioEffectKind::try_from(kind as u8).unwrap(), kind);
         if kind == AudioEffectKind::Custom {
-            assert!(kind.params().is_empty());
+            assert!(acacia_audio_effects::engine::effect_params(kind).is_empty());
             assert!(AudioEffectConfig::for_kind(kind).is_err());
             continue;
         }
-        let name = format!("Audio{}Param", kind.name());
-        let expected: BTreeMap<_, _> = kind
-            .params()
+        let name = format!("Audio{}Param", acacia_audio_effects::engine::effect_name(kind));
+        let expected: BTreeMap<_, _> = acacia_audio_effects::engine::effect_params(kind)
             .iter()
             .enumerate()
             .map(|(index, param)| (pascal(&param.name), index))
@@ -75,12 +79,12 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
         let config = AudioEffectConfig::for_kind(kind).unwrap();
         let effect = config.build(512, 2, 48_000, &memory).unwrap();
         assert_eq!(effect.kind(), kind);
-        for (index, param) in kind.params().iter().enumerate() {
+        for (index, param) in acacia_audio_effects::engine::effect_params(kind).iter().enumerate() {
             assert_eq!(
                 effect.param(index),
-                Some(param.default_value()),
+                Some(acacia_audio_effects::engine::default_value(param)),
                 "{} / {}",
-                kind.name(),
+                acacia_audio_effects::engine::effect_name(kind),
                 param.name
             );
         }

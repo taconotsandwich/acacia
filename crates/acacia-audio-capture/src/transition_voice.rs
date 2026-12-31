@@ -3,6 +3,7 @@ use super::{
     effects::BorrowedEffectChain,
     source::{BorrowedPlayback, BorrowedSource},
 };
+use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 

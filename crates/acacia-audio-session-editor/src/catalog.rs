@@ -1,7 +1,7 @@
 //! The events, state groups and mixer of the whole project, read as they are saved.
 
 use acacia_app::{SettingsDecodeError, SettingsError, SettingsProvider};
-use acacia_audio::{AudioEvent, AudioMixerSettings, AudioStateGroup};
+use acacia_audio::{AudioEventDefinition, AudioMixerSettings, AudioStateGroup};
 use acacia_editor_rs::{EditorContext, EditorContextError};
 
 use crate::document::{DocumentError, DocumentSession, MIXER_SETTINGS_PATH, host};
@@ -42,7 +42,7 @@ pub fn load_mixer(text: &str) -> Result<AudioMixerSettings, CatalogError> {
 }
 
 /// Events, each with the path of its document.
-pub type PathedEvents = Vec<(String, AudioEvent)>;
+pub type PathedEvents = Vec<(String, AudioEventDefinition)>;
 
 #[derive(Default)]
 pub struct ProjectDocuments {

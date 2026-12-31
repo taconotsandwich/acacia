@@ -53,8 +53,12 @@ impl<H: ControlHost> AudioMixer<H> {
                 let value = self.snapshot_effect_value(bus, slot, param, base);
                 effect.set_param(param, value.into());
                 if value != base {
-                    mirror.snapshot_values[param] =
-                        Some(effect.param(param).and_then(|value| value.float()).unwrap_or(value));
+                    mirror.snapshot_values[param] = Some(
+                        effect
+                            .param(param)
+                            .and_then(|value| acacia_audio_effects::engine::float_value(&value))
+                            .unwrap_or(value),
+                    );
                 }
             }
         }
@@ -101,11 +105,13 @@ impl<H: ControlHost> AudioMixer<H> {
     ) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
-        let value = self.buses[bus_index].effects[slot]
-            .as_ref()
-            .expect("validated effect")
-            .clamp_value(index, value.into())?
-            .prepare(&self.memory)?;
+        let value = acacia_audio_effects::PreparedAudioEffectParameterValue::new(
+            &self.buses[bus_index].effects[slot]
+                .as_ref()
+                .expect("validated effect")
+                .clamp_value(index, value.into())?,
+            &self.memory,
+        )?;
         let effective = if let Some(base) = value.float() {
             self.clamp_effect_value(bus, slot, index, self.snapshot_effect_value(bus, slot, index, base))?
                 .into()

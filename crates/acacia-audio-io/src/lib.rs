@@ -17,6 +17,7 @@ pub mod device_config;
 #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
 pub mod device_pcm;
 pub mod devices;
+pub mod engine;
 pub mod input;
 pub mod output;
 pub mod runtime_control;

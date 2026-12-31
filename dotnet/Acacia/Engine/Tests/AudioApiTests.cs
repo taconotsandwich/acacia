@@ -526,8 +526,8 @@ public class AudioApiTests
         Assert.Equal(new AudioVoice(42), effect.Voice);
         Assert.Throws<InvalidOperationException>(() => effect.Bus);
         Assert.Equal(2, effect.Slot);
-        Assert.Throws<ArgumentNullException>(() => voice.GetSend(null!));
-        Assert.Throws<InvalidOperationException>(() => voice.GetSend(AudioMixer.MasterBus));
+        Assert.Throws<ArgumentNullException>(() => voice.GetSendLevel(null!));
+        Assert.Throws<InvalidOperationException>(() => voice.GetSendLevel(AudioMixer.MasterBus));
     }
 
     [Fact]
@@ -549,7 +549,7 @@ public class AudioApiTests
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             AudioMixer.MusicBus.SetSend(AudioMixer.SfxBus, -0.1f)
         );
-        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.GetSend(null!));
+        Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.GetSendLevel(null!));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.RemoveSend(null!));
         Assert.Throws<ArgumentNullException>(() => AudioMixer.MusicBus.SetSidechain(null!, AudioSidechain.Default));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>

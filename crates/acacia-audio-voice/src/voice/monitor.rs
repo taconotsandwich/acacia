@@ -154,7 +154,7 @@ impl AudioVoiceMonitor {
 
     pub fn read(&self) -> AudioVoiceStatus {
         let packed = self.0.status.load(Ordering::Acquire);
-        let state = AudioRenderState::from_code((packed & 15) as u8);
+        let state = acacia_audio_core::engine::render_state_from_code((packed & 15) as u8);
         AudioVoiceStatus {
             state,
             dsp_sample: packed >> 4,
@@ -345,7 +345,9 @@ impl AudioVoiceMonitorInternal for AudioVoiceMonitor {
         let mut current = self.0.status.load(Ordering::Acquire);
         loop {
             let old_state = current & 15;
-            if AudioRenderState::from_code(old_state as u8).is_terminal() || old_state == state as u64 {
+            if acacia_audio_core::engine::render_state_from_code(old_state as u8).is_terminal()
+                || old_state == state as u64
+            {
                 return;
             }
             match self

@@ -15,9 +15,9 @@ impl TypedEffect {
         Self {
             parameters: vec![
                 AudioEffectParameterInfo::new("gain", 0.0, 4.0, 1.0),
-                AudioEffectParameterInfo::integer("steps", -4, 4, 1),
-                AudioEffectParameterInfo::boolean("enabled", true),
-                AudioEffectParameterInfo::data("curve", 16, &[1]),
+                acacia_audio_effects::engine::integer_parameter("steps", -4, 4, 1),
+                acacia_audio_effects::engine::boolean_parameter("enabled", true),
+                acacia_audio_effects::engine::data_parameter("curve", 16, &[1]),
             ],
             values: vec![
                 1.0.into(),
@@ -47,7 +47,7 @@ impl AudioEffectProcessor for TypedEffect {
         let AudioEffectParameterValue::Data(data) = &self.values[3] else {
             unreachable!()
         };
-        let gain = self.values[0].float().unwrap()
+        let gain = acacia_audio_effects::engine::float_value(&self.values[0]).unwrap()
             * steps as f32
             * u8::from(enabled) as f32
             * data.first().copied().unwrap_or_default() as f32;
@@ -63,7 +63,7 @@ impl AudioEffectProcessor for TypedEffect {
         let Some(parameter) = self.parameters.get(index) else {
             return false;
         };
-        let Ok(value) = parameter.clamp(value) else {
+        let Ok(value) = acacia_audio_effects::engine::clamp_value(parameter, value) else {
             return false;
         };
         match (&mut self.values[index], value) {
@@ -79,7 +79,7 @@ impl AudioEffectProcessor for TypedEffect {
         true
     }
     fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>> {
-        self.values.get(index).map(AudioEffectParameterValue::borrowed)
+        self.values.get(index).map(acacia_audio_effects::engine::borrowed_value)
     }
     fn params(&self) -> &[AudioEffectParameterInfo] {
         &self.parameters

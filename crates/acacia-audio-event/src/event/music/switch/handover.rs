@@ -2,9 +2,9 @@
 //! that sample and waits for it, and the stops go once it is certain to sound.
 
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_event_model::engine::loaded_event;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::music_switch::MusicSwitchContainerInternal as _;
-use acacia_loader::Handle;
 
 use super::SwitchTick;
 use crate::event::music::boundary::music_boundary;
@@ -128,7 +128,7 @@ impl AudioEvents {
         let destination = match handover.destination {
             Some(destination) => destination,
             None => {
-                let Some(definition) = instance.nested.pending.as_ref().and_then(Handle::get) else {
+                let Some(definition) = instance.nested.pending.as_ref().and_then(loaded_event) else {
                     return Ok(false);
                 };
                 let entry = MusicEntry {

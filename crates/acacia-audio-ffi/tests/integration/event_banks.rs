@@ -51,9 +51,10 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
     })
     .expect("no world is bound");
     assert_eq!(
-        acacia_scripting_core::assets::loaded_asset::<AudioEvent>(output)
-            .unwrap()
-            .name,
+        acacia_audio_event_model::engine::event_definition(
+            &acacia_scripting_core::assets::loaded_asset::<AudioEvent>(output).unwrap()
+        )
+        .name,
         "dialogue"
     );
     release_asset_handle(output).unwrap();

@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::ValidateAt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
@@ -114,8 +115,10 @@ pub struct EnvelopeAnalyzer {
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
-impl AudioEnvelopeOptions {
-    pub fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
+impl ValidateAt<u32> for AudioEnvelopeOptions {
+    type Output = ();
+
+    fn validate_at(&self, sample_rate: u32) -> Result<Self::Output, AudioError> {
         let options = self;
         if sample_rate == 0
             || !options.attack_ms.is_finite()
@@ -139,7 +142,7 @@ impl EnvelopeAnalyzer {
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
-        options.validate(sample_rate)?;
+        options.validate_at(sample_rate)?;
         let reservation =
             crate::memory::AnalysisReservation::new(memory, size_of::<Self>(), size_of::<EnvelopeShared>())?;
         let mut analyzer = Self {

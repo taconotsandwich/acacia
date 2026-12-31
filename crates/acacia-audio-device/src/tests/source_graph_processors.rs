@@ -86,7 +86,7 @@ fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
     for invalid in [
         clip(&[], 12),
         clip(&[1.0; 2], 2),
-        Arc::new(AudioClip::streaming(
+        Arc::new(acacia_audio_core::engine::streaming_clip(
             "ir.wav".into(),
             AudioCodec::Wav,
             48_000,
@@ -336,7 +336,13 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
                 SourceGraphNodeKind::Input {
                     name: "parameter".into(),
                     signal: AudioGraphSignal::Float,
-                    default: Some(AudioGraphValue::Float(kind.params()[0].float_bounds().unwrap().2)),
+                    default: Some(AudioGraphValue::Float(
+                        acacia_audio_effects::engine::float_bounds(
+                            &acacia_audio_effects::engine::effect_params(kind)[0],
+                        )
+                        .unwrap()
+                        .2,
+                    )),
                 },
             )
             .connect(pin(1, "audio"), pin(2, "audio"))
@@ -363,7 +369,11 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             .set_graph_value(
                 voice,
                 "parameter",
-                AudioGraphValue::Float(kind.params()[0].float_bounds().unwrap().0),
+                AudioGraphValue::Float(
+                    acacia_audio_effects::engine::float_bounds(&acacia_audio_effects::engine::effect_params(kind)[0])
+                        .unwrap()
+                        .0,
+                ),
                 32,
             )
             .unwrap();

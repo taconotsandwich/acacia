@@ -39,7 +39,7 @@ fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
         SessionState::from_capture(None, reader, format(48_000, 1, 48_000, 1)).unwrap(),
         Arc::clone(&input.retired),
     );
-    input.track(&session);
+    acacia_audio_io::engine::track_input_session(input, &session);
     (writer, session)
 }
 
@@ -49,8 +49,8 @@ fn releasing_a_managed_session_rejects_stale_ids_without_touching_another_captur
     let mut input = AudioInput::new();
     let (_, first) = attach(&mut input);
     let (_, second) = attach(&mut input);
-    let first = input.retain_managed(first);
-    let second = input.retain_managed(second);
+    let first = acacia_audio_io::engine::retain_managed_input(&mut input, first);
+    let second = acacia_audio_io::engine::retain_managed_input(&mut input, second);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(input);
     enter_world(&mut world, |_| {
@@ -72,8 +72,8 @@ fn suspension_crosses_the_abi_and_inspection_without_losing_the_session() {
     let (_, reader) = ring(16, 1, &clock);
     let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();
-    input.track(&session);
-    let id = input.retain_managed(session).0;
+    acacia_audio_io::engine::track_input_session(&mut input, &session);
+    let id = acacia_audio_io::engine::retain_managed_input(&mut input, session).0;
     let mut world = acacia_ecs::World::new();
     world.insert_resource(input);
     enter_world(&mut world, |scope| {

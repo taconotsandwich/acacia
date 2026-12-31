@@ -186,12 +186,12 @@ internal static class ManagedAudioMemory
         try {
             memory.SetLimit(analysisBefore.ReservedBytes, AudioMemoryCategory.Analysis);
             bool refused = false;
-            try { using var rejected = AudioClipAnalysis.Create(clip.Asset, memory); }
+            try { using var rejected = new AudioClipAnalysis(clip.Asset, memory); }
             catch (InvalidOperationException) { refused = true; }
             Expect.IsTrue(refused);
             Expect.Equal(before.ReservedBytes, memory.Usage().ReservedBytes);
             memory.SetLimit(analysisBefore.LimitBytes, AudioMemoryCategory.Analysis);
-            var preparing = Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
+            var preparing = Task.Run(() => new AudioClipAnalysis(clip.Asset, memory));
             while (!preparing.IsCompleted) await test.Wait.Frames(1);
             var prepared = preparing.GetAwaiter().GetResult();
             job = prepared;

@@ -743,7 +743,7 @@ impl PreparedAudioReverbZones {
                 return out;
             }
             for (slot, listener) in listeners.iter() {
-                if !listener.enabled || !listener.state.position.is_finite() {
+                if !listener.enabled || !listener.position.is_finite() {
                     continue;
                 }
                 let filter = listeners.zone_filter(slot);
@@ -754,7 +754,7 @@ impl PreparedAudioReverbZones {
                         evaluate_dimension_with(
                             &self.dim_2d,
                             &mut self.scratch,
-                            listener.state.position.truncate(),
+                            listener.position.truncate(),
                             filter.layers,
                             listener_bit,
                             |geom, point| {
@@ -771,7 +771,7 @@ impl PreparedAudioReverbZones {
                         evaluate_dimension_with(
                             &self.dim_3d,
                             &mut self.scratch,
-                            listener.state.position,
+                            listener.position,
                             filter.layers,
                             listener_bit,
                             |geom, point| {
@@ -917,24 +917,8 @@ pub(crate) fn evaluate_dimension_with<G, P: Copy, F: FnMut(&NormalizedItem, f64)
     }
 }
 
-#[doc(hidden)]
-pub trait PreparedAudioReverbZonesInternal {
-    fn recorded(&self) -> &RecordedAudioReverbZones;
-}
-
-impl PreparedAudioReverbZonesInternal for PreparedAudioReverbZones {
-    fn recorded(&self) -> &RecordedAudioReverbZones {
+impl PreparedAudioReverbZones {
+    pub fn recorded(&self) -> &RecordedAudioReverbZones {
         &self.recorded
-    }
-}
-
-#[doc(hidden)]
-pub trait RecordedAudioReverbZonesInternal {
-    fn into_prepared_snapshot(self) -> Result<PreparedAudioReverbZones, AudioError>;
-}
-
-impl RecordedAudioReverbZonesInternal for RecordedAudioReverbZones {
-    fn into_prepared_snapshot(self) -> Result<PreparedAudioReverbZones, AudioError> {
-        self.into_prepared()
     }
 }

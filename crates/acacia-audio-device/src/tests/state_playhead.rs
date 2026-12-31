@@ -140,7 +140,7 @@ mod streamed {
             writer.write_sample(frame as f32 / FRAMES as f32).unwrap();
         }
         writer.finalize().unwrap();
-        AudioClip::streaming_encoded(
+        acacia_audio_core::engine::streaming_encoded_clip(
             PathBuf::new(),
             AudioCodec::Wav,
             bytes.into_inner().into(),

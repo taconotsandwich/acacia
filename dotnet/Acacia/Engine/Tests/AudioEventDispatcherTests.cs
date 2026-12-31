@@ -53,13 +53,13 @@ public class AudioEventDispatcherTests : IDisposable
         });
         using var beat = AudioClock.OnBeat(value =>
         {
-            Assert.Equal(new AudioBeatEvent(4, 2, 1, 2), value);
+            Assert.Equal(new AudioBeatEvent(4, 2, 1, 96_000), value);
             Assert.Equal(thread, System.Environment.CurrentManagedThreadId);
             seen.Add("beat");
         });
         using var bar = AudioClock.OnBar(value =>
         {
-            Assert.Equal(new AudioBarEvent(2, 2), value);
+            Assert.Equal(new AudioBarEvent(2, 96_000), value);
             seen.Add("bar");
         });
         using var programmer = Audio.Audio.RegisterProgrammerCallback(dialogue, value =>
@@ -283,7 +283,7 @@ public class AudioEventDispatcherTests : IDisposable
         );
         using var subdivision = AudioClock.OnSubdivision(value =>
         {
-            Assert.Equal(new AudioSubdivisionEvent(Quantization.NextSixteenthNote, 3, 2, 4.75, 0.25), value);
+            Assert.Equal(new AudioSubdivisionEvent(Quantization.NextSixteenthNote, 3, 2, 4.75, 12_000), value);
             seen.Add("subdivision");
         });
         using var devices = AudioDevices.OnListChanged(value =>
@@ -449,7 +449,7 @@ public class AudioEventDispatcherTests : IDisposable
                 },
                 Array.Empty<byte>()
             );
-            Assert.Equal(new AudioSubdivisionEvent(grid, 2, 4, 9.75, 9.75), seen[^1]);
+            Assert.Equal(new AudioSubdivisionEvent(grid, 2, 4, 9.75, 468_000), seen[^1]);
         }
         Assert.Equal(4, seen.Count);
     }

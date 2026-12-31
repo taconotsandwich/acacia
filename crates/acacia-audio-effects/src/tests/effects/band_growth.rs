@@ -235,11 +235,17 @@ fn old_snapshots_put_a_used_new_band_back_at_rest() {
     let mut eq = build(EQ, RATE);
     eq.set_param(Eq::AIR_GAIN_DB, (6.0).into());
     eq.restore_snapshot(PINS[0].snapshot).unwrap();
-    assert_eq!(eq.param(Eq::AIR_GAIN_DB).unwrap().float(), Some(0.0));
+    assert_eq!(
+        crate::engine::float_value(&eq.param(Eq::AIR_GAIN_DB).unwrap()),
+        Some(0.0)
+    );
     let mut multiband = build(MULTIBAND, RATE);
     multiband.set_param(MultibandDynamics::TOP_MIX, (1.0).into());
     multiband.restore_snapshot(PINS[1].snapshot).unwrap();
-    assert_eq!(multiband.param(MultibandDynamics::TOP_MIX).unwrap().float(), Some(0.0));
+    assert_eq!(
+        crate::engine::float_value(&multiband.param(MultibandDynamics::TOP_MIX).unwrap()),
+        Some(0.0)
+    );
     let mut samples = noise(0xACE1_2B47, FRAMES);
     render(multiband.as_mut(), &mut samples, None, CHECKPOINT..FRAMES, RATE);
     assert_pinned(

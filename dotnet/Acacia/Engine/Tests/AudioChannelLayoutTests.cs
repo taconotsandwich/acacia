@@ -48,8 +48,8 @@ public class AudioChannelLayoutTests
         float half = MathF.Sqrt(0.5f);
         Assert.Equal(1 + 12 * half, output[0], 5);
         Assert.Equal(2 + 20 * half, output[1], 5);
-        Assert.Equal(0f, matrix[0, 3]);
-        Assert.Equal(0f, matrix[1, 3]);
+        Assert.Equal(0f, matrix.GetGain(0, 3));
+        Assert.Equal(0f, matrix.GetGain(1, 3));
     }
 
     [Fact]
@@ -87,12 +87,14 @@ public class AudioChannelLayoutTests
         );
         Assert.Throws<ArgumentException>(() => matrix.Process(output, output));
         Assert.Equal(new float[] { -2, 2, -4, 6 }, output);
-        AudioException gain = AudioExceptionTests.Refused(AudioError.InvalidParameter, () => matrix[0, 0] = float.NaN);
+        AudioException gain = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
+            matrix.SetGain(0, 0, float.NaN)
+        );
         Assert.Equal(
             "invalid audio parameter channel layout: matrix channel index must be in range and gain must be finite",
             gain.Message
         );
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => matrix[2, 0] = 1);
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => matrix.SetGain(2, 0, 1));
         AudioException connections = AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             _ = new AudioChannelMixMatrix(2, 2, new float[3])
         );
@@ -101,7 +103,10 @@ public class AudioChannelLayoutTests
                 + "matrix requires 1..=64 input/output channels and exactly one finite gain per connection",
             connections.Message
         );
-        matrix[0, 1] = 0.5f;
+        Assert.Null(matrix.GetGain(2, 0));
+        Assert.Null(matrix.GetGain(0, -1));
+        matrix.SetGain(0, 1, 0.5f);
+        Assert.Equal(0.5f, matrix.GetGain(0, 1));
         matrix.Process([1, 2, 3, 4], output);
         Assert.Equal(new float[] { 1, 2, 2, 6 }, output);
         matrix.Process([], []);

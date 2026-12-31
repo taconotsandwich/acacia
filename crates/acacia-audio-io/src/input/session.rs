@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::lock_input_session;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
     input::types::AudioInputPosition,
@@ -9,18 +10,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputSessionId(pub u64);
-pub(super) type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
+pub type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
 
 pub struct AudioInputSession {
     id: AudioInputSessionId,
     #[cfg(feature = "test-support")]
     pub state: Arc<Mutex<SessionState>>,
     #[cfg(not(feature = "test-support"))]
-    pub(super) state: Arc<Mutex<SessionState>>,
+    pub(crate) state: Arc<Mutex<SessionState>>,
     #[cfg(feature = "test-support")]
     pub retired: RetiredMonitors,
     #[cfg(not(feature = "test-support"))]
-    pub(super) retired: RetiredMonitors,
+    pub(crate) retired: RetiredMonitors,
 }
 
 impl std::fmt::Debug for AudioInputSession {
@@ -47,37 +48,33 @@ impl AudioInputSession {
     pub fn id(&self) -> AudioInputSessionId {
         self.id
     }
-    pub fn lock(&self) -> MutexGuard<'_, SessionState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     pub fn stop(&mut self) {
-        self.lock().stop();
+        lock_input_session(self).stop();
     }
     pub fn is_capturing(&self) -> bool {
-        self.lock().is_capturing()
+        lock_input_session(self).is_capturing()
     }
     /// Live delivery is suspended during manual rendering or an OS audio
     /// interruption. The session stays open and queued PCM remains readable.
     pub fn is_suspended(&self) -> bool {
-        self.lock().is_suspended()
+        lock_input_session(self).is_suspended()
     }
     pub fn format(&self) -> Option<AudioInputFormat> {
-        self.lock().format()
+        lock_input_session(self).format()
     }
     pub fn available_frames(&self) -> usize {
-        self.lock().available_frames()
+        lock_input_session(self).available_frames()
     }
     /// Read a continuous span and its first-frame timestamp. The span can
     /// be shorter than `out`; call again to drain subsequent device blocks.
     pub fn read(&mut self, out: &mut [f32]) -> Result<AudioPcmRead, AudioError> {
-        self.lock().read(out)
+        lock_input_session(self).read(out)
     }
     pub fn position(&self) -> AudioInputPosition {
-        self.lock().position()
+        lock_input_session(self).position()
     }
     pub fn diagnostics(&self) -> AudioInputDiagnostics {
-        self.lock().diagnostics()
+        lock_input_session(self).diagnostics()
     }
     /// Subscribe at the stable capture format, before the main reader's
     /// conversion. Reads and overflow are independent of other readers.
@@ -117,7 +114,7 @@ impl AudioInputSession {
             Option<&acacia_audio_core::AudioMemory>,
         ) -> Result<(acacia_audio_pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
-        let state = self.lock();
+        let state = lock_input_session(self);
         let capture = state
             .capture
             .as_ref()
@@ -132,10 +129,10 @@ impl AudioInputSession {
     }
 
     pub fn processing_status(&self) -> Option<AudioInputProcessingStatus> {
-        self.lock().processing_status()
+        lock_input_session(self).processing_status()
     }
     pub fn error(&self) -> Option<String> {
-        self.lock().error().map(str::to_owned)
+        lock_input_session(self).error().map(str::to_owned)
     }
     /// Play the microphone on a bus and return the voice, which `Audio`
     /// controls like any other: volume, pan, pause, stop. A running monitor
@@ -146,7 +143,7 @@ impl AudioInputSession {
         audio: &mut impl MonitorHost,
         options: &AudioInputMonitorOptions,
     ) -> Result<acacia_audio_core::AudioVoiceId, AudioError> {
-        self.lock().monitor(audio, options)
+        lock_input_session(self).monitor(audio, options)
     }
     /// Stop the monitor voice behind `fade`. The capture keeps running.
     pub fn stop_monitor(
@@ -154,14 +151,14 @@ impl AudioInputSession {
         audio: &mut impl MonitorHost,
         fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError> {
-        self.lock().stop_monitor(audio, fade)
+        lock_input_session(self).stop_monitor(audio, fade)
     }
     pub fn monitor_voice(&self) -> Option<acacia_audio_core::AudioVoiceId> {
-        self.lock().monitor_voice()
+        lock_input_session(self).monitor_voice()
     }
 
     pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
-        self.lock().monitor_drift()
+        lock_input_session(self).monitor_drift()
     }
     #[cfg(any(test, feature = "test-support"))]
     pub fn with_capture(reader: CaptureReader, format: AudioInputFormat) -> Result<Self, AudioError> {
@@ -215,7 +212,7 @@ impl SessionState {
 
 impl Drop for AudioInputSession {
     fn drop(&mut self) {
-        let mut state = self.lock();
+        let mut state = lock_input_session(self);
         state.stop();
         self.retired
             .lock()
@@ -342,7 +339,7 @@ impl SessionState {
     /// Fill in what the browser reports about the device once its stream
     /// opens.
     #[cfg(target_arch = "wasm32")]
-    pub(super) fn refresh_format(&mut self) {
+    pub(crate) fn refresh_format(&mut self) {
         if let Some(capture) = &mut self.capture
             && let Some(identity) = capture._owner.as_ref().and_then(web::Owner::take_identity)
         {

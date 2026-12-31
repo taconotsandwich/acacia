@@ -4,7 +4,7 @@ use super::{
 };
 
 use acacia_audio_source_graph::ReplayGraphInputs;
-use acacia_audio_source_graph::runtime::prepare::storage::Storage;
+use acacia_audio_source_graph::engine::prepare::storage::Storage;
 
 use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioError;

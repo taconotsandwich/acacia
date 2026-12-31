@@ -21,5 +21,5 @@ public readonly record struct AudioInputMonitorOptions
     /// <summary>
     /// Clock correction; null uses a fixed ratio. Buffering may grow to fit the output block and filter.
     /// </summary>
-    internal AudioInputDriftOptions? Drift { get; init; } = new AudioInputDriftOptions();
+    public AudioInputDriftOptions? Drift { get; init; } = new AudioInputDriftOptions();
 }

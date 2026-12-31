@@ -175,8 +175,8 @@ pub(super) fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
     let (writer, reader) = ring(RING_FRAMES, usize::from(channels), &clock(RATE));
     let session = AudioInputSession::with_capture(reader, format(RATE, channels, RATE, channels)).unwrap();
     let mut input = AudioInput::new();
-    input.track(&session);
-    let session = input.retain_managed(session).0;
+    acacia_audio_io::engine::track_input_session(&mut input, &session);
+    let session = acacia_audio_io::engine::retain_managed_input(&mut input, session).0;
     let mut world = World::new();
     world.insert_resource(input);
     (world, writer, session)
@@ -184,12 +184,7 @@ pub(super) fn capturing_world(channels: u16) -> (World, CaptureWriter, u64) {
 
 /// What the managed session behind `session` reports, read in the world.
 fn session_in<T>(world: &World, session: u64, read: impl FnOnce(&AudioInputSession) -> T) -> T {
-    read(
-        world
-            .resource::<AudioInput>()
-            .managed_session(AudioInputSessionId(session))
-            .unwrap(),
-    )
+    read(acacia_audio_io::engine::managed_input(&world.resource::<AudioInput>(), AudioInputSessionId(session)).unwrap())
 }
 
 #[test]

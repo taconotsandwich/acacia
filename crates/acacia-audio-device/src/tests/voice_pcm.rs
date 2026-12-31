@@ -57,7 +57,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         for take in [voice_take, bus_take] {
             let recorded = take.finish();
             assert_eq!(recorded.clip.speaker_layout().unwrap(), layout);
-            let AudioClipData::Buffer(pcm) = &recorded.clip.data else {
+            let AudioClipData::Buffer(pcm) = acacia_audio_core::engine::clip_data(&recorded.clip) else {
                 panic!("recording PCM")
             };
             assert_eq!(&**pcm, output);
@@ -137,10 +137,10 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
     h.render(4);
     let voice_take = voice_take.finish();
     let bus_take = bus_take.finish();
-    let AudioClipData::Buffer(voice_pcm) = voice_take.clip.data else {
+    let AudioClipData::Buffer(voice_pcm) = acacia_audio_core::engine::clip_data(&voice_take.clip) else {
         panic!("voice take")
     };
-    let AudioClipData::Buffer(bus_pcm) = bus_take.clip.data else {
+    let AudioClipData::Buffer(bus_pcm) = acacia_audio_core::engine::clip_data(&bus_take.clip) else {
         panic!("bus take")
     };
     assert!(voice_take.status.finished && bus_take.status.finished);

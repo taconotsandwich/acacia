@@ -160,7 +160,10 @@ public class AudioModulationTests
             {
                 Target = AudioModulationTarget.PlaybackRate,
             },
-            new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42), true) },
+            new AudioRandomModulator(0.1f, 0.9f)
+            {
+                Target = AudioModulationTarget.SendLevel(new AudioBusId(42), AudioSendTap.PreFader),
+            },
             new AudioRandomModulator(0.1f, 0.9f) { Target = AudioModulationTarget.SendLevel(new AudioBusId(42)) },
             new AudioAhdsrModulator(0.01f, 0.02f, 0.03f, 0.5f, 0.04f),
             new AudioRandomModulator(0.5f, 2f, 3, 0x123456789abcdef0),

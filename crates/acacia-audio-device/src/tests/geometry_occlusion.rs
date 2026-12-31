@@ -4,9 +4,8 @@ use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
     geometry::AudioGeometryDimension, geometry::AudioGeometryOcclusion, geometry::AudioGeometryOcclusionState,
-    geometry::AudioGeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
-    spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
-    spatial::occlusion::AudioOcclusion,
+    geometry::AudioGeometryOcclusionStatus, spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
+    spatial::listeners::AudioListenerSelection, spatial::occlusion::AudioOcclusion,
 };
 use glam::Vec3;
 
@@ -44,10 +43,7 @@ impl Harness {
                 .set_listener(
                     index,
                     Some(AudioListener {
-                        state: ListenerState {
-                            position: Vec3::X * x,
-                            ..Default::default()
-                        },
+                        position: Vec3::X * x,
                         ..Default::default()
                     }),
                 )

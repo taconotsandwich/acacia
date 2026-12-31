@@ -1,6 +1,7 @@
 //! What the room graph publishes for a voice. The graph and its search stay on
 //! the main thread; these values are all that reach the audio thread.
 
+use acacia_audio_core::engine::Validate;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -96,7 +97,7 @@ impl VoicePathInternal for VoicePath {
     fn listener(&self, listener: &AudioListener) -> AudioListener {
         let mut listener = *listener;
         listener.volume *= self.gain;
-        listener.state.position -= self.offset;
+        listener.position -= self.offset;
         listener
     }
 }

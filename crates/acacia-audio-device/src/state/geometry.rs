@@ -1,4 +1,5 @@
 use super::AudioState;
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::GeometryOcclusionOptionsInternal;
@@ -207,7 +208,7 @@ impl AudioState {
                     }
                     let Some(loss) = query(GeometryRay {
                         source,
-                        listener: listener.state.position,
+                        listener: listener.position,
                         listener_index: index,
                         source_entity,
                         options: state.options,

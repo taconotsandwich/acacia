@@ -76,11 +76,11 @@ impl OutputChoice {
     /// `config` with this choice in it, or why the settings would refuse it.
     pub fn applied_to(&self, config: &AudioMixerSettings) -> Result<AudioMixerSettings, OutputHostError> {
         if let (Some(device), Some(backend)) = (&self.device, self.backend)
-            && AudioBackend::from_device_id(device) != Some(backend)
+            && acacia_audio_mixer::engine::backend_from_device_id(device) != Some(backend)
         {
             return Err(OutputHostError::BackendMismatch {
                 device: device.clone(),
-                backend: backend.id(),
+                backend: acacia_audio_mixer::engine::backend_id(backend),
             });
         }
         let applied = AudioMixerSettings {
@@ -138,7 +138,7 @@ fn parse_backend(text: &str) -> Result<Option<AudioBackend>, OutputHostError> {
     }
     AudioBackend::ALL
         .into_iter()
-        .find(|backend| backend.id() == text)
+        .find(|backend| acacia_audio_mixer::engine::backend_id(*backend) == text)
         .map(Some)
         .ok_or_else(|| OutputHostError::UnknownBackend { value: text.to_owned() })
 }
@@ -235,18 +235,28 @@ pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<Fie
 
 /// A blank edit takes the key out of the file.
 fn backend_text(backend: Option<AudioBackend>) -> &'static str {
-    backend.map_or("", AudioBackend::id)
+    backend.map_or("", acacia_audio_mixer::engine::backend_id)
 }
 
 fn backend_label(backend: Option<AudioBackend>, absent: &str) -> String {
-    backend.map_or_else(|| absent.to_string(), |backend| backend.id().to_string())
+    backend.map_or_else(
+        || absent.to_string(),
+        |backend| acacia_audio_mixer::engine::backend_id(backend).to_string(),
+    )
 }
 
 fn device_label(format: &AudioOutputFormat) -> String {
     if format.device_name.is_empty() {
-        format!("the {} default device", format.backend.id())
+        format!(
+            "the {} default device",
+            acacia_audio_mixer::engine::backend_id(format.backend)
+        )
     } else {
-        format!("{} ({})", format.device_name, format.backend.id())
+        format!(
+            "{} ({})",
+            format.device_name,
+            acacia_audio_mixer::engine::backend_id(format.backend)
+        )
     }
 }
 
@@ -327,9 +337,12 @@ pub fn fallback_text(choice: &OutputChoice) -> String {
             .clone()
             .unwrap_or_else(|| "the default device".to_string()),
     ];
-    let backend = choice
-        .backend
-        .or_else(|| choice.device.as_deref().and_then(AudioBackend::from_device_id));
+    let backend = choice.backend.or_else(|| {
+        choice
+            .device
+            .as_deref()
+            .and_then(acacia_audio_mixer::engine::backend_from_device_id)
+    });
     if choice.device.is_some() {
         steps.push(format!(
             "the default device of {}",
@@ -337,7 +350,10 @@ pub fn fallback_text(choice: &OutputChoice) -> String {
         ));
     }
     if let Some(fallback) = choice.fallback.filter(|fallback| Some(*fallback) != backend) {
-        steps.push(format!("the default device of {}", fallback.id()));
+        steps.push(format!(
+            "the default device of {}",
+            acacia_audio_mixer::engine::backend_id(fallback)
+        ));
     }
     format!("Fallback: {}, then an error", steps.join(", then "))
 }

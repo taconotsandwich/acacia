@@ -135,7 +135,7 @@ pub fn resolve_audio_clip_handle(handle: u64) -> Result<Arc<AudioClip>, StatusCo
 }
 
 pub fn resolve_audio_clip_asset(clip: Arc<AudioClip>) -> Result<Arc<AudioClip>, StatusCode> {
-    if !clip.load_type_matches_data() {
+    if !acacia_audio_core::engine::load_type_matches_data(&clip) {
         set_last_error("audio clip load type does not match clip data");
         return Err(StatusCode::InvalidArgument);
     }

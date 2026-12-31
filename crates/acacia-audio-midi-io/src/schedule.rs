@@ -1,3 +1,4 @@
+use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_midi::MidiQueueOptions;
 use std::sync::atomic::{AtomicU64, Ordering};

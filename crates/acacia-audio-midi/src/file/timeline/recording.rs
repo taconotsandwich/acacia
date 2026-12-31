@@ -17,7 +17,7 @@ impl<'a> BorrowedTimeline<'a> {
         Self {
             format: timeline.file.format,
             division: timeline.file.division,
-            tracks: timeline.file.tracks(),
+            tracks: crate::engine::file_tracks(&timeline.file),
             sequence: timeline.sequence,
             sample_rate: timeline.sample_rate,
         }

@@ -3,6 +3,7 @@
 
 pub mod cost;
 pub mod effects;
+pub mod engine;
 pub mod time_pitch;
 
 mod curve;

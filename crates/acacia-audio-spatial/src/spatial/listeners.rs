@@ -1,6 +1,6 @@
-use super::ListenerState;
 use crate::SpatialParams;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -35,13 +35,13 @@ impl Default for AudioListenerSelection {
     }
 }
 
-impl AudioListenerSelection {}
-
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioListener {
-    #[doc(hidden)]
-    pub state: ListenerState,
+    pub position: Vec3,
+    pub forward: Vec3,
+    pub up: Vec3,
+    pub velocity: Vec3,
     pub volume: f32,
     pub weight: f32,
     pub enabled: bool,
@@ -50,7 +50,10 @@ pub struct AudioListener {
 impl Default for AudioListener {
     fn default() -> Self {
         Self {
-            state: ListenerState::default(),
+            position: Vec3::ZERO,
+            forward: Vec3::Z,
+            up: Vec3::Y,
+            velocity: Vec3::ZERO,
             volume: 1.0,
             weight: 1.0,
             enabled: true,
@@ -58,16 +61,14 @@ impl Default for AudioListener {
     }
 }
 
-impl AudioListener {
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), AudioError> {
-        let state = &self.state;
-        let forward = state.forward.as_dvec3().normalize_or_zero();
-        let up = state.up.as_dvec3().normalize_or_zero();
-        if !state.position.is_finite()
-            || !state.velocity.is_finite()
-            || !state.forward.is_finite()
-            || !state.up.is_finite()
+impl Validate for AudioListener {
+    fn validate(&self) -> Result<(), AudioError> {
+        let forward = self.forward.as_dvec3().normalize_or_zero();
+        let up = self.up.as_dvec3().normalize_or_zero();
+        if !self.position.is_finite()
+            || !self.velocity.is_finite()
+            || !self.forward.is_finite()
+            || !self.up.is_finite()
             || forward.cross(up).length_squared() < 1e-12
             || !self.volume.is_finite()
             || self.volume < 0.0
@@ -234,7 +235,7 @@ impl ListenerSet {
                 if selection.mask & (1 << index) == 0 || !listener.enabled || listener.weight == 0.0 {
                     continue;
                 }
-                let distance = position.as_dvec3().distance(listener.state.position.as_dvec3());
+                let distance = position.as_dvec3().distance(listener.position.as_dvec3());
                 distances[index] = distance;
                 weights[index] = f64::from(listener.weight);
                 total += weights[index];
@@ -328,15 +329,16 @@ pub fn listener_gain(
     listener: &AudioListener,
     spatial: &SpatialParams<impl AsRef<crate::AudioAttenuationMode>>,
 ) -> f32 {
-    let direction = listener.state.position.as_dvec3() - spatial.position.as_dvec3();
+    let direction = listener.position.as_dvec3() - spatial.position.as_dvec3();
     let distance = finite_gain(direction.length());
-    spatial
-        .attenuation_model
-        .as_ref()
-        .evaluate(distance, spatial.min_distance, spatial.max_distance)
-        * spatial
-            .cone
-            .map_or(1.0, |cone| cone.gain(direction.normalize_or_zero().as_vec3()))
+    crate::engine::attenuation_gain(
+        spatial.attenuation_model.as_ref(),
+        distance,
+        spatial.min_distance,
+        spatial.max_distance,
+    ) * spatial.cone.map_or(1.0, |cone| {
+        crate::engine::cone_gain(cone, direction.normalize_or_zero().as_vec3())
+    })
 }
 
 fn finite_gain(value: f64) -> f32 {

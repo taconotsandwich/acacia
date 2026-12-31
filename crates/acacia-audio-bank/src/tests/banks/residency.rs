@@ -52,7 +52,7 @@ fn lease_owns_residency_even_after_the_registry_owner_is_dropped() {
     let banks = AudioBanks::default();
     let id = banks.create("lifetime").unwrap();
     let source = clip(8);
-    let AudioClipData::Buffer(samples) = &source.data else {
+    let AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&source) else {
         unreachable!()
     };
     let payload = Arc::downgrade(samples);

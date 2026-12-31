@@ -72,8 +72,14 @@ fn custom_curve_is_validated_and_admitted_before_copying_then_retained_through_p
     });
     let resolved = resolved.unwrap();
     let curve = &resolved.attenuation.as_ref().unwrap().model;
-    assert_eq!(curve.evaluate(6.0, 1.0, 20.0), 0.625);
-    assert_eq!(curve.evaluate(20.0, 1.0, 20.0), 0.25);
+    assert_eq!(
+        acacia_audio_spatial::engine::attenuation_gain(curve, 6.0, 1.0, 20.0),
+        0.625
+    );
+    assert_eq!(
+        acacia_audio_spatial::engine::attenuation_gain(curve, 20.0, 1.0, 20.0),
+        0.25
+    );
     drop(resolved);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -104,7 +110,7 @@ fn malformed_custom_curves_fail_before_allocation_and_builtin_override_skips_def
     }
     let defaults = AudioSourceSettings {
         attenuation_model: AudioAttenuationMode::Custom {
-            curve: vec![(1.0, 1.0)],
+            curve: vec![(1.0, 1.0).into()],
         },
         ..Default::default()
     };

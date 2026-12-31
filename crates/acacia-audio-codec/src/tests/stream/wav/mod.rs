@@ -82,9 +82,9 @@ fn wav_loader_reads_imported_streaming_metadata() {
     assert_eq!(clip.sample_rate, 48000);
     assert_eq!(clip.channels, 2);
     assert_eq!(clip.frames, 512);
-    match clip.data {
+    match acacia_audio_core::engine::clip_data(&clip) {
         acacia_audio_core::AudioClipData::Streaming { encoded, .. } => {
-            assert_eq!(encoded.unwrap().as_ref(), source.as_slice());
+            assert_eq!(encoded.as_ref().unwrap().as_ref(), source.as_slice());
         }
         acacia_audio_core::AudioClipData::Buffer(_) => panic!("expected streaming data"),
     }

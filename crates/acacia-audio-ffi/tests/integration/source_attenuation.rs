@@ -191,9 +191,12 @@ fn source_curves_copy_caller_storage_and_read_through_deferred_edits_and_playbac
                 assert_eq!(start.volume, 0.35);
                 let spatial = start.spatial.unwrap();
                 assert_eq!(
-                    spatial
-                        .attenuation_model
-                        .evaluate(6.0, spatial.min_distance, spatial.max_distance),
+                    acacia_audio_spatial::engine::attenuation_gain(
+                        &spatial.attenuation_model,
+                        6.0,
+                        spatial.min_distance,
+                        spatial.max_distance
+                    ),
                     0.625
                 );
                 if deferred {
@@ -293,7 +296,7 @@ fn source_curve_ordering_does_not_resurrect_cleared_curves() {
         let mut two = AudioSource2D::default();
         let mut three = AudioSource3D::default();
         two.attenuation_model = AudioAttenuationMode::Custom {
-            curve: vec![(2.0, 0.8)],
+            curve: vec![(2.0, 0.8).into()],
         };
         three.attenuation_model = two.attenuation_model.clone();
         world.add_component(entity, two);

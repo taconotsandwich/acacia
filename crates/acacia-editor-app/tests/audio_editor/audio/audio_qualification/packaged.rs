@@ -54,7 +54,11 @@ pub(super) fn ship(flow: &mut Flow, gain: f32) {
     };
 
     let mut events = stage.app.world.resource_mut::<AudioEvents>();
-    let playing = events.create(definition).unwrap();
+    let playing = events
+        .create(Arc::clone(acacia_audio_event_model::engine::event_definition(
+            &definition,
+        )))
+        .unwrap();
     events.start(playing, Quantization::Immediate).unwrap();
     while stage.voices().is_empty() {
         assert!(Instant::now() < deadline, "the shipped event never sounded");

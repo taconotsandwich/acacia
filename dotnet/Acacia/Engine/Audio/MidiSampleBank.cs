@@ -38,7 +38,7 @@ public sealed unsafe class MidiSampleBank : IDisposable
         return new(id);
     }
 
-    public static MidiSampleBank Create(
+    public MidiSampleBank(
         IReadOnlyList<AudioClipAsset> samples,
         IReadOnlyList<MidiInstrument> instruments,
         MidiBankOptions? options = null
@@ -47,14 +47,21 @@ public sealed unsafe class MidiSampleBank : IDisposable
         ArgumentNullException.ThrowIfNull(samples);
         ArgumentNullException.ThrowIfNull(instruments);
         using AudioMemory memory = AudioMemory.FromRuntime();
-        return Create(memory, samples, instruments, options);
+        _handle = new(Create(memory, samples, instruments, options));
     }
 
-    internal static MidiSampleBank Create(
+    internal MidiSampleBank(
         AudioMemory memory,
         IReadOnlyList<AudioClipAsset> samples,
         IReadOnlyList<MidiInstrument> instruments,
         MidiBankOptions? options = null
+    ) => _handle = new(Create(memory, samples, instruments, options));
+
+    private static ulong Create(
+        AudioMemory memory,
+        IReadOnlyList<AudioClipAsset> samples,
+        IReadOnlyList<MidiInstrument> instruments,
+        MidiBankOptions? options
     )
     {
         ArgumentNullException.ThrowIfNull(samples);
@@ -134,7 +141,7 @@ public sealed unsafe class MidiSampleBank : IDisposable
                 ),
                 "MIDI sample-bank creation failed"
             );
-        return new(id);
+        return id;
     }
 
     public MidiBankInfo Info

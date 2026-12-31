@@ -12,7 +12,7 @@ fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
     let (_writer, reader) = ring(4800, 1, &clock(48_000));
     let session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut input = AudioInput::new();
-    let id = input.retain_managed(session).0;
+    let id = acacia_audio_io::engine::retain_managed_input(&mut input, session).0;
     let (sender, _commands) = crossbeam_channel::bounded(8);
     let audio =
         acacia_audio_device::AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default());

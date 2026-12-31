@@ -1,4 +1,5 @@
 use acacia_audio_clock::AudioFade;
+use acacia_audio_core::engine::Validate;
 
 pub fn resolve_fade(seconds: f32, shape: u8) -> Result<AudioFade, acacia_audio_core::AudioError> {
     let shape = match shape {

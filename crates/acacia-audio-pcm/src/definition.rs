@@ -1,5 +1,6 @@
 use crate::{AudioPcmFormat, AudioPcmOptions, recording::AudioRecordingOptions};
 use acacia_audio_capture_api::AnalyzerRecording;
+use acacia_audio_core::engine::ValidateAt;
 use acacia_audio_core::{AudioError, AudioSpeakerLayout};
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +26,7 @@ impl RecordedPcmDefinition {
                 options,
                 layout,
             } => crate::recording::validate(*format, *options, layout, options.max_frames as usize).map(|_| ()),
-            Self::Pcm { format, options } => options.validate(*format),
+            Self::Pcm { format, options } => options.validate_at(*format),
         }
     }
 }

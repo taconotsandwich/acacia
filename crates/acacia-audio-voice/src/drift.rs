@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_audio_core::AudioError;
+use acacia_audio_core::engine::Validate;
 
 /// Smoothly adjust monitor resampling to follow independent device clocks.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,8 +21,6 @@ impl Default for AudioInputDriftOptions {
     }
 }
 
-impl AudioInputDriftOptions {}
-
 /// Last render block's correction and queue depth, at the device rate.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputDriftStatus {
@@ -32,6 +31,7 @@ pub struct AudioInputDriftStatus {
     /// queue disturbance can exceed what this configuration can follow.
     pub limited: bool,
 }
+
 #[derive(Debug)]
 pub struct DriftMeter {
     pub options: AudioInputDriftOptions,
@@ -107,12 +107,8 @@ impl DriftController {
     }
 }
 
-pub trait AudioInputDriftOptionsInternal: Sized {
-    fn validate(self) -> Result<(), AudioError>;
-}
-
-impl AudioInputDriftOptionsInternal for AudioInputDriftOptions {
-    fn validate(self) -> Result<(), AudioError> {
+impl Validate for AudioInputDriftOptions {
+    fn validate(&self) -> Result<(), AudioError> {
         if !self.max_correction_ppm.is_finite() || !(1.0..=10_000.0).contains(&self.max_correction_ppm) {
             return Err(AudioError::InvalidParameter {
                 name: "max_correction_ppm",

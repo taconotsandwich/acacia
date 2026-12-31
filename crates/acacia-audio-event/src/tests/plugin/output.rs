@@ -39,7 +39,7 @@ pub(crate) fn offline_app() -> App {
 fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default() {
     let backend = acacia_audio_mixer::backend::AudioBackend::ALL
         .into_iter()
-        .find(|backend| backend.host_id().is_none())
+        .find(|backend| acacia_audio_mixer::engine::backend_host_id(*backend).is_none())
         .unwrap();
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
@@ -51,7 +51,12 @@ fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default()
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
     assert!(state.output_format().is_none());
-    assert!(state.output_error().unwrap().contains(backend.id()));
+    assert!(
+        state
+            .output_error()
+            .unwrap()
+            .contains(acacia_audio_mixer::engine::backend_id(backend))
+    );
     assert_eq!(state.runtime_config().output_backend, Some(backend));
 }
 

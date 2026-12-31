@@ -101,7 +101,11 @@ pub fn effects() -> SettingsFieldDef {
     ]);
     for kind in AudioEffectKind::ALL {
         if kind != AudioEffectKind::MultibandDynamics {
-            keys.extend(kind.params().iter().map(|param| param.name.as_ref()));
+            keys.extend(
+                acacia_audio_effects::engine::effect_params(kind)
+                    .iter()
+                    .map(|param| param.name.as_ref()),
+            );
         }
     }
     let mut fields = vec![

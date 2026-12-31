@@ -240,7 +240,7 @@ fn a_device_that_cannot_open_is_refused_by_name_and_leaves_the_main_running() {
     play_on(&mut app, "Music", &clip);
     let backend = AudioBackend::ALL
         .into_iter()
-        .find(|backend| backend.host_id().is_none())
+        .find(|backend| acacia_audio_mixer::engine::backend_host_id(*backend).is_none())
         .unwrap();
     let error = open_as(
         &mut app,

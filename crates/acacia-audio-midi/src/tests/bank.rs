@@ -63,13 +63,29 @@ fn bank_preserves_layers_and_finds_distinct_bank_program_and_drum_locales() {
         MidiBankOptions::default(),
     )
     .unwrap();
-    let melodic = bank.instrument(129, 7, false).unwrap();
+    let melodic = bank.find_instrument(129, 7, false).unwrap();
     assert_eq!(melodic.regions.len(), 2);
     assert!(melodic.regions[1].keys.contains(60));
     assert!(!melodic.regions[1].velocities.contains(63));
     assert!(melodic.regions[1].velocities.contains(127));
-    assert_eq!(bank.instrument(129, 7, true).unwrap().regions[0].key_group, 1);
-    assert!(bank.instrument(129, 0, false).is_none());
+    assert_eq!(bank.find_instrument(129, 7, true).unwrap().regions[0].key_group, 1);
+    assert!(bank.find_instrument(129, 0, false).is_none());
+    assert_eq!(bank.info().sample_count, 1);
+    assert_eq!(bank.info().instrument_count, 3);
+    assert_eq!(bank.get_sample(0).unwrap().frames, 64);
+    assert_eq!(
+        bank.get_sample(1).unwrap_err().to_string(),
+        invalid("sample index is outside the bank").to_string()
+    );
+    let order = [0, 1, 2].map(|index| {
+        let instrument = bank.get_instrument(index).unwrap();
+        (instrument.drums, instrument.bank)
+    });
+    assert_eq!(order, [(false, 0), (false, 129), (true, 129)]);
+    assert_eq!(
+        bank.get_instrument(3).unwrap_err().to_string(),
+        invalid("instrument index is outside the bank").to_string()
+    );
     assert_eq!(bank.instruments()[0].bank, 0);
     assert_eq!(bank.samples()[0].frames, 64);
 }
@@ -89,7 +105,7 @@ fn shared_sample_allocations_are_budgeted_once_and_clones_keep_the_bank_alive() 
         options,
     )
     .unwrap();
-    assert_eq!(bank.decoded_bytes(), 256);
+    assert_eq!(bank.info().decoded_bytes, 256);
     let clone = bank.clone();
     drop(bank);
     assert_eq!(clone.samples()[1].sample_bytes(), 256);
@@ -108,29 +124,35 @@ fn shared_sample_allocations_are_budgeted_once_and_clones_keep_the_bank_alive() 
 fn bad_pcm_references_ranges_loops_and_duplicate_locales_fail_before_use() {
     let valid = clip();
     for bad in [
-        AudioClip {
-            channels: 0,
-            ..valid.clone()
+        {
+            let mut changed = valid.clone();
+            changed.channels = 0;
+            changed
         },
-        AudioClip {
-            frames: 65,
-            ..valid.clone()
+        {
+            let mut changed = valid.clone();
+            changed.frames = 65;
+            changed
         },
-        AudioClip {
-            frames: (1u64 << 32) + 64,
-            ..valid.clone()
+        {
+            let mut changed = valid.clone();
+            changed.frames = (1u64 << 32) + 64;
+            changed
         },
-        AudioClip {
-            sample_rate: 0,
-            ..valid.clone()
+        {
+            let mut changed = valid.clone();
+            changed.sample_rate = 0;
+            changed
         },
-        AudioClip {
-            data: AudioClipData::Buffer(Arc::from([f32::NAN; 64])),
-            ..valid.clone()
+        {
+            let mut changed = valid.clone();
+            *acacia_audio_core::engine::clip_data_mut(&mut changed) = AudioClipData::Buffer(Arc::from([f32::NAN; 64]));
+            changed
         },
-        AudioClip {
-            load_type: acacia_audio_core::AudioClipLoadType::Streaming,
-            ..valid.clone()
+        {
+            let mut changed = valid.clone();
+            changed.load_type = acacia_audio_core::AudioClipLoadType::Streaming;
+            changed
         },
     ] {
         assert!(

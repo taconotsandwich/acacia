@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::engine::Validate;
 
 use crate::{
     bank::recording::{BorrowedBank, RecordedBank},

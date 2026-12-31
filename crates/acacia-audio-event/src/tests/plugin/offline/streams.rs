@@ -28,7 +28,7 @@ fn clips(rate: u32, frames: usize) -> [AudioClip; 2] {
     let duration = frames as f64 / f64::from(rate);
     [
         AudioClip::buffered(pcm, rate, 2, frames as u64, duration),
-        AudioClip::streaming_encoded(
+        acacia_audio_core::engine::streaming_encoded_clip(
             "manual.wav".into(),
             AudioCodec::Wav,
             encoded.into(),
@@ -245,7 +245,7 @@ fn manual_encoded_short_clip_finishes_without_a_priming_delay() {
 #[test]
 fn manual_render_rejects_bad_encoded_input_without_waiting_forever() {
     let mut app = app();
-    let clip = AudioClip::streaming_encoded(
+    let clip = acacia_audio_core::engine::streaming_encoded_clip(
         "broken.wav".into(),
         AudioCodec::Wav,
         Arc::from(&b"broken"[..]),

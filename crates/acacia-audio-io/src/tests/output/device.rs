@@ -222,7 +222,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     }
     assert_eq!(clock.current_samples(), 16);
     let recorded = recording.finish();
-    let acacia_audio_core::AudioClipData::Buffer(samples) = recorded.clip.data else {
+    let acacia_audio_core::AudioClipData::Buffer(samples) = acacia_audio_core::engine::clip_data(&recorded.clip) else {
         panic!("recorded bus")
     };
     assert!(samples.len() >= 16);

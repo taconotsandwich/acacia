@@ -116,7 +116,13 @@ fn assert_declared(field: &SettingsFieldDef, stored: &Value, path: &str) {
 fn the_schema_declares_every_field_a_mixer_stores() {
     let every_effect = AudioEffectKind::ALL
         .into_iter()
-        .filter_map(|kind| toml::from_str(&format!("type = \"{}\"\nir = \"x\"", kind.name())).ok())
+        .filter_map(|kind| {
+            toml::from_str(&format!(
+                "type = \"{}\"\nir = \"x\"",
+                acacia_audio_effects::engine::effect_name(kind)
+            ))
+            .ok()
+        })
         .chain([toml::from_str("type = \"MultibandDynamics\"\n[top_band]\n").unwrap()])
         .collect::<Vec<AudioEffectConfig>>();
     assert!(every_effect.len() >= 25, "{}", every_effect.len());

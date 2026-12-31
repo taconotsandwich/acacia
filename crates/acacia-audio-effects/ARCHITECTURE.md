@@ -43,6 +43,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |
 | `cost` | `CpuCost`, `Stopwatch`, `CostGroup`, `CostMeter`, `EffectMeter`; `cost::testing` is a controlled clock (`test-support`) |
 | `curve` | `CurveShape`, the automation and crossfade curve |
+| `engine` | For engine crates: the parameters and name of an effect kind, reading `AudioEffectParameterValue`, and building, bounding and clamping `AudioEffectParameterInfo` |
 
 ## Key types
 

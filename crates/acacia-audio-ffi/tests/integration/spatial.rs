@@ -405,10 +405,13 @@ fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_
             assert_eq!(
                 spatial.attenuation_model,
                 AudioAttenuationMode::Custom {
-                    curve: vec![(1.0, 1.0), (11.0, 0.25)]
+                    curve: vec![(1.0, 1.0).into(), (11.0, 0.25).into()]
                 }
             );
-            assert_eq!(spatial.attenuation_model.evaluate(6.0, 1.0, 20.0), 0.625);
+            assert_eq!(
+                acacia_audio_spatial::engine::attenuation_gain(&spatial.attenuation_model, 6.0, 1.0, 20.0),
+                0.625
+            );
             assert!(rx.is_empty());
             acacia_scripting_core::assets::release_asset_handle(asset).unwrap();
         })

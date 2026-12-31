@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_core::engine::Validate;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
@@ -12,7 +13,7 @@ use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchQuality;
 
-fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEvent {
+fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEventDefinition {
     let mut data = definition(instrument);
     data.parameters.push(AudioEventParameterInfo {
         name: name.into(),
@@ -47,12 +48,12 @@ fn parameter_mapping_prepares_live_pitch_atomically_and_preserves_base_and_tempo
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let data = mapped(single(), "semitones", false);
-    let decoded: AudioEvent = toml::from_str(&toml::to_string(&data).unwrap()).unwrap();
+    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&data).unwrap()).unwrap();
     assert_eq!(decoded, data);
     let id = h
         .events
         .create(Arc::new(
-            AudioEvent::from_value(acacia_binary::to_value(&decoded).unwrap()).unwrap(),
+            AudioEventDefinition::from_value(acacia_binary::to_value(&decoded).unwrap()).unwrap(),
         ))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -117,7 +118,7 @@ fn nested_global_and_local_pitch_curves_compose_before_start_and_react_live() {
     leaf.time_stretch.quality = AudioTimeStretchQuality::LowLatency;
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, leaf);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(leaf));
     h.definitions.insert("leaf".into(), handle);
     let mut parent = mapped(
         Instrument::Nested {

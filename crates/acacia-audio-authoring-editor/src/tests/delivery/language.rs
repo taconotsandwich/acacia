@@ -1,4 +1,4 @@
-use acacia_audio::{AudioLanguageVariant, AudioLanguageVariants};
+use acacia_audio::{AudioLanguageVariant, AudioLanguageVariantsDefinition};
 
 use super::{REFERENCE, VARIANTS, edited, format_variants, missing_language_lines, parse_variants};
 
@@ -9,8 +9,8 @@ fn variant(language: &str, reference: &str) -> AudioLanguageVariant {
     }
 }
 
-fn document(languages: &[&str]) -> AudioLanguageVariants {
-    AudioLanguageVariants {
+fn document(languages: &[&str]) -> AudioLanguageVariantsDefinition {
+    AudioLanguageVariantsDefinition {
         reference: "project://assets/line.wav".to_owned(),
         variants: languages
             .iter()

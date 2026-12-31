@@ -40,6 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `AudioEffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
 | `voice::monitor` | `AudioVoiceMonitor`, `AudioVoiceMonitorInternal`, `AudioVoiceStatus`, `AudioVoiceMarker`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
 | `drift` | `AudioInputDriftOptions`, `AudioInputDriftStatus`, `DriftMeter` |
+| `engine` | The lookahead and window length of each `AudioTimeStretchQuality`, for the device and the C ABI |
 
 ## Key types
 

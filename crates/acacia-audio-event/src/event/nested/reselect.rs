@@ -2,6 +2,7 @@
 //! anything about the old one changes, so every failure leaves the old child
 //! playing.
 
+use acacia_audio_core::engine::Validate;
 use std::collections::BTreeMap;
 
 use acacia_core::AssetState;
@@ -64,7 +65,7 @@ impl AudioEvents {
                     .map_or_else(|| "nested event asset is missing".into(), |error| error.to_string()),
             ));
         }
-        let Some(definition) = handle.get() else {
+        let Some(definition) = acacia_audio_event_model::engine::loaded_event(handle) else {
             return Ok(false);
         };
         request.fade.validate()?;

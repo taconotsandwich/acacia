@@ -245,9 +245,9 @@ fn effect_problem(text: &str, bus: &str, slot: usize, index: usize) -> Result<()
             slot,
         })?;
     let kind = editable_kind(effect, slot)?;
-    if index >= kind.params().len() {
+    if index >= acacia_audio_effects::engine::effect_params(kind).len() {
         return Err(MixerPlanError::MissingEffectParameterIndex {
-            kind: kind.name(),
+            kind: acacia_audio_effects::engine::effect_name(kind),
             bus: bus.to_owned(),
             slot,
             index,

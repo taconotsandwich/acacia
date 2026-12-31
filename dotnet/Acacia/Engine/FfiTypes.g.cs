@@ -79,6 +79,7 @@ internal struct FfiAudioGeometryOcclusionOptions
     public uint LayerMask;
     public byte Dimension;
     public byte IncludeTriggers;
+    public byte SurfaceMaterials;
 }
 
 [StructLayout(LayoutKind.Sequential)]

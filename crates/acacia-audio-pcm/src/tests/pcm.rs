@@ -104,7 +104,7 @@ fn reader_capacity_is_bounded_to_a_mebiframe() {
     };
     for (capacity_frames, valid) in [(0, false), (1, true), (1_048_576, true), (1_048_577, false)] {
         let options = AudioPcmOptions { capacity_frames };
-        assert_eq!(options.validate(format).is_ok(), valid, "{capacity_frames} frames");
+        assert_eq!(options.validate_at(format).is_ok(), valid, "{capacity_frames} frames");
     }
 }
 

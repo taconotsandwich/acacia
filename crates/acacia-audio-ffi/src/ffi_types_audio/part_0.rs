@@ -61,6 +61,7 @@ pub struct FfiAudioGeometryOcclusionOptions {
     pub layer_mask: u32,
     pub dimension: u8,
     pub include_triggers: u8,
+    pub surface_materials: u8,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiAudioGeometryOcclusionOptions>() == 20);
@@ -70,6 +71,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, layer_mask) == 12);
     assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, dimension) == 16);
     assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, include_triggers) == 17);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, surface_materials) == 18);
 };
 
 #[repr(C)]

@@ -11,7 +11,7 @@ fn live_makeup_gain_moves_smoothly_to_the_reported_target() {
     let mut effect = settled();
     assert!(effect.set_param(MultibandDynamics::LOW_GAIN_DB, (-24.0).into()));
     assert_eq!(
-        effect.param(MultibandDynamics::LOW_GAIN_DB).unwrap().float(),
+        crate::engine::float_value(&effect.param(MultibandDynamics::LOW_GAIN_DB).unwrap()),
         Some(-24.0)
     );
     let mut output = [0.1; 512];

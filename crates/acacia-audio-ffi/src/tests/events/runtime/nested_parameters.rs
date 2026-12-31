@@ -4,7 +4,7 @@ use crate::events::event::acacia_audio_event_set_inherit_parameters;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::AudioEvent;
+use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
@@ -25,7 +25,7 @@ fn continuous(name: &str, default: f32) -> AudioEventParameterInfo {
     }
 }
 
-fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
+fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEventDefinition {
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
@@ -35,26 +35,26 @@ fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     definition
 }
 
-fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
+fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition
 }
 
-fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
+fn asset(h: &mut Harness, path: &str, definition: AudioEventDefinition) {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
-    acacia_loader::engine::handle_set_loaded(&handle, definition);
+    acacia_loader::engine::handle_set_loaded(&handle, acacia_audio_event_model::AudioEvent::from(definition));
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
 }
 
-fn reference(name: &str, path: &str) -> AudioEvent {
+fn reference(name: &str, path: &str) -> AudioEventDefinition {
     let mut definition = definition(Instrument::Nested {
         inherit_bus: false,
         inherit_parameters: false,

@@ -100,10 +100,12 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         // SAFETY: the caller's contract covers each data payload.
         let value = unsafe { parameter(&value.value)? };
         if kind != AudioEffectKind::Custom {
-            kind.params()
-                .get(index)
-                .ok_or_else(|| invalid("unknown preset parameter"))?
-                .clamp(value.borrowed())?;
+            acacia_audio_effects::engine::clamp_value(
+                acacia_audio_effects::engine::effect_params(kind)
+                    .get(index)
+                    .ok_or_else(|| invalid("unknown preset parameter"))?,
+                acacia_audio_effects::engine::borrowed_value(&value),
+            )?;
         }
         if let AudioEffectParameterValue::Data(data) = value {
             bytes += data.len();

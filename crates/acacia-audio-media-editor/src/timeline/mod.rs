@@ -9,7 +9,6 @@ mod scrub;
 mod track;
 
 #[cfg(any(test, feature = "benchmarks"))]
-#[doc(hidden)]
 #[path = "../workloads/grain.rs"]
 pub mod grain_workload;
 

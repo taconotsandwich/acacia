@@ -91,7 +91,7 @@ fn authored_lookahead_uses_the_same_parameter_and_latency_contract() {
         toml::from_str("type = 'MultibandDynamics'\nlookahead_ms = 3.0").unwrap();
     let effect = config.build(64, 2, 48_000, &AudioMemory::default()).unwrap();
     assert_eq!(
-        effect.param(MultibandDynamics::LOOKAHEAD_MS).unwrap().float(),
+        crate::engine::float_value(&effect.param(MultibandDynamics::LOOKAHEAD_MS).unwrap()),
         Some(3.0)
     );
     assert_eq!(effect.latency_frames(), 144);
