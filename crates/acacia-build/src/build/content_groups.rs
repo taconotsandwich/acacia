@@ -358,20 +358,21 @@ fn role_excluded_asset_ids(
     }
     let unrequested = unrequested_asset_ids(role_types, registry, output_index, |id| {
         !excluded.contains(&id) && !editor_only.contains(&id) && !output_index.is_build_only(id)
-    });
+    })?;
     excluded.extend(unrequested);
     Ok(excluded)
 }
 
 /// The packed assets of the types the role's nodes do without that no other
-/// packed asset depends on. A dedicated server loads a mesh for the tileset
+/// packed asset asks for, by a dependency or by a reference in its data
+/// ([`data_references`]). A dedicated server loads a mesh for the tileset
 /// whose tiles collide with it, never for the node that draws it.
 fn unrequested_asset_ids(
     role_types: &RoleAssetTypes,
     registry: &AssetRegistry,
     output_index: &ImportOutputIndex,
     is_packed: impl Fn(AssetId) -> bool,
-) -> HashSet<AssetId> {
+) -> Result<HashSet<AssetId>, BuildError> {
     let (dropped_by_nodes, mut requesting): (Vec<_>, Vec<_>) = registry
         .all_entries()
         .iter()
@@ -379,10 +380,12 @@ fn unrequested_asset_ids(
         .partition(|entry| role_types.drops_dependency(NODE_ASSET_TYPE, entry.type_name()));
     let mut unrequested: HashSet<AssetId> = dropped_by_nodes.iter().map(|entry| entry.id()).collect();
     if unrequested.is_empty() {
-        return unrequested;
+        return Ok(unrequested);
     }
     while let Some(entry) = requesting.pop() {
-        for dependency in output_index.dependencies(entry.id()) {
+        let mut requests = output_index.dependencies(entry.id());
+        requests.extend(data_references(output_index, entry)?);
+        for dependency in requests {
             let Some(requested) = registry.lookup(dependency) else {
                 continue;
             };
@@ -392,7 +395,26 @@ fn unrequested_asset_ids(
             }
         }
     }
-    unrequested
+    Ok(unrequested)
+}
+
+/// The asset ids the published data of `entry` names, when that data is a
+/// binary value: what a data asset's `AssetRef` fields hold. The value has no
+/// schema, so every string that reads as an asset id counts, and the caller
+/// keeps those the registry holds. A node asset names none here: the role's
+/// rule for node dependencies already covers what its components reference.
+fn data_references(
+    output_index: &ImportOutputIndex,
+    entry: &acacia_asset::RegistryEntry,
+) -> Result<Vec<AssetId>, BuildError> {
+    let mut references = Vec::new();
+    if entry.type_name() != NODE_ASSET_TYPE
+        && let Some(bytes) = output_index.read(entry.id())?
+        && let Ok(value) = acacia_binary::binary_value::decode(&bytes)
+    {
+        acacia_node::collect_value_asset_ids(&value, &mut references);
+    }
+    Ok(references)
 }
 
 fn report_role_excluded(ctx: &BuildContext, registry: &AssetRegistry, excluded: &HashSet<AssetId>) {
