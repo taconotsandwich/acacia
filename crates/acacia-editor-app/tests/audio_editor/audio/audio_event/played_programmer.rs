@@ -2,8 +2,6 @@
 //! on the session's preview output, and the saved file asks a game for its sound
 //! and plays what the game answers with.
 
-use std::path::Path;
-
 use acacia_audio::{EventState, Quantization};
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
@@ -13,16 +11,19 @@ use super::*;
 const STATUS_LINE: &str = "programmer-status";
 const STEP_PATH: &str = "assets/step.wav";
 const STEP: &str = "project://assets/step.wav";
+const DRONE_PATH: &str = "assets/drone.wav";
+const DRONE: &str = "project://assets/drone.wav";
 
 #[test]
 fn the_programmer_panel_plays_its_clip_and_the_saved_file_plays_what_a_game_answers() {
     const LEVEL: f32 = 0.5;
     const LENGTH: usize = 4_800;
     let _turn = managed_session_turn();
-    let mut editor = Documents::package_window(AUDIO_WINDOW, |session| {
-        // A quarter of a second, long enough for the panel to be seen playing.
-        let path = Path::new(session.project_path()).join(STEP_PATH);
-        std::fs::write(path, tone(LEVEL, 12_000)).unwrap();
+    let mut editor = Documents::window_on(AUDIO_WINDOW, |project| {
+        // The panel shows an audition only while it lasts, so what is read as
+        // playing outlasts any wait, and what is read as ended is short.
+        std::fs::write(project.join(DRONE_PATH), tone(LEVEL, 1_440_000)).unwrap();
+        std::fs::write(project.join(STEP_PATH), tone(LEVEL, 12_000)).unwrap();
     });
     let set_output = |editor: &Documents, output| {
         editor
@@ -44,23 +45,28 @@ fn the_programmer_panel_plays_its_clip_and_the_saved_file_plays_what_a_game_answ
 
     // The panel's Play answers the request with the clip bound in it, and ends
     // with it, on the output this session's previews render to.
-    editor.type_into("programmer-preview-clip", STEP);
+    editor.type_into("programmer-preview-clip", DRONE);
     editor.click("programmer-preview");
     editor.settle("the bound clip plays", |editor| {
         editor.shown(STATUS_LINE) == "Playing the bound clip."
     });
+    editor.type_into("programmer-preview-clip", STEP);
+    editor.click("programmer-preview");
     editor.settle("the audition ends with its clip", |editor| {
         editor.shown(STATUS_LINE) == "Ended."
     });
 
     // An output that cannot open is said, and the audition still runs its course.
     set_output(&editor, PreviewOutput::Unavailable);
+    editor.type_into("programmer-preview-clip", DRONE);
     editor.click("programmer-preview");
     editor.settle("the panel says it has nowhere to be heard", |editor| {
         editor
             .shown(STATUS_LINE)
             .starts_with("Playing the bound clip silently:")
     });
+    editor.type_into("programmer-preview-clip", STEP);
+    editor.click("programmer-preview");
     editor.settle("the silent audition ends too, and still says why", |editor| {
         editor.shown(STATUS_LINE).starts_with("Ended. Nothing could be heard: ")
     });
