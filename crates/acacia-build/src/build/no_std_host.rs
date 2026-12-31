@@ -1,10 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use acacia_engine_packages::{
-    CargoFeatureContext, EnginePackageDomain, EnginePackageKind, ResolvedEnginePackages,
-    cargo_feature_entries_for_package, package_spec,
-};
+use acacia_engine_packages::{EnginePackageDomain, EnginePackageKind, ResolvedEnginePackages, package_spec};
 use acacia_process_supervisor::ProcessRunErrorKind;
 
 use crate::platform::{BuildProfile, TargetPlatform};
@@ -17,7 +14,10 @@ use super::{
         embedded_host_cargo_layout,
     },
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
-    runtime::{remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt},
+    runtime::{
+        package_dimension_features, remove_runtime_build_receipt, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
+    },
     runtime_toolchain::configure_runtime_build_env,
 };
 
@@ -91,13 +91,10 @@ pub(super) fn no_std_host_cargo_features(
             continue;
         }
 
-        let entries = cargo_feature_entries_for_package(CargoFeatureContext::Runtime, package);
         let mut mapped_dimension = false;
-        for dimension in ["dimension-2d", "dimension-3d"] {
-            if entries.contains(&dimension) {
-                features.insert(dimension.to_string());
-                mapped_dimension = true;
-            }
+        for dimension in package_dimension_features(package) {
+            features.insert(dimension.to_string());
+            mapped_dimension = true;
         }
         if mapped_dimension {
             continue;

@@ -10,10 +10,43 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_node::NodeFile;
+use acacia_node::{NodeDimension, NodeFile, engine::node_dimension_from_serialized_key};
 
 use super::BuildError;
 use super::particle_validation::ParticleEmitterUse;
+
+/// The dimensions of the nodes a build packs. A runtime decodes the transform
+/// of a 2D or 3D node only with that dimension's engine slice.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) struct NodeDimensions {
+    d2: bool,
+    d3: bool,
+}
+
+impl NodeDimensions {
+    /// Add the dimensions of one packed node file.
+    pub(super) fn observe(&mut self, file: &NodeFile) {
+        for node in &file.nodes {
+            match node.dimension.as_deref().and_then(node_dimension_from_serialized_key) {
+                Some(NodeDimension::D2) => self.d2 = true,
+                Some(NodeDimension::D3) => self.d3 = true,
+                Some(NodeDimension::General) | None => {}
+            }
+        }
+    }
+
+    pub(super) fn merge(&mut self, other: Self) {
+        self.d2 |= other.d2;
+        self.d3 |= other.d3;
+    }
+
+    /// The runtime features that decode these dimensions.
+    pub(super) fn cargo_features(self) -> impl Iterator<Item = &'static str> {
+        [(self.d2, "dimension-2d"), (self.d3, "dimension-3d")]
+            .into_iter()
+            .filter_map(|(packed, feature)| packed.then_some(feature))
+    }
+}
 
 /// What the packed worlds need from the runtime's node decoder.
 ///
@@ -30,6 +63,7 @@ pub(super) struct PackedNodeCapabilities {
     /// The particle emitters the packed worlds hold, for the particle
     /// validation ([`super::particle_validation`]).
     particle_emitters: Vec<ParticleEmitterUse>,
+    dimensions: NodeDimensions,
 }
 
 impl PackedNodeCapabilities {
@@ -38,6 +72,18 @@ impl PackedNodeCapabilities {
         if self.references.is_none() && file.nodes.iter().any(|node| !node.refs.is_empty()) {
             self.references = Some(source_path.to_path_buf());
         }
+        self.dimensions.observe(file);
+    }
+
+    /// Add the dimensions of the node assets in the content groups, which
+    /// scripts instantiate at run time.
+    pub(super) fn add_dimensions(&mut self, dimensions: NodeDimensions) {
+        self.dimensions.merge(dimensions);
+    }
+
+    /// The dimensions of every packed node.
+    pub(super) fn dimensions(&self) -> NodeDimensions {
+        self.dimensions
     }
 
     /// Record the particle emitters of one packed world.

@@ -10,6 +10,7 @@ use acacia_project::manifest::BuildReleaseSection;
 
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
+use super::node_capabilities::NodeDimensions;
 use super::role_nodes::filter_nodes_for_role;
 use super::terrain_validation::{PackedTerrainData, collect_packed_terrain_data, validate_packed_terrain_tiles};
 use super::zone_validation::{
@@ -86,7 +87,9 @@ pub(super) fn step_validate_input_maps(_ctx: &BuildContext) -> Result<(), BuildE
     Ok(())
 }
 
-pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildError> {
+/// Packs the content groups and returns the dimensions of the node assets in
+/// them.
+pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<NodeDimensions, BuildError> {
     let _span = tracing::info_span!(target: "acacia::build", "step_pack_content_groups").entered();
     let groups_dir = ctx.paths.data_dir().join("groups");
     std::fs::create_dir_all(&groups_dir)?;
@@ -122,6 +125,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     let mut packed_asset_types: HashMap<AssetId, String> = HashMap::new();
     let mut packed_zone_profiles: Vec<PackedZoneProfile> = Vec::new();
     let mut packed_terrains: Vec<PackedTerrainData> = Vec::new();
+    let mut dimensions = NodeDimensions::default();
     let mut next_group_id: u32 = 1;
 
     let mut sorted_group_names: Vec<&String> = content_groups.keys().collect();
@@ -193,7 +197,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             let type_name = entry.type_name().to_owned();
             validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
-            let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported)?;
+            let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported, &mut dimensions)?;
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }
@@ -258,7 +262,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             let type_name = entry.type_name().to_owned();
             validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
-            let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported)?;
+            let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported, &mut dimensions)?;
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }
@@ -323,7 +327,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     std::fs::write(catalog_staging.join("staging.toml"), entries_toml)?;
 
     eprintln!("  content group packing complete");
-    Ok(())
+    Ok(dimensions)
 }
 
 /// The ids of the registry entries the role's catalog leaves out: those whose
@@ -488,13 +492,15 @@ fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &s
 /// component out ([`filter_nodes_for_role`]). The build still fails with the
 /// asset path on a component whose owning engine package the project disabled,
 /// or one the runtime would refuse to decode (a name-form key among them).
-/// Every non-node type passes through unchecked.
+/// Every non-node type passes through unchecked. `dimensions` gains those of the
+/// nodes that ship.
 fn staged_node_data(
     components: &AuthoringComponents,
     ctx: &BuildContext,
     asset_path: &str,
     type_name: &str,
     data: Vec<u8>,
+    dimensions: &mut NodeDimensions,
 ) -> Result<Vec<u8>, BuildError> {
     if type_name != NODE_ASSET_TYPE {
         return Ok(data);
@@ -540,6 +546,7 @@ fn staged_node_data(
         }
         .into());
     }
+    dimensions.observe(&node_file);
     if removed.is_empty() {
         return Ok(data);
     }
