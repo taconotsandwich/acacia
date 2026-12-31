@@ -31,10 +31,11 @@ pub struct FfiPointLight2D {
     pub falloff_bands: u32,
     pub shadow_strength: f32,
     pub shadow_softness: f32,
+    pub target_sort_layers: [u32; 8],
     pub casts_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiPointLight2D>() == 44);
+    assert!(core::mem::size_of::<FfiPointLight2D>() == 76);
     assert!(core::mem::offset_of!(FfiPointLight2D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiPointLight2D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiPointLight2D, color_b) == 8);
@@ -45,7 +46,8 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiPointLight2D, falloff_bands) == 28);
     assert!(core::mem::offset_of!(FfiPointLight2D, shadow_strength) == 32);
     assert!(core::mem::offset_of!(FfiPointLight2D, shadow_softness) == 36);
-    assert!(core::mem::offset_of!(FfiPointLight2D, casts_shadows) == 40);
+    assert!(core::mem::offset_of!(FfiPointLight2D, target_sort_layers) == 40);
+    assert!(core::mem::offset_of!(FfiPointLight2D, casts_shadows) == 72);
 };
 
 #[repr(C)]
@@ -63,10 +65,11 @@ pub struct FfiSpotLight2D {
     pub falloff_bands: u32,
     pub shadow_strength: f32,
     pub shadow_softness: f32,
+    pub target_sort_layers: [u32; 8],
     pub casts_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiSpotLight2D>() == 52);
+    assert!(core::mem::size_of::<FfiSpotLight2D>() == 84);
     assert!(core::mem::offset_of!(FfiSpotLight2D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiSpotLight2D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiSpotLight2D, color_b) == 8);
@@ -79,7 +82,8 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiSpotLight2D, falloff_bands) == 36);
     assert!(core::mem::offset_of!(FfiSpotLight2D, shadow_strength) == 40);
     assert!(core::mem::offset_of!(FfiSpotLight2D, shadow_softness) == 44);
-    assert!(core::mem::offset_of!(FfiSpotLight2D, casts_shadows) == 48);
+    assert!(core::mem::offset_of!(FfiSpotLight2D, target_sort_layers) == 48);
+    assert!(core::mem::offset_of!(FfiSpotLight2D, casts_shadows) == 80);
 };
 
 #[repr(C)]
@@ -91,15 +95,17 @@ pub struct FfiDirectionalLight2D {
     pub intensity: f32,
     pub direction_x: f32,
     pub direction_y: f32,
+    pub target_sort_layers: [u32; 8],
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiDirectionalLight2D>() == 24);
+    assert!(core::mem::size_of::<FfiDirectionalLight2D>() == 56);
     assert!(core::mem::offset_of!(FfiDirectionalLight2D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiDirectionalLight2D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiDirectionalLight2D, color_b) == 8);
     assert!(core::mem::offset_of!(FfiDirectionalLight2D, intensity) == 12);
     assert!(core::mem::offset_of!(FfiDirectionalLight2D, direction_x) == 16);
     assert!(core::mem::offset_of!(FfiDirectionalLight2D, direction_y) == 20);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, target_sort_layers) == 24);
 };
 
 #[repr(C)]
@@ -109,11 +115,13 @@ pub struct FfiAmbientLight {
     pub color_g: f32,
     pub color_b: f32,
     pub intensity: f32,
+    pub target_sort_layers: [u32; 8],
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiAmbientLight>() == 16);
+    assert!(core::mem::size_of::<FfiAmbientLight>() == 48);
     assert!(core::mem::offset_of!(FfiAmbientLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiAmbientLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiAmbientLight, color_b) == 8);
     assert!(core::mem::offset_of!(FfiAmbientLight, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiAmbientLight, target_sort_layers) == 16);
 };

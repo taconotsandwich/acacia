@@ -596,22 +596,6 @@ struct acacia_ffi_volumetric_fog {
     float anisotropy;
 };
 
-struct acacia_directional_light2_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float direction_x;
-    float direction_y;
-};
-
-struct acacia_ambient_light {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-};
-
 struct acacia_playback_status {
     uint8_t result;
     uint8_t contribution;
@@ -1192,6 +1176,7 @@ struct acacia_point_light2_d {
     uint32_t falloff_bands;
     float shadow_strength;
     float shadow_softness;
+    uint32_t target_sort_layers[8];
     uint8_t casts_shadows;
 };
 
@@ -1208,7 +1193,26 @@ struct acacia_spot_light2_d {
     uint32_t falloff_bands;
     float shadow_strength;
     float shadow_softness;
+    uint32_t target_sort_layers[8];
     uint8_t casts_shadows;
+};
+
+struct acacia_directional_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float direction_x;
+    float direction_y;
+    uint32_t target_sort_layers[8];
+};
+
+struct acacia_ambient_light {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    uint32_t target_sort_layers[8];
 };
 
 struct acacia_runtime_mesh_info {

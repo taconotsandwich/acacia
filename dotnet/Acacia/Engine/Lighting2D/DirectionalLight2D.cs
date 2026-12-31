@@ -2,6 +2,7 @@
 
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Lighting2D;
 
@@ -79,6 +80,29 @@ public sealed partial class DirectionalLight2D : Component2D
             var data = ReadData();
             data.DirectionX = value.X;
             data.DirectionY = value.Y;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Sort layers this light affects, stored sorted by ascending index and deduplicated.
+    /// An empty list lights every sort layer.
+    /// Custom sprite shaders only output colour without the lit normal/layer attachment,
+    /// so their pixels count as sort layer 0 and a light targeting only other layers does
+    /// not light them.
+    /// </summary>
+    public unsafe IReadOnlyList<SortLayer> TargetSortLayers
+    {
+        get
+        {
+            FfiDirectionalLight2D data = ReadData();
+            return Light2DException.ReadTargetSortLayers(data.TargetSortLayers);
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            FfiDirectionalLight2D data = ReadData();
+            Light2DException.WriteTargetSortLayers(data.TargetSortLayers, value);
             WriteData(data);
         }
     }

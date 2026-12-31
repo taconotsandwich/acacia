@@ -35,7 +35,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 ## Key types
 
 - `FfiPointLight2D`, `FfiSpotLight2D`, `FfiDirectionalLight2D`,
-  `FfiAmbientLight`: one record per light, of sRGB colour, intensity and
+  `FfiAmbientLight`: one record per light, of sRGB colour, intensity,
+  `target_sort_layers` (`[u32; 8]` 256-bit mask, all zero when empty), and
   the light's own fields (including `dither`, `falloff_bands`,
   `casts_shadows`, `shadow_strength`, `shadow_softness`, and spot
   `inner_angle`/`outer_angle`). Generated, as is the managed copy.

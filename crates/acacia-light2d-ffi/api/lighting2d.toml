@@ -39,6 +39,7 @@ fields = [
     { name = "falloff_bands", type = "u32" },
     { name = "shadow_strength", type = "f32" },
     { name = "shadow_softness", type = "f32" },
+    { name = "target_sort_layers", type = "[u32; 8]" },
     { name = "casts_shadows", type = "u8" },
 ]
 
@@ -61,6 +62,7 @@ fields = [
     { name = "falloff_bands", type = "u32" },
     { name = "shadow_strength", type = "f32" },
     { name = "shadow_softness", type = "f32" },
+    { name = "target_sort_layers", type = "[u32; 8]" },
     { name = "casts_shadows", type = "u8" },
 ]
 
@@ -77,6 +79,7 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "direction_x", type = "f32" },
     { name = "direction_y", type = "f32" },
+    { name = "target_sort_layers", type = "[u32; 8]" },
 ]
 
 [[types]]
@@ -90,6 +93,7 @@ fields = [
     { name = "color_g", type = "f32" },
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
+    { name = "target_sort_layers", type = "[u32; 8]" },
 ]
 
 [[functions]]
