@@ -282,7 +282,7 @@ impl ImportPipeline {
         self.write.as_ref().and_then(ProjectImportWrite::base_generation_sha256)
     }
 
-    #[cfg(all(test, feature = "shader-compiler"))]
+    #[cfg(all(test, feature = "import-worker-fixtures", feature = "shader-compiler"))]
     pub(crate) fn source_hashes(&self) -> &Arc<crate::source_hashes::SourceHashes> {
         self.importer_registry.source_hashes()
     }
