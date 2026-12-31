@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::notices::{AudioEventStopped, AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -29,7 +29,7 @@ fn markers(h: &mut Harness) -> Vec<(u32, u64)> {
     h.events
         .drain_notices()
         .filter_map(|notice| {
-            if let PendingNotice::Marker(AudioMarker {
+            if let PendingNotice::Marker(AudioMarkerNotice {
                 index: marker,
                 dsp_sample,
                 ..
@@ -240,7 +240,7 @@ fn timeline_seek_past_the_end_stops_the_event() {
     assert!(
         h.events
             .drain_notices()
-            .any(|notice| notice == PendingNotice::EventStopped(AudioEventStopped { event: id }))
+            .any(|notice| notice == PendingNotice::EventStopped(AudioEventStoppedNotice { event: id }))
     );
 }
 

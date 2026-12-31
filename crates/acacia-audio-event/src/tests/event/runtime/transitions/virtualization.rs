@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
@@ -144,7 +144,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .events
                 .drain_notices()
                 .filter_map(|notice| match notice {
-                    PendingNotice::Marker(AudioMarker {
+                    PendingNotice::Marker(AudioMarkerNotice {
                         index: marker,
                         dsp_sample,
                         ..

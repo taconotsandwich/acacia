@@ -21,7 +21,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_audio::{
     Audio, AudioBank, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
-    AudioInspection, AudioMarker, AudioMixer, AudioMixerSettings, BeatClock, Quantization, engine::AudioState,
+    AudioInspection, AudioMarkerNotice, AudioMixer, AudioMixerSettings, BeatClock, Quantization, engine::AudioState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -171,7 +171,7 @@ impl Stage {
     }
 
     fn collect(&mut self) {
-        let Some(markers) = self.app.world.read_events::<AudioMarker>() else {
+        let Some(markers) = self.app.world.read_events::<AudioMarkerNotice>() else {
             return;
         };
         self.markers

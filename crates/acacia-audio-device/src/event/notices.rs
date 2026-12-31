@@ -19,7 +19,7 @@ use std::collections::VecDeque;
 /// A marker on an event instance's timeline was crossed. `index` is the
 /// marker's place in the event's marker list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AudioMarker {
+pub struct AudioMarkerNotice {
     pub event: AudioEventId,
     pub index: u32,
     pub dsp_sample: u64,
@@ -62,7 +62,7 @@ pub struct AudioProgrammerRequest {
 
 /// An event instance stopped and plays no more.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AudioEventStopped {
+pub struct AudioEventStoppedNotice {
     pub event: AudioEventId,
 }
 
@@ -91,12 +91,12 @@ pub struct AudioOutputDeviceChanged;
 pub struct AudioOutputDeviceFailed;
 
 impl acacia_ecs::Event for crate::AudioConcurrencyDecision {}
-impl acacia_ecs::Event for AudioMarker {}
+impl acacia_ecs::Event for AudioMarkerNotice {}
 impl acacia_ecs::Event for AudioBeatEvent {}
 impl acacia_ecs::Event for AudioBarEvent {}
 impl acacia_ecs::Event for AudioSubdivisionEvent {}
 impl acacia_ecs::Event for AudioProgrammerRequest {}
-impl acacia_ecs::Event for AudioEventStopped {}
+impl acacia_ecs::Event for AudioEventStoppedNotice {}
 impl acacia_ecs::Event for AudioInputDeviceLost {}
 impl acacia_ecs::Event for AudioInputPermissionChanged {}
 impl acacia_ecs::Event for AudioOutputDeviceChanged {}
@@ -105,12 +105,12 @@ impl acacia_ecs::Event for AudioOutputDeviceFailed {}
 /// Registers the event type of every audio notice kind in `world`.
 pub fn register_notice_events(world: &mut acacia_ecs::World) {
     world.register_event::<crate::AudioConcurrencyDecision>();
-    world.register_event::<AudioMarker>();
+    world.register_event::<AudioMarkerNotice>();
     world.register_event::<AudioBeatEvent>();
     world.register_event::<AudioBarEvent>();
     world.register_event::<AudioSubdivisionEvent>();
     world.register_event::<AudioProgrammerRequest>();
-    world.register_event::<AudioEventStopped>();
+    world.register_event::<AudioEventStoppedNotice>();
     world.register_event::<AudioDeviceListChange>();
     world.register_event::<AudioInputDeviceLost>();
     world.register_event::<AudioInputPermissionChanged>();
@@ -124,12 +124,12 @@ pub fn register_notice_events(world: &mut acacia_ecs::World) {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PendingNotice {
     ConcurrencyDecision(crate::AudioConcurrencyDecision),
-    Marker(AudioMarker),
+    Marker(AudioMarkerNotice),
     Beat(AudioBeatEvent),
     Bar(AudioBarEvent),
     Subdivision(AudioSubdivisionEvent),
     ProgrammerRequest(AudioProgrammerRequest),
-    EventStopped(AudioEventStopped),
+    EventStopped(AudioEventStoppedNotice),
 }
 
 pub struct StoredNotice {
@@ -251,7 +251,7 @@ pub fn publish_notice_to_engine_queue(
     event_released: bool,
 ) -> bool {
     match notice {
-        PendingNotice::Marker(AudioMarker {
+        PendingNotice::Marker(AudioMarkerNotice {
             event,
             index,
             dsp_sample,
@@ -325,7 +325,7 @@ pub fn publish_notice_to_engine_queue(
                 })
                 .is_some()
         }
-        PendingNotice::EventStopped(AudioEventStopped { event }) => queue
+        PendingNotice::EventStopped(AudioEventStoppedNotice { event }) => queue
             .push(EventDraft {
                 u32_0: event.0,
                 u32_1: u32::from(event_released),

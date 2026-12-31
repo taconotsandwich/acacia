@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, BeatClock, Quantization};
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
 use acacia_audio_event_model::{
@@ -17,7 +17,7 @@ use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::event::transition_status::AudioTransitionPhase;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_spatial::spatial::listeners::{AudioListenerBlend, AudioListenerSelection};
-use acacia_audio_voice::voice::modulation::{LfoWaveform, Modulator, ModulatorSource};
+use acacia_audio_voice::voice::modulation::{AudioModulatorOwner, LfoWaveform, Modulator, ModulatorSource};
 use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::time_stretch::{AudioTimeStretchOptions, AudioTimeStretchQuality};
@@ -25,11 +25,22 @@ use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression};
 use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError as LoaderAssetError, AssetLoader, Handle, LoadContext};
-use acacia_script_host::ctx::Assets;
+use acacia_script_host::ctx::{Assets, Events};
+use acacia_script_host::engine::{expose_harness_event, swap_harness_events};
 use acacia_script_host::test_harness::ScriptHarness;
-use acacia_script_rs::script::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{ScriptCtx, Start, Update, script};
 
-use crate::{AudioEventInstance, AudioEventPlayOptions, AudioEventScriptExt, AudioEvents, EventState};
+use crate::engine::AudioMarkerCrossed;
+use crate::event::script_audio::ScriptNotice;
+use crate::{
+    AudioEventInstance, AudioEventPlayOptions, AudioEventScriptExt, AudioEventStopped, AudioEvents, AudioMarker,
+    AudioModulationScriptExt, EventState,
+};
+
+#[path = "script_instance/notices.rs"]
+mod notices;
+#[path = "script_instance/scripts.rs"]
+mod scripts;
 
 struct TestCatalog {
     entries: Vec<CatalogEntry>,
@@ -181,6 +192,9 @@ impl ScriptEventRig {
         harness.insert_resource(mixer);
         harness.insert_resource(events);
         harness.insert_resource(server);
+        expose_harness_event::<AudioMarkerCrossed>(&mut harness);
+        expose_harness_event::<AudioEventStopped>(&mut harness);
+        expose_harness_event::<AudioProgrammerRequest>(&mut harness);
         let node = harness.spawn();
 
         Self {
@@ -264,6 +278,9 @@ impl ScriptEventRig {
         self.snapshots_by_path.insert(key.to_owned(), handle);
     }
 
+    /// One audio update and `render_frames` of output, as a frame of the
+    /// audio plugin: what the update raised for scripts is theirs to read
+    /// until the next call.
     fn tick_audio(&mut self, render_frames: usize) {
         let clips = &self.clips_by_path;
         let defs = &self.events_by_path;
@@ -298,7 +315,21 @@ impl ScriptEventRig {
                         .ok_or_else(|| AudioError::InvalidEvent(format!("missing snapshot {path}")))
                 },
             );
+            let notices: Vec<PendingNotice> = events.drain_notices().collect();
+            let script_notices: Vec<Option<ScriptNotice>> =
+                notices.iter().map(|notice| events.script_notice(notice)).collect();
+            drop((events, audio, mixer));
+            for (notice, script_notice) in notices.into_iter().zip(script_notices) {
+                let sent = match (notice, script_notice) {
+                    (_, Some(ScriptNotice::Marker(crossed))) => Events::send(ctx, crossed),
+                    (_, Some(ScriptNotice::Stopped(stopped))) => Events::send(ctx, stopped),
+                    (PendingNotice::ProgrammerRequest(request), None) => Events::send(ctx, request),
+                    (_, None) => true,
+                };
+                assert!(sent, "the rig exposes every event the script API reads");
+            }
         });
+        swap_harness_events(&mut self.harness);
         while let Ok(command) = self.receiver.try_recv() {
             self.engine.apply_command(command).unwrap();
         }
@@ -308,6 +339,23 @@ impl ScriptEventRig {
             self.engine.clock_handle().advance(render_frames as u64);
         }
     }
+}
+
+/// A rig with one loaded single-clip event, and that event's asset.
+fn rig_with_event() -> (ScriptEventRig, AssetRef<AudioEvent>) {
+    let mut rig = ScriptEventRig::new();
+    rig.register_clip("clips/tone", 48_000);
+    let event = rig.register_event("events/sfx", single_event("sfx", "clips/tone"));
+    (rig, event)
+}
+
+/// The engine's id of the event `handle` names.
+fn engine_id(handle: AudioEventInstance) -> AudioEventId {
+    AudioEventId(handle.id)
+}
+
+fn is_released_error<T: std::fmt::Debug>(result: Result<T, AudioError>) -> bool {
+    matches!(result, Err(AudioError::InvalidEvent(message)) if message == "unknown or released event")
 }
 
 #[test]
@@ -344,22 +392,15 @@ fn missing_resource_and_unloaded_asset_return_errors() {
             Err(AudioError::InvalidEvent(_))
         ));
         assert!(matches!(
+            Audio::register_programmer_callback(ctx, &loaded, |_, _| panic!("no request without events")),
+            Err(AudioError::InvalidEvent(_))
+        ));
+        assert!(matches!(
             Audio::set_global_parameter(ctx, "Intensity", 0.5),
             Err(AudioError::InvalidEvent(_))
         ));
         assert!(matches!(
             Audio::get_global_parameter(ctx, "Intensity"),
-            Err(AudioError::InvalidEvent(_))
-        ));
-        assert!(matches!(
-            Audio::marker_name(
-                ctx,
-                AudioMarker {
-                    event: AudioEventId(1),
-                    index: 0,
-                    dsp_sample: 0,
-                }
-            ),
             Err(AudioError::InvalidEvent(_))
         ));
     });
@@ -376,24 +417,34 @@ fn missing_resource_and_unloaded_asset_return_errors() {
 }
 
 #[test]
-fn create_play_lifecycle_and_raii_drop_cleanup() {
-    let mut rig = ScriptEventRig::new();
-    rig.register_clip("clips/tone", 48_000);
-    let event_ref = rig.register_event("events/sfx", single_event("sfx", "clips/tone"));
+fn the_default_handle_names_no_event() {
+    let (mut rig, event_ref) = rig_with_event();
+    rig.harness.ctx(rig.node, |ctx| {
+        let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
+        let live = Audio::create_event(ctx, &asset).unwrap();
+        let none = AudioEventInstance::default();
+        assert_ne!(none, live);
+        assert!(none.is_released(ctx));
+        assert!(is_released_error(none.state(ctx)));
+        assert!(is_released_error(none.volume(ctx)));
+        assert!(is_released_error(none.set_volume(ctx, 0.5)));
+        assert!(is_released_error(none.start(ctx, Quantization::Immediate)));
+        assert!(is_released_error(none.stop_default(ctx)));
+        assert!(is_released_error(none.child(ctx)));
+        assert!(is_released_error(none.on_marker(ctx, |_, _| panic!("no marker"))));
+        assert!(is_released_error(none.on_stopped(ctx, |_, _| panic!("no stop"))));
+        none.release(ctx).unwrap();
+        assert!(!live.is_released(ctx));
+    });
+}
 
-    let (dropped_id, released_id) = rig.harness.ctx(rig.node, |ctx| {
+#[test]
+fn create_play_and_release_lifecycle() {
+    let (mut rig, event_ref) = rig_with_event();
+    let played = rig.harness.ctx(rig.node, |ctx| {
         let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
 
         let created = Audio::create_event(ctx, &asset).unwrap();
-        // Verify zero-copy: EventInstance shares the exact loaded AudioEvent pointer.
-        let loaded_ptr = asset.asset(|def| def as *const AudioEvent).unwrap();
-        let instance_ptr = ctx
-            .resource::<AudioEvents>()
-            .unwrap()
-            .instance(created.id())
-            .unwrap()
-            .definition() as *const AudioEvent;
-        assert_eq!(loaded_ptr, instance_ptr);
         assert_eq!(created.state(ctx).unwrap(), EventState::Created);
         assert!(!created.is_released(ctx));
         assert!(!created.is_runtime_owned(ctx).unwrap());
@@ -417,17 +468,19 @@ fn create_play_lifecycle_and_raii_drop_cleanup() {
         created.resume(ctx).unwrap();
         assert!(!created.is_paused(ctx).unwrap());
         created.key_off(ctx).unwrap();
-        created.stop(ctx, AudioFade::NONE).unwrap();
+
+        // A copy names the same instance, so a stop through it stops the original.
+        let copy = created;
+        copy.stop(ctx, AudioFade::NONE).unwrap();
         assert_eq!(created.state(ctx).unwrap(), EventState::Stopping);
 
-        let released_id = created.id();
         created.release(ctx).unwrap();
-        assert!(
-            ctx.resource::<AudioEvents>()
-                .unwrap()
-                .instance(released_id)
-                .is_none_or(|inst| inst.is_released())
-        );
+        assert!(created.is_released(ctx));
+        assert!(copy.is_released(ctx));
+        assert!(is_released_error(copy.state(ctx)));
+        // Releasing again, through either copy, changes nothing.
+        created.release(ctx).unwrap();
+        copy.release(ctx).unwrap();
 
         let options = AudioEventPlayOptions {
             volume: Some(0.5),
@@ -436,40 +489,214 @@ fn create_play_lifecycle_and_raii_drop_cleanup() {
             ..Default::default()
         };
         let played = Audio::play_event(ctx, &asset, &options).unwrap();
+        assert_ne!(played, created);
         assert_eq!(played.state(ctx).unwrap(), EventState::Playing);
         assert_eq!(played.volume(ctx).unwrap(), 0.5);
         assert_eq!(played.playback_rate(ctx).unwrap(), 1.5);
         assert_eq!(played.concurrency_owner(ctx).unwrap(), 7);
-        let dropped_id = played.id();
-        drop(played);
-        (dropped_id, released_id)
+        played
     });
 
-    assert_ne!(dropped_id, released_id);
-    // Before update drains `DroppedAudioEvents`, the dropped instance is not
-    // yet marked released; after one update it is released cleanly.
+    // Nothing releases an instance but `release`: it plays on over updates.
+    rig.tick_audio(256);
     rig.harness.ctx(rig.node, |ctx| {
+        assert_eq!(played.state(ctx).unwrap(), EventState::Playing);
         assert!(
             !ctx.resource::<AudioEvents>()
                 .unwrap()
-                .instance(dropped_id)
+                .instance(engine_id(played))
                 .unwrap()
                 .is_released()
-        );
-    });
-    rig.tick_audio(0);
-    rig.harness.ctx(rig.node, |ctx| {
-        assert!(
-            ctx.resource::<AudioEvents>()
-                .unwrap()
-                .instance(dropped_id)
-                .is_none_or(|inst| inst.is_released())
         );
     });
 }
 
 #[test]
-fn parameters_globals_and_marker_name_lookup() {
+fn a_stop_with_the_default_fade_fades_over_a_tenth_of_a_second() {
+    let (mut rig, event_ref) = rig_with_event();
+    let (default_stop, explicit_stop) = rig.harness.ctx(rig.node, |ctx| {
+        let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
+        let default_stop = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
+        let explicit_stop = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
+        (default_stop, explicit_stop)
+    });
+    rig.tick_audio(256);
+    rig.harness.ctx(rig.node, |ctx| {
+        default_stop.stop_default(ctx).unwrap();
+        explicit_stop.stop(ctx, AudioFade::NONE).unwrap();
+    });
+    // 4,800 frames are the tenth of a second: the unfaded stop is over after
+    // the first block, the default one only once the fade ran out.
+    rig.tick_audio(2_400);
+    rig.tick_audio(0);
+    rig.harness.ctx(rig.node, |ctx| {
+        assert_eq!(explicit_stop.state(ctx).unwrap(), EventState::Stopped);
+        assert_eq!(default_stop.state(ctx).unwrap(), EventState::Stopping);
+    });
+    rig.tick_audio(4_800);
+    rig.tick_audio(0);
+    rig.harness.ctx(rig.node, |ctx| {
+        assert_eq!(default_stop.state(ctx).unwrap(), EventState::Stopped);
+    });
+}
+
+#[test]
+fn a_handle_of_an_instance_the_engine_released_answers_released() {
+    let mut rig = ScriptEventRig::new();
+    rig.register_clip("clips/loop", 48_000);
+    rig.register_event("events/child", single_event("child", "clips/loop"));
+    let parent_ref = rig.register_event(
+        "events/parent",
+        base_event(
+            "parent",
+            "Music",
+            Instrument::Nested {
+                event: "events/child".into(),
+                parameters: Default::default(),
+                inherit_bus: false,
+                inherit_parameters: false,
+            },
+        ),
+    );
+    let parent = rig.harness.ctx(rig.node, |ctx| {
+        let asset = Assets::load::<AudioEvent>(ctx, parent_ref).unwrap();
+        Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap()
+    });
+    rig.tick_audio(256);
+    let child = rig.harness.ctx(rig.node, |ctx| {
+        let child = parent.child(ctx).unwrap().expect("nested child spawned");
+        assert!(child.is_runtime_owned(ctx).unwrap());
+        assert!(!child.is_released(ctx));
+        parent.stop(ctx, AudioFade::NONE).unwrap();
+        child
+    });
+    for _ in 0..4 {
+        rig.tick_audio(256);
+    }
+    rig.harness.ctx(rig.node, |ctx| {
+        assert_eq!(parent.state(ctx).unwrap(), EventState::Stopped);
+        assert!(child.is_released(ctx));
+        assert!(is_released_error(child.state(ctx)));
+        assert!(is_released_error(child.set_volume(ctx, 0.5)));
+        assert!(is_released_error(child.parent(ctx)));
+        child.release(ctx).unwrap();
+        assert!(!parent.is_released(ctx));
+    });
+}
+
+#[test]
+fn a_handle_of_another_world_names_no_event_here() {
+    let (mut first, first_ref) = rig_with_event();
+    let (mut second, second_ref) = rig_with_event();
+    let foreign = first.harness.ctx(first.node, |ctx| {
+        let asset = Assets::load::<AudioEvent>(ctx, first_ref).unwrap();
+        Audio::create_event(ctx, &asset).unwrap()
+    });
+    second.harness.ctx(second.node, |ctx| {
+        let asset = Assets::load::<AudioEvent>(ctx, second_ref).unwrap();
+        let local = Audio::create_event(ctx, &asset).unwrap();
+        // Both worlds count their events from one, so only the world tells
+        // the two handles apart.
+        assert_ne!(foreign, local);
+        assert!(foreign.is_released(ctx));
+        assert!(is_released_error(foreign.state(ctx)));
+        assert!(is_released_error(foreign.set_volume(ctx, 0.25)));
+        assert!(is_released_error(foreign.start(ctx, Quantization::Immediate)));
+        foreign.release(ctx).unwrap();
+        assert_eq!(local.state(ctx).unwrap(), EventState::Created);
+        assert_eq!(local.volume(ctx).unwrap(), 1.0);
+    });
+    first.harness.ctx(first.node, |ctx| {
+        assert_eq!(foreign.state(ctx).unwrap(), EventState::Created);
+    });
+}
+
+#[test]
+fn values_out_of_range_are_refused_as_csharp_refuses_them() {
+    let mut rig = ScriptEventRig::new();
+    rig.register_clip("clips/tone", 48_000);
+    let mut def = single_event("ranged", "clips/tone");
+    def.parameters = vec![AudioEventParameterInfo {
+        name: "Intensity".into(),
+        kind: ParameterKind::Continuous {
+            min: 0.0,
+            max: 1.0,
+            default: 0.2,
+        },
+        flags: AudioEventParameterFlags::GLOBAL,
+    }];
+    def.effects = vec![AudioEffectPreset::from(AudioEffectConfig::Gain { gain_db: -3.0 })];
+    let event_ref = rig.register_event("events/ranged", def);
+    rig.register_snapshot("snaps/duck", "Duck");
+    let snap_ref = rig.register_event(
+        "events/duck_snap",
+        base_event(
+            "duck_snap",
+            "Master",
+            Instrument::Snapshot {
+                snapshot: "snaps/duck".into(),
+                duration_seconds: None,
+            },
+        ),
+    );
+
+    rig.harness.ctx(rig.node, |ctx| {
+        let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
+        let instance = Audio::create_event(ctx, &asset).unwrap();
+
+        for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(instance.set_parameter(ctx, "Intensity", value).is_err());
+            assert!(Audio::set_global_parameter(ctx, "Intensity", value).is_err());
+            assert!(instance.set_volume(ctx, value).is_err());
+            assert!(instance.set_playback_rate(ctx, value).is_err());
+            assert!(instance.set_tempo(ctx, value).is_err());
+            assert!(instance.set_transpose_semitones(ctx, value).is_err());
+            assert!(instance.set_effect_parameter(ctx, 0, 0, value).is_err());
+            assert!(instance.stop(ctx, AudioFade::linear(value)).is_err());
+        }
+        assert!(instance.set_timeline_position(ctx, f64::NAN).is_err());
+        assert_eq!(instance.get_parameter(ctx, "Intensity").unwrap(), 0.2);
+        assert_eq!(instance.volume(ctx).unwrap(), 1.0);
+
+        // Effect slots are 0..8 and parameter indices 0..64.
+        assert_eq!(instance.get_effect_kind(ctx, 0).unwrap(), AudioEffectKind::Gain);
+        assert!(instance.get_effect_kind(ctx, 8).is_err());
+        assert!(instance.get_effect_parameter_count(ctx, 8).is_err());
+        assert!(instance.get_effect_bypass(ctx, 8).is_err());
+        assert!(instance.set_effect_bypass(ctx, 8, true).is_err());
+        assert!(instance.get_effect_parameter_info(ctx, 0, 64).is_err());
+        assert!(instance.get_effect_parameter(ctx, 0, 64).is_err());
+        assert!(instance.set_effect_parameter(ctx, 0, 64, 0.0_f32).is_err());
+        assert!(instance.set_effect_parameter(ctx, 8, 0, 0.0_f32).is_err());
+        assert!(instance.get_modulator(ctx, 8).is_err());
+
+        // A data payload holds at most 65,536 bytes.
+        let oversized = vec![0_u8; 65_537];
+        assert!(instance.set_effect_parameter(ctx, 0, 0, oversized.as_slice()).is_err());
+        assert_eq!(
+            instance.get_effect_parameter(ctx, 0, 0).unwrap(),
+            AudioEffectParameterValue::Float(-3.0)
+        );
+
+        let snap_asset = Assets::load::<AudioEvent>(ctx, snap_ref).unwrap();
+        let snap = Audio::create_event(ctx, &snap_asset).unwrap();
+        for intensity in [f32::NAN, -0.1, 1.1] {
+            assert!(snap.set_snapshot_intensity(ctx, intensity).is_err());
+            assert!(
+                snap.set_snapshot_intensity_fade(ctx, intensity, AudioFade::linear(0.2))
+                    .is_err()
+            );
+        }
+        assert!(
+            snap.set_snapshot_intensity_fade(ctx, 0.5, AudioFade::linear(f32::NAN))
+                .is_err()
+        );
+        assert_eq!(snap.snapshot_intensity(ctx).unwrap(), 1.0);
+    });
+}
+
+#[test]
+fn parameters_and_globals() {
     let mut rig = ScriptEventRig::new();
     rig.register_clip("clips/music", 48_000);
     let mut def = single_event("music", "clips/music");
@@ -492,22 +719,9 @@ fn parameters_globals_and_marker_name_lookup() {
             flags: AudioEventParameterFlags::empty(),
         },
     ];
-    def.timeline = Timeline {
-        markers: vec![
-            Marker {
-                name: "Intro".into(),
-                position_seconds: 0.0,
-            },
-            Marker {
-                name: "Chorus".into(),
-                position_seconds: 0.5,
-            },
-        ],
-        ..Default::default()
-    };
     let event_ref = rig.register_event("events/music", def);
 
-    let instance = rig.harness.ctx(rig.node, |ctx| {
+    rig.harness.ctx(rig.node, |ctx| {
         let asset = Assets::load::<AudioEvent>(ctx, event_ref).unwrap();
         let instance = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).unwrap();
 
@@ -521,32 +735,6 @@ fn parameters_globals_and_marker_name_lookup() {
         instance.set_parameter(ctx, "Surface", 0.0).unwrap();
         assert_eq!(instance.get_parameter(ctx, "Surface").unwrap(), 0.0);
         assert!(instance.get_parameter(ctx, "Missing").is_err());
-
-        assert_eq!(instance.marker_name(ctx, 0).unwrap(), "Intro");
-        assert_eq!(instance.marker_name(ctx, 1).unwrap(), "Chorus");
-        assert!(instance.marker_name(ctx, 2).is_err());
-        instance
-    });
-
-    // Tick so the initial marker notice fires, then verify lookup via AudioMarker.
-    rig.tick_audio(256);
-    rig.tick_audio(256);
-    let target_id = instance.id();
-    let marker = rig
-        .harness
-        .ctx(rig.node, |ctx| {
-            ctx.resource_mut::<AudioEvents>()
-                .unwrap()
-                .drain_notices()
-                .find_map(|notice| match notice {
-                    PendingNotice::Marker(marker) if marker.event == target_id => Some(marker),
-                    _ => None,
-                })
-        })
-        .expect("initial marker notice");
-
-    rig.harness.ctx(rig.node, |ctx| {
-        assert_eq!(Audio::marker_name(ctx, marker).unwrap(), "Intro");
         instance.release(ctx).unwrap();
     });
 }
@@ -619,8 +807,13 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         // Sends & modulators.
         assert_eq!(inst.get_send_level(ctx, AudioBusId::MUSIC, false).unwrap(), 0.4);
         assert_eq!(inst.get_send_level(ctx, AudioBusId::MUSIC, true).unwrap(), 0.0);
-        assert!(inst.get_modulator(ctx, 0).unwrap().is_some());
         assert!(inst.get_modulator(ctx, 1).unwrap().is_none());
+        let modulation = inst.get_modulator(ctx, 0).unwrap().expect("authored modulator");
+        assert_eq!(modulation.owner(), AudioModulatorOwner::Event);
+        assert_eq!(modulation.slot(), 0);
+        modulation.restart(ctx).unwrap();
+        // Only an AHDSR source has a release.
+        assert!(modulation.release(ctx).is_err());
 
         // Listeners.
         let sel = AudioListenerSelection {
@@ -656,12 +849,15 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         )
         .unwrap();
 
-        // Snapshot intensity.
+        // Snapshot intensity, at once and over a fade.
         let snap_asset = Assets::load::<AudioEvent>(ctx, snap_ref).unwrap();
         let snap = Audio::create_event(ctx, &snap_asset).unwrap();
         assert_eq!(snap.snapshot_intensity(ctx).unwrap(), 1.0);
-        snap.set_snapshot_intensity(ctx, 0.35, AudioFade::linear(0.2)).unwrap();
+        snap.set_snapshot_intensity_fade(ctx, 0.35, AudioFade::linear(0.2))
+            .unwrap();
         assert_eq!(snap.snapshot_intensity(ctx).unwrap(), 0.35);
+        snap.set_snapshot_intensity(ctx, 0.6).unwrap();
+        assert_eq!(snap.snapshot_intensity(ctx).unwrap(), 0.6);
         assert!(inst.snapshot_intensity(ctx).is_err());
 
         inst.release(ctx).unwrap();
@@ -670,7 +866,7 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
 }
 
 #[test]
-fn transitions_and_borrowed_nested_child_parent_views() {
+fn transitions_and_nested_child_and_parent_handles() {
     let mut rig = ScriptEventRig::new();
     rig.register_clip("clips/loop", 48_000);
 
@@ -731,11 +927,11 @@ fn transitions_and_borrowed_nested_child_parent_views() {
 
     rig.harness.ctx(rig.node, |ctx| {
         let child = parent.child(ctx).unwrap().expect("nested child spawned");
+        assert_ne!(child, parent);
         assert!(child.is_runtime_owned(ctx).unwrap());
         assert_eq!(child.asset_reference(ctx).unwrap(), "events/child");
         assert_eq!(child.bus(ctx).unwrap(), AudioBusId::MUSIC);
-        let back_to_parent = child.parent(ctx).unwrap().expect("child knows parent");
-        assert_eq!(back_to_parent.id(), parent.id());
+        assert_eq!(child.parent(ctx).unwrap(), Some(parent));
 
         // Trigger and cancel a transition on the playing child.
         child
@@ -747,100 +943,22 @@ fn transitions_and_borrowed_nested_child_parent_views() {
         assert!(child.cancel_transition(ctx).unwrap());
         assert!(child.trigger_transition(ctx, "missing", None).is_err());
 
-        // Dropping and explicitly releasing borrowed views must not release
-        // either the child or the parent.
-        let child_id = child.id();
-        drop(back_to_parent);
+        // The engine owns the child: releasing its handle releases nothing.
         child.release(ctx).unwrap();
+        assert!(!child.is_released(ctx));
         assert!(!parent.is_released(ctx));
-        assert!(
-            !ctx.resource::<AudioEvents>()
-                .unwrap()
-                .instance(child_id)
-                .unwrap()
-                .is_released()
-        );
     });
 
     rig.tick_audio(0);
     rig.harness.ctx(rig.node, |ctx| {
-        assert!(!parent.is_released(ctx));
-        parent.release(ctx).unwrap();
-    });
-}
-
-#[script(access(call_read(AudioEventInstance), call_write(AudioEventInstance)))]
-#[derive(Clone, Default)]
-struct DeclaredAudioEventScript {
-    #[field]
-    event: AssetRef<AudioEvent>,
-    ran: bool,
-}
-
-impl Update for DeclaredAudioEventScript {
-    fn update(&mut self, ctx: &mut ScriptCtx<'_>) {
-        if self.ran {
-            return;
-        }
-        let asset = Assets::load::<AudioEvent>(ctx, self.event).expect("load audio event");
-        let instance = Audio::play_event(ctx, &asset, &AudioEventPlayOptions::default()).expect("play audio event");
-        assert_eq!(instance.bus(ctx).unwrap(), AudioBusId::SFX);
-        Audio::set_global_parameter(ctx, "Intensity", 0.9).unwrap();
-        assert_eq!(Audio::get_global_parameter(ctx, "Intensity").unwrap(), 0.9);
-        assert_eq!(instance.marker_name(ctx, 0).unwrap(), "Start");
-        instance.set_volume(ctx, 0.4).unwrap();
-        assert_eq!(instance.volume(ctx).unwrap(), 0.4);
-        instance.stop(ctx, AudioFade::NONE).unwrap();
-        // Dropped here: RAII queues release without needing explicit release().
-        self.ran = true;
-    }
-}
-
-#[test]
-fn declared_access_script_drives_audio_event_instance_and_raii_drop() {
-    let mut rig = ScriptEventRig::new();
-    rig.register_clip("clips/declared", 4_096);
-    let mut def = single_event("declared", "clips/declared");
-    def.parameters = vec![AudioEventParameterInfo {
-        name: "Intensity".into(),
-        kind: ParameterKind::Continuous {
-            min: 0.0,
-            max: 1.0,
-            default: 0.1,
-        },
-        flags: AudioEventParameterFlags::GLOBAL,
-    }];
-    def.timeline = Timeline {
-        markers: vec![Marker {
-            name: "Start".into(),
-            position_seconds: 0.0,
-        }],
-        ..Default::default()
-    };
-    let event_ref = rig.register_event("events/declared", def);
-
-    rig.harness.attach(
-        rig.node,
-        DeclaredAudioEventScript {
-            event: event_ref,
-            ran: false,
-        },
-    );
-    rig.harness.update();
-    rig.harness.ctx(rig.node, |ctx| {
-        assert_eq!(
-            ctx.resource::<AudioEvents>().unwrap().global_parameter("Intensity"),
-            Some(0.9)
-        );
-    });
-    // Draining dropped handles releases the instance dropped at end of update().
-    rig.tick_audio(0);
-    rig.harness.ctx(rig.node, |ctx| {
-        assert!(
-            ctx.resource::<AudioEvents>()
-                .unwrap()
-                .instance(AudioEventId(1))
-                .is_none_or(|inst| inst.is_released())
-        );
+        let child = parent.child(ctx).unwrap().expect("the child plays on");
+        // The parent's handle from the child is the parent's own.
+        child
+            .parent(ctx)
+            .unwrap()
+            .expect("child knows parent")
+            .release(ctx)
+            .unwrap();
+        assert!(parent.is_released(ctx));
     });
 }

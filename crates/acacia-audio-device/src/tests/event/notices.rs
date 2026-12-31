@@ -75,7 +75,7 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
     memory.set_limit(None, used).unwrap();
     let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for index in 0..MAX_PENDING_NOTICES + 5 {
-            notices.push(PendingNotice::Marker(AudioMarker {
+            notices.push(PendingNotice::Marker(AudioMarkerNotice {
                 event: AudioEventId(1),
                 index: index as u32,
                 dsp_sample: index as u64,
@@ -84,7 +84,7 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
         for (offset, notice) in notices.drain().enumerate() {
             assert!(matches!(notice, PendingNotice::Marker(marker) if marker.index as usize == offset + 5));
         }
-        let stopped = PendingNotice::EventStopped(AudioEventStopped { event: AudioEventId(1) });
+        let stopped = PendingNotice::EventStopped(AudioEventStoppedNotice { event: AudioEventId(1) });
         notices.push(stopped.clone());
         assert_eq!(notices.drain().next(), Some(stopped));
     });
@@ -100,7 +100,7 @@ fn notices_encode_all_audio_variants_into_unified_engine_queue() {
     let sample_rate = 48_000;
     assert!(publish_notice_to_engine_queue(
         &mut queue,
-        &PendingNotice::Marker(AudioMarker {
+        &PendingNotice::Marker(AudioMarkerNotice {
             event: AudioEventId(7),
             index: 2,
             dsp_sample: 96_000,
@@ -111,7 +111,7 @@ fn notices_encode_all_audio_variants_into_unified_engine_queue() {
     ));
     assert!(!publish_notice_to_engine_queue(
         &mut queue,
-        &PendingNotice::Marker(AudioMarker {
+        &PendingNotice::Marker(AudioMarkerNotice {
             event: AudioEventId(7),
             index: 99,
             dsp_sample: 96_000,

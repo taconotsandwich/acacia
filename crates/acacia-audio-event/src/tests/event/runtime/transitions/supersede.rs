@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -27,7 +27,7 @@ fn markers(h: &mut Harness) -> Vec<(u32, u64)> {
     h.events
         .drain_notices()
         .filter_map(|notice| match notice {
-            PendingNotice::Marker(AudioMarker {
+            PendingNotice::Marker(AudioMarkerNotice {
                 index: marker,
                 dsp_sample,
                 ..

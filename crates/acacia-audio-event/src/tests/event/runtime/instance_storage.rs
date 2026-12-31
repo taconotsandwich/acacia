@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 
@@ -46,7 +46,7 @@ fn event_table_refusal_is_atomic_and_update_reuses_admitted_slots() {
     assert_eq!(memory.usage(None).reserved_bytes, retained);
 
     h.events.release(second).unwrap();
-    h.events.notices.push(PendingNotice::Marker(AudioMarker {
+    h.events.notices.push(PendingNotice::Marker(AudioMarkerNotice {
         event: first,
         index: 0,
         dsp_sample: 0,

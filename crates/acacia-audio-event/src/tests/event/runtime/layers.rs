@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
@@ -238,7 +238,7 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            PendingNotice::Marker(AudioMarker {
+            PendingNotice::Marker(AudioMarkerNotice {
                 index: marker,
                 dsp_sample,
                 ..
@@ -319,7 +319,7 @@ fn parent_markers_fire_once_and_timeline_ends_with_the_longest_layer() {
         notices
             .iter()
             .filter_map(|notice| match notice {
-                PendingNotice::Marker(AudioMarker {
+                PendingNotice::Marker(AudioMarkerNotice {
                     index: marker,
                     dsp_sample,
                     ..

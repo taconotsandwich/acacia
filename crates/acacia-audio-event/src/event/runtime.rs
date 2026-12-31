@@ -6,7 +6,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::event::notices::Notices;
-use acacia_audio_device::notices::{AudioEventStopped, AudioMarker, AudioProgrammerRequest, PendingNotice};
+use acacia_audio_device::notices::{AudioEventStoppedNotice, AudioMarkerNotice, AudioProgrammerRequest, PendingNotice};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::parameter_value::invalid;
@@ -58,7 +58,10 @@ pub struct AudioEvents {
     pub(super) last_sample: Option<u64>,
     pub(super) next_id: u32,
     pub(super) updating: usize,
-    pub(super) dropped: super::dropped::DroppedAudioEvents,
+    /// Which `AudioEvents` this is, so a script handle made by another one
+    /// is told apart although both count their events from one.
+    #[cfg(feature = "native-scripts")]
+    pub(super) script_scope: u32,
     capacity: usize,
 }
 
@@ -91,22 +94,10 @@ impl AudioEvents {
             last_sample: None,
             next_id: 1,
             updating: 0,
-            dropped: Default::default(),
+            #[cfg(feature = "native-scripts")]
+            script_scope: super::script_instance::next_scope(),
             capacity,
         })
-    }
-
-    #[cfg(feature = "native-scripts")]
-    pub(super) fn dropped_queue(&self) -> super::dropped::DroppedAudioEvents {
-        self.dropped.clone()
-    }
-
-    /// Release any script-owned `AudioEventInstance` handles dropped since the
-    /// last update.
-    pub(crate) fn drain_dropped(&mut self) {
-        while let Some(id) = self.dropped.pop() {
-            let _ = self.release(id);
-        }
     }
 
     pub fn create(&mut self, definition: Arc<AudioEvent>) -> Result<AudioEventId, AudioError> {
@@ -174,9 +165,7 @@ impl AudioEvents {
             if let Some(playback_rate) = options.playback_rate {
                 self.set_playback_rate(id, playback_rate)?;
             }
-            if options.concurrency_owner != 0 {
-                self.set_concurrency_owner(id, options.concurrency_owner)?;
-            }
+            self.set_concurrency_owner(id, options.concurrency_owner)?;
             if let Some(time_stretch) = options.time_stretch {
                 self.set_time_stretch(id, time_stretch)?;
             }
@@ -415,14 +404,14 @@ impl AudioEvents {
         sample_rate: u32,
     ) -> bool {
         let marker_info = match notice {
-            PendingNotice::Marker(AudioMarker { event, index, .. }) => self
+            PendingNotice::Marker(AudioMarkerNotice { event, index, .. }) => self
                 .marker(*event, *index)
                 .map(|def| (def.name.as_str(), def.position_seconds)),
             _ => None,
         };
         let event_released = match notice {
             PendingNotice::ProgrammerRequest(AudioProgrammerRequest { event, .. })
-            | PendingNotice::EventStopped(AudioEventStopped { event }) => {
+            | PendingNotice::EventStopped(AudioEventStoppedNotice { event }) => {
                 self.instance(*event).is_none_or(|instance| instance.is_released())
             }
             _ => false,

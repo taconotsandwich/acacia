@@ -6,6 +6,7 @@
     feature(stdarch_wasm_atomic_wait)
 )]
 
+#[cfg(feature = "native-scripts")]
 pub mod engine;
 pub mod event;
 
@@ -62,7 +63,7 @@ pub mod codec_seek_workload;
 pub use event::AudioBusBindingInspection;
 pub use event::AudioStateGroupInspection;
 #[cfg(feature = "native-scripts")]
-pub use event::{AudioEventInstance, AudioEventScriptExt};
+pub use event::{AudioEventInstance, AudioEventScriptExt, AudioEventStopped, AudioMarker, AudioModulationScriptExt};
 pub use event::{AudioEventPlayOptions, AudioEvents, EventInstance, EventState};
 
 pub use event::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};

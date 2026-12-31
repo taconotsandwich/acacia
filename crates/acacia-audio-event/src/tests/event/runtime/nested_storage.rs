@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemoryCategory;
-use acacia_audio_device::notices::{AudioMarker, PendingNotice};
+use acacia_audio_device::notices::{AudioMarkerNotice, PendingNotice};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
@@ -155,7 +155,7 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     for index in 0..acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES {
-        h.events.notices.push(PendingNotice::Marker(AudioMarker {
+        h.events.notices.push(PendingNotice::Marker(AudioMarkerNotice {
             event: children[if index % 2 == 0 { 2 } else { 0 }],
             index: 0,
             dsp_sample: 0,

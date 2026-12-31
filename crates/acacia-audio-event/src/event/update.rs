@@ -8,7 +8,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioConcurrencyPlayback;
 use acacia_audio_device::notices::{
-    AudioBarEvent, AudioBeatEvent, AudioEventStopped, AudioMarker, AudioSubdivisionEvent, PendingNotice,
+    AudioBarEvent, AudioBeatEvent, AudioEventStoppedNotice, AudioMarkerNotice, AudioSubdivisionEvent, PendingNotice,
 };
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -35,7 +35,6 @@ impl AudioEvents {
             self.concurrency.is_same(audio.concurrency_internal()),
             "AudioEvents must update with its owning AudioState"
         );
-        self.drain_dropped();
         if !self.retired_definitions.is_empty() {
             let mut count = 0;
             for id in self.notices.pending_marker_events() {
@@ -198,7 +197,7 @@ impl AudioEvents {
         instance.bank_leases = Default::default();
         instance.reset_parameters();
         self.notices
-            .push(PendingNotice::EventStopped(AudioEventStopped { event: id }));
+            .push(PendingNotice::EventStopped(AudioEventStoppedNotice { event: id }));
     }
 
     pub(super) fn emit_markers(
@@ -222,7 +221,7 @@ impl AudioEvents {
             if (position > previous || (position == previous && !instance.initial_markers_sent))
                 && position <= instance.timeline
             {
-                self.notices.push(PendingNotice::Marker(AudioMarker {
+                self.notices.push(PendingNotice::Marker(AudioMarkerNotice {
                     event: id,
                     index: index as u32,
                     dsp_sample: sample.saturating_sub(((instance.timeline - position) * rate).round() as u64),

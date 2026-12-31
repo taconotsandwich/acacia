@@ -162,10 +162,10 @@ pub use acacia_audio_device::command_capture::RecordedTransition;
 pub use acacia_audio_device::command_capture::RecordedVoiceGroup;
 pub use acacia_audio_device::notices::AudioBarEvent;
 pub use acacia_audio_device::notices::AudioBeatEvent;
-pub use acacia_audio_device::notices::AudioEventStopped;
+pub use acacia_audio_device::notices::AudioEventStoppedNotice;
 pub use acacia_audio_device::notices::AudioInputDeviceLost;
 pub use acacia_audio_device::notices::AudioInputPermissionChanged;
-pub use acacia_audio_device::notices::AudioMarker;
+pub use acacia_audio_device::notices::AudioMarkerNotice;
 pub use acacia_audio_device::notices::AudioOutputDeviceChanged;
 pub use acacia_audio_device::notices::AudioOutputDeviceFailed;
 pub use acacia_audio_device::notices::AudioProgrammerRequest;
@@ -197,6 +197,8 @@ pub use acacia_audio_event::AudioEventParameterInspection;
 pub use acacia_audio_event::AudioEventPlayOptions;
 #[cfg(feature = "native-scripts")]
 pub use acacia_audio_event::AudioEventScriptExt;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioEventStopped;
 pub use acacia_audio_event::AudioEvents;
 pub use acacia_audio_event::AudioEventsInspection;
 pub use acacia_audio_event::AudioInspection;
@@ -208,6 +210,10 @@ pub use acacia_audio_event::AudioLiveCaptureResource;
 pub use acacia_audio_event::AudioLiveContext;
 pub use acacia_audio_event::AudioLiveEdit;
 pub use acacia_audio_event::AudioLiveEditResult;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioMarker;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioModulationScriptExt;
 pub use acacia_audio_event::AudioObjectInspection;
 pub use acacia_audio_event::AudioOwnerId;
 pub use acacia_audio_event::AudioOwnerInspection;
