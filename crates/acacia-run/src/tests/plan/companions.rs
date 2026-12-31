@@ -21,6 +21,8 @@ const REPLACED: &str = "touch replaced-started";
 struct Told {
     /// As a log shows them.
     lines: Vec<String>,
+    /// The instance, the key and the value of each published launch value.
+    published: Vec<[String; 3]>,
     environment: Option<BTreeMap<String, String>>,
     ended: Option<RunError>,
     settled: usize,
@@ -30,6 +32,7 @@ impl Told {
     fn take(&mut self, event: CompanionEvent) {
         match event {
             CompanionEvent::Line { instance, text } => self.lines.push(format!("[{instance}] {text}")),
+            CompanionEvent::Published { instance, key, value } => self.published.push([instance, key, value]),
             CompanionEvent::Ready { environment } => assert!(self.environment.replace(environment).is_none()),
             CompanionEvent::Ended(error) => assert!(self.ended.replace(error).is_none()),
             CompanionEvent::Settled => self.settled += 1,
@@ -132,6 +135,37 @@ fn the_replaced_instance_gets_its_environment_once_everything_it_refers_to_is_pu
     assert_eq!(told.lines[2..], ["[server] published net.quic.pin"]);
     assert!(told.environment.is_none() && told.ended.is_none());
     assert!(!games.path("replaced-started").exists());
+}
+
+#[test]
+fn a_game_alone_tells_each_value_it_publishes_and_any_end_of_its_own() {
+    let games = Games::new();
+    let instance = plan(&["name = 'server'\nrole = 'server'\nessential = true"]).instances()[0].clone();
+    let script = format!("{PUBLISH}\n{}exit 0", after("go"));
+    write_unix_script(games.directory.path(), "server.sh", &script);
+    let game = write_unix_script(games.directory.path(), "game", GAME);
+    let mut products = Products::default();
+    let launch = CompanionLaunch::alone(&instance, &mut products, None, |_, _| Ok(game.clone())).unwrap();
+    let names: Vec<&str> = launch.instances().map(|instance| instance.name()).collect();
+    assert_eq!(names, ["server"]);
+    CompanionLaunch::alone(&instance, &mut products, None, |_, _| {
+        panic!("its role is built already")
+    })
+    .unwrap();
+
+    let mut companions = launch.start().unwrap();
+    let mut told = Told::default();
+    told.listen(&companions, |told| !told.lines.is_empty());
+    assert_eq!(told.published, [["server", "net.bound.quic", "quic://127.0.0.1:7777"]]);
+    assert_eq!(told.lines, ["[server] published net.bound.quic"]);
+    assert!(told.environment.is_none() && told.ended.is_none());
+
+    std::fs::write(games.path("go"), "").unwrap();
+    let (error, _) = Told::end(&mut companions);
+    assert_eq!(
+        error.to_string(),
+        "'server' ended with exit status: 0 before the game beside it did"
+    );
 }
 
 #[test]

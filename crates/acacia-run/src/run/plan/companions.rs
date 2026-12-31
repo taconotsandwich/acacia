@@ -1,5 +1,6 @@
 //! Runs a Play plan without one of its instances, for a caller that runs the
-//! game of that instance itself, such as a test in the place of a client.
+//! game of that instance itself, such as a test in the place of a client, and
+//! one game alone for a caller that starts it while it runs.
 
 use std::{
     collections::BTreeMap,
@@ -22,8 +23,8 @@ use acacia_project::{
 use acacia_web_bundle_server::HeadlessBrowser;
 
 use super::{
-    InstanceLaunch, Products, Published, Session, headless_browser, is_web, missing_references, resolve_plan,
-    supervisor::accompany,
+    InstanceLaunch, Products, Published, Session, check_instance, headless_browser, is_page_in_window, is_web,
+    missing_references, resolve_plan, supervisor::accompany,
 };
 use crate::{
     error::RunError,
@@ -114,7 +115,7 @@ impl CompanionPlan {
             .map(|instance| Ok((instance.clone(), products.of(instance, &mut build)?)))
             .collect::<Result<_, RunError>>()?;
         Ok(CompanionLaunch {
-            replaced: self.replaced.clone(),
+            replaced: Some(self.replaced.clone()),
             companions,
             headless_browser: self.headless_browser.clone(),
         })
@@ -142,17 +143,63 @@ impl GameBuilds {
             products: Products::default(),
         }
     }
+
+    /// Build what the game `instance` runs, if no game of its role and target
+    /// is held yet, until `cancellation` is set. The launch starts that game
+    /// alone, beside a caller that replaces none: every launch value of the
+    /// instance is a text without a reference. Refuses an instance that a plan
+    /// of it alone would be refused for.
+    pub fn build_instance(
+        &mut self,
+        instance: &ResolvedInstance,
+        cancellation: &Arc<AtomicBool>,
+    ) -> Result<CompanionLaunch, RunError> {
+        check_instance(is_web(instance), instance)?;
+        let headless_page = is_web(instance) && !is_page_in_window(instance);
+        let headless_browser = headless_page.then(HeadlessBrowser::locate).transpose()?;
+        let Self {
+            project_dir,
+            profile,
+            target,
+            overrides,
+            products,
+        } = self;
+        CompanionLaunch::alone(instance, products, headless_browser, |role, runs_on| {
+            build_game(project_dir, *profile, *target, overrides, cancellation, role, runs_on)
+        })
+    }
 }
 
 /// The companions of a plan, built and ready to start as often as needed.
 #[derive(Clone)]
 pub struct CompanionLaunch {
-    replaced: ResolvedInstance,
+    /// The instance whose game the caller runs, if it runs one of the plan.
+    replaced: Option<ResolvedInstance>,
     companions: Vec<(ResolvedInstance, PathBuf)>,
     headless_browser: Option<PathBuf>,
 }
 
 impl CompanionLaunch {
+    /// The game `instance` alone, which `build` makes if `products` does not
+    /// hold it.
+    pub(super) fn alone(
+        instance: &ResolvedInstance,
+        products: &mut Products,
+        headless_browser: Option<PathBuf>,
+        build: impl FnOnce(RuntimeRole, InstanceTarget) -> Result<PathBuf, RunError>,
+    ) -> Result<Self, RunError> {
+        Ok(Self {
+            replaced: None,
+            companions: vec![(instance.clone(), products.of(instance, build)?)],
+            headless_browser,
+        })
+    }
+
+    /// The companions that a start runs, in the order of their plan.
+    pub fn instances(&self) -> impl Iterator<Item = &ResolvedInstance> {
+        self.companions.iter().map(|(instance, _)| instance)
+    }
+
     /// Start a set of the companions of its own, each once what it refers to is
     /// published.
     pub fn start(&self) -> Result<Companions, RunError> {
@@ -178,7 +225,7 @@ impl CompanionLaunch {
                     .collect();
                 accompany(
                     &launches,
-                    &launch.replaced,
+                    launch.replaced.as_ref(),
                     &browser::open_page,
                     launch.headless_browser.as_deref(),
                     SERVER_SHUTDOWN,
@@ -209,6 +256,13 @@ pub(super) struct Caller {
 pub enum CompanionEvent {
     /// A line that `instance` printed, or that the run says about it.
     Line { instance: String, text: String },
+    /// A launch value that `instance` published. The line that shows its key
+    /// follows.
+    Published {
+        instance: String,
+        key: String,
+        value: String,
+    },
     /// Everything the replaced instance refers to has a value. Its game starts
     /// with these environment variables.
     Ready { environment: BTreeMap<String, String> },

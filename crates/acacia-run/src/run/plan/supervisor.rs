@@ -48,6 +48,10 @@ type OpenPage<'a> = &'a dyn Fn(&str) -> Result<PageOpener, RunError>;
 /// Takes each line that an instance prints, or that the run says about it.
 trait ShowLine {
     fn show(&mut self, stream: Stream, instance: &str, text: &str) -> io::Result<()>;
+
+    /// Take a launch value that an instance published. Only a caller that runs
+    /// a game beside the instances has a use for it.
+    fn publish(&mut self, _instance: &str, _key: &str, _value: &str) {}
 }
 
 /// Where the run shows what its instances print.
@@ -76,6 +80,14 @@ impl ShowLine for Sender<CompanionEvent> {
             text: text.to_owned(),
         });
         Ok(())
+    }
+
+    fn publish(&mut self, instance: &str, key: &str, value: &str) {
+        let _ = self.send(CompanionEvent::Published {
+            instance: instance.to_owned(),
+            key: key.to_owned(),
+            value: value.to_owned(),
+        });
     }
 }
 
@@ -217,12 +229,12 @@ pub(in crate::run) fn supervise<'a>(
     ended
 }
 
-/// Run the instances beside `replaced`, whose game `caller` runs itself, until
-/// it stops them or one ends that its game needs, and tell it what happens.
-/// They end as those of [`supervise`] do.
+/// Run the instances beside `caller`, which runs the game of `replaced` itself
+/// if there is one, until it stops them or one ends that its game needs, and
+/// tell it what happens. They end as those of [`supervise`] do.
 pub(super) fn accompany<'a>(
     launches: &'a [InstanceLaunch<'a>],
-    replaced: &'a ResolvedInstance,
+    replaced: Option<&'a ResolvedInstance>,
     open_page: OpenPage<'a>,
     headless_browser: Option<&'a Path>,
     server_shutdown: Duration,
@@ -232,7 +244,7 @@ pub(super) fn accompany<'a>(
         let _ = caller.events.send(CompanionEvent::Ended(error));
     };
     let mut output = caller.events.clone();
-    match Supervisor::new(launches, Some(replaced), open_page, headless_browser, &mut output) {
+    match Supervisor::new(launches, replaced, open_page, headless_browser, &mut output) {
         Ok(mut supervisor) => {
             if let Err(error) = supervisor.accompany(caller) {
                 tell_end(error);
@@ -503,6 +515,7 @@ impl<'plan, 'output> Supervisor<'plan, 'output> {
     fn take_line(&mut self, index: usize, stream: Stream, line: &str) -> io::Result<()> {
         let name = self.instances[index].name();
         if let Some(PublishedValue { key, value }) = PublishedValue::parse_line(line) {
+            self.output.publish(name, key.as_str(), &value);
             self.published
                 .entry(name.to_owned())
                 .or_default()

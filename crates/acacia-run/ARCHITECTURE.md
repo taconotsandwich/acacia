@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `run` | `RunOptions`, `cmd_run` dispatch by `TargetPlatform`, `cmd_run_server`, `cmd_run_plan`, `RunInspectConfig`, `RunningProcess`, smoke duration validation, the cancellable builds and waits |
 | `plan` | `resolve_plan`, which refuses an instance this run cannot start; `headless_browser`, the executable for a plan with a headless page; `build_roles`, one build for each pair of role and target; `environment` and `page_query`, the launch values of a native and of a web instance |
 | `plan::supervisor` | `supervise`: serves the pages, starts the instances, reads their output and consoles, judges their exits and ends them; it knows executables and a bundle, no builds |
-| `plan::companions` | A plan without the instance its caller runs: resolves and builds it, and runs the supervisor's `accompany` on a thread |
+| `plan::companions` | A plan without the instance its caller runs, and one game alone (`GameBuilds::build_instance`): resolves and builds it, and runs the supervisor's `accompany` on a thread |
 | `desktop` | Finds the packaged executable in the build's bundle directory, spawns it from its own directory under `ProcessContainment`, polls until exit, the smoke deadline or cancellation |
 | `android` | Assembles the debug APK with the emitted Gradle project's wrapper, picks a ready `adb` device, installs, launches the `NativeActivity`, checks liveness with `pidof` |
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
@@ -51,9 +51,9 @@ Package: none. Zone: tooling.
 - `CompanionPlan`: a plan without one instance, which no other may refer to.
   `GameBuilds` makes each role once for every plan of a project, and
   `CompanionLaunch` starts any number of sets of the games.
-- `Companions`: one such set. It tells the lines, the environment of the
-  missing instance, an end that fails the run and, once `settle` asks for it,
-  that every end so far was told.
+- `Companions`: one such set. It tells the lines, each published value, the
+  environment of the missing instance, an end that fails the run and, once
+  `settle` asks for it, that every end so far was told.
 - `PageOpener`: the program that opens a page, in its own process group. It is
   watched for a failure, never waited for or ended: it can be the browser.
 - `InstanceLaunch`: a `ResolvedInstance` with its executable, or with the
@@ -92,7 +92,7 @@ waits for. A plan of pages in windows alone runs until it is cancelled.
    check `is_native_host` before building, and point at `acacia build`.
 2. With a smoke duration (zero is refused) an app that exits before its end,
    even with success, and a plan's page that shows an error fail the run.
-3. A desktop player always dies with the run: `RunningProcess` ends on drop.
+3. A player dies with the run: `RunningProcess` ends on drop and when the run is killed.
 4. `acacia-web-bundle-server` decides what a request of a Web run gets;
    the relay takes only the upgrades of its two paths. The server stops
    before the relay does, so no upgrade reaches a relay that has shut down.
