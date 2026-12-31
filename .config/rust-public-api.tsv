@@ -933,6 +933,10 @@ acacia-audio	Acacia.Engine	field	AudioHdrConfig	release_mode		script
 acacia-audio	Acacia.Engine	field	AudioHdrConfig	release_seconds		script
 acacia-audio	Acacia.Engine	field	AudioHdrConfig	threshold_db		script
 acacia-audio	Acacia.Engine	field	AudioInputDeviceLost	session		script
+acacia-audio	Acacia.Engine	field	AudioInputDiagnostics	monitor_overflow_frames		script
+acacia-audio	Acacia.Engine	field	AudioInputDiagnostics	monitor_underrun_frames		script
+acacia-audio	Acacia.Engine	field	AudioInputDiagnostics	overflow_frames		script
+acacia-audio	Acacia.Engine	field	AudioInputDiagnostics	overflows		script
 acacia-audio	Acacia.Engine	field	AudioInputDriftOptions	max_correction_ppm		script
 acacia-audio	Acacia.Engine	field	AudioInputDriftOptions	response_seconds		script
 acacia-audio	Acacia.Engine	field	AudioInputDriftStatus	buffered_frames		script
@@ -1991,6 +1995,7 @@ acacia-audio	Acacia.Engine	struct	AudioGraphPin		pub_fields=node,pin	script
 acacia-audio	Acacia.Engine	struct	AudioHdrConfig		pub_fields=threshold_db,ratio,attack_seconds,release_seconds,release_mode	script
 acacia-audio	Acacia.Engine	struct	AudioInput			script
 acacia-audio	Acacia.Engine	struct	AudioInputDeviceLost		pub_fields=session	script
+acacia-audio	Acacia.Engine	struct	AudioInputDiagnostics		pub_fields=overflow_frames,overflows,monitor_overflow_frames,monitor_underrun_frames	script
 acacia-audio	Acacia.Engine	struct	AudioInputDriftOptions		pub_fields=max_correction_ppm,response_seconds	script
 acacia-audio	Acacia.Engine	struct	AudioInputDriftStatus		pub_fields=correction_ppm,buffered_frames,target_frames,limited	script
 acacia-audio	Acacia.Engine	struct	AudioInputFormat		pub_fields=buffering,device_id,device_name,device_sample_rate,device_channels,capture_sample_rate,capture_channels,sample_rate,channels	script
