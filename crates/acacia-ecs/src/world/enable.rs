@@ -86,9 +86,6 @@ impl World {
 
     /// Whether `entity` has this instance of a component and it is enabled.
     pub fn is_instance_enabled_by_id(&self, entity: Entity, type_id: ComponentTypeId, instance_index: usize) -> bool {
-        if !self.component_is_enableable(type_id) {
-            return false;
-        }
         let Some((archetype_id, row)) = self.entity_location(entity) else {
             return false;
         };
@@ -96,6 +93,11 @@ impl World {
             return false;
         }
         let table = self.archetypes.get(archetype_id);
+        // The table lists its enableable components, in step with the
+        // registry, so this read asks the table alone.
+        if !table.component_is_enableable(type_id) {
+            return false;
+        }
         if instance_index == 0 {
             return table.component_enabled(type_id, row) == Some(true);
         }

@@ -106,3 +106,55 @@ fn a_plain_type_refuses_instance_enable_writes_however_it_is_registered() {
     world.add_component(entity, Data(3));
     assert!(!world.set_instance_enabled_by_id(entity, id, 0, false));
 }
+
+#[test]
+fn an_ordinary_component_reads_as_not_enabled_at_every_instance() {
+    let mut world = World::new();
+    let id = world.register_component::<Data>("Data");
+    let entity = world.spawn();
+    world.add_instance(entity, Data(7));
+    world.add_instance(entity, Data(9));
+    for index in 0..3 {
+        assert!(!world.is_instance_enabled_by_id(entity, id, index));
+    }
+    assert!(!world.snapshot().is_instance_enabled_by_id(entity, id, 0));
+}
+
+#[test]
+fn a_dynamic_script_added_before_it_opts_in_reads_enabled_once_it_does() {
+    let mut world = World::new();
+    let id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_typed_by_id::<()>(id, "Script");
+    let entity = world.spawn();
+    world.add_boxed_component_by_id(entity, id, Box::new(())).unwrap();
+    assert!(!world.is_instance_enabled_by_id(entity, id, 0));
+
+    world.component_registry_mut().register_dynamic_enablement(id);
+    assert!(world.is_instance_enabled_by_id(entity, id, 0));
+    assert!(world.snapshot().is_instance_enabled_by_id(entity, id, 0));
+
+    assert!(world.set_instance_enabled_by_id(entity, id, 0, false));
+    assert!(!world.is_instance_enabled_by_id(entity, id, 0));
+}
+
+#[test]
+fn an_enableable_component_reads_by_the_table_the_entity_is_in() {
+    let mut world = World::new();
+    let id = world.register_component::<Switch>("Switch");
+    world.register_component::<Data>("Data");
+    let with = world.spawn();
+    world.add_component(with, Switch(1));
+    let without = world.spawn();
+    world.add_component(without, Data(1));
+    let empty = world.spawn();
+
+    assert!(world.is_instance_enabled_by_id(with, id, 0));
+    assert!(!world.is_instance_enabled_by_id(with, id, 1));
+    assert!(!world.is_instance_enabled_by_id(without, id, 0));
+    assert!(!world.is_instance_enabled_by_id(empty, id, 0));
+
+    world.add_component(without, Switch(2));
+    assert!(world.is_instance_enabled_by_id(without, id, 0));
+    world.despawn(with);
+    assert!(!world.is_instance_enabled_by_id(with, id, 0));
+}
