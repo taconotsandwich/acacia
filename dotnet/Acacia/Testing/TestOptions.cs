@@ -18,6 +18,9 @@ public sealed record TestOptions
     public int MaxFrames { get; init; } = 600;
     public int TimeoutMilliseconds { get; init; } = 30_000;
 
+    /// <summary>How many games the test may have started and not stopped at one time.</summary>
+    public int MaxInstances { get; init; } = 8;
+
     internal void Validate()
     {
         if (!Enum.IsDefined(Host) || !Enum.IsDefined(Presentation))
@@ -35,6 +38,7 @@ public sealed record TestOptions
             );
         if (MaxFrames < 1 || TimeoutMilliseconds < 1)
             throw new ArgumentOutOfRangeException(nameof(MaxFrames), "Test budgets must be positive.");
+        ArgumentOutOfRangeException.ThrowIfNegative(MaxInstances);
         if (
             Requires is null
             || Tags is null

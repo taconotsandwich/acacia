@@ -44,6 +44,14 @@ public sealed class TestDispatcherTests
         Assert.Equal("client", test.GetProperty("options").GetProperty("instance").GetString());
     }
 
+    [Fact]
+    public void DiscoveryWritesHowManyInstancesTheTestMayRunAtOneTime()
+    {
+        using JsonDocument document = Discover(new TestOptions { MaxInstances = 12 });
+        JsonElement test = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
+        Assert.Equal(12UL, test.GetProperty("options").GetProperty("max_instances").GetUInt64());
+    }
+
     [Theory]
     [InlineData("duel", "")]
     [InlineData("", "client")]

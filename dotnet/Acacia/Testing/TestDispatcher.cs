@@ -90,6 +90,11 @@ public sealed partial class TestDispatcher
                         _cancellation?.Cancel();
                         _execution?.Cancel();
                         break;
+                    case "instances":
+                        if (_context is null)
+                            throw new InvalidOperationException("No test case is active.");
+                        _context.DeliverInstances(request.GetProperty("events"));
+                        break;
                     case "poll":
                         _ = request.GetProperty("frame").GetUInt64();
                         _ = request.GetProperty("fixed_tick").GetUInt64();
@@ -250,6 +255,7 @@ public sealed partial class TestDispatcher
             writer.WriteNull("fixed_delta");
         writer.WriteNumber("max_frames", options.MaxFrames);
         writer.WriteNumber("timeout_ms", options.TimeoutMilliseconds);
+        writer.WriteNumber("max_instances", options.MaxInstances);
         writer.WriteEndObject();
     }
 

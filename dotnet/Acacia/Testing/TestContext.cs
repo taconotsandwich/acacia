@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Acacia.Engine;
@@ -13,6 +15,7 @@ public sealed class TestContext
     private bool _tearingDown;
     private readonly Queue<JsonElement> _commands = new();
     private readonly List<ITestEventProbe> _eventProbes = [];
+    private readonly TestInstances _instances = new();
     private bool _eventCaptureStopped;
 
     public TestContext(
@@ -95,6 +98,55 @@ public sealed class TestContext
                 ("value", JsonSerializer.SerializeToElement(value, typeInfo))
             )
         );
+
+    /// <summary>
+    /// Starts a game of the project beside the test's own, as a process of its own that ends with the
+    /// test. The runner starts it before the next frame; a server tells the address it bound through
+    /// <see cref="TestInstance.WaitLaunchValue"/>. A name that a running game of the test has is
+    /// refused here, and the runner fails a test that starts more games at one time than
+    /// <see cref="TestOptions.MaxInstances"/> allows.
+    /// </summary>
+    public TestInstance SpawnInstance(
+        TestInstanceSpec spec,
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0
+    )
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        if (!Enum.IsDefined(spec.Role) || !Enum.IsDefined(spec.Presentation))
+            throw new ArgumentOutOfRangeException(nameof(spec), "Unknown instance role or presentation.");
+        CancellationToken.ThrowIfCancellationRequested();
+        RequireOwningThread();
+        JsonElement command = TestCommandJson.Create(
+            "spawn_instance",
+            (
+                "spec",
+                new Dictionary<string, object?>
+                {
+                    ["name"] = spec.Name,
+                    ["role"] = spec.Role == TestInstanceRole.Server ? "server" : "client",
+                    ["fixture"] = spec.Fixture,
+                    ["launch_values"] = new Dictionary<string, string>(spec.LaunchValues),
+                    ["presentation"] = spec.Presentation.ToString().ToLowerInvariant(),
+                }
+            ),
+            ("source", new Dictionary<string, object?> { ["file"] = file, ["line"] = line })
+        );
+        _instances.Start(spec.Name, spec.Role);
+        Enqueue(command);
+        return new TestInstance(spec.Name, _instances, Enqueue, Wait);
+    }
+
+    /// <summary>
+    /// The game <paramref name="name"/> beside the test: one it started, or one of its play plan.
+    /// </summary>
+    public bool TryGetInstance(string name, [NotNullWhen(true)] out TestInstance? instance)
+    {
+        instance = _instances.TryGet(name, out _) ? new TestInstance(name, _instances, Enqueue, Wait) : null;
+        return instance is not null;
+    }
+
+    internal void DeliverInstances(JsonElement events) => _instances.Deliver(events);
 
     internal IEnumerable<JsonElement> DrainCommands()
     {

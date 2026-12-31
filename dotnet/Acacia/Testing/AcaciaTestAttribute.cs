@@ -23,4 +23,7 @@ public sealed class AcaciaTestAttribute : Attribute
     public double FixedDelta { get; set; }
     public int MaxFrames { get; set; } = 600;
     public int TimeoutMilliseconds { get; set; } = 30_000;
+
+    /// <summary>How many games the test may have started and not stopped at one time.</summary>
+    public int MaxInstances { get; set; } = 8;
 }
