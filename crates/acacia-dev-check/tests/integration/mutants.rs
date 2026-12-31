@@ -135,10 +135,15 @@ fn git(root: &Path, args: &[&str]) {
     );
 }
 
+/// The gate, without the GPU variables of whoever runs these tests: a run
+/// passes cargo-mutants only the ones its own gpu-tier steps set.
 fn gate_command(root: &Repository) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"));
     command
         .current_dir(root.path())
+        .env_remove("ACACIA_REQUIRE_GPU")
+        .env_remove("ACACIA_GPU_TEST_ADAPTER")
+        .env_remove("LP_NUM_THREADS")
         .env("TMPDIR", root.temporary())
         .env("TEMP", root.temporary())
         .env("TMP", root.temporary());

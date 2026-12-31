@@ -1,7 +1,6 @@
 use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
-use acacia_render2d::Sprite;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::loaded;
 use acacia_rendering_editor::viewport::test_support::terrain2d_picking::pick_at;

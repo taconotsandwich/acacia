@@ -348,7 +348,12 @@ fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["checked"], 1);
-    assert!(report["errors"][0].as_str().unwrap().contains("project manifest"));
+    assert!(
+        report["errors"][0]
+            .as_str()
+            .unwrap()
+            .contains("no *.acaprj manifest found")
+    );
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
@@ -690,7 +695,7 @@ fn check_watch_checks_again_on_a_change_and_stops_cleanly_on_ctrl_c() {
     };
     eventually("the first check never ran", &|| checks() == 1);
     fs::write(
-        project.join("renamed.acaprj"),
+        project.join("watched.acaprj"),
         "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();

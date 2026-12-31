@@ -11,7 +11,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, RenderDraw2D, RenderPassTarget2D, ScreenSize, Sprite, SpriteMaskInteraction,
+    Camera2D, PixelsPerUnit, RenderDraw2D, RenderPassTarget2D, ScreenSize, SpriteMaskInteraction,
     SpriteNormalMapBindings, SpriteRenderer, SpriteTargetSpace, ViewUniform, YSort, build_view_projection,
     collect_sprites, view_bind_group_layout,
 };

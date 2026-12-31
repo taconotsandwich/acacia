@@ -14,7 +14,7 @@ use acacia_render::{
     engine::RhiRenderGraph,
 };
 use acacia_render2d::{
-    AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
+    AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, SpritePlugin,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TextureAspect,

@@ -3,7 +3,6 @@ use acacia_editor_test_support::world_view::at;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_mesh::cube_mesh;
-use acacia_render3d::components::MeshFilter;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use glam::Vec3;
 
