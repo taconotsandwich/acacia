@@ -1,15 +1,18 @@
-//! The two authored shapes the 2D lights need that no single wire key carries:
-//! a colour that authors as three channels and a direction that authors as two
-//! axes.
+//! The authored shapes the 2D lights need that the field's own type does not
+//! carry: a colour that authors as three channels, a direction that authors as
+//! two axes, a list of sort layers, and a cookie that authors as the id of a
+//! texture asset.
 //!
-//! All three lights share one module because they share both adapters and
-//! differ only in the leaf keys their own field lists add. The 3D lights group
+//! The lights share one module because they share the adapters and differ
+//! only in the leaf keys their own field lists add. The 3D lights group
 //! nothing and need no module like this one: their codec is serde's, and it
 //! authors a colour on the one `color` key rather than fanning it out.
 
 use acacia_api_desc as desc;
 use acacia_app::SortLayer;
 use acacia_binary::{Table, Value};
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts, texture_ref_parts};
+use acacia_core::{AssetId, TextureRef};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::{Vec2, Vec3};
@@ -140,6 +143,54 @@ impl DescriptorFieldGroup for TargetSortLayersField {
             layers.push(SortLayer::new(byte));
         }
         Ok(crate::engine::normalize_sort_layers(layers))
+    }
+}
+
+/// The descriptor key of the texture asset type, which `acacia-image` owns.
+/// This crate does not depend on it, so the key is spelled here.
+const TEXTURE_ASSET_TYPE: &str = "acacia.image.texture";
+
+/// A light's cookie authors as one key holding the id of a texture asset, so
+/// the editor offers a texture picker and a node file counts the texture among
+/// the assets it needs. Only an asset has an id a file can name: a cookie that
+/// is a render texture asset, a runtime texture or a render texture saves as
+/// the empty string, the same as no cookie. A missing key is no cookie, which
+/// every file older than the key is.
+pub struct LightCookieField;
+
+impl DescriptorFieldGroup for LightCookieField {
+    type Value = TextureRef;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![desc::field_descriptor!(
+            field,
+            _display,
+            desc::FieldType::AssetRef {
+                asset_type: Some(desc::DescriptorRef::new(
+                    desc::DescriptorKey::new(TEXTURE_ASSET_TYPE).expect("the texture asset type is a descriptor key"),
+                )),
+            }
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
+        let encoded = match texture_ref_parts(*value) {
+            TextureRefParts::Asset(id) => id.encode_field(),
+            _ => String::new().encode_field(),
+        };
+        table.insert(field.to_string(), encoded);
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(TextureRef::nil());
+        };
+        let id = AssetId::decode_field(component, field, value)?;
+        Ok(if id == AssetId::NIL {
+            TextureRef::nil()
+        } else {
+            texture_ref_from_parts(TextureRefParts::Asset(id))
+        })
     }
 }
 

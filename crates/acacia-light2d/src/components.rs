@@ -90,7 +90,7 @@ pub struct PointLight2D {
     pub(crate) target_sort_layers: Vec<SortLayer>,
     /// Texture that shapes the light, or the nil reference for none.
     #[serde(skip)]
-    #[node_component(skip, default = TextureRef::nil())]
+    #[node_component(rename = "Cookie", group = crate::node_descriptors::lights::LightCookieField)]
     pub(crate) cookie: TextureRef,
 }
 
@@ -424,7 +424,7 @@ pub struct SpotLight2D {
     pub(crate) target_sort_layers: Vec<SortLayer>,
     /// Texture that shapes the light, or the nil reference for none.
     #[serde(skip)]
-    #[node_component(skip, default = TextureRef::nil())]
+    #[node_component(rename = "Cookie", group = crate::node_descriptors::lights::LightCookieField)]
     pub(crate) cookie: TextureRef,
 }
 
