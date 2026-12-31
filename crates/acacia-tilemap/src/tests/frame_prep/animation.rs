@@ -130,3 +130,57 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
     animations.apply(&tileset, 0.50, &mut cached);
     assert!(std::sync::Arc::ptr_eq(&step2.tile_uvs, &cached.tile_uvs));
 }
+
+#[test]
+fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
+    let mut tile0 = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    tile0.draw = false;
+    tile0.animation = vec![
+        TileAnimationFrame {
+            tile_id: 0,
+            duration_secs: 0.25,
+        },
+        TileAnimationFrame {
+            tile_id: 1,
+            duration_secs: 0.25,
+        },
+    ];
+    let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tileset = crate::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(16),
+        vec![tile0, tile1],
+    );
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
+        width: 32,
+        height: 16,
+        ..Default::default()
+    });
+    let tilemap = Tilemap2D::with_tiles(
+        Handle::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        RectInt::new(IVec2::ZERO, IVec2::ONE),
+        SortLayer::new(0),
+        SortOrder::new(0),
+        vec![TileCell2D::new(0)],
+    )
+    .unwrap();
+    let mut collected = prepare_tilemap(
+        acacia_core::Entity::new(1, 0),
+        &tilemap,
+        &tileset,
+        &atlas,
+        0,
+        Vec2::ZERO,
+        16.0,
+        Rect::from_min_max(Vec2::splat(-16.0), Vec2::splat(32.0)),
+    )
+    .unwrap();
+    assert_eq!(collected.tile_geom[0], [0.0; 4]);
+
+    let mut animations = TileAnimations::default();
+    animations.apply(&tileset, 0.25, &mut collected);
+
+    assert_eq!(collected.tile_geom[0], [0.0; 4]);
+    assert_ne!(collected.tile_geom[1], [0.0; 4]);
+}

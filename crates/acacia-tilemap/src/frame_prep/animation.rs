@@ -94,7 +94,7 @@ impl TilesetAnimation {
     fn new(tileset: &Tileset2D) -> Self {
         let tiles = (0u32..)
             .zip(&tileset.tiles)
-            .filter(|(_, def)| !def.animation.is_empty())
+            .filter(|(_, def)| def.draw && !def.animation.is_empty())
             .map(|(tile, _)| AnimatedTile { tile, frame_tile: tile })
             .collect();
         Self {

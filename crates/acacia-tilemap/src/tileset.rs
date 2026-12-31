@@ -15,10 +15,11 @@
 use acacia_core::Rect;
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, AssetRef, Resource};
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
+use acacia_node::NodeAsset;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap_core::{AutoTile, AutoTileSet, StoredAutoTile, StoredAutoTileSet};
 use glam::{UVec2, Vec2};
@@ -98,6 +99,15 @@ pub struct TileDef2D {
     pub animation: Vec<TileAnimationFrame>,
     /// Optional auto-tile set membership, peering bits, and random weight.
     pub auto_tile: Option<AutoTile>,
+    /// A node asset the tilemap spawns once for every cell holding the
+    /// tile, as a child of the tilemap with its root at the cell's centre
+    /// and turned by the cell's flips. The asset has exactly one root. The
+    /// instance goes when the cell's tile changes.
+    pub scene: Option<AssetRef<NodeAsset>>,
+    /// Whether the tile draws its sprite. A scene tile whose scene brings
+    /// its own visuals turns this off; collision, navigation and occluders
+    /// do not depend on it.
+    pub draw: bool,
 }
 
 impl TileDef2D {
@@ -114,6 +124,8 @@ impl TileDef2D {
             properties: HashMap::new(),
             animation: Vec::new(),
             auto_tile: None,
+            scene: None,
+            draw: true,
         }
     }
 }
@@ -236,6 +248,21 @@ pub struct StoredTileDef2D {
     /// Optional auto-tile peering metadata. Omitted when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_tile: Option<StoredAutoTile>,
+    /// See [`TileDef2D::scene`]. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<AssetId>,
+    /// See [`TileDef2D::draw`]. Omitted when true.
+    #[serde(default = "default_draw_true", skip_serializing_if = "is_true")]
+    pub draw: bool,
+}
+
+fn default_draw_true() -> bool {
+    true
+}
+
+#[cfg(any(feature = "authoring", test))]
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 /// On-disk representation of a [`Tileset2D`].

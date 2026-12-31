@@ -304,6 +304,8 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
                     })
                     .unwrap_or_default(),
                 auto_tile: tile_auto_tiles.get(&local_id).cloned(),
+                scene: None,
+                draw: true,
             }
         })
         .collect();

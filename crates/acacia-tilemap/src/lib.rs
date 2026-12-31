@@ -76,6 +76,8 @@ pub mod tile_data;
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d"))]
 mod tile_geometry;
 #[cfg(feature = "tilemap2d")]
+pub mod scene_tiles;
+#[cfg(feature = "tilemap2d")]
 mod tile_merge;
 #[cfg(feature = "tilemap2d")]
 pub mod tilemap;
@@ -114,7 +116,7 @@ pub use pipeline::{
     TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
 };
 #[cfg(feature = "tilemap2d")]
-pub use plugin::TilemapPlugin2D;
+pub use plugin::{SYNC_TILEMAP2D_SCENE_TILES_SET, TilemapPlugin2D};
 #[cfg(feature = "render")]
 pub use render_contributor::{TILEMAP_DRAW_CONTRIBUTOR, TILEMAP_DRAW_CONTRIBUTOR_ID};
 #[cfg(feature = "render")]
@@ -123,6 +125,8 @@ pub use render_plugin::TilemapRenderPlugin2D;
 pub use render_resources::{TilemapRenderResources, prepare_tilemap_render_resources_system};
 #[cfg(feature = "render")]
 pub use sort::{encode_tilemap_sort_key, encode_tilemap_sort_key_with_depth};
+#[cfg(feature = "tilemap2d")]
+pub use scene_tiles::{TilemapSceneTileChild2D, TilemapSceneTileState2D, sync_tilemap_2d_scene_tiles_system};
 pub use tile_data::{
     TileCell2D, TileData2D, TileData2DDecodeError, TileData2DLoader, TileDataLenMismatch, TilemapBoundsError2D,
 };

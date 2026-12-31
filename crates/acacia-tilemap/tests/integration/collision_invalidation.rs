@@ -39,6 +39,8 @@ fn tile_def(collision: TileCollision2D) -> TileDef2D {
         properties: Default::default(),
         animation: Vec::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     }
 }
 

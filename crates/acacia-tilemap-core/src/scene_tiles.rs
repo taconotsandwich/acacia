@@ -231,6 +231,9 @@ pub enum SceneTileError {
     /// scene tile of its own.
     #[error("the scene contains the tilemap that spawns it")]
     Recursive,
+    /// The node asset failed to load or does not exist.
+    #[error("the scene asset is not available")]
+    Unavailable,
     /// The world has no [`NodeComponentRegistry`].
     #[error("the world has no node component registry")]
     MissingRegistry,

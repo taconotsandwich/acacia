@@ -41,6 +41,8 @@ fn wall_def(sides: [Option<u8>; 4]) -> TileDef2D {
             below: None,
             weight: 1.0,
         }),
+        scene: None,
+        draw: true,
     }
 }
 

@@ -95,6 +95,8 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
             StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
@@ -112,6 +114,8 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 },
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
             StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
@@ -122,6 +126,8 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
         ],
         auto_tile_sets: Vec::new(),
@@ -201,4 +207,31 @@ fn stored_tileset_normal_atlas_is_optional_and_round_trips() {
     let text_with = toml::to_string(&with_normal).expect("serialize");
     let parsed_with: StoredTileset2D = toml::from_str(&text_with).expect("deserialize");
     assert_eq!(parsed_with.normal_atlas, Some(normal_atlas));
+}
+
+#[test]
+fn stored_tile_draws_and_has_no_scene_unless_it_says_so() {
+    let plain: StoredTileDef2D = toml::from_str(
+        "sprite_rect = { x = 0.0, y = 0.0, width = 16.0, height = 16.0 }\nproperties = {}\n",
+    )
+    .expect("plain tile");
+    assert!(plain.draw);
+    assert_eq!(plain.scene, None);
+    let text = toml::to_string(&plain).expect("serialize");
+    assert!(!text.contains("draw") && !text.contains("scene"), "{text}");
+
+    let scene = AssetId::new();
+    let hidden = StoredTileDef2D {
+        scene: Some(scene),
+        draw: false,
+        ..plain
+    };
+    let text = toml::to_string(&hidden).expect("serialize");
+    let parsed: StoredTileDef2D = toml::from_str(&text).expect("deserialize");
+    assert_eq!(parsed.scene, Some(scene));
+    assert!(!parsed.draw);
+
+    let from_rect = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
+    assert!(from_rect.draw);
+    assert!(from_rect.scene.is_none());
 }

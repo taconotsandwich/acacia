@@ -26,6 +26,8 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
             properties: HashMap::new(),
             animation: Vec::new(),
             auto_tile: None,
+            scene: None,
+            draw: true,
         }],
         auto_tile_sets: Vec::new(),
     };
@@ -56,6 +58,8 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
             StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
@@ -68,6 +72,8 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             },
         ],
         auto_tile_sets: Vec::new(),
@@ -105,6 +111,8 @@ fn loader_carries_per_tile_properties_into_runtime() {
             },
             animation: Vec::new(),
             auto_tile: None,
+            scene: None,
+            draw: true,
         }],
         auto_tile_sets: Vec::new(),
     };
@@ -139,6 +147,8 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         properties: HashMap::new(),
         animation: Vec::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     })
     .collect();
     let bytes = serialise(&StoredTileset2D {
@@ -218,6 +228,8 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
                     duration_secs: 1.0,
                 }],
                 auto_tile: None,
+                scene: None,
+                draw: true,
             }],
             auto_tile_sets: Vec::new(),
         })
@@ -314,6 +326,8 @@ fn loader_translates_binary_occluder_data_without_requiring_the_lighting_feature
         properties: HashMap::new(),
         animation: Vec::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     })
     .collect();
     let bytes = serialise(&StoredTileset2D {
@@ -354,6 +368,8 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             }],
             auto_tile_sets: Vec::new(),
         })
@@ -392,6 +408,8 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             }],
             auto_tile_sets: Vec::new(),
         })
@@ -462,6 +480,8 @@ fn loader_loads_valid_auto_tiles_and_rejects_invalid_ones_with_asset_deserialize
                 below: None,
                 weight: 1.5,
             }),
+            scene: None,
+            draw: true,
         }],
         auto_tile_sets: vec![valid_set.clone()],
     };
@@ -496,4 +516,46 @@ fn loader_loads_valid_auto_tiles_and_rejects_invalid_ones_with_asset_deserialize
         .load(&serialise(&bad_terrain), &mut LoadContext::new(AssetId::new()))
         .expect_err("out-of-range terrain must fail");
     assert!(matches!(err, AssetError::Deserialize(_)));
+}
+
+fn scene_stored_tile(scene: Option<AssetId>, draw: bool) -> StoredTileDef2D {
+    StoredTileDef2D {
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
+        collision: None,
+        navigation: None,
+        occluder: None,
+        properties: HashMap::new(),
+        animation: Vec::new(),
+        auto_tile: None,
+        scene,
+        draw,
+    }
+}
+
+#[test]
+fn loader_carries_scene_and_draw_and_waits_for_the_scene() {
+    let atlas = AssetId::new();
+    let scene = AssetId::new();
+    let stored = StoredTileset2D {
+        atlas,
+        normal_atlas: None,
+        tile_size: [16, 16],
+        tiles: vec![
+            scene_stored_tile(Some(scene), false),
+            scene_stored_tile(None, true),
+            scene_stored_tile(Some(AssetId::NIL), true),
+        ],
+        auto_tile_sets: Vec::new(),
+    };
+
+    let mut ctx = LoadContext::new(AssetId::new());
+    let tileset = Tileset2DLoader.load(&serialise(&stored), &mut ctx).expect("load tileset");
+
+    assert_eq!(tileset.tiles[0].scene.map(|scene| scene.id()), Some(scene));
+    assert!(!tileset.tiles[0].draw);
+    assert!(tileset.tiles[1].scene.is_none());
+    assert!(tileset.tiles[1].draw);
+    assert!(tileset.tiles[2].scene.is_none());
+    assert_eq!(ctx.dependencies, vec![atlas, scene]);
 }

@@ -10,7 +10,8 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 - Owns `Tilemap2D`, `TileData2D`, `Tileset2D`, `TilemapAnimationClip`,
   `TilemapAnimator`, their loaders and node descriptors, hydration, the 2D
-  atlas draw and GPU cell grids, colliders, shadow occluders and navigation.
+  atlas draw and GPU cell grids, colliders, shadow occluders, navigation and
+  the node instances of scene tiles.
 - A dedicated server takes `TilemapPlugin2D` alone with `tilemap2d` (holding no
   GPU object).
 - Holds no C ABI (`acacia-tilemap2d-ffi`), no importer
@@ -21,11 +22,12 @@ Package: `acacia-tilemap`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `tilemap`, `tile_data` | `Tilemap2D` and `TilemapProjection`; `TileCell2D`, `TileData2D` and `TileData2DLoader`; cell tints, tint palette, layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks (`src/tilemap/dirty_marks.rs`) and collision chunks (`src/tilemap/collision_dirty.rs`) |
-| `tileset`, `loader`, `auto_tile` | `Tileset2D` (`auto_tile_sets`), `TileDef2D` (`auto_tile`), `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D`, `TileOccluder2D` and their `Stored*` forms; `Tileset2DLoader`; 2D flip-group peering transforms and `solve_auto_tiles_2d` / `apply_auto_tiles_2d` / `erase_auto_tiles_2d` |
+| `tileset`, `loader`, `auto_tile` | `Tileset2D` (`auto_tile_sets`), `TileDef2D` (`auto_tile`, `scene`, `draw`), collision/navigation types, `TileOccluder2D` and `Stored*` forms; `Tileset2DLoader`; 2D flip-group peering transforms and `solve_auto_tiles_2d` / `apply_auto_tiles_2d` / `erase_auto_tiles_2d` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over `acacia-tilemap-core`; `TilemapPlugin2D` |
 | `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap`, `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation tables (`src/frame_prep/animation.rs`), depth-sorted draw slices (`src/frame_prep/slices.rs`); `encode_tilemap_sort_key` and `encode_tilemap_sort_key_with_depth` |
 | `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts (group 3 companion normal map under `LIT_TARGET`), `TilemapRenderResources` (nearest/linear samplers and neutral normal fallback), atlas and linear normal-map upload, `TilemapGpuPreparedFrame` with resident cell grid (`src/gpu_frame/cell_grid.rs`) and tint table (`src/gpu_frame/tint_table.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin2D` |
+| `scene_tiles` | `sync_tilemap_2d_scene_tiles_system`, `TilemapSceneTileChild2D`, `TilemapSceneTileState2D` over `acacia-tilemap-core`'s `SceneTileInstances` |
 | `collision`, `occluder`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), 2D shadow occluders (`generate_tilemap_2d_occluders_system`), greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
 | `src/script.rs`, `src/engine.rs` | Opt-in `Acacia.Engine.Tilemap2D` script surface; `engine::tilemap2d` internal accessors, byte codecs, cell outlines and validated check/apply hooks |
@@ -51,6 +53,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 1. `TilemapPlugin2D`: `tilemap_animator_tick_system` (`Update`) swaps frame
    `TileData2D` (`set_tile_data_frame`). `PreRender` runs
    `hydrate_tilemap_2d_tiles_system` (`HydrateTilemap2D`), then
+   `sync_tilemap_2d_scene_tiles_system` (`SyncTilemap2DSceneTiles`),
    `generate_tilemap_2d_occluders_system` (`GenerateTilemap2DOccluders`,
    `lighting-2d`, before `PropagateTransforms`), `generate_tilemap_2d_colliders_system`
    (`physics-2d`) and `tilemap_navigation_sources_system` (`navigation-2d`).
@@ -107,17 +110,15 @@ Package: `acacia-tilemap`. Zone: runtime.
     past its end). The slot's tint table holds palette times layer `color` in
     linear light, rebuilt when either changes, and the shader multiplies the
     texel by it. A tint edit marks its render row, never a collision chunk.
+12. A tile with `scene` spawns that node asset once per cell, a child of the tilemap at the cell centre, turned by the cell's flips as tile shapes are; `Tilemap2D::instance_at` reads it. `set_tile` and bounds changes list the edited cells, so a sync visits only those and an unedited tilemap costs one check and no write. The instance stays while tile and flips stay, a destroyed one (despawn observer) is not spawned again until the tile changes, a layout or tileset change respawns all, and a scene still loading spawns when it arrives. Instances are left out of clones and saves (`skip_entity`).
+13. A tile with `draw` off gets a zero geometry entry, so it draws nothing and does not animate; its collision, navigation and occluder stay.
 
 ## Dependencies
 
-- `acacia-tilemap-core`, `acacia-core`, `acacia-ecs`, `acacia-app`,
-  `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-binary`;
-  `acacia-render2d`, `acacia-animation-core` (`tilemap2d`); `acacia-gpu`,
-  `acacia-rhi`, `acacia-render`, `acacia-shader`, `acacia-image` (`render`);
-  `acacia-physics2d`, `acacia-light2d`, `acacia-navigation`,
-  `acacia-navigation2d`, `thiserror`, `acacia-wgsl-minify`.
-- Dependents: `acacia-runtime`, `acacia`, `acacia-editor-manifest`,
-  `acacia-build`, `acacia-import`, 2D tilemap satellite crates,
+- `acacia-tilemap-core`, `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-binary`;
+  `acacia-render2d`, `acacia-animation-core` (`tilemap2d`); `acacia-gpu`, `acacia-rhi`, `acacia-render`, `acacia-shader`, `acacia-image` (`render`);
+  `acacia-physics2d`, `acacia-light2d`, `acacia-navigation`, `acacia-navigation2d`, `thiserror`, `acacia-wgsl-minify`.
+- Dependents: `acacia-runtime`, `acacia`, `acacia-editor-manifest`, `acacia-build`, `acacia-import`, 2D tilemap satellite crates,
   `acacia-rendering-editor` and `acacia-editor-test-support`.
 
 ## Features
@@ -144,7 +145,6 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 ## Entry points
 
-- `TilemapPlugin2D`, `TilemapRenderPlugin2D` (`acacia-runtime`, editor manifest).
-- `register_tilemap_{2d,animator}_descriptor`; `TILEMAP*_SHADER_VARIANTS`.
+- `TilemapPlugin2D`, `TilemapRenderPlugin2D` (`acacia-runtime`, editor manifest); `register_tilemap_{2d,animator}_descriptor`; `TILEMAP*_SHADER_VARIANTS`.
 - `script`: `Acacia.Engine.Tilemap2D` script types (`acacia::tilemap2d`);
   `engine::tilemap2d`: internal helpers, codecs, check/apply hooks and outlines.

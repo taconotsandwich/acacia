@@ -28,6 +28,8 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
                 properties: Default::default(),
                 animation: Vec::new(),
                 auto_tile: None,
+                scene: None,
+                draw: true,
             }],
         ),
     );
