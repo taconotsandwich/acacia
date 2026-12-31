@@ -15,6 +15,7 @@ use glam::{IVec2, UVec2, Vec2};
 mod clipboard;
 mod file_dialog;
 mod monitor;
+mod screen;
 
 /// A window of the game, the twin of C# `Window`.
 ///

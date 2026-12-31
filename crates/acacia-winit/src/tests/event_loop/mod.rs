@@ -37,6 +37,7 @@ mod monitor;
 mod monitors;
 mod pointer_conventions;
 mod system_preferences;
+pub(super) mod warnings;
 mod wheel_and_leave;
 mod window_size;
 

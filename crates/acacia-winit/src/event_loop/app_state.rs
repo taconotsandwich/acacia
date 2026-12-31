@@ -103,6 +103,7 @@ impl AcaciaApp {
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
             screen_awake: super::screen_awake::ScreenAwakeTracker::default(),
+            screen: super::screen::ScreenTracker::default(),
             warned_window_icon_unsupported: false,
         }
     }
@@ -167,8 +168,20 @@ impl AcaciaApp {
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
             screen_awake: super::screen_awake::ScreenAwakeTracker::with_backend(backend),
+            screen: super::screen::ScreenTracker::default(),
             warned_window_icon_unsupported: false,
         }
+    }
+
+    /// Give the keep-screen-awake and screen backends the activity they act
+    /// on. An app run without one keeps the backends of a platform that has
+    /// neither.
+    #[cfg(target_os = "android")]
+    pub(super) fn connect_android(&mut self, app: &winit::platform::android::activity::AndroidApp) {
+        self.screen_awake = super::screen_awake::ScreenAwakeTracker::with_backend(
+            super::screen_awake::ActivityScreenAwake::new(app.clone()),
+        );
+        self.screen = super::screen::ScreenTracker::with_backend(super::screen::ActivityScreen::new(app.clone()));
     }
 
     pub(super) fn event_proxy(&self) -> &EventLoopProxy<AcaciaEvent> {
@@ -209,6 +222,7 @@ impl AcaciaApp {
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
             screen_awake: super::screen_awake::ScreenAwakeTracker::default(),
+            screen: super::screen::ScreenTracker::default(),
             warned_window_icon_unsupported: false,
         }
     }

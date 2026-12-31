@@ -4,8 +4,8 @@ use acacia_ecs::Resource;
 use acacia_input_core::raw::TextInputPurpose;
 
 use crate::{
-    CursorIcon, PRIMARY_WINDOW_ID, VideoMode, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
-    WindowIconImage, WindowId, WindowTheme,
+    CursorIcon, PRIMARY_WINDOW_ID, ScreenOrientations, VideoMode, WindowClipboardRequestId, WindowCursorImage,
+    WindowDescriptor, WindowIconImage, WindowId, WindowTheme,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -150,6 +150,12 @@ pub enum WindowCommand {
         id: WindowId,
         icon: Option<WindowIconImage>,
     },
+    /// Hold the window's screen to the orientations in `allowed`. A platform
+    /// that cannot hold a screen to an orientation leaves it turning freely.
+    SetAllowedOrientations {
+        id: WindowId,
+        allowed: ScreenOrientations,
+    },
 }
 
 impl WindowCommand {
@@ -183,7 +189,8 @@ impl WindowCommand {
             | Self::Focus { id }
             | Self::SetTheme { id, .. }
             | Self::SetKeepScreenAwake { id, .. }
-            | Self::SetIcon { id, .. } => *id,
+            | Self::SetIcon { id, .. }
+            | Self::SetAllowedOrientations { id, .. } => *id,
         }
     }
 }
@@ -344,5 +351,10 @@ impl WindowCommands {
     /// default icon.
     pub fn set_icon_for(&mut self, id: WindowId, icon: Option<WindowIconImage>) {
         self.queue.push(WindowCommand::SetIcon { id, icon });
+    }
+
+    /// Hold window `id`'s screen to the orientations in `allowed`.
+    pub fn set_allowed_orientations_for(&mut self, id: WindowId, allowed: ScreenOrientations) {
+        self.queue.push(WindowCommand::SetAllowedOrientations { id, allowed });
     }
 }

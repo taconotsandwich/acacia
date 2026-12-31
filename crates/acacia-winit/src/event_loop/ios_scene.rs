@@ -128,7 +128,7 @@ impl IosLifecycleGate {
 #[cfg(target_os = "ios")]
 mod native;
 #[cfg(target_os = "ios")]
-pub(super) use native::{attach_window, detach_window, register, snapshot};
+pub(super) use native::{attach_window, detach_window, native_view, register, snapshot};
 
 #[cfg(test)]
 #[path = "../tests/event_loop/ios_scene/mod.rs"]

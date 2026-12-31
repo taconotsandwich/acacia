@@ -428,6 +428,10 @@ fn window_lifecycle_events_never_materialize_an_input_frame() {
             id: SECONDARY,
             kind: WindowEventKind::CloseRequested,
         },
+        WindowEvent {
+            id: SECONDARY,
+            kind: WindowEventKind::ScreenChanged,
+        },
     ]);
 
     assert!(frames.is_empty());

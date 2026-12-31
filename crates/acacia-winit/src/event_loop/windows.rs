@@ -290,6 +290,7 @@ impl AcaciaApp {
             state.theme = resolved_theme;
         });
         let _ = self.apply_created_window_keep_screen_awake(id);
+        self.apply_created_window_screen(id);
         true
     }
 
@@ -319,6 +320,7 @@ impl AcaciaApp {
 
     pub(super) fn remove_native_window(&mut self, id: AcaciaWindowId) {
         self.screen_awake.release_window(id);
+        self.screen.forget(id);
         if let Some(mut handles) = self.app.world.get_resource_mut::<acacia_window::NativeWindowHandles>() {
             handles.remove(id);
         }

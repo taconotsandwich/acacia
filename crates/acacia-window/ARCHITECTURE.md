@@ -39,10 +39,11 @@ Package: `acacia-window`. Zone: runtime.
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
 | `monitors`, `monitor_writes` | `Monitors`: the `MonitorInfo` list a backend reports through `report_monitors`, each with the `VideoMode`s it can switch to; `MonitorsChangedEvent`, sent with the engine event `MONITORS_CHANGED` when the list changes. `monitor_writes`: what `check_window_command` asks of the list for `SetMonitor`, `SetVideoMode` and exclusive `SetFullscreen`, which before the first report is nothing, so a choice made while the startup world attaches is queued for the backend to settle; and the request as `WindowState` records it until the backend writes what the platform did |
 | `native`, `open_files` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles`; `PendingOpenFiles` FIFO queue of OS open-file requests |
+| `orientation` | `ScreenOrientation`, named by where the device's top edge points; the `ScreenOrientations` bit set a window allows; `orientation_of_size`, the orientation of a window whose platform reports none, and `orientations_of` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs` for open and save `WindowFileDialogs` requests (feature `native-dialogs`, desktop targets) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and `*_values` checks; `write_window` and `create_window` |
-| `engine`, `script` | `engine`: writes, clipboard, file-dialog and icon helpers, `install_native_file_dialogs`, `advance_window_input_frames`, `report_monitors`, `PendingOpenFiles`, `validate_window_descriptor_pointer`, `player`, `logical_sizes`; `script`: `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `CursorIcon`, `CursorMode`, `FileDialogFilter`, `FileDialogOptions`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent`, `VideoMode` |
+| `engine`, `script` | `engine`: writes, clipboard, file-dialog and icon helpers, `install_native_file_dialogs`, `advance_window_input_frames`, `report_monitors`, `PendingOpenFiles`, `validate_window_descriptor_pointer`, `player`, `logical_sizes`, the `orientation` helpers; `script`: `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `WindowSafeArea`, `ScreenOrientation`, `ScreenOrientations`, `CursorIcon`, `CursorMode`, `FileDialogFilter`, `FileDialogOptions`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent`, `VideoMode` |
 
 ## Key types
 
@@ -51,7 +52,8 @@ Package: `acacia-window`. Zone: runtime.
   resource for the primary window; `sync_primary_state` copies it in.
 - `WindowCommands`: what the game asks of a window (create, title, size,
   min/max size, position, maximize, theme, fullscreen, present mode, cursor,
-  text input, clipboard, keep screen awake, icon, attention, focus, close).
+  text input, clipboard, keep screen awake, allowed orientations, icon,
+  attention, focus, close).
 - `WindowEvents`: what the backend reports; drained at the frame
   boundary into `WindowInputFrames`.
 - `WindowInputFrames`: one retained `WindowInputFrame` per window that
@@ -79,8 +81,8 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 1. Positions, sizes and size bounds are physical pixels, as the
    platform reports them; a consumer that knows the window's scale
    converts them, and `logical_sizes` does so for a tool's own sizes.
-2. An event folds only into its own window's frame. Resize, minimize
-   and close carry no input fact and never create a frame; a clipboard
+2. An event folds only into its own window's frame. Resize, minimize, close
+   and `ScreenChanged` carry no input fact and never create a frame; a clipboard
    answer or pointer leave only updates a frame that exists.
 3. `begin_frame` drops edges and accumulations and keeps held state.
    Key sequences order presses and releases. A press of a key already held
@@ -109,7 +111,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
     inputs (`FileDialogBusy`); `native` off returns `FileDialogUnavailable`;
     `remove_window` or drop settles tasks with `UnknownWindow`; non-UTF-8
     paths return `InvalidFileDialogPath`.
-12. C ABI and `acacia-window-script` share `check_*`/`apply_*`; `keep_screen_awake` reports only backend-applied state.
+12. C ABI and `acacia-window-script` share `check_*`/`apply_*`; `keep_screen_awake` and `allowed_orientations` report only backend-applied state.
+13. `safe_area` and `display_cutouts` are physical pixels from the window's top-left corner, written by the backend, which reports one
+    `ScreenChanged` per change of them or of the orientation; `WindowState::orientation` falls back to the window's shape.
 
 ## Dependencies
 
@@ -140,4 +144,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 ## Entry points
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
-- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes`, `install_native_file_dialogs` and `native_dialogs::serve_file_dialogs`; `script` re-exports `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `CursorIcon`, `CursorMode`, `FileDialogFilter`, `FileDialogOptions`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent`, `VideoMode`.
+- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes`, `install_native_file_dialogs` and `native_dialogs::serve_file_dialogs`; `script` re-exports `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `WindowSafeArea`, `ScreenOrientation`, `ScreenOrientations`, `CursorIcon`, `CursorMode`, `FileDialogFilter`, `FileDialogOptions`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent`, `VideoMode`.

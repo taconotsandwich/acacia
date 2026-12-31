@@ -284,6 +284,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
             WindowCommand::SetTheme { .. } => "SetTheme",
             WindowCommand::SetKeepScreenAwake { .. } => "SetKeepScreenAwake",
+            WindowCommand::SetAllowedOrientations { .. } => "SetAllowedOrientations",
             WindowCommand::SetIcon { .. } => "SetIcon",
             WindowCommand::RequestClose { .. } => "RequestClose",
             WindowCommand::RequestAttention { .. } => "RequestAttention",
