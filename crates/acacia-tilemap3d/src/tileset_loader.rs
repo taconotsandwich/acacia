@@ -1,13 +1,13 @@
 //! Loader turning a baked [`StoredTileset3D`] into a validated [`Tileset3D`].
 //!
-//! Every part mesh and collision mesh becomes a load dependency, and in a
+//! Every part mesh, collision mesh and scene becomes a load dependency, and in a
 //! build that draws every part material too, so a tileset is ready only once
 //! everything it draws and collides with is. The preview image is editor-only
 //! and stays out of the runtime graph.
 
 use std::collections::HashSet;
 
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_tilemap_core::engine::validate_stored_auto_tiles;
@@ -26,7 +26,7 @@ pub enum Tileset3DError {
     WrongType { actual: String, expected: &'static str },
     #[error("tile id {0} is used by more than one tile")]
     DuplicateTileId(u32),
-    #[error("tile {tile_id} has no parts")]
+    #[error("tile {tile_id} has no parts and no scene")]
     EmptyParts { tile_id: u32 },
     #[error("tile {tile_id} part {part_index} has no mesh")]
     MissingMesh { tile_id: u32, part_index: usize },
@@ -100,8 +100,9 @@ impl AssetLoader for Tileset3DLoader {
     }
 }
 
-/// The assets a tile needs before it can draw and collide. A material only
-/// draws, and a build without `render-3d` has no loader for it.
+/// The assets a tile needs before it can draw, collide and spawn its scene.
+/// A material only draws, and a build without `render-3d` has no loader for
+/// it.
 fn tile_dependencies(tile: &TileDef3D) -> impl Iterator<Item = AssetId> + '_ {
     let collision_mesh = match tile.collision {
         TileCollision3D::Mesh(Some(mesh)) => Some(mesh),
@@ -117,6 +118,7 @@ fn tile_dependencies(tile: &TileDef3D) -> impl Iterator<Item = AssetId> + '_ {
             ]
         })
         .chain(collision_mesh)
+        .chain(tile.scene.map(|scene| scene.id()))
 }
 
 /// Validate a baked tileset, naming the first tile and field at fault.
@@ -147,7 +149,8 @@ pub(super) fn tileset_from_stored(stored: StoredTileset3D) -> Result<Tileset3D, 
 
 fn tile_from_stored(stored: StoredTileDef3D, auto_tile: Option<AutoTile>) -> Result<TileDef3D, Tileset3DError> {
     let id = stored.id;
-    if stored.parts.is_empty() {
+    let scene = stored.scene.filter(|&scene| scene != AssetId::NIL);
+    if stored.parts.is_empty() && scene.is_none() {
         return Err(Tileset3DError::EmptyParts { tile_id: id });
     }
     let parts = stored
@@ -168,6 +171,8 @@ fn tile_from_stored(stored: StoredTileDef3D, auto_tile: Option<AutoTile>) -> Res
         shadow_casting_mode: stored.shadow_casting_mode,
         properties: stored.properties,
         auto_tile,
+        scene: scene.map(AssetRef::new),
+        draw: stored.draw,
     })
 }
 

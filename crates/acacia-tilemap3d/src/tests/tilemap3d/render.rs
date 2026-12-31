@@ -69,6 +69,8 @@ fn tile(id: u32, mesh: AssetId, material: AssetId) -> TileDef3D {
         shadow_casting_mode: ShadowCastingMode::On,
         properties: HashMap::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     }
 }
 
@@ -326,4 +328,38 @@ fn tilemap_and_tile_shadow_casting_mode_combine_and_receive_shadows_sets_instanc
     build_tilemap_3d_batches_system(&mut world);
     world.resource_mut::<StaticInstanceBatches>().upload(&mut table, |_| 1);
     assert!(table.records().iter().all(|rec| rec.flags == 0));
+}
+
+#[test]
+fn a_tile_that_does_not_draw_and_a_tile_without_parts_add_no_batch() {
+    let (mesh, material) = (AssetId::new(), AssetId::new());
+    let mut world = World::new();
+    world.register_component::<Tilemap3D>("Tilemap3D");
+    world.insert_resource(StaticInstanceBatches::new());
+    world.insert_resource(mesh_server(&[mesh]));
+
+    let mut hidden = tile(1, mesh, material);
+    hidden.draw = false;
+    let mut bare = tile(2, mesh, material);
+    bare.parts.clear();
+    bare.scene = Some(acacia_core::AssetRef::new(AssetId::new()));
+    let tileset = Handle::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        Tileset3D::new(vec![tile(0, mesh, material), hidden, bare]).unwrap(),
+    );
+    let mut tilemap = Tilemap3D::new();
+    tilemap.set_tileset(tileset);
+    for (x, id) in [(0, 0), (1, 1), (2, 2), (3, 0)] {
+        tilemap
+            .set_tile(IVec3::new(x, 0, 0), TileCell3D::new(id, CellOrientation::IDENTITY))
+            .unwrap();
+    }
+    let entity = world.spawn();
+    world.add_component(entity, tilemap);
+
+    build_tilemap_3d_batches_system(&mut world);
+
+    assert_eq!(drawn(&world), vec![(mesh, 2)], "only the two drawing cells are instanced");
 }

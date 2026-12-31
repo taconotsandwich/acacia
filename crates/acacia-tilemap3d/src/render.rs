@@ -239,8 +239,8 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
 }
 
 /// The instances and batches of one chunk, or `None` while a mesh it needs
-/// is still loading. A tile id the tileset lacks and a mesh that failed to
-/// load draw nothing.
+/// is still loading. A tile id the tileset lacks, a tile that does not draw
+/// and a mesh that failed to load draw nothing.
 fn build_chunk(
     entity: Entity,
     tilemap: &Tilemap3D,
@@ -254,6 +254,9 @@ fn build_chunk(
         let Some(tile) = cell.tile_id().and_then(|id| placement.tileset.tile_by_id(id)) else {
             continue;
         };
+        if !tile.draw {
+            continue;
+        }
         let cell_from_tile =
             placement.world_from_local * tilemap.tile_placement(chunk_cell(key, local), cell.orientation());
         for (index, part) in tile.parts.iter().enumerate() {

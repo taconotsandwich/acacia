@@ -2,6 +2,7 @@
 
 use acacia_core::AssetId;
 use acacia_core::BoundsInt;
+use acacia_core::Entity;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec3, Vec3};
@@ -9,6 +10,7 @@ use glam::{IVec3, Vec3};
 use super::auto_tile::{check_grown_bounds_3d, map_bounds_error_3d, solve_auto_tiles_3d};
 use super::cells::{TileCell3D, TileData3D, TilemapBoundsError3D};
 use super::tileset::Tileset3D;
+use acacia_tilemap_core::engine::SceneTileInstances;
 use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex};
 
 /// A cell size, tile anchor or hex side length a [`Tilemap3D`] cannot take.
@@ -90,6 +92,8 @@ pub struct Tilemap3D {
     stagger_index: TilemapStaggerIndex,
     hex_side_length: f32,
     auto_tile_seed: u64,
+    /// The node instances of scene tiles; a clone starts without any.
+    scene_tiles: SceneTileInstances<IVec3>,
 }
 
 impl Default for Tilemap3D {
@@ -115,6 +119,7 @@ impl Tilemap3D {
             stagger_index: TilemapStaggerIndex::default(),
             hex_side_length: 0.0,
             auto_tile_seed: 0,
+            scene_tiles: SceneTileInstances::default(),
         }
     }
 
@@ -143,6 +148,7 @@ impl Tilemap3D {
     /// Replace the bounds and cells with `data`'s, as hydration does.
     pub(crate) fn replace_tile_data(&mut self, data: &TileData3D) {
         self.cells.replace_with(data);
+        self.scene_tiles.touch_all();
     }
 
     /// The cells, for readers that walk them chunk by chunk.
@@ -327,6 +333,9 @@ impl Tilemap3D {
         let _ = check_grown_bounds_3d(self.cell_bounds(), cells)?;
         if !writes.is_empty() {
             self.cells.apply_batch(&writes).map_err(map_bounds_error_3d)?;
+            for &(cell, _) in &writes {
+                self.scene_tiles.touch(cell);
+            }
         }
         Ok(())
     }
@@ -359,6 +368,9 @@ impl Tilemap3D {
         )?;
         if !writes.is_empty() {
             self.cells.apply_batch(&writes).map_err(map_bounds_error_3d)?;
+            for &(cell, _) in &writes {
+                self.scene_tiles.touch(cell);
+            }
         }
         Ok(())
     }
@@ -383,22 +395,52 @@ impl Tilemap3D {
         self.cells.get_tile(cell)
     }
 
+    /// The root of the node instance spawned for the scene tile at `cell`:
+    /// a tile whose [`TileDef3D::scene`](super::TileDef3D::scene) names a
+    /// node asset. `None` when the cell is empty or its tile has no scene,
+    /// when the scene has not spawned yet, and when the instance was
+    /// destroyed.
+    ///
+    /// Instances are spawned and removed in `PreRender`: after
+    /// [`Self::set_tile`] the cell answers with its new instance from the
+    /// next `PreRender` on, or later while the node asset still loads. A
+    /// cell keeps its instance while its tile and orientation stay the
+    /// same, and a destroyed instance is not spawned again until the tile
+    /// changes.
+    pub fn instance_at(&self, cell: IVec3) -> Option<Entity> {
+        self.scene_tiles.instance_at(cell)
+    }
+
+    pub(crate) fn scene_tiles(&self) -> &SceneTileInstances<IVec3> {
+        &self.scene_tiles
+    }
+
+    pub(crate) fn scene_tiles_mut(&mut self) -> &mut SceneTileInstances<IVec3> {
+        &mut self.scene_tiles
+    }
+
     /// See [`TileData3D::set_tile`].
     pub fn set_tile(&mut self, cell: IVec3, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
-        self.cells.set_tile(cell, tile)
+        let changed = self.cells.set_tile(cell, tile)?;
+        self.scene_tiles.touch(cell);
+        Ok(changed)
     }
 
     /// See [`TileData3D::box_fill`].
     pub fn box_fill(&mut self, area: BoundsInt, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
-        self.cells.box_fill(area, tile)
+        let changed = self.cells.box_fill(area, tile)?;
+        self.scene_tiles.touch_all();
+        Ok(changed)
     }
 
     pub fn clear_all_cells(&mut self) -> bool {
+        self.scene_tiles.touch_all();
         self.cells.clear_cells()
     }
 
     /// See [`TileData3D::resize_bounds`].
     pub fn resize_bounds(&mut self, bounds: BoundsInt) -> bool {
+        self.scene_tiles.touch_all();
         self.cells.resize_bounds(bounds)
     }
 

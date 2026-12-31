@@ -41,6 +41,8 @@ fn tile(id: u32, mesh: AssetId, collision: TileCollision3D) -> TileDef3D {
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         properties: HashMap::new(),
         auto_tile: None,
+        scene: None,
+        draw: true,
     }
 }
 

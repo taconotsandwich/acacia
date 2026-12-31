@@ -34,7 +34,8 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, Resource, ShadowCastingMode};
+use acacia_core::{Asset, AssetId, AssetRef, Resource, ShadowCastingMode};
+use acacia_node::NodeAsset;
 use acacia_tilemap_core::{AutoTile, AutoTileSet, StoredAutoTile, StoredAutoTileSet};
 use glam::{Affine3A, Vec3};
 use serde::Deserialize;
@@ -90,7 +91,8 @@ pub struct TileDef3D {
     pub name: String,
     /// The palette image; `AssetId::NIL` when the tile has none.
     pub preview: AssetId,
-    /// At least one part.
+    /// The meshes the tile draws: at least one, unless the tile has a
+    /// [`scene`](Self::scene).
     pub parts: Vec<TilePart3D>,
     pub collision: TileCollision3D,
     pub navigation: TileNavigationSource3D,
@@ -101,6 +103,16 @@ pub struct TileDef3D {
     pub properties: HashMap<String, acacia_binary::Value>,
     /// Optional auto-tile set membership, peering bits, and random weight.
     pub auto_tile: Option<AutoTile>,
+    /// A node asset the tilemap spawns once for every cell holding the
+    /// tile, as a child of the tilemap placed as the tile's parts are:
+    /// at the cell's anchor point, turned by the cell's orientation. The
+    /// asset has exactly one root. The instance goes when the cell's tile
+    /// changes.
+    pub scene: Option<AssetRef<NodeAsset>>,
+    /// Whether the tile draws its parts. A scene tile whose scene brings
+    /// its own visuals turns this off; collision and navigation do not
+    /// depend on it.
+    pub draw: bool,
 }
 
 /// The mesh tiles of a [`Tilemap3D`](super::Tilemap3D), sorted by id.
@@ -224,6 +236,21 @@ pub struct StoredTileDef3D {
     pub properties: HashMap<String, acacia_binary::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_tile: Option<StoredAutoTile>,
+    /// See [`TileDef3D::scene`]. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<AssetId>,
+    /// See [`TileDef3D::draw`]. Omitted when true.
+    #[serde(default = "default_draw_true", skip_serializing_if = "is_true")]
+    pub draw: bool,
+}
+
+fn default_draw_true() -> bool {
+    true
+}
+
+#[cfg(any(feature = "authoring", test))]
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 /// The baked form of a [`Tileset3D`]: the source table with every asset
