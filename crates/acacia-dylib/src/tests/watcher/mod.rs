@@ -289,6 +289,24 @@ fn unwatch_discards_pending_retries_without_resurrecting_the_plugin() {
     assert!(watcher.pending.is_empty());
 }
 
+/// Make a lookup below `folder` fail with something other than "not found".
+#[cfg(not(windows))]
+fn make_unresolvable(folder: &std::path::Path) {
+    std::fs::write(folder, b"not a directory").unwrap();
+}
+
+/// Make a lookup below `folder` fail with something other than "not found": Windows says "not
+/// found" below a file, so the folder is a junction to itself.
+#[cfg(windows)]
+fn make_unresolvable(folder: &std::path::Path) {
+    let output = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .args([folder, folder])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
 #[test]
 fn non_not_found_metadata_errors_are_surfaced_without_dropping_watch() {
     let dir = tempfile::tempdir().unwrap();
@@ -300,7 +318,7 @@ fn non_not_found_metadata_errors_are_surfaced_without_dropping_watch() {
     watcher.watch("plugin", &path).unwrap();
     std::fs::remove_file(&path).unwrap();
     std::fs::remove_dir(&root).unwrap();
-    std::fs::write(&root, b"not a directory").unwrap();
+    make_unresolvable(&dir.path().join("parent"));
 
     assert!(std::fs::metadata(&path).is_err_and(|error| error.kind() != std::io::ErrorKind::NotFound));
     let now = Instant::now();
