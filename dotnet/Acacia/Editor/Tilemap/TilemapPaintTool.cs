@@ -25,7 +25,14 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
 
     public abstract string Dimension { get; }
     public abstract IReadOnlyList<TilemapPaletteTile> PaletteTiles { get; }
+    public abstract IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets { get; }
     public abstract void ActivateFromPalette();
+
+    protected bool HasAutoTileSet(int set) => AutoTileSets.Any(candidate => candidate.Index == set);
+
+    protected bool HasAutoTileTerrain(int set, int terrain) =>
+        AutoTileSets.FirstOrDefault(candidate => candidate.Index == set) is { } found
+        && found.Terrains.Any(candidate => candidate.Index == terrain);
 
     protected abstract bool CanInteract { get; }
     protected abstract bool HasTile(int tileId);
@@ -79,7 +86,14 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
             return ToolResponse.Ignored;
         _lastRay = e.Ray;
         var mode = Stroke.IsActive ? Stroke.Mode : TilemapStroke.EffectiveMode(Brush.Mode, e.Button);
-        Cursor = TryTarget(e.Ray, mode);
+        bool eraseAutoTile =
+            mode == TilemapPaintMode.AutoTile
+            && (Stroke.IsActive ? Stroke.IsAutoTileErase : e.Button == ToolPointerButton.Secondary);
+        var targetMode =
+            mode == TilemapPaintMode.AutoTile
+                ? (eraseAutoTile ? TilemapPaintMode.Erase : TilemapPaintMode.Paint)
+                : mode;
+        Cursor = TryTarget(e.Ray, targetMode);
         if (e.Phase == ToolPointerPhase.Move)
             return ToolResponse.Handled;
         if (e.Phase == ToolPointerPhase.Down)
@@ -90,6 +104,24 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
             {
                 PickCell(Cursor.Value);
                 return ToolResponse.Handled;
+            }
+            if (mode == TilemapPaintMode.AutoTile)
+            {
+                if (eraseAutoTile)
+                {
+                    if (!HasAutoTileSet(Brush.AutoTileSet))
+                        return ToolResponse.Handled;
+                }
+                else if (!HasAutoTileTerrain(Brush.AutoTileSet, Brush.AutoTileTerrain))
+                    return ToolResponse.Handled;
+                Stroke.BeginAutoTile(
+                    Brush.AutoTileSet,
+                    eraseAutoTile ? -1 : Brush.AutoTileTerrain,
+                    eraseAutoTile,
+                    CaptureTransform(),
+                    Cursor.Value
+                );
+                return ToolResponse.Captured;
             }
             if (!TilemapStroke.IsErase(mode) && !HasTile(Brush.TileId))
                 return ToolResponse.Handled;
@@ -130,6 +162,9 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
                 return ToolResponse.Handled;
             case Acacia.Engine.Input.Key.Digit5:
                 Brush.Mode = TilemapPaintMode.BoxErase;
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.Digit6:
+                Brush.Mode = TilemapPaintMode.AutoTile;
                 return ToolResponse.Handled;
             case Acacia.Engine.Input.Key.Escape:
                 Stroke.Cancel();

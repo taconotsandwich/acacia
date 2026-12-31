@@ -7,8 +7,9 @@ use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_render2d::{StoredAtlasEntry, StoredTextureAtlas, decode_stored};
-use acacia_tilemap::Tileset2DLoader;
-use serde_json::json;
+use acacia_tilemap::{Tileset2D, Tileset2DLoader};
+use acacia_tilemap_core::engine::{auto_tile_mode_name, inferred_auto_tile_terrain};
+use serde_json::{Value, json};
 
 pub(crate) fn answer(
     project_path: &str,
@@ -25,7 +26,11 @@ pub(crate) fn answer(
     }
 }
 
-fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedLoad)) -> Result<String, String> {
+pub(crate) fn load_tileset(
+    project_path: &str,
+    id: &str,
+    report_failed_load: &mut dyn FnMut(FailedLoad),
+) -> Result<(ProjectImportStore, ImportTarget, Tileset2D), String> {
     if project_path.is_empty() {
         return Err("No project is open".into());
     }
@@ -45,6 +50,11 @@ fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedL
             }
             message
         })?;
+    Ok((store, target, tileset))
+}
+
+fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedLoad)) -> Result<String, String> {
+    let (store, target, tileset) = load_tileset(project_path, id, report_failed_load)?;
     let atlas_id = acacia_tilemap::engine::tilemap2d::tileset_2d_atlas(&tileset).id();
     let atlas_sprites: Vec<StoredAtlasEntry> = if atlas_id == AssetId::NIL {
         Vec::new()
@@ -84,11 +94,42 @@ fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedL
             let preview = entry.map(|sprite| sprite.sprite_id).unwrap_or(AssetId::NIL);
             let min = tile.sprite_rect.min();
             let size = tile.sprite_rect.max() - min;
+            let auto_tile = tile.auto_tile.map_or(Value::Null, |at| {
+                json!({
+                    "set": at.set,
+                    "terrain": inferred_auto_tile_terrain(&at, false),
+                })
+            });
             json!({
                 "id": index,
                 "name": name,
                 "preview": preview.to_string(),
                 "spriteRect": [min.x, min.y, size.x, size.y],
+                "autoTile": auto_tile,
+            })
+        })
+        .collect::<Vec<_>>();
+    let auto_tile_sets = acacia_tilemap::engine::tilemap2d::tileset_2d_auto_tile_sets(&tileset)
+        .iter()
+        .enumerate()
+        .map(|(index, set)| {
+            let terrains = set
+                .terrains
+                .iter()
+                .enumerate()
+                .map(|(terrain_index, terrain)| {
+                    json!({
+                        "index": terrain_index,
+                        "name": terrain.name,
+                        "color": [terrain.color.r, terrain.color.g, terrain.color.b, terrain.color.a],
+                    })
+                })
+                .collect::<Vec<_>>();
+            json!({
+                "index": index,
+                "name": set.name,
+                "mode": auto_tile_mode_name(set.mode),
+                "terrains": terrains,
             })
         })
         .collect::<Vec<_>>();
@@ -96,6 +137,7 @@ fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedL
     Ok(json!({
         "tiles": tiles,
         "tileSize": [tile_size.x, tile_size.y],
+        "autoTileSets": auto_tile_sets,
     })
     .to_string())
 }

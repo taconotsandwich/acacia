@@ -530,9 +530,16 @@ function pointerByteLength(param, args) {
     return param.fixedBytes;
   }
   if (param.lengthParam !== null) {
-    const multiplier = param.lengthMultiplier === undefined ? 1 : Number(args[param.lengthMultiplier]);
-    const bytes = Number(args[param.lengthParam]) * multiplier * param.size;
-    if (!Number.isSafeInteger(multiplier) || multiplier < 0 || !Number.isSafeInteger(bytes) || bytes < 0) {
+    const count = Number(args[param.lengthParam]);
+    const multiplier = param.lengthMultiplier === undefined
+      ? (param.elementsPerCount ?? 1)
+      : Number(args[param.lengthMultiplier]);
+    const elements = count * multiplier;
+    const bytes = elements * param.size;
+    if (!Number.isSafeInteger(count) || count < 0
+        || !Number.isSafeInteger(multiplier) || multiplier < 0
+        || !Number.isSafeInteger(elements) || elements < 0
+        || !Number.isSafeInteger(bytes) || bytes < 0) {
       throw new Error("Invalid web bridge buffer length");
     }
     return bytes;

@@ -105,6 +105,7 @@ fn tile(id: u32, mesh: AssetId, material: AssetId, transform: Affine3A) -> TileD
         navigation_area: None,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         properties: HashMap::new(),
+        auto_tile: None,
     }
 }
 

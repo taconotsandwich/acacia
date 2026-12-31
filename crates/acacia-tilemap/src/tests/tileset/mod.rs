@@ -94,6 +94,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
+                auto_tile: None,
             },
             StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
@@ -110,6 +111,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                     m
                 },
                 animation: Vec::new(),
+                auto_tile: None,
             },
             StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
@@ -119,8 +121,10 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
+                auto_tile: None,
             },
         ],
+        auto_tile_sets: Vec::new(),
     };
     let text = toml::to_string(&stored).expect("serialize");
     let parsed: StoredTileset2D = toml::from_str(&text).expect("deserialize");
@@ -171,14 +175,20 @@ fn stored_tileset_normal_atlas_is_optional_and_round_trips() {
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: Vec::new(),
+        auto_tile_sets: Vec::new(),
     };
     let text_without = toml::to_string(&without).expect("serialize");
     assert!(
         !text_without.contains("normal_atlas"),
         "absent normal_atlas must be omitted from serialized output"
     );
+    assert!(
+        !text_without.contains("auto_tile_sets"),
+        "empty auto_tile_sets must be omitted from serialized output"
+    );
     let parsed_without: StoredTileset2D = toml::from_str(&text_without).expect("deserialize");
     assert_eq!(parsed_without.normal_atlas, None);
+    assert!(parsed_without.auto_tile_sets.is_empty());
 
     let normal_atlas = AssetId::new();
     let with_normal = StoredTileset2D {
@@ -186,6 +196,7 @@ fn stored_tileset_normal_atlas_is_optional_and_round_trips() {
         normal_atlas: Some(normal_atlas),
         tile_size: [16, 16],
         tiles: Vec::new(),
+        auto_tile_sets: Vec::new(),
     };
     let text_with = toml::to_string(&with_normal).expect("serialize");
     let parsed_with: StoredTileset2D = toml::from_str(&text_with).expect("deserialize");

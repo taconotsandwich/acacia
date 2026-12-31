@@ -5613,6 +5613,12 @@ acacia_status_code acacia_tilemap2d_get_color(acacia_entity entity, acacia_color
 acacia_status_code acacia_tilemap2d_set_color(acacia_entity entity, const acacia_color* color);
 acacia_status_code acacia_tilemap2d_get_tint_palette(acacia_entity entity, acacia_color* out_colors, int32_t capacity, int32_t* out_len);
 acacia_status_code acacia_tilemap2d_set_tint_palette(acacia_entity entity, const acacia_color* colors, int32_t len);
+acacia_status_code acacia_tilemap2d_get_auto_tile_seed(acacia_entity entity, uint64_t* out_seed);
+acacia_status_code acacia_tilemap2d_set_auto_tile_seed(acacia_entity entity, uint64_t seed);
+acacia_status_code acacia_tilemap2d_set_auto_tile(acacia_entity entity, int32_t x, int32_t y, uint32_t set, uint32_t terrain, uint8_t* out_error);
+acacia_status_code acacia_tilemap2d_set_auto_tiles(acacia_entity entity, const int32_t* cells, int32_t count, uint32_t set, uint32_t terrain, uint8_t* out_error);
+acacia_status_code acacia_tilemap2d_erase_auto_tile(acacia_entity entity, int32_t x, int32_t y, uint32_t set, uint8_t* out_error);
+acacia_status_code acacia_tilemap2d_erase_auto_tiles(acacia_entity entity, const int32_t* cells, int32_t count, uint32_t set, uint8_t* out_error);
 acacia_status_code acacia_tilemap2d_cell_has_collision(acacia_entity entity, int32_t x, int32_t y, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap2d_tile_has_collision(acacia_entity entity, int32_t tile_id, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap2d_cell_has_navigation(acacia_entity entity, int32_t x, int32_t y, uint8_t* out_has_navigation);
@@ -5661,6 +5667,12 @@ acacia_status_code acacia_tilemap3d_get_stagger_index(acacia_entity entity, uint
 acacia_status_code acacia_tilemap3d_set_stagger_index(acacia_entity entity, uint8_t stagger_index);
 acacia_status_code acacia_tilemap3d_get_hex_side_length(acacia_entity entity, float* out_hex_side_length);
 acacia_status_code acacia_tilemap3d_set_hex_side_length(acacia_entity entity, float hex_side_length);
+acacia_status_code acacia_tilemap3d_get_auto_tile_seed(acacia_entity entity, uint64_t* out_seed);
+acacia_status_code acacia_tilemap3d_set_auto_tile_seed(acacia_entity entity, uint64_t seed);
+acacia_status_code acacia_tilemap3d_set_auto_tile(acacia_entity entity, int32_t x, int32_t y, int32_t z, uint32_t set, uint32_t terrain, uint8_t* out_error);
+acacia_status_code acacia_tilemap3d_set_auto_tiles(acacia_entity entity, const int32_t* cells, int32_t count, uint32_t set, uint32_t terrain, uint8_t* out_error);
+acacia_status_code acacia_tilemap3d_erase_auto_tile(acacia_entity entity, int32_t x, int32_t y, int32_t z, uint32_t set, uint8_t* out_error);
+acacia_status_code acacia_tilemap3d_erase_auto_tiles(acacia_entity entity, const int32_t* cells, int32_t count, uint32_t set, uint8_t* out_error);
 acacia_status_code acacia_tilemap3d_cell_has_collision(acacia_entity entity, int32_t x, int32_t y, int32_t z, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap3d_tile_has_collision(acacia_entity entity, int32_t tile_id, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap3d_tile_property_bool(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_value, uint8_t* out_found);

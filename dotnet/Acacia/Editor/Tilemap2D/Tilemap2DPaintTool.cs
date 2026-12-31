@@ -24,6 +24,9 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
 
     private Tilemap2DTile[] _tiles = [];
     private TilemapPaletteTile[] _paletteTiles = [];
+    private TilemapAutoTileSetInfo[] _autoTileSets = [];
+    private AssetId _tilesetId;
+    private ulong _autoTileSeed;
     private TileData2D? _data;
     private Tilemap2DGridSettings _grid;
     private Vector2 _origin;
@@ -32,6 +35,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
 
     public override string Dimension => "2d";
     public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
+    public override IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets => _autoTileSets;
 
     public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap2DPaintTool>();
 
@@ -59,6 +63,9 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
         _data = null;
         _tiles = [];
         _paletteTiles = [];
+        _autoTileSets = [];
+        _tilesetId = default;
+        _autoTileSeed = 0;
         _grid = default;
     }
 
@@ -66,9 +73,12 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
     {
         DataId = Tilemap2DValues.Get(target, "TileData").AssetValue;
         _data = DataId.IsEmpty ? new TileData2D() : TileData2D.FromBytes(EditorAssets.ReadBytes(DataId));
-        var tileset = Tilemap2DValues.Tileset(Tilemap2DValues.Get(target, "Tileset").AssetValue);
+        _tilesetId = Tilemap2DValues.Get(target, "Tileset").AssetValue;
+        var tileset = Tilemap2DValues.Tileset(_tilesetId);
         _tiles = tileset.Tiles;
         _paletteTiles = _tiles.Select(tile => new TilemapPaletteTile(tile.Id, tile.Name, tile.Preview)).ToArray();
+        _autoTileSets = tileset.AutoTileSets ?? [];
+        _autoTileSeed = Tilemap2DValues.ReadAutoTileSeed(target);
         _grid = Tilemap2DValues.ReadGridSettings(target, tileset);
         _origin = Tilemap2DValues.WorldOrigin(target);
     }
@@ -100,6 +110,12 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
         Transform2D.FlipVertical = value.FlipVertical;
         Transform2D.FlipDiagonal = value.FlipDiagonal;
         Transform2D.Tint = value.Tint;
+        if (value.TileId >= 0 && _tiles.FirstOrDefault(tile => tile.Id == value.TileId)?.AutoTile is { } autoTile)
+        {
+            Brush.AutoTileSet = autoTile.Set;
+            if (autoTile.Terrain is { } terrain)
+                Brush.AutoTileTerrain = terrain;
+        }
     }
 
     protected override RectInt? BeginBoxBounds(Vector2Int cell) => new RectInt(cell, Vector2Int.One);
@@ -139,8 +155,29 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
         byte[] bytes;
         try
         {
-            next = Stroke.BoxBounds is { } area
-                ? TileData2D.FromBytes(Tilemap2DValues.BoxFill(before, area, value))
+            next =
+                Stroke.Mode == TilemapPaintMode.AutoTile
+                    ? TileData2D.FromBytes(
+                        Stroke.IsAutoTileErase
+                            ? Tilemap2DValues.AutoTileErase(
+                                before,
+                                _tilesetId,
+                                _autoTileSeed,
+                                Stroke.AutoTileSet,
+                                Stroke.Cells,
+                                _grid
+                            )
+                            : Tilemap2DValues.AutoTileSet(
+                                before,
+                                _tilesetId,
+                                _autoTileSeed,
+                                Stroke.AutoTileSet,
+                                Stroke.AutoTileTerrain,
+                                Stroke.Cells,
+                                _grid
+                            )
+                    )
+                : Stroke.BoxBounds is { } area ? TileData2D.FromBytes(Tilemap2DValues.BoxFill(before, area, value))
                 : ApplyCells(before, value);
             bytes = next.ToBytes();
         }
@@ -221,7 +258,12 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
             Stroke.IsActive ? Stroke.Mode
             : pending ? Stroke.CommittedMode
             : Brush.Mode;
-        bool isErase = TilemapStroke.IsErase(mode);
+        bool isErase =
+            TilemapStroke.IsErase(mode)
+            || (
+                mode == TilemapPaintMode.AutoTile
+                && (Stroke.IsActive ? Stroke.IsAutoTileErase : pending && Stroke.CommittedIsAutoTileErase)
+            );
         var color = isErase
             ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
             : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
@@ -230,7 +272,13 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
             Stroke.IsActive ? Stroke.TileId
             : pending ? Stroke.CommittedTileId
             : Brush.TileId;
-        bool showFill = mode is TilemapPaintMode.Paint or TilemapPaintMode.BoxFill && HasTile(previewTileId);
+        bool showFill =
+            (mode is TilemapPaintMode.Paint or TilemapPaintMode.BoxFill && HasTile(previewTileId))
+            || (
+                mode == TilemapPaintMode.AutoTile
+                && !isErase
+                && HasAutoTileTerrain(Brush.AutoTileSet, Brush.AutoTileTerrain)
+            );
 
         if (Cursor is { } cell)
             DrawPolygonOutline(draw, Tilemap2DValues.CellOutline(cell, _grid), color);

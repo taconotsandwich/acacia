@@ -42,6 +42,7 @@ pub(super) struct PointerSpec {
     pub(super) pointer_depth: usize,
     pub(super) length_param: Option<usize>,
     pub(super) length_multiplier: Option<usize>,
+    pub(super) elements_per_count: Option<usize>,
     pub(super) borrows: Vec<BorrowSpec>,
     pub(super) fixed_bytes: Option<usize>,
     pub(super) c_string_array: bool,
@@ -297,6 +298,7 @@ pub(super) fn pointer_spec(
         pointer_depth,
         length_param,
         length_multiplier,
+        elements_per_count: param.web_elements_per_count,
         borrows,
         fixed_bytes,
         c_string_array,
@@ -338,7 +340,7 @@ fn string_output_length_param_index(func: &FunctionDesc, index: usize) -> Option
 
 /// The parameter holding a pointer's element count: the one it declares, else the length
 /// right after it. Without either the pointer addresses one value.
-fn length_param_index(func: &FunctionDesc, index: usize) -> Option<usize> {
+pub(crate) fn length_param_index(func: &FunctionDesc, index: usize) -> Option<usize> {
     match &func.params[index].web_length {
         Some(name) => func.params.iter().position(|candidate| candidate.name == *name),
         None => func

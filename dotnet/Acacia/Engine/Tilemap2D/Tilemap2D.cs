@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tilemap;
@@ -227,6 +228,215 @@ public sealed partial class Tilemap2D : Component2D
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tile.TileId, tile.Flips, tile.Tint)
         );
+
+    /// <summary>Deterministic seed used to break ties among equal-scoring
+    /// auto-tile candidates. Defaults to <c>0</c>.</summary>
+    public unsafe ulong AutoTileSeed
+    {
+        get
+        {
+            ulong seed;
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_auto_tile_seed(Entity, (IntPtr)(&seed)));
+            return seed;
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_auto_tile_seed(Entity, value));
+    }
+
+    /// <summary>Paint a single cell with <paramref name="terrain"/> from
+    /// auto-tile <paramref name="set"/>, updating the cell and adjacent
+    /// neighbors belonging to <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// Existing tint indices on occupied cells are preserved; newly occupied
+    /// cells receive tint <c>0</c>. A failed call changes no cell.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
+    /// <paramref name="terrain"/> is negative or out of range for the loaded
+    /// tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// the set has no tile for the terrain, or growing the bounds fails.</exception>
+    public unsafe void SetAutoTile(Vector2Int cell, int set, int terrain)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        uint nativeTerrain = AutoTileNativeErrors.RequireTerrainIndex(terrain);
+        byte errorCode = 0;
+        StatusCode status = NativeMethods.acacia_tilemap2d_set_auto_tile(
+            Entity,
+            cell.X,
+            cell.Y,
+            nativeSet,
+            nativeTerrain,
+            (IntPtr)(&errorCode)
+        );
+        AutoTileNativeErrors.ThrowIfFailed(status, errorCode, set, terrain, "Native Tilemap2D.SetAutoTile call failed");
+    }
+
+    /// <summary>Paint a batch of cells with <paramref name="terrain"/> from
+    /// auto-tile <paramref name="set"/> from one snapshot, updating all painted
+    /// cells and adjacent neighbors belonging to <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// Duplicates count once and input order has no effect. Existing tint
+    /// indices on occupied cells are preserved; newly occupied cells receive
+    /// tint <c>0</c>. A failed call changes no cell, including when a later
+    /// cell in the batch overflows bounds.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
+    /// <paramref name="terrain"/> is negative or out of range for the loaded
+    /// tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// the set has no tile for the terrain, or growing the bounds fails.</exception>
+    public unsafe void SetAutoTiles(ReadOnlySpan<Vector2Int> cells, int set, int terrain)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        uint nativeTerrain = AutoTileNativeErrors.RequireTerrainIndex(terrain);
+        if (cells.Length > int.MaxValue / 2)
+            throw new ArgumentOutOfRangeException(nameof(cells), cells.Length, "Too many cells for a 2D batch.");
+        byte errorCode = 0;
+        StatusCode status;
+        if (cells.IsEmpty)
+        {
+            status = NativeMethods.acacia_tilemap2d_set_auto_tiles(
+                Entity,
+                IntPtr.Zero,
+                0,
+                nativeSet,
+                nativeTerrain,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else if (cells.Length <= MaxStackAutoTileCells)
+        {
+            int* packed = stackalloc int[cells.Length * 2];
+            PackCells2D(cells, packed);
+            status = NativeMethods.acacia_tilemap2d_set_auto_tiles(
+                Entity,
+                (IntPtr)packed,
+                cells.Length,
+                nativeSet,
+                nativeTerrain,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else
+        {
+            int[] rented = ArrayPool<int>.Shared.Rent(cells.Length * 2);
+            try
+            {
+                fixed (int* packed = rented)
+                {
+                    PackCells2D(cells, packed);
+                    status = NativeMethods.acacia_tilemap2d_set_auto_tiles(
+                        Entity,
+                        (IntPtr)packed,
+                        cells.Length,
+                        nativeSet,
+                        nativeTerrain,
+                        (IntPtr)(&errorCode)
+                    );
+                }
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+        AutoTileNativeErrors.ThrowIfFailed(
+            status,
+            errorCode,
+            set,
+            terrain,
+            "Native Tilemap2D.SetAutoTiles call failed"
+        );
+    }
+
+    /// <summary>Erase a single cell belonging to auto-tile <paramref name="set"/>
+    /// and re-solve its remaining neighbors in <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// If <paramref name="cell"/> is empty or holds a tile from another set (or
+    /// no set), it is left untouched and no error is thrown.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
+    /// negative or out of range for the loaded tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// the native call fails.</exception>
+    public unsafe void EraseAutoTile(Vector2Int cell, int set)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        byte errorCode = 0;
+        StatusCode status = NativeMethods.acacia_tilemap2d_erase_auto_tile(
+            Entity,
+            cell.X,
+            cell.Y,
+            nativeSet,
+            (IntPtr)(&errorCode)
+        );
+        AutoTileNativeErrors.ThrowIfFailed(status, errorCode, set, null, "Native Tilemap2D.EraseAutoTile call failed");
+    }
+
+    /// <summary>Erase every cell in <paramref name="cells"/> belonging to
+    /// auto-tile <paramref name="set"/> and re-solve their remaining neighbors
+    /// in <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// Cells that are empty or hold tiles from another set (or no set) are left
+    /// untouched and are not an error. Duplicates count once and input order
+    /// has no effect.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
+    /// negative or out of range for the loaded tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// the native call fails.</exception>
+    public unsafe void EraseAutoTiles(ReadOnlySpan<Vector2Int> cells, int set)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        if (cells.Length > int.MaxValue / 2)
+            throw new ArgumentOutOfRangeException(nameof(cells), cells.Length, "Too many cells for a 2D batch.");
+        byte errorCode = 0;
+        StatusCode status;
+        if (cells.IsEmpty)
+        {
+            status = NativeMethods.acacia_tilemap2d_erase_auto_tiles(
+                Entity,
+                IntPtr.Zero,
+                0,
+                nativeSet,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else if (cells.Length <= MaxStackAutoTileCells)
+        {
+            int* packed = stackalloc int[cells.Length * 2];
+            PackCells2D(cells, packed);
+            status = NativeMethods.acacia_tilemap2d_erase_auto_tiles(
+                Entity,
+                (IntPtr)packed,
+                cells.Length,
+                nativeSet,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else
+        {
+            int[] rented = ArrayPool<int>.Shared.Rent(cells.Length * 2);
+            try
+            {
+                fixed (int* packed = rented)
+                {
+                    PackCells2D(cells, packed);
+                    status = NativeMethods.acacia_tilemap2d_erase_auto_tiles(
+                        Entity,
+                        (IntPtr)packed,
+                        cells.Length,
+                        nativeSet,
+                        (IntPtr)(&errorCode)
+                    );
+                }
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+        AutoTileNativeErrors.ThrowIfFailed(status, errorCode, set, null, "Native Tilemap2D.EraseAutoTiles call failed");
+    }
 
     /// <summary>The <see cref="TintPalette"/> index of the tile at the cell;
     /// 0 for an empty cell or one outside <see cref="CellBounds"/>.</summary>
@@ -525,6 +735,18 @@ public sealed partial class Tilemap2D : Component2D
 
     // The most colors a tint palette holds: one per tint index.
     private const int MaxTintPaletteColors = 256;
+
+    // Maximum cells packed on the stack for a single auto-tile batch.
+    private const int MaxStackAutoTileCells = 128;
+
+    private static unsafe void PackCells2D(ReadOnlySpan<Vector2Int> cells, int* packed)
+    {
+        for (int i = 0; i < cells.Length; i++)
+        {
+            packed[2 * i] = cells[i].X;
+            packed[2 * i + 1] = cells[i].Y;
+        }
+    }
 
     private static void ThrowIfNegativeTileId(int tileId)
     {

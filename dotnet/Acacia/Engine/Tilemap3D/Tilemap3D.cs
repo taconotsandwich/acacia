@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering3D;
@@ -265,6 +266,214 @@ public sealed partial class Tilemap3D : Component3D
         ThrowIfFailed(
             NativeMethods.acacia_tilemap3d_set_tile(Entity, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index)
         );
+    }
+
+    /// <summary>Deterministic seed used to break ties among equal-scoring
+    /// auto-tile candidates. Defaults to <c>0</c>.</summary>
+    public unsafe ulong AutoTileSeed
+    {
+        get
+        {
+            ulong seed;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_auto_tile_seed(Entity, (IntPtr)(&seed)));
+            return seed;
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_auto_tile_seed(Entity, value));
+    }
+
+    /// <summary>Paint a single 3D cell with <paramref name="terrain"/> from
+    /// auto-tile <paramref name="set"/>, updating the cell and adjacent
+    /// horizontal and vertical neighbors belonging to <paramref name="set"/>.</summary>
+    /// <remarks>A failed call changes no cell.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
+    /// <paramref name="terrain"/> is negative or out of range for the loaded
+    /// tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// the set has no tile for the terrain, or growing the bounds fails.</exception>
+    public unsafe void SetAutoTile(Vector3Int cell, int set, int terrain)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        uint nativeTerrain = AutoTileNativeErrors.RequireTerrainIndex(terrain);
+        byte errorCode = 0;
+        StatusCode status = NativeMethods.acacia_tilemap3d_set_auto_tile(
+            Entity,
+            cell.X,
+            cell.Y,
+            cell.Z,
+            nativeSet,
+            nativeTerrain,
+            (IntPtr)(&errorCode)
+        );
+        AutoTileNativeErrors.ThrowIfFailed(status, errorCode, set, terrain, "Native Tilemap3D.SetAutoTile call failed");
+    }
+
+    /// <summary>Paint a batch of 3D cells with <paramref name="terrain"/> from
+    /// auto-tile <paramref name="set"/> from one snapshot, updating all painted
+    /// cells and adjacent neighbors belonging to <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// Duplicates count once and input order has no effect. A failed call
+    /// changes no cell, including when a later cell in the batch overflows
+    /// bounds.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
+    /// <paramref name="terrain"/> is negative or out of range for the loaded
+    /// tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// the set has no tile for the terrain, or growing the bounds fails.</exception>
+    public unsafe void SetAutoTiles(ReadOnlySpan<Vector3Int> cells, int set, int terrain)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        uint nativeTerrain = AutoTileNativeErrors.RequireTerrainIndex(terrain);
+        if (cells.Length > int.MaxValue / 3)
+            throw new ArgumentOutOfRangeException(nameof(cells), cells.Length, "Too many cells for a 3D batch.");
+        byte errorCode = 0;
+        StatusCode status;
+        if (cells.IsEmpty)
+        {
+            status = NativeMethods.acacia_tilemap3d_set_auto_tiles(
+                Entity,
+                IntPtr.Zero,
+                0,
+                nativeSet,
+                nativeTerrain,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else if (cells.Length <= MaxStackAutoTileCells)
+        {
+            int* packed = stackalloc int[cells.Length * 3];
+            PackCells3D(cells, packed);
+            status = NativeMethods.acacia_tilemap3d_set_auto_tiles(
+                Entity,
+                (IntPtr)packed,
+                cells.Length,
+                nativeSet,
+                nativeTerrain,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else
+        {
+            int[] rented = ArrayPool<int>.Shared.Rent(cells.Length * 3);
+            try
+            {
+                fixed (int* packed = rented)
+                {
+                    PackCells3D(cells, packed);
+                    status = NativeMethods.acacia_tilemap3d_set_auto_tiles(
+                        Entity,
+                        (IntPtr)packed,
+                        cells.Length,
+                        nativeSet,
+                        nativeTerrain,
+                        (IntPtr)(&errorCode)
+                    );
+                }
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+        AutoTileNativeErrors.ThrowIfFailed(
+            status,
+            errorCode,
+            set,
+            terrain,
+            "Native Tilemap3D.SetAutoTiles call failed"
+        );
+    }
+
+    /// <summary>Erase a single 3D cell belonging to auto-tile
+    /// <paramref name="set"/> and re-solve its remaining neighbors in
+    /// <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// If <paramref name="cell"/> is empty or holds a tile from another set (or
+    /// no set), it is left untouched and no error is thrown.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
+    /// negative or out of range for the loaded tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// the native call fails.</exception>
+    public unsafe void EraseAutoTile(Vector3Int cell, int set)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        byte errorCode = 0;
+        StatusCode status = NativeMethods.acacia_tilemap3d_erase_auto_tile(
+            Entity,
+            cell.X,
+            cell.Y,
+            cell.Z,
+            nativeSet,
+            (IntPtr)(&errorCode)
+        );
+        AutoTileNativeErrors.ThrowIfFailed(status, errorCode, set, null, "Native Tilemap3D.EraseAutoTile call failed");
+    }
+
+    /// <summary>Erase every 3D cell in <paramref name="cells"/> belonging to
+    /// auto-tile <paramref name="set"/> and re-solve their remaining neighbors
+    /// in <paramref name="set"/>.</summary>
+    /// <remarks>
+    /// Cells that are empty or hold tiles from another set (or no set) are left
+    /// untouched and are not an error. Duplicates count once and input order
+    /// has no effect.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
+    /// negative or out of range for the loaded tileset.</exception>
+    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// the native call fails.</exception>
+    public unsafe void EraseAutoTiles(ReadOnlySpan<Vector3Int> cells, int set)
+    {
+        uint nativeSet = AutoTileNativeErrors.RequireSetIndex(set);
+        if (cells.Length > int.MaxValue / 3)
+            throw new ArgumentOutOfRangeException(nameof(cells), cells.Length, "Too many cells for a 3D batch.");
+        byte errorCode = 0;
+        StatusCode status;
+        if (cells.IsEmpty)
+        {
+            status = NativeMethods.acacia_tilemap3d_erase_auto_tiles(
+                Entity,
+                IntPtr.Zero,
+                0,
+                nativeSet,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else if (cells.Length <= MaxStackAutoTileCells)
+        {
+            int* packed = stackalloc int[cells.Length * 3];
+            PackCells3D(cells, packed);
+            status = NativeMethods.acacia_tilemap3d_erase_auto_tiles(
+                Entity,
+                (IntPtr)packed,
+                cells.Length,
+                nativeSet,
+                (IntPtr)(&errorCode)
+            );
+        }
+        else
+        {
+            int[] rented = ArrayPool<int>.Shared.Rent(cells.Length * 3);
+            try
+            {
+                fixed (int* packed = rented)
+                {
+                    PackCells3D(cells, packed);
+                    status = NativeMethods.acacia_tilemap3d_erase_auto_tiles(
+                        Entity,
+                        (IntPtr)packed,
+                        cells.Length,
+                        nativeSet,
+                        (IntPtr)(&errorCode)
+                    );
+                }
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+        AutoTileNativeErrors.ThrowIfFailed(status, errorCode, set, null, "Native Tilemap3D.EraseAutoTiles call failed");
     }
 
     /// <summary>Write one tile id and orientation to every cell of
@@ -581,6 +790,18 @@ public sealed partial class Tilemap3D : Component3D
                 );
             value = RuntimeReferenceGuards.GetUtf8String(bytes);
             return true;
+        }
+    }
+
+    private const int MaxStackAutoTileCells = 128;
+
+    private static unsafe void PackCells3D(ReadOnlySpan<Vector3Int> cells, int* packed)
+    {
+        for (int i = 0; i < cells.Length; i++)
+        {
+            packed[3 * i] = cells[i].X;
+            packed[3 * i + 1] = cells[i].Y;
+            packed[3 * i + 2] = cells[i].Z;
         }
     }
 

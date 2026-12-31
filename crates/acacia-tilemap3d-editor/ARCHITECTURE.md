@@ -43,9 +43,11 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. The tile data query is a pure function of its request. The tileset query
-   opens the project named in the published snapshot and returns a JSON
-   object with a `tiles` array. The model route needs `world-view`; a bare
+1. The tile data query runs typed operations (loading the imported `Tileset3D`
+   for `autoTileSet`/`autoTileErase` through `acacia-tilemap3d`'s runtime
+   solver). The tileset query opens the project named in the published
+   snapshot and returns a JSON object with `tiles` (including per-tile
+   `autoTile`) and `autoTileSets`. The model route needs `world-view`; a bare
    session answers it with a state error.
 2. Orientations stay below 24 and the floor axis is one of `CellAxis::ALL`.
 3. The tile data query decodes base64 `TileData3D` bytes, or authored

@@ -194,6 +194,8 @@ fn cells_that_fit_and_validate_rects_fit_enforce_margins_and_pitch() {
         },
         tiles: Vec::new(),
         properties: BTreeMap::new(),
+        transformations: AutoTileTransforms::default(),
+        wang_sets: Vec::new(),
     };
     validate_rects_fit(&tileset, 32, 16).expect("exact 2-column fit passes");
     validate_rects_fit(&tileset, 31, 16).expect_err("1px too narrow must fail");
@@ -208,4 +210,105 @@ fn tsx_skips_preceding_empty_non_tileset_elements() {
     ))
     .expect("preceding empty tag must be skipped before <tileset>");
     assert_eq!(ts.name, "AfterNote");
+}
+
+#[test]
+fn tsx_and_tsj_parse_wang_sets_transformations_and_tile_probability() {
+    let tsx = from_tsx_str(
+        r##"<?xml version="1.0" encoding="UTF-8"?>
+<tileset version="1.10" name="Biomes" tilewidth="16" tileheight="16" tilecount="4" columns="2">
+  <transformations hflip="1" vflip="0" rotate="1" preferuntransformed="1"/>
+  <image source="biomes.png" width="32" height="32"/>
+  <tile id="1" probability="2.5"/>
+  <wangsets>
+    <wangset name="GrassDirt" type="corner" tile="-1">
+      <wangcolor name="Dirt" color="#8b5a2b" tile="-1" probability="1"/>
+      <wangcolor name="Grass" color="#00ff00" tile="-1" probability="1"/>
+      <wangtile tileid="0" wangid="0,1,0,2,0,1,0,2"/>
+      <wangtile tileid="1" wangid="0,2,0,2,0,2,0,2"/>
+    </wangset>
+    <wangset name="Roads" type="edge" tile="-1">
+      <wangcolor name="Road" color="#808080" tile="-1" probability="1"/>
+      <wangtile tileid="2" wangid="1,0,1,0,0,0,0,0"/>
+    </wangset>
+    <wangset name="Mixed" type="mixed" tile="-1">
+      <wangcolor name="Wall" color="#404050" tile="-1" probability="1"/>
+      <wangtile tileid="3" wangid="1,1,1,0,0,0,0,0"/>
+    </wangset>
+  </wangsets>
+</tileset>"##,
+    )
+    .expect("parse TSX with wangsets");
+
+    let tsj = from_tsj_str(
+        r##"{
+            "version": "1.10",
+            "name": "Biomes",
+            "tilewidth": 16,
+            "tileheight": 16,
+            "tilecount": 4,
+            "columns": 2,
+            "transformations": {
+                "hflip": true,
+                "vflip": false,
+                "rotate": true,
+                "preferuntransformed": true
+            },
+            "image": "biomes.png",
+            "imagewidth": 32,
+            "imageheight": 32,
+            "tiles": [{ "id": 1, "probability": 2.5 }],
+            "wangsets": [
+                {
+                    "name": "GrassDirt",
+                    "type": "corner",
+                    "tile": -1,
+                    "colors": [
+                        { "name": "Dirt", "color": "#8b5a2b", "tile": -1, "probability": 1 },
+                        { "name": "Grass", "color": "#00ff00", "tile": -1, "probability": 1 }
+                    ],
+                    "wangtiles": [
+                        { "tileid": 0, "wangid": [0, 1, 0, 2, 0, 1, 0, 2] },
+                        { "tileid": 1, "wangid": [0, 2, 0, 2, 0, 2, 0, 2] }
+                    ]
+                },
+                {
+                    "name": "Roads",
+                    "type": "edge",
+                    "tile": -1,
+                    "colors": [
+                        { "name": "Road", "color": "#808080", "tile": -1, "probability": 1 }
+                    ],
+                    "wangtiles": [
+                        { "tileid": 2, "wangid": [1, 0, 1, 0, 0, 0, 0, 0] }
+                    ]
+                },
+                {
+                    "name": "Mixed",
+                    "type": "mixed",
+                    "tile": -1,
+                    "colors": [
+                        { "name": "Wall", "color": "#404050", "tile": -1, "probability": 1 }
+                    ],
+                    "wangtiles": [
+                        { "tileid": 3, "wangid": [1, 1, 1, 0, 0, 0, 0, 0] }
+                    ]
+                }
+            ]
+        }"##,
+    )
+    .expect("parse TSJ with wangsets");
+
+    assert_eq!(tsx, tsj);
+    assert!(tsx.transformations.flip_horizontal);
+    assert!(!tsx.transformations.flip_vertical);
+    assert!(tsx.transformations.rotate);
+    assert!(tsx.transformations.prefer_untransformed);
+    assert_eq!(tsx.tiles[0].probability, 2.5);
+    assert_eq!(tsx.wang_sets.len(), 3);
+    assert_eq!(tsx.wang_sets[0].mode, AutoTileMode::Corners);
+    assert_eq!(tsx.wang_sets[1].mode, AutoTileMode::Sides);
+    assert_eq!(tsx.wang_sets[2].mode, AutoTileMode::CornersAndSides);
+    assert_eq!(tsx.wang_sets[0].colors[1].color, Color32::new(0, 255, 0, 255));
+    assert_eq!(tsx.wang_sets[0].tiles[0].wang_id, [0, 1, 0, 2, 0, 1, 0, 2]);
 }

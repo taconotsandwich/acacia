@@ -1,5 +1,6 @@
 //! Tilemap3D cells, orientations, coordinates and assets.
 
+mod auto_tile;
 mod cells;
 #[cfg(feature = "physics-3d")]
 mod collision;

@@ -78,3 +78,17 @@ fn layout_writes_keep_the_last_settings_per_entity_and_reset_with_scope() {
     end_script_overlay();
     assert_eq!(overlay_get_tilemap_layout(entity), None);
 }
+
+#[test]
+fn auto_tile_seed_writes_keep_the_last_value_per_entity_and_reset_with_scope() {
+    let entity = Entity::new(51, 1);
+    let other = Entity::new(52, 1);
+    begin_script_overlay();
+    assert_eq!(overlay_get_tilemap_auto_tile_seed(entity), None);
+    overlay_record_tilemap_auto_tile_seed(entity, 77);
+    overlay_record_tilemap_auto_tile_seed(entity, 999);
+    assert_eq!(overlay_get_tilemap_auto_tile_seed(entity), Some(999));
+    assert_eq!(overlay_get_tilemap_auto_tile_seed(other), None);
+    end_script_overlay();
+    assert_eq!(overlay_get_tilemap_auto_tile_seed(entity), None);
+}

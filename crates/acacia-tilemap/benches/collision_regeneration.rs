@@ -46,6 +46,7 @@ fn full_tile() -> TileDef2D {
         occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
+        auto_tile: None,
     }
 }
 

@@ -6,9 +6,10 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec3, Vec3};
 
+use super::auto_tile::{check_grown_bounds_3d, map_bounds_error_3d, solve_auto_tiles_3d};
 use super::cells::{TileCell3D, TileData3D, TilemapBoundsError3D};
 use super::tileset::Tileset3D;
-use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex};
 
 /// A cell size, tile anchor or hex side length a [`Tilemap3D`] cannot take.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
@@ -88,6 +89,7 @@ pub struct Tilemap3D {
     stagger_axis: TilemapStaggerAxis,
     stagger_index: TilemapStaggerIndex,
     hex_side_length: f32,
+    auto_tile_seed: u64,
 }
 
 impl Default for Tilemap3D {
@@ -112,6 +114,7 @@ impl Tilemap3D {
             stagger_axis: TilemapStaggerAxis::default(),
             stagger_index: TilemapStaggerIndex::default(),
             hex_side_length: 0.0,
+            auto_tile_seed: 0,
         }
     }
 
@@ -259,6 +262,103 @@ impl Tilemap3D {
         if hex_side_length != self.hex_side_length {
             self.hex_side_length = hex_side_length;
             self.cells.touch_all();
+        }
+        Ok(())
+    }
+
+    /// Deterministic seed used to break weighted ties between equal-scoring
+    /// auto-tile candidates. Defaults to `0`.
+    pub fn auto_tile_seed(&self) -> u64 {
+        self.auto_tile_seed
+    }
+
+    /// Set the deterministic seed used by [`Self::set_auto_tile`],
+    /// [`Self::set_auto_tiles`], [`Self::erase_auto_tile`], and
+    /// [`Self::erase_auto_tiles`].
+    pub fn set_auto_tile_seed(&mut self, seed: u64) {
+        self.auto_tile_seed = seed;
+    }
+
+    /// Set [`Self::auto_tile_seed`] in-place and return `self` for chaining.
+    pub fn with_auto_tile_seed(mut self, seed: u64) -> Self {
+        self.set_auto_tile_seed(seed);
+        self
+    }
+
+    /// Paint a single cell with `terrain` from auto-tile `set` in `tileset`,
+    /// updating the cell and every adjacent neighbor (horizontal plus above
+    /// and below) belonging to `set`.
+    ///
+    /// On error, zero cells or bounds change.
+    pub fn set_auto_tile(
+        &mut self,
+        cell: IVec3,
+        set: u32,
+        terrain: u32,
+        tileset: &Tileset3D,
+    ) -> Result<(), AutoTileError> {
+        self.set_auto_tiles(&[cell], set, terrain, tileset)
+    }
+
+    /// Paint a batch of cells with `terrain` from auto-tile `set` in
+    /// `tileset`, updating every painted cell and every adjacent neighbor
+    /// belonging to `set` from a single pre-edit snapshot.
+    ///
+    /// Duplicates count once and input order has no effect. On error
+    /// (including bounds overflow or allocation failure on any cell in the
+    /// batch), zero cells or bounds change.
+    pub fn set_auto_tiles(
+        &mut self,
+        cells: &[IVec3],
+        set: u32,
+        terrain: u32,
+        tileset: &Tileset3D,
+    ) -> Result<(), AutoTileError> {
+        let writes = solve_auto_tiles_3d(
+            self.cell_layout,
+            self.stagger(),
+            tileset,
+            self.auto_tile_seed,
+            set,
+            Some(terrain),
+            cells,
+            |c| self.get_tile(c),
+        )?;
+        let _ = check_grown_bounds_3d(self.cell_bounds(), cells)?;
+        if !writes.is_empty() {
+            self.cells.apply_batch(&writes).map_err(map_bounds_error_3d)?;
+        }
+        Ok(())
+    }
+
+    /// Erase a single cell belonging to auto-tile `set` in `tileset` and
+    /// re-solve its remaining neighbors in `set`.
+    ///
+    /// If `cell` is empty or holds a tile from another set (or no set), it is
+    /// left untouched and `Ok(())` is returned.
+    pub fn erase_auto_tile(&mut self, cell: IVec3, set: u32, tileset: &Tileset3D) -> Result<(), AutoTileError> {
+        self.erase_auto_tiles(&[cell], set, tileset)
+    }
+
+    /// Erase every cell in `cells` that currently belongs to auto-tile `set`
+    /// in `tileset` and re-solve their remaining neighbors in `set`.
+    ///
+    /// Cells that are empty or hold tiles from another set (or no set) are
+    /// left untouched and are not an error. Duplicates count once and input
+    /// order has no effect.
+    pub fn erase_auto_tiles(&mut self, cells: &[IVec3], set: u32, tileset: &Tileset3D) -> Result<(), AutoTileError> {
+        let writes = solve_auto_tiles_3d(
+            self.cell_layout,
+            self.stagger(),
+            tileset,
+            self.auto_tile_seed,
+            set,
+            None,
+            cells,
+            |c| self.get_tile(c),
+        )?;
+        if !writes.is_empty() {
+            self.cells.apply_batch(&writes).map_err(map_bounds_error_3d)?;
         }
         Ok(())
     }

@@ -19,6 +19,7 @@ Package: none. Zone: dev.
 | `tests/integration/main.rs` | Integration harness gating each suite and sharing `editor_registry` |
 | `tests/integration/animation3d_rendering3d` | Animation panel 3D clip pose and IK asset preview suites |
 | `tests/integration/audio_play` | Audio in Play alongside input and Game View rendering |
+| `tests/integration/auto_tile_parity.rs` | CoreCLR 2D/3D C# auto-tile runtime parity against Rust `TileData.Query` |
 | `tests/integration/behavior_authored.rs` | Graphs authored from the editor schema run by a C# `AgentBrain` under CoreCLR, through the `acacia-behavior-ffi` lifecycle fixture it mounts; the graph assets that fixture checks in, compiled again and compared; native tasks beside the C# ones, the targets a script binds for them, and the release of the sprite playback one holds, on the clip fixture mounted from `acacia-behavior-animation` |
 | `tests/integration/core_vertical.rs` | Runtime and authoring vertical slice across audio, input, 3D physics, and 3D rendering |
 | `tests/integration/editor_physics3d` | Live 3D physics authoring, clock stepping, and enter hooks |
@@ -41,7 +42,7 @@ Package: none. Zone: dev.
 | `tests/integration/shell_inspector.rs` | Editor shell inspector component picker and Y Sort folding |
 | `tests/integration/terrain_point_overlay` | Terrain 2D point overlay in the editor shell |
 | `tests/integration/terrain_shape_tool` | Terrain 2D shape tool and outline editing in World View |
-| `tests/integration/tilemap_palette.rs` | Shared tilemap palette overlay scrolling and brush activation |
+| `tests/integration/tilemap_palette.rs` | Shared tilemap palette overlay scrolling, auto-tile controls, and brush activation |
 | `tests/integration/timeline_animation3d` | Timeline selection exclusion and scrub preview rules with 3D clips |
 | `tests/integration/ui_ux_snapshots` | UI document route, structure, and style UX `insta` snapshots |
 | `tests/integration/ui_video_source.rs` | UI authoring markup, component expansion, and `<video>` element compilation |
@@ -93,7 +94,7 @@ None.
 ## Testing
 
 - One integration test target, `tests/integration/main.rs`, hosting
-  twenty-eight feature-gated suites.
+  twenty-nine feature-gated suites.
 - `src/lib.rs` sets `doctest = false`.
 - Verifier coverage spans `breadth.acacia-editor-integration`,
   `breadth.acacia-editor-integration.core-vertical`,

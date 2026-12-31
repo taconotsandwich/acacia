@@ -11,8 +11,8 @@ Package: `acacia-tilemap`. Zone: runtime.
   stagger and hex side length) to read and set, collision, navigation and
   property queries against the loaded `Tileset2D`, the cells around a cell,
   world- and local-to-cell conversion through `Tilemap2D`'s own cell math,
-  and the tint: a cell's palette index, the tint palette and the layer
-  color.
+  auto-tile seed and single/batch auto-tile paint and erase, and the tint: a
+  cell's palette index, the tint palette and the layer color.
 - Exports the `TileData2D` codec: decode, edit and encode asset bytes
   through `u64` handles.
 - Holds no tilemap logic of its own.
@@ -24,6 +24,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 | `cells`, `properties`, `coordinates` | Tiles, bounds, collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; cell to world and to local space, both ways, and `acacia_tilemap2d_neighbors` |
 | `layout` | The projection, stagger axis, stagger index and hex side length, read and set through `Tilemap2D`'s setters |
 | `codec` | The `acacia_tilemap2d_tile_data_*` handle exports |
+| `auto_tile` | `acacia_tilemap2d_{get,set}_auto_tile_seed` and `acacia_tilemap2d_{set,erase}_auto_tile{,s}` with typed `AutoTileFfiError` out-codes and deferred overlay read-through |
 | `tint` | `acacia_tilemap2d_set_tint`, the layer color and the tint palette, checked through `acacia_tilemap::engine::tilemap2d` |
 | `common`, `overlays`, `component_probe` | Tilemap and tileset lookup, tile id, flip bit and tint checks, the deferred-read and deferred-write paths; a script's pending tile, color, palette and layout writes; the component-existence probe |
 | `api/tilemap.toml` | The export descriptors `acacia-bindgen` reads through `API_SOURCE_DIRS` |
@@ -72,8 +73,8 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/ffi.rs` with a module per area (`bounds`, `codec`,
-  `layout`, `navigation`, `properties`, `tint`); `domain_table_registers_every_no_mangle_export`
+- `tests/integration/ffi.rs` with a module per area (`auto_tile`, `bounds`,
+  `codec`, `layout`, `navigation`, `properties`, `tint`); `domain_table_registers_every_no_mangle_export`
   holds invariant 1. `src/tests/` covers the probe and the overlay.
 - `dotnet/Acacia/Engine/Tests/Tilemap2DApiTests.cs` checks the C# surface
   and its argument validation; `TileCell2DTests.cs` the cell value, its

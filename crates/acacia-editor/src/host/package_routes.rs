@@ -75,6 +75,10 @@ pub trait LiveRouteServices {
     fn with_session_mut(&self, _action: &mut dyn FnMut(&mut EditorSession)) -> bool {
         false
     }
+    /// Path of the currently open project, or `None` when no project is open.
+    fn project_path(&self) -> Option<String> {
+        None
+    }
 }
 
 impl dyn LiveRouteServices + '_ {

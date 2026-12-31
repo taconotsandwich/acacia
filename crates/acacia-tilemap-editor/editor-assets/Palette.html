@@ -10,6 +10,15 @@
       <label class="tile-label" acacia-bind-text="$item.name"></label>
     </button>
   </template>
+  <template name="auto-tile-set">
+    <button id="auto-tile-set" class="segmented-item" acacia-item-key="$key" acacia-bind-class="$item.selected" acacia-bind-text="$item.name"></button>
+  </template>
+  <template name="auto-tile-terrain">
+    <button id="auto-tile-terrain" class="palette-terrain-item" acacia-item-key="$key" acacia-bind-class="$item.selected">
+      <div class="palette-terrain-swatch" style="--r: 0; --g: 0; --b: 0; --a: 1" acacia-bind-style="--r: $item.swatch-r; --g: $item.swatch-g; --b: $item.swatch-b; --a: $item.swatch-a"></div>
+      <label class="palette-terrain-label" acacia-bind-text="$item.name"></label>
+    </button>
+  </template>
   <div class="palette-body">
     <div class="field field-sm"><input id="tile-search" placeholder="Search tiles"></div>
     <div class="segmented w-full palette-modes">
@@ -18,6 +27,14 @@
       <button id="mode-pick" class="segmented-item grow">Pick</button>
       <button id="mode-boxfill" class="segmented-item grow">Fill</button>
       <button id="mode-boxerase" class="segmented-item grow">Clear</button>
+      <button id="mode-autotile" class="segmented-item grow">Auto</button>
+    </div>
+    <div id="auto-tile-controls" class="palette-autotile hidden">
+      <div class="row palette-autotile-sets-row">
+        <label class="text-caption">Set</label>
+        <div id="auto-tile-sets" class="segmented palette-autotile-sets" acacia-items="auto-tile-sets" acacia-item-template="auto-tile-set"></div>
+      </div>
+      <div id="auto-tile-terrains" class="palette-autotile-terrains" acacia-items="auto-tile-terrains" acacia-item-template="auto-tile-terrain"></div>
     </div>
     <div id="transform-2d" class="row palette-transform2d hidden">
       <label class="text-caption">Flip</label>

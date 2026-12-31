@@ -75,6 +75,7 @@ thiserror = { workspace = true, optional = true }
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }

@@ -108,6 +108,12 @@ pub enum LoadError {
         parameter: String,
         elements: usize,
     },
+    #[error("invalid web elements per count {elements} for {function}.{parameter}")]
+    InvalidWebElementsPerCount {
+        function: String,
+        parameter: String,
+        elements: usize,
+    },
     #[error(
         "{function}.{parameter} does not say whether {length} is its length: \
          declare web_length, web_single_value or web_fixed_elements"
@@ -378,9 +384,26 @@ impl ApiModel {
                         && elements > 0
                         && !param.web_single_value
                         && param.web_length_multiplier.is_none()
+                        && param.web_elements_per_count.is_none()
                         && param.web_buffer_release.is_none();
                     if !valid {
                         return Err(LoadError::InvalidWebFixedElements {
+                            function: func.name.clone(),
+                            parameter: param.name.clone(),
+                            elements,
+                        });
+                    }
+                }
+                if let Some(elements) = param.web_elements_per_count {
+                    let valid = is_pointer
+                        && elements > 1
+                        && !param.web_single_value
+                        && param.web_length_multiplier.is_none()
+                        && param.web_fixed_elements.is_none()
+                        && param.web_buffer_release.is_none()
+                        && crate::emit_web_bridge::lowering::length_param_index(func, index).is_some();
+                    if !valid {
+                        return Err(LoadError::InvalidWebElementsPerCount {
                             function: func.name.clone(),
                             parameter: param.name.clone(),
                             elements,
@@ -399,6 +422,7 @@ impl ApiModel {
                 if let Some(multiplier) = &param.web_length_multiplier {
                     let valid = (param.ty.starts_with("*const ") || param.ty.starts_with("*mut "))
                         && !param.web_single_value
+                        && param.web_elements_per_count.is_none()
                         && func.params.iter().any(|candidate| {
                             candidate.name == *multiplier
                                 && matches!(candidate.ty.as_str(), "i16" | "i32" | "u32" | "usize" | "u16" | "u8")

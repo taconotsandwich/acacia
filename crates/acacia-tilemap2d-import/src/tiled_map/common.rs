@@ -10,7 +10,7 @@ use super::{Orientation, RenderOrder, TiledParseError};
 
 /// Parses a Tiled color: `#RRGGBB`, or `#AARRGGBB` with alpha first, the
 /// leading `#` optional.
-pub(super) fn parse_tiled_color(field: &str, value: &str) -> Result<Color32, TiledParseError> {
+pub(crate) fn parse_tiled_color(field: &str, value: &str) -> Result<Color32, TiledParseError> {
     let digits = value.strip_prefix('#').unwrap_or(value);
     let rgba = match digits.len() {
         6 => Some(digits.to_string()),

@@ -6359,6 +6359,9 @@ dependencies = [
  "acacia-node",
  "glam 0.34.2",
  "proptest",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
@@ -6443,6 +6446,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-tilemap",
  "acacia-tilemap-core",
+ "acacia-tracing-test-support",
  "base64 0.23.1",
  "flate2",
  "glam 0.34.2",
@@ -6519,6 +6523,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",

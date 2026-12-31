@@ -13,9 +13,12 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 glam.workspace = true
+serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
 
 [lints]
 workspace = true

@@ -35,6 +35,7 @@
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource, ShadowCastingMode};
+use acacia_tilemap_core::{AutoTile, AutoTileSet, StoredAutoTile, StoredAutoTileSet};
 use glam::{Affine3A, Vec3};
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -98,22 +99,29 @@ pub struct TileDef3D {
     pub shadow_casting_mode: ShadowCastingMode,
     /// Free-form per-tile values, as on 2D tiles.
     pub properties: HashMap<String, acacia_binary::Value>,
+    /// Optional auto-tile set membership, peering bits, and random weight.
+    pub auto_tile: Option<AutoTile>,
 }
 
 /// The mesh tiles of a [`Tilemap3D`](super::Tilemap3D), sorted by id.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Tileset3D {
     tiles: Vec<TileDef3D>,
+    auto_tile_sets: Vec<AutoTileSet>,
 }
 
 impl Tileset3D {
     /// A tileset of `tiles`, sorted by id, or the first id two tiles share.
-    pub(crate) fn new(mut tiles: Vec<TileDef3D>) -> Result<Self, u32> {
+    pub(crate) fn new(tiles: Vec<TileDef3D>) -> Result<Self, u32> {
+        Self::from_parts(tiles, Vec::new())
+    }
+
+    pub(crate) fn from_parts(mut tiles: Vec<TileDef3D>, auto_tile_sets: Vec<AutoTileSet>) -> Result<Self, u32> {
         tiles.sort_by_key(|tile| tile.id);
         if let Some(pair) = tiles.windows(2).find(|pair| pair[0].id == pair[1].id) {
             return Err(pair[0].id);
         }
-        Ok(Self { tiles })
+        Ok(Self { tiles, auto_tile_sets })
     }
 
     /// Every tile, sorted by id.
@@ -126,6 +134,10 @@ impl Tileset3D {
             .binary_search_by_key(&id, |tile| tile.id)
             .ok()
             .map(|index| &self.tiles[index])
+    }
+
+    pub(crate) fn auto_tile_sets(&self) -> &[AutoTileSet] {
+        &self.auto_tile_sets
     }
 }
 
@@ -210,6 +222,8 @@ pub struct StoredTileDef3D {
     pub parts: Vec<StoredTilePart3D>,
     #[serde(default)]
     pub properties: HashMap<String, acacia_binary::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_tile: Option<StoredAutoTile>,
 }
 
 /// The baked form of a [`Tileset3D`]: the source table with every asset
@@ -223,6 +237,8 @@ pub struct StoredTileset3D {
     pub type_name: Option<String>,
     #[serde(default)]
     pub tiles: Vec<StoredTileDef3D>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auto_tile_sets: Vec<StoredAutoTileSet>,
 }
 
 #[cfg(feature = "authoring")]

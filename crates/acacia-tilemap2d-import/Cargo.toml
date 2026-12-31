@@ -33,6 +33,7 @@ zstd.workspace = true
 [dev-dependencies]
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 tempfile.workspace = true
 
 [lints]

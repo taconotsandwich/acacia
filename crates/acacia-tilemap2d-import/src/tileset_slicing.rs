@@ -236,6 +236,7 @@ pub fn to_stored_tileset_with_normal(
                 // existing acacia-tilemap type.
                 properties: t.properties.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                 animation: Vec::new(),
+                auto_tile: None,
             }
         })
         .collect();
@@ -245,6 +246,7 @@ pub fn to_stored_tileset_with_normal(
         normal_atlas,
         tile_size: tile_size_px,
         tiles,
+        auto_tile_sets: Vec::new(),
     }
 }
 

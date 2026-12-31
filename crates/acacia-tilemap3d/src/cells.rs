@@ -408,6 +408,73 @@ impl TileData3D {
         Some(fresh)
     }
 
+    /// Apply a batch of cell writes atomically: bounds growth and chunk/cell
+    /// reservations are checked up front, so an overflow or allocation failure
+    /// leaves every cell and bound unchanged.
+    pub(crate) fn apply_batch(&mut self, writes: &[(IVec3, TileCell3D)]) -> Result<bool, TilemapBoundsError3D> {
+        let mut grown = self.bounds;
+        let mut by_chunk: std::collections::BTreeMap<(i32, i32, i32), Vec<u16>> = std::collections::BTreeMap::new();
+        for &(cell, tile) in writes {
+            if !tile.is_empty() {
+                grown = grown.encapsulate(cell).ok_or(TilemapBoundsError3D::Overflow {
+                    bounds: self.bounds,
+                    cell,
+                })?;
+                let key = chunk_key(cell);
+                let local = local_index(cell);
+                let list = by_chunk.entry((key.x, key.y, key.z)).or_default();
+                if !list.contains(&local) {
+                    list.push(local);
+                }
+            }
+        }
+
+        let missing = by_chunk
+            .keys()
+            .filter(|&&(x, y, z)| !self.chunks.contains_key(&IVec3::new(x, y, z)))
+            .count();
+        self.chunks
+            .try_reserve(missing)
+            .map_err(|_| TilemapBoundsError3D::Allocation { area: grown })?;
+        let mut fresh = Vec::new();
+        fresh
+            .try_reserve_exact(missing)
+            .map_err(|_| TilemapBoundsError3D::Allocation { area: grown })?;
+
+        for ((x, y, z), locals) in by_chunk {
+            let key = IVec3::new(x, y, z);
+            match self.chunks.get_mut(&key) {
+                Some(chunk) => {
+                    let needed = locals.iter().filter(|&&local| chunk.get(local).is_empty()).count();
+                    chunk
+                        .cells
+                        .try_reserve_exact(needed)
+                        .map_err(|_| TilemapBoundsError3D::Allocation { area: grown })?;
+                }
+                None => {
+                    let mut chunk = Chunk3D::default();
+                    chunk
+                        .cells
+                        .try_reserve_exact(locals.len())
+                        .map_err(|_| TilemapBoundsError3D::Allocation { area: grown })?;
+                    fresh.push((key, chunk));
+                }
+            }
+        }
+
+        self.chunks.extend(fresh);
+        self.bounds = grown;
+        let stamp = self.revision + 1;
+        let mut changed = false;
+        for &(cell, tile) in writes {
+            changed |= self.write(cell, tile, stamp);
+        }
+        if changed {
+            self.revision = stamp;
+        }
+        Ok(changed)
+    }
+
     /// Write one cell inside the bounds, stamping its chunk when it changes.
     fn write(&mut self, cell: IVec3, tile: TileCell3D, stamp: u64) -> bool {
         let key = chunk_key(cell);

@@ -132,7 +132,7 @@ name = "acacia_skinned_mesh_renderer_set_skin_matrices"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "matrices", type = "*const f32" },
+    { name = "matrices", type = "*const f32", web_elements_per_count = 16 },
     { name = "matrix_count", type = "u32" },
 ]
 doc = "Set column-major skin matrices on a SkinnedMeshRenderer."
@@ -366,7 +366,7 @@ name = "acacia_instanced_mesh_renderer_set_transforms"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "matrices", type = "*const f32" },
+    { name = "matrices", type = "*const f32", web_elements_per_count = 16 },
     { name = "count", type = "u32" },
 ]
 doc = "Replace all instance transforms on an InstancedMeshRenderer (16 column-major floats per matrix)."
@@ -377,7 +377,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "start", type = "u32" },
-    { name = "matrices", type = "*const f32" },
+    { name = "matrices", type = "*const f32", web_elements_per_count = 16 },
     { name = "count", type = "u32" },
 ]
 doc = "Overwrite a contiguous slice of instance transforms on an InstancedMeshRenderer."
@@ -388,7 +388,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "index", type = "u32" },
-    { name = "matrix", type = "*const f32" },
+    { name = "matrix", type = "*const f32", web_fixed_elements = 16 },
 ]
 doc = "Overwrite one instance transform on an InstancedMeshRenderer."
 
@@ -398,7 +398,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "index", type = "u32" },
-    { name = "out_matrix", type = "*mut f32" },
+    { name = "out_matrix", type = "*mut f32", web_fixed_elements = 16 },
 ]
 doc = "Read one instance transform from an InstancedMeshRenderer into 16 floats."
 

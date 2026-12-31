@@ -38,6 +38,7 @@ fn tile_def(collision: TileCollision2D) -> TileDef2D {
         occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
+        auto_tile: None,
     }
 }
 

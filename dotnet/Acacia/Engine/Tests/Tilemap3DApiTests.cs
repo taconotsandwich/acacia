@@ -139,4 +139,46 @@ public class Tilemap3DApiTests
             ParameterTypes(nameof(TilemapComponent.Neighbors))
         );
     }
+
+    [Fact]
+    public void AutoTileSurfaceMatchesExpectedSignaturesAndGuardsArguments()
+    {
+        PropertyInfo seed = typeof(TilemapComponent).GetProperty(nameof(TilemapComponent.AutoTileSeed))!;
+        Assert.Equal(typeof(ulong), seed.PropertyType);
+        Assert.True(seed.CanRead && seed.CanWrite);
+
+        Assert.Equal(
+            new[] { typeof(Vector3Int), typeof(int), typeof(int) },
+            ParameterTypes(nameof(TilemapComponent.SetAutoTile))
+        );
+        Assert.Equal(
+            new[] { typeof(ReadOnlySpan<Vector3Int>), typeof(int), typeof(int) },
+            ParameterTypes(nameof(TilemapComponent.SetAutoTiles))
+        );
+        Assert.Equal(new[] { typeof(Vector3Int), typeof(int) }, ParameterTypes(nameof(TilemapComponent.EraseAutoTile)));
+        Assert.Equal(
+            new[] { typeof(ReadOnlySpan<Vector3Int>), typeof(int) },
+            ParameterTypes(nameof(TilemapComponent.EraseAutoTiles))
+        );
+
+        TilemapComponent tilemap = Detached();
+        var setErr = Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetAutoTile(Vector3Int.Zero, -1, 0));
+        Assert.Equal("set", setErr.ParamName);
+        var terrainErr = Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetAutoTile(Vector3Int.Zero, 0, -1));
+        Assert.Equal("terrain", terrainErr.ParamName);
+        var batchSetErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.SetAutoTiles(new[] { Vector3Int.Zero }, -1, 0)
+        );
+        Assert.Equal("set", batchSetErr.ParamName);
+        var batchTerrainErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.SetAutoTiles(new[] { Vector3Int.Zero }, 0, -1)
+        );
+        Assert.Equal("terrain", batchTerrainErr.ParamName);
+        var eraseErr = Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.EraseAutoTile(Vector3Int.Zero, -1));
+        Assert.Equal("set", eraseErr.ParamName);
+        var batchEraseErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.EraseAutoTiles(new[] { Vector3Int.Zero }, -1)
+        );
+        Assert.Equal("set", batchEraseErr.ParamName);
+    }
 }

@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use acacia_core::Color32;
+use acacia_tilemap_core::{AutoTileMode, AutoTileTransforms, DEFAULT_AUTO_TILE_WEIGHT, MAX_AUTO_TILE_TERRAINS};
 use quick_xml::Reader;
 use quick_xml::events::BytesStart;
 use serde_json::Value;
@@ -19,6 +21,30 @@ pub struct TiledTileset {
     pub image: TilesetImage,
     pub tiles: Vec<TileDef>,
     pub properties: BTreeMap<String, PropertyValue>,
+    pub transformations: AutoTileTransforms,
+    pub wang_sets: Vec<TiledWangSet>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TiledWangSet {
+    pub name: String,
+    pub mode: AutoTileMode,
+    pub colors: Vec<TiledWangColor>,
+    pub tiles: Vec<TiledWangTile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TiledWangColor {
+    pub name: String,
+    pub color: Color32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TiledWangTile {
+    pub tile_id: u32,
+    /// Tiled's 8-entry clockwise `wangid`: `[Top, TopRight, Right,
+    /// BottomRight, Bottom, BottomLeft, Left, TopLeft]`, 1-based (`0` = none).
+    pub wang_id: [u8; 8],
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -35,6 +61,8 @@ pub struct TileDef {
     pub collision: Vec<TiledObject>,
     pub properties: BTreeMap<String, PropertyValue>,
     pub animation: Vec<TileAnimationFrame>,
+    /// Tile random-selection probability (default `1.0`).
+    pub probability: f32,
 }
 
 /// One `<frame>` of a tile animation, in Tiled's units.
@@ -134,6 +162,7 @@ pub(crate) fn resolve_image_dimensions(
     normalize_grid(&mut resolved)?;
     validate_rects_fit(&resolved, decoded_width, decoded_height)?;
     validate_animations(&resolved)?;
+    validate_wang_sets(&resolved)?;
     Ok(resolved)
 }
 
@@ -189,6 +218,96 @@ fn validate_animations(tileset: &TiledTileset) -> Result<(), TiledParseError> {
                 return Err(TiledParseError::InvalidValue {
                     field: "tile.animation.frame.duration".to_string(),
                     value: format!("tileset '{}' tile {} frame {index} lasts 0 ms", tileset.name, tile.id),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn default_probability() -> f32 {
+    DEFAULT_AUTO_TILE_WEIGHT
+}
+
+pub(super) fn parse_probability(raw: f64) -> Result<f32, TiledParseError> {
+    let value = raw as f32;
+    if !value.is_finite() || value <= 0.0 {
+        return Err(TiledParseError::InvalidValue {
+            field: "tile.probability".to_string(),
+            value: raw.to_string(),
+        });
+    }
+    Ok(value)
+}
+
+pub(super) fn parse_wang_mode(raw: &str) -> Result<AutoTileMode, TiledParseError> {
+    match raw {
+        "corner" => Ok(AutoTileMode::Corners),
+        "edge" => Ok(AutoTileMode::Sides),
+        "mixed" => Ok(AutoTileMode::CornersAndSides),
+        other => Err(TiledParseError::InvalidValue {
+            field: "wangset.type".to_string(),
+            value: other.to_string(),
+        }),
+    }
+}
+
+pub(super) fn validate_wang_set_structure(set: &TiledWangSet) -> Result<(), TiledParseError> {
+    if set.colors.len() > MAX_AUTO_TILE_TERRAINS {
+        return Err(TiledParseError::InvalidValue {
+            field: "wangset.colors".to_string(),
+            value: format!(
+                "wangset '{}' defines {} colors, exceeding the maximum of {MAX_AUTO_TILE_TERRAINS}",
+                set.name,
+                set.colors.len()
+            ),
+        });
+    }
+    let color_count = set.colors.len();
+    for tile in &set.tiles {
+        for (slot, &raw) in tile.wang_id.iter().enumerate() {
+            if raw as usize > color_count {
+                return Err(TiledParseError::InvalidValue {
+                    field: "wangtile.wangid".to_string(),
+                    value: format!(
+                        "wangset '{}' tile {} slot {slot} color {raw} exceeds {color_count}",
+                        set.name, tile.tile_id
+                    ),
+                });
+            }
+            if raw != 0 {
+                let unused = match set.mode {
+                    AutoTileMode::Corners => slot % 2 == 0,
+                    AutoTileMode::Sides => slot % 2 == 1,
+                    AutoTileMode::CornersAndSides => false,
+                    _ => false,
+                };
+                if unused {
+                    return Err(TiledParseError::InvalidValue {
+                        field: "wangtile.wangid".to_string(),
+                        value: format!(
+                            "wangset '{}' ({:?}) tile {} sets unused slot {slot}",
+                            set.name, set.mode, tile.tile_id
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_wang_sets(tileset: &TiledTileset) -> Result<(), TiledParseError> {
+    for set in &tileset.wang_sets {
+        validate_wang_set_structure(set)?;
+        for tile in &set.tiles {
+            if tile.tile_id >= tileset.tile_count {
+                return Err(TiledParseError::InvalidValue {
+                    field: "wangtile.tileid".to_string(),
+                    value: format!(
+                        "tileset '{}' has {} tiles, but wangset '{}' references tile {}",
+                        tileset.name, tileset.tile_count, set.name, tile.tile_id
+                    ),
                 });
             }
         }

@@ -523,3 +523,35 @@ fn tint_fields_the_tilemap_refuses_fail_the_component() {
         )
     );
 }
+
+#[test]
+fn auto_tile_seed_defaults_to_zero_when_absent_and_round_trips() {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_tilemap_2d_descriptor(&mut registry);
+    let d = registry.get_by_name(SCHEMA_NAME).unwrap();
+
+    let empty = acacia_binary::Value::Table(acacia_binary::Table::new());
+    let e0 = world.spawn();
+    (d.deserialize_fn)(&mut world, e0, &empty).unwrap();
+    assert_eq!(world.get_component::<Tilemap2D>(e0).unwrap().auto_tile_seed(), 0);
+
+    let e1 = world.spawn();
+    let seeded = Tilemap2D::empty(
+        Handle::<Tileset2D>::new(AssetId::NIL),
+        Handle::<TileData2D>::new(AssetId::NIL),
+        RectInt::default(),
+        SortLayer::new(0),
+        SortOrder::new(0),
+    )
+    .with_auto_tile_seed(0xDEAD_BEEF_CAFE_BABE);
+    world.add_component(e1, seeded);
+    let encoded = (d.serialize_fn.as_ref().unwrap())(&world, e1).unwrap().unwrap();
+    let e2 = world.spawn();
+    (d.deserialize_fn)(&mut world, e2, &encoded).unwrap();
+    assert_eq!(
+        world.get_component::<Tilemap2D>(e2).unwrap().auto_tile_seed(),
+        0xDEAD_BEEF_CAFE_BABE
+    );
+}

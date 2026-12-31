@@ -89,6 +89,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         assert_eq!(tilemap.stagger_axis(), TilemapStaggerAxis::X);
         assert_eq!(tilemap.stagger_index(), TilemapStaggerIndex::Odd);
         assert_eq!(tilemap.hex_side_length(), 0.25);
+        assert_eq!(tilemap.auto_tile_seed(), 0);
     }
 
     let handle = app
@@ -128,6 +129,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     edited
         .set_tile(IVec3::new(0, 7, 0), TileCell3D::new(9, CellOrientation::IDENTITY))
         .unwrap();
+    edited.set_auto_tile_seed(0x1234_5678_9ABC_DEF0);
     app.world.add_component(entity, edited);
     app.run_once();
     let tilemap = app.world.get_component::<Tilemap3D>(entity).unwrap().clone();
@@ -149,8 +151,9 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     assert_eq!(copy.stagger_axis(), tilemap.stagger_axis());
     assert_eq!(copy.stagger_index(), tilemap.stagger_index());
     assert_eq!(copy.hex_side_length(), tilemap.hex_side_length());
+    assert_eq!(copy.auto_tile_seed(), 0x1234_5678_9ABC_DEF0);
     let default = (descriptor.default_fn.as_ref().unwrap())().unwrap();
-    assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 14));
+    assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 15));
 }
 
 #[test]

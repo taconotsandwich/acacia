@@ -78,6 +78,8 @@ public static class TilemapToolFixture {
         var brush = TilemapBrush.Current;
         brush.TileId = 7;
         brush.Mode = TilemapPaintMode.Paint;
+        brush.AutoTileSet = -1;
+        brush.AutoTileTerrain = -1;
         var transform = Tilemap3DTransform.Current;
         transform.Orientation = CellOrientation.Identity;
         transform.FloorAxis = CellAxis.PositiveY;
@@ -427,6 +429,8 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
     let state = json!({
         "tileId": 7,
         "mode": 1,
+        "autoTileSet": 0,
+        "autoTileTerrain": 1,
         "transform": {"orientation": 17, "floorAxis": 4, "floorLevel": -3}
     });
     let changed = route(
@@ -594,6 +598,8 @@ public static class ReentrantBrushFixture {
         var brush = TilemapBrush.Current;
         brush.TileId = 7;
         brush.Mode = TilemapPaintMode.Paint;
+        brush.AutoTileSet = -1;
+        brush.AutoTileTerrain = -1;
         var transform = Tilemap3DTransform.Current;
         transform.Orientation = CellOrientation.Identity;
         transform.FloorAxis = CellAxis.PositiveY;
@@ -622,6 +628,8 @@ fn brush_managed_route_reads_selection_without_session_borrow_and_fails_with_sta
         let state = json!({
             "tileId": 42,
             "mode": 0,
+            "autoTileSet": -1,
+            "autoTileTerrain": -1,
             "transform": {"orientation": 0, "floorAxis": 0, "floorLevel": 0}
         });
         let updated = tools.brush(Some(state.clone()));
@@ -685,6 +693,8 @@ public static class BrushRefreshFixture {{
         var brush = TilemapBrush.Current;
         brush.TileId = 7;
         brush.Mode = TilemapPaintMode.Paint;
+        brush.AutoTileSet = -1;
+        brush.AutoTileTerrain = -1;
         var transform = Tilemap3DTransform.Current;
         transform.Orientation = CellOrientation.Identity;
         transform.FloorAxis = CellAxis.PositiveY;
@@ -755,6 +765,8 @@ public static class BrushRefreshFixture {{
     let next = json!({
         "tileId": 19,
         "mode": 0,
+        "autoTileSet": -1,
+        "autoTileTerrain": -1,
         "transform": {"orientation": 0, "floorAxis": 0, "floorLevel": 0}
     });
     assert_eq!(tools.brush(Some(next.clone())), next);
@@ -766,6 +778,9 @@ public static class BrushRefreshFixture {{
     assert_eq!(window.title, "Brush 19");
     assert_eq!(window.repaints, repaints_before + 1);
 }
+
+#[path = "tool/auto_tile.rs"]
+mod auto_tile;
 
 #[path = "tool/boxes.rs"]
 mod boxes;

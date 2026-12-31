@@ -312,7 +312,7 @@ package = "acacia-terrain2d"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_xy", type = "*mut f32" },
+    { name = "out_xy", type = "*mut f32", web_elements_per_count = 2 },
     { name = "capacity", type = "i32" },
 ]
 
@@ -334,7 +334,7 @@ params = [
     { name = "count", type = "u32" },
     { name = "closed", type = "u8" },
     { name = "detail", type = "i32" },
-    { name = "out_xy", type = "*mut f32" },
+    { name = "out_xy", type = "*mut f32", web_elements_per_count = 2 },
     { name = "capacity", type = "i32" },
 ]
 doc = "The outline a terrain on a spline draws, as packed (x, y) pairs; returns the vector count."

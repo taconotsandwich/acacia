@@ -42,6 +42,8 @@
 
 #[cfg(feature = "render")]
 pub mod atlas_upload;
+#[cfg(feature = "tilemap2d")]
+mod auto_tile;
 #[cfg(feature = "render")]
 mod camera_viewport;
 #[cfg(feature = "physics-2d")]

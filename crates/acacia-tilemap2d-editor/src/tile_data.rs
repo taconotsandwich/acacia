@@ -74,6 +74,25 @@ enum Operation {
         size: [i32; 2],
     },
     Compress,
+    AutoTileSet {
+        tileset: String,
+        seed: u64,
+        set: u32,
+        terrain: u32,
+        cells: Vec<[i32; 2]>,
+        projection: String,
+        stagger_axis: String,
+        stagger_index: String,
+    },
+    AutoTileErase {
+        tileset: String,
+        seed: u64,
+        set: u32,
+        cells: Vec<[i32; 2]>,
+        projection: String,
+        stagger_axis: String,
+        stagger_index: String,
+    },
     CellAt {
         local: [f32; 2],
         #[serde(flatten)]
@@ -97,9 +116,13 @@ enum Operation {
     },
 }
 
-pub(crate) fn answer(services: Option<&dyn LiveRouteServices>, request: &EditorHostRequest) -> EditorHostResponse {
+pub(crate) fn answer(
+    project_path: &str,
+    services: Option<&dyn LiveRouteServices>,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
     let result = string_arg(request, "request").and_then(|text| {
-        execute(services, &text)
+        execute(project_path, services, &text)
             .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
     });
     match result {
@@ -108,7 +131,7 @@ pub(crate) fn answer(services: Option<&dyn LiveRouteServices>, request: &EditorH
     }
 }
 
-fn execute(services: Option<&dyn LiveRouteServices>, text: &str) -> Result<Value, String> {
+fn execute(project_path: &str, services: Option<&dyn LiveRouteServices>, text: &str) -> Result<Value, String> {
     let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
     match request.operation {
         Operation::CellAt { local, grid } => {
@@ -148,7 +171,7 @@ fn execute(services: Option<&dyn LiveRouteServices>, text: &str) -> Result<Value
             };
             Ok(json!({ "polygons": polygons }))
         }
-        operation => execute_tile_data(request.bytes, operation),
+        operation => execute_tile_data(project_path, request.bytes, operation),
     }
 }
 
@@ -167,7 +190,7 @@ fn world_pixels_per_unit(services: Option<&dyn LiveRouteServices>) -> f32 {
     }
 }
 
-fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Value, String> {
+fn execute_tile_data(project_path: &str, bytes: Option<String>, operation: Operation) -> Result<Value, String> {
     let mut data = match bytes {
         Some(encoded) => acacia_tilemap::engine::tilemap2d::tile_data_2d_from_bytes(
             &BASE64.decode(encoded).map_err(|error| error.to_string())?,
@@ -225,6 +248,47 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
         }
         Operation::Compress => {
             data.compress_bounds().map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::AutoTileSet {
+            tileset,
+            seed,
+            set,
+            terrain,
+            cells,
+            projection,
+            stagger_axis,
+            stagger_index,
+        } => {
+            let kind = grid_kind(&projection, &stagger_axis, &stagger_index)?;
+            let (_, _, loaded) = crate::tileset_tiles::load_tileset(project_path, &tileset, &mut |_| {})?;
+            let coords: Vec<IVec2> = cells.into_iter().map(IVec2::from).collect();
+            let current = data.cell_bounds();
+            let mut grown = current;
+            for &cell in &coords {
+                grown = grown.encapsulate(cell).ok_or_else(bounds_limit_error)?;
+            }
+            ensure_bounds_growth_within_limit(current, grown)?;
+            acacia_tilemap::engine::tilemap2d::apply_auto_tiles_2d(
+                &mut data, kind, &loaded, seed, set, terrain, &coords,
+            )
+            .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::AutoTileErase {
+            tileset,
+            seed,
+            set,
+            cells,
+            projection,
+            stagger_axis,
+            stagger_index,
+        } => {
+            let kind = grid_kind(&projection, &stagger_axis, &stagger_index)?;
+            let (_, _, loaded) = crate::tileset_tiles::load_tileset(project_path, &tileset, &mut |_| {})?;
+            let coords: Vec<IVec2> = cells.into_iter().map(IVec2::from).collect();
+            acacia_tilemap::engine::tilemap2d::erase_auto_tiles_2d(&mut data, kind, &loaded, seed, set, &coords)
+                .map_err(|error| error.to_string())?;
             None
         }
         Operation::CellAt { .. }
@@ -351,32 +415,34 @@ fn cell_value(cell: TileCell2D) -> Result<Value, String> {
     Ok(json!({ "tile": tile, "flips": flips, "tint": cell.tint() }))
 }
 
-fn grid_layout(params: &GridParams, pixels_per_unit: f32) -> Result<GridLayout, String> {
-    if params.tile_size[0] == 0 || params.tile_size[1] == 0 {
-        return Err("Tile size must be positive on both axes".into());
-    }
-    let axis = match params.stagger_axis.as_str() {
+fn grid_kind(projection: &str, stagger_axis: &str, stagger_index: &str) -> Result<GridKind, String> {
+    let axis = match stagger_axis {
         "X" => TilemapStaggerAxis::X,
         "Y" => TilemapStaggerAxis::Y,
         other => return Err(format!("Invalid stagger axis '{other}': expected 'X' or 'Y'")),
     };
-    let index = match params.stagger_index.as_str() {
+    let index = match stagger_index {
         "Odd" => TilemapStaggerIndex::Odd,
         "Even" => TilemapStaggerIndex::Even,
         other => return Err(format!("Invalid stagger index '{other}': expected 'Odd' or 'Even'")),
     };
     let stagger = Stagger { axis, index };
-    let kind = match params.projection.as_str() {
-        "Orthogonal" => GridKind::Square,
-        "Isometric" => GridKind::Isometric,
-        "Staggered" => GridKind::Staggered(stagger),
-        "Hexagonal" => GridKind::Hexagonal(stagger),
-        other => {
-            return Err(format!(
-                "Invalid projection '{other}': expected Orthogonal, Isometric, Staggered or Hexagonal"
-            ));
-        }
-    };
+    match projection {
+        "Orthogonal" => Ok(GridKind::Square),
+        "Isometric" => Ok(GridKind::Isometric),
+        "Staggered" => Ok(GridKind::Staggered(stagger)),
+        "Hexagonal" => Ok(GridKind::Hexagonal(stagger)),
+        other => Err(format!(
+            "Invalid projection '{other}': expected Orthogonal, Isometric, Staggered or Hexagonal"
+        )),
+    }
+}
+
+fn grid_layout(params: &GridParams, pixels_per_unit: f32) -> Result<GridLayout, String> {
+    if params.tile_size[0] == 0 || params.tile_size[1] == 0 {
+        return Err("Tile size must be positive on both axes".into());
+    }
+    let kind = grid_kind(&params.projection, &params.stagger_axis, &params.stagger_index)?;
     let size = UVec2::from(params.tile_size).as_vec2() / pixels_per_unit;
     let side = params.hex_side_length as f32 / pixels_per_unit;
     Ok(GridLayout::new(kind, size, side))

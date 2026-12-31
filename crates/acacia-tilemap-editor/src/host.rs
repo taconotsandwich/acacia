@@ -18,7 +18,7 @@ pub struct TilemapDimensionHandler {
     pub dimension: TilemapDimension,
     pub component_key: &'static str,
     pub tile_data_extension: &'static str,
-    pub query_tile_data: fn(Option<&dyn LiveRouteServices>, &EditorHostRequest) -> EditorHostResponse,
+    pub query_tile_data: fn(&str, Option<&dyn LiveRouteServices>, &EditorHostRequest) -> EditorHostResponse,
     pub tileset_tiles: fn(&str, &EditorHostRequest, &mut dyn FnMut(FailedLoad)) -> EditorHostResponse,
 }
 
@@ -73,7 +73,7 @@ fn query(
 ) -> Option<EditorHostResponse> {
     match TilemapRoute::from_operation(route.operation)? {
         TilemapRoute::TileDataQuery => Some(match dimension_arg(request).and_then(handler_for) {
-            Ok(handler) => (handler.query_tile_data)(None, request),
+            Ok(handler) => (handler.query_tile_data)(&snapshot.project_path, None, request),
             Err(response) => response,
         }),
         TilemapRoute::AssetsTilesetGetTiles => Some(match dimension_arg(request).and_then(handler_for) {
@@ -93,7 +93,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
     };
     match operation {
         TilemapRoute::TileDataQuery => match dimension_arg(request).and_then(handler_for) {
-            Ok(handler) => (handler.query_tile_data)(None, request),
+            Ok(handler) => (handler.query_tile_data)(session.project_path(), None, request),
             Err(response) => response,
         },
         TilemapRoute::ResolveTileDataPath => {
@@ -141,7 +141,10 @@ fn dispatch_live(
     let operation = TilemapRoute::from_operation(route.operation)?;
     match operation {
         TilemapRoute::TileDataQuery => Some(match dimension_arg(request).and_then(handler_for) {
-            Ok(handler) => (handler.query_tile_data)(Some(services), request),
+            Ok(handler) => {
+                let project_path = services.project_path().unwrap_or_default();
+                (handler.query_tile_data)(&project_path, Some(services), request)
+            }
             Err(response) => response,
         }),
         TilemapRoute::BrushChanged => Some(services.notify_tool_event(BRUSH_CHANGED, true)),

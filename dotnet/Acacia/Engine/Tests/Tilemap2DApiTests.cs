@@ -174,4 +174,100 @@ public class Tilemap2DApiTests
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
         }
     }
+
+    [Fact]
+    public void AutoTileSurfaceMatchesExpectedSignaturesAndGuardsArguments()
+    {
+        PropertyInfo seed = typeof(TilemapComponent).GetProperty(nameof(TilemapComponent.AutoTileSeed))!;
+        Assert.Equal(typeof(ulong), seed.PropertyType);
+        Assert.True(seed.CanRead && seed.CanWrite);
+
+        Assert.Equal(
+            new[] { typeof(Vector2Int), typeof(int), typeof(int) },
+            ParameterTypes(nameof(TilemapComponent.SetAutoTile))
+        );
+        Assert.Equal(
+            new[] { typeof(ReadOnlySpan<Vector2Int>), typeof(int), typeof(int) },
+            ParameterTypes(nameof(TilemapComponent.SetAutoTiles))
+        );
+        Assert.Equal(new[] { typeof(Vector2Int), typeof(int) }, ParameterTypes(nameof(TilemapComponent.EraseAutoTile)));
+        Assert.Equal(
+            new[] { typeof(ReadOnlySpan<Vector2Int>), typeof(int) },
+            ParameterTypes(nameof(TilemapComponent.EraseAutoTiles))
+        );
+
+        TilemapComponent tilemap = Detached();
+        var setErr = Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetAutoTile(Vector2Int.Zero, -1, 0));
+        Assert.Equal("set", setErr.ParamName);
+        var terrainErr = Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetAutoTile(Vector2Int.Zero, 0, -1));
+        Assert.Equal("terrain", terrainErr.ParamName);
+        var batchSetErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.SetAutoTiles(new[] { Vector2Int.Zero }, -1, 0)
+        );
+        Assert.Equal("set", batchSetErr.ParamName);
+        var batchTerrainErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.SetAutoTiles(new[] { Vector2Int.Zero }, 0, -1)
+        );
+        Assert.Equal("terrain", batchTerrainErr.ParamName);
+        var eraseErr = Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.EraseAutoTile(Vector2Int.Zero, -1));
+        Assert.Equal("set", eraseErr.ParamName);
+        var batchEraseErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.EraseAutoTiles(new[] { Vector2Int.Zero }, -1)
+        );
+        Assert.Equal("set", batchEraseErr.ParamName);
+    }
+
+    [Fact]
+    public void AutoTileNativeErrorMappingCoversEveryCodeAndRejectsUnknownCodes()
+    {
+        AutoTileNativeErrors.ThrowIfFailed(StatusCode.Ok, (byte)AutoTileFfiError.None, 0, 0, "ok");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            AutoTileNativeErrors.ThrowIfFailed(StatusCode.Ok, (byte)AutoTileFfiError.NoTile, 0, 0, "bad-ok")
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            AutoTileNativeErrors.ThrowIfFailed(StatusCode.EntityDead, (byte)AutoTileFfiError.None, 0, 0, "dead")
+        );
+
+        var setErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AutoTileNativeErrors.ThrowIfFailed(
+                StatusCode.InvalidArgument,
+                (byte)AutoTileFfiError.SetOutOfRange,
+                3,
+                0,
+                "set"
+            )
+        );
+        Assert.Equal("set", setErr.ParamName);
+
+        var terrainErr = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AutoTileNativeErrors.ThrowIfFailed(
+                StatusCode.InvalidArgument,
+                (byte)AutoTileFfiError.TerrainOutOfRange,
+                0,
+                4,
+                "terrain"
+            )
+        );
+        Assert.Equal("terrain", terrainErr.ParamName);
+
+        foreach (
+            var code in new[]
+            {
+                AutoTileFfiError.NoTile,
+                AutoTileFfiError.BoundsOverflow,
+                AutoTileFfiError.BoundsAllocation,
+                AutoTileFfiError.TilesetNotLoaded,
+            }
+        )
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                AutoTileNativeErrors.ThrowIfFailed(StatusCode.InvalidArgument, (byte)code, 0, 0, "op")
+            );
+        }
+
+        Assert.Throws<InvalidOperationException>(() =>
+            AutoTileNativeErrors.ThrowIfFailed(StatusCode.InvalidArgument, 250, 0, 0, "unknown")
+        );
+    }
 }

@@ -12,6 +12,7 @@ use acacia_tilemap::tileset::{
     StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileOccluder2D, StoredTileset2D,
     TileAnimationFrame,
 };
+use acacia_tilemap_core::{DEFAULT_AUTO_TILE_WEIGHT, StoredAutoTile, StoredAutoTileSet, StoredAutoTileTerrain};
 use glam::Vec2;
 
 use crate::tiled_map::{ObjectShape, PropertyValue};
@@ -259,6 +260,8 @@ fn emit_tileset(
 
 fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas: Option<AssetId>) -> StoredTileset2D {
     let tile_defs: HashMap<u32, &TileDef> = tileset.tiles.iter().map(|tile| (tile.id, tile)).collect();
+    let auto_tile_sets = build_stored_auto_tile_sets(tileset);
+    let tile_auto_tiles = build_stored_tile_auto_tiles(tileset, &tile_defs);
     let tiles = (0..tileset.tile_count)
         .map(|local_id| {
             let column = local_id % tileset.columns;
@@ -300,6 +303,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
                             .collect()
                     })
                     .unwrap_or_default(),
+                auto_tile: tile_auto_tiles.get(&local_id).cloned(),
             }
         })
         .collect();
@@ -309,7 +313,91 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
         normal_atlas,
         tile_size: [tileset.tile_width, tileset.tile_height],
         tiles,
+        auto_tile_sets,
     }
+}
+
+fn build_stored_auto_tile_sets(tileset: &TiledTileset) -> Vec<StoredAutoTileSet> {
+    tileset
+        .wang_sets
+        .iter()
+        .map(|set| StoredAutoTileSet {
+            name: set.name.clone(),
+            mode: set.mode,
+            terrains: set
+                .colors
+                .iter()
+                .map(|color| {
+                    let srgb = color.color.to_color();
+                    StoredAutoTileTerrain {
+                        name: color.name.clone(),
+                        color: [srgb.r, srgb.g, srgb.b, srgb.a],
+                    }
+                })
+                .collect(),
+            transforms: tileset.transformations,
+        })
+        .collect()
+}
+
+/// Maps Tiled's clockwise `[Top, TopRight, Right, BottomRight, Bottom,
+/// BottomLeft, Left, TopLeft]` Wang indices into Acacia's 4-sided peering
+/// order `[E, N, W, S, NE, NW, SW, SE]`.
+const TILED_WANG_TO_ACACIA_PEERING: [usize; 8] = [2, 0, 6, 4, 1, 7, 5, 3];
+
+fn build_stored_tile_auto_tiles(
+    tileset: &TiledTileset,
+    tile_defs: &HashMap<u32, &TileDef>,
+) -> HashMap<u32, StoredAutoTile> {
+    let mut assigned: HashMap<u32, (usize, StoredAutoTile)> = HashMap::new();
+    for (set_index, set) in tileset.wang_sets.iter().enumerate() {
+        for wang_tile in &set.tiles {
+            if let Some(&(first_set_index, _)) = assigned.get(&wang_tile.tile_id) {
+                if first_set_index != set_index {
+                    let kept_name = &tileset.wang_sets[first_set_index].name;
+                    tracing::warn!(
+                        tile_id = wang_tile.tile_id,
+                        kept_set = kept_name.as_str(),
+                        ignored_set = set.name.as_str(),
+                        "Tiled tile {} belongs to multiple Wang sets ('{}' and '{}'); keeping '{}'",
+                        wang_tile.tile_id,
+                        kept_name,
+                        set.name,
+                        kept_name,
+                    );
+                }
+                continue;
+            }
+            let peering = TILED_WANG_TO_ACACIA_PEERING
+                .iter()
+                .map(|&tiled_slot| {
+                    let raw = wang_tile.wang_id[tiled_slot];
+                    if raw == 0 { -1_i16 } else { i16::from(raw - 1) }
+                })
+                .collect();
+            let weight = tile_defs
+                .get(&wang_tile.tile_id)
+                .map_or(DEFAULT_AUTO_TILE_WEIGHT, |tile| tile.probability);
+            assigned.insert(
+                wang_tile.tile_id,
+                (
+                    set_index,
+                    StoredAutoTile {
+                        set: set_index as u32,
+                        terrain: None,
+                        peering,
+                        above: None,
+                        below: None,
+                        weight,
+                    },
+                ),
+            );
+        }
+    }
+    assigned
+        .into_iter()
+        .map(|(id, (_, auto_tile))| (id, auto_tile))
+        .collect()
 }
 
 fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation2D> {

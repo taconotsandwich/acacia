@@ -27,7 +27,7 @@ const STAGGER_INDICES: [TilemapStaggerIndex; 2] = [TilemapStaggerIndex::Odd, Til
 
 /// The layout the calling script sees: its own pending write during
 /// deferred dispatch, else the tilemap's.
-fn observed_layout(e: Entity, tilemap: &Tilemap2D) -> TilemapLayout {
+pub(super) fn observed_layout(e: Entity, tilemap: &Tilemap2D) -> TilemapLayout {
     is_deferred()
         .then(|| overlay_get_tilemap_layout(e))
         .flatten()

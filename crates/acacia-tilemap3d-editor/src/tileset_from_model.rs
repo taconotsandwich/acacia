@@ -114,6 +114,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
                 scale: mesh.transform.scale().to_array(),
             }],
             properties: Default::default(),
+            auto_tile: None,
         });
     }
     if tiles.is_empty() {
@@ -122,6 +123,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
     let source = StoredTileset3D {
         type_name: Some(Tileset3D::TYPE_NAME.into()),
         tiles,
+        auto_tile_sets: Vec::new(),
     }
     .to_source()
     .map_err(|error| error.to_string())?;

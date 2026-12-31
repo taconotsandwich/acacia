@@ -36,15 +36,15 @@ fields = [
 name = "acacia_runtime_mesh_create"
 returns = "StatusCode"
 params = [
-    { name = "positions_ptr", type = "*const f32" },
+    { name = "positions_ptr", type = "*const f32", web_elements_per_count = 3 },
     { name = "vertex_count", type = "u32" },
-    { name = "normals_ptr", type = "*const f32" },
+    { name = "normals_ptr", type = "*const f32", web_elements_per_count = 3 },
     { name = "normal_count", type = "u32" },
-    { name = "uvs_ptr", type = "*const f32" },
+    { name = "uvs_ptr", type = "*const f32", web_elements_per_count = 2 },
     { name = "uv_count", type = "u32" },
-    { name = "colors_ptr", type = "*const f32" },
+    { name = "colors_ptr", type = "*const f32", web_elements_per_count = 4 },
     { name = "color_count", type = "u32" },
-    { name = "tangents_ptr", type = "*const f32" },
+    { name = "tangents_ptr", type = "*const f32", web_elements_per_count = 4 },
     { name = "tangent_count", type = "u32" },
     { name = "indices_ptr", type = "*const u32" },
     { name = "index_count", type = "u32" },
@@ -57,15 +57,15 @@ name = "acacia_runtime_mesh_update"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
-    { name = "positions_ptr", type = "*const f32" },
+    { name = "positions_ptr", type = "*const f32", web_elements_per_count = 3 },
     { name = "vertex_count", type = "u32" },
-    { name = "normals_ptr", type = "*const f32" },
+    { name = "normals_ptr", type = "*const f32", web_elements_per_count = 3 },
     { name = "normal_count", type = "u32" },
-    { name = "uvs_ptr", type = "*const f32" },
+    { name = "uvs_ptr", type = "*const f32", web_elements_per_count = 2 },
     { name = "uv_count", type = "u32" },
-    { name = "colors_ptr", type = "*const f32" },
+    { name = "colors_ptr", type = "*const f32", web_elements_per_count = 4 },
     { name = "color_count", type = "u32" },
-    { name = "tangents_ptr", type = "*const f32" },
+    { name = "tangents_ptr", type = "*const f32", web_elements_per_count = 4 },
     { name = "tangent_count", type = "u32" },
     { name = "indices_ptr", type = "*const u32" },
     { name = "index_count", type = "u32" },
@@ -91,11 +91,11 @@ doc = "Destroy a RuntimeMesh, freeing its CPU geometry and any cached GPU buffer
 name = "acacia_runtime_mesh_generate_normals"
 returns = "StatusCode"
 params = [
-    { name = "positions_ptr", type = "*const f32" },
+    { name = "positions_ptr", type = "*const f32", web_elements_per_count = 3 },
     { name = "vertex_count", type = "u32" },
     { name = "indices_ptr", type = "*const u32" },
     { name = "index_count", type = "u32" },
-    { name = "out_normals_ptr", type = "*mut f32" },
+    { name = "out_normals_ptr", type = "*mut f32", web_elements_per_count = 3 },
     { name = "out_normal_count", type = "u32" },
 ]
 doc = "Compute area-weighted smooth vertex normals from positions and CCW triangle-list indices, writing vertex_count Vec3 normals into out_normals_ptr."

@@ -8,9 +8,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 ## Responsibilities
 
 - Exports cell reads and writes, box fills, bounds edits, the tilemap-wide
-  settings, collision and property queries against the loaded
-  `Tileset3D`, the cells around a cell, coordinate conversion and
-  raycasts.
+  settings (including `auto_tile_seed`), single and batch auto-tile paint and
+  erase, collision and property queries against the loaded `Tileset3D`, the
+  cells around a cell, coordinate conversion and raycasts.
 - Exports the `TileData3D` codec: decode, edit, raycast and encode asset
   bytes through `u64` handles.
 - Holds no tilemap logic of its own.
@@ -19,7 +19,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cells`, `settings` | Tiles, box fill, used cells and bounds; cell size, tile anchor, shadow casting mode, receive shadows, cell layout, stagger and hex side |
+| `cells`, `settings`, `auto_tile` | Tiles, box fill, used cells and bounds; cell size, tile anchor, shadow casting mode, receive shadows, cell layout, stagger, hex side and auto-tile seed; single and batch auto-tile paint and erase with typed `AutoTileFfiError` out-codes |
 | `coordinates`, `properties` | Cell, local and world conversion, neighbours and the world raycast; collision and typed property queries |
 | `codec` | The `acacia_tilemap3d_tile_data_*` handle exports |
 | `common`, `pending`, `component_probe` | Lookup, argument checks and the apply-or-queue path; a script's pending cell writes; the component-existence probe |
@@ -66,9 +66,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 ## Testing
 
-- `tests/integration/tilemap3d_ffi.rs` with `codec`, `layout`, `queries`
-  and `settings`; `ffi_domain_table_registers_every_no_mangle_export` holds
-  invariant 1. `src/tests/component_probe.rs` covers the probe.
+- `tests/integration/tilemap3d_ffi.rs` with `auto_tile`, `codec`, `layout`,
+  `queries` and `settings`; `ffi_domain_table_registers_every_no_mangle_export`
+  holds invariant 1. `src/tests/component_probe.rs` covers the probe.
 - `dotnet/Acacia/Engine/Tests/Tilemap3DApiTests.cs` checks the C# surface.
 - Steps: `breadth.acacia-tilemap3d-ffi`, `tilemap.tilemap3d-ffi`,
   `fast.bindgen-consistency`.

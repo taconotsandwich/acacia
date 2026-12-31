@@ -25,7 +25,9 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
             occluder: None,
             properties: HashMap::new(),
             animation: Vec::new(),
+            auto_tile: None,
         }],
+        auto_tile_sets: Vec::new(),
     };
     let bytes = serialise(&stored);
 
@@ -53,6 +55,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
+                auto_tile: None,
             },
             StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
@@ -64,8 +67,10 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
+                auto_tile: None,
             },
         ],
+        auto_tile_sets: Vec::new(),
     };
     let bytes = serialise(&stored);
 
@@ -99,7 +104,9 @@ fn loader_carries_per_tile_properties_into_runtime() {
                 m
             },
             animation: Vec::new(),
+            auto_tile: None,
         }],
+        auto_tile_sets: Vec::new(),
     };
     let bytes = serialise(&stored);
 
@@ -131,6 +138,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         occluder: None,
         properties: HashMap::new(),
         animation: Vec::new(),
+        auto_tile: None,
     })
     .collect();
     let bytes = serialise(&StoredTileset2D {
@@ -138,6 +146,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: definitions,
+        auto_tile_sets: Vec::new(),
     });
     let tileset = Tileset2DLoader
         .load(&bytes, &mut LoadContext::new(AssetId::new()))
@@ -208,7 +217,9 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
                     tile_id: 0,
                     duration_secs: 1.0,
                 }],
+                auto_tile: None,
             }],
+            auto_tile_sets: Vec::new(),
         })
         .expect("serialize");
         let acacia_binary::Value::Table(root) = &mut value else {
@@ -252,6 +263,7 @@ fn loader_resolves_companion_normal_atlas_and_skips_nil() {
         normal_atlas: Some(normal_id),
         tile_size: [16, 16],
         tiles: Vec::new(),
+        auto_tile_sets: Vec::new(),
     };
     let mut ctx = LoadContext::new(AssetId::new());
     let ts = Tileset2DLoader
@@ -273,6 +285,7 @@ fn loader_resolves_companion_normal_atlas_and_skips_nil() {
         normal_atlas: Some(AssetId::NIL),
         tile_size: [16, 16],
         tiles: Vec::new(),
+        auto_tile_sets: Vec::new(),
     };
     let mut nil_ctx = LoadContext::new(AssetId::new());
     let nil_ts = Tileset2DLoader
@@ -300,6 +313,7 @@ fn loader_translates_binary_occluder_data_without_requiring_the_lighting_feature
         occluder,
         properties: HashMap::new(),
         animation: Vec::new(),
+        auto_tile: None,
     })
     .collect();
     let bytes = serialise(&StoredTileset2D {
@@ -307,6 +321,7 @@ fn loader_translates_binary_occluder_data_without_requiring_the_lighting_feature
         normal_atlas: None,
         tile_size: [16, 16],
         tiles: definitions,
+        auto_tile_sets: Vec::new(),
     });
     let tileset = Tileset2DLoader
         .load(&bytes, &mut LoadContext::new(AssetId::new()))
@@ -338,7 +353,9 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
                 occluder: Some(StoredTileOccluder2D::Polygons { polygons }),
                 properties: HashMap::new(),
                 animation: Vec::new(),
+                auto_tile: None,
             }],
+            auto_tile_sets: Vec::new(),
         })
     };
 
@@ -374,7 +391,9 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
                 }),
                 properties: HashMap::new(),
                 animation: Vec::new(),
+                auto_tile: None,
             }],
+            auto_tile_sets: Vec::new(),
         })
         .expect("serialize");
         let acacia_binary::Value::Table(root) = &mut value else {
@@ -406,4 +425,75 @@ fn loader_rejects_empty_degenerate_or_non_finite_occluder_polygons() {
             .expect_err(&format!("{label} must fail loading"));
         assert!(matches!(err, AssetError::Deserialize(_)), "{label}: {err:?}");
     }
+}
+
+#[test]
+fn loader_loads_valid_auto_tiles_and_rejects_invalid_ones_with_asset_deserialize_error() {
+    use acacia_tilemap_core::{
+        AutoTileMode, AutoTileTransforms, StoredAutoTile, StoredAutoTileSet, StoredAutoTileTerrain,
+    };
+
+    let valid_set = StoredAutoTileSet {
+        name: "Walls".into(),
+        mode: AutoTileMode::Sides,
+        terrains: vec![StoredAutoTileTerrain {
+            name: "Stone".into(),
+            color: [0.5, 0.5, 0.5, 1.0],
+        }],
+        transforms: AutoTileTransforms::default(),
+    };
+    let stored = StoredTileset2D {
+        atlas: AssetId::new(),
+        normal_atlas: None,
+        tile_size: [16, 16],
+        tiles: vec![StoredTileDef2D {
+            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            anchor: None,
+            collision: None,
+            navigation: None,
+            occluder: None,
+            properties: HashMap::new(),
+            animation: Vec::new(),
+            auto_tile: Some(StoredAutoTile {
+                set: 0,
+                terrain: Some(0),
+                peering: vec![0, -1, 0, -1, -1, -1, -1, -1],
+                above: None,
+                below: None,
+                weight: 1.5,
+            }),
+        }],
+        auto_tile_sets: vec![valid_set.clone()],
+    };
+    let ts = Tileset2DLoader
+        .load(&serialise(&stored), &mut LoadContext::new(AssetId::new()))
+        .expect("valid auto-tile tileset should load");
+    assert_eq!(crate::engine::tilemap2d::tileset_2d_auto_tile_sets(&ts).len(), 1);
+    let tile_auto = ts.tiles[0].auto_tile.expect("tile 0 auto_tile");
+    assert_eq!(tile_auto.set, 0);
+    assert_eq!(tile_auto.terrain, Some(0));
+    assert_eq!(tile_auto.peering[0], Some(0));
+    assert_eq!(tile_auto.peering[1], None);
+    assert_eq!(tile_auto.weight, 1.5);
+
+    let mut vertical_2d = stored.clone();
+    vertical_2d.tiles[0].auto_tile.as_mut().unwrap().above = Some(0);
+    let err = Tileset2DLoader
+        .load(&serialise(&vertical_2d), &mut LoadContext::new(AssetId::new()))
+        .expect_err("2D tileset must reject above/below peering");
+    assert!(matches!(err, AssetError::Deserialize(_)));
+
+    let mut unused_corner = stored.clone();
+    unused_corner.tiles[0].auto_tile.as_mut().unwrap().peering[4] = 0;
+    let err = Tileset2DLoader
+        .load(&serialise(&unused_corner), &mut LoadContext::new(AssetId::new()))
+        .expect_err("Sides mode must reject non-empty corner slot");
+    assert!(matches!(err, AssetError::Deserialize(_)));
+
+    let mut bad_terrain = stored;
+    bad_terrain.tiles[0].auto_tile.as_mut().unwrap().terrain = Some(1);
+    let err = Tileset2DLoader
+        .load(&serialise(&bad_terrain), &mut LoadContext::new(AssetId::new()))
+        .expect_err("out-of-range terrain must fail");
+    assert!(matches!(err, AssetError::Deserialize(_)));
 }

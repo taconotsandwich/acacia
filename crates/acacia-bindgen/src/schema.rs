@@ -199,6 +199,9 @@ pub struct ParamDesc {
     /// Scalar parameter multiplying the inferred element count for strided buffers.
     #[serde(default)]
     pub web_length_multiplier: Option<String>,
+    /// Constant elements per counted unit for packed scalar arrays (e.g. 2 for pairs, 3 for triples).
+    #[serde(default)]
+    pub web_elements_per_count: Option<usize>,
     /// Rust function that releases an owned byte-buffer output after copying.
     #[serde(default)]
     pub web_buffer_release: Option<String>,

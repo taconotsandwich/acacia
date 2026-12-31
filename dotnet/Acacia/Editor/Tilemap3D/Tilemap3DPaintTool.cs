@@ -24,6 +24,12 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
 {
     private Tilemap3DTile[] _tiles = [];
     private TilemapPaletteTile[] _paletteTiles = [];
+    private TilemapAutoTileSetInfo[] _autoTileSets = [];
+    private AssetId _tilesetId;
+    private ulong _autoTileSeed;
+    private string _cellLayout = "Square";
+    private string _staggerAxis = "Y";
+    private string _staggerIndex = "Odd";
     private TileData3D? _data;
     private Vector3 _cellSize;
     private Vector3 _anchor;
@@ -36,6 +42,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
 
     public override string Dimension => "3d";
     public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
+    public override IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets => _autoTileSets;
 
     public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap3DPaintTool>();
 
@@ -63,14 +70,25 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
         _data = null;
         _tiles = [];
         _paletteTiles = [];
+        _autoTileSets = [];
+        _tilesetId = default;
+        _autoTileSeed = 0;
+        _cellLayout = "Square";
+        _staggerAxis = "Y";
+        _staggerIndex = "Odd";
     }
 
     protected override void ReloadTarget(NodeRef target)
     {
         DataId = Tilemap3DValues.Get(target, "TileData").AssetValue;
         _data = DataId.IsEmpty ? new TileData3D() : Tilemap3DValues.DecodeSource(EditorAssets.ReadBytes(DataId));
-        _tiles = Tilemap3DValues.Tiles(Tilemap3DValues.Get(target, "Tileset").AssetValue);
+        _tilesetId = Tilemap3DValues.Get(target, "Tileset").AssetValue;
+        var tileset = Tilemap3DValues.Tileset(_tilesetId);
+        _tiles = tileset.Tiles;
         _paletteTiles = _tiles.Select(tile => new TilemapPaletteTile(tile.Id, tile.Name, tile.Preview)).ToArray();
+        _autoTileSets = tileset.AutoTileSets ?? [];
+        _autoTileSeed = Tilemap3DValues.ReadAutoTileSeed(target);
+        (_cellLayout, _staggerAxis, _staggerIndex) = Tilemap3DValues.ReadGridSettings(target);
         _cellSize = Tilemap3DValues.Vector(target, "CellSize");
         _anchor = Tilemap3DValues.Vector(target, "TileAnchor");
         _localToWorld = Tilemap3DValues.WorldMatrix(target);
@@ -108,6 +126,12 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
         var value = _data!.GetTile(cell);
         Brush.TileId = value.TileId;
         Transform3D.Orientation = value.Orientation;
+        if (value.TileId >= 0 && _tiles.FirstOrDefault(tile => tile.Id == value.TileId)?.AutoTile is { } autoTile)
+        {
+            Brush.AutoTileSet = autoTile.Set;
+            if (autoTile.Terrain is { } terrain)
+                Brush.AutoTileTerrain = terrain;
+        }
     }
 
     protected override BoundsInt? BeginBoxBounds(Vector3Int cell)
@@ -154,35 +178,76 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
         if (_data is null)
             return false;
         byte[] before = _data.ToBytes();
-        using var next = TileData3D.FromBytes(before);
+        TileData3D? next = null;
         byte[] bytes;
         try
         {
-            if (Stroke.BoxBounds is { } bounds)
-                next.BoxFill(bounds, Stroke.TileId, Stroke.Transform.Orientation);
+            if (Stroke.Mode == TilemapPaintMode.AutoTile)
+            {
+                bytes = Stroke.IsAutoTileErase
+                    ? Tilemap3DValues.AutoTileErase(
+                        before,
+                        _tilesetId,
+                        _autoTileSeed,
+                        Stroke.AutoTileSet,
+                        Stroke.Cells,
+                        _cellLayout,
+                        _staggerAxis,
+                        _staggerIndex
+                    )
+                    : Tilemap3DValues.AutoTileSet(
+                        before,
+                        _tilesetId,
+                        _autoTileSeed,
+                        Stroke.AutoTileSet,
+                        Stroke.AutoTileTerrain,
+                        Stroke.Cells,
+                        _cellLayout,
+                        _staggerAxis,
+                        _staggerIndex
+                    );
+                next = TileData3D.FromBytes(bytes);
+            }
             else
-                foreach (var cell in Stroke.Cells)
-                    next.SetTile(cell, Stroke.TileId, Stroke.Transform.Orientation);
-            bytes = next.ToBytes();
+            {
+                next = TileData3D.FromBytes(before);
+                if (Stroke.BoxBounds is { } bounds)
+                    next.BoxFill(bounds, Stroke.TileId, Stroke.Transform.Orientation);
+                else
+                    foreach (var cell in Stroke.Cells)
+                        next.SetTile(cell, Stroke.TileId, Stroke.Transform.Orientation);
+                bytes = next.ToBytes();
+            }
         }
         catch (ArgumentException error)
         {
+            next?.Dispose();
             EditorReports.Warn(error.Message);
             return false;
         }
-        if (bytes.AsSpan().SequenceEqual(before))
+        catch (EditorHostException error)
+            when (error.Kind is EditorHostErrorKind.InvalidArguments or EditorHostErrorKind.Validation)
+        {
+            next?.Dispose();
+            EditorReports.Warn(error.Message);
             return false;
-        string path = DataId.IsEmpty
-            ? TilemapPaintToolHost.ResolveNewDataPath("3d", WorldNodes.GetNode(target).Name)
-            : EditorAssets.GetPath(DataId);
-        using var scope = EditorUndo.BeginOperationScope("Paint tiles");
-        var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
-        if (DataId.IsEmpty)
-            Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
-        DataId = written;
-        _data.Dispose();
-        _data = TileData3D.FromBytes(bytes);
-        return true;
+        }
+        using (next)
+        {
+            if (bytes.AsSpan().SequenceEqual(before))
+                return false;
+            string path = DataId.IsEmpty
+                ? TilemapPaintToolHost.ResolveNewDataPath("3d", WorldNodes.GetNode(target).Name)
+                : EditorAssets.GetPath(DataId);
+            using var scope = EditorUndo.BeginOperationScope("Paint tiles");
+            var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
+            if (DataId.IsEmpty)
+                Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
+            DataId = written;
+            _data.Dispose();
+            _data = TileData3D.FromBytes(bytes);
+            return true;
+        }
     }
 
     protected override ToolResponse OnDimensionKey(in ToolKeyEvent e)
@@ -233,7 +298,13 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
             Stroke.IsActive ? Stroke.Mode
             : pending ? Stroke.CommittedMode
             : Brush.Mode;
-        var color = TilemapStroke.IsErase(mode)
+        bool isErase =
+            TilemapStroke.IsErase(mode)
+            || (
+                mode == TilemapPaintMode.AutoTile
+                && (Stroke.IsActive ? Stroke.IsAutoTileErase : pending && Stroke.CommittedIsAutoTileErase)
+            );
+        var color = isErase
             ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
             : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
         if (Cursor is { } cell)

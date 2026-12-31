@@ -637,3 +637,91 @@ fn unknown_library_is_rejected() {
     .unwrap_err();
     assert!(matches!(error, LoadError::InvalidLibrary { .. }));
 }
+
+#[test]
+fn web_elements_per_count_accepts_counted_pointers_and_rejects_invalid_uses() {
+    let valid = ApiModel::load_str(
+        r#"
+        [[types]]
+        name = "i32"
+        kind = "primitive"
+
+        [[functions]]
+        name = "acacia_test_packed"
+        params = [
+            { name = "cells", type = "*const i32", web_elements_per_count = 3 },
+            { name = "count", type = "i32" },
+        ]
+        "#,
+    )
+    .unwrap();
+    assert_eq!(valid.functions[0].params[0].web_elements_per_count, Some(3));
+
+    for (label, params) in [
+        (
+            "zero",
+            r#"[{ name = "p", type = "*const i32", web_elements_per_count = 0 }, { name = "count", type = "i32" }]"#,
+        ),
+        (
+            "one",
+            r#"[{ name = "p", type = "*const i32", web_elements_per_count = 1 }, { name = "count", type = "i32" }]"#,
+        ),
+        (
+            "non-pointer",
+            r#"[{ name = "p", type = "i32", web_elements_per_count = 2 }, { name = "count", type = "i32" }]"#,
+        ),
+        (
+            "no length parameter",
+            r#"[{ name = "p", type = "*const i32", web_elements_per_count = 2 }]"#,
+        ),
+        (
+            "with web_single_value",
+            r#"[
+                { name = "p", type = "*const i32", web_single_value = true, web_elements_per_count = 2 },
+                { name = "count", type = "i32" }
+            ]"#,
+        ),
+        (
+            "with web_fixed_elements",
+            r#"[
+                { name = "p", type = "*const i32", web_fixed_elements = 4, web_elements_per_count = 2 },
+                { name = "count", type = "i32" }
+            ]"#,
+        ),
+        (
+            "with web_length_multiplier",
+            r#"[
+                { name = "p", type = "*const i32", web_length_multiplier = "stride", web_elements_per_count = 2 },
+                { name = "count", type = "i32" },
+                { name = "stride", type = "i32" }
+            ]"#,
+        ),
+        (
+            "with web_buffer_release",
+            r#"[
+                { name = "p", type = "*mut i32", web_buffer_release = "acacia_free", web_elements_per_count = 2 },
+                { name = "count", type = "i32" }
+            ]"#,
+        ),
+    ] {
+        let source = format!(
+            r#"
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_test_bad_packed"
+            params = {params}
+            "#
+        );
+        let err = ApiModel::load_str(&source).expect_err(label);
+        assert!(
+            matches!(
+                err,
+                LoadError::InvalidWebElementsPerCount { .. } | LoadError::InvalidWebFixedElements { .. }
+            ),
+            "{label}: unexpected error {err}"
+        );
+    }
+}

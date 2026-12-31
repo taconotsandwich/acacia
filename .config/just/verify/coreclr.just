@@ -129,6 +129,18 @@ coreclr-editor-terrain-extensions: import-fixture-worker editor-managed-declarat
 coreclr-editor-tilemap-palette: import-fixture-worker editor-managed-declarations
     cargo test --locked -p acacia-editor-integration --features editor-shell,acacia-tilemap3d --test integration -- tilemap_palette:: --test-threads=1
 
+# 2D and 3D C# auto-tile runtime parity against the Rust solver
+[private, group("coreclr")]
+[metadata("id=coreclr.editor-tilemap-auto-tile-parity", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet", "packages=every")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
+[env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,editor-dotnet")]
+coreclr-editor-tilemap-auto-tile-parity: coreclr-engine-build import-fixture-worker editor-managed-declarations
+    cargo test --locked -p acacia-editor-integration --features editor-shell,acacia-editor,acacia-tilemap,acacia-tilemap3d --test integration -- auto_tile_parity:: --test-threads=1
+
 # Ignored CoreCLR and linked-GPU package window Play-child sessions
 [private, group("coreclr")]
 [metadata("id=coreclr.editor-package-windows-play", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet", "packages=every", "play-packages=acacia-animation2d,acacia-animation3d,acacia-behavior,acacia-graph,acacia-import-gltf,acacia-script-cs")]

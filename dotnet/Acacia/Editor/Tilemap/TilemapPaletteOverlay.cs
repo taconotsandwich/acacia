@@ -39,11 +39,16 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
                 tiles.SetScrollOffset(Vector2.Zero);
         });
         _gui.OnAction("tile", Select);
+        _gui.OnAction("auto-tile-set", SelectAutoTileSet);
+        _gui.OnAction("auto-tile-terrain", SelectAutoTileTerrain);
         foreach (var mode in Enum.GetValues<TilemapPaintMode>())
             _gui.OnAction("mode-" + mode.ToString().ToLowerInvariant(), action =>
             {
-                if (action.EventType == "click")
-                    TilemapBrush.Current.Mode = mode;
+                if (action.EventType != "click")
+                    return;
+                TilemapBrush.Current.Mode = mode;
+                if (mode == TilemapPaintMode.AutoTile)
+                    EnsureValidAutoTileSelection();
             });
         _boundSections.Clear();
         foreach (var section in TilemapPaintToolHost.Sections)
@@ -86,6 +91,61 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
         source.ActivateFromPalette();
     }
 
+    private void EnsureValidAutoTileSelection()
+    {
+        if (TilemapPaintToolHost.ActiveSource is not { AutoTileSets.Count: > 0 } source)
+            return;
+        var brush = TilemapBrush.Current;
+        var set = source.AutoTileSets.FirstOrDefault(candidate => candidate.Index == brush.AutoTileSet);
+        if (set is null)
+        {
+            set = source.AutoTileSets[0];
+            brush.AutoTileSet = set.Index;
+        }
+        if (set.Terrains.Length > 0 && !set.Terrains.Any(t => t.Index == brush.AutoTileTerrain))
+            brush.AutoTileTerrain = set.Terrains[0].Index;
+    }
+
+    private void SelectAutoTileSet(UIEvent action)
+    {
+        if (
+            action.EventType != "click"
+            || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
+            || key.Integer is < 0 or > int.MaxValue
+            || TilemapPaintToolHost.ActiveSource is not { } source
+        )
+            return;
+        var set = source.AutoTileSets.FirstOrDefault(candidate => candidate.Index == key.Integer);
+        if (set is null)
+            return;
+        var brush = TilemapBrush.Current;
+        brush.AutoTileSet = set.Index;
+        if (!set.Terrains.Any(t => t.Index == brush.AutoTileTerrain))
+            brush.AutoTileTerrain = set.Terrains.Length > 0 ? set.Terrains[0].Index : -1;
+        brush.Mode = TilemapPaintMode.AutoTile;
+        source.ActivateFromPalette();
+    }
+
+    private void SelectAutoTileTerrain(UIEvent action)
+    {
+        if (
+            action.EventType != "click"
+            || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
+            || key.Integer is < 0 or > int.MaxValue
+            || TilemapPaintToolHost.ActiveSource is not { } source
+        )
+            return;
+        var brush = TilemapBrush.Current;
+        var set = source.AutoTileSets.FirstOrDefault(candidate => candidate.Index == brush.AutoTileSet)
+            ?? source.AutoTileSets.FirstOrDefault();
+        if (set is null || !set.Terrains.Any(t => t.Index == key.Integer))
+            return;
+        brush.AutoTileSet = set.Index;
+        brush.AutoTileTerrain = (int)key.Integer;
+        brush.Mode = TilemapPaintMode.AutoTile;
+        source.ActivateFromPalette();
+    }
+
     private void Refresh()
     {
         _gui?.RequestRepaint();
@@ -109,6 +169,7 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
         foreach (var mode in Enum.GetValues<TilemapPaintMode>())
             if (doc.GetElementById("mode-" + mode.ToString().ToLowerInvariant()) is { } button)
                 button.ClassList.Set("selected", brush.Mode == mode);
+        RefreshAutoTileSection(doc, brush, source);
         string? activeDimension = source?.Dimension;
         foreach (string containerId in TransformContainers)
             if (doc.GetElementById(containerId) is { } container)
@@ -122,6 +183,49 @@ internal sealed class TilemapPaletteOverlay : EditorOverlay
             if (active)
                 section.Refresh(doc);
         }
+    }
+
+    private static void RefreshAutoTileSection(EditorDocument doc, TilemapBrush brush, ITilemapPaletteSource? source)
+    {
+        bool show = brush.Mode == TilemapPaintMode.AutoTile;
+        if (doc.GetElementById("auto-tile-controls") is { } controls)
+            controls.ClassList.Set("hidden", !show);
+        var sets = source?.AutoTileSets ?? [];
+        var activeSet = sets.FirstOrDefault(candidate => candidate.Index == brush.AutoTileSet) ?? sets.FirstOrDefault();
+        int selectedSetIndex = activeSet?.Index ?? -1;
+        var setRows = sets.Select(set => new UICollectionRecord(
+                new(UICollectionKeyKind.Integer, set.Index, string.Empty),
+                [
+                    Field("name", new UIValue.Text(set.Name)),
+                    Field("selected", new UIValue.Text(set.Index == selectedSetIndex ? "selected" : string.Empty)),
+                ]
+            ))
+            .ToArray();
+        doc.ReplaceCollection(UICollectionId.FromName("auto-tile-sets"), setRows);
+        var terrainRows = (activeSet?.Terrains ?? [])
+            .Select(terrain =>
+            {
+                double r = terrain.Color.Length > 0 ? Math.Clamp(terrain.Color[0] * 255.0, 0.0, 255.0) : 255.0;
+                double g = terrain.Color.Length > 1 ? Math.Clamp(terrain.Color[1] * 255.0, 0.0, 255.0) : 255.0;
+                double b = terrain.Color.Length > 2 ? Math.Clamp(terrain.Color[2] * 255.0, 0.0, 255.0) : 255.0;
+                double a = terrain.Color.Length > 3 ? Math.Clamp(terrain.Color[3], 0.0, 1.0) : 1.0;
+                return new UICollectionRecord(
+                    new(UICollectionKeyKind.Integer, terrain.Index, string.Empty),
+                    [
+                        Field("name", new UIValue.Text(terrain.Name)),
+                        Field(
+                            "selected",
+                            new UIValue.Text(terrain.Index == brush.AutoTileTerrain ? "selected" : string.Empty)
+                        ),
+                        Field("swatch-r", new UIValue.Number(r)),
+                        Field("swatch-g", new UIValue.Number(g)),
+                        Field("swatch-b", new UIValue.Number(b)),
+                        Field("swatch-a", new UIValue.Number(a)),
+                    ]
+                );
+            })
+            .ToArray();
+        doc.ReplaceCollection(UICollectionId.FromName("auto-tile-terrains"), terrainRows);
     }
 
     private static UICollectionField Field(string name, UIValue value) =>

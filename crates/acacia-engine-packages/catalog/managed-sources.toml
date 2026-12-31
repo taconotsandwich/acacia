@@ -2119,6 +2119,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-tilemap", "acacia-tilemap3d"]]
 files = [
+  "Tilemap/AutoTileFfiError.cs",
+  "Tilemap/AutoTileNativeErrors.cs",
   "Tilemap/TilemapStaggerAxis.cs",
   "Tilemap/TilemapStaggerIndex.cs",
 ]
@@ -2960,6 +2962,9 @@ files = [
   "Tilemap/ITilemapBrushTransformAdapter.cs",
   "Tilemap/TilemapBrush.cs",
   "Tilemap/TilemapStroke.cs",
+  "Tilemap/TilemapAutoTileRef.cs",
+  "Tilemap/TilemapAutoTileTerrainInfo.cs",
+  "Tilemap/TilemapAutoTileSetInfo.cs",
   "Tilemap/TilemapPaletteTile.cs",
   "Tilemap/ITilemapPaletteSource.cs",
   "Tilemap/ITilemapPaletteTransformSection.cs",

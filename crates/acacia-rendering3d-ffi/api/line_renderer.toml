@@ -65,7 +65,7 @@ name = "acacia_line_renderer_get_positions"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_positions", type = "*mut f32" },
+    { name = "out_positions", type = "*mut f32", web_elements_per_count = 3 },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]
@@ -76,7 +76,7 @@ name = "acacia_line_renderer_set_positions"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "positions", type = "*const f32" },
+    { name = "positions", type = "*const f32", web_elements_per_count = 3 },
     { name = "count", type = "i32" },
 ]
 doc = "Replace all line points from a contiguous float array (3 floats per point)."

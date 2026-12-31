@@ -2,8 +2,9 @@ use acacia_core::BoundsInt;
 use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D};
+use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D, TilemapCellLayout};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use glam::IVec3;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -59,6 +60,25 @@ enum Operation {
         size: [i32; 3],
     },
     Compress,
+    AutoTileSet {
+        tileset: String,
+        seed: u64,
+        set: u32,
+        terrain: u32,
+        cells: Vec<[i32; 3]>,
+        cell_layout: String,
+        stagger_axis: String,
+        stagger_index: String,
+    },
+    AutoTileErase {
+        tileset: String,
+        seed: u64,
+        set: u32,
+        cells: Vec<[i32; 3]>,
+        cell_layout: String,
+        stagger_axis: String,
+        stagger_index: String,
+    },
     Raycast {
         origin: [f32; 3],
         direction: [f32; 3],
@@ -67,9 +87,14 @@ enum Operation {
     },
 }
 
-pub(crate) fn answer(_services: Option<&dyn LiveRouteServices>, request: &EditorHostRequest) -> EditorHostResponse {
+pub(crate) fn answer(
+    project_path: &str,
+    _services: Option<&dyn LiveRouteServices>,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
     let result = string_arg(request, "request").and_then(|text| {
-        execute(&text).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
+        execute(project_path, &text)
+            .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
     });
     match result {
         Ok(value) => EditorHostResponse::success(Some(value.to_string().into())),
@@ -77,7 +102,7 @@ pub(crate) fn answer(_services: Option<&dyn LiveRouteServices>, request: &Editor
     }
 }
 
-fn execute(text: &str) -> Result<Value, String> {
+fn execute(project_path: &str, text: &str) -> Result<Value, String> {
     let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
     let mut data = match &request.operation {
         Operation::FromSource { source } => TileData3D::from_source(source).map_err(|error| error.to_string())?,
@@ -148,6 +173,43 @@ fn execute(text: &str) -> Result<Value, String> {
             data.compress_bounds();
             None
         }
+        Operation::AutoTileSet {
+            tileset,
+            seed,
+            set,
+            terrain,
+            cells,
+            cell_layout,
+            stagger_axis,
+            stagger_index,
+        } => {
+            let layout = parse_cell_layout(&cell_layout)?;
+            let stagger = acacia_tilemap3d::engine::stagger_3d_from_names(&stagger_axis, &stagger_index)?;
+            let loaded = crate::tileset_tiles::load_tileset(project_path, &tileset, &mut |_| {})?;
+            let coords: Vec<IVec3> = cells.into_iter().map(IVec3::from).collect();
+            acacia_tilemap3d::engine::apply_auto_tiles_3d(
+                &mut data, layout, stagger, &loaded, seed, set, terrain, &coords,
+            )
+            .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::AutoTileErase {
+            tileset,
+            seed,
+            set,
+            cells,
+            cell_layout,
+            stagger_axis,
+            stagger_index,
+        } => {
+            let layout = parse_cell_layout(&cell_layout)?;
+            let stagger = acacia_tilemap3d::engine::stagger_3d_from_names(&stagger_axis, &stagger_index)?;
+            let loaded = crate::tileset_tiles::load_tileset(project_path, &tileset, &mut |_| {})?;
+            let coords: Vec<IVec3> = cells.into_iter().map(IVec3::from).collect();
+            acacia_tilemap3d::engine::erase_auto_tiles_3d(&mut data, layout, stagger, &loaded, seed, set, &coords)
+                .map_err(|error| error.to_string())?;
+            None
+        }
         Operation::Raycast {
             origin,
             direction,
@@ -185,6 +247,16 @@ fn execute(text: &str) -> Result<Value, String> {
             let bytes = acacia_tilemap3d::engine::tile_data_3d_to_bytes(&data).map_err(|error| error.to_string())?;
             Ok(json!(BASE64.encode(bytes)))
         }
+    }
+}
+
+fn parse_cell_layout(value: &str) -> Result<TilemapCellLayout, String> {
+    match value {
+        "Square" => Ok(TilemapCellLayout::Square),
+        "Hexagonal" => Ok(TilemapCellLayout::Hexagonal),
+        other => Err(format!(
+            "Invalid cell layout '{other}': expected 'Square' or 'Hexagonal'"
+        )),
     }
 }
 

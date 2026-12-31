@@ -58,16 +58,36 @@ fn set_shared_and_transform() {
         TilemapPaintMode::Erase,
         TilemapPaintMode::BoxFill,
         TilemapPaintMode::BoxErase,
+        TilemapPaintMode::AutoTile,
     ] {
         state.mode = mode;
         assert_eq!(brush.set(state).unwrap(), state);
     }
+    state.auto_tile_set = 1;
+    state.auto_tile_terrain = 2;
+    assert_eq!(brush.set(state).unwrap(), state);
     assert!(matches!(
         brush.set(TilemapBrushState { tile_id: -2, ..state }),
         Err(TilemapBrushError::InvalidTileId { tile_id: -2 })
     ));
+    assert!(matches!(
+        brush.set(TilemapBrushState {
+            auto_tile_set: -2,
+            ..state
+        }),
+        Err(TilemapBrushError::InvalidAutoTileSet { set: -2 })
+    ));
+    assert!(matches!(
+        brush.set(TilemapBrushState {
+            auto_tile_terrain: -2,
+            ..state
+        }),
+        Err(TilemapBrushError::InvalidAutoTileTerrain { terrain: -2 })
+    ));
     let (read_state, read_transform) = brush.state_with_transform::<FakeTransform>().unwrap();
     assert_eq!(read_state.tile_id, 7);
+    assert_eq!(read_state.auto_tile_set, 0);
+    assert_eq!(read_state.auto_tile_terrain, 1);
     assert_eq!(read_transform, FakeTransform { step: 4 });
     let (updated_state, updated_transform) = brush.set_with_transform(state, FakeTransform { step: 6 }).unwrap();
     assert_eq!(updated_state, state);
@@ -90,12 +110,16 @@ fn brush_facade_uses_shared_state_dimension_transforms_and_change_events() {
                 serde_json::json!({
                     "tileId": 7,
                     "mode": 0,
+                    "autoTileSet": 0,
+                    "autoTileTerrain": 1,
                     "transform": {"step": 4}
                 })
             } else {
                 serde_json::json!({
                     "tileId": 7,
-                    "mode": 0
+                    "mode": 0,
+                    "autoTileSet": -1,
+                    "autoTileTerrain": -1
                 })
             }
         } else {
@@ -109,9 +133,9 @@ fn brush_facade_uses_shared_state_dimension_transforms_and_change_events() {
         )
         .unwrap();
     let (brush, subscription) = BRUSH.take().unwrap();
-    assert_eq!(calls.borrow().len(), 6);
-    assert_eq!(calls.borrow()[4].1["dimension"], "2d");
-    assert_eq!(calls.borrow()[5].1["dimension"], "2d");
+    assert_eq!(calls.borrow().len(), 8);
+    assert_eq!(calls.borrow()[6].1["dimension"], "2d");
+    assert_eq!(calls.borrow()[7].1["dimension"], "2d");
     let event = serde_json::json!({"kind": "tilemapBrushChanged"});
     assert_eq!(session.call("event", &event).unwrap(), serde_json::json!([]));
     assert_eq!(BRUSH_CHANGES.get(), 1);
