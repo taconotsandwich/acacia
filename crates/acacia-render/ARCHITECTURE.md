@@ -138,6 +138,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `src/tests/allocator/usage_and_memory.rs` (MSAA usage, `MemoryIntent`, buffer `COPY_SRC`).
 - `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`
   (`insta` snapshot), `shader_registry` (`shader-authoring`).
+- `benches/world_text_prepare.rs` counts `world_text_prepare_system` over still and rewritten `TextRenderer` plates.
 - Steps: `breadth.acacia-render` (GPU), `breadth.acacia-render.shader`, `gpu.render-{allocator,execute,phase-gate,timestamps}`, `isolation.render-{cpu-span,timestamp}-tests`.
 
 ## Entry points

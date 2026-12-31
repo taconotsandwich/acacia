@@ -1,4 +1,8 @@
 use acacia_animation_core::ParameterLayout;
+use acacia_animation_core::engine::{
+    parameter_layout_bool_names_mut, parameter_layout_float_names_mut, parameter_layout_int_names_mut,
+    parameter_layout_trigger_names_mut, parameter_layout_vec3_names_mut,
+};
 use acacia_animation3d::engine;
 use acacia_core::AssetId;
 #[cfg(test)]
@@ -7,13 +11,18 @@ use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::FfiPlaybackHandle;
 use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
-use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+#[cfg(test)]
+use acacia_scripting_core::script_commands::flush_core_commands;
+use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred, take_commands_for};
 #[cfg(test)]
 use acacia_scripting_core::{FfiEntity, FfiPlaybackStatus, StatusCode};
 
 #[cfg(test)]
 use super::acacia_animator3d_query_playback;
-use super::{acacia_animator3d_play_state, acacia_animator3d_then_state};
+use super::{
+    acacia_animator3d_get_float, acacia_animator3d_play_state, acacia_animator3d_set_float,
+    acacia_animator3d_then_state,
+};
 use acacia_scripting_ffi::domain_commands::{clear_domain_commands, flush_domain_commands};
 
 pub(crate) const CHANNEL: u32 = 10;
@@ -191,6 +200,118 @@ impl AnimationDispatchWorkload {
         if self.deferred {
             self.scene.flush();
         }
+    }
+}
+
+const PARAMETER: &str = "speed";
+
+/// The parameters of a character's graph: eight floats, four bools, two ints,
+/// two triggers and an aim vector.
+fn character_layout() -> ParameterLayout {
+    let mut layout = ParameterLayout::default();
+    let floats = [
+        PARAMETER,
+        "turn",
+        "lean",
+        "strafe",
+        "aim_pitch",
+        "aim_yaw",
+        "fatigue",
+        "slope",
+    ];
+    for (index, name) in floats.into_iter().enumerate() {
+        parameter_layout_float_names_mut(&mut layout).insert(name.into(), index as u16);
+    }
+    for (index, name) in ["grounded", "armed", "crouched", "sprinting"].into_iter().enumerate() {
+        parameter_layout_bool_names_mut(&mut layout).insert(name.into(), index as u16);
+    }
+    for (index, name) in ["combo", "weapon"].into_iter().enumerate() {
+        parameter_layout_int_names_mut(&mut layout).insert(name.into(), index as u16);
+    }
+    for (index, name) in ["jump", "attack"].into_iter().enumerate() {
+        parameter_layout_trigger_names_mut(&mut layout).insert(name.into(), index as u16);
+    }
+    parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
+    layout
+}
+
+/// Scripts that drive one float parameter of each character of a crowd.
+pub struct AnimationParameterWorkload {
+    scene: Scene,
+    crowd: Vec<acacia_scripting_core::FfiEntity>,
+}
+
+impl AnimationParameterWorkload {
+    /// A crowd whose scripts run inside deferred dispatch when `deferred`.
+    pub fn new(characters: usize, deferred: bool) -> Self {
+        let mut scene = scene();
+        let layout = character_layout();
+        let crowd = (0..characters)
+            .map(|_| {
+                scene.host(|world| {
+                    let entity = world.spawn();
+                    world.insert(entity, engine::animator_new(AssetId::NIL, 64, &layout));
+                    entity.into()
+                })
+            })
+            .collect();
+        if deferred {
+            enter_deferred();
+        }
+        Self { scene, crowd }
+    }
+
+    /// Each character's script sets the parameter once.
+    pub fn set(&mut self) {
+        for (index, &entity) in self.crowd.iter().enumerate() {
+            // SAFETY: the name is readable for its length.
+            let status = unsafe {
+                acacia_animator3d_set_float(entity, PARAMETER.as_ptr(), PARAMETER.len() as i32, index as f32)
+            };
+            assert_eq!(status, acacia_scripting_core::StatusCode::Ok);
+        }
+    }
+
+    /// Each character's script reads the parameter once.
+    pub fn get(&mut self) {
+        for &entity in &self.crowd {
+            let mut value = f32::NAN;
+            // SAFETY: the name is readable for its length.
+            let status = unsafe {
+                acacia_animator3d_get_float(
+                    entity,
+                    PARAMETER.as_ptr(),
+                    PARAMETER.len() as i32,
+                    Out::from(&mut value),
+                )
+            };
+            assert_eq!(status, acacia_scripting_core::StatusCode::Ok);
+            std::hint::black_box(value);
+        }
+    }
+
+    /// Ends deferred dispatch and applies what the scripts set.
+    #[cfg(test)]
+    fn flush(&mut self) {
+        self.scene.flush();
+        assert_eq!(self.scene.host(flush_core_commands), StatusCode::Ok);
+    }
+
+    /// The parameter of the character at `index`, as the world holds it.
+    #[cfg(test)]
+    fn value(&mut self, index: usize) -> Option<f32> {
+        let entity = acacia_core::Entity::from(self.crowd[index]);
+        self.scene.host(|world| {
+            let animator = world.get_component::<acacia_animation3d::Animator3D>(entity)?;
+            engine::animator_get_float(&animator, PARAMETER)
+        })
+    }
+}
+
+impl Drop for AnimationParameterWorkload {
+    /// Discards the sets no flush applied, so the next crowd starts without them.
+    fn drop(&mut self) {
+        self.scene.host(|world| drop(take_commands_for(world)));
     }
 }
 
