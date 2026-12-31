@@ -33,7 +33,8 @@ fn scene_file(roots: usize) -> NodeFile {
     for root in 0..roots {
         text.push_str(&format!(
             "\n[[node]]\nid = \"00000000-0000-0000-0000-0000000001{root:02x}\"\nname = \"Root\"\ndimension = \"3d\"\n\n\
-             [node.transform_3d]\nposition = [3.0, 4.0, 5.0]\nrotation = [0.0, 0.0, 0.0, 1.0]\nscale = [1.0, 1.0, 1.0]\n"
+             [node.transform_3d]\nposition = [3.0, 4.0, 5.0]\nrotation = [0.0, 0.0, 0.0, 1.0]\n\
+             scale = [1.0, 1.0, 1.0]\n"
         ));
     }
     text.push_str(
