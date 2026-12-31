@@ -357,6 +357,67 @@ fn per_frame_rates_match_single_sample_conversion_across_filter_boundaries() {
 }
 
 #[test]
+fn a_block_of_frame_rates_is_its_frames_converted_one_at_a_time() {
+    let rates: Vec<_> = [44_100.0, 44_100.0, 48_000.0, 12_345.6, 0.0, 190_000.0, 48_000.0]
+        .into_iter()
+        .cycle()
+        .take(700)
+        .collect();
+    for channels in [1, 2, 12] {
+        let input: Vec<_> = (0..4_096 * channels)
+            .map(|sample| (sample as f32 * 0.037).sin())
+            .collect();
+        let new_history = || {
+            ResampleHistory::new(PreparedResampleHistory::new(channels as u16, &crate::AudioMemory::default()).unwrap())
+        };
+        let convert = |input: &[f32], history: &[f32], rates: &[f64], phase: f64| {
+            let mut output = Vec::new();
+            let frames = SourceRates::PerFrame(rates).input_frames(rates.len(), phase, 48_000);
+            let end = convert_source_format_into(
+                &input[..frames * channels],
+                ResampleSpec {
+                    mix_matrix: None,
+                    render_samples: true,
+                    history,
+                    input_channels: channels,
+                    source_rate: SourceRates::PerFrame(rates),
+                    output_rate: 48_000,
+                    source_phase: phase,
+                    output_channels: channels,
+                    max_output_frames: rates.len(),
+                },
+                &mut output,
+                &mut ResampleScratch::default(),
+            );
+            (output, end)
+        };
+        let mut history = new_history();
+        let (mut consumed, mut phase) = (0, 0.37);
+        let mut expected = Vec::new();
+        for rate in &rates {
+            let (frame, _) = convert(&input[consumed * channels..], history.samples(), &[*rate], phase);
+            expected.extend(frame);
+            let (step, next) = step_source_frame(0, phase, rate / 48_000.0);
+            let [older, newer] = history.samples_after(&input[consumed * channels..], step, channels);
+            let after = [older, newer].concat();
+            history.advance(&input[consumed * channels..], step, channels);
+            assert_eq!(history.samples(), after);
+            consumed += step;
+            phase = next;
+        }
+        let (actual, end) = convert(&input, &[], &rates, 0.37);
+        assert_eq!(end, consumed as f64 + phase);
+        let bits = |samples: &[f32]| samples.iter().map(|sample| sample.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&actual), bits(&expected), "{channels} channels");
+        let last = history.samples().len();
+        assert_eq!(
+            history.samples(),
+            &input[consumed * channels - last..consumed * channels]
+        );
+    }
+}
+
+#[test]
 fn variable_rate_conversion_stops_at_source_end_and_handles_empty_rates() {
     let mut scratch = ResampleScratch::default();
     let mut output = Vec::with_capacity(8);

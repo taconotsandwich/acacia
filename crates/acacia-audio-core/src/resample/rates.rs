@@ -15,15 +15,18 @@ impl SourceRates<'_> {
         if let Self::Constant(rate) = self {
             return super::streaming_input_frames(frames, phase, rate, output_rate);
         }
-        let mut position = phase;
+        let mut source_frame = phase.floor() as usize;
+        let mut phase = phase - phase.floor();
         let mut required = 0;
         for frame in 0..frames {
             let rate = self.at(frame);
-            if rate == 0.0 {
-                required = required.max((position.floor() as usize).saturating_add(super::MAX_FILTER_LOOKAHEAD + 1));
-            }
-            required = required.max(super::streaming_input_frames(1, position, rate, output_rate));
-            position = position.floor() + super::snap_source_frame(position.fract() + rate / f64::from(output_rate));
+            let window = if rate == 0.0 {
+                super::MAX_FILTER_LOOKAHEAD + 1
+            } else {
+                super::streaming_input_frames(1, phase, rate, output_rate)
+            };
+            required = required.max(source_frame.saturating_add(window));
+            (source_frame, phase) = super::step_source_frame(source_frame, phase, rate / f64::from(output_rate));
         }
         required
     }

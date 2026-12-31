@@ -74,9 +74,9 @@ command position, then per chunk dispatches commands and scheduled
 voices, picks physical voices, renders sources (clips, streams, graphs,
 MIDI, oscillators, granular) through spatialization into buses, runs
 effect chains, sends, HDR, sidechains and compensation down the graph,
-and writes the output. A graph voice and a graph's `MixerGraphClip`
-write each frame into a slice the caller passes. Retired objects go to the reclaim queue and are
-dropped off the audio thread.
+and writes the output. A graph's `MixerGraphClip` renders up to 64 frames of
+a buffered clip ahead but moves its voice only past the frames taken. The
+reclaim queue drops retired objects off the audio thread.
 
 ## Invariants and decisions
 
@@ -141,11 +141,10 @@ dropped off the audio thread.
   `proptest` and `insta`: analysis, backend (ASIO on a fake driver),
   commands, components, config schemas, effect chains, event ducking,
   parameters and snapshots, input rings, mixer buses, topology, snapshot
-  ramps, captures, compensation, graph memory, mixer state (command
+  ramps, captures, compensation, graph memory and clips, mixer state (command
   limits, reclaims, bus presets, HDR windows, reverb zones, tape progress,
   time stretch), spatial rendering, streams and voices;
   `benches/constant_q.rs` (`analysis`, `test-support`).
 - Steps: `breadth.acacia-audio-mixer.full`, `isolation.audio-backend-tests-check`, `formal.reachability.benchmark-workloads`, and `isolation.audio-{default,2d,3d,ffi,wasm}-lint`.
 
 ## Entry points
-

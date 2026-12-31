@@ -81,6 +81,17 @@ impl ResampleHistory {
         Ok(())
     }
 
+    /// What `samples` would be after `advance` with the same arguments, in two
+    /// parts, without changing the history.
+    pub fn samples_after<'a>(&'a self, input: &'a [f32], consumed: usize, channels: usize) -> [&'a [f32]; 2] {
+        let samples = self.samples();
+        let count = consumed.min(input.len() / channels) * channels;
+        let keep = super::filter::HALF * channels;
+        let new_count = count.min(keep);
+        let old_count = samples.len().min(keep - new_count);
+        [&samples[samples.len() - old_count..], &input[count - new_count..count]]
+    }
+
     pub fn advance(&mut self, input: &[f32], consumed: usize, channels: usize) {
         self.advance_channels(input, consumed, channels, 0..channels);
     }

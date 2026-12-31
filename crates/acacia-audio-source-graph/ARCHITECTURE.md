@@ -56,7 +56,8 @@ Package: `acacia-audio`. Zone: runtime.
   of its pin; the channels above them stay zero. `GraphRenderer::sample`,
   `GraphVoice::sample` and `GraphClip::sample` write one frame into a
   slice the caller passes, one sample per channel, and never return a
-  whole 64-channel frame.
+  whole 64-channel frame. A clip may render ahead behind that call, but a
+  rate, stop or restart acts on the very next frame.
 - `GraphControl`: a bounded queue of named input writes; a full queue
   returns `AudioError::CommandQueueFull` and leaves the audio unchanged.
 - `MixerHost`: the `ControlHost` with no device state, which the plain

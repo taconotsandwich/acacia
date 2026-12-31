@@ -6,7 +6,7 @@ use criterion::{Bencher, Criterion, criterion_main};
 #[path = "../src/tests/source_graph_cost.rs"]
 mod workload;
 
-fn measure(bencher: &mut Bencher<'_, Instructions>, configuration: (u16, u32, bool)) {
+fn measure(bencher: &mut Bencher<'_, Instructions>, configuration: workload::Configuration) {
     let mut prepared = workload::prepare(configuration);
     for _ in 0..workload::WARMUP_BLOCKS {
         black_box(prepared.callback());
@@ -39,6 +39,18 @@ fn benchmark_suite(criterion: &mut Criterion<Instructions>) {
     criterion_case!(group, "audio.source-graph.64.unprocessed", |bencher| {
         measure(bencher, workload::CONFIGURATIONS[4])
     });
+    criterion_case!(group, "audio.source-graph.1.resampled", |bencher| measure(
+        bencher,
+        workload::CONFIGURATIONS[5]
+    ));
+    criterion_case!(group, "audio.source-graph.2.resampled", |bencher| measure(
+        bencher,
+        workload::CONFIGURATIONS[6]
+    ));
+    criterion_case!(group, "audio.source-graph.1.modulated", |bencher| measure(
+        bencher,
+        workload::CONFIGURATIONS[7]
+    ));
     let mut matrix = workload::identity_matrix();
     criterion_case!(group, "audio.source-graph.64.identity-matrix", |bencher| {
         bencher.iter(|| {

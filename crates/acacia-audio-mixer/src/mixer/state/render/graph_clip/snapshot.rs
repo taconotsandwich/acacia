@@ -1,8 +1,8 @@
 use super::*;
 use crate::processor_snapshot::BorrowedSnapshot;
-use acacia_audio_capture_api::BorrowedSampleBits;
 use acacia_audio_effects::AudioProcessorSnapshotError;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
+
 #[derive(Serialize, Deserialize)]
 struct State<H, S> {
     sample_rate: u32,
@@ -15,15 +15,41 @@ struct State<H, S> {
     playing: bool,
 }
 
+/// The bits of a history whose newest samples are still in the block's source.
+struct HistoryBits<'a>([&'a [f32]; 2]);
+
+impl Serialize for HistoryBits<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let [older, newer] = self.0;
+        let mut sequence = serializer.serialize_seq(Some(older.len() + newer.len()))?;
+        for sample in older.iter().chain(newer) {
+            sequence.serialize_element(&sample.to_bits())?;
+        }
+        sequence.end()
+    }
+}
+
 impl MixerGraphClip {
-    fn snapshot(&self) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, AudioProcessorSnapshotError> {
+    /// The clip after the last frame it played, also in the middle of a block.
+    fn snapshot(&self) -> Result<State<HistoryBits<'_>, BorrowedSnapshot<'_>>, AudioProcessorSnapshotError> {
+        let (consumed, phase) = self.played_source_frames();
+        let channels = usize::from(self.voice.clip_channels);
+        let position = source::BufferPosition::of(&self.voice)
+            .filter(|_| consumed != 0)
+            .map_or(self.voice.playback_position, |position| {
+                position.after(consumed) * channels as u64
+            });
         Ok(State {
             sample_rate: self.sample_rate,
             source_rate: self.voice.clip_sample_rate,
             channels: self.voice.clip_channels,
-            position: self.voice.playback_position,
-            phase: self.voice.resample_phase,
-            history: BorrowedSampleBits(self.voice.resample_history.samples()),
+            position,
+            phase,
+            history: HistoryBits(
+                self.voice
+                    .resample_history
+                    .samples_after(&self.scratch.decoded, consumed, channels),
+            ),
             source: match &self.voice.sample_source {
                 VoiceSampleSource::Buffer(_) => None,
                 VoiceSampleSource::Stream(stream) => Some(BorrowedSnapshot::stream(stream)?),
@@ -69,6 +95,7 @@ impl MixerGraphClip {
             .resample_history
             .restore_recorded(&saved.history, saved.channels)
             .map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
+        self.block = Block::default();
         self.voice.playback_position = saved.position;
         self.voice.resample_phase = saved.phase;
         self.playing = saved.playing;

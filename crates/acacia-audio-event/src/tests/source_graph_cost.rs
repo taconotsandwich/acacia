@@ -10,8 +10,11 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioGraphPin;
 use acacia_audio_source_graph::AudioGraphSignal;
+use acacia_audio_source_graph::AudioGraphValue;
 use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::AudioSourceGraphOptions;
+use acacia_audio_source_graph::GraphMath;
+use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 
 use acacia_audio_mixer::command::AudioCommand;
 use std::sync::Arc;
@@ -19,25 +22,73 @@ use std::sync::Arc;
 pub(super) const FRAMES: usize = 512;
 pub(super) const WARMUP_BLOCKS: usize = 16;
 pub(super) const MEASURED_BLOCKS: usize = 128;
-pub(super) const CONFIGURATIONS: [(u16, u32, bool); 5] = [
-    (1, 32, true),
-    (2, 32, true),
-    (12, 8, true),
-    (64, 4, true),
-    (64, 4, false),
+
+#[derive(Clone, Copy)]
+pub(super) struct Configuration {
+    channels: u16,
+    voices: u32,
+    processors: bool,
+    clip_rate: u32,
+    /// An oscillator moves the clip's rate pin on every frame.
+    rate_modulated: bool,
+}
+
+const PROCESSED: Configuration = Configuration {
+    channels: 1,
+    voices: 32,
+    processors: true,
+    clip_rate: 48_000,
+    rate_modulated: false,
+};
+
+pub(super) const CONFIGURATIONS: [Configuration; 8] = [
+    PROCESSED,
+    Configuration {
+        channels: 2,
+        ..PROCESSED
+    },
+    Configuration {
+        channels: 12,
+        voices: 8,
+        ..PROCESSED
+    },
+    Configuration {
+        channels: 64,
+        voices: 4,
+        ..PROCESSED
+    },
+    Configuration {
+        channels: 64,
+        voices: 4,
+        processors: false,
+        ..PROCESSED
+    },
+    Configuration {
+        clip_rate: 44_100,
+        ..PROCESSED
+    },
+    Configuration {
+        channels: 2,
+        clip_rate: 44_100,
+        ..PROCESSED
+    },
+    Configuration {
+        rate_modulated: true,
+        ..PROCESSED
+    },
 ];
 
 fn pin(node: u32, name: &str) -> AudioGraphPin {
     AudioGraphPin::new(node, name)
 }
 
-fn clip(data: &[f32], channels: u16) -> Arc<AudioClip> {
+fn clip(data: &[f32], channels: u16, rate: u32) -> Arc<AudioClip> {
     Arc::new(AudioClip::buffered(
         data.to_vec().into(),
-        48_000,
+        rate,
         channels,
         (data.len() / usize::from(channels)) as u64,
-        data.len() as f64 / f64::from(channels) / 48_000.0,
+        data.len() as f64 / f64::from(channels) / f64::from(rate),
     ))
 }
 
@@ -54,7 +105,14 @@ fn apply(mixer: &mut MixerEngine, commands: &crossbeam_channel::Receiver<AudioCo
     }
 }
 
-pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workload {
+pub(super) fn prepare(configuration: Configuration) -> Workload {
+    let Configuration {
+        channels,
+        voices,
+        processors,
+        clip_rate,
+        rate_modulated,
+    } = configuration;
     let width = usize::from(channels);
     let mut definition = AudioSourceGraphDefinition::default();
     definition
@@ -99,6 +157,33 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
         definition.outputs.clear();
         definition.output("audio", pin(1, "audio"));
     }
+    if rate_modulated {
+        definition
+            .node(
+                6,
+                SourceGraphNodeKind::Oscillator {
+                    options: AudioOscillatorOptions {
+                        frequency: 5.0,
+                        ..Default::default()
+                    },
+                },
+            )
+            .node(
+                7,
+                SourceGraphNodeKind::Constant {
+                    value: AudioGraphValue::Float(1.5),
+                },
+            )
+            .node(
+                8,
+                SourceGraphNodeKind::Math {
+                    operation: GraphMath::Add,
+                },
+            )
+            .connect(pin(6, "value"), pin(8, "a"))
+            .connect(pin(7, "out"), pin(8, "b"))
+            .connect(pin(8, "out"), pin(1, "rate"));
+    }
     let source: Vec<_> = (0..FRAMES * width)
         .map(|index| ((index / width) as f32 * 0.11).sin() * 0.01)
         .collect();
@@ -108,7 +193,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
             None,
             48_000,
             options(),
-            |_| Some(clip(&source, channels)),
+            |_| Some(clip(&source, channels, clip_rate)),
         )
         .unwrap();
     let config = AudioMixerSettings {

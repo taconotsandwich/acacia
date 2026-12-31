@@ -23,6 +23,9 @@ mod replacement;
 #[path = "source_graph_wide.rs"]
 mod wide;
 
+#[path = "source_graph_clip_blocks.rs"]
+mod clip_blocks;
+
 fn pin(node: u32, name: &str) -> AudioGraphPin {
     AudioGraphPin::new(node, name)
 }

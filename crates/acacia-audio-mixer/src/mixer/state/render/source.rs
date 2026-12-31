@@ -183,95 +183,19 @@ pub(super) fn render_source(
             voice.playback_position = voice.playback_position.saturating_add(source_frames as u64);
             (false, 0)
         }
-        VoiceSampleSource::Buffer(clip_data) => {
-            let total_frames = (clip_data.len() / clip_channels) as u64;
-            let mut start_frame = voice.playback_position / frame_channels;
-            let loop_start = voice.loop_region.as_ref().map_or(0, |region| region.start);
-            let loop_end = voice.loop_region.as_ref().map_or(total_frames, |region| region.end);
-            if voice.looping {
-                if start_frame >= loop_end {
-                    start_frame = loop_start + (start_frame - loop_start) % (loop_end - loop_start);
-                }
-            } else if start_frame >= total_frames {
-                scratch.clear();
-                return SourceRenderResult::Finished;
-            }
+        VoiceSampleSource::Buffer(_) => {
+            let block = RenderCallbackShape {
+                frames: source_frames,
+                ..shape
+            };
             let source_rates = rates.map_or(effective_src_rate.into(), resample::SourceRates::PerFrame);
-            // One output frame at the output's own rate, starting on a source
-            // frame, is that source frame: no filter runs and one frame is read.
-            let unity = source_frames == 1
-                && shape.render_samples
-                && shape.channels != 0
-                && voice.resample_phase == 0.0
-                && effective_src_rate > 0.0
-                && effective_src_rate == f64::from(shape.sample_rate)
-                && rates.is_none_or(|rates| !rates.is_empty());
-            let input_frames = if unity {
-                1
-            } else {
-                source_rates.input_frames(source_frames, voice.resample_phase, shape.sample_rate)
-            };
-            copy_buffer_frames(
-                clip_data,
-                clip_channels,
-                start_frame,
-                input_frames,
-                voice.looping.then_some(loop_start..loop_end),
-                &mut scratch.decoded,
-            );
-            if scratch.decoded.is_empty() {
+            let Some(end) = render_buffer(voice, block, source_rates, scratch) else {
                 scratch.clear();
                 return SourceRenderResult::Finished;
-            }
-            let mix_matrix = voice
-                .ambisonic
-                .as_ref()
-                .map(|value| value.matrix())
-                .or(voice.mix_matrix.as_deref())
-                .or(voice.default_mix_matrix.as_deref());
-            let next_source_position = if unity {
-                scratch.channel_matched.resize(shape.channels, 0.0);
-                if let Some(matrix) = mix_matrix {
-                    matrix.process_frame(&scratch.decoded, &mut scratch.channel_matched);
-                } else {
-                    resample::remix_frame(&scratch.decoded, &mut scratch.channel_matched);
-                }
-                1.0
-            } else {
-                convert_source_format_into(
-                    &scratch.decoded,
-                    ResampleSpec {
-                        mix_matrix,
-                        render_samples: shape.render_samples,
-                        history: voice.resample_history.samples(),
-                        input_channels: clip_channels,
-                        source_rate: source_rates,
-                        output_rate: shape.sample_rate,
-                        source_phase: voice.resample_phase,
-                        output_channels: shape.channels,
-                        max_output_frames: source_frames,
-                    },
-                    &mut scratch.channel_matched,
-                    &mut scratch.resample,
-                )
             };
-            let decoded_frames = scratch.decoded.len() / clip_channels;
-            let consumed_frames = (next_source_position.floor() as usize).min(decoded_frames);
-            voice
-                .resample_history
-                .advance(&scratch.decoded, consumed_frames, clip_channels);
-            voice.resample_phase = next_source_position - consumed_frames as f64;
-            let next_frame = start_frame.saturating_add(consumed_frames as u64);
-            voice.playback_position = if voice.looping {
-                if next_frame >= loop_end {
-                    (loop_start + (next_frame - loop_start) % (loop_end - loop_start)) * frame_channels
-                } else {
-                    next_frame * frame_channels
-                }
-            } else {
-                next_frame.min(total_frames) * frame_channels
-            };
-            (!voice.looping && next_frame >= total_frames, 0)
+            let consumed = (end.floor() as usize).min(scratch.decoded.len() / clip_channels);
+            let finished = advance_buffer(voice, &scratch.decoded, consumed, end - consumed as f64);
+            (finished, 0)
         }
         VoiceSampleSource::Stream(_) if effective_src_rate == 0.0 => {
             // A stopped tape holds the stream cursor and decoder ring, while
@@ -339,6 +263,151 @@ pub(super) fn render_source(
         finished: source_finished,
         underrun_frames,
     }
+}
+
+/// Where a voice stands in its buffered clip, in source frames.
+pub(super) struct BufferPosition {
+    frame: u64,
+    frames: u64,
+    loop_region: Option<std::ops::Range<u64>>,
+}
+
+impl BufferPosition {
+    /// `None` for a voice without a buffered clip, and past the clip's end.
+    pub(super) fn of(voice: &ActiveVoice) -> Option<Self> {
+        let VoiceSampleSource::Buffer(clip_data) = &voice.sample_source else {
+            return None;
+        };
+        let channels = u64::from(voice.clip_channels);
+        let frames = clip_data.len() as u64 / channels;
+        let frame = voice.playback_position / channels;
+        let loop_region = voice
+            .looping
+            .then(|| voice.loop_region.clone().unwrap_or(0..frames))
+            .filter(|region| !region.is_empty());
+        let mut position = Self {
+            frame,
+            frames,
+            loop_region,
+        };
+        if position.loop_region.is_none() && frame >= frames {
+            return None;
+        }
+        position.frame = position.wrapped(frame);
+        Some(position)
+    }
+
+    /// The source frame `consumed` frames on: wrapped by the loop, or held at
+    /// the clip's end.
+    pub(super) fn after(&self, consumed: usize) -> u64 {
+        self.wrapped(self.frame.saturating_add(consumed as u64))
+    }
+
+    fn wrapped(&self, frame: u64) -> u64 {
+        match &self.loop_region {
+            Some(region) if frame >= region.end => region.start + (frame - region.start) % (region.end - region.start),
+            Some(_) => frame,
+            None => frame.min(self.frames),
+        }
+    }
+}
+
+/// Renders the next frames of a voice's buffered clip into
+/// `scratch.channel_matched` and leaves the voice where it is; the source
+/// frames read stay in `scratch.decoded` for `advance_buffer`. Returns the
+/// source position after the last frame, counted from the voice's own, or
+/// `None` when the clip has no frame left.
+pub(super) fn render_buffer(
+    voice: &ActiveVoice,
+    shape: RenderCallbackShape,
+    rates: resample::SourceRates<'_>,
+    scratch: &mut RenderScratch,
+) -> Option<f64> {
+    let position = BufferPosition::of(voice)?;
+    let VoiceSampleSource::Buffer(clip_data) = &voice.sample_source else {
+        return None;
+    };
+    let clip_channels = usize::from(voice.clip_channels);
+    let output_rate = f64::from(shape.sample_rate);
+    // At the output's own rate, starting on a source frame, the clip's frames
+    // are the output: no filter runs and nothing past them is read.
+    let unity = shape.render_samples
+        && shape.channels != 0
+        && shape.sample_rate != 0
+        && voice.resample_phase == 0.0
+        && match rates {
+            resample::SourceRates::Constant(rate) => rate == output_rate,
+            resample::SourceRates::PerFrame(rates) => {
+                rates.len() >= shape.frames && rates.iter().take(shape.frames).all(|rate| *rate == output_rate)
+            }
+        };
+    let input_frames = if unity {
+        shape.frames
+    } else {
+        rates.input_frames(shape.frames, voice.resample_phase, shape.sample_rate)
+    };
+    copy_buffer_frames(
+        clip_data,
+        clip_channels,
+        position.frame,
+        input_frames,
+        position.loop_region,
+        &mut scratch.decoded,
+    );
+    if scratch.decoded.is_empty() {
+        return None;
+    }
+    let mix_matrix = voice
+        .ambisonic
+        .as_ref()
+        .map(|value| value.matrix())
+        .or(voice.mix_matrix.as_deref())
+        .or(voice.default_mix_matrix.as_deref());
+    if unity {
+        let frames = scratch.decoded.len() / clip_channels;
+        scratch.channel_matched.resize(frames * shape.channels, 0.0);
+        for (source, destination) in scratch
+            .decoded
+            .chunks_exact(clip_channels)
+            .zip(scratch.channel_matched.chunks_exact_mut(shape.channels))
+        {
+            match mix_matrix {
+                Some(matrix) => matrix.process_frame(source, destination),
+                None => resample::remix_frame(source, destination),
+            }
+        }
+        return Some(frames as f64);
+    }
+    Some(convert_source_format_into(
+        &scratch.decoded,
+        ResampleSpec {
+            mix_matrix,
+            render_samples: shape.render_samples,
+            history: voice.resample_history.samples(),
+            input_channels: clip_channels,
+            source_rate: rates,
+            output_rate: shape.sample_rate,
+            source_phase: voice.resample_phase,
+            output_channels: shape.channels,
+            max_output_frames: shape.frames,
+        },
+        &mut scratch.channel_matched,
+        &mut scratch.resample,
+    ))
+}
+
+/// Moves a voice past the first `consumed` source frames `render_buffer` read
+/// into `decoded`, and returns whether that ends its clip.
+pub(super) fn advance_buffer(voice: &mut ActiveVoice, decoded: &[f32], consumed: usize, phase: f64) -> bool {
+    let Some(position) = BufferPosition::of(voice) else {
+        return true;
+    };
+    let next = position.after(consumed);
+    let clip_channels = usize::from(voice.clip_channels);
+    voice.resample_history.advance(decoded, consumed, clip_channels);
+    voice.resample_phase = phase;
+    voice.playback_position = next * u64::from(voice.clip_channels);
+    position.loop_region.is_none() && next >= position.frames
 }
 
 fn mix_generated_frame(
