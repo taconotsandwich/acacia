@@ -1,17 +1,18 @@
-//! The content hashes of a project's sources, kept while the files' metadata
-//! says they did not change, in memory and in a file between runs.
+//! The content hashes of a project's sources and of the import store's
+//! objects, kept while the files' metadata says they did not change, in memory
+//! and in a file between runs.
 //!
 //! The file is a cache: one that is missing, damaged, of another project or of
-//! another version is ignored, and the sources are hashed again.
+//! another version is ignored, and the files are hashed again.
 
 use std::collections::BTreeMap;
-use std::fs::Metadata;
+use std::fs::{File, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use acacia_asset::{AssetKey, Sha256Digest, hash_bytes, hash_file};
+use acacia_asset::{AssetKey, Sha256Digest, hash_bytes, hash_file, hash_reader};
 use acacia_fs::file_stamp::{FileStamp, is_settled, read_if_changed};
 use serde::{Deserialize, Serialize};
 
@@ -26,11 +27,13 @@ pub(crate) struct SourceHashes {
     pub(crate) now: Mutex<Option<SystemTime>>,
     #[cfg(test)]
     pub(crate) hashed_bytes: std::sync::atomic::AtomicU64,
+    #[cfg(test)]
+    pub(crate) hashed_object_bytes: std::sync::atomic::AtomicU64,
 }
 
 #[derive(Default)]
 struct State {
-    /// By project-relative path.
+    /// Sources and objects, by project-relative path.
     sources: BTreeMap<String, SourceHash>,
     unsaved: bool,
     /// The stamp the file was last read under.
@@ -113,20 +116,47 @@ impl SourceHashes {
     /// The hash of the source `key` at `path`, read from the file only when
     /// its metadata does not vouch for the hash already known.
     pub(crate) fn hash(&self, key: &AssetKey, path: &Path) -> io::Result<Sha256Digest> {
-        // Taken before the read, so a write that lands during it shows as a
-        // change the next time.
-        let stamp = SourceStamp::of(&path.metadata()?, self.now());
-        let source = key.path_without_scheme();
+        self.hash_unless_known(key.path_without_scheme(), &path.metadata()?, || {
+            #[cfg(test)]
+            self.hashed_bytes
+                .fetch_add(path.metadata()?.len(), std::sync::atomic::Ordering::Relaxed);
+            hash_file(path)
+        })
+    }
+
+    /// The hash of the import store's object open as `file` at `path`, by the
+    /// same rule as a source. For checks of objects already in the store only:
+    /// what is written, packed into a build or read is hashed whole.
+    pub(crate) fn hash_object(&self, project_root: &Path, path: &Path, file: &File) -> io::Result<Sha256Digest> {
+        let metadata = file.metadata()?;
+        let read = || {
+            #[cfg(test)]
+            self.hashed_object_bytes
+                .fetch_add(metadata.len(), std::sync::atomic::Ordering::Relaxed);
+            hash_reader(file)
+        };
+        match path.strip_prefix(project_root).ok().and_then(Path::to_str) {
+            Some(object) => self.hash_unless_known(object, &metadata, read),
+            None => read(),
+        }
+    }
+
+    /// `metadata` is taken before `read`, so a write that lands during it shows
+    /// as a change the next time.
+    fn hash_unless_known(
+        &self,
+        source: &str,
+        metadata: &Metadata,
+        read: impl FnOnce() -> io::Result<Sha256Digest>,
+    ) -> io::Result<Sha256Digest> {
+        let stamp = SourceStamp::of(metadata, self.now());
         if let Some(stamp) = &stamp
             && let Some(known) = self.state().sources.get(source)
             && known.stamp == *stamp
         {
             return Ok(known.sha256.clone());
         }
-        let sha256 = hash_file(path)?;
-        #[cfg(test)]
-        self.hashed_bytes
-            .fetch_add(path.metadata()?.len(), std::sync::atomic::Ordering::Relaxed);
+        let sha256 = read()?;
         if let Some(stamp) = stamp {
             let mut state = self.state();
             state.sources.insert(
@@ -162,7 +192,7 @@ impl SourceHashes {
     }
 
     /// Write the hashes for the next run, if there are new ones, without those
-    /// of sources that are gone. A failure costs the next run the hashing.
+    /// of files that are gone. A failure costs the next run the hashing.
     pub(crate) fn save(&self, project_root: &Path) {
         let mut state = self.state();
         if !state.unsaved {
@@ -191,6 +221,21 @@ impl SourceHashes {
                 "could not keep the hashes of the project's sources for the next run"
             ),
         }
+    }
+
+    /// Take `path` as it is now for the file its known hash was taken from, as
+    /// damage below the file system leaves it.
+    #[cfg(test)]
+    pub(crate) fn vouch_for(&self, project_root: &Path, path: &Path) {
+        let stamp = SourceStamp::of(&path.metadata().unwrap(), self.now()).unwrap();
+        let name = path.strip_prefix(project_root).unwrap().to_str().unwrap();
+        {
+            let mut state = self.state();
+            state.sources.get_mut(name).unwrap().stamp = stamp;
+            state.unsaved = true;
+        }
+        // The next check reads the file again when it was just written.
+        self.save(project_root);
     }
 
     fn state(&self) -> MutexGuard<'_, State> {

@@ -282,6 +282,11 @@ impl ImportPipeline {
         self.write.as_ref().and_then(ProjectImportWrite::base_generation_sha256)
     }
 
+    #[cfg(all(test, feature = "shader-compiler"))]
+    pub(crate) fn source_hashes(&self) -> &Arc<crate::source_hashes::SourceHashes> {
+        self.importer_registry.source_hashes()
+    }
+
     fn validate_registry_for_mode(&self) -> Result<(), AssetRegistryError> {
         self.importer_registry
             .catalog()
@@ -345,8 +350,11 @@ impl ImportPipeline {
             .materialize_registry_defaults(&mut self.registry)?;
         self.validate_registry_for_mode()?;
         self.snapshot = None;
+        let hashes = self.importer_registry.source_hashes();
+        hashes.load(&self.project_root);
+        let (hashes, root) = (Arc::clone(hashes), self.project_root.clone());
+        write.hash_objects_with(move |path, file| hashes.hash_object(&root, path, file));
         self.write = Some(write);
-        self.importer_registry.source_hashes().load(&self.project_root);
         Ok(())
     }
 }

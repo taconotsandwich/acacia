@@ -43,7 +43,7 @@ pub use group::{ASSET_GROUP_VERSION, AssetGroup, AssetGroupRecord};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use group::{EncodedAssetGroup, encode_asset_group};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use hash::{Sha256Digest, Sha256DigestParseError, hash_bytes, hash_file};
+pub use hash::{Sha256Digest, Sha256DigestParseError, hash_bytes, hash_file, hash_reader};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use import_action::{
     ImportActionIdentity, ImportActionIdentityError, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,

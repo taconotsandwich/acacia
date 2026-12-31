@@ -8,6 +8,7 @@ include!("dependency_fixtures.rs");
 include!("importing.rs");
 include!("asset_id_map.rs");
 include!("source_hashes.rs");
+include!("object_hashes.rs");
 include!("registry_reconciliation.rs");
 include!("evaluation.rs");
 include!("actions.rs");

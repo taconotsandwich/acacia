@@ -1,6 +1,7 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
-use std::io::Read;
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::{
@@ -196,10 +197,22 @@ pub(super) fn load_generation(
     ))
 }
 
-pub(super) fn validated_object_path(root: &Path, object_sha256: &Sha256Digest) -> Result<PathBuf, AssetRegistryError> {
+/// The hash of an object of the store, from its path and the file open there.
+pub(super) type HashObject = dyn Fn(&Path, &File) -> io::Result<Sha256Digest> + Send + Sync;
+
+/// Hashes every byte of the object.
+pub(super) fn hash_whole_object(_path: &Path, file: &File) -> io::Result<Sha256Digest> {
+    hash_reader(file)
+}
+
+pub(super) fn validated_object_path(
+    root: &Path,
+    object_sha256: &Sha256Digest,
+    hash: &HashObject,
+) -> Result<PathBuf, AssetRegistryError> {
     let path = validate_object_reference(root, object_sha256)?;
     let file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
-    if &hash_reader(file)? != object_sha256 {
+    if &hash(&path, &file)? != object_sha256 {
         return Err(AssetRegistryError::Import(format!(
             "object {} does not match its SHA-256 digest",
             path.display()
@@ -208,7 +221,7 @@ pub(super) fn validated_object_path(root: &Path, object_sha256: &Sha256Digest) -
     Ok(path)
 }
 
-pub(super) fn output_is_valid(root: &Path, output: &ManifestOutput) -> Result<bool, AssetRegistryError> {
+fn output_is_valid(root: &Path, output: &ManifestOutput, hash: &HashObject) -> Result<bool, AssetRegistryError> {
     let path = validate_object_reference(root, &output.object_sha256)?;
     match std::fs::symlink_metadata(&path) {
         Ok(metadata) if metadata.file_type().is_file() => {}
@@ -222,16 +235,20 @@ pub(super) fn output_is_valid(root: &Path, output: &ManifestOutput) -> Result<bo
         Err(error) => return Err(error.into()),
     }
     let file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
-    Ok(hash_reader(file)? == output.object_sha256)
+    Ok(hash(&path, &file)? == output.object_sha256)
 }
 
-pub(super) fn record_outputs_are_valid(root: &Path, record: &ImportRecord) -> Result<bool, AssetRegistryError> {
+pub(super) fn record_outputs_are_valid(
+    root: &Path,
+    record: &ImportRecord,
+    hash: &HashObject,
+) -> Result<bool, AssetRegistryError> {
     if record.outputs.is_empty() {
         return Ok(false);
     }
     let mut valid = true;
     for output in &record.outputs {
-        if !output_is_valid(root, output)? {
+        if !output_is_valid(root, output, hash)? {
             valid = false;
         }
     }

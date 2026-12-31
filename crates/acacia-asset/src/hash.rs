@@ -94,7 +94,7 @@ pub fn hash_file(path: &Path) -> Result<Sha256Digest, std::io::Error> {
     hash_reader(file)
 }
 
-pub(crate) fn hash_reader(mut reader: impl Read) -> Result<Sha256Digest, std::io::Error> {
+pub fn hash_reader(mut reader: impl Read) -> Result<Sha256Digest, std::io::Error> {
     let mut hasher = Sha256::new();
     let mut chunk = [0u8; 65536];
     loop {

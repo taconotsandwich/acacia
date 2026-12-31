@@ -173,6 +173,7 @@ impl ProjectImportStore {
         Ok(Some(read::validated_object_path(
             &self.objects_root,
             &output.object_sha256,
+            &read::hash_whole_object,
         )?))
     }
 
@@ -235,8 +236,10 @@ impl ProjectImportStore {
         })
     }
 
+    /// Whether every output of `record` is in the store with the content its
+    /// digest names. Reads and hashes every byte.
     pub fn record_outputs_are_valid(&self, record: &ImportRecord) -> Result<bool, AssetRegistryError> {
-        read::record_outputs_are_valid(&self.objects_root, record)
+        read::record_outputs_are_valid(&self.objects_root, record, &read::hash_whole_object)
     }
 
     pub(crate) fn from_parts(

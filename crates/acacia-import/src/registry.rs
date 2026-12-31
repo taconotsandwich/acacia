@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, DroppedAssetImporterSetting, ImportActionIdentity, ImportAnalysis,
@@ -36,7 +36,7 @@ pub struct ImporterRegistry {
     catalog: ImporterCatalog,
     worker: WorkerSupervisor,
     warned_dropped_settings: Mutex<HashSet<(String, String, String)>>,
-    source_hashes: SourceHashes,
+    source_hashes: Arc<SourceHashes>,
 }
 
 impl ImporterRegistry {
@@ -66,7 +66,7 @@ impl ImporterRegistry {
             catalog,
             worker,
             warned_dropped_settings: Mutex::new(HashSet::new()),
-            source_hashes: SourceHashes::default(),
+            source_hashes: Arc::default(),
         })
     }
 
@@ -297,7 +297,7 @@ impl ImporterRegistry {
         &self.target
     }
 
-    pub(crate) fn source_hashes(&self) -> &SourceHashes {
+    pub(crate) fn source_hashes(&self) -> &Arc<SourceHashes> {
         &self.source_hashes
     }
 

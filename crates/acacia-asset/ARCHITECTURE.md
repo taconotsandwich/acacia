@@ -62,8 +62,8 @@ Package: `acacia-core`. Zone: runtime.
   dependencies and output `references` (no order, pin or load; may cycle).
 - `ProjectImportStore`: one validated, immutable generation of the
   registry and every target's manifest, selected by a HEAD file.
-- `ProjectImportWrite`: a write transaction over the store, with
-  savepoints that stage importer and compiled outputs.
+- `ProjectImportWrite`: a write transaction over the store, with savepoints
+  that stage outputs; `hash_objects_with` may vouch for objects stored before.
 
 ## Flow
 
