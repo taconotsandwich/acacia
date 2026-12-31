@@ -36,7 +36,7 @@ public sealed class MeasureTests
             MaxP95FrameMs = 15.0,
             MaxAllocationsPerFrame = 3,
             MaxAllocatedBytesPerFrame = 512,
-            MaxPeakRssBytes = 64UL * 1024 * 1024,
+            MaxPeakRssGrowthBytes = 64UL * 1024 * 1024,
             MaxManagedAllocatedBytesPerFrame = 1024,
         }.Check(sample);
 
@@ -46,7 +46,7 @@ public sealed class MeasureTests
             (new MeasureBudget { MaxP95FrameMs = 12.0 }, "14.200", "12.000"),
             (new MeasureBudget { MaxAllocationsPerFrame = 2 }, "3", "2"),
             (new MeasureBudget { MaxAllocatedBytesPerFrame = 256 }, "512", "256"),
-            (new MeasureBudget { MaxPeakRssBytes = 32UL * 1024 * 1024 }, "67108864", "33554432"),
+            (new MeasureBudget { MaxPeakRssGrowthBytes = 32UL * 1024 * 1024 }, "67108864", "33554432"),
             (new MeasureBudget { MaxManagedAllocatedBytesPerFrame = 512 }, "1024", "512"),
         ];
         foreach ((MeasureBudget budget, string measured, string limit) in failingCases)
@@ -134,6 +134,7 @@ public sealed class MeasureTests
         int index = 0;
         int rssReads = 0;
         var retained = new List<byte[]>(4);
+        ulong[] rssMarks = [16_000_000UL, 16_777_216UL];
         Measurement measurement = Measure.RunWithProbes(
             "inline.work",
             4,
@@ -144,24 +145,36 @@ public sealed class MeasureTests
                 return () => elapsed;
             },
             GC.GetAllocatedBytesForCurrentThread,
-            () =>
-            {
-                rssReads++;
-                return 16_777_216UL;
-            }
+            () => rssMarks[rssReads++]
         );
 
         Assert.Equal(4, retained.Count);
-        Assert.Equal(1, rssReads);
+        Assert.Equal(2, rssReads);
         Assert.Equal("inline.work", measurement.Name);
         Assert.Equal(4, measurement.SampleFrames);
         Assert.Equal(2.0, measurement.MinFrameMs);
         Assert.Equal(5.0, measurement.MedianFrameMs);
         Assert.Equal(10.0, measurement.P95FrameMs);
         Assert.Equal(10.0, measurement.MaxFrameMs);
-        Assert.Equal(16_777_216UL, measurement.PeakRssBytes);
+        Assert.Null(measurement.AllocationsPerFrame);
+        Assert.Null(measurement.AllocatedBytesPerFrame);
+        Assert.Equal(777_216UL, measurement.PeakRssGrowthBytes);
         Assert.NotNull(measurement.ManagedAllocatedBytesPerFrame);
         Assert.True(measurement.ManagedAllocatedBytesPerFrame >= 2048UL);
+    }
+
+    [Fact]
+    public void MeasureRunFailsNativeAllocationBudgetBecauseNativeAllocationsAreNotMeasured()
+    {
+        Measurement measurement = Measure.Run("inline.unmeasured", 2, () => { });
+        TestFailure allocFailure = Assert.Throws<TestFailure>(() =>
+            new MeasureBudget { MaxAllocationsPerFrame = 0 }.Check(measurement)
+        );
+        Assert.Contains("not measured", allocFailure.Message);
+        TestFailure bytesFailure = Assert.Throws<TestFailure>(() =>
+            new MeasureBudget { MaxAllocatedBytesPerFrame = 0 }.Check(measurement)
+        );
+        Assert.Contains("not measured", bytesFailure.Message);
     }
 
     [Fact]
@@ -185,7 +198,7 @@ public sealed class MeasureTests
             MaxFrameMs = 16.0,
             AllocationsPerFrame = 3,
             AllocatedBytesPerFrame = 512,
-            PeakRssBytes = 64UL * 1024 * 1024,
+            PeakRssGrowthBytes = 64UL * 1024 * 1024,
             ManagedAllocatedBytesPerFrame = 1024,
         };
 }

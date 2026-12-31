@@ -116,6 +116,7 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
     let directory = tempfile::tempdir().unwrap();
     let evidence = Evidence::new(directory.path().join("run"), directory.path(), "perf", false).unwrap();
     let mut fake_ms = VecDeque::from([12.0, 4.0, 8.0, 6.0]);
+    let rss_marks = [32 * 1024 * 1024, 33 * 1024 * 1024];
     let rss_reads = Arc::new(AtomicU32::new(0));
     let rss_counter = Arc::clone(&rss_reads);
     let synthetic_allocs = Arc::new((AtomicU64::new(0), AtomicU64::new(0)));
@@ -129,8 +130,8 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
             )
         },
         move || {
-            rss_counter.fetch_add(1, Ordering::Relaxed);
-            33_554_432
+            let idx = rss_counter.fetch_add(1, Ordering::Relaxed) as usize;
+            Some(rss_marks[idx])
         },
     );
     let mut commands = BTreeMap::new();
@@ -147,7 +148,7 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
                 max_p95_frame_ms: Some(15.0),
                 max_allocations_per_frame: Some(1),
                 max_allocated_bytes_per_frame: Some(1024),
-                max_peak_rss_bytes: Some(64 * 1024 * 1024),
+                max_peak_rss_growth_bytes: Some(2 * 1024 * 1024),
                 max_managed_allocated_bytes_per_frame: Some(512),
             }),
             source: Some(SourceLocation {
@@ -179,7 +180,11 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
     while pollster::block_on(session.advance(&mut host)).status == TestStatus::Running {}
     let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(result.status, TestStatus::Passed, "{:?}", result.failures);
-    assert_eq!(rss_reads.load(Ordering::Relaxed), 1, "RSS read once per window");
+    assert_eq!(
+        rss_reads.load(Ordering::Relaxed),
+        2,
+        "RSS mark read at window start and end, not per frame"
+    );
     assert_eq!(result.measurements.len(), 1);
     let measurement = &result.measurements[0];
     assert_eq!(measurement.name, "combat.frame");
@@ -188,9 +193,9 @@ fn counting_allocator_excludes_warmup_counts_exact_allocs_and_reads_rss_once() {
     assert_eq!(measurement.median_frame_ms, 7.0);
     assert_eq!(measurement.p95_frame_ms, 12.0);
     assert_eq!(measurement.max_frame_ms, 12.0);
-    assert_eq!(measurement.allocations_per_frame, 1);
-    assert_eq!(measurement.allocated_bytes_per_frame, 1024);
-    assert_eq!(measurement.peak_rss_bytes, 33_554_432);
+    assert_eq!(measurement.allocations_per_frame, Some(1));
+    assert_eq!(measurement.allocated_bytes_per_frame, Some(1024));
+    assert_eq!(measurement.peak_rss_growth_bytes, Some(1024 * 1024));
     assert_eq!(measurement.managed_allocated_bytes_per_frame, Some(512));
 }
 
@@ -202,7 +207,7 @@ fn budget_violation_records_measurement_and_names_measured_limit_and_frames() {
     let probes = MeasurementProbes::new(
         move |_| fake_ms.pop_front().expect("fake frame duration"),
         Heap::default,
-        || 16_777_216,
+        || Some(16_777_216),
     );
     let mut commands = BTreeMap::new();
     commands.insert(
@@ -268,7 +273,7 @@ fn allocation_budget_fails_exactly_on_live_heap_allocations() {
     let probes = MeasurementProbes::new(
         move |_| fake_ms.pop_front().expect("fake frame duration"),
         Heap::now,
-        || 8_388_608,
+        || Some(8_388_608),
     );
     let mut commands = BTreeMap::new();
     commands.insert(

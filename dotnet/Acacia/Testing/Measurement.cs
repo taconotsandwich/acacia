@@ -8,8 +8,8 @@ public sealed record Measurement
     public double P95FrameMs { get; init; }
     public double MinFrameMs { get; init; }
     public double MaxFrameMs { get; init; }
-    public ulong AllocationsPerFrame { get; init; }
-    public ulong AllocatedBytesPerFrame { get; init; }
-    public ulong PeakRssBytes { get; init; }
+    public ulong? AllocationsPerFrame { get; init; }
+    public ulong? AllocatedBytesPerFrame { get; init; }
+    public ulong? PeakRssGrowthBytes { get; init; }
     public ulong? ManagedAllocatedBytesPerFrame { get; init; }
 }

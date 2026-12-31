@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::{TestContext, TestStep};
 use crate::{
     MeasureBudget, MeasureOptions, Measurement, SourceLocation, TestFailure,
-    allocator::Heap,
+    allocator::{Heap, ProcessCountingAllocator},
     measure::{read_peak_rss_bytes, summarize_measurement},
 };
 
@@ -46,13 +46,16 @@ impl Measure {
     }
 
     /// Measures `iterations` executions of `body` synchronously (for unit and
-    /// `ScriptHarness` tests), reading peak RSS once after the loop completes.
+    /// `ScriptHarness` tests), reading peak RSS high-water mark before and
+    /// after the loop to report window growth. Native allocations are measured
+    /// only when [`ProcessCountingAllocator`] is installed.
     #[track_caller]
     pub fn run(name: impl Into<String>, iterations: u32, body: impl FnMut()) -> Result<Measurement, TestFailure> {
         run_with(
             name.into(),
             iterations,
             body,
+            ProcessCountingAllocator::is_installed(),
             || {
                 let start = Instant::now();
                 move || start.elapsed().as_secs_f64() * 1_000.0
@@ -67,9 +70,10 @@ pub(crate) fn run_with<Timer: FnOnce() -> f64>(
     name: String,
     iterations: u32,
     mut body: impl FnMut(),
+    allocations_measured: bool,
     mut start_timer: impl FnMut() -> Timer,
     mut read_allocations: impl FnMut() -> Heap,
-    read_peak_rss: impl FnOnce() -> u64,
+    mut read_peak_rss: impl FnMut() -> Option<u64>,
 ) -> Result<Measurement, TestFailure> {
     if name.trim().is_empty() {
         return Err(TestFailure::assertion("measurement name must be nonempty"));
@@ -79,31 +83,44 @@ pub(crate) fn run_with<Timer: FnOnce() -> f64>(
             "measurement iterations must be greater than zero",
         ));
     }
+    let start_peak_rss = read_peak_rss();
     let mut frame_times_ms = Vec::with_capacity(iterations as usize);
     let mut total_allocations = 0u64;
     let mut total_allocated_bytes = 0u64;
     for _ in 0..iterations {
-        let before = read_allocations();
+        let before = if allocations_measured {
+            read_allocations()
+        } else {
+            Heap::default()
+        };
         let stop = start_timer();
         body();
         let elapsed_ms = stop();
-        let after = read_allocations();
+        let after = if allocations_measured {
+            read_allocations()
+        } else {
+            Heap::default()
+        };
         frame_times_ms.push(if elapsed_ms.is_finite() && elapsed_ms >= 0.0 {
             elapsed_ms
         } else {
             0.0
         });
-        total_allocations = total_allocations.saturating_add(after.allocations.saturating_sub(before.allocations));
-        total_allocated_bytes =
-            total_allocated_bytes.saturating_add(after.allocated_bytes.saturating_sub(before.allocated_bytes));
+        if allocations_measured {
+            total_allocations = total_allocations.saturating_add(after.allocations.saturating_sub(before.allocations));
+            total_allocated_bytes =
+                total_allocated_bytes.saturating_add(after.allocated_bytes.saturating_sub(before.allocated_bytes));
+        }
     }
-    let peak_rss_bytes = read_peak_rss();
+    let end_peak_rss = read_peak_rss();
+    let peak_rss_growth_bytes = start_peak_rss
+        .zip(end_peak_rss)
+        .map(|(start, end)| end.saturating_sub(start));
     Ok(summarize_measurement(
         name,
         frame_times_ms,
-        total_allocations,
-        total_allocated_bytes,
-        peak_rss_bytes,
+        allocations_measured.then_some((total_allocations, total_allocated_bytes)),
+        peak_rss_growth_bytes,
         None,
     ))
 }

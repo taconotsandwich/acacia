@@ -69,7 +69,7 @@ public static class Measure
         Action body,
         Func<Func<double>> startTimer,
         Func<long> readManagedBytes,
-        Func<ulong> readPeakRss
+        Func<ulong?> readPeakRss
     )
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -80,6 +80,7 @@ public static class Measure
                 iterations,
                 "Measurement iterations must be greater than zero."
             );
+        ulong? startPeakRss = readPeakRss();
         var durations = new double[iterations];
         ulong managedTotal = 0;
         for (int index = 0; index < iterations; index++)
@@ -93,7 +94,11 @@ public static class Measure
             if (managedAfter > managedBefore)
                 managedTotal += (ulong)(managedAfter - managedBefore);
         }
-        ulong peakRss = readPeakRss();
+        ulong? endPeakRss = readPeakRss();
+        ulong? peakRssGrowth =
+            startPeakRss is { } startRss && endPeakRss is { } endRss
+                ? (endRss > startRss ? endRss - startRss : 0UL)
+                : null;
         Array.Sort(durations);
         double min = durations[0];
         double max = durations[^1];
@@ -112,16 +117,16 @@ public static class Measure
             P95FrameMs = p95,
             MinFrameMs = min,
             MaxFrameMs = max,
-            AllocationsPerFrame = 0,
-            AllocatedBytesPerFrame = 0,
-            PeakRssBytes = peakRss,
+            AllocationsPerFrame = null,
+            AllocatedBytesPerFrame = null,
+            PeakRssGrowthBytes = peakRssGrowth,
             ManagedAllocatedBytesPerFrame = DivCeil(managedTotal, divisor),
         };
     }
 
     private static ulong DivCeil(ulong total, ulong divisor) => total == 0 ? 0UL : ((total - 1UL) / divisor) + 1UL;
 
-    private static ulong ReadPeakRssBytes()
+    private static ulong? ReadPeakRssBytes()
     {
         try
         {
@@ -134,6 +139,6 @@ public static class Measure
         }
         catch (PlatformNotSupportedException) { }
         long workingSet = Environment.WorkingSet;
-        return workingSet > 0 ? (ulong)workingSet : 0UL;
+        return workingSet > 0 ? (ulong)workingSet : null;
     }
 }

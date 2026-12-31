@@ -71,16 +71,18 @@ pub(super) fn event(output: &mut impl Write, format: OutputFormat, event: &TestE
                 for measurement in &result.measurements {
                     write!(
                         output,
-                        "  measure {}: median {:.2} ms, p95 {:.2} ms, {} allocs/frame ({} B/frame), \
-                         peak RSS {} B ({} frames)",
-                        measurement.name,
-                        measurement.median_frame_ms,
-                        measurement.p95_frame_ms,
-                        measurement.allocations_per_frame,
-                        measurement.allocated_bytes_per_frame,
-                        measurement.peak_rss_bytes,
-                        measurement.sample_frames
+                        "  measure {}: median {:.2} ms, p95 {:.2} ms",
+                        measurement.name, measurement.median_frame_ms, measurement.p95_frame_ms
                     )?;
+                    if let (Some(allocs), Some(bytes)) =
+                        (measurement.allocations_per_frame, measurement.allocated_bytes_per_frame)
+                    {
+                        write!(output, ", {allocs} allocs/frame ({bytes} B/frame)")?;
+                    }
+                    if let Some(rss_growth) = measurement.peak_rss_growth_bytes {
+                        write!(output, ", peak RSS growth {rss_growth} B")?;
+                    }
+                    write!(output, " ({} frames)", measurement.sample_frames)?;
                     if let Some(managed) = measurement.managed_allocated_bytes_per_frame {
                         write!(output, ", managed {managed} B/frame")?;
                     }

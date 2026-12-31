@@ -15,14 +15,16 @@ use crate::{Host, evidence::Evidence, managed};
 /// Production sessions use the wall clock, `ProcessCountingAllocator` counters,
 /// and OS peak RSS; tests override them with a fake clock and counter probes.
 pub struct MeasurementProbes {
+    allocations_measured: bool,
     frame_ms: Box<dyn FnMut(Duration) -> f64 + Send>,
     snapshot_allocations: Box<dyn FnMut() -> Heap + Send>,
-    read_peak_rss: Box<dyn FnMut() -> u64 + Send>,
+    read_peak_rss: Box<dyn FnMut() -> Option<u64> + Send>,
 }
 
 impl Default for MeasurementProbes {
     fn default() -> Self {
         Self {
+            allocations_measured: acacia_test::engine::ProcessCountingAllocator::is_installed(),
             frame_ms: Box::new(|elapsed| elapsed.as_secs_f64() * 1_000.0),
             snapshot_allocations: Box::new(Heap::now),
             read_peak_rss: Box::new(acacia_test::engine::read_peak_rss_bytes),
@@ -34,13 +36,19 @@ impl MeasurementProbes {
     pub fn new(
         frame_ms: impl FnMut(Duration) -> f64 + Send + 'static,
         snapshot_allocations: impl FnMut() -> Heap + Send + 'static,
-        read_peak_rss: impl FnMut() -> u64 + Send + 'static,
+        read_peak_rss: impl FnMut() -> Option<u64> + Send + 'static,
     ) -> Self {
         Self {
+            allocations_measured: true,
             frame_ms: Box::new(frame_ms),
             snapshot_allocations: Box::new(snapshot_allocations),
             read_peak_rss: Box::new(read_peak_rss),
         }
+    }
+
+    pub fn with_allocations_measured(mut self, measured: bool) -> Self {
+        self.allocations_measured = measured;
+        self
     }
 }
 
@@ -389,7 +397,13 @@ impl TestSession {
                     failure.source = source;
                     self.fail(failure);
                 } else {
-                    match MeasurementWindow::new(name, options, budget, source.clone()) {
+                    match MeasurementWindow::new(
+                        name,
+                        options,
+                        budget,
+                        source.clone(),
+                        self.measurement_probes.allocations_measured,
+                    ) {
                         Ok(window) => self.active_measurement = Some(window),
                         Err(mut failure) => {
                             failure.source = source;
@@ -456,6 +470,7 @@ impl TestSession {
             window.record_warmup_frame();
             return outcome;
         }
+        window.record_window_start_rss(&mut self.measurement_probes.read_peak_rss);
         let before = (self.measurement_probes.snapshot_allocations)();
         let started = Instant::now();
         let outcome = host.step();

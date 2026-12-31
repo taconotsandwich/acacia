@@ -24,7 +24,7 @@ pub fn validate_measure_budget(budget: &MeasureBudget) -> Result<(), MeasureBudg
     budget.validate()
 }
 
-pub fn read_peak_rss_bytes() -> u64 {
+pub fn read_peak_rss_bytes() -> Option<u64> {
     crate::measure::read_peak_rss_bytes()
 }
 

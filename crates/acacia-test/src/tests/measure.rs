@@ -51,9 +51,9 @@ fn measure_budget_validation_and_exact_failure_diagnostics() {
         p95_frame_ms: 14.2,
         min_frame_ms: 5.0,
         max_frame_ms: 16.0,
-        allocations_per_frame: 3,
-        allocated_bytes_per_frame: 512,
-        peak_rss_bytes: 64 * 1024 * 1024,
+        allocations_per_frame: Some(3),
+        allocated_bytes_per_frame: Some(512),
+        peak_rss_growth_bytes: Some(64 * 1024 * 1024),
         managed_allocated_bytes_per_frame: Some(1024),
     };
 
@@ -62,7 +62,7 @@ fn measure_budget_validation_and_exact_failure_diagnostics() {
         max_p95_frame_ms: Some(15.0),
         max_allocations_per_frame: Some(3),
         max_allocated_bytes_per_frame: Some(512),
-        max_peak_rss_bytes: Some(64 * 1024 * 1024),
+        max_peak_rss_growth_bytes: Some(64 * 1024 * 1024),
         max_managed_allocated_bytes_per_frame: Some(1024),
     }
     .check(&sample)
@@ -107,7 +107,7 @@ fn measure_budget_validation_and_exact_failure_diagnostics() {
         ),
         (
             MeasureBudget {
-                max_peak_rss_bytes: Some(32 * 1024 * 1024),
+                max_peak_rss_growth_bytes: Some(32 * 1024 * 1024),
                 ..Default::default()
             },
             "67108864",
@@ -134,10 +134,58 @@ fn measure_budget_validation_and_exact_failure_diagnostics() {
         assert!(failure.expected().is_some());
         assert!(failure.actual().is_some());
     }
+    let unmeasured = Measurement {
+        name: "unmeasured.frame".into(),
+        sample_frames: 10,
+        median_frame_ms: 2.0,
+        p95_frame_ms: 3.0,
+        min_frame_ms: 1.0,
+        max_frame_ms: 4.0,
+        allocations_per_frame: None,
+        allocated_bytes_per_frame: None,
+        peak_rss_growth_bytes: None,
+        managed_allocated_bytes_per_frame: None,
+    };
+    for (budget, field) in [
+        (
+            MeasureBudget {
+                max_allocations_per_frame: Some(0),
+                ..Default::default()
+            },
+            "max_allocations_per_frame",
+        ),
+        (
+            MeasureBudget {
+                max_allocated_bytes_per_frame: Some(0),
+                ..Default::default()
+            },
+            "max_allocated_bytes_per_frame",
+        ),
+        (
+            MeasureBudget {
+                max_peak_rss_growth_bytes: Some(0),
+                ..Default::default()
+            },
+            "max_peak_rss_growth_bytes",
+        ),
+        (
+            MeasureBudget {
+                max_managed_allocated_bytes_per_frame: Some(0),
+                ..Default::default()
+            },
+            "max_managed_allocated_bytes_per_frame",
+        ),
+    ] {
+        let failure = budget.check(&unmeasured).unwrap_err();
+        assert_eq!(failure.kind, FailureKind::Assertion);
+        assert!(failure.message.contains(field), "{}", failure.message);
+        assert!(failure.message.contains("not measured"), "{}", failure.message);
+        assert!(failure.message.contains("10 frames"), "{}", failure.message);
+    }
 }
 
 #[test]
-fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
+fn window_excludes_warmup_reads_rss_growth_and_computes_exact_summary() {
     let mut window = MeasurementWindow::new(
         "steady.loop".into(),
         MeasureOptions {
@@ -147,19 +195,24 @@ fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
         Some(MeasureBudget {
             max_median_frame_ms: Some(10.0),
             max_allocations_per_frame: Some(2),
+            max_peak_rss_growth_bytes: Some(2_000_000),
             ..Default::default()
         }),
         Some(SourceLocation {
             file: "tests/perf.rs".into(),
             line: 42,
         }),
+        true,
     )
     .unwrap();
 
-    let rss_reads = std::cell::Cell::new(0u32);
+    // Warm-up pushed the process mark to 50 MiB; the measured window grows it by 1 MiB.
+    let rss_values = [50 * 1024 * 1024, 51 * 1024 * 1024];
+    let rss_reads = std::cell::Cell::new(0usize);
     let read_rss = || {
-        rss_reads.set(rss_reads.get() + 1);
-        12_345_678
+        let index = rss_reads.get();
+        rss_reads.set(index + 1);
+        Some(rss_values[index])
     };
 
     // Warm-up frames carry huge durations and allocations that must be ignored.
@@ -184,6 +237,7 @@ fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
         (4.0, 530, 1_002_000, 532, 1_002_128),
     ];
     for (elapsed_ms, before_count, before_bytes, after_count, after_bytes) in fake_frames {
+        window.record_window_start_rss(read_rss);
         window.record_sample_frame(
             elapsed_ms,
             Heap::from_counts(before_count, before_bytes),
@@ -193,7 +247,11 @@ fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
     }
 
     assert!(window.is_complete());
-    assert_eq!(rss_reads.get(), 1, "peak RSS must be read once per measured window");
+    assert_eq!(
+        rss_reads.get(),
+        2,
+        "peak RSS mark must be read at window start and window end, not per frame"
+    );
     window.set_managed_allocated_bytes(2048);
 
     let (measurement, budget_failure) = window.finish().unwrap();
@@ -204,9 +262,9 @@ fn window_excludes_warmup_reads_rss_once_and_computes_exact_summary() {
     assert_eq!(measurement.max_frame_ms, 10.0);
     assert_eq!(measurement.median_frame_ms, 5.0);
     assert_eq!(measurement.p95_frame_ms, 10.0);
-    assert_eq!(measurement.allocations_per_frame, 2);
-    assert_eq!(measurement.allocated_bytes_per_frame, 128);
-    assert_eq!(measurement.peak_rss_bytes, 12_345_678);
+    assert_eq!(measurement.allocations_per_frame, Some(2));
+    assert_eq!(measurement.allocated_bytes_per_frame, Some(128));
+    assert_eq!(measurement.peak_rss_growth_bytes, Some(1024 * 1024));
     assert_eq!(measurement.managed_allocated_bytes_per_frame, Some(512));
 }
 
@@ -223,20 +281,19 @@ fn stray_allocation_rounds_up_so_zero_allocation_budget_catches_it() {
             ..Default::default()
         }),
         None,
+        true,
     )
     .unwrap();
     for frame in 0..10 {
         let delta = u64::from(frame == 5);
-        window.record_sample_frame(
-            1.0,
-            Heap::default(),
-            Heap::from_counts(delta, delta * 64),
-            || 1024,
-        );
+        window.record_window_start_rss(|| Some(1024));
+        window.record_sample_frame(1.0, Heap::default(), Heap::from_counts(delta, delta * 64), || {
+            Some(1024)
+        });
     }
     let (measurement, budget_failure) = window.finish().unwrap();
-    assert_eq!(measurement.allocations_per_frame, 1);
-    assert_eq!(measurement.allocated_bytes_per_frame, 7);
+    assert_eq!(measurement.allocations_per_frame, Some(1));
+    assert_eq!(measurement.allocated_bytes_per_frame, Some(7));
     let failure = budget_failure.expect("single stray allocation must breach zero budget");
     assert_eq!(failure.kind, FailureKind::Assertion);
     assert!(failure.message.contains("10 frames"), "{}", failure.message);

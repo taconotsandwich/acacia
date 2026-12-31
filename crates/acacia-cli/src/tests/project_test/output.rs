@@ -202,9 +202,9 @@ fn human_output_renders_measurements_with_optional_managed_bytes() {
         p95_frame_ms: 6.25,
         min_frame_ms: 3.0,
         max_frame_ms: 7.0,
-        allocations_per_frame: 2,
-        allocated_bytes_per_frame: 256,
-        peak_rss_bytes: 16_777_216,
+        allocations_per_frame: Some(2),
+        allocated_bytes_per_frame: Some(256),
+        peak_rss_growth_bytes: Some(16_777_216),
         managed_allocated_bytes_per_frame: Some(512),
     });
     let mut bytes = Vec::new();
@@ -215,6 +215,7 @@ fn human_output_renders_measurements_with_optional_managed_bytes() {
         "{text}"
     );
     assert!(text.contains("2 allocs/frame (256 B/frame)"), "{text}");
+    assert!(text.contains("peak RSS growth 16777216 B"), "{text}");
     assert!(text.contains("managed 512 B/frame"), "{text}");
 }
 

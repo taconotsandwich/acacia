@@ -64,16 +64,18 @@ fn measure_frames_rejects_invalid_arguments_without_enqueuing() {
 }
 
 #[test]
-fn measure_run_with_fake_clock_and_counters_reads_rss_once() {
+fn measure_run_with_fake_clock_and_counters_measures_rss_growth() {
     let fake_durations = [5.0, 1.0, 3.0, 7.0, 9.0];
     let mut duration_index = 0usize;
     let mut alloc_step = 0u64;
-    let mut rss_reads = 0u32;
+    let rss_samples = [8_000_000, 8_388_608];
+    let mut rss_reads = 0usize;
     let mut ran = 0u32;
     let measurement = run_with(
         "inline.work".into(),
         5,
         || ran += 1,
+        true,
         || {
             let ms = fake_durations[duration_index];
             duration_index += 1;
@@ -85,24 +87,42 @@ fn measure_run_with_fake_clock_and_counters_reads_rss_once() {
             current
         },
         || {
+            let value = rss_samples[rss_reads];
             rss_reads += 1;
-            8_388_608
+            Some(value)
         },
     )
     .unwrap();
     assert_eq!(ran, 5);
-    assert_eq!(rss_reads, 1);
+    assert_eq!(rss_reads, 2);
     assert_eq!(measurement.name, "inline.work");
     assert_eq!(measurement.sample_frames, 5);
     assert_eq!(measurement.min_frame_ms, 1.0);
     assert_eq!(measurement.median_frame_ms, 5.0);
     assert_eq!(measurement.p95_frame_ms, 9.0);
     assert_eq!(measurement.max_frame_ms, 9.0);
-    assert_eq!(measurement.allocations_per_frame, 1);
-    assert_eq!(measurement.allocated_bytes_per_frame, 64);
-    assert_eq!(measurement.peak_rss_bytes, 8_388_608);
+    assert_eq!(measurement.allocations_per_frame, Some(1));
+    assert_eq!(measurement.allocated_bytes_per_frame, Some(64));
+    assert_eq!(measurement.peak_rss_growth_bytes, Some(388_608));
     assert_eq!(measurement.managed_allocated_bytes_per_frame, None);
 
     assert!(Measure::run("", 1, || {}).is_err());
     assert!(Measure::run("zero", 0, || {}).is_err());
+}
+
+#[test]
+fn measure_run_without_counting_allocator_fails_allocation_budget() {
+    assert!(!crate::allocator::ProcessCountingAllocator::is_installed());
+    let measurement = Measure::run("inline.unmeasured", 2, || {
+        let block = vec![1u8; 64];
+        std::hint::black_box(block);
+    })
+    .unwrap();
+    let failure = MeasureBudget {
+        max_allocations_per_frame: Some(0),
+        ..Default::default()
+    }
+    .check(&measurement)
+    .expect_err("allocation budget must fail when native allocations were not measured");
+    assert!(failure.message.contains("not measured"), "{}", failure.message);
 }

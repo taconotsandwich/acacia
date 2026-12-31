@@ -46,7 +46,7 @@ pub struct MeasureBudget {
     pub max_p95_frame_ms: Option<f64>,
     pub max_allocations_per_frame: Option<u64>,
     pub max_allocated_bytes_per_frame: Option<u64>,
-    pub max_peak_rss_bytes: Option<u64>,
+    pub max_peak_rss_growth_bytes: Option<u64>,
     pub max_managed_allocated_bytes_per_frame: Option<u64>,
 }
 
@@ -97,57 +97,124 @@ impl MeasureBudget {
                 frames,
             ));
         }
-        if let Some(limit) = self.max_allocations_per_frame
-            && measurement.allocations_per_frame > limit
-        {
-            return Err(budget_failure_u64(
-                name,
-                "max_allocations_per_frame",
-                measurement.allocations_per_frame,
-                limit,
-                "allocations/frame",
-                frames,
-            ));
+        if let Some(limit) = self.max_allocations_per_frame {
+            match measurement.allocations_per_frame {
+                None => {
+                    return Err(unmeasured_budget_failure(
+                        name,
+                        "max_allocations_per_frame",
+                        limit,
+                        "allocations/frame",
+                        frames,
+                        "native allocations were not measured (no ProcessCountingAllocator installed)",
+                    ));
+                }
+                Some(measured) if measured > limit => {
+                    return Err(budget_failure_u64(
+                        name,
+                        "max_allocations_per_frame",
+                        measured,
+                        limit,
+                        "allocations/frame",
+                        frames,
+                    ));
+                }
+                Some(_) => {}
+            }
         }
-        if let Some(limit) = self.max_allocated_bytes_per_frame
-            && measurement.allocated_bytes_per_frame > limit
-        {
-            return Err(budget_failure_u64(
-                name,
-                "max_allocated_bytes_per_frame",
-                measurement.allocated_bytes_per_frame,
-                limit,
-                "bytes/frame",
-                frames,
-            ));
+        if let Some(limit) = self.max_allocated_bytes_per_frame {
+            match measurement.allocated_bytes_per_frame {
+                None => {
+                    return Err(unmeasured_budget_failure(
+                        name,
+                        "max_allocated_bytes_per_frame",
+                        limit,
+                        "bytes/frame",
+                        frames,
+                        "native allocations were not measured (no ProcessCountingAllocator installed)",
+                    ));
+                }
+                Some(measured) if measured > limit => {
+                    return Err(budget_failure_u64(
+                        name,
+                        "max_allocated_bytes_per_frame",
+                        measured,
+                        limit,
+                        "bytes/frame",
+                        frames,
+                    ));
+                }
+                Some(_) => {}
+            }
         }
-        if let Some(limit) = self.max_peak_rss_bytes
-            && measurement.peak_rss_bytes > limit
-        {
-            return Err(budget_failure_u64(
-                name,
-                "max_peak_rss_bytes",
-                measurement.peak_rss_bytes,
-                limit,
-                "bytes",
-                frames,
-            ));
+        if let Some(limit) = self.max_peak_rss_growth_bytes {
+            match measurement.peak_rss_growth_bytes {
+                None => {
+                    return Err(unmeasured_budget_failure(
+                        name,
+                        "max_peak_rss_growth_bytes",
+                        limit,
+                        "bytes",
+                        frames,
+                        "peak RSS growth was not measured on this platform",
+                    ));
+                }
+                Some(measured) if measured > limit => {
+                    return Err(budget_failure_u64(
+                        name,
+                        "max_peak_rss_growth_bytes",
+                        measured,
+                        limit,
+                        "bytes",
+                        frames,
+                    ));
+                }
+                Some(_) => {}
+            }
         }
-        if let Some(limit) = self.max_managed_allocated_bytes_per_frame
-            && let Some(measured) = measurement.managed_allocated_bytes_per_frame
-            && measured > limit
-        {
-            return Err(budget_failure_u64(
-                name,
-                "max_managed_allocated_bytes_per_frame",
-                measured,
-                limit,
-                "bytes/frame",
-                frames,
-            ));
+        if let Some(limit) = self.max_managed_allocated_bytes_per_frame {
+            match measurement.managed_allocated_bytes_per_frame {
+                None => {
+                    return Err(unmeasured_budget_failure(
+                        name,
+                        "max_managed_allocated_bytes_per_frame",
+                        limit,
+                        "bytes/frame",
+                        frames,
+                        "managed allocations were not measured",
+                    ));
+                }
+                Some(measured) if measured > limit => {
+                    return Err(budget_failure_u64(
+                        name,
+                        "max_managed_allocated_bytes_per_frame",
+                        measured,
+                        limit,
+                        "bytes/frame",
+                        frames,
+                    ));
+                }
+                Some(_) => {}
+            }
         }
         Ok(())
     }
+}
+
+#[track_caller]
+fn unmeasured_budget_failure(
+    name: &str,
+    metric: &str,
+    limit: u64,
+    unit: &str,
+    frames: u32,
+    reason: &str,
+) -> TestFailure {
+    let mut failure = TestFailure::assertion(format!(
+        "measurement '{name}' cannot check {metric} (limit {limit} {unit} over {frames} frames): {reason}"
+    ));
+    failure.expected = Some(Box::new(serde_json::json!(limit)));
+    failure
 }
 
 #[track_caller]
@@ -180,16 +247,20 @@ pub struct Measurement {
     pub p95_frame_ms: f64,
     pub min_frame_ms: f64,
     pub max_frame_ms: f64,
-    pub allocations_per_frame: u64,
-    pub allocated_bytes_per_frame: u64,
-    pub peak_rss_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allocations_per_frame: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allocated_bytes_per_frame: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_rss_growth_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub managed_allocated_bytes_per_frame: Option<u64>,
 }
 
 /// Host-side sampler for one measurement window. Warm-up frames are skipped
 /// completely; sample frames record duration and native allocation deltas;
-/// peak RSS is sampled once on the final measured frame.
+/// peak RSS high-water mark is sampled at window start (after warm-up) and
+/// window end so warm-up, loading, and earlier tests do not leak into growth.
 pub struct MeasurementWindow {
     name: String,
     options: MeasureOptions,
@@ -197,9 +268,12 @@ pub struct MeasurementWindow {
     source: Option<SourceLocation>,
     warmup_remaining: u32,
     frame_times_ms: Vec<f64>,
+    allocations_measured: bool,
     total_allocations: u64,
     total_allocated_bytes: u64,
-    peak_rss_bytes: u64,
+    rss_start_recorded: bool,
+    start_peak_rss_bytes: Option<u64>,
+    peak_rss_growth_bytes: Option<u64>,
     managed_allocated_bytes: Option<u64>,
 }
 
@@ -209,6 +283,7 @@ impl MeasurementWindow {
         options: MeasureOptions,
         budget: Option<MeasureBudget>,
         source: Option<SourceLocation>,
+        allocations_measured: bool,
     ) -> Result<Self, TestFailure> {
         if name.trim().is_empty() {
             return Err(TestFailure::new(
@@ -233,9 +308,12 @@ impl MeasurementWindow {
             // Pre-allocate before sampling so recording durations does not
             // allocate during the measured window.
             frame_times_ms: Vec::with_capacity(options.sample_frames as usize),
+            allocations_measured,
             total_allocations: 0,
             total_allocated_bytes: 0,
-            peak_rss_bytes: 0,
+            rss_start_recorded: false,
+            start_peak_rss_bytes: None,
+            peak_rss_growth_bytes: None,
             managed_allocated_bytes: None,
         })
     }
@@ -260,12 +338,22 @@ impl MeasurementWindow {
         self.warmup_remaining = self.warmup_remaining.saturating_sub(1);
     }
 
+    /// Captures the process peak RSS mark once before the first measured frame
+    /// (after warm-up completes) so growth across the window excludes warm-up,
+    /// loading, and earlier tests.
+    pub fn record_window_start_rss(&mut self, read_peak_rss: impl FnOnce() -> Option<u64>) {
+        if self.warmup_remaining == 0 && self.frame_times_ms.is_empty() && !self.rss_start_recorded {
+            self.start_peak_rss_bytes = read_peak_rss();
+            self.rss_start_recorded = true;
+        }
+    }
+
     pub fn record_sample_frame(
         &mut self,
         elapsed_ms: f64,
         before: Heap,
         after: Heap,
-        read_peak_rss: impl FnOnce() -> u64,
+        read_peak_rss: impl FnOnce() -> Option<u64>,
     ) {
         if self.warmup_remaining > 0 {
             self.warmup_remaining -= 1;
@@ -280,14 +368,20 @@ impl MeasurementWindow {
             0.0
         };
         self.frame_times_ms.push(elapsed_ms);
-        self.total_allocations = self
-            .total_allocations
-            .saturating_add(after.allocations.saturating_sub(before.allocations));
-        self.total_allocated_bytes = self
-            .total_allocated_bytes
-            .saturating_add(after.allocated_bytes.saturating_sub(before.allocated_bytes));
+        if self.allocations_measured {
+            self.total_allocations = self
+                .total_allocations
+                .saturating_add(after.allocations.saturating_sub(before.allocations));
+            self.total_allocated_bytes = self
+                .total_allocated_bytes
+                .saturating_add(after.allocated_bytes.saturating_sub(before.allocated_bytes));
+        }
         if self.is_complete() {
-            self.peak_rss_bytes = read_peak_rss();
+            let end_rss = read_peak_rss();
+            self.peak_rss_growth_bytes = self
+                .start_peak_rss_bytes
+                .zip(end_rss)
+                .map(|(start, end)| end.saturating_sub(start));
         }
     }
 
@@ -308,9 +402,9 @@ impl MeasurementWindow {
         let measurement = summarize_measurement(
             self.name,
             self.frame_times_ms,
-            self.total_allocations,
-            self.total_allocated_bytes,
-            self.peak_rss_bytes,
+            self.allocations_measured
+                .then_some((self.total_allocations, self.total_allocated_bytes)),
+            self.peak_rss_growth_bytes,
             self.managed_allocated_bytes,
         );
         let budget_failure = self.budget.and_then(|budget| {
@@ -328,9 +422,8 @@ impl MeasurementWindow {
 pub(crate) fn summarize_measurement(
     name: String,
     mut frame_times_ms: Vec<f64>,
-    total_allocations: u64,
-    total_allocated_bytes: u64,
-    peak_rss_bytes: u64,
+    native_allocations: Option<(u64, u64)>,
+    peak_rss_growth_bytes: Option<u64>,
     managed_allocated_bytes: Option<u64>,
 ) -> Measurement {
     let sample_frames = u32::try_from(frame_times_ms.len()).unwrap_or(u32::MAX);
@@ -360,9 +453,9 @@ pub(crate) fn summarize_measurement(
         p95_frame_ms,
         min_frame_ms,
         max_frame_ms,
-        allocations_per_frame: total_allocations.div_ceil(divisor),
-        allocated_bytes_per_frame: total_allocated_bytes.div_ceil(divisor),
-        peak_rss_bytes,
+        allocations_per_frame: native_allocations.map(|(count, _)| count.div_ceil(divisor)),
+        allocated_bytes_per_frame: native_allocations.map(|(_, bytes)| bytes.div_ceil(divisor)),
+        peak_rss_growth_bytes,
         managed_allocated_bytes_per_frame: managed_allocated_bytes.map(|bytes| bytes.div_ceil(divisor)),
     }
 }
@@ -381,18 +474,17 @@ pub(crate) fn parse_proc_status_rss_bytes(status: &str) -> Option<u64> {
     parse_kib("VmHWM:").or_else(|| parse_kib("VmRSS:"))
 }
 
-/// Reads process peak RSS in bytes once per measured window.
+/// Reads process peak RSS high-water mark in bytes.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-pub(crate) fn read_peak_rss_bytes() -> u64 {
+pub(crate) fn read_peak_rss_bytes() -> Option<u64> {
     std::fs::read_to_string("/proc/self/status")
         .ok()
         .as_deref()
         .and_then(parse_proc_status_rss_bytes)
-        .unwrap_or(0)
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub(crate) fn read_peak_rss_bytes() -> u64 {
+pub(crate) fn read_peak_rss_bytes() -> Option<u64> {
     const MACH_TASK_BASIC_INFO: u32 = 20;
 
     #[repr(C)]
@@ -430,18 +522,19 @@ pub(crate) fn read_peak_rss_bytes() -> u64 {
     // writes of `count` 32-bit words matching `MACH_TASK_BASIC_INFO`.
     let rc = unsafe { task_info(mach_task_self_, MACH_TASK_BASIC_INFO, &raw mut info, &raw mut count) };
     if rc == 0 {
-        if info.resident_size_max > 0 {
+        let peak = if info.resident_size_max > 0 {
             info.resident_size_max
         } else {
             info.resident_size
-        }
+        };
+        (peak > 0).then_some(peak)
     } else {
-        0
+        None
     }
 }
 
 #[cfg(target_os = "windows")]
-pub(crate) fn read_peak_rss_bytes() -> u64 {
+pub(crate) fn read_peak_rss_bytes() -> Option<u64> {
     #[repr(C)]
     #[derive(Default)]
     struct ProcessMemoryCounters {
@@ -478,9 +571,9 @@ pub(crate) fn read_peak_rss_bytes() -> u64 {
     let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &raw mut counters, size) };
     if ok != 0 {
         let peak = counters.peak_working_set_size.max(counters.working_set_size);
-        u64::try_from(peak).unwrap_or(u64::MAX)
+        (peak > 0).then(|| u64::try_from(peak).unwrap_or(u64::MAX))
     } else {
-        0
+        None
     }
 }
 
@@ -491,8 +584,8 @@ pub(crate) fn read_peak_rss_bytes() -> u64 {
     target_os = "ios",
     target_os = "windows"
 )))]
-pub(crate) fn read_peak_rss_bytes() -> u64 {
-    0
+pub(crate) fn read_peak_rss_bytes() -> Option<u64> {
+    None
 }
 
 #[cfg(test)]
