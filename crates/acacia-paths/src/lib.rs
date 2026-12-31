@@ -2,6 +2,7 @@ pub mod bundle;
 pub mod durable_fs;
 mod engine_root;
 pub mod install;
+pub mod nuget_config;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod pipeline_cache;
 mod private_file;

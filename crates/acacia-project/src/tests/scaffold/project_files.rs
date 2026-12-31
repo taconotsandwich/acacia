@@ -386,6 +386,28 @@ fn a_read_only_sample_copies_into_files_its_user_can_edit() {
 }
 
 #[test]
+fn a_sample_copies_without_the_nuget_config_a_script_build_generated() {
+    let dir = tempfile::tempdir().unwrap();
+    let sample = dir.path().join("sample");
+    std::fs::create_dir_all(sample.join("tools")).unwrap();
+    let declaration = "<?xml version=\"1.0\" encoding=\"utf-8\"?>";
+    let marker = acacia_paths::nuget_config::GENERATED_NUGET_CONFIG_MARKER;
+    let authored = format!("{declaration}\n<configuration />\n");
+    std::fs::write(
+        sample.join("NuGet.Config"),
+        format!("{declaration}\n{marker}\n<configuration />\n"),
+    )
+    .unwrap();
+    std::fs::write(sample.join("tools/nuget.config"), &authored).unwrap();
+    let project = dir.path().join("project");
+
+    copy_sample_tree(&sample, &project).unwrap();
+
+    assert!(!project.join("NuGet.Config").exists());
+    assert_eq!(std::fs::read_to_string(project.join("tools/nuget.config")).unwrap(), authored);
+}
+
+#[test]
 fn pre_commit_validates_the_staged_node_without_using_the_merge_driver() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("hook-test");

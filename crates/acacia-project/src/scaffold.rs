@@ -4,6 +4,7 @@ use std::{
 };
 
 use acacia_engine_packages::{ResolvedEnginePackages, resolve_engine_packages};
+use acacia_paths::nuget_config::{GENERATED_NUGET_CONFIG_FILE_NAME, is_generated_nuget_config};
 
 mod dotnet_project;
 mod rust_project;
@@ -335,10 +336,10 @@ fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectErro
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let file_name = entry.file_name();
-        if should_skip_sample_entry(&file_name) {
+        let source = entry.path();
+        if should_skip_sample_entry(&file_name) || is_generated_sample_nuget_config(&source, &file_name)? {
             continue;
         }
-        let source = entry.path();
         let dest = dest_dir.join(&file_name);
         if source.is_dir() {
             copy_sample_dir(&source, &dest)?;
@@ -370,6 +371,15 @@ fn should_skip_sample_entry(file_name: &OsStr) -> bool {
         file_name.to_str(),
         Some(".git" | ".acacia" | "caches" | "target" | acacia_paths::PROJECT_BUILDS_DIR)
     )
+}
+
+/// Whether a sample's file is the NuGet configuration a script build generated
+/// in it, which names folders of this machine. The sample's own configuration
+/// is part of the sample.
+fn is_generated_sample_nuget_config(source: &Path, file_name: &OsStr) -> Result<bool, ProjectError> {
+    Ok(file_name.eq_ignore_ascii_case(GENERATED_NUGET_CONFIG_FILE_NAME)
+        && source.is_file()
+        && is_generated_nuget_config(&std::fs::read(source)?))
 }
 
 fn finalize_sample_project(project_dir: &Path, name: &str, template_dir: &Path) -> Result<(), ProjectError> {
