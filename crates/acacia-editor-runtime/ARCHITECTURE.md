@@ -116,8 +116,8 @@ Package: `acacia-editor`. Zone: tooling.
   linkable on Linux, and a project's X11, Wayland, decorations and platform accessibility
   switches apply only to its native-window builds. The Play image selects its own codec, effect,
   input-map and parallel runtime features.
-- `presentation`: links input, rendering, UI and window through `acacia-runtime`. Every host that
-  plays a client turns it on; the image of a dedicated server leaves it off.
+- `presentation`: links input, rendering, UI, window and `native-dialogs` through `acacia-runtime`.
+  Every host that plays a client turns it on; the image of a dedicated server leaves it off.
 - `native-play`: loads project plugin dylibs and registers their Rust
   scripts in process.
 - `project-tests`: discovery and `TestHost::App` project test sessions;

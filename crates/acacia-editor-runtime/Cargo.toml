@@ -20,6 +20,7 @@ presentation = [
     "acacia-runtime/acacia-rendering",
     "acacia-runtime/acacia-ui",
     "acacia-runtime/acacia-window",
+    "acacia-runtime/native-dialogs",
 ]
 # In-process native (Rust) play: loading a project's plugin dylibs into the
 # editor's own play session and wiring the Rust scripts they carry. Off by

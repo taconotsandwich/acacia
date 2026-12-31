@@ -390,3 +390,44 @@ fn headless_runtime_features_drop_client_only_packages() {
         );
     }
 }
+
+#[test]
+fn native_dialogs_feature_is_desktop_client_window_only() {
+    let with_window = acacia_engine_packages::resolve_engine_packages(["acacia-window"]).unwrap();
+    let without_window = acacia_engine_packages::resolve_engine_packages(["acacia-networking"]).unwrap();
+
+    for desktop in [
+        TargetPlatform::Windows,
+        TargetPlatform::Linux,
+        TargetPlatform::SteamOS,
+        TargetPlatform::Fedora,
+        TargetPlatform::Ubuntu,
+        TargetPlatform::MacOS,
+    ] {
+        assert_eq!(
+            native_dialogs_cargo_feature(desktop, RuntimeRole::Client, &with_window),
+            Some("native-dialogs")
+        );
+        assert_eq!(
+            native_dialogs_cargo_feature(desktop, RuntimeRole::Server, &with_window),
+            None
+        );
+        assert_eq!(
+            native_dialogs_cargo_feature(desktop, RuntimeRole::Client, &without_window),
+            None
+        );
+    }
+
+    for non_desktop in [
+        TargetPlatform::Web,
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Bare,
+    ] {
+        assert_eq!(
+            native_dialogs_cargo_feature(non_desktop, RuntimeRole::Client, &with_window),
+            None
+        );
+    }
+}
