@@ -61,10 +61,10 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. A query route is answered from the published snapshot without reaching the
-   session's route table; every other route runs on the session and publishes.
-2. Before any host surface runs a route, `validate_request_spec` checks
-   its api, its argument shape and that `EditorHost::serves` it.
+1. A query route is answered from the published snapshot without reaching the session's route
+   table; every other route runs on the session and publishes.
+2. Before any host surface runs a route, `validate_request_spec` checks its api, argument shape and
+   that `EditorHost::serves` it.
 3. Readers share the snapshot by `Arc`; a command reads ids, nodes and assets from `EditorState`.
    Every publish raises the version, so a Play step publishes only a snapshot unlike the last one.
 4. A fresh `EditorTransactionId` is generated per undoable command; labels never correlate history.
@@ -72,11 +72,14 @@ Package: `acacia-editor`. Zone: tooling.
    node. When Play ends its running nodes leave every stored selection, and a selection that lost its
    active node makes the first one left active.
 5. A journaled file rewrite refuses to replay unless the file still holds the bytes the operation
-   left, so an edit made outside the editor is never overwritten.
-6. Package seams and package routes are editor registry entries; core
-   code names no package, and lookups keep package order.
+   left, so external edits are never overwritten. In an open operation scope, `OperationHistory`
+   coalesces pure rewrites between create/move/delete barriers (folding nested scopes into the
+   outermost, keeping first before and latest after bytes, eliding unchanged files and empty scopes)
+   so undo, redo and `abort_operation_scope` write each touched file once per run.
+6. Package seams and package routes are editor registry entries; core code names no package, and
+   lookups keep package order.
 7. Previews have owners, and the session tears them down when a document closes, an asset is replaced,
-   the project switches or Play starts or stops. Preview ids are never reused.
+   the project switches or Play starts or stops; preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone. `PlayDomain` holds Play, each `PlayInstance` one
    game and its backend, started from a `GameStart` and told what not to load. Every game pauses,
    steps, reloads and stops; input, edits of what it loads and an inspection that names no game go to
@@ -118,32 +121,30 @@ Package: `acacia-editor`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`, `acacia-api-desc`,
-  `acacia-api-manifest`, `acacia-app`, `acacia-asset`, `acacia-node` (packed references),
-  `acacia-ecs`, `acacia-import` (`acacia-rendering`, `acacia-ui`, `shader-compiler`),
-  `acacia-project`, `acacia-engine-packages`, `acacia-script-manifest`, `acacia-scripting-build`,
-  `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`, `acacia-render`,
-  `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
-- Dependents: `acacia-editor-ffi`, `acacia-editor-host`, `acacia-editor-app`,
-  `acacia-editor-cli`, `acacia-editor-runtime` and the package editor crates.
+  `acacia-api-manifest`, `acacia-app`, `acacia-asset`, `acacia-node` (packed references), `acacia-ecs`,
+  `acacia-import` (`acacia-rendering`, `acacia-ui`, `shader-compiler`), `acacia-project`,
+  `acacia-engine-packages`, `acacia-script-manifest`, `acacia-scripting-build`, `acacia-script-fields`,
+  `acacia-inspection`, `acacia-profiler`, `acacia-render`, `acacia-ui-controls`, `acacia-pkg`,
+  `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
+- Dependents: `acacia-editor-ffi`, `acacia-editor-host`, `acacia-editor-app`, `acacia-editor-cli`,
+  `acacia-editor-runtime` and the package editor crates.
 
 ## Features
 
 - `test-support`: panel snapshot counting, comparable responses and the Play fixtures the package
   editors and `acacia-play-child` test against.
-- `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`.
-- `import-worker-fixtures`: forwarded to `acacia-import`.
+- `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`; `import-worker-fixtures`: forwarded to `acacia-import`.
 
 ## Testing
 
 - `src/tests/`: host routes, session domains, state, project files and the startup steps a project
   open reports, dock, panels, presentation, protocol replay and field descriptors.
-- `tests/integration/`: authored renderer document compilation, control parity,
-  headless panel consumers and Game View custom sizes, scale and persistence.
+- `tests/integration/`: authored renderer document compilation, control parity, headless panel
+  consumers and Game View custom sizes, scale and persistence.
 - Steps: `fast.editor-tests`, `isolation.editor-default-check`, `isolation.editor-only-lint`,
   `replay.protocol-unit`, `animation.preview.play-exit.{every-preview,dead-run}`.
 
 ## Entry points
 
-- `EditorSession::default` and `EditorHost::new` with `dispatch` or `dispatch_json`, from every
-  composition root.
+- `EditorSession::default` and `EditorHost::new` with `dispatch` or `dispatch_json`, from every composition root.
 - `install_play_backend` and `send_play_key_text` for the Game View.

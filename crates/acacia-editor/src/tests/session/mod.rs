@@ -74,6 +74,8 @@ mod project_import_service;
 mod project_settings;
 #[path = "role_view.rs"]
 mod role_view;
+#[path = "scoped_asset_coalescing.rs"]
+mod scoped_asset_coalescing;
 #[path = "workflows_nodes.rs"]
 mod workflows_nodes;
 

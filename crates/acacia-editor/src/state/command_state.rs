@@ -62,13 +62,6 @@ impl CommandHistory {
         Ok(())
     }
 
-    /// End every scope past `depth` and return the outermost one's label.
-    pub(super) fn end_scopes_past(&mut self, depth: usize) -> Option<String> {
-        let (label, step) = self.scopes.end_past(depth)?;
-        self.undo_stack.extend(step);
-        Some(label)
-    }
-
     /// Leave `nodes` out of every selection undo and redo restore. A restore
     /// whose active node is left out makes the first node it keeps active,
     /// as the live selection does.

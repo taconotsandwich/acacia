@@ -26,6 +26,7 @@ impl EditorSession {
     /// Roll back every edit recorded inside `scope` (including any nested scopes
     /// opened inside it), leaving no undo or redo step.
     pub fn abort_operation_scope(&mut self, scope: AbortableOperationScope) -> EditorCommandResult {
+        self.workspace.fold_inner_scopes_into(scope.id);
         let transaction_ids = match self.workspace.state.abort_operation_scope(scope) {
             Ok(ids) => ids,
             Err(error) => {
@@ -37,6 +38,9 @@ impl EditorSession {
                 );
             }
         };
+        if self.workspace.state.operation_scope_depth() == 0 {
+            self.workspace.finish_outermost_scope();
+        }
         if transaction_ids.is_empty() {
             return EditorCommandResult::succeeded(
                 "Aborted empty undo operation scope.",
@@ -44,28 +48,32 @@ impl EditorSession {
                 vec![EditorRefreshHint::History],
             );
         }
-        if let Err(err) = self.workspace.undo_operation(&transaction_ids) {
-            return self.report_project_error("Abort scope failed", "history", err);
-        }
+        let replays = match self.workspace.abort_operation(&transaction_ids) {
+            Ok(replays) => replays,
+            Err(err) => return self.report_project_error("Abort scope failed", "history", err),
+        };
         if let Err(err) = self.extensions.custom_operations_mut().abort(&transaction_ids) {
             return self.report_history_failure("Abort scope failed", &err);
         }
+        for replay in &replays {
+            self.previews_history_replayed(Some(replay));
+        }
         self.reconcile_presentation_selection();
-        EditorCommandResult::succeeded(
-            "Undo operation scope aborted.",
-            "history",
-            vec![
-                EditorRefreshHint::World,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::History,
-            ],
-        )
+        let mut hints = vec![
+            EditorRefreshHint::World,
+            EditorRefreshHint::Inspector,
+            EditorRefreshHint::History,
+        ];
+        if !replays.is_empty() {
+            hints.push(EditorRefreshHint::Assets);
+        }
+        EditorCommandResult::succeeded("Undo operation scope aborted.", "history", hints)
     }
 
     /// End scope `id`. It fails when `id` is not the innermost open scope,
     /// including when it was never begun or already ended.
     pub fn end_operation_scope(&mut self, id: u64) -> EditorCommandResult {
-        match self.workspace.state.end_operation_scope(id) {
+        match self.workspace.end_operation_scope(id) {
             Ok(()) => EditorCommandResult::succeeded(
                 "Undo operation scope ended.",
                 "history",
@@ -92,11 +100,31 @@ impl EditorSession {
         self.workspace.state.operation_scope_depth()
     }
 
+    #[cfg(test)]
+    pub(crate) fn asset_undo_op_count(&self) -> usize {
+        self.workspace.asset_undo_op_count()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn asset_redo_op_count(&self) -> usize {
+        self.workspace.asset_redo_op_count()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn asset_undo_retained_byte_copies(&self) -> usize {
+        self.workspace.asset_undo_retained_byte_copies()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn asset_undo_retained_bytes(&self) -> usize {
+        self.workspace.asset_undo_retained_bytes()
+    }
+
     /// End every scope past `depth` that code left open, as its matching end
     /// would, and report it once in the Console: `cause` says what returned
     /// or reloaded with it open. Returns whether any scope was open.
     pub fn close_operation_scopes(&mut self, depth: usize, cause: &str) -> bool {
-        let Some(label) = self.workspace.state.end_operation_scopes_past(depth) else {
+        let Some(label) = self.workspace.end_operation_scopes_past(depth) else {
             return false;
         };
         self.push_console_entry(ConsoleEntry::warn(

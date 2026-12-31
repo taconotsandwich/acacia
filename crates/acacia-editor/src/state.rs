@@ -108,6 +108,7 @@ mod node_transforms;
 mod node_validation;
 #[path = "state/operation_scopes.rs"]
 mod operation_scopes;
+pub(crate) use operation_scopes::OperationScopeError;
 #[path = "state/reference_field_commands.rs"]
 mod reference_field_commands;
 #[path = "state/refreshed_assets.rs"]

@@ -152,6 +152,8 @@ pub use error::EditorProjectError;
 pub use input_assets::{InputRenameTarget, rename_input_journaled};
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
+#[cfg(test)]
+pub(crate) use journal::{replay_counts, reset_replay_counts};
 pub use lifecycle::{
     LoadedProjectInfo, create_project_into_state, load_project_world_file, open_project_into_state,
     open_project_into_state_with_progress, save_project_world_from_state,

@@ -1,3 +1,5 @@
+#[cfg(test)]
+use std::cell::Cell;
 use std::path::PathBuf;
 
 use acacia_asset::Sha256Digest;
@@ -8,6 +10,36 @@ use crate::{EditorHistoryReplay, EditorTransactionId};
 
 use super::EditorProjectError;
 use super::paths::{apply_asset_file_moves, write_project_file_atomically};
+
+#[cfg(test)]
+thread_local! {
+    static REPLAY_FILE_WRITES: Cell<usize> = const { Cell::new(0) };
+    static REPLAY_GENERATION_SWITCHES: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_replay_counts() {
+    REPLAY_FILE_WRITES.with(|count| count.set(0));
+    REPLAY_GENERATION_SWITCHES.with(|count| count.set(0));
+}
+
+#[cfg(test)]
+pub(crate) fn replay_counts() -> (usize, usize) {
+    (
+        REPLAY_FILE_WRITES.with(Cell::get),
+        REPLAY_GENERATION_SWITCHES.with(Cell::get),
+    )
+}
+
+#[cfg(test)]
+fn record_replay_file_write() {
+    REPLAY_FILE_WRITES.with(|count| count.set(count.get() + 1));
+}
+
+#[cfg(test)]
+fn record_replay_generation_switch() {
+    REPLAY_GENERATION_SWITCHES.with(|count| count.set(count.get() + 1));
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetFilesystemOperation {
@@ -88,6 +120,79 @@ impl AssetFilesystemOperation {
                 .any(|rewrite| rewrite.before_bytes.as_deref() != Some(rewrite.after_bytes.as_slice()))
     }
 
+    /// Whether this operation only rewrites existing files in place, with no
+    /// file moves, creations, deletions, or metadata-only registry transitions.
+    pub(crate) fn is_pure_rewrite(&self) -> bool {
+        self.moves.is_empty()
+            && !self.rewrites.is_empty()
+            && self.rewrites.iter().all(|rewrite| rewrite.before_bytes.is_some())
+    }
+
+    /// Whether `incoming` can coalesce onto this pure-rewrite run without
+    /// crossing a barrier, generation gap, or external edit to a touched file.
+    pub(crate) fn can_coalesce_rewrite(&self, incoming: &Self) -> bool {
+        if !self.moves.is_empty()
+            || !incoming.moves.is_empty()
+            || !self.rewrites.iter().all(|rewrite| rewrite.before_bytes.is_some())
+            || !incoming.rewrites.iter().all(|rewrite| rewrite.before_bytes.is_some())
+            || self.project_dir != incoming.project_dir
+            || self.after_generation_sha256 != incoming.before_generation_sha256
+        {
+            return false;
+        }
+        let no_duplicate_targets = incoming.rewrites.iter().enumerate().all(|(index, rewrite)| {
+            incoming.rewrites[..index]
+                .iter()
+                .all(|earlier| earlier.file != rewrite.file)
+        });
+        if !no_duplicate_targets {
+            return false;
+        }
+        incoming.rewrites.iter().all(|next| {
+            self.rewrites
+                .iter()
+                .find(|existing| existing.file == next.file)
+                .is_none_or(|existing| next.before_bytes.as_deref() == Some(existing.after_bytes.as_slice()))
+        })
+    }
+
+    /// Fold `incoming` into this pure-rewrite run, keeping each touched file's
+    /// first "before" bytes and latest "after" bytes and dropping any file
+    /// whose final bytes match its first "before" bytes.
+    pub(crate) fn coalesce_rewrite(&mut self, incoming: Self) {
+        debug_assert!(self.can_coalesce_rewrite(&incoming));
+        self.after_generation_sha256 = incoming.after_generation_sha256;
+        for next in incoming.rewrites {
+            if let Some(index) = self.rewrites.iter().position(|existing| existing.file == next.file) {
+                let existing = &mut self.rewrites[index];
+                existing.reimport_file = next.reimport_file;
+                existing.asset_id = next.asset_id;
+                existing.after_bytes = next.after_bytes;
+                if existing.before_bytes.as_deref() == Some(existing.after_bytes.as_slice()) {
+                    self.rewrites.remove(index);
+                }
+            } else if next.before_bytes.as_deref() != Some(next.after_bytes.as_slice()) {
+                self.rewrites.push(next);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn retained_byte_copies(&self) -> usize {
+        self.rewrites
+            .iter()
+            .map(|rewrite| usize::from(rewrite.before_bytes.is_some()) + 1)
+            .sum()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.rewrites
+            .iter()
+            .map(|rewrite| rewrite.before_bytes.as_ref().map_or(0, Vec::len) + rewrite.after_bytes.len())
+            .sum()
+    }
+
     pub fn undo(&self, import_service: &ProjectImportService) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.replay(import_service, true)
     }
@@ -143,7 +248,15 @@ impl AssetFilesystemOperation {
                 written.push((file, held));
                 Ok(())
             })
-            .and_then(|()| activation.commit().map(drop).map_err(EditorProjectError::from));
+            .and_then(|()| {
+                activation
+                    .commit()
+                    .map(|_| {
+                        #[cfg(test)]
+                        record_replay_generation_switch();
+                    })
+                    .map_err(EditorProjectError::from)
+            });
         if let Err(error) = replayed {
             return Err(take_back_files(error, Some(&self.project_dir), &written, &moves));
         }
@@ -250,7 +363,10 @@ fn set_project_file(
             if let Some(parent) = file.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            write_project_file_atomically(file, bytes)
+            write_project_file_atomically(file, bytes)?;
+            #[cfg(test)]
+            record_replay_file_write();
+            Ok(())
         }
         None => {
             std::fs::remove_file(file)?;

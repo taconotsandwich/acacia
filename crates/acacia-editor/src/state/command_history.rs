@@ -104,10 +104,52 @@ impl EditorState {
         self.history.scopes.outermost_label()
     }
 
-    /// End every scope past `depth`, innermost first, and return the label
-    /// of the outermost one ended.
-    pub(crate) fn end_operation_scopes_past(&mut self, depth: usize) -> Option<String> {
-        self.history.end_scopes_past(depth)
+    pub(crate) fn operation_scope_label_at(&self, depth: usize) -> Option<&str> {
+        self.history.scopes.label_at(depth)
+    }
+
+    pub(crate) fn innermost_operation_scope_id(&self) -> Option<u64> {
+        self.history.scopes.innermost_id()
+    }
+
+    pub(crate) fn innermost_operation_scope_start(&self) -> Option<usize> {
+        self.history.scopes.innermost_recorded_start()
+    }
+
+    pub(crate) fn has_open_operation_scope(&self, id: u64) -> bool {
+        self.history.scopes.has_open(id)
+    }
+
+    pub(crate) fn parent_and_innermost_scope_starts(&self, id: u64) -> Option<(usize, usize)> {
+        self.history.scopes.parent_and_innermost_starts(id)
+    }
+
+    pub(crate) fn last_scope_assets_tx_before(
+        &self,
+        start: usize,
+        tx: EditorTransactionId,
+    ) -> Option<EditorTransactionId> {
+        self.history.scopes.last_assets_tx_before(start, tx)
+    }
+
+    pub(crate) fn last_scope_assets_tx_in(&self, start: usize, end: usize) -> Option<EditorTransactionId> {
+        self.history.scopes.last_assets_tx_in(start, end)
+    }
+
+    pub(crate) fn first_scope_assets_tx_from(&self, start: usize) -> Option<EditorTransactionId> {
+        self.history.scopes.first_assets_tx_from(start)
+    }
+
+    pub(crate) fn merge_scope_asset_command(
+        &mut self,
+        kept_tx: EditorTransactionId,
+        absorbed_tx: EditorTransactionId,
+    ) -> bool {
+        self.history.scopes.merge_asset_command(kept_tx, absorbed_tx)
+    }
+
+    pub(crate) fn drop_scope_asset_command(&mut self, tx: EditorTransactionId) -> bool {
+        self.history.scopes.drop_asset_command(tx)
     }
 
     /// Keep `previous`'s open scopes open on this state's history, which

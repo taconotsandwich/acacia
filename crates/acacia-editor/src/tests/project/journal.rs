@@ -330,3 +330,58 @@ fn undoing_created_file_under_assets_keeps_assets_dir_and_prunes_empty_subfolder
     nested_op.redo(&service).unwrap();
     assert_eq!(std::fs::read(&nested_file).unwrap(), b"nested");
 }
+
+#[test]
+fn pure_rewrite_coalescing_guards_barriers_mismatches_and_roundtrips() {
+    let dir = tempfile::tempdir().unwrap();
+    let file_a = dir.path().join("a.txt");
+    let file_b = dir.path().join("b.txt");
+    let gen0 = acacia_asset::hash_bytes(b"g0");
+    let gen1 = acacia_asset::hash_bytes(b"g1");
+    let gen2 = acacia_asset::hash_bytes(b"g2");
+
+    // Creation (before_bytes == None) is a barrier, never a pure rewrite.
+    let create = operation(&file_a, None);
+    assert!(!create.is_pure_rewrite());
+
+    // Metadata-only op (no rewrites) is a barrier.
+    let metadata_only = AssetFilesystemOperation::unchanged("Labels".into(), dir.path().to_path_buf(), gen0.clone());
+    assert!(!metadata_only.is_pure_rewrite());
+
+    // Move op is a barrier.
+    let mut moved = operation(&file_a, Some(b"v0".to_vec()));
+    moved.moves.push(AssetFileMove {
+        from: file_a.clone(),
+        to: file_b.clone(),
+    });
+    assert!(!moved.is_pure_rewrite());
+
+    // Chained pure rewrites coalesce, keeping first before and latest after.
+    let mut first = operation(&file_a, Some(b"v0".to_vec()));
+    first.before_generation_sha256 = gen0.clone();
+    first.after_generation_sha256 = gen1.clone();
+    first.rewrites[0].after_bytes = b"v1".to_vec();
+    assert!(first.is_pure_rewrite());
+
+    // Generation gap refuses coalescing.
+    let mut wrong_gen = operation(&file_a, Some(b"v1".to_vec()));
+    wrong_gen.before_generation_sha256 = gen2.clone();
+    wrong_gen.after_generation_sha256 = gen2.clone();
+    assert!(!first.can_coalesce_rewrite(&wrong_gen));
+
+    // Mid-scope external edit mismatch (before_bytes != previous after_bytes) refuses coalescing.
+    let mut external_mismatch = operation(&file_a, Some(b"external".to_vec()));
+    external_mismatch.before_generation_sha256 = gen1.clone();
+    external_mismatch.after_generation_sha256 = gen2.clone();
+    assert!(!first.can_coalesce_rewrite(&external_mismatch));
+
+    // Roundtrip back to v0 drops the file and leaves has_effect() false when generation matches.
+    let mut back = operation(&file_a, Some(b"v1".to_vec()));
+    back.before_generation_sha256 = gen1.clone();
+    back.after_generation_sha256 = gen0.clone();
+    back.rewrites[0].after_bytes = b"v0".to_vec();
+    assert!(first.can_coalesce_rewrite(&back));
+    first.coalesce_rewrite(back);
+    assert!(first.rewrites.is_empty());
+    assert!(!first.has_effect());
+}
