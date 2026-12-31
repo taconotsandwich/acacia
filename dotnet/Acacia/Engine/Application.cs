@@ -16,7 +16,7 @@ public static class Application
             {
                 return NativeMethods.acacia_application_is_exited() == 0;
             }
-            catch (DllNotFoundException)
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
             {
                 return true;
             }

@@ -141,6 +141,7 @@ internal static partial class NativeEditorHostWire
             ),
             bool typed => EditorHostWireValue.Bool(typed),
             string typed => EditorHostWireValue.String(typed),
+            Vector3 typed => ToWireVector3(typed),
             AssetId typed => EditorHostWireValue.String(typed.ToString()),
             NodeRef typed => EditorHostWireValue.String(typed.ToString()),
             WorldDocumentId typed => EditorHostWireValue.String(typed.ToString()),
