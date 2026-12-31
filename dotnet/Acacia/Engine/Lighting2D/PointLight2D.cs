@@ -183,6 +183,31 @@ public sealed partial class PointLight2D : Component2D
         }
     }
 
+    /// <summary>
+    /// The texture that shapes this light, or <see cref="TextureRef.Empty"/> for none. Its color times its
+    /// alpha scales the light over the square the radius spans around the light, and the square turns with
+    /// the node. Any reference is taken: one that names no live texture shapes nothing.
+    /// </summary>
+    public TextureRef Cookie
+    {
+        get
+        {
+            unsafe
+            {
+                return TextureRef.FromFfi(ReadData().Cookie);
+            }
+        }
+        set
+        {
+            var data = ReadData();
+            unsafe
+            {
+                data.Cookie = value.ToFfi();
+            }
+            WriteData(data);
+        }
+    }
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

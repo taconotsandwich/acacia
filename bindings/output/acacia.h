@@ -1166,38 +1166,6 @@ struct acacia_disc_light {
     acacia_light_bake_mode bake_mode;
 };
 
-struct acacia_point_light2_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float radius;
-    float falloff;
-    float dither;
-    uint32_t falloff_bands;
-    float shadow_strength;
-    float shadow_softness;
-    uint32_t target_sort_layers[8];
-    uint8_t casts_shadows;
-};
-
-struct acacia_spot_light2_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float radius;
-    float falloff;
-    float inner_angle;
-    float outer_angle;
-    float dither;
-    uint32_t falloff_bands;
-    float shadow_strength;
-    float shadow_softness;
-    uint32_t target_sort_layers[8];
-    uint8_t casts_shadows;
-};
-
 struct acacia_directional_light2_d {
     float color_r;
     float color_g;
@@ -2202,6 +2170,40 @@ struct acacia_texture_ref {
     uint8_t _pad[7];
     uint64_t handle;
     uint8_t asset_id[16];
+};
+
+struct acacia_point_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+    float dither;
+    uint32_t falloff_bands;
+    float shadow_strength;
+    float shadow_softness;
+    uint32_t target_sort_layers[8];
+    uint8_t casts_shadows;
+    acacia_texture_ref cookie;
+};
+
+struct acacia_spot_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+    float inner_angle;
+    float outer_angle;
+    float dither;
+    uint32_t falloff_bands;
+    float shadow_strength;
+    float shadow_softness;
+    uint32_t target_sort_layers[8];
+    uint8_t casts_shadows;
+    acacia_texture_ref cookie;
 };
 
 struct acacia_tween_start_ffi {

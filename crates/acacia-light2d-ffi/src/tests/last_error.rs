@@ -48,6 +48,19 @@ fn the_last_error_names_only_the_value_the_last_set_refused() {
         reads(&mut world, || set(entity, Some(&bad_flag))),
         (StatusCode::InvalidArgument, 255)
     );
+
+    let bad_cookie = FfiPointLight2D {
+        cookie: FfiTextureRef {
+            kind: 9,
+            ..FfiTextureRef::default()
+        },
+        ..data
+    };
+    assert_eq!(reads(&mut world, || set(entity, Some(&refused))), radius);
+    assert_eq!(
+        reads(&mut world, || set(entity, Some(&bad_cookie))),
+        (StatusCode::InvalidArgument, 255)
+    );
 }
 
 #[test]

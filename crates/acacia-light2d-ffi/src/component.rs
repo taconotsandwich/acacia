@@ -2,10 +2,12 @@ use core::cell::Cell;
 use core::fmt;
 
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
-use acacia_core::Color;
+use acacia_core::engine::{TextureRefWireError, asset_id_from_bytes, texture_ref_from_wire};
+use acacia_core::{Color, TextureRef};
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D, SpotLight2D};
 use acacia_scripting_core::checked_write::{read_component, write_component_with_status};
+use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 
@@ -36,6 +38,9 @@ enum RecordError {
     /// A flag byte with no meaning, named by its message. No Rust setter takes
     /// such a value, so only the C ABI can meet one.
     Undefined(&'static str),
+    /// A cookie whose fields name no texture reference. No Rust setter takes
+    /// such a value either.
+    Cookie(TextureRefWireError),
     /// A value the component's own setter refuses.
     Value(Light2DError),
 }
@@ -44,6 +49,7 @@ impl fmt::Display for RecordError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Undefined(message) => f.write_str(message),
+            Self::Cookie(error) => write!(f, "2D light cookie: {error}"),
             Self::Value(error) => error.fmt(f),
         }
     }
@@ -55,10 +61,15 @@ impl From<Light2DError> for RecordError {
     }
 }
 
+fn decode_cookie(cookie: &FfiTextureRef) -> Result<TextureRef, RecordError> {
+    texture_ref_from_wire(cookie.kind, cookie.handle, asset_id_from_bytes(cookie.asset_id)).map_err(RecordError::Cookie)
+}
+
 fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
     if data.casts_shadows > 1 {
         return Err(RecordError::Undefined("2D light casts_shadows must be 0 or 1"));
     }
+    let cookie = decode_cookie(&data.cookie)?;
     Ok(PointLight2D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
@@ -69,7 +80,8 @@ fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
         .with_casts_shadows(data.casts_shadows != 0)
         .with_shadow_strength(data.shadow_strength)?
         .with_shadow_softness(data.shadow_softness)?
-        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
+        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers))
+        .with_cookie(cookie))
 }
 
 pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
@@ -87,6 +99,7 @@ pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
         shadow_softness: light.shadow_softness(),
         target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
         casts_shadows: u8::from(light.casts_shadows()),
+        cookie: light.cookie().into(),
     }
 }
 
@@ -94,6 +107,7 @@ fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
     if data.casts_shadows > 1 {
         return Err(RecordError::Undefined("2D light casts_shadows must be 0 or 1"));
     }
+    let cookie = decode_cookie(&data.cookie)?;
     Ok(SpotLight2D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
@@ -107,7 +121,8 @@ fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
         .with_casts_shadows(data.casts_shadows != 0)
         .with_shadow_strength(data.shadow_strength)?
         .with_shadow_softness(data.shadow_softness)?
-        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers)))
+        .with_target_sort_layers(acacia_light2d::engine::bitset_to_sort_layers(data.target_sort_layers))
+        .with_cookie(cookie))
 }
 
 pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
@@ -127,6 +142,7 @@ pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
         shadow_softness: light.shadow_softness(),
         target_sort_layers: acacia_light2d::engine::sort_layers_to_bitset(light.target_sort_layers()),
         casts_shadows: u8::from(light.casts_shadows()),
+        cookie: light.cookie().into(),
     }
 }
 

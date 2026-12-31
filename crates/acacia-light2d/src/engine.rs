@@ -6,7 +6,7 @@
 //! them, refuse the same values.
 
 use acacia_app::SortLayer;
-use acacia_core::Color;
+use acacia_core::{Color, TextureRef};
 use glam::{Vec2, Vec3};
 
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
@@ -172,6 +172,12 @@ pub fn apply_set_point_light_2d_target_sort_layers(target: &mut PointLight2D, la
     target.target_sort_layers = layers;
 }
 
+/// Every texture reference is a cookie the light takes, the nil one for none,
+/// so the write has no check.
+pub fn apply_set_point_light_2d_cookie(target: &mut PointLight2D, cookie: TextureRef) {
+    target.cookie = cookie;
+}
+
 pub fn check_set_spot_light_2d_color(_current: &SpotLight2D, color: Color) -> Result<Color, Light2DError> {
     check_color(color)
 }
@@ -280,6 +286,12 @@ pub fn check_set_spot_light_2d_target_sort_layers(_current: &SpotLight2D, layers
 
 pub fn apply_set_spot_light_2d_target_sort_layers(target: &mut SpotLight2D, layers: Vec<SortLayer>) {
     target.target_sort_layers = layers;
+}
+
+/// Every texture reference is a cookie the light takes, the nil one for none,
+/// so the write has no check.
+pub fn apply_set_spot_light_2d_cookie(target: &mut SpotLight2D, cookie: TextureRef) {
+    target.cookie = cookie;
 }
 
 pub fn check_set_directional_light_2d_color(

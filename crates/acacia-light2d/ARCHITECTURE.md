@@ -11,8 +11,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - Owns `PointLight2D`, `SpotLight2D`, `DirectionalLight2D`, `AmbientLight`
   and `ShadowCaster` (including `falloff_bands`, `dither`, `casts_shadows`,
-  `shadow_strength`, `shadow_softness`, `target_sort_layers`, and spot
-  `inner_angle`/`outer_angle`) with their node descriptors.
+  `shadow_strength`, `shadow_softness`, `target_sort_layers`, the point/spot
+  `cookie`, and spot `inner_angle`/`outer_angle`) with their node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.
@@ -29,7 +29,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
 | `components`, `viewport` | The light and caster components (private fields with accessors); `LightActive2D`, `LightViewport2D` |
 | `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field and `ShadowCaster` shape; `Light2DError`, one variant per rule |
-| `node_descriptors` | Node descriptors; colour, direction and `TargetSortLayersField` key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
+| `node_descriptors` | Node descriptors; colour, direction, `TargetSortLayersField` and cookie key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame`, `GeneratedShadowOccluders2D` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
 | `render_feature` | `AcaciaLightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
@@ -104,6 +104,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
    and caster run the pair and return `Light2DError`; the C ABI and Rust
    scripts write through them. A refused write changes nothing. A light
    read from a file meets no rule. Nothing in `engine` adds a component.
+   A `cookie` has no check; only an asset one is saved; no pass reads it.
 8. Light colors are encoded in sRGB: `color()` and `set_color` move the
    channels of a `Color` as they are and leave its alpha out, and
    `prepare_lights_2d` decodes them to the linear light the shaders sum.

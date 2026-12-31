@@ -72,8 +72,8 @@ Package: `acacia-lighting2d`. Zone: tooling.
   the way the light travels, every selected light takes the accent, hiding
   the lighting group or leaving the 2D view hides the shapes, every 2D
   light is marked with the light icon, and a World View that loads a node's
-  2D light keeps its radius, cone and shadow settings and shows an icon a
-  click selects until the lighting gizmos hide.
+  2D light keeps its radius, cone, shadow settings and cookie and shows
+  an icon a click selects until the lighting gizmos hide.
 - Steps: `breadth.acacia-light2d-editor`.
 
 ## Entry points

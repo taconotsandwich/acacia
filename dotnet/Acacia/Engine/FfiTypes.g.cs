@@ -2116,6 +2116,7 @@ internal unsafe struct FfiPointLight2D
     public float ShadowSoftness;
     public fixed uint TargetSortLayers[8];
     public byte CastsShadows;
+    public FfiTextureRef Cookie;
 }
 
 #endif
@@ -2137,6 +2138,7 @@ internal unsafe struct FfiSpotLight2D
     public float ShadowSoftness;
     public fixed uint TargetSortLayers[8];
     public byte CastsShadows;
+    public FfiTextureRef Cookie;
 }
 
 #endif

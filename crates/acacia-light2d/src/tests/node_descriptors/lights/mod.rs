@@ -4,6 +4,8 @@ use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 
+mod cookie;
+
 /// The `DescriptorId` and every `FieldId` of `AmbientLight`, spelled out.
 ///
 /// These UUIDs are a cross-process contract: baked node files and the managed
@@ -74,6 +76,8 @@ field 10 ShadowSoftness
   id c32e0091-38e8-5274-a557-6b31ae1893ac
 field 11 TargetSortLayers
   id 4c3db4c2-3610-5297-9a5f-2001a1fe0c00
+field 12 Cookie
+  id d6185652-e48c-5936-b6d4-ad935b1c58cd
 ";
 
 /// The `DescriptorId` and every `FieldId` of `SpotLight2D`.
@@ -108,6 +112,8 @@ field 12 ShadowSoftness
   id ba79bb02-2f13-50e3-bf1e-e26b96125eec
 field 13 TargetSortLayers
   id 5b2a9f10-84da-5df9-9ca2-0c2d61c083b9
+field 14 Cookie
+  id ff862cbe-cad1-5c92-ad7c-0432fa258994
 ";
 
 /// The authored table a freshly added `AmbientLight` starts from.
@@ -137,6 +143,7 @@ table
   ColorB = float 1.0
   ColorG = float 1.0
   ColorR = float 1.0
+  Cookie = string \"\"
   Dither = float 0.0
   Falloff = float 1.0
   FalloffBands = int 0
@@ -285,6 +292,7 @@ fn point_descriptor_round_trips() {
             shadow_strength: 0.4,
             shadow_softness: 0.6,
             target_sort_layers: vec![SortLayer::new(0), SortLayer::new(3), SortLayer::new(255)],
+            cookie: acacia_core::TextureRef::nil(),
         },
     );
 
@@ -438,6 +446,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
             shadow_strength: 0.4,
             shadow_softness: 0.7,
             target_sort_layers: vec![SortLayer::new(5), SortLayer::new(9)],
+            cookie: acacia_core::TextureRef::nil(),
         },
     );
 

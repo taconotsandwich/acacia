@@ -1,5 +1,7 @@
 use crate::component::{encode_ambient, encode_directional, encode_point, encode_spot};
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
+use acacia_core::AssetId;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
@@ -9,6 +11,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
+use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
@@ -35,6 +38,11 @@ fn setup_world() -> World {
 fn read<T: Copy>(get: for<'a> extern "C" fn(FfiEntity, Out<'a, T>) -> StatusCode, entity: FfiEntity, mut out: T) -> T {
     assert_eq!(get(entity, Out::from(&mut out)), StatusCode::Ok);
     out
+}
+
+/// The cookie record of the reference that names `parts`.
+fn cookie(parts: TextureRefParts) -> FfiTextureRef {
+    texture_ref_from_parts(parts).into()
 }
 
 fn point(entity: FfiEntity) -> FfiPointLight2D {
@@ -83,6 +91,7 @@ fn lights_round_trip_through_their_own_exports() {
             shadow_softness: 0.4,
             target_sort_layers: [1 << 3, 0, 0, 0, 0, 0, 0, 1 << 31],
             casts_shadows: 0,
+            cookie: cookie(TextureRefParts::Asset(AssetId::new())),
         };
         let spot_data = FfiSpotLight2D {
             color_r: 0.25,
@@ -99,6 +108,7 @@ fn lights_round_trip_through_their_own_exports() {
             shadow_softness: 0.3,
             target_sort_layers: [1 << 1, 1, 0, 0, 0, 0, 0, 0],
             casts_shadows: 1,
+            cookie: cookie(TextureRefParts::Runtime(7)),
         };
         let directional_data = FfiDirectionalLight2D {
             color_r: 0.9,
@@ -169,6 +179,7 @@ fn lights_round_trip_through_their_own_exports() {
                     .collect::<Vec<_>>(),
                 vec![3, 255]
             );
+            assert_eq!(FfiTextureRef::from(point_light.cookie()), point_data.cookie);
             let spot_light = world.get_component::<SpotLight2D>(entity).unwrap();
             assert_eq!(spot_light.inner_angle(), 1.0);
             assert_eq!(spot_light.outer_angle(), 1.5);
@@ -177,6 +188,7 @@ fn lights_round_trip_through_their_own_exports() {
             assert!(spot_light.casts_shadows());
             assert_eq!(spot_light.shadow_strength(), 0.7);
             assert_eq!(spot_light.shadow_softness(), 0.3);
+            assert_eq!(FfiTextureRef::from(spot_light.cookie()), spot_data.cookie);
             assert_eq!(
                 spot_light
                     .target_sort_layers()
@@ -326,6 +338,26 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                 },
                 "2D light casts_shadows must be 0 or 1",
             ),
+            (
+                FfiPointLight2D {
+                    cookie: FfiTextureRef {
+                        kind: 9,
+                        ..FfiTextureRef::default()
+                    },
+                    ..point_data
+                },
+                "2D light cookie: 9 is not a texture kind",
+            ),
+            (
+                FfiPointLight2D {
+                    cookie: FfiTextureRef {
+                        handle: 3,
+                        ..cookie(TextureRefParts::Asset(AssetId::new()))
+                    },
+                    ..point_data
+                },
+                "2D light cookie: a texture asset carries no handle",
+            ),
         ] {
             assert_eq!(
                 acacia_point_light2d_set(entity.into(), Some(&invalid)),
@@ -363,6 +395,26 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                     ..spot_data
                 },
                 "2D light casts_shadows must be 0 or 1",
+            ),
+            (
+                FfiSpotLight2D {
+                    cookie: FfiTextureRef {
+                        kind: 9,
+                        ..FfiTextureRef::default()
+                    },
+                    ..spot_data
+                },
+                "2D light cookie: 9 is not a texture kind",
+            ),
+            (
+                FfiSpotLight2D {
+                    cookie: FfiTextureRef {
+                        handle: 3,
+                        ..cookie(TextureRefParts::Asset(AssetId::new()))
+                    },
+                    ..spot_data
+                },
+                "2D light cookie: a texture asset carries no handle",
             ),
         ] {
             assert_eq!(
@@ -453,6 +505,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             shadow_softness: 0.3,
             target_sort_layers: [1 << 5, 0, 0, 0, 0, 0, 0, 0],
             casts_shadows: 0,
+            cookie: cookie(TextureRefParts::RenderAsset(AssetId::new())),
         };
         let written_spot = FfiSpotLight2D {
             color_r: 0.2,
@@ -469,6 +522,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             shadow_softness: 0.2,
             target_sort_layers: [1 << 2, 0, 0, 0, 0, 0, 0, 0],
             casts_shadows: 0,
+            cookie: cookie(TextureRefParts::Render(9)),
         };
         enter_deferred();
         begin_script_overlay();
@@ -499,11 +553,13 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             assert!(!applied.casts_shadows());
             assert_eq!(applied.shadow_strength(), written.shadow_strength);
             assert_eq!(applied.shadow_softness(), written.shadow_softness);
+            assert_eq!(FfiTextureRef::from(applied.cookie()), written.cookie);
             let applied_spot = world.get_component::<SpotLight2D>(entity).unwrap();
             assert_eq!(applied_spot.intensity(), written_spot.intensity);
             assert_eq!(applied_spot.inner_angle(), written_spot.inner_angle);
             assert_eq!(applied_spot.outer_angle(), written_spot.outer_angle);
             assert!(!applied_spot.casts_shadows());
+            assert_eq!(FfiTextureRef::from(applied_spot.cookie()), written_spot.cookie);
         });
     })
     .expect("no world is bound");
