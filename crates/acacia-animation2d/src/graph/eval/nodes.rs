@@ -299,7 +299,15 @@ impl Evaluation2D<'_, '_, '_, '_> {
                 (Some((l_off, l_prev, l_next, _, _)), Some(_)) if *l_off == offset => (*l_prev, *l_next),
                 (Some((_, _, _, Some(l_clip), l_time)), Some(sync_cfg)) => {
                     let prev = read_f32(self.state, offset);
-                    let next = synced_follower_cursor(prev, *l_time, l_clip, &clip, sync_cfg);
+                    let next = synced_follower_cursor(
+                        prev,
+                        *l_time,
+                        l_clip.sync_markers(),
+                        clip.sync_markers(),
+                        l_clip.duration(),
+                        clip.duration(),
+                        sync_cfg.marker_based,
+                    );
                     (prev, next)
                 }
                 _ => {

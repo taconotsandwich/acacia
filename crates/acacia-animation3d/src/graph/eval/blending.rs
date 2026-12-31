@@ -71,7 +71,15 @@ pub(super) fn sample_synced_entries_1d(
             leader_clip.as_ref(),
             resolve_clip_asset(ctx.asset_server, entry.clip.clip_id),
         ) {
-            synced_follower_cursor(previous, leader_time, leader_clip, &follower_clip, sync)
+            synced_follower_cursor(
+                previous,
+                leader_time,
+                &leader_clip.sync_markers,
+                &follower_clip.sync_markers,
+                leader_clip.duration,
+                follower_clip.duration,
+                sync.marker_based,
+            )
         } else {
             previous + ctx.delta_time
         };
@@ -125,7 +133,15 @@ pub(super) fn sample_synced_entries_2d(
             leader_clip.as_ref(),
             resolve_clip_asset(ctx.asset_server, entry.clip.clip_id),
         ) {
-            synced_follower_cursor(previous, leader_time, leader_clip, &follower_clip, sync)
+            synced_follower_cursor(
+                previous,
+                leader_time,
+                &leader_clip.sync_markers,
+                &follower_clip.sync_markers,
+                leader_clip.duration,
+                follower_clip.duration,
+                sync.marker_based,
+            )
         } else {
             previous + ctx.delta_time
         };
@@ -141,32 +157,6 @@ pub(super) fn sample_synced_entries_2d(
     }
 
     (poses, deltas, combine_weighted_sampled_clips(&ranges, true))
-}
-
-pub(super) fn synced_follower_cursor(
-    previous_cursor: f32,
-    leader_time: f32,
-    leader_clip: &AnimationClip3D,
-    follower_clip: &AnimationClip3D,
-    sync: &SyncGroupConfig,
-) -> f32 {
-    let local_time = compute_sync_time(
-        leader_time,
-        &leader_clip.sync_markers,
-        &follower_clip.sync_markers,
-        leader_clip.duration,
-        follower_clip.duration,
-        sync.marker_based,
-    );
-    if follower_clip.duration <= 0.0 {
-        return local_time;
-    }
-    let cycle = (previous_cursor / follower_clip.duration).floor();
-    let mut cursor = cycle * follower_clip.duration + local_time;
-    while cursor + f32::EPSILON < previous_cursor {
-        cursor += follower_clip.duration;
-    }
-    cursor
 }
 
 pub(super) fn blend_root_motion(a: RootMotionDelta, b: RootMotionDelta, alpha: f32) -> RootMotionDelta {

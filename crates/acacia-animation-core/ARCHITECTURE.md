@@ -28,7 +28,7 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 | `clip_cursor`, `loop_mode` | `PlaybackDirection`, `ClipTiming`, `ClipPlaybackCursor`, `PlaybackStep`, `FrameOffsetsError`, `build_frame_offsets`, `playback_frame_at`, `playback_cycle_duration`, `playback_repeat_duration`; `LoopMode` (with `DescriptorField`) |
 | `update_mode`, `lod_mode`, `root_motion` | `AnimationUpdateMode` and `AnimationLodMode` (with `DescriptorField`); `RootMotionMode` |
 | `bone`, `montage`, `ragdoll` | `BoneIndex`, `BoneMask` and `BoneMaskLoader`; `SlotReplacement`, `MontageSection` and `MontageSectionError`; `RagdollPhase`, `RagdollState` and `RagdollTransitionError` |
-| `tags`, `sync`, `state_codec` | `TagPayload`, `AnimationTag`, `TagEventType`, `AnimationTagEvent`, `AnimationTagSample`, `ActiveTagTracker`; `SyncMarker`, `SyncGroupConfig`, `compute_sync_time`; canonical `ordered_map` serializer |
+| `tags`, `sync`, `state_codec` | `TagPayload`, `AnimationTag`, `TagEventType`, `AnimationTagEvent`, `AnimationTagSample`, `ActiveTagTracker`; `SyncMarker`, `SyncGroupConfig`, `compute_sync_time`, `synced_follower_cursor`; canonical `ordered_map` serializer |
 | `graph` | `AnimationNodeId`, `AnimationParameterId`, `AnimationSlotId`, `AnimationSlot`, `AnimationSlotDescriptor`, `AnimationParameterKind`, `AnimationParameterDescriptor`, `AnimationParameterName`, `ParameterLayout`, `AnimatorParameterLayout`, `AnimationParameters`, `OverriddenParameter`, typed parameter handles (`AnimationFloat`, `AnimationBool`, `AnimationInt`, `AnimationTrigger`), `AnimationState`, `AnimationFade`, `AnimationRestart`, `AnimationSeekEvents`, `AnimationSync`, `PlayStateOptions`, `FollowOnOptions`, `StateTarget`, `GraphInstanceError` |
 | `checkpoints` | `AnimationCheckpoint`, `AnimationCheckpointError`, `AnimationCheckpoints`, `CapturedCheckpoint`, `CheckpointCaptureFn` and `CheckpointDomains` |
 | `engine`, `src/script.rs` | Engine-internal field accessors, constructors, parameter-override stack helpers, `SPRITE_PLAYBACK_INSPECTION_DOMAIN`, checkpoint install/capture hooks, `EngineEventQueue` tag payload encoder and state-play validators; explicit opt-in script surface |
@@ -93,9 +93,10 @@ Package: `acacia-animation2d`, `acacia-animation3d`, `acacia-tilemap`. Zone: run
 ## Testing
 
 - Unit tests in `src/tests/` cover frame-offset clip traversal, `BoneMask`,
-  point and range tag tracking, sync-marker interpolation, `ParameterLayout`
-  and `AnimationParameters` revisions, `OverriddenParameter` owner stacks, and
-  host-vtable checkpoint capture/restore lifecycle.
+  point and range tag tracking, sync-marker interpolation, synced follower
+  cursors, `ParameterLayout` and `AnimationParameters` revisions,
+  `OverriddenParameter` owner stacks, and host-vtable checkpoint
+  capture/restore lifecycle.
 - Covered by `breadth.acacia-animation-core` (`--features physics`).
 
 ## Entry points
