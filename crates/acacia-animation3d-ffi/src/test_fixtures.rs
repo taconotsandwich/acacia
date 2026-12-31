@@ -290,3 +290,29 @@ pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdI
         .is_some()
     })
 }
+
+/// Give `entity` the morph targets `Blink` and `Smile`, already loaded, as a
+/// skinned mesh with blend shapes carries them.
+#[cfg(feature = "rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_blend_shapes_attach(entity: FfiEntity) -> bool {
+    acacia_ffi_abi::guard(|| {
+        let target = |name: &str| acacia_animation3d::MorphTarget {
+            name: name.to_string(),
+            default_weight: 0.0,
+            position_deltas: vec![[0.0, 0.1, 0.0]],
+            normal_deltas: vec![[0.0, 0.0, 0.0]],
+        };
+        let morphs = Handle::new(AssetId::new());
+        acacia_loader::engine::handle_set_loading(&morphs);
+        acacia_loader::engine::handle_set_loaded(
+            &morphs,
+            anim3d_engine::morph_target_data_new(1, vec![target("Blink"), target("Smile")]),
+        );
+        with_world_mut(|world| {
+            world.add_component(entity.into(), acacia_animation3d::MorphTargetRef { morphs });
+        })
+        .is_some()
+    })
+}

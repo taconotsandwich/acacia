@@ -73,7 +73,8 @@ Package: `acacia-animation3d`. Zone: runtime.
   it every ragdoll transition is refused. A ragdoll's mapping is authored
   on the prefab, never through the C ABI.
 - `test-fixtures`: the `acacia_test_animation_*` exports, which also load
-  sprite clips through `acacia-animation2d` and `acacia-animation2d-ffi`.
+  sprite clips through `acacia-animation2d` and `acacia-animation2d-ffi`,
+  and with `rendering3d` `acacia_test_blend_shapes_attach`.
 - `acacia-runtime` turns on all three; `benchmarks` exposes
   `AnimationDispatchWorkload` for `benches/animation_state_playback.rs`
   and `AnimationParameterWorkload` for `benches/animation_parameters.rs`.

@@ -3341,6 +3341,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-animation3d"], ["acacia-rendering3d"]]
+files = [
+  "BlendShapesTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-animation2d"], ["acacia-animation3d"]]
 files = [
   "AnimationGraphApiTests.cs",
