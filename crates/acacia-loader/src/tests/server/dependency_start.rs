@@ -132,3 +132,79 @@ fn one_tick_completes_every_parked_asset_whose_dependencies_have_loaded() {
     let states: Vec<_> = parked.iter().map(Handle::state).collect();
     assert_eq!(states, [AssetState::Loaded; 3]);
 }
+
+/// Tick the server until `handle` has left Loading, for at most a minute.
+fn settle_with_ticks(server: &AssetServer, handle: &Handle<TextAsset>) {
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(60);
+    while handle.state() == AssetState::Loading {
+        assert!(std::time::Instant::now() < deadline, "the asset settles");
+        server.process_dependencies();
+        std::thread::sleep(core::time::Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn a_chain_of_ten_thousand_dependencies_loads() {
+    let ids: Vec<AssetId> = (0..10_000).map(|_| AssetId::new()).collect();
+    let below: Vec<Vec<AssetId>> = (1..=ids.len()).map(|next| ids.get(next).copied().into_iter().collect()).collect();
+    let entries: Vec<(AssetId, &str, &[AssetId])> =
+        ids.iter().zip(&below).map(|(&id, below)| (id, "link", below.as_slice())).collect();
+    let (catalog, assets) = make_dep_catalog(&entries);
+    let (server, fetched) = counting_dependency_server(&catalog, assets);
+
+    let top = server.load::<TextAsset>(ids[0]);
+
+    let deadline = std::time::Instant::now() + core::time::Duration::from_secs(60);
+    while fetched.load(core::sync::atomic::Ordering::SeqCst) < ids.len() {
+        assert!(std::time::Instant::now() < deadline, "the whole chain is fetched without a tick");
+        std::thread::sleep(core::time::Duration::from_millis(1));
+    }
+    settle_with_ticks(&server, &top);
+    let states: Vec<_> = [ids[0], ids[ids.len() - 1]]
+        .into_iter()
+        .map(|id| server.get_untyped_handle(id).map(|handle| handle.state()))
+        .collect();
+    assert_eq!(states, [Some(AssetState::Loaded); 2]);
+    assert_eq!(fetched.load(core::sync::atomic::Ordering::SeqCst), ids.len());
+}
+
+#[test]
+fn every_asset_of_a_cycle_started_with_its_parent_reports_the_cycle() {
+    let cycle = [AssetId::new(), AssetId::new(), AssetId::new()];
+    let [first, second, third] = cycle;
+    let (catalog, assets) =
+        make_dep_catalog(&[(first, "first", &[second]), (second, "second", &[third]), (third, "third", &[first])]);
+    let (server, fetched) = counting_dependency_server(&catalog, assets);
+
+    let handle = server.load::<TextAsset>(first);
+
+    assert_eq!(fetched_without_a_tick(&fetched, 3), 3, "each asset of the cycle is fetched once");
+    settle_with_ticks(&server, &handle);
+    for id in cycle {
+        let error = server.get_untyped_handle(id).and_then(|handle| handle.error());
+        assert_eq!(
+            error.map(|error| error.to_string()),
+            Some(format!("provider error: cyclic dependency detected for {id}"))
+        );
+    }
+    assert_eq!(fetched_without_a_tick(&fetched, 3), 3);
+}
+
+#[test]
+fn a_dependency_of_many_parents_is_fetched_once() {
+    let top = AssetId::new();
+    let shared = AssetId::new();
+    let parents: Vec<AssetId> = (0..8).map(|_| AssetId::new()).collect();
+    let mut entries: Vec<(AssetId, &str, &[AssetId])> = vec![(top, "top", &parents), (shared, "shared", &[])];
+    let of_parent = [shared];
+    entries.extend(parents.iter().map(|&parent| (parent, "parent", of_parent.as_slice())));
+    let (catalog, assets) = make_dep_catalog(&entries);
+    let (server, fetched) = counting_dependency_server(&catalog, assets);
+
+    let handle = server.load::<TextAsset>(top);
+
+    assert_eq!(fetched_without_a_tick(&fetched, 10), 10, "the top, its 8 parents and the one they share");
+    settle_with_ticks(&server, &handle);
+    assert_eq!(handle.state(), AssetState::Loaded);
+    assert_eq!(fetched_without_a_tick(&fetched, 10), 10);
+}

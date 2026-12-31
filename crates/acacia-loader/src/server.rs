@@ -64,9 +64,11 @@ impl AssetLoadRecord {
 #[derive(Clone, Copy)]
 struct DependencyStarter {
     rust_type_id: TypeId,
-    /// Whether `start` would find what a load of the asset reads and decodes
-    /// with, so that it fails only later, when the asset is read or decoded.
-    can_start: fn(&AssetServer, AssetId) -> bool,
+    /// Start the load of an asset no handle tracks, if what it reads and
+    /// decodes with is found, so that it can fail only when it is read or
+    /// decoded. Gives the dependencies its catalog entry names, or `None`
+    /// when the load did not start or has failed already.
+    start_early: fn(&AssetServer, AssetId) -> Option<Vec<AssetId>>,
     start: fn(&AssetServer, AssetId) -> Result<(), AssetError>,
     #[cfg(feature = "authoring")]
     retry: fn(&AssetServer, AssetId),

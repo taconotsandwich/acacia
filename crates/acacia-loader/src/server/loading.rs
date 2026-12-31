@@ -16,23 +16,35 @@ use super::{
 impl AssetServer {
     pub(super) fn start_load<T: Asset>(&self, handle: &Handle<T>) {
         let id = handle.id();
-        handle.set_loading();
-        self.discovered_dependencies.remove(&id);
-
-        let source = match self.load_source::<T>(id) {
-            Ok(source) => source,
+        match self.load_source::<T>(id) {
+            Ok(source) => {
+                let dependencies = self.read_and_decode(handle, source);
+                self.start_catalog_dependencies(dependencies);
+            }
             Err(err) => {
+                handle.set_loading();
+                self.discovered_dependencies.remove(&id);
                 let err = Arc::new(err);
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
-                return;
             }
-        };
+        }
+    }
+
+    /// Read the asset of `handle` from `source` and decode it, on the loading
+    /// threads where there are any. Gives the dependencies its catalog entry
+    /// names, in the order its decode takes them in: none of them is started.
+    pub(super) fn read_and_decode<T: Asset>(&self, handle: &Handle<T>, source: LoadSource<'_>) -> Vec<AssetId> {
+        let id = handle.id();
+        handle.set_loading();
+        self.discovered_dependencies.remove(&id);
+
         let entry = source.entry.clone();
         let group_desc = source.group.clone();
         let loader = Arc::clone(source.loader);
         let provider = source.provider;
-        self.start_catalog_dependencies(&entry.dependencies);
+        let mut named_dependencies = entry.dependencies.clone();
+        normalize_asset_ids(&mut named_dependencies);
 
         let handle_clone = handle.clone();
         let tx = self.event_tx.clone();
@@ -119,6 +131,8 @@ impl AssetServer {
         {
             dispatch_loaded(provider.fetch(&group_desc, &fetch_entry));
         }
+
+        named_dependencies
     }
 
     pub(super) fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {
@@ -260,11 +274,13 @@ impl AssetServer {
     }
 
     /// Complete each parked load whose dependencies have all loaded and fail
-    /// each with a failed or missing one. Returns whether any settled.
+    /// each with a failed or missing one, the last parked first: an asset is
+    /// parked before those it depends on. Returns whether any settled.
     fn settle_pending_loads(&self, completions: &mut Vec<PendingLoad>) -> bool {
         let mut settled = false;
-        let mut i = 0;
-        while i < completions.len() {
+        let mut i = completions.len();
+        while i > 0 {
+            i -= 1;
             let all_loaded = completions[i].dep_ids.iter().all(|dep_id| {
                 self.handles
                     .get(dep_id)
@@ -295,8 +311,6 @@ impl AssetServer {
                 ));
                 self.fail_pending_load(pending, err);
                 settled = true;
-            } else {
-                i += 1;
             }
         }
         settled
@@ -393,22 +407,29 @@ impl AssetServer {
         })
     }
 
-    /// Start the dependencies the catalog names for an asset, so that they are
-    /// read while the asset is. They go in the order the asset's decode takes
-    /// them in, up to the first that cannot start: the decode stops there too
-    /// and fails the asset with what that dependency reports.
-    fn start_catalog_dependencies(&self, dependencies: &[AssetId]) {
-        let mut dependencies = dependencies.to_vec();
-        normalize_asset_ids(&mut dependencies);
-        for id in dependencies {
-            match self.dependency_to_start(id) {
-                Ok(Some(starter)) if (starter.can_start)(self, id) => {
-                    if (starter.start)(self, id).is_err() {
-                        return;
-                    }
+    /// Start the dependencies the catalog names for an asset and those of
+    /// each one started, so that all of them are read while the asset is. The
+    /// `dependencies` of one asset go in the order its decode takes them in,
+    /// up to the first that cannot start: the decode stops there too and fails
+    /// the asset with what that dependency reports. A catalog is input, so the
+    /// levels still to start are kept in a list: none is a call in a call.
+    fn start_catalog_dependencies(&self, dependencies: Vec<AssetId>) {
+        let mut levels = vec![dependencies.into_iter()];
+        while let Some(level) = levels.last_mut() {
+            let started = match level.next() {
+                Some(id) => match self.dependency_to_start(id) {
+                    Ok(Some(starter)) => (starter.start_early)(self, id),
+                    Ok(None) => Some(Vec::new()),
+                    Err(_) => None,
+                },
+                None => None,
+            };
+            match started {
+                Some(below) if below.is_empty() => {}
+                Some(below) => levels.push(below.into_iter()),
+                None => {
+                    levels.pop();
                 }
-                Ok(Some(_)) | Err(_) => return,
-                Ok(None) => {}
             }
         }
     }
