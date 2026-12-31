@@ -31,6 +31,16 @@ fn world_with_resources(sample_bias: u32) -> World {
 }
 
 pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
+    // One lookup of a resource by its type, as `World::get_resource` and a
+    // `Res` parameter both do.
+    criterion_case!(c, "ecs.resource.get", |b| {
+        let world = world_with_resources(sample_bias);
+        b.iter(|| {
+            world
+                .get_resource::<Scratch>()
+                .map(|scratch| std::hint::black_box(scratch.values[0]))
+        });
+    });
     // The two ways an exclusive system holds a resource next to the world:
     // taking it out and inserting it again, or a scope that leaves its box
     // where it is.
