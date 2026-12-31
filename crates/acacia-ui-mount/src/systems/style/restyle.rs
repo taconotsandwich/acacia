@@ -52,7 +52,7 @@ fn restyle_custom_property_readers_in_views(
         let Some(mut style) = styles.get_mut(child) else {
             continue;
         };
-        let dependencies = style.computed.custom_dependencies.clone();
+        let dependencies = style.computed().custom_dependencies.clone();
         let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
             Cow::Owned(
                 changed
@@ -73,8 +73,8 @@ fn restyle_custom_property_readers_in_views(
             }
             continue;
         }
-        let next_env = CustomProperties::inherit_changes(&style.computed.custom_properties, environment, &inherited);
-        style.computed.custom_properties = next_env.clone();
+        let next_env = CustomProperties::inherit_changes(&style.computed().custom_properties, environment, &inherited);
+        style.set_custom_properties(next_env.clone());
         restyle_custom_property_readers_in_views(elements, children, styles, layouts, child, &inherited, &next_env);
     }
 }
@@ -93,7 +93,7 @@ fn restyle_tooltip_custom_property_reader(
     let Some(mut style) = styles.get_mut(hint) else {
         return;
     };
-    let dependencies = style.computed.custom_dependencies.clone();
+    let dependencies = style.computed().custom_dependencies.clone();
     let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
         Cow::Owned(
             changed
@@ -114,8 +114,8 @@ fn restyle_tooltip_custom_property_reader(
         }
         return;
     }
-    let next_env = CustomProperties::inherit_changes(&style.computed.custom_properties, environment, &inherited);
-    style.computed.custom_properties = next_env;
+    let next_env = CustomProperties::inherit_changes(&style.computed().custom_properties, environment, &inherited);
+    style.set_custom_properties(next_env);
 }
 
 /// Mark the children of an element whose computed font size changed for restyling.
@@ -177,7 +177,7 @@ fn restyle_viewport_readers(world: &mut World, nodes: &[Entity], previous: Optio
         let Some(style) = styles.get(entity) else {
             continue;
         };
-        let dependencies = style.computed.unit_dependencies;
+        let dependencies = style.computed().unit_dependencies;
         if ((width_changed && dependencies.viewport_width()) || (height_changed && dependencies.viewport_height()))
             && let Some(mut layout) = layouts.get_mut(entity)
         {
@@ -195,7 +195,7 @@ fn restyle_safe_area_readers(world: &mut World, nodes: &[Entity], previous: Opti
     for &entity in nodes {
         if styles
             .get(entity)
-            .is_some_and(|s| s.computed.unit_dependencies.safe_area())
+            .is_some_and(|s| s.computed().unit_dependencies.safe_area())
             && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark_exactly(DirtyFlags::STYLE_DIRTY);
@@ -212,7 +212,7 @@ fn restyle_keyboard_inset_readers(world: &mut World, nodes: &[Entity], previous:
     for &entity in nodes {
         if styles
             .get(entity)
-            .is_some_and(|s| s.computed.unit_dependencies.keyboard_inset())
+            .is_some_and(|s| s.computed().unit_dependencies.keyboard_inset())
             && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark_exactly(DirtyFlags::STYLE_DIRTY);
@@ -230,7 +230,7 @@ fn restyle_reduced_motion_readers(world: &mut World, nodes: &[Entity], previous:
         let Some(style) = styles.get(entity) else {
             continue;
         };
-        if (!style.computed.animation_name.is_empty() || acacia_ui_style::declares_movement(&style.computed))
+        if (!style.computed().animation_name.is_empty() || acacia_ui_style::declares_movement(style.computed()))
             && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
@@ -290,9 +290,8 @@ fn restyle_root_font_readers_in_views(
         let Some(mut style) = styles.get_mut(child) else {
             continue;
         };
-        style.computed.root_font_size = root_font_size;
-        style.computed.root_line_height = root_line_height;
-        if style.computed.unit_dependencies.root_font()
+        style.set_root_font(root_font_size, root_line_height);
+        if style.computed().unit_dependencies.root_font()
             && let Some(mut layout) = layouts.get_mut(child)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);
@@ -312,13 +311,15 @@ pub(crate) fn restyle_font_metric_readers(
         return;
     }
     state.font_metrics = fonts.clone();
+    // A field clips its text to a line as tall as its font says.
+    state.marks.restacked();
     let nodes = collect_pre_order(world, state.root());
     let styles = world.component_view::<UIComputedStyle>();
     let mut layouts = world.component_view_mut::<UILayoutState>();
     for entity in nodes {
         if styles
             .get(entity)
-            .is_some_and(|s| s.computed.unit_dependencies.font_metrics())
+            .is_some_and(|s| s.computed().unit_dependencies.font_metrics())
             && let Some(mut layout) = layouts.get_mut(entity)
         {
             layout.mark(DirtyFlags::STYLE_DIRTY);

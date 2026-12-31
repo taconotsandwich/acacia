@@ -64,7 +64,10 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
 
     first.hovered_node = Some(panel);
     first.set_pseudo_state(&mut world, panel, PseudoState::HOVER);
-    world.get_component_mut::<UILayoutState>(panel).unwrap().scroll_offset = [0.0, 24.0];
+    world
+        .get_component_mut::<UILayoutState>(panel)
+        .unwrap()
+        .set_scroll_offset([0.0, 24.0]);
     assert_eq!(first.write_text_slot(&mut world, label, "written"), Ok(true));
     assert!(first.write_class_slot(&mut world, panel, "active", true));
     assert!(first.write_custom_state_slot(&mut world, panel, intern_custom_state("expanded"), true));
@@ -76,7 +79,7 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
         world.get::<UIControlState>(panel_b).unwrap().pseudo_state,
         PseudoState::empty()
     );
-    assert_eq!(world.get::<UILayoutState>(panel_b).unwrap().scroll_offset, [0.0, 0.0]);
+    assert_eq!(world.get::<UILayoutState>(panel_b).unwrap().scroll_offset(), [0.0, 0.0]);
     assert_eq!(second.direct_text_content(&world, label_b).as_deref(), Some("authored"));
     assert!(!second.classes_at(&world, panel_b).iter().any(|class| class == "active"));
     assert!(second.custom_states_at(&world, panel_b).is_empty());

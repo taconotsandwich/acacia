@@ -46,11 +46,9 @@ pub fn poison(world: &mut World, state: &mut MountedUIInstance, nodes: &[acacia_
         state.clear_dirty(world, entity, DirtyFlags::all());
     }
     for &node in nodes {
-        world
-            .get_component_mut::<crate::components::UIComputedStyle>(node)
-            .unwrap()
-            .computed
-            .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+        crate::test_support::systems::pin_computed(world, node, |style| {
+            style.width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+        });
     }
 }
 

@@ -27,11 +27,9 @@ fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
     }
     // A value nothing in the document writes, so surviving it proves the
     // element under the pinned font size was never restyled.
-    world
-        .get_component_mut::<crate::components::UIComputedStyle>(deep)
-        .unwrap()
-        .computed
-        .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    crate::test_support::systems::pin_computed(&mut world, deep, |style| {
+        style.width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    });
     state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
     resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
@@ -68,11 +66,9 @@ fn a_changed_root_font_size_restyles_the_rem_lengths_and_nothing_else() {
     for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
         state.clear_dirty(&mut world, node, DirtyFlags::all());
     }
-    world
-        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
-        .unwrap()
-        .computed
-        .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    crate::test_support::systems::pin_computed(&mut world, bystander, |style| {
+        style.width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    });
     state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
     resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
@@ -134,11 +130,9 @@ fn a_changed_root_line_height_restyles_the_rlh_lengths_and_nothing_else() {
     for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
         state.clear_dirty(&mut world, node, DirtyFlags::all());
     }
-    world
-        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
-        .unwrap()
-        .computed
-        .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    crate::test_support::systems::pin_computed(&mut world, bystander, |style| {
+        style.width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    });
     state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
     resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
@@ -194,11 +188,9 @@ fn new_fonts_restyle_the_ch_and_ex_lengths_and_nothing_else() {
     }
     // A value nothing in the document writes, so surviving it proves the
     // element that measured no font was never restyled.
-    world
-        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
-        .unwrap()
-        .computed
-        .height = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    crate::test_support::systems::pin_computed(&mut world, bystander, |style| {
+        style.height = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    });
     let fonts = acacia_text::FontSystem::new().metrics_source();
     crate::systems::style::restyle_font_metric_readers(&mut world, &mut state, &fonts);
     resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);

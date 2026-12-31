@@ -199,6 +199,7 @@ impl MountedUIInstance {
             popup.owner = owner;
             if moved {
                 popup.origin = None;
+                self.marks.restacked();
             }
             if modal_changed {
                 self.structural_readers.input_changed(node);

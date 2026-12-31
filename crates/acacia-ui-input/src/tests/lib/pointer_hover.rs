@@ -309,7 +309,7 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
         world
             .get::<acacia_ui_mount::components::UILayoutState>(across)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [0.0, 0.0],
         "a vertical wheel has nothing to move in a box that only scrolls across"
     );
@@ -320,7 +320,7 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
     let offset = world
         .get::<acacia_ui_mount::components::UILayoutState>(across)
         .unwrap()
-        .scroll_offset;
+        .scroll_offset();
     if cfg!(target_os = "macos") {
         // macOS turns a shifted wheel itself, so what it reports is already
         // the axis the user meant.

@@ -15,11 +15,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         world
             .get_component_mut::<crate::components::UILayoutState>(outer)
             .unwrap()
-            .scroll_offset = [3.0, 5.0];
+            .set_scroll_offset([3.0, 5.0]);
         world
             .get_component_mut::<crate::components::UILayoutState>(inner)
             .unwrap()
-            .scroll_offset = [7.0, 11.0];
+            .set_scroll_offset([7.0, 11.0]);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).expect("canvas");
         super::controls::absolute_layout_rect(&world, state, target).expect("target layout")

@@ -98,7 +98,7 @@ impl MountedUIInstance {
     pub fn material_source_at(&self, world: &World, entity: Entity) -> acacia_ui_style::MaterialSource {
         world
             .get::<UIComputedStyle>(entity)
-            .map(|s| s.computed.material.clone())
+            .map(|s| s.computed().material.clone())
             .unwrap_or_default()
     }
 
@@ -111,7 +111,7 @@ impl MountedUIInstance {
         property: &str,
     ) -> Option<acacia_value::Value> {
         if let Some(style) = world.get::<UIComputedStyle>(entity)
-            && let Some(value) = style.computed.material_properties.get(property)
+            && let Some(value) = style.computed().material_properties.get(property)
         {
             return Some(value.clone());
         }
@@ -251,6 +251,8 @@ impl MountedUIInstance {
             crate::systems::layout::replaced::is_replaced_node(views.tree(self), entity)
         };
         if was_replaced != is_replaced {
+            // An inline box that shows an image stacks as one atomic box.
+            self.marks.restacked();
             crate::systems::layout::replaced::sync_node_taffy_style(&UIWorldViews::new(world), self, entity);
         }
         self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
@@ -416,6 +418,9 @@ impl MountedUIInstance {
     }
 
     fn invalidate_attribute(&mut self, world: &mut World, entity: Entity, name: &str) {
+        // What kind of control an element is decides how its box clips, and
+        // an attribute says it.
+        self.marks.restacked();
         if acacia_ui_style::cascade::attribute_affects_style(&self.stylesheets, name) {
             self.structural_readers.input_changed(entity);
             self.mark_dirty_slot(world, entity, DirtyFlags::STYLE_DIRTY);

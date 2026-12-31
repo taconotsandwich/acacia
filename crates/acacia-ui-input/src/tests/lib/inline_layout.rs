@@ -26,7 +26,7 @@ fn mixed_inline_content_contributes_to_scroll_bounds() {
         world
             .get::<acacia_ui_mount::components::UILayoutState>(viewport)
             .unwrap()
-            .scroll_offset[1]
+            .scroll_offset()[1]
             > 0.0
     );
 }

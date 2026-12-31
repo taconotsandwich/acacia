@@ -115,7 +115,7 @@ pub fn restore(
     let window = state.target_window;
     for (node, offset, delta) in moved {
         if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
-            layout.scroll_offset = offset;
+            layout.set_scroll_offset(offset);
         }
         state.placements.invalidate(node);
         let subtree = collect_pre_order(world, node);

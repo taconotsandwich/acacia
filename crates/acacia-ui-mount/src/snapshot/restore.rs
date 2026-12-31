@@ -322,7 +322,7 @@ fn apply_node(world: &mut World, state: &mut MountedUIInstance, snapshot: &Node)
         control.pseudo_state = crate::PseudoState::from_bits(snapshot.pseudo_state).expect("validated pseudo state");
     }
     if let Some(mut layout) = world.get_component_mut::<UILayoutState>(entity) {
-        layout.scroll_offset = snapshot.scroll_offset;
+        layout.set_scroll_offset(snapshot.scroll_offset);
         layout.mark(DirtyFlags::all());
     }
     Ok(())

@@ -41,11 +41,9 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
     }
     // A value nothing in the document writes, so surviving it proves the
     // bystander was never restyled.
-    world
-        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
-        .unwrap()
-        .computed
-        .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    crate::test_support::systems::pin_computed(&mut world, bystander, |style| {
+        style.width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
+    });
     state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
     resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);

@@ -86,6 +86,21 @@ use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase};
 
 use crate::mounted::MountedUIInstance;
 
+/// Write the computed style of `node` in place, the way no pass does: a test
+/// pins a value there to see whether a pass resolved the style again.
+pub fn pin_computed(
+    world: &mut World,
+    node: acacia_core::Entity,
+    write: impl FnOnce(&mut acacia_ui_style::ComputedStyle),
+) {
+    let mut entry = world
+        .get_component_mut::<crate::components::UIComputedStyle>(node)
+        .expect("a styled node");
+    let mut style = entry.computed().clone();
+    write(&mut style);
+    entry.set_computed(style);
+}
+
 pub fn with_canvas_mut<R>(
     world: &mut World,
     entity: acacia_core::Entity,

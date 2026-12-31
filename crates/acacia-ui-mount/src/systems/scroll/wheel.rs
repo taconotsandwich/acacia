@@ -276,7 +276,7 @@ fn tick_matching(
             if goes_on {
                 let wrote = world
                     .get::<UILayoutState>(node)
-                    .map_or(motion.wrote, |layout| layout.scroll_offset);
+                    .map_or(motion.wrote, |layout| layout.scroll_offset());
                 host.set_scroll_motion_wrote(world, canvas, node, wrote);
             } else {
                 host.stop_scroll_motion(world, canvas, node);
@@ -374,7 +374,7 @@ fn advance(
     put(world, state, node, wanted, moved);
     let wrote = world
         .get::<UILayoutState>(node)
-        .map_or(motion.wrote, |layout| layout.scroll_offset);
+        .map_or(motion.wrote, |layout| layout.scroll_offset());
     let blocked = AXES
         .iter()
         .all(|&axis| motion.curves[axis].is_none() || wrote[axis] != wanted[axis]);

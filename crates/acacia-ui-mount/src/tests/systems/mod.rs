@@ -25,6 +25,7 @@ mod layout_check;
 mod mark_counts;
 mod media_preferences;
 mod modal_cover;
+mod plan_kept;
 mod pooled_copies;
 mod selector_direction;
 mod semantics_labels;

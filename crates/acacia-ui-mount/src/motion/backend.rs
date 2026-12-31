@@ -73,14 +73,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                 match &write.target {
                     UIAnimTarget::MaterialProperty(name) => {
                         if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
-                            match &write.value {
-                                Some(value) => {
-                                    style.computed.material_properties.insert_in_place(name, value.clone());
-                                }
-                                None => {
-                                    style.computed.material_properties.remove(name);
-                                }
-                            }
+                            style.set_material_property(name, write.value.clone());
                             if write.damage {
                                 state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                             }
@@ -95,7 +88,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
                             continue;
                         };
                         if let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
-                            row.set_keyframe_value(&mut style.computed, value);
+                            style.set_keyframe_value(row, value);
                         }
                         let damage = row.damage();
                         if damage.contains(UIDamage::COMPOSITE)

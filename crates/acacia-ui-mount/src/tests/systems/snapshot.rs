@@ -41,7 +41,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
         let offset = world
             .get::<crate::components::UILayoutState>(list_entity)
             .unwrap()
-            .scroll_offset;
+            .scroll_offset();
         let bytes = crate::snapshot::capture(world, state).unwrap();
         (bytes, key, offset, measured)
     });
@@ -61,7 +61,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
             world
                 .get::<crate::components::UILayoutState>(list_entity)
                 .unwrap()
-                .scroll_offset,
+                .scroll_offset(),
             offset
         );
     });

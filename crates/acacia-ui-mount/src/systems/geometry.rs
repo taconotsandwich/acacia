@@ -13,6 +13,7 @@ pub mod boxes;
 pub mod clip_path;
 pub mod coverage;
 pub mod image_values;
+pub(crate) mod reads;
 pub mod stacking;
 
 // Computed styles and the public style ABI keep authored sRGB values. Paint

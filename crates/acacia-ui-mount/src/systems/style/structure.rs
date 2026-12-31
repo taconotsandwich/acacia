@@ -93,7 +93,7 @@ fn mark_children_style_dirty(
     for &child in &kids.0 {
         let is_contents = styles
             .get(child)
-            .is_some_and(|s| s.computed.display == Display::Contents);
+            .is_some_and(|s| s.computed().display == Display::Contents);
         if let Some(mut layout) = layouts.get_mut(child) {
             layout.mark(DirtyFlags::STYLE_DIRTY);
         }

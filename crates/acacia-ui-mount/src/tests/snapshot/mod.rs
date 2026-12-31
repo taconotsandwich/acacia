@@ -144,7 +144,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     source_world
         .get_component_mut::<UILayoutState>(field)
         .unwrap()
-        .scroll_offset = [3.0, 0.0];
+        .set_scroll_offset([3.0, 0.0]);
     source.open_popup_owned(
         &mut source_world,
         menu,
@@ -192,7 +192,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     assert_eq!(target.focused_node, Some(field));
     assert_eq!(target.focus_modality, crate::UIFocusModality::Keyboard);
     assert_eq!(
-        target_world.get::<UILayoutState>(field).unwrap().scroll_offset,
+        target_world.get::<UILayoutState>(field).unwrap().scroll_offset(),
         [3.0, 0.0]
     );
     assert_eq!(target.text_field(&target_world, field).unwrap().selection().caret(), 2);

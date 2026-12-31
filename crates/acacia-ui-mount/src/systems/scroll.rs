@@ -152,11 +152,10 @@ fn apply_effective_overflow(
         let Some(mut style) = world.get_component_mut::<UIComputedStyle>(node) else {
             return;
         };
-        if style.computed.overflow() == target {
+        if style.computed().overflow() == target {
             false
         } else {
-            style.computed.overflow_x = target.x;
-            style.computed.overflow_y = target.y;
+            style.set_overflow(target);
             true
         }
     };
@@ -164,12 +163,11 @@ fn apply_effective_overflow(
         return;
     }
     if let Some(mut layout) = world.get_component_mut::<UILayoutState>(node) {
-        if !target.x.scrolls() {
-            layout.scroll_offset[0] = 0.0;
-        }
-        if !target.y.scrolls() {
-            layout.scroll_offset[1] = 0.0;
-        }
+        let [x, y] = layout.scroll_offset();
+        layout.set_scroll_offset([
+            if target.x.scrolls() { x } else { 0.0 },
+            if target.y.scrolls() { y } else { 0.0 },
+        ]);
         layout.mark(DirtyFlags::PAINT_DIRTY);
         if sync_taffy {
             layout.mark(DirtyFlags::LAYOUT_DIRTY);
@@ -335,7 +333,7 @@ pub fn area(view: ScrollView<'_, '_>, node: Entity) -> Option<ScrollArea> {
         content: *layout_state
             .scroll_extent
             .get_or_init(|| content_extent(view, node, viewport)),
-        offset: layout_state.scroll_offset,
+        offset: layout_state.scroll_offset(),
         axes: view.dom.style(node).overflow(),
     })
 }
@@ -358,7 +356,7 @@ pub fn scroll_to(world: &mut World, state: &mut MountedUIInstance, node: Entity,
     };
     {
         let mut layout = world.get_component_mut::<UILayoutState>(node)?;
-        layout.scroll_offset = wanted;
+        layout.set_scroll_offset(wanted);
         if layout.virtual_extent.is_some() {
             layout.mark(DirtyFlags::LAYOUT_DIRTY);
         }
@@ -510,7 +508,7 @@ fn carry(world: &mut World, state: &mut MountedUIInstance, from: Entity, delta: 
         }
     }
     taken.retain_mut(|(node, moved)| {
-        let Some(offset) = world.get::<UILayoutState>(*node).map(|l| l.scroll_offset) else {
+        let Some(offset) = world.get::<UILayoutState>(*node).map(|l| l.scroll_offset()) else {
             return false;
         };
         match scroll_to(world, state, *node, [offset[0] + moved[0], offset[1] + moved[1]]) {

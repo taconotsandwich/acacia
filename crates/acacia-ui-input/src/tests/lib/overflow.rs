@@ -23,7 +23,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         world
             .get::<acacia_ui_mount::components::UILayoutState>(inner)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [20.0, 0.0],
         "the horizontal wheel reaches the box that scrolls horizontally"
     );
@@ -31,7 +31,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         world
             .get::<acacia_ui_mount::components::UILayoutState>(outer)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [0.0, 0.0]
     );
 
@@ -40,7 +40,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         world
             .get::<acacia_ui_mount::components::UILayoutState>(outer)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [0.0, 20.0],
         "the vertical wheel passes the box whose vertical axis is hidden"
     );
@@ -48,7 +48,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         world
             .get::<acacia_ui_mount::components::UILayoutState>(inner)
             .unwrap()
-            .scroll_offset,
+            .scroll_offset(),
         [20.0, 0.0]
     );
 }

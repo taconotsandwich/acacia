@@ -9,9 +9,12 @@ use acacia_ecs::World;
 use super::super::hit_test::{CanvasPlans, top_box_at};
 use super::super::scroll::bar::Scrollers;
 use super::super::{focus, scroll};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_layout::DirtyFlags;
+
 use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
-use crate::presentation::{UIPlacementMark, presentation_placement_mark};
+use crate::systems::canvas_window_frame;
 
 /// How many points of one canvas are kept: a few resting pointers. A pointer
 /// that travels over a canvas that stays as it is leaves a point a step.
@@ -25,11 +28,16 @@ pub(super) struct Landing {
     pub(super) top: Option<Entity>,
 }
 
-/// What the kept landings of a canvas were read from that no mark on an
-/// element says.
+/// What the kept plans of a canvas were made from: everything that says how
+/// its boxes stack and which of them scroll, and nothing a mark that cannot
+/// restack moves.
 #[derive(Debug, PartialEq)]
-struct ReadFrom {
-    mark: UIPlacementMark,
+struct PlannedFrom {
+    instance: UIDocumentInstanceId,
+    generation: u32,
+    box_moves: u64,
+    restacks: u64,
+    frame: Option<([f32; 4], (f32, f32))>,
     popup_viewport: [f32; 4],
 }
 
@@ -38,7 +46,10 @@ struct ReadFrom {
 /// asked before is read from.
 #[derive(Debug, Default)]
 pub(crate) struct Landings {
-    read_from: Option<ReadFrom>,
+    /// The revision of the canvas the landings were read at: the semantics
+    /// pass moves it after every mark.
+    read_at: Option<u64>,
+    planned_from: Option<PlannedFrom>,
     plans: Option<(CanvasPlans, Scrollers)>,
     at: Vec<([u32; 2], Landing)>,
 }
@@ -69,9 +80,16 @@ thread_local! {
 /// pass moves the canvas's revision, so a landing is kept only while no
 /// element carries a mark and the placement mark is the one it was read at.
 /// An opacity the compositor carries moves without a mark and decides what
-/// stacks over what, so nothing is kept while an element has one. How the
-/// boxes stack and which of them scroll are kept by the same rule, so a
-/// pointer that travels over a canvas at rest walks it once for each.
+/// stacks over what, so nothing is kept while an element has one.
+///
+/// How the boxes stack and which of them scroll are kept longer: through a
+/// mark that cannot restack, such as one for a colour or for what an element
+/// means. Each write of something they are read from counts on the canvas
+/// when it is made (a longhand the plan reads, a scroll offset, an element
+/// that comes or goes, a layout mark set or taken) and the boxes a layout
+/// pass moved are counted by it, so the plans are kept while both counts
+/// stand, and a pointer that travels over a canvas whose colours change
+/// walks it once for each.
 pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 2]) -> Landing {
     let views = UIWorldViews::new(world);
     let view = views.tree(state);
@@ -81,28 +99,40 @@ pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 
         inline_layout: &state.inline_layout,
     };
     let anew = || (CanvasPlans::of(view, state), Scrollers::of(scroll_view, state.root()));
-    if !settled(view) {
+    if composited(view) {
         return read(state, scroll_view, &anew(), position);
     }
-    let read_from = ReadFrom {
-        mark: presentation_placement_mark(world, state),
+    let planned_from = PlannedFrom {
+        instance: state.document_instance(),
+        generation: state.generation(),
+        box_moves: state.placements.box_moves(),
+        restacks: state.marks.restacks(),
+        frame: canvas_window_frame(world, state),
         popup_viewport: state.popup_viewport(),
     };
-    let key = position.map(f32::to_bits);
     let mut kept = state.landings.lock().unwrap_or_else(PoisonError::into_inner);
-    if kept.read_from.as_ref() != Some(&read_from) {
-        kept.at.clear();
+    let kept = &mut *kept;
+    if kept.planned_from.as_ref() != Some(&planned_from)
+        || kept.plans.as_ref().is_some_and(|(plans, _)| !plans.stand_for(state))
+    {
         kept.plans = None;
-        kept.read_from = Some(read_from);
+        kept.at.clear();
+        kept.planned_from = Some(planned_from);
+    }
+    let plans = kept.plans.get_or_insert_with(anew);
+    if state.any_dirty(world, DirtyFlags::all()) {
+        kept.at.clear();
+        return read(state, scroll_view, plans, position);
+    }
+    let key = position.map(f32::to_bits);
+    if kept.read_at != Some(state.presentation_revision) {
+        kept.at.clear();
+        kept.read_at = Some(state.presentation_revision);
     }
     if let Some((_, landing)) = kept.at.iter().find(|(at, _)| *at == key) {
         return *landing;
     }
-    let kept = &mut *kept;
-    if kept.plans.as_ref().is_some_and(|(plans, _)| !plans.stand_for(state)) {
-        kept.plans = None;
-    }
-    let landing = read(state, scroll_view, kept.plans.get_or_insert_with(anew), position);
+    let landing = read(state, scroll_view, plans, position);
     if kept.at.len() >= KEPT {
         kept.at.clear();
     }
@@ -110,11 +140,9 @@ pub(super) fn landing(world: &World, state: &MountedUIInstance, position: [f32; 
     landing
 }
 
-/// Whether no element of the canvas waits for a pass or has an opacity the
-/// compositor carries.
-fn settled(view: UITreeView<'_, '_>) -> bool {
-    view.pre_order()
-        .all(|node| view.dirty(node).is_empty() && view.compositor_opacity(node).is_none())
+/// Whether an element of the canvas has an opacity the compositor carries.
+fn composited(view: UITreeView<'_, '_>) -> bool {
+    view.pre_order().any(|node| view.compositor_opacity(node).is_some())
 }
 
 fn read(

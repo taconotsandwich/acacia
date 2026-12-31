@@ -42,5 +42,5 @@ pub fn offset_of(world: &World, entity: acacia_core::Entity, selector: &str) -> 
     world
         .get::<crate::components::UILayoutState>(node)
         .unwrap()
-        .scroll_offset
+        .scroll_offset()
 }

@@ -104,6 +104,9 @@ impl MountedUIInstance {
         if let Some(damage) = damage {
             self.mark_dirty_slot(world, owner, damage);
         }
+        if changed {
+            self.marks.restacked();
+        }
         changed
     }
 

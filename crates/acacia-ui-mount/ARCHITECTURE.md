@@ -39,7 +39,7 @@ Package: `acacia-ui`. Zone: runtime.
   cancelable events' `HeldDefault`s and latest published focus arrival. Per-element and per-text state lives
   on ECS entities (`UIElement`, `UIText`, `UIComputedStyle`, `UIPartStyles`, `UILayoutState`, `UIControlState`,
   `UITextState`) linked by `Parent`/`Children`. `measure_cache` keeps, for each entity a layout pass
-  measured or shaped, only the shapes that pass used: text whose value keeps changing holds no shape per value. Each `UILayoutState` moves its canvas's `UIMarkCounts` with its own marks, so `any_dirty` walks only when a mark is counted.
+  measured or shaped, only the shapes that pass used: text whose value keeps changing holds no shape per value. Each `UILayoutState` moves its canvas's `UIMarkCounts` with its own marks, so `any_dirty` walks only when a mark is counted; `UIComputedStyle` and `UILayoutState` count there each write that can restack.
 
 ## Flow
 
@@ -70,8 +70,8 @@ Package: `acacia-ui`. Zone: runtime.
    Scroll glide, fling, and smooth scroll motion run through `UIMotionPort`.
 7. Input and presentation share one hit test: a box is hit where it is
    drawn, inside every clip above it, on the canvas `window_hit` names.
-   `window_hit/landing.rs` keeps landings, the stacking plan and the scrolling
-   boxes while no element has a mark or compositor opacity and the placement mark stands.
+   `window_hit/landing.rs` keeps landings while no element has a mark or compositor opacity, and the stacking plan and
+   scrolling boxes through marks that cannot restack: until a longhand in `geometry/reads.rs`, a scroll or a box moves.
 8. Container queries, then `anchor()` insets, settle by repeated layout passes;
    what never settles is reported, not cut off by an iteration cap.
 9. Semantics share paint/hit-test `display` and `visibility` gating

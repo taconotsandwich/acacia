@@ -202,7 +202,7 @@ impl MountedUIInstance {
                 .and_then(|l| l.taffy_node)
                 .map(|node| self.layout_tree.layout(node).height)
                 .unwrap_or(0.0);
-            let scroll = layout.as_ref().map_or([0.0, 0.0], |l| l.scroll_offset);
+            let scroll = layout.as_ref().map_or([0.0, 0.0], |l| l.scroll_offset());
             (height, scroll[0], scroll[1])
         };
         let wanted = if top < scroll_y || bottom > scroll_y + height {

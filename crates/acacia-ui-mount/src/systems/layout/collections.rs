@@ -138,7 +138,7 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
                         .collect()
                 })
                 .unwrap_or_default();
-            let Some(offset) = world.get::<UILayoutState>(view.element).map(|l| l.scroll_offset[1]) else {
+            let Some(offset) = world.get::<UILayoutState>(view.element).map(|l| l.scroll_offset()[1]) else {
                 continue;
             };
             let next_offset = state
@@ -148,7 +148,8 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
             if let Some(offset) = next_offset
                 && let Some(mut layout_state) = world.get_component_mut::<UILayoutState>(view.element)
             {
-                layout_state.scroll_offset[1] = offset;
+                let x = layout_state.scroll_offset()[0];
+                layout_state.set_scroll_offset([x, offset]);
                 changed = true;
             }
         }
