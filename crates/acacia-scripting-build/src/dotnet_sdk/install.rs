@@ -139,12 +139,11 @@ fn download_error(error: DownloadError) -> DotnetSdkError {
     }
 }
 
+/// The name of an SDK's directory in the cache: the first 8 bytes of a digest, since every path
+/// below it has to fit in Windows' MAX_PATH.
 pub(super) fn cache_identity(manifest: &ResolvedManifest) -> String {
-    encode_lower_hex(&Sha256::digest(format!(
-        "{}:{}",
-        manifest.identity_sha256,
-        manifest.host.as_str()
-    )))
+    let digest = Sha256::digest(format!("{}:{}", manifest.identity_sha256, manifest.host.as_str()));
+    encode_lower_hex(&digest[..8])
 }
 
 fn valid_install(root: &Path, manifest: &ResolvedManifest) -> bool {

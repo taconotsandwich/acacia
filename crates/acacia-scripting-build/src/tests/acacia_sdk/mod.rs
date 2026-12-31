@@ -84,10 +84,9 @@ fn private_sdk_home_writes_escaped_nuget_config_and_rekeys_on_nupkg_change() {
     let command = first.command_in(dir.path());
     let envs = command.get_envs().collect::<Vec<_>>();
     assert!(envs.contains(&(OsStr::new("DOTNET_CLI_HOME"), Some(first.cli_home().as_os_str()))));
-    assert!(envs.contains(&(
-        OsStr::new("NUGET_PACKAGES"),
-        Some(first.cli_home().join(".nuget/packages").as_os_str()),
-    )));
+    let packages = nuget_packages(&first);
+    assert!(packages.is_dir());
+    assert_eq!(packages.file_name(), first.cli_home().file_name());
 
     // Same nupkg reuses the exact same immutable private home.
     let same = base_sdk.with_sdk_home(None, &feed, "0.1.0", Some(&fallback)).unwrap().0;
@@ -97,6 +96,17 @@ fn private_sdk_home_writes_escaped_nuget_config_and_rekeys_on_nupkg_change() {
     std::fs::write(&nupkg, b"sdk-v2").unwrap();
     let second = base_sdk.with_sdk_home(None, &feed, "0.1.0", Some(&fallback)).unwrap().0;
     assert_ne!(second.cli_home(), first.cli_home());
+    assert_ne!(nuget_packages(&second), packages);
+}
+
+/// The packages folder a command of `sdk` restores into.
+fn nuget_packages(sdk: &DotnetSdk) -> PathBuf {
+    let command = sdk.command_in(sdk.root());
+    let (_, value) = command
+        .get_envs()
+        .find(|(name, _)| *name == OsStr::new("NUGET_PACKAGES"))
+        .unwrap();
+    value.unwrap().into()
 }
 
 /// A feed folder under `root` that holds a package, named so that its path needs escaping.

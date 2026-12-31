@@ -63,7 +63,8 @@ the install lock, reuses `sdk` in its cache directory when marker, executable,
 SDK anchor and single hostfxr check out; otherwise it downloads, extracts into a
 temporary directory, checks, writes the marker there and renames it into place.
 The cache directory, under toolchains/dotnet in `AcaciaPaths::cache_dir`, is named
-by a SHA-256 of the manifest bytes and the host and also holds the CLI home. Every
+by 8 bytes of a SHA-256 of the manifest bytes and the host and also holds the CLI home and, in its
+`nuget`, the packages: their paths have to fit in Windows' 260 characters. Every
 answer runs `dotnet --version` and requires the exact pin; `find_pinned_dotnet_sdk`
 stops before that.
 
