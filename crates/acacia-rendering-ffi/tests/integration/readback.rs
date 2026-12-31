@@ -803,3 +803,164 @@ fn graphics_blit_draws_all_four_texture_ref_kinds_converts_format_cleans_up_and_
         gpu.poll_and_destroy().expect("blit GPU resources retire");
     }
 }
+
+#[test]
+fn device_limits_match_real_gpu_and_active_msaa_reports_lowered_count() {
+    use acacia_app::App;
+    use acacia_render::{Graphics, MsaaSampleCount, RenderCorePlugin, RenderTargetSettings};
+    use acacia_rendering_ffi::graphics_options::{
+        acacia_graphics_get_active_msaa_sample_count, acacia_graphics_get_device_limits,
+        acacia_graphics_get_msaa_sample_count,
+    };
+    use acacia_rhi::TextureFormatFeatures;
+    use acacia_scripting_core::types::FfiGraphicsDeviceLimits;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let expected = gpu.limits().clone();
+    let capabilities = gpu.capabilities().clone();
+
+    // Pick a format on the real device that lacks 8x MSAA so fit_render_target_to_device lowers 8x.
+    let unsupported_8x_format = capabilities
+        .formats
+        .iter()
+        .find(|cap| !cap.features.contains(TextureFormatFeatures::MULTISAMPLE_X8))
+        .map(|cap| cap.format)
+        .unwrap_or(TextureFormat::Rgba8Snorm);
+
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(gpu);
+    let mut graphics = Graphics::default();
+    graphics.set_msaa_sample_count(Some(MsaaSampleCount::Eight));
+    app.world.insert_resource(graphics);
+    // Run EarlyUpdate once so apply_graphics_options records the Eight request,
+    // then install the format that cannot serve 8x and run EarlyUpdate again so
+    // fit_render_target_to_device lowers the active sample count on the real GPU.
+    app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+    app.world.insert_resource(RenderTargetSettings {
+        hdr_format: unsupported_8x_format,
+        sample_count: 8,
+        ..RenderTargetSettings::default()
+    });
+    app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+
+    {
+        let _guard = WORLD_PTR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        enter_world(&mut app.world, |_| {
+            let mut raw = FfiGraphicsDeviceLimits {
+                max_uniform_buffer_binding_size: 0,
+                max_storage_buffer_binding_size: 0,
+                max_buffer_size: 0,
+                max_texture_dimension_1d: 0,
+                max_texture_dimension_2d: 0,
+                max_texture_dimension_3d: 0,
+                max_texture_array_layers: 0,
+                max_bind_groups: 0,
+                max_bindings_per_bind_group: 0,
+                max_sampled_textures_per_shader_stage: 0,
+                max_samplers_per_shader_stage: 0,
+                max_storage_buffers_per_shader_stage: 0,
+                max_storage_textures_per_shader_stage: 0,
+                max_uniform_buffers_per_shader_stage: 0,
+                min_uniform_buffer_offset_alignment: 0,
+                min_storage_buffer_offset_alignment: 0,
+                max_vertex_buffers: 0,
+                max_vertex_attributes: 0,
+                max_vertex_buffer_array_stride: 0,
+                max_color_attachments: 0,
+                max_compute_workgroup_storage_size: 0,
+                max_compute_workgroup_size_x: 0,
+                max_compute_workgroup_size_y: 0,
+                max_compute_workgroup_size_z: 0,
+                max_compute_invocations_per_workgroup: 0,
+                max_compute_workgroups_per_dimension: 0,
+                _pad: 0,
+            };
+            let status = acacia_graphics_get_device_limits((&mut raw).into());
+            assert_eq!(status, StatusCode::Ok);
+            assert_eq!(raw.max_texture_dimension_1d, expected.max_texture_dimension_1d);
+            assert_eq!(raw.max_texture_dimension_2d, expected.max_texture_dimension_2d);
+            assert_eq!(raw.max_texture_dimension_3d, expected.max_texture_dimension_3d);
+            assert_eq!(raw.max_texture_array_layers, expected.max_texture_array_layers);
+            assert_eq!(raw.max_bind_groups, expected.max_bind_groups);
+            assert_eq!(raw.max_bindings_per_bind_group, expected.max_bindings_per_bind_group);
+            assert_eq!(
+                raw.max_sampled_textures_per_shader_stage,
+                expected.max_sampled_textures_per_shader_stage
+            );
+            assert_eq!(
+                raw.max_samplers_per_shader_stage,
+                expected.max_samplers_per_shader_stage
+            );
+            assert_eq!(
+                raw.max_storage_buffers_per_shader_stage,
+                expected.max_storage_buffers_per_shader_stage
+            );
+            assert_eq!(
+                raw.max_storage_textures_per_shader_stage,
+                expected.max_storage_textures_per_shader_stage
+            );
+            assert_eq!(
+                raw.max_uniform_buffers_per_shader_stage,
+                expected.max_uniform_buffers_per_shader_stage
+            );
+            assert_eq!(
+                raw.max_uniform_buffer_binding_size,
+                expected.max_uniform_buffer_binding_size
+            );
+            assert_eq!(
+                raw.max_storage_buffer_binding_size,
+                expected.max_storage_buffer_binding_size
+            );
+            assert_eq!(
+                raw.min_uniform_buffer_offset_alignment,
+                expected.min_uniform_buffer_offset_alignment
+            );
+            assert_eq!(
+                raw.min_storage_buffer_offset_alignment,
+                expected.min_storage_buffer_offset_alignment
+            );
+            assert_eq!(raw.max_buffer_size, expected.max_buffer_size);
+            assert_eq!(raw.max_vertex_buffers, expected.max_vertex_buffers);
+            assert_eq!(raw.max_vertex_attributes, expected.max_vertex_attributes);
+            assert_eq!(
+                raw.max_vertex_buffer_array_stride,
+                expected.max_vertex_buffer_array_stride
+            );
+            assert_eq!(raw.max_color_attachments, expected.max_color_attachments);
+            assert_eq!(
+                raw.max_compute_workgroup_storage_size,
+                expected.max_compute_workgroup_storage_size
+            );
+            assert_eq!(raw.max_compute_workgroup_size_x, expected.max_compute_workgroup_size[0]);
+            assert_eq!(raw.max_compute_workgroup_size_y, expected.max_compute_workgroup_size[1]);
+            assert_eq!(raw.max_compute_workgroup_size_z, expected.max_compute_workgroup_size[2]);
+            assert_eq!(
+                raw.max_compute_invocations_per_workgroup,
+                expected.max_compute_invocations_per_workgroup
+            );
+            assert_eq!(
+                raw.max_compute_workgroups_per_dimension,
+                expected.max_compute_workgroups_per_dimension
+            );
+            assert_eq!(raw._pad, 0);
+
+            let (req_status, requested) = out_value(|out| acacia_graphics_get_msaa_sample_count(out));
+            let (act_status, active) = out_value(|out| acacia_graphics_get_active_msaa_sample_count(out));
+            assert_eq!(req_status, StatusCode::Ok);
+            assert_eq!(act_status, StatusCode::Ok);
+            assert_eq!(requested, 8, "requested MSAA count must stay 8");
+            assert!(
+                matches!(active, 1 | 2 | 4) && active < requested,
+                "active MSAA count must report lowered value below 8, got {active}"
+            );
+        })
+        .expect("no world is bound");
+    }
+
+    if let Some(gpu) = app.world.remove_resource::<GpuDevice>() {
+        gpu.poll_and_destroy().expect("device limits GPU resources retire");
+    }
+}

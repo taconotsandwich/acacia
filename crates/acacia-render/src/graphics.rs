@@ -19,6 +19,38 @@ pub enum MsaaSampleCount {
     Eight = 8,
 }
 
+/// Curated GPU resource and compute dispatch limits reported by the active
+/// graphics device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GraphicsDeviceLimits {
+    pub max_texture_dimension_1d: u32,
+    pub max_texture_dimension_2d: u32,
+    pub max_texture_dimension_3d: u32,
+    pub max_texture_array_layers: u32,
+    pub max_bind_groups: u32,
+    pub max_bindings_per_bind_group: u32,
+    pub max_sampled_textures_per_shader_stage: u32,
+    pub max_samplers_per_shader_stage: u32,
+    pub max_storage_buffers_per_shader_stage: u32,
+    pub max_storage_textures_per_shader_stage: u32,
+    pub max_uniform_buffers_per_shader_stage: u32,
+    pub max_uniform_buffer_binding_size: u64,
+    pub max_storage_buffer_binding_size: u64,
+    pub min_uniform_buffer_offset_alignment: u32,
+    pub min_storage_buffer_offset_alignment: u32,
+    pub max_buffer_size: u64,
+    pub max_vertex_buffers: u32,
+    pub max_vertex_attributes: u32,
+    pub max_vertex_buffer_array_stride: u32,
+    pub max_color_attachments: u32,
+    pub max_compute_workgroup_storage_size: u32,
+    pub max_compute_workgroup_size_x: u32,
+    pub max_compute_workgroup_size_y: u32,
+    pub max_compute_workgroup_size_z: u32,
+    pub max_compute_invocations_per_workgroup: u32,
+    pub max_compute_workgroups_per_dimension: u32,
+}
+
 /// A graphics option or operation error returned by [`Graphics`] calls.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
@@ -176,6 +208,50 @@ pub fn apply_set_msaa_sample_count(target: &mut Graphics, msaa_sample_count: Opt
 
 pub fn apply_set_brightness(target: &mut Graphics, brightness: f32) {
     target.brightness = brightness;
+}
+
+/// Map a numeric sample count (`1`, `2`, `4`, `8`) to [`MsaaSampleCount`].
+pub const fn msaa_sample_count_from_u32(samples: u32) -> Option<MsaaSampleCount> {
+    match samples {
+        1 => Some(MsaaSampleCount::One),
+        2 => Some(MsaaSampleCount::Two),
+        4 => Some(MsaaSampleCount::Four),
+        8 => Some(MsaaSampleCount::Eight),
+        _ => None,
+    }
+}
+
+/// Convert RHI [`acacia_rhi::GraphicsLimits`] into the script-facing
+/// [`GraphicsDeviceLimits`] without exposing `acacia-rhi` in the script closure.
+pub const fn graphics_device_limits_from_rhi(limits: &acacia_rhi::GraphicsLimits) -> GraphicsDeviceLimits {
+    GraphicsDeviceLimits {
+        max_texture_dimension_1d: limits.max_texture_dimension_1d,
+        max_texture_dimension_2d: limits.max_texture_dimension_2d,
+        max_texture_dimension_3d: limits.max_texture_dimension_3d,
+        max_texture_array_layers: limits.max_texture_array_layers,
+        max_bind_groups: limits.max_bind_groups,
+        max_bindings_per_bind_group: limits.max_bindings_per_bind_group,
+        max_sampled_textures_per_shader_stage: limits.max_sampled_textures_per_shader_stage,
+        max_samplers_per_shader_stage: limits.max_samplers_per_shader_stage,
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage,
+        max_storage_textures_per_shader_stage: limits.max_storage_textures_per_shader_stage,
+        max_uniform_buffers_per_shader_stage: limits.max_uniform_buffers_per_shader_stage,
+        max_uniform_buffer_binding_size: limits.max_uniform_buffer_binding_size,
+        max_storage_buffer_binding_size: limits.max_storage_buffer_binding_size,
+        min_uniform_buffer_offset_alignment: limits.min_uniform_buffer_offset_alignment,
+        min_storage_buffer_offset_alignment: limits.min_storage_buffer_offset_alignment,
+        max_buffer_size: limits.max_buffer_size,
+        max_vertex_buffers: limits.max_vertex_buffers,
+        max_vertex_attributes: limits.max_vertex_attributes,
+        max_vertex_buffer_array_stride: limits.max_vertex_buffer_array_stride,
+        max_color_attachments: limits.max_color_attachments,
+        max_compute_workgroup_storage_size: limits.max_compute_workgroup_storage_size,
+        max_compute_workgroup_size_x: limits.max_compute_workgroup_size[0],
+        max_compute_workgroup_size_y: limits.max_compute_workgroup_size[1],
+        max_compute_workgroup_size_z: limits.max_compute_workgroup_size[2],
+        max_compute_invocations_per_workgroup: limits.max_compute_invocations_per_workgroup,
+        max_compute_workgroups_per_dimension: limits.max_compute_workgroups_per_dimension,
+    }
 }
 
 /// `config` with the world's graphics options laid over it.

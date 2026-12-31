@@ -113,7 +113,7 @@ pub use frame_views::{
 };
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
-pub use graphics::{Graphics, GraphicsError, MsaaSampleCount};
+pub use graphics::{Graphics, GraphicsDeviceLimits, GraphicsError, MsaaSampleCount};
 #[cfg(feature = "immediate")]
 pub use immediate::{
     AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaSelectionOutlineFeature, ImmediateDrawGpu,

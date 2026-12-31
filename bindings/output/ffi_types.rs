@@ -80,6 +80,68 @@ impl FfiCurveExtrapolation {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiGraphicsDeviceLimits {
+    pub max_uniform_buffer_binding_size: u64,
+    pub max_storage_buffer_binding_size: u64,
+    pub max_buffer_size: u64,
+    pub max_texture_dimension_1d: u32,
+    pub max_texture_dimension_2d: u32,
+    pub max_texture_dimension_3d: u32,
+    pub max_texture_array_layers: u32,
+    pub max_bind_groups: u32,
+    pub max_bindings_per_bind_group: u32,
+    pub max_sampled_textures_per_shader_stage: u32,
+    pub max_samplers_per_shader_stage: u32,
+    pub max_storage_buffers_per_shader_stage: u32,
+    pub max_storage_textures_per_shader_stage: u32,
+    pub max_uniform_buffers_per_shader_stage: u32,
+    pub min_uniform_buffer_offset_alignment: u32,
+    pub min_storage_buffer_offset_alignment: u32,
+    pub max_vertex_buffers: u32,
+    pub max_vertex_attributes: u32,
+    pub max_vertex_buffer_array_stride: u32,
+    pub max_color_attachments: u32,
+    pub max_compute_workgroup_storage_size: u32,
+    pub max_compute_workgroup_size_x: u32,
+    pub max_compute_workgroup_size_y: u32,
+    pub max_compute_workgroup_size_z: u32,
+    pub max_compute_invocations_per_workgroup: u32,
+    pub max_compute_workgroups_per_dimension: u32,
+    pub _pad: u32,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiGraphicsDeviceLimits>() == 120);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_uniform_buffer_binding_size) == 0);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_storage_buffer_binding_size) == 8);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_buffer_size) == 16);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_1d) == 24);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_2d) == 28);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_3d) == 32);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_texture_array_layers) == 36);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_bind_groups) == 40);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_bindings_per_bind_group) == 44);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_sampled_textures_per_shader_stage) == 48);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_samplers_per_shader_stage) == 52);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_storage_buffers_per_shader_stage) == 56);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_storage_textures_per_shader_stage) == 60);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_uniform_buffers_per_shader_stage) == 64);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, min_uniform_buffer_offset_alignment) == 68);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, min_storage_buffer_offset_alignment) == 72);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_vertex_buffers) == 76);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_vertex_attributes) == 80);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_vertex_buffer_array_stride) == 84);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_color_attachments) == 88);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_storage_size) == 92);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_x) == 96);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_y) == 100);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_z) == 104);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_compute_invocations_per_workgroup) == 108);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroups_per_dimension) == 112);
+    assert!(core::mem::offset_of!(FfiGraphicsDeviceLimits, _pad) == 116);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshBakeSettings2DFfi {
     pub max_verts_per_poly: u8,
     pub pad: [u8; 3],

@@ -1,5 +1,43 @@
 ffi_group = "Render"
 
+# Curated GPU resource and compute dispatch limits across the C ABI.
+# The three u64 fields come first so every field is naturally aligned with
+# explicit tail padding (`_pad`) and identical 120-byte layout on every ABI.
+[[types]]
+name = "GraphicsDeviceLimits"
+csharp_name = "FfiGraphicsDeviceLimits"
+generate_ffi = true
+kind = "struct"
+fields = [
+    { name = "max_uniform_buffer_binding_size", type = "u64" },
+    { name = "max_storage_buffer_binding_size", type = "u64" },
+    { name = "max_buffer_size", type = "u64" },
+    { name = "max_texture_dimension_1d", type = "u32" },
+    { name = "max_texture_dimension_2d", type = "u32" },
+    { name = "max_texture_dimension_3d", type = "u32" },
+    { name = "max_texture_array_layers", type = "u32" },
+    { name = "max_bind_groups", type = "u32" },
+    { name = "max_bindings_per_bind_group", type = "u32" },
+    { name = "max_sampled_textures_per_shader_stage", type = "u32" },
+    { name = "max_samplers_per_shader_stage", type = "u32" },
+    { name = "max_storage_buffers_per_shader_stage", type = "u32" },
+    { name = "max_storage_textures_per_shader_stage", type = "u32" },
+    { name = "max_uniform_buffers_per_shader_stage", type = "u32" },
+    { name = "min_uniform_buffer_offset_alignment", type = "u32" },
+    { name = "min_storage_buffer_offset_alignment", type = "u32" },
+    { name = "max_vertex_buffers", type = "u32" },
+    { name = "max_vertex_attributes", type = "u32" },
+    { name = "max_vertex_buffer_array_stride", type = "u32" },
+    { name = "max_color_attachments", type = "u32" },
+    { name = "max_compute_workgroup_storage_size", type = "u32" },
+    { name = "max_compute_workgroup_size_x", type = "u32" },
+    { name = "max_compute_workgroup_size_y", type = "u32" },
+    { name = "max_compute_workgroup_size_z", type = "u32" },
+    { name = "max_compute_invocations_per_workgroup", type = "u32" },
+    { name = "max_compute_workgroups_per_dimension", type = "u32" },
+    { name = "_pad", type = "u32" },
+]
+
 [[functions]]
 name = "acacia_graphics_snapshot"
 returns = "i32"
@@ -32,6 +70,18 @@ name = "acacia_graphics_set_msaa_sample_count"
 returns = "StatusCode"
 params = [{ name = "msaa_sample_count", type = "u32" }]
 doc = "Draw the cameras with 1, 2, 4 or 8 samples a pixel, or with the render pipeline's count for 0. A count the device lacks is drawn as the highest it has below it."
+
+[[functions]]
+name = "acacia_graphics_get_active_msaa_sample_count"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u32" }]
+doc = "Read the active multisample count the cameras draw with after device lowering (1, 2, 4 or 8), or 0 when no render target settings exist."
+
+[[functions]]
+name = "acacia_graphics_get_device_limits"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut GraphicsDeviceLimits" }]
+doc = "Read the active GPU device's curated limits into out, or return NotReady when no GPU device exists in the world."
 
 [[functions]]
 name = "acacia_graphics_get_brightness"

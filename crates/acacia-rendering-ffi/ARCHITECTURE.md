@@ -30,11 +30,14 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia_compute_pass_*` over `enter_render_graph`).
 - Exports `acacia_render_zones_get` for the output being drawn,
   `acacia_screen_size_get` over `ScreenSize`, `acacia_graphics_snapshot`,
-  the active backend and adapter as JSON, and `acacia_graphics_get_*`/`_set_*`
-  for render scale, MSAA sample count, brightness and quality level (-1 for
-  automatic selection) over `acacia-render`'s `Graphics` and `CameraRenderers`. With `post`, which the
-  post package turns on, `acacia_anti_aliasing_get_mode`/`_set_mode` over
-  `acacia-post`'s `AntiAliasing` (-1 for each renderer's mode).
+  the active backend and adapter as JSON, `acacia_graphics_get_device_limits`
+  (`FfiGraphicsDeviceLimits`) over `GpuDevice::limits()`,
+  `acacia_graphics_get_active_msaa_sample_count` over `RenderTargetSettings`,
+  and `acacia_graphics_get_*`/`_set_*` for render scale, MSAA sample count,
+  brightness and quality level (-1 for automatic selection) over `acacia-render`'s
+  `Graphics` and `CameraRenderers`. With `post`, which the post package turns on,
+  `acacia_anti_aliasing_get_mode`/`_set_mode` over `acacia-post`'s `AntiAliasing`
+  (-1 for each renderer's mode).
 - Exports `acacia_color_vision_{get,set}_{deficiency,mode,strength}` over
   `acacia-render`'s `ColorVision` (deferred overlay writes; enums as their
   index in `ALL`, and -1 for each option the render pipeline settings
@@ -128,9 +131,9 @@ Package: `acacia-rendering`. Zone: runtime.
   and asset request id checks.
 - `tests/integration/readback.rs`: GPU screen capture readback, image
   texture upload/oversize rejection, GPU `acacia_graphics_blit` over all
-  four `TextureRef` kinds and sRGB format conversion, and active-frame
-  camera, render graph execution and unwind-recovery coverage through
-  the FFI surface.
+  four `TextureRef` kinds and sRGB format conversion, real-GPU device limits
+  parity and lowered active MSAA count, and active-frame camera, render graph
+  execution and unwind-recovery coverage through the FFI surface.
 - Steps: `breadth.acacia-rendering-ffi`, `gpu.rendering-ffi-readback`;
   `fast.bindgen-consistency` checks the generated bindings.
 

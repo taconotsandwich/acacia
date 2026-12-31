@@ -1730,6 +1730,7 @@
     <Compile Include="Gizmos/GizmoScope3D.cs" />
     <Compile Include="Gizmos/Gizmos3D.cs" />
     <Compile Include="Rendering/Graphics.cs" />
+    <Compile Include="Rendering/GraphicsDeviceLimits.cs" />
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
     <Compile Include="Rendering/GraphicsFeatures.cs" />
     <Compile Include="Rendering/GraphicsLimitsInfo.cs" />

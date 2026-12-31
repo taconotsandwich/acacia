@@ -4,10 +4,14 @@
 //! of the output each option reaches.
 
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_render::{CameraRenderers, Graphics, MsaaSampleCount, ScreenSize, engine};
+use acacia_gpu::GpuDevice;
+use acacia_render::{
+    CameraRenderers, Graphics, GraphicsDeviceLimits, MsaaSampleCount, RenderTargetSettings, ScreenSize, engine,
+};
 use acacia_scripting_core::checked_write::{read_resource, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world_status};
+use acacia_scripting_core::types::FfiGraphicsDeviceLimits;
 use acacia_scripting_core::{StatusCode, report};
 
 const GRAPHICS_OVERLAY: &str = "graphics";
@@ -85,6 +89,92 @@ pub extern "C" fn acacia_graphics_set_msaa_sample_count(msaa_sample_count: u32) 
             |_| Ok(msaa_sample_count),
             engine::apply_set_msaa_sample_count,
         )
+    })
+}
+
+fn ffi_device_limits(limits: GraphicsDeviceLimits) -> FfiGraphicsDeviceLimits {
+    FfiGraphicsDeviceLimits {
+        max_uniform_buffer_binding_size: limits.max_uniform_buffer_binding_size,
+        max_storage_buffer_binding_size: limits.max_storage_buffer_binding_size,
+        max_buffer_size: limits.max_buffer_size,
+        max_texture_dimension_1d: limits.max_texture_dimension_1d,
+        max_texture_dimension_2d: limits.max_texture_dimension_2d,
+        max_texture_dimension_3d: limits.max_texture_dimension_3d,
+        max_texture_array_layers: limits.max_texture_array_layers,
+        max_bind_groups: limits.max_bind_groups,
+        max_bindings_per_bind_group: limits.max_bindings_per_bind_group,
+        max_sampled_textures_per_shader_stage: limits.max_sampled_textures_per_shader_stage,
+        max_samplers_per_shader_stage: limits.max_samplers_per_shader_stage,
+        max_storage_buffers_per_shader_stage: limits.max_storage_buffers_per_shader_stage,
+        max_storage_textures_per_shader_stage: limits.max_storage_textures_per_shader_stage,
+        max_uniform_buffers_per_shader_stage: limits.max_uniform_buffers_per_shader_stage,
+        min_uniform_buffer_offset_alignment: limits.min_uniform_buffer_offset_alignment,
+        min_storage_buffer_offset_alignment: limits.min_storage_buffer_offset_alignment,
+        max_vertex_buffers: limits.max_vertex_buffers,
+        max_vertex_attributes: limits.max_vertex_attributes,
+        max_vertex_buffer_array_stride: limits.max_vertex_buffer_array_stride,
+        max_color_attachments: limits.max_color_attachments,
+        max_compute_workgroup_storage_size: limits.max_compute_workgroup_storage_size,
+        max_compute_workgroup_size_x: limits.max_compute_workgroup_size_x,
+        max_compute_workgroup_size_y: limits.max_compute_workgroup_size_y,
+        max_compute_workgroup_size_z: limits.max_compute_workgroup_size_z,
+        max_compute_invocations_per_workgroup: limits.max_compute_invocations_per_workgroup,
+        max_compute_workgroups_per_dimension: limits.max_compute_workgroups_per_dimension,
+        _pad: 0,
+    }
+}
+
+/// Read the active multisample count the cameras actually draw with (after
+/// device lowering) into `out`, or `0` when no render target settings exist.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_graphics_get_active_msaa_sample_count(out: Out<'_, u32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        match read_world(|world| {
+            world
+                .get_resource::<RenderTargetSettings>()
+                .and_then(|settings| engine::msaa_sample_count_from_u32(settings.sample_count))
+                .map_or(0, |count| count as u32)
+        }) {
+            Some(count) => {
+                out.write(count);
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
+}
+
+/// Read the curated limits of the active [`GpuDevice`] into `out`, or return
+/// [`StatusCode::NotReady`] when no GPU device exists in the world.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_graphics_get_device_limits(out: Out<'_, FfiGraphicsDeviceLimits>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        match read_world(|world| {
+            world
+                .get_resource::<GpuDevice>()
+                .map(|gpu| engine::graphics_device_limits_from_rhi(gpu.limits()))
+        }) {
+            Some(Some(limits)) => {
+                out.write(ffi_device_limits(limits));
+                StatusCode::Ok
+            }
+            Some(None) => StatusCode::NotReady,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
     })
 }
 

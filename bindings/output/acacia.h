@@ -153,6 +153,7 @@ typedef struct acacia_ffi_volumetric_clouds acacia_ffi_volumetric_clouds;
 typedef struct acacia_ffi_volumetric_fog acacia_ffi_volumetric_fog;
 typedef struct acacia_ffi_engine_event acacia_ffi_engine_event;
 typedef struct acacia_ffi_engine_event_batch_info acacia_ffi_engine_event_batch_info;
+typedef struct acacia_graphics_device_limits acacia_graphics_device_limits;
 typedef struct acacia_ffi_http_limits acacia_ffi_http_limits;
 typedef struct acacia_ffi_http_server_config acacia_ffi_http_server_config;
 typedef struct acacia_ffi_http_start_info acacia_ffi_http_start_info;
@@ -1922,6 +1923,36 @@ struct acacia_ffi_engine_event_batch_info {
     uint32_t total_available;
     uint32_t arena_written;
     uint32_t status_flags;
+};
+
+struct acacia_graphics_device_limits {
+    uint64_t max_uniform_buffer_binding_size;
+    uint64_t max_storage_buffer_binding_size;
+    uint64_t max_buffer_size;
+    uint32_t max_texture_dimension_1d;
+    uint32_t max_texture_dimension_2d;
+    uint32_t max_texture_dimension_3d;
+    uint32_t max_texture_array_layers;
+    uint32_t max_bind_groups;
+    uint32_t max_bindings_per_bind_group;
+    uint32_t max_sampled_textures_per_shader_stage;
+    uint32_t max_samplers_per_shader_stage;
+    uint32_t max_storage_buffers_per_shader_stage;
+    uint32_t max_storage_textures_per_shader_stage;
+    uint32_t max_uniform_buffers_per_shader_stage;
+    uint32_t min_uniform_buffer_offset_alignment;
+    uint32_t min_storage_buffer_offset_alignment;
+    uint32_t max_vertex_buffers;
+    uint32_t max_vertex_attributes;
+    uint32_t max_vertex_buffer_array_stride;
+    uint32_t max_color_attachments;
+    uint32_t max_compute_workgroup_storage_size;
+    uint32_t max_compute_workgroup_size_x;
+    uint32_t max_compute_workgroup_size_y;
+    uint32_t max_compute_workgroup_size_z;
+    uint32_t max_compute_invocations_per_workgroup;
+    uint32_t max_compute_workgroups_per_dimension;
+    uint32_t _pad;
 };
 
 struct acacia_ffi_http_limits {
@@ -4625,6 +4656,8 @@ acacia_status_code acacia_graphics_get_render_scale(float* out);
 acacia_status_code acacia_graphics_set_render_scale(float render_scale);
 acacia_status_code acacia_graphics_get_msaa_sample_count(uint32_t* out);
 acacia_status_code acacia_graphics_set_msaa_sample_count(uint32_t msaa_sample_count);
+acacia_status_code acacia_graphics_get_active_msaa_sample_count(uint32_t* out);
+acacia_status_code acacia_graphics_get_device_limits(acacia_graphics_device_limits* out);
 acacia_status_code acacia_graphics_get_brightness(float* out);
 acacia_status_code acacia_graphics_set_brightness(float brightness);
 int32_t acacia_graphics_get_quality_level(void);

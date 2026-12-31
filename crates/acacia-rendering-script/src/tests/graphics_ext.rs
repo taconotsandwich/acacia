@@ -144,3 +144,39 @@ fn graphics_quality_level_reports_unassembled_automatic_and_unknown_levels() {
         assert_eq!(Graphics::quality_level(ctx), None);
     });
 }
+
+#[test]
+fn graphics_active_msaa_and_device_limits_return_none_without_device_and_read_lowered_count() {
+    use acacia_render::{MsaaSampleCount, RenderTargetSettings};
+
+    let mut harness = ScriptHarness::new();
+    let entity = harness.spawn();
+    harness.ctx(entity, |ctx| {
+        assert_eq!(Graphics::active_msaa_sample_count(ctx), None);
+        assert_eq!(Graphics::device_limits(ctx), None);
+    });
+
+    let mut graphics = Graphics::default();
+    graphics.set_msaa_sample_count(Some(MsaaSampleCount::Eight));
+    harness.insert_resource(graphics);
+    harness.insert_resource(RenderTargetSettings {
+        sample_count: 4,
+        ..RenderTargetSettings::default()
+    });
+    harness.ctx(entity, |ctx| {
+        assert_eq!(Graphics::active_msaa_sample_count(ctx), Some(MsaaSampleCount::Four));
+        assert_eq!(
+            ctx.resource::<Graphics>().unwrap().msaa_sample_count(),
+            Some(MsaaSampleCount::Eight)
+        );
+        assert_eq!(Graphics::device_limits(ctx), None);
+    });
+
+    harness.insert_resource(RenderTargetSettings {
+        sample_count: 3,
+        ..RenderTargetSettings::default()
+    });
+    harness.ctx(entity, |ctx| {
+        assert_eq!(Graphics::active_msaa_sample_count(ctx), None);
+    });
+}

@@ -15,6 +15,7 @@ pub use crate::CullingParams;
 pub use crate::CullingResults;
 pub use crate::EnvironmentEffects;
 pub use crate::Graphics;
+pub use crate::GraphicsDeviceLimits;
 pub use crate::GraphicsError;
 pub use crate::MsaaSampleCount;
 pub use crate::RenderGraphError;

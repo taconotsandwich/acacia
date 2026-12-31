@@ -18,8 +18,10 @@ Package: `acacia-rendering`. Zone: runtime.
   `CameraRef::from_entity(ctx, entity)` over `acacia_render::is_camera_target`.
 - `GraphicsScriptExt` extends `acacia_render::Graphics` with
   `Graphics::blit` (validating handles and asset readiness and enqueueing
-  into `GraphicsBlitQueue` for host execution before `ComputeDispatch`) and
-  `Graphics::quality_level` / `set_quality_level` over `CameraRenderers`.
+  into `GraphicsBlitQueue` for host execution before `ComputeDispatch`),
+  `Graphics::quality_level` / `set_quality_level` over `CameraRenderers`,
+  `Graphics::active_msaa_sample_count` over `RenderTargetSettings`, and
+  `Graphics::device_limits` over `GpuDevice`.
 - `RenderGraphScriptExt` extends `acacia_render::render_graph::RenderGraph`
   with `import_texture(name, &RenderTexture)` over
   `acacia_render::engine::render_graph_import_texture`.
@@ -42,7 +44,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `render_texture` | `RenderTextureDescriptor`, `RenderTexture`, `From<&RenderTexture> for TextureRef`, `Drop` |
 | `screen_capture` | `ScreenCapture`, `ScreenCaptureRequest`, `Drop` |
 | `camera_ref_ext` | Sealed `CameraRefScriptExt` adding `CameraRef::from_entity` over `is_camera_target` |
-| `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue` and `quality_level` / `set_quality_level` over `CameraRenderers` |
+| `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue`, `quality_level` / `set_quality_level` over `CameraRenderers`, `active_msaa_sample_count` over `RenderTargetSettings`, and `device_limits` over `GpuDevice` |
 | `render_graph_ext` | Sealed `RenderGraphScriptExt` adding `RenderGraph::import_texture(name, &RenderTexture)` |
 | `error` | `RuntimeTextureError`, `RenderTextureError` and `ScreenCaptureError` |
 | `src/engine.rs` | Seal trait plus engine-only handle, format and sample count accessors |
@@ -111,5 +113,6 @@ Package: `acacia-rendering`. Zone: runtime.
   `ScreenCaptureRequest`, `RuntimeTextureError`, `RenderTextureError` and
   `ScreenCaptureError`, re-exported by the `rendering` module of `acacia`.
 - The host exposes `RuntimeTextureRegistry`, `RenderTextureRegistry`,
-  `ReadbackRegistry`, `ScreenCaptureRequests`, `GraphicsBlitQueue` and
-  `CameraRenderers` in `acacia-runtime`'s `build_resource_access_registry`.
+  `ReadbackRegistry`, `ScreenCaptureRequests`, `GraphicsBlitQueue`,
+  `CameraRenderers`, `RenderTargetSettings` and `GpuDevice` in
+  `acacia-runtime`'s `build_resource_access_registry`.

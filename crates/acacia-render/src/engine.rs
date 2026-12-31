@@ -40,7 +40,7 @@ pub use crate::feature::NativeRenderFeature;
 pub use crate::graph::RhiRenderGraph;
 pub use crate::graphics::{
     apply_set_brightness, apply_set_msaa_sample_count, apply_set_render_scale, check_set_brightness,
-    check_set_render_scale,
+    check_set_render_scale, graphics_device_limits_from_rhi, msaa_sample_count_from_u32,
 };
 pub use crate::graphics_blit::{
     GraphicsBlitQueue, PendingGraphicsBlit, blit_texture_to_render_texture, execute_graphics_blits_system,
