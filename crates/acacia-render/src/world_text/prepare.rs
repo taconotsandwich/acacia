@@ -2,13 +2,16 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::AssetServer;
-use acacia_text::{Font, FontSystem, GlyphAtlas, GlyphKey, PreparedText, ShapedText, TextShaper};
+use acacia_text::{Font, FontSystem, GlyphAtlas, GlyphKey};
+#[cfg(feature = "immediate")]
+use acacia_text::{PreparedText, ShapedText, TextShaper};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::{CurrentRenderView, RenderViewSpace, ScreenSize};
 
 use super::TextRenderer;
+use super::shapes::{ShapeSource, WorldTextShapes};
 
 #[cfg(feature = "immediate")]
 const MAX_GIZMO_LABEL_FONT_PX: f32 = 512.0;
@@ -117,7 +120,7 @@ struct PreparedWorldText {
     pixels_per_unit: f32,
     layout_size: [f32; 2],
     world_size: [f32; 2],
-    shaped: ShapedText,
+    raster_mode: acacia_text::GlyphRasterMode,
     scale: f32,
     color: [f32; 4],
 }
@@ -307,8 +310,13 @@ fn world_text_raster_scale(world: &World, entity: Entity, ppu: f32, world_size: 
 }
 
 /// Shapes active [`TextRenderer`] components and gizmo text labels, populates
-/// [`GlyphAtlas`], and writes [`WorldTextDrawList`].
+/// [`GlyphAtlas`], and writes [`WorldTextDrawList`]. A `TextRenderer` whose text, font,
+/// font size and wrap width are those of the frame before is not shaped again.
 pub fn world_text_prepare_system(world: &mut World) {
+    if world.get_resource::<WorldTextShapes>().is_none() {
+        world.insert_resource(WorldTextShapes::default());
+    }
+    let mut list = WorldTextDrawList::default();
     let mut prepared = Vec::new();
     #[cfg(feature = "immediate")]
     let mut prepared_labels = Vec::new();
@@ -320,7 +328,11 @@ pub fn world_text_prepare_system(world: &mut World) {
         ) else {
             return;
         };
+        let Some(mut shapes) = resources.borrow_mut::<WorldTextShapes>() else {
+            return;
+        };
         let server = resources.borrow::<AssetServer>();
+        shapes.begin_frame();
         world.query_each::<(Entity, &TextRenderer), Active, ()>(|(entity, renderer)| {
             if !renderer.visible || renderer.text.is_empty() || renderer.validate_internal().is_err() {
                 return;
@@ -336,20 +348,18 @@ pub fn world_text_prepare_system(world: &mut World) {
                 };
                 Some(asset)
             };
-            let mut shaper = TextShaper::new(&mut fonts, renderer.font_size, renderer.font_size * 1.2);
             let width = if renderer.max_width == 0.0 {
                 f32::INFINITY
             } else {
                 renderer.max_width * renderer.pixels_per_unit
             };
-            let mut shaped = shaper.shape(
-                &mut fonts,
-                &PreparedText::verbatim(&renderer.text),
-                font.as_ref()
-                    .map(|font| acacia_text::engine::font_text_attributes(font))
-                    .unwrap_or_default(),
+            let source = ShapeSource {
+                text: &renderer.text,
+                font: font.as_ref(),
+                font_size: renderer.font_size,
                 width,
-            );
+            };
+            let shaped = shapes.shape(entity, &source, &mut fonts);
             shaped.raster_mode = renderer.raster_mode;
             let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
             let world_size = [
@@ -365,7 +375,7 @@ pub fn world_text_prepare_system(world: &mut World) {
                 }
                 acacia_text::GlyphRasterMode::Sdf | acacia_text::GlyphRasterMode::Pixel => 1.0,
             };
-            acacia_text::populate_glyph_atlas(&shaped, &mut fonts, &mut atlas, scale);
+            acacia_text::populate_glyph_atlas(shaped, &mut fonts, &mut atlas, scale);
             prepared.push(PreparedWorldText {
                 entity,
                 sort_layer: renderer.sort_layer,
@@ -373,11 +383,12 @@ pub fn world_text_prepare_system(world: &mut World) {
                 pixels_per_unit: renderer.pixels_per_unit,
                 layout_size,
                 world_size,
-                shaped,
+                raster_mode: renderer.raster_mode,
                 scale,
                 color: [renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a],
             });
         });
+        shapes.end_frame();
         #[cfg(feature = "immediate")]
         if let Some(frame) = resources.borrow::<acacia_gizmos::GizmoRenderFrame>() {
             for label in frame.batch_2d.labels.iter().chain(&frame.batch_3d.labels) {
@@ -415,62 +426,54 @@ pub fn world_text_prepare_system(world: &mut World) {
                 });
             }
         }
-        for text in &mut prepared {
-            acacia_text::refresh_glyph_uvs(&mut text.shaped, &atlas, text.scale);
+        list.atlas_revision = atlas.data_revision();
+        prepared.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
+        for text in prepared {
+            let Some(shaped) = shapes.shaped_mut(text.entity) else {
+                continue;
+            };
+            acacia_text::refresh_glyph_uvs(shaped, &atlas, text.scale);
+            let raster_mode = text.raster_mode;
+            let instance_start = list.instances.len() as u32;
+            for line in &shaped.lines {
+                for glyph in &line.glyphs {
+                    if glyph.width <= 0.0 || glyph.height <= 0.0 {
+                        continue;
+                    }
+                    let (glyph_key, _) = glyph.raster_keys_with_mode(text.scale, raster_mode);
+                    list.glyph_keys.push(glyph_key);
+                    list.instances.push(WorldTextGpuInstance {
+                        position: line.glyph_quad_position(glyph, raster_mode),
+                        size: [glyph.width, glyph.height],
+                        uv_min: glyph.uv_min,
+                        uv_max: glyph.uv_max,
+                        color: text.color,
+                        sdf_params: [glyph.sdf_px_range, 0.0, 0.0, 0.0],
+                    });
+                }
+            }
+            let instance_count = list.instances.len() as u32 - instance_start;
+            if instance_count == 0 {
+                continue;
+            }
+            let view_slot = list.entries.len();
+            list.entries.push(WorldTextDrawEntry {
+                entity: text.entity,
+                sort_layer: text.sort_layer,
+                sort_order: text.sort_order,
+                pixels_per_unit: text.pixels_per_unit,
+                layout_size: text.layout_size,
+                world_size: text.world_size,
+                instance_start,
+                instance_count,
+                view_slot,
+                raster_mode,
+            });
         }
         #[cfg(feature = "immediate")]
         for label in &mut prepared_labels {
             acacia_text::refresh_glyph_uvs(&mut label.shaped, &atlas, 1.0);
         }
-    }
-
-    let atlas_revision = world
-        .get_resource::<GlyphAtlas>()
-        .map_or(0, |atlas| atlas.data_revision());
-
-    prepared.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
-
-    let mut list = WorldTextDrawList {
-        atlas_revision,
-        ..Default::default()
-    };
-    for text in prepared {
-        let raster_mode = text.shaped.raster_mode;
-        let instance_start = list.instances.len() as u32;
-        for line in &text.shaped.lines {
-            for glyph in &line.glyphs {
-                if glyph.width <= 0.0 || glyph.height <= 0.0 {
-                    continue;
-                }
-                let (glyph_key, _) = glyph.raster_keys_with_mode(text.scale, raster_mode);
-                list.glyph_keys.push(glyph_key);
-                list.instances.push(WorldTextGpuInstance {
-                    position: line.glyph_quad_position(glyph, raster_mode),
-                    size: [glyph.width, glyph.height],
-                    uv_min: glyph.uv_min,
-                    uv_max: glyph.uv_max,
-                    color: text.color,
-                    sdf_params: [glyph.sdf_px_range, 0.0, 0.0, 0.0],
-                });
-            }
-        }
-        let instance_count = list.instances.len() as u32 - instance_start;
-        if instance_count == 0 {
-            continue;
-        }
-        let view_slot = list.entries.len();
-        list.entries.push(WorldTextDrawEntry {
-            entity: text.entity,
-            sort_layer: text.sort_layer,
-            sort_order: text.sort_order,
-            pixels_per_unit: text.pixels_per_unit,
-            layout_size: text.layout_size,
-            world_size: text.world_size,
-            instance_start,
-            instance_count,
-            view_slot,
-            raster_mode,
-        });
     }
 
     #[cfg(feature = "immediate")]
