@@ -210,6 +210,8 @@ pub struct World {
     /// Bidirectional Entity <-> EntityId (UUID) mapping.
     entity_ids: HashMap<Entity, Uuid>,
     id_to_entity: HashMap<Uuid, Entity>,
+    /// When an entity was last given an id.
+    entity_ids_changed: ChangeCursor,
     /// Archetype storage.
     archetypes: Archetypes,
     /// Component type registry.

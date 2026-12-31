@@ -260,3 +260,76 @@ fn a_flip_far_down_a_table_is_found_past_the_settled_chunks() {
         ]
     );
 }
+
+fn inactive_changes(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
+    let read = world.change_read(reader);
+    let mut entities: Vec<_> = world.iter_inactive_enable_changes(read).collect();
+    entities.sort_unstable();
+    reader.commit(read);
+    entities
+}
+
+#[test]
+fn an_enable_bit_flipped_on_an_inactive_entity_names_that_entity_once() {
+    let mut world = setup();
+    let entity = spawn(&mut world);
+    let _active = spawn(&mut world);
+    world.set_active(entity, false);
+    let mut reader = reader(&world);
+    assert!(inactive_changes(&world, &mut reader).is_empty());
+
+    world.set_component_enabled::<Position>(entity, false);
+
+    assert_eq!(inactive_changes(&world, &mut reader), [entity]);
+    assert!(inactive_changes(&world, &mut reader).is_empty());
+}
+
+#[test]
+fn an_enable_bit_flipped_on_an_active_entity_is_no_inactive_change() {
+    let mut world = setup();
+    let entity = spawn(&mut world);
+    let mut reader = reader(&world);
+
+    world.set_component_enabled::<Position>(entity, false);
+
+    assert!(inactive_changes(&world, &mut reader).is_empty());
+}
+
+#[test]
+fn an_inactive_flip_is_named_after_its_entity_moved_to_another_table() {
+    let mut world = setup();
+    let parent = world.spawn();
+    let entity = spawn(&mut world);
+    world.set_parent(entity, parent);
+    world.set_active(parent, false);
+    let mut reader = reader(&world);
+
+    world.set_component_enabled::<Position>(entity, false);
+    world.remove_component::<Health>(entity);
+
+    assert_eq!(inactive_changes(&world, &mut reader), [entity]);
+}
+
+#[test]
+fn a_component_put_back_on_an_inactive_entity_is_named() {
+    let mut world = setup();
+    let parent = world.spawn();
+    let under_parent = spawn(&mut world);
+    let itself = spawn(&mut world);
+    world.set_parent(under_parent, parent);
+    world.set_active(parent, false);
+    world.set_active(itself, false);
+    for entity in [under_parent, itself] {
+        world.set_component_enabled::<Health>(entity, false);
+    }
+    let mut reader = reader(&world);
+
+    for entity in [under_parent, itself] {
+        world.remove_component::<Health>(entity);
+        world.add_component(entity, Health { hp: 2 });
+    }
+
+    let mut expected = [under_parent, itself];
+    expected.sort_unstable();
+    assert_eq!(inactive_changes(&world, &mut reader), expected);
+}

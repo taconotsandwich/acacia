@@ -393,6 +393,7 @@ impl RuntimePlayBackend {
             inspection: session_inspection,
             frame: 0,
             scripting,
+            node_watch: Default::default(),
             sent_world: Default::default(),
             sent_input: Default::default(),
             _native_payload: native_payload,

@@ -131,6 +131,8 @@ pub(crate) struct ColumnRow {
     pub(crate) change: RowChange,
     pub(crate) disabled: bool,
     pub(crate) activation: RowActivation,
+    /// The column's [`ComponentChangeTrackers::inactive_flip`].
+    pub(crate) inactive_flip: ChangeCursor,
 }
 
 /// Per-row state of one component column: change stamps, and whether the
@@ -145,6 +147,10 @@ pub(crate) struct ComponentChangeTrackers {
     added_max: AtomicU64,
     changed_max: AtomicU64,
     activity: ActivityBits,
+    /// When the enable bit of an inactive row was last set, by a flip or by
+    /// adding the component, in this column or in one a row came from. That
+    /// changes no activity, so the row has no stamp of it.
+    inactive_flip: ChangeCursor,
 }
 
 impl ComponentChangeTrackers {
@@ -157,6 +163,7 @@ impl ComponentChangeTrackers {
             added_max: AtomicU64::new(0),
             changed_max: AtomicU64::new(0),
             activity: ActivityBits::default(),
+            inactive_flip: ChangeCursor::START,
         }
     }
 
@@ -172,12 +179,14 @@ impl ComponentChangeTrackers {
             change,
             disabled: false,
             activation: RowActivation::default(),
+            inactive_flip: ChangeCursor::START,
         });
     }
 
     /// Push a row moved from another table's column.
     pub(crate) fn push_moved(&mut self, row: ColumnRow) {
         self.activity.push(row.disabled, row.activation);
+        self.inactive_flip = self.inactive_flip.max(row.inactive_flip);
         let change = row.change;
         let row = self.added.len();
         let chunk = row / CHANGE_CHUNK_ROWS;
@@ -207,7 +216,18 @@ impl ComponentChangeTrackers {
             change: self.get(row),
             disabled: self.activity.inactive(row),
             activation: self.activity.activation(row),
+            inactive_flip: self.inactive_flip,
         }
+    }
+
+    pub(crate) fn stamp_inactive_flip(&mut self, cursor: ChangeCursor) {
+        self.inactive_flip = cursor;
+    }
+
+    /// Whether the enable bit of an inactive row can have flipped inside
+    /// `read`.
+    pub(crate) fn inactive_flip_may_match(&self, read: ChangeRead) -> bool {
+        self.inactive_flip > read.after()
     }
 
     /// Enable state of the component per row. A set bit means disabled.
@@ -305,6 +325,7 @@ impl ComponentChangeTrackers {
             added_max: AtomicU64::new(self.added_max.load(Ordering::Relaxed)),
             changed_max: AtomicU64::new(self.changed_max.load(Ordering::Relaxed)),
             activity: self.activity.clone(),
+            inactive_flip: self.inactive_flip,
         }
     }
 }

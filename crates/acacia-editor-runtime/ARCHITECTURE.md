@@ -32,7 +32,7 @@ Package: `acacia-editor`. Zone: tooling.
 | crate root | `RuntimePlayBackend`, its builders and test accessors |
 | `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application (`acacia_app::load_authored_runtime_settings`: Play defers unowned project files until C#/Rust script claims finalize via `acacia_runtime::finalize_runtime_project_settings`, `offscreen_render` skips unowned project files while refusing unowned player and malformed engine files), and staging `[bundle]` plus `[build.native.<id>]` host outputs |
 | `host_inspection` | The host's inspection providers and each session's registry |
-| `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
+| `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits; a world diff saves only the nodes a `NodeWatch` names, and the whole world for a first request, a missed revision, after a script reload or after a failed one |
 | `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture (forwarding optional `frame_number` and `stack_trace` onto `PlayLog`), field commands, reloads |
 | `native_play` | Plugin dylib loading and Rust script registration (`native-play`) |
 | `clock`, `launch_values` | `ControlledClock`; a session's launch values and the ones it publishes |

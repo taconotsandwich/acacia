@@ -7,6 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::PlayWorldTracker;
 use acacia_inspection::PlaySessionId;
+use acacia_node::NodeWatch;
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 
@@ -34,6 +35,8 @@ pub struct PlaySession {
     pub(super) frame: u64,
     /// `Some` when C# scripts are running; tracks the next unread console id.
     pub(super) scripting: Option<ScriptingState>,
+    /// Which nodes changed since the editor was last answered.
+    pub(super) node_watch: NodeWatch,
     /// What the editor was last sent of the running world.
     pub(super) sent_world: PlayWorldTracker,
     pub(super) sent_input: acacia_editor_play::PlayInputTracker,

@@ -48,7 +48,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `play_child` | `PlayChild`, `bake_nav_mesh_in_new_child` |
 | `frame_ring`, `frame_descriptor` | `FrameRing`, `FRAME_RING_SLOTS`, `FrameDescriptor` |
 | `frame_handles` | `SharedFrameSlots`, handle passing in `src/frame_handles/linux.rs` and `src/frame_handles/macos.rs` |
-| `world_diff`, `input`, `input_diff` | World and input values and their diffs |
+| `world_diff`, `input`, `input_diff` | World and input values and their diffs; `PlayWorldTracker` compares the whole world (`diff`) or the nodes that may have changed (`diff_changed`), and the comparison decides what is sent |
 | `cursor`, `text_input`, `nav_bake` | `PlayCursor`, `PlayTextInput`, `NavBakeParams` and `NavBakeReport` |
 
 ## Key types

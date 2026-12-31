@@ -16,6 +16,7 @@ impl World {
             pending_reserved_releases: Mutex::new(Vec::new()),
             entity_ids: HashMap::new(),
             id_to_entity: HashMap::new(),
+            entity_ids_changed: ChangeCursor::START,
             archetypes,
             component_registry: ComponentRegistry::new(),
             resources: Resources::new(),
@@ -297,9 +298,20 @@ impl World {
     /// Assign a new UUID v4 to an entity and store the bidirectional mapping.
     pub fn assign_id(&mut self, entity: Entity) -> Uuid {
         let id = acacia_core::__private::fresh_uuid();
+        self.record_entity_id(entity, id);
+        id
+    }
+
+    fn record_entity_id(&mut self, entity: Entity, id: Uuid) {
         self.entity_ids.insert(entity, id);
         self.id_to_entity.insert(id, entity);
-        id
+        self.entity_ids_changed = self.resources.clock.next_exclusive();
+    }
+
+    /// When an entity was last given an id. An id goes only with its entity's
+    /// despawn, which [`structural_epoch`](Self::structural_epoch) counts.
+    pub fn entity_ids_changed_at(&self) -> ChangeCursor {
+        self.entity_ids_changed
     }
 
     /// Look up the entity associated with a UUID.
@@ -315,8 +327,7 @@ impl World {
     pub fn assign_specific_id(&mut self, entity: Entity, id: Uuid) {
         assert!(self.is_alive(entity), "entity is not alive");
         assert!(!self.id_to_entity.contains_key(&id), "UUID already in use");
-        self.entity_ids.insert(entity, id);
-        self.id_to_entity.insert(id, entity);
+        self.record_entity_id(entity, id);
     }
 
     /// Return the UUID assigned to an entity, if any.

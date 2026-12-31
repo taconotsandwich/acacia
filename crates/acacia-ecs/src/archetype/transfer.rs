@@ -76,13 +76,20 @@ impl Archetypes {
                     .get_mut(&type_id)
                     .expect("added component must exist in target archetype");
                 source.push_into(destination.get_mut());
+                let added = added_cursor.expect("new components require an addition cursor");
                 ColumnRow {
                     change: RowChange {
-                        added: added_cursor.expect("new components require an addition cursor"),
+                        added,
                         changed: ChangeCursor::START,
                     },
                     disabled: false,
                     activation: RowActivation::default(),
+                    // It starts enabled, whatever the one it may replace was.
+                    inactive_flip: if !source_table.row_active(source_row) {
+                        added
+                    } else {
+                        ChangeCursor::START
+                    },
                 }
             } else {
                 let column_row = source_table

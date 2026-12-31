@@ -76,10 +76,24 @@ impl PlayWorldDiff {
 pub struct PlayWorldTracker {
     revision: u64,
     sent: BTreeMap<Uuid, NodeData>,
+    /// The node that was last sent with every field.
+    inspected: Option<Uuid>,
     ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
 }
 
 impl PlayWorldTracker {
+    /// The nodes [`diff_changed`](Self::diff_changed) needs whether they
+    /// changed or not, because their fields travel or did last time. `None`
+    /// when `query` is answered with the whole world, by
+    /// [`diff`](Self::diff).
+    pub fn fields_read(&self, query: PlayWorldQuery) -> Option<Vec<Uuid>> {
+        (!self.starts_over(query)).then(|| self.inspected.into_iter().chain(query.view.inspect).collect())
+    }
+
+    fn starts_over(&self, query: PlayWorldQuery) -> bool {
+        query.since == 0 || query.since != self.revision
+    }
+
     /// The diff from what the editor holds to `nodes`, the whole running
     /// world, and `ui_canvases` when the view asks for them.
     pub fn diff(
@@ -88,19 +102,46 @@ impl PlayWorldTracker {
         nodes: Vec<NodeData>,
         ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
     ) -> PlayWorldDiff {
-        let reset = query.since == 0 || query.since != self.revision;
+        let reset = self.starts_over(query);
         if reset {
             self.sent.clear();
             self.ui_canvases = None;
         }
+        let live: HashSet<Uuid> = nodes.iter().map(|node| node.id).collect();
+        let removed = self.sent.keys().filter(|id| !live.contains(id)).copied().collect();
+        self.send(query, reset, nodes, removed, ui_canvases)
+    }
+
+    /// [`diff`](Self::diff) from the nodes that may have changed, in the
+    /// world's order, and those that left it. `nodes` holds every node that
+    /// differs from what was sent and all that
+    /// [`fields_read`](Self::fields_read) names and the world has.
+    pub fn diff_changed(
+        &mut self,
+        query: PlayWorldQuery,
+        nodes: Vec<NodeData>,
+        mut removed: Vec<Uuid>,
+        ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
+    ) -> PlayWorldDiff {
+        removed.sort_unstable();
+        self.send(query, false, nodes, removed, ui_canvases)
+    }
+
+    fn send(
+        &mut self,
+        query: PlayWorldQuery,
+        reset: bool,
+        nodes: Vec<NodeData>,
+        removed: Vec<Uuid>,
+        ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
+    ) -> PlayWorldDiff {
+        self.inspected = query.view.inspect;
         let mut diff = PlayWorldDiff {
             revision: self.revision,
             reset,
             ..PlayWorldDiff::default()
         };
-        let mut live = HashSet::with_capacity(nodes.len());
         for node in nodes {
-            live.insert(node.id);
             let node = if query.view.inspect == Some(node.id) {
                 node
             } else {
@@ -111,13 +152,10 @@ impl PlayWorldTracker {
                 diff.nodes.push(node);
             }
         }
-        self.sent.retain(|id, _| {
-            let alive = live.contains(id);
-            if !alive {
-                diff.removed.push(*id);
-            }
-            alive
-        });
+        diff.removed = removed
+            .into_iter()
+            .filter(|id| self.sent.remove(id).is_some())
+            .collect();
         if let Some(canvases) = ui_canvases
             && self.ui_canvases.as_ref() != Some(&canvases)
         {

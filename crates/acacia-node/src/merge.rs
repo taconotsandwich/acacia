@@ -14,7 +14,7 @@ use uuid::Uuid;
 use self::document::{Document, Key, Part, Parts, Statement};
 use crate::file::NodeData;
 use crate::load::format::parse_node_file;
-use crate::load::remap::bfs_index_order;
+use crate::load::remap::{bfs_index_order, tree_place};
 
 /// Result of a three-way merge.
 #[derive(Debug, Clone, PartialEq)]
@@ -72,7 +72,7 @@ fn merge_files(base: &str, ours: &str, theirs: &str) -> Option<MergeResult> {
     let merged = parse_node_file(&text).ok()?;
     // Two moves that are fine alone can put nodes under each other, which no
     // walk from the roots reaches.
-    let all_reached = bfs_index_order(&merged.nodes).len() == merged.nodes.len();
+    let all_reached = bfs_index_order(&merged.nodes, tree_place).len() == merged.nodes.len();
     all_reached.then_some(MergeResult::Clean(text))
 }
 

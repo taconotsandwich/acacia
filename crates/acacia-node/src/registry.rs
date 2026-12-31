@@ -132,6 +132,9 @@ pub struct NodeComponentRegistry {
     /// Each group's members by name, sorted; see [`ComponentDescriptor::groups`].
     group_members: HashMap<DescriptorKey, Vec<&'static str>>,
     groups_by_id: HashMap<DescriptorId, DescriptorKey>,
+    /// How many registrations were made.
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    revision: u64,
 }
 
 pub struct NodeFieldDescriptor<'a> {
@@ -150,7 +153,15 @@ impl NodeComponentRegistry {
             by_descriptor_key: HashMap::new(),
             group_members: HashMap::new(),
             groups_by_id: HashMap::new(),
+            #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+            revision: 0,
         }
+    }
+
+    /// A number that every registration raises.
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn register_runtime<T: 'static + NodeRegistrationComponent>(&mut self, name: &'static str) {
@@ -225,6 +236,10 @@ impl NodeComponentRegistry {
     }
 
     pub fn register_custom(&mut self, descriptor: NodeComponentDescriptor) {
+        #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+        {
+            self.revision += 1;
+        }
         if self.by_name.contains_key(descriptor.name) {
             for members in self.group_members.values_mut() {
                 members.retain(|member| *member != descriptor.name);

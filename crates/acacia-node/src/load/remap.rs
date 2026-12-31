@@ -201,20 +201,40 @@ pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
     Ok(content)
 }
 
+/// What of a node its place in the world's order follows from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TreePlace {
+    pub(crate) id: Uuid,
+    pub(crate) parent: Option<Uuid>,
+    pub(crate) order: i32,
+}
+
+pub(crate) fn tree_place(node: &NodeData) -> TreePlace {
+    TreePlace {
+        id: node.id,
+        parent: node.parent,
+        order: node.order,
+    }
+}
+
 /// Sort nodes topologically: parents before children, siblings by order.
 pub(crate) fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
-    bfs_index_order(nodes).into_iter().map(|index| &nodes[index]).collect()
+    bfs_index_order(nodes, tree_place)
+        .into_iter()
+        .map(|index| &nodes[index])
+        .collect()
 }
 
 /// Return the positions of nodes reached by a breadth-first parent/child walk.
-pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
-    let uuid_set: HashSet<Uuid> = nodes.iter().map(|node| node.id).collect();
+pub(crate) fn bfs_index_order<T>(nodes: &[T], place: impl Fn(&T) -> TreePlace) -> Vec<usize> {
+    let places: Vec<TreePlace> = nodes.iter().map(place).collect();
+    let uuid_set: HashSet<Uuid> = places.iter().map(|place| place.id).collect();
 
     let mut roots = Vec::new();
     let mut children_map: HashMap<Uuid, Vec<usize>> = HashMap::new();
 
-    for (index, node) in nodes.iter().enumerate() {
-        match node.parent {
+    for (index, place) in places.iter().enumerate() {
+        match place.parent {
             Some(parent_uuid) if uuid_set.contains(&parent_uuid) => {
                 children_map.entry(parent_uuid).or_default().push(index);
             }
@@ -225,9 +245,9 @@ pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
     }
 
     // Sort siblings by order.
-    roots.sort_by_key(|&index| nodes[index].order);
+    roots.sort_by_key(|&index| places[index].order);
     for children in children_map.values_mut() {
-        children.sort_by_key(|&index| nodes[index].order);
+        children.sort_by_key(|&index| places[index].order);
     }
 
     // BFS to produce topological order.
@@ -240,7 +260,7 @@ pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
 
     while let Some(index) = queue.pop_front() {
         result.push(index);
-        if let Some(children) = children_map.get(&nodes[index].id) {
+        if let Some(children) = children_map.get(&places[index].id) {
             for &child in children {
                 queue.push_back(child);
             }

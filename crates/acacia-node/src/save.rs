@@ -1,10 +1,13 @@
 #[cfg(feature = "managed-scripting")]
 mod native_scripts;
 mod output;
+mod places;
 mod scripts;
+mod watch;
 mod writer;
 
 pub use output::{to_toml_string, write_node_file};
+pub use watch::{ChangedNodes, NodeWatch};
 pub use writer::save_node;
 pub(crate) use writer::{RootCountPolicy, save_node_with_root_policy};
 

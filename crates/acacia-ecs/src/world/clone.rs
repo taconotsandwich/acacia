@@ -197,6 +197,7 @@ impl World {
             pending_reserved_releases: Mutex::new(self.pending_reserved_releases.lock().clone()),
             entity_ids: self.entity_ids.clone(),
             id_to_entity: self.id_to_entity.clone(),
+            entity_ids_changed: self.entity_ids_changed,
             archetypes: self.archetypes.clone_deep(),
             component_registry: self.component_registry.clone(),
             resources: Resources::from_cursor(self.change_cursor()),

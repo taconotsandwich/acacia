@@ -6,6 +6,8 @@ use acacia_node::NodeDimension;
 
 use super::*;
 
+mod random_edits;
+
 fn since(revision: u64) -> PlayWorldQuery {
     PlayWorldQuery {
         since: revision,
