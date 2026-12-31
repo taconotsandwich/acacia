@@ -34853,7 +34853,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading.</summary>
+    /// <summary>Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading. An asset the asset server cannot load reads Missing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_state_native(Entity entity, IntPtr out_state);
@@ -34872,6 +34872,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_blend_shape_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>The BlendShapeError the last blend shape call on this thread was refused for, or 255 when there is none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_blend_shape_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_skinned_mesh_renderer_blend_shape_last_error_native();
+
+    internal static byte acacia_skinned_mesh_renderer_blend_shape_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_blend_shape_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_blend_shape_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_blend_shape_last_error", __ffiStart);
         }
     }
 

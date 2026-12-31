@@ -1906,6 +1906,8 @@
     <Compile Include="Rendering3D/MaterialAsset.cs" />
     <Compile Include="Rendering3D/MeshAsset.cs" />
     <Compile Include="Rendering/LightmapUVImportSettings.cs" />
+    <Compile Include="Rendering3D/BlendShapeException.cs" />
+    <Compile Include="Rendering3D/BlendShapes.cs" />
     <Compile Include="Rendering3D/MaterialOverrides.cs" />
     <Compile Include="Rendering3D/MaterialPropertyKey.cs" />
     <Compile Include="Rendering3D/MeshData.cs" />

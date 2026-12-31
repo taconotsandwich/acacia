@@ -695,11 +695,10 @@ public class RenderingApiValidationTests
     {
         var renderer = new SkinnedMeshRenderer(TestEntity(90));
 
-        Assert.Throws<ArgumentException>(() => renderer.FindBlendShape(" "));
-        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.GetBlendShapeName(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetBlendShapeWeight("smile", -0.01f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetBlendShapeWeight(-1, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.GetBlendShapeWeight(-1));
+        Assert.Same(renderer.BlendShapes, renderer.BlendShapes);
+        Assert.Throws<ArgumentNullException>(() => renderer.BlendShapes.Find(null!));
+        Assert.Throws<ArgumentNullException>(() => renderer.BlendShapes.SetWeight(null!, 0f));
+        Assert.Throws<ArgumentNullException>(() => renderer.BlendShapes.Weight(null!));
 
         var invalidMatrix = Matrix4x4.Identity;
         invalidMatrix.M33 = float.NaN;

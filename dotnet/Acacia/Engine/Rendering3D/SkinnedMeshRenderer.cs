@@ -18,6 +18,15 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     [NoRustTwin("Rust passes the renderer entity to the MaterialOverrides functions")]
     public MaterialOverrides MaterialOverrides => _materialOverrides ??= new MaterialOverrides(Entity);
 
+    private BlendShapes? _blendShapes;
+
+    /// <summary>
+    /// The blend shapes of this renderer's mesh and the weights scripts set on them. Made once per
+    /// wrapper; every wrapper of one entity names the same blend shapes.
+    /// </summary>
+    [NoRustTwin("Rust passes the renderer entity to the BlendShapes functions")]
+    public BlendShapes BlendShapes => _blendShapes ??= new BlendShapes(Entity);
+
     /// <summary>
     /// The material drawn by this skinned mesh renderer: an authored material asset, assigned
     /// by reference (the engine loads it on demand). The material is shared by every renderer
@@ -126,198 +135,6 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Number of blend shapes available on this renderer's mesh.</summary>
-    public uint BlendShapeCount
-    {
-        get
-        {
-            unsafe
-            {
-                uint count;
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity, (nint)(&count)));
-                return count;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Load state of the morph target data backing this renderer's blend shapes.
-    /// Weights may be written before the data loads; they are buffered and applied
-    /// once the state reaches <see cref="AssetState.Loaded"/>.
-    /// </summary>
-    public AssetState State
-    {
-        get
-        {
-            unsafe
-            {
-                byte state;
-                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity, (nint)(&state)));
-                return (AssetState)state;
-            }
-        }
-    }
-
-    /// <summary>True once this renderer's morph target data has finished loading.</summary>
-    public bool IsReady => State == AssetState.Loaded;
-
-    /// <summary>Returns the blend shape name at the given index, or null when the index is out of range.</summary>
-    public string? GetBlendShapeName(int index)
-    {
-        RequireBlendShapeIndex(index);
-        int required = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(
-            Entity,
-            checked((uint)index),
-            nint.Zero,
-            0
-        );
-        if (required == int.MinValue)
-            throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    "Native SkinnedMeshRenderer blend shape name read failed",
-                    StatusCode.InternalError
-                )
-            );
-        if (required == 0)
-            return null;
-
-        int length = required < 0 ? checked(-required) : required;
-        byte[] bytes = new byte[length];
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                int written = NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_name(
-                    Entity,
-                    checked((uint)index),
-                    (nint)ptr,
-                    bytes.Length
-                );
-                if (written == int.MinValue)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe(
-                            "Native SkinnedMeshRenderer blend shape name read failed",
-                            StatusCode.InternalError
-                        )
-                    );
-                if (written != bytes.Length)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe(
-                            "Native SkinnedMeshRenderer blend shape name buffer contract was violated",
-                            StatusCode.InternalError
-                        )
-                    );
-                return RuntimeReferenceGuards.GetUtf8String(bytes);
-            }
-        }
-    }
-
-    /// <summary>Finds a blend shape by name and returns -1 when it is not present.</summary>
-    public int FindBlendShape(string name)
-    {
-        byte[] bytes = EncodeBlendShapeName(name);
-        unsafe
-        {
-            int index;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_find_blend_shape(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        (nint)(&index)
-                    )
-                );
-            }
-            return index;
-        }
-    }
-
-    /// <summary>
-    /// Sets a named blend shape weight. Acacia weights are normalized: 0 disables the target, 1 applies the full
-    /// target.
-    /// </summary>
-    public void SetBlendShapeWeight(string name, float weight)
-    {
-        RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
-        byte[] bytes = EncodeBlendShapeName(name);
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        weight
-                    )
-                );
-            }
-        }
-    }
-
-    /// <summary>Reads a named blend shape weight. Missing weights read back as 0.</summary>
-    public float GetBlendShapeWeight(string name)
-    {
-        byte[] bytes = EncodeBlendShapeName(name);
-        unsafe
-        {
-            float weight;
-            fixed (byte* ptr = bytes)
-            {
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        (nint)(&weight)
-                    )
-                );
-            }
-            return RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
-        }
-    }
-
-    /// <summary>Sets a blend shape weight by target index.</summary>
-    public void SetBlendShapeWeight(int index, float weight)
-    {
-        RequireBlendShapeIndex(index);
-        RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
-        ThrowIfFailed(
-            NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
-                Entity,
-                checked((uint)index),
-                weight
-            )
-        );
-    }
-
-    /// <summary>Reads a blend shape weight by target index.</summary>
-    public float GetBlendShapeWeight(int index)
-    {
-        RequireBlendShapeIndex(index);
-        unsafe
-        {
-            float weight;
-            ThrowIfFailed(
-                NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
-                    Entity,
-                    checked((uint)index),
-                    (nint)(&weight)
-                )
-            );
-            return RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
-        }
-    }
-
-    /// <summary>Clears all explicitly authored blend shape weights on this renderer.</summary>
-    public void ClearBlendShapeWeights()
-    {
-        ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_clear_blend_shape_weights(Entity));
-    }
-
     /// <summary>Upload bone matrices and matching per-vertex influences.</summary>
     public void SetSkinning(ReadOnlySpan<Matrix4x4> skinMatrices, SkinInfluences influences)
     {
@@ -423,12 +240,6 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
 
     private static FfiSkinInfluence ToFfi(SkinInfluence influence) =>
         new() { Joint = influence.Joint, Weight = influence.Weight };
-
-    private static void RequireBlendShapeIndex(int index)
-    {
-        if (index < 0)
-            throw new ArgumentOutOfRangeException(nameof(index), "Blend shape index must be non-negative.");
-    }
 
     internal static byte[] EncodeBlendShapeName(string name)
     {

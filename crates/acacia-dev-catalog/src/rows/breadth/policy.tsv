@@ -1,4 +1,5 @@
 kind	step_id	name	package	args	targets	timeout	fixture	capability
+explicit	breadth.acacia-animation3d.blend-shapes	acacia-animation3d.blend-shapes breadth tests	acacia-animation3d	test|-p|acacia-animation3d|--no-default-features|--features|authoring,runtime-render|--lib|--|blend_shapes::script_world::tests::	lib	600	none	none
 explicit	breadth.acacia-audio-ffi.convolution	acacia-audio-ffi.convolution breadth tests	acacia-audio-ffi	test|-p|acacia-audio-ffi|--features|dimension-2d,dimension-3d,convolution|--test|integration|--|convolution::|effects::convolution_exposes_waiting_loading_and_failed_states	test:integration	600	none	none
 explicit	breadth.acacia-audio-io.device	acacia-audio-io.device breadth tests	acacia-audio-io	test|-p|acacia-audio-io|--lib|output::tests::audio_output_device_smoke_opens_default_stream|--|--ignored|--exact	lib	600	none	audio-output-device
 explicit	breadth.acacia-audio-ffi.surface	acacia-audio-ffi surface breadth tests	acacia-audio-ffi	test|-p|acacia-audio-ffi|--features|dimension-2d,dimension-3d,wav,vorbis,physics-2d,physics-3d|--test|integration	test:integration	600	none	none

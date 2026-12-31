@@ -500,6 +500,24 @@ impl FfiGlobalIllumination {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiBlendShapeError(pub u8);
+
+impl FfiBlendShapeError {
+    pub const DEAD_NODE: Self = Self(0);
+    pub const MISSING_RENDERER: Self = Self(1);
+    pub const MISSING_TARGETS: Self = Self(2);
+    pub const UNASSIGNED_TARGETS: Self = Self(3);
+    pub const UNCATALOGED_TARGETS: Self = Self(4);
+    pub const TARGETS_LOADING: Self = Self(5);
+    pub const TARGETS_UNREADABLE: Self = Self(6);
+    pub const TARGETS_WITHOUT_DATA: Self = Self(7);
+    pub const UNKNOWN_SHAPE: Self = Self(8);
+    pub const INDEX_OUT_OF_RANGE: Self = Self(9);
+    pub const WEIGHT_OUT_OF_RANGE: Self = Self(10);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiInstanceSpace(pub u8);
 
 impl FfiInstanceSpace {

@@ -29,10 +29,10 @@ public abstract class ImportedMorphBinding
     public SkinnedMeshRenderer Renderer { get; }
 
     /// <summary>True once the bound renderer's morph target data has finished loading.</summary>
-    public bool IsReady => Renderer.IsReady;
+    public bool IsReady => Renderer.BlendShapes.IsReady;
 
     /// <summary>Load state of the bound renderer's morph target data.</summary>
-    public AssetState State => Renderer.State;
+    public AssetState State => Renderer.BlendShapes.State;
 
     /// <summary>
     /// Reads one morph target weight. Before the morph data loads this reads back

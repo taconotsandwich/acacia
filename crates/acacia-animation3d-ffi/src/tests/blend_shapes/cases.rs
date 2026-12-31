@@ -239,17 +239,21 @@
                 );
             });
 
-            // Frame zero, before anything has asked for the asset.
+            // Nothing has asked for the asset and no asset server can load it.
             let mut count = 0_u32;
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Out::from(&mut count));
-            assert_eq!(status, StatusCode::NotReady);
+            assert_eq!(status, StatusCode::ComponentNotFound);
+            assert_eq!(
+                acacia_skinned_mesh_renderer_blend_shape_last_error(),
+                error_byte(BlendShapeError::UncatalogedTargets)
+            );
 
             let mut state = 0_u8;
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Out::from(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, AssetState::NotLoaded as u8);
+            assert_eq!(state, AssetState::Missing as u8);
 
             // The load is in flight: the state a first-frame Start() observes.
             assert!(acacia_loader::engine::handle_set_loading(&handle));
