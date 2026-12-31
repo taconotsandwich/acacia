@@ -20,20 +20,21 @@ use crate::montage::MontageInstance;
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::Skin3D;
 use acacia_animation_core::engine::{
-    parameter_layout_bool_index, parameter_layout_float_index, parameter_layout_int_index, parameter_layout_vec3_index,
-    remap_parameters,
+    animation_bool_name, animation_float_name, animation_int_name, animation_trigger_name, remap_parameters,
 };
 use acacia_animation_core::{
-    ActiveTagTracker, AnimationBool, AnimationFloat, AnimationInt, AnimationLodMode, AnimationParameters,
-    AnimationTrigger, AnimationUpdateMode, OverriddenParameter, ParameterLayout, RootMotionMode,
+    ActiveTagTracker, AnimationBool, AnimationFloat, AnimationInt, AnimationLodMode, AnimationParameterName,
+    AnimationParameters, AnimationTrigger, AnimationUpdateMode, OverriddenParameter, ParameterLayout, RootMotionMode,
 };
 
+mod parameter_layout;
 mod parameter_overrides;
 mod playback;
 #[cfg(feature = "native-scripts")]
 mod script_world;
 mod state;
 mod state_playback;
+pub(crate) use parameter_layout::AnimatorParameterLayout;
 pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
 
@@ -154,8 +155,8 @@ pub struct Animator3D {
         default = AnimationParameters::new(&ParameterLayout::default())
     )]
     pub(crate) parameters: AnimationParameters,
-    #[node_component(skip, default = ParameterLayout::default())]
-    pub(crate) parameter_layout: ParameterLayout,
+    #[node_component(skip, default = AnimatorParameterLayout::default())]
+    pub(crate) parameter_layout: AnimatorParameterLayout,
     #[node_component(skip, default = RootMotionMode::default())]
     pub(crate) root_motion_mode: RootMotionMode,
     #[node_component(
@@ -194,7 +195,7 @@ impl Animator3D {
         Self {
             graph_instance: GraphInstance::new(graph_id, state_size),
             parameters: AnimationParameters::new(layout),
-            parameter_layout: layout.clone(),
+            parameter_layout: AnimatorParameterLayout::new(layout.clone()),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
             update_mode: AnimationUpdateMode::Frame,
@@ -217,7 +218,7 @@ impl Animator3D {
             return Self {
                 graph_instance: GraphInstance::from_handle(graph, 0),
                 parameters: AnimationParameters::new(&ParameterLayout::default()),
-                parameter_layout: ParameterLayout::default(),
+                parameter_layout: AnimatorParameterLayout::default(),
                 root_motion_mode: RootMotionMode::default(),
                 speed: 1.0,
                 update_mode: AnimationUpdateMode::Frame,
@@ -238,7 +239,7 @@ impl Animator3D {
         Self {
             graph_instance: GraphInstance::from_handle(graph, compiled.state_size),
             parameters: AnimationParameters::new(&compiled.parameter_layout),
-            parameter_layout: compiled.parameter_layout.clone(),
+            parameter_layout: AnimatorParameterLayout::new(compiled.parameter_layout.clone()),
             root_motion_mode: RootMotionMode::default(),
             speed: 1.0,
             update_mode: AnimationUpdateMode::Frame,
@@ -296,7 +297,7 @@ impl Animator3D {
         self.graph_instance.ensure_state_size(graph.state_size);
         if self.parameter_layout != graph.parameter_layout {
             self.parameters = remap_parameters(&self.parameter_layout, &self.parameters, &graph.parameter_layout);
-            self.parameter_layout = graph.parameter_layout.clone();
+            self.parameter_layout = AnimatorParameterLayout::new(graph.parameter_layout.clone());
         }
     }
 
@@ -387,21 +388,21 @@ impl Animator3D {
     /// Set a float parameter. False when the graph declares no float of that
     /// name or `value` is not finite.
     pub fn set_float(&mut self, parameter: &AnimationFloat, value: f32) -> bool {
-        engine::check_set_float(self, parameter.name(), value)
+        engine::check_set_float(self, animation_float_name(parameter), value)
             .map(|checked| engine::apply_set_float(self, checked))
             .is_ok()
     }
 
     /// Set a bool parameter. False when the graph declares no bool of that name.
     pub fn set_bool(&mut self, parameter: &AnimationBool, value: bool) -> bool {
-        engine::check_set_bool(self, parameter.name(), value)
+        engine::check_set_bool(self, animation_bool_name(parameter), value)
             .map(|checked| engine::apply_set_bool(self, checked))
             .is_ok()
     }
 
     /// Set an int parameter. False when the graph declares no int of that name.
     pub fn set_int(&mut self, parameter: &AnimationInt, value: i32) -> bool {
-        engine::check_set_int(self, parameter.name(), value)
+        engine::check_set_int(self, animation_int_name(parameter), value)
             .map(|checked| engine::apply_set_int(self, checked))
             .is_ok()
     }
@@ -409,7 +410,7 @@ impl Animator3D {
     /// Set a three-component vector parameter. False when the graph declares
     /// no vector of that name or `value` is not finite.
     pub fn set_vector3(&mut self, parameter: &AnimationVector3, value: Vec3) -> bool {
-        engine::check_set_vec3(self, parameter.name(), value)
+        engine::check_set_vec3(self, parameter.interned(), value)
             .map(|checked| engine::apply_set_vec3(self, checked))
             .is_ok()
     }
@@ -417,7 +418,7 @@ impl Animator3D {
     /// Fire a trigger parameter; the graph consumes it when a read sees it.
     /// False when the graph declares no trigger of that name.
     pub fn trigger(&mut self, parameter: &AnimationTrigger) -> bool {
-        engine::check_set_trigger(self, parameter.name())
+        engine::check_set_trigger(self, animation_trigger_name(parameter))
             .map(|checked| engine::apply_set_trigger(self, checked))
             .is_ok()
     }
@@ -425,25 +426,25 @@ impl Animator3D {
     /// A float parameter's value, or `None` when the graph declares no float
     /// of that name.
     pub fn get_float(&self, parameter: &AnimationFloat) -> Option<f32> {
-        self.float_named(parameter.name())
+        self.float_named(animation_float_name(parameter))
     }
 
     /// A bool parameter's value, or `None` when the graph declares no bool of
     /// that name.
     pub fn get_bool(&self, parameter: &AnimationBool) -> Option<bool> {
-        self.bool_named(parameter.name())
+        self.bool_named(animation_bool_name(parameter))
     }
 
     /// An int parameter's value, or `None` when the graph declares no int of
     /// that name.
     pub fn get_int(&self, parameter: &AnimationInt) -> Option<i32> {
-        self.int_named(parameter.name())
+        self.int_named(animation_int_name(parameter))
     }
 
     /// A three-component vector parameter's value, or `None` when the graph
     /// declares no vector of that name.
     pub fn get_vector3(&self, parameter: &AnimationVector3) -> Option<Vec3> {
-        self.vector3_named(parameter.name())
+        self.vector3_named(parameter.interned())
     }
 
     /// Override a float parameter until `owner` is released; when it leaves,
@@ -472,23 +473,23 @@ impl Animator3D {
         self.set_owned_parameter(owner, parameter.name(), Value::Vec3(value))
     }
 
-    pub(crate) fn float_named(&self, name: &str) -> Option<f32> {
-        let index = parameter_layout_float_index(&self.parameter_layout, name)?;
+    pub(crate) fn float_named(&self, name: AnimationParameterName) -> Option<f32> {
+        let index = self.parameter_layout.float_index(name)?;
         Some(self.parameters.float(index))
     }
 
-    pub(crate) fn bool_named(&self, name: &str) -> Option<bool> {
-        let index = parameter_layout_bool_index(&self.parameter_layout, name)?;
+    pub(crate) fn bool_named(&self, name: AnimationParameterName) -> Option<bool> {
+        let index = self.parameter_layout.bool_index(name)?;
         Some(self.parameters.bool_val(index))
     }
 
-    pub(crate) fn int_named(&self, name: &str) -> Option<i32> {
-        let index = parameter_layout_int_index(&self.parameter_layout, name)?;
+    pub(crate) fn int_named(&self, name: AnimationParameterName) -> Option<i32> {
+        let index = self.parameter_layout.int_index(name)?;
         Some(self.parameters.int(index))
     }
 
-    pub(crate) fn vector3_named(&self, name: &str) -> Option<Vec3> {
-        let index = parameter_layout_vec3_index(&self.parameter_layout, name)?;
+    pub(crate) fn vector3_named(&self, name: AnimationParameterName) -> Option<Vec3> {
+        let index = self.parameter_layout.vec3_index(name)?;
         Some(self.parameters.vec3(index))
     }
 

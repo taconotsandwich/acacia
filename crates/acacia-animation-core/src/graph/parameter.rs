@@ -4,6 +4,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use super::ids::AnimationParameterKind;
+use super::parameter_name::AnimationParameterName;
 
 /// Maps parameter names to compact indices for each parameter type.
 ///
@@ -95,11 +96,19 @@ impl ParameterLayout {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationFloat {
     name: String,
+    interned: AnimationParameterName,
 }
 
 impl AnimationFloat {
     pub(crate) fn named(name: &str) -> Self {
-        Self { name: name.to_owned() }
+        Self {
+            name: name.to_owned(),
+            interned: AnimationParameterName::new(name),
+        }
+    }
+
+    pub(crate) fn interned(&self) -> AnimationParameterName {
+        self.interned
     }
 
     /// The parameter's name in the graph.
@@ -112,11 +121,19 @@ impl AnimationFloat {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationBool {
     name: String,
+    interned: AnimationParameterName,
 }
 
 impl AnimationBool {
     pub(crate) fn named(name: &str) -> Self {
-        Self { name: name.to_owned() }
+        Self {
+            name: name.to_owned(),
+            interned: AnimationParameterName::new(name),
+        }
+    }
+
+    pub(crate) fn interned(&self) -> AnimationParameterName {
+        self.interned
     }
 
     /// The parameter's name in the graph.
@@ -129,11 +146,19 @@ impl AnimationBool {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationInt {
     name: String,
+    interned: AnimationParameterName,
 }
 
 impl AnimationInt {
     pub(crate) fn named(name: &str) -> Self {
-        Self { name: name.to_owned() }
+        Self {
+            name: name.to_owned(),
+            interned: AnimationParameterName::new(name),
+        }
+    }
+
+    pub(crate) fn interned(&self) -> AnimationParameterName {
+        self.interned
     }
 
     /// The parameter's name in the graph.
@@ -146,11 +171,19 @@ impl AnimationInt {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AnimationTrigger {
     name: String,
+    interned: AnimationParameterName,
 }
 
 impl AnimationTrigger {
     pub(crate) fn named(name: &str) -> Self {
-        Self { name: name.to_owned() }
+        Self {
+            name: name.to_owned(),
+            interned: AnimationParameterName::new(name),
+        }
+    }
+
+    pub(crate) fn interned(&self) -> AnimationParameterName {
+        self.interned
     }
 
     /// The parameter's name in the graph.
@@ -224,72 +257,87 @@ impl AnimationParameters {
 
     /// Set a float parameter by name. Returns `true` if the name was found.
     pub fn set_float(&mut self, layout: &ParameterLayout, name: &str, value: f32) -> bool {
-        if let Some(idx) = layout.float_index(name) {
-            let slot = &mut self.floats[idx as usize];
-            if slot.to_bits() != value.to_bits() {
-                *slot = value;
-                advance_revision(&mut self.revision);
-            }
-            true
-        } else {
-            false
+        layout
+            .float_index(name)
+            .map(|index| self.set_float_at(index, value))
+            .is_some()
+    }
+
+    /// Set the float parameter at `index` of its layout.
+    pub fn set_float_at(&mut self, index: u16, value: f32) {
+        let slot = &mut self.floats[index as usize];
+        if slot.to_bits() != value.to_bits() {
+            *slot = value;
+            advance_revision(&mut self.revision);
         }
     }
 
     /// Set a bool parameter by name. Returns `true` if the name was found.
     pub fn set_bool(&mut self, layout: &ParameterLayout, name: &str, value: bool) -> bool {
-        if let Some(idx) = layout.bool_index(name) {
-            let slot = &mut self.bools[idx as usize];
-            if *slot != value {
-                *slot = value;
-                advance_revision(&mut self.revision);
-            }
-            true
-        } else {
-            false
+        layout
+            .bool_index(name)
+            .map(|index| self.set_bool_at(index, value))
+            .is_some()
+    }
+
+    /// Set the bool parameter at `index` of its layout.
+    pub fn set_bool_at(&mut self, index: u16, value: bool) {
+        let slot = &mut self.bools[index as usize];
+        if *slot != value {
+            *slot = value;
+            advance_revision(&mut self.revision);
         }
     }
 
     /// Set an int parameter by name. Returns `true` if the name was found.
     pub fn set_int(&mut self, layout: &ParameterLayout, name: &str, value: i32) -> bool {
-        if let Some(idx) = layout.int_index(name) {
-            let slot = &mut self.ints[idx as usize];
-            if *slot != value {
-                *slot = value;
-                advance_revision(&mut self.revision);
-            }
-            true
-        } else {
-            false
+        layout
+            .int_index(name)
+            .map(|index| self.set_int_at(index, value))
+            .is_some()
+    }
+
+    /// Set the int parameter at `index` of its layout.
+    pub fn set_int_at(&mut self, index: u16, value: i32) {
+        let slot = &mut self.ints[index as usize];
+        if *slot != value {
+            *slot = value;
+            advance_revision(&mut self.revision);
         }
     }
 
     /// Set a trigger parameter to `true` by name. Returns `true` if the name
     /// was found.
     pub fn set_trigger(&mut self, layout: &ParameterLayout, name: &str) -> bool {
-        if let Some(idx) = layout.trigger_index(name) {
-            let slot = &mut self.triggers[idx as usize];
-            if !*slot {
-                *slot = true;
-                advance_revision(&mut self.revision);
-            }
-            true
-        } else {
-            false
+        layout
+            .trigger_index(name)
+            .map(|index| self.set_trigger_at(index))
+            .is_some()
+    }
+
+    /// Set the trigger parameter at `index` of its layout to `true`.
+    pub fn set_trigger_at(&mut self, index: u16) {
+        let slot = &mut self.triggers[index as usize];
+        if !*slot {
+            *slot = true;
+            advance_revision(&mut self.revision);
         }
     }
 
     /// Set a Vec3 parameter by name. Returns `true` if the name was found.
     pub fn set_vec3(&mut self, layout: &ParameterLayout, name: &str, value: Vec3) -> bool {
-        if let Some(idx) = layout.vec3_index(name) {
-            let slot = &mut self.vec3s[idx as usize];
-            if vec3_bits(*slot) != vec3_bits(value) {
-                *slot = value;
-                advance_revision(&mut self.revision);
-            }
-            true
-        } else {
-            false
+        layout
+            .vec3_index(name)
+            .map(|index| self.set_vec3_at(index, value))
+            .is_some()
+    }
+
+    /// Set the Vec3 parameter at `index` of its layout.
+    pub fn set_vec3_at(&mut self, index: u16, value: Vec3) {
+        let slot = &mut self.vec3s[index as usize];
+        if vec3_bits(*slot) != vec3_bits(value) {
+            *slot = value;
+            advance_revision(&mut self.revision);
         }
     }
 

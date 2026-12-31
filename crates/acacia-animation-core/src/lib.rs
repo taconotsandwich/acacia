@@ -30,10 +30,10 @@ pub use clip_cursor::{
 };
 pub use graph::{
     AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationNodeId, AnimationParameterDescriptor,
-    AnimationParameterId, AnimationParameterKind, AnimationParameters, AnimationRestart, AnimationSeekEvents,
-    AnimationSlot, AnimationSlotDescriptor, AnimationSlotId, AnimationState, AnimationSync, AnimationTrigger,
-    FollowOnOptions, GraphInstanceError, MAX_FOLLOW_ONS, MAX_PARAMETER_OVERRIDES, OverriddenParameter, ParameterLayout,
-    PlayStateOptions, StateTarget,
+    AnimationParameterId, AnimationParameterKind, AnimationParameterName, AnimationParameters, AnimationRestart,
+    AnimationSeekEvents, AnimationSlot, AnimationSlotDescriptor, AnimationSlotId, AnimationState, AnimationSync,
+    AnimationTrigger, FollowOnOptions, GraphInstanceError, MAX_FOLLOW_ONS, MAX_PARAMETER_OVERRIDES,
+    OverriddenParameter, ParameterLayout, PlayStateOptions, StateTarget,
 };
 pub use lod_mode::AnimationLodMode;
 pub use loop_mode::LoopMode;

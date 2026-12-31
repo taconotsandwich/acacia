@@ -1,11 +1,12 @@
 //! Parameter reads and writes that borrow the animator.
 //!
-//! A deferred set queues its name and value and notes the value in a small
+//! A deferred set queues its interned name and value and notes the value in a small
 //! per-entity overlay, so later reads in the same dispatch observe it without
 //! a copy of the animator.
 
 use core::mem::discriminant;
 
+use acacia_animation_core::AnimationParameterName;
 use acacia_animation3d::components::Animator3D;
 use acacia_core::Entity;
 use acacia_scripting_core::StatusCode;
@@ -62,28 +63,28 @@ impl ParameterValue {
 /// per name and kind. A graph declares few parameters, so a scan finds one.
 #[derive(Default)]
 struct PendingParameters {
-    values: Vec<(String, ParameterValue)>,
+    values: Vec<(AnimationParameterName, ParameterValue)>,
 }
 
-fn record_pending(entity: Entity, name: &str, value: ParameterValue) {
+fn record_pending(entity: Entity, name: AnimationParameterName, value: ParameterValue) {
     script_commands::overlay_update_value(entity, PARAMETERS_OVERLAY, |pending: &mut PendingParameters| {
         let held = pending
             .values
             .iter_mut()
-            .find(|(known, held)| known.as_str() == name && discriminant(held) == discriminant(&value));
+            .find(|(known, held)| *known == name && discriminant(held) == discriminant(&value));
         match held {
             Some((_, held)) => *held = value,
-            None => pending.values.push((name.to_owned(), value)),
+            None => pending.values.push((name, value)),
         }
     });
 }
 
-fn pending_value<T>(entity: Entity, name: &str, pick: fn(ParameterValue) -> Option<T>) -> Option<T> {
+fn pending_value<T>(entity: Entity, name: AnimationParameterName, pick: fn(ParameterValue) -> Option<T>) -> Option<T> {
     script_commands::overlay_read_value(entity, PARAMETERS_OVERLAY, |pending: &PendingParameters| {
         pending
             .values
             .iter()
-            .filter(|(known, _)| known.as_str() == name)
+            .filter(|(known, _)| *known == name)
             .find_map(|(_, value)| pick(*value))
     })
     .flatten()
@@ -114,9 +115,9 @@ fn rejected(error: &str) -> StatusCode {
 /// `unknown` is the error when the graph declares no such parameter.
 pub(super) fn read_parameter<T>(
     entity: Entity,
-    name: &str,
+    name: AnimationParameterName,
     pick: fn(ParameterValue) -> Option<T>,
-    current: fn(&Animator3D, &str) -> Option<T>,
+    current: fn(&Animator3D, AnimationParameterName) -> Option<T>,
     unknown: &'static str,
 ) -> Result<T, StatusCode> {
     read_world(|world| {
@@ -149,7 +150,7 @@ pub(super) fn write_parameter<V>(
     entity: Entity,
     check: impl Fn(&Animator3D) -> Result<V, &'static str>,
     apply: impl Fn(&mut Animator3D, V) + Send + Sync + 'static,
-    pending: impl FnOnce(&V) -> Option<(&str, ParameterValue)>,
+    pending: impl FnOnce(&V) -> Option<(AnimationParameterName, ParameterValue)>,
 ) -> StatusCode
 where
     V: Clone + Send + Sync + 'static,

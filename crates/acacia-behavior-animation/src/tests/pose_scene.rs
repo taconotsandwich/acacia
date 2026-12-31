@@ -4,8 +4,8 @@
 #![allow(dead_code, reason = "the unit tests and the integration tests each use a part of it")]
 
 use acacia_animation_core::{
-    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
-    LoopMode, ParameterLayout, TagPayload,
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterName,
+    AnimationSlotDescriptor, AnimationSlotId, LoopMode, ParameterLayout, TagPayload,
 };
 use acacia_animation3d::components::{PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::descriptor::{
@@ -136,7 +136,7 @@ impl Scene {
     /// `entity`'s float parameter `name`.
     pub(super) fn float(&self, entity: Entity, name: &str) -> Option<f32> {
         self.read(entity, |animator: &Animator3D| {
-            acacia_animation3d::engine::animator_get_float(animator, name)
+            acacia_animation3d::engine::animator_get_float(animator, AnimationParameterName::new(name))
         })
     }
 }

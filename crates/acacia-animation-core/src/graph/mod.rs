@@ -4,6 +4,7 @@
 pub mod ids;
 pub mod overrides;
 pub mod parameter;
+pub mod parameter_name;
 pub mod state;
 
 pub use ids::{
@@ -14,6 +15,7 @@ pub use overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter};
 pub use parameter::{
     AnimationBool, AnimationFloat, AnimationInt, AnimationParameters, AnimationTrigger, ParameterLayout,
 };
+pub use parameter_name::AnimationParameterName;
 pub use state::{
     AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, FollowOnOptions,
     MAX_FOLLOW_ONS, PlayStateOptions, StateTarget,

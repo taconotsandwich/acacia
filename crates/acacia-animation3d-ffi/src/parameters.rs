@@ -1,5 +1,5 @@
-use acacia_animation_core::AnimationParameterKind;
 use acacia_animation_core::engine::parameter_layout_kind_of;
+use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::engine;
 use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
@@ -12,21 +12,21 @@ mod access;
 use access::{ParameterValue, read_parameter, write_parameter};
 
 // ===========================================================================
-// Parameter setters
+// Parameter names
 // ===========================================================================
 
-/// Set a float animation parameter by name.
+/// Intern an animation parameter name, writing the number the parameter
+/// setters and getters take. The number holds for the life of the process.
 ///
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_float(
-    entity: FfiEntity,
+pub unsafe extern "C" fn acacia_animation_intern_parameter_name(
     name_ptr: *const u8,
     name_len: i32,
-    value: f32,
+    out: Out<'_, u32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
@@ -34,90 +34,70 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        out.write(AnimationParameterName::new(name).raw());
+        StatusCode::Ok
+    })
+}
+
+// ===========================================================================
+// Parameter setters
+// ===========================================================================
+
+/// Set the float animation parameter whose interned name is `parameter`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_animator3d_set_float(entity: FfiEntity, parameter: u32, value: f32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let name = AnimationParameterName::from_raw(parameter);
         write_parameter(
             acacia_core::Entity::from(entity),
             |animator| engine::check_set_float(animator, name, value),
             engine::apply_set_float,
-            |(name, value)| Some((name.as_str(), ParameterValue::Float(*value))),
+            |(name, value)| Some((*name, ParameterValue::Float(*value))),
         )
     })
 }
 
-/// Set a bool animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set the bool animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_bool(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    value: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_bool(entity: FfiEntity, parameter: u32, value: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         let value = value != 0;
         write_parameter(
             acacia_core::Entity::from(entity),
             |animator| engine::check_set_bool(animator, name, value),
             engine::apply_set_bool,
-            |(name, value)| Some((name.as_str(), ParameterValue::Bool(*value))),
+            |(name, value)| Some((*name, ParameterValue::Bool(*value))),
         )
     })
 }
 
-/// Set an int animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set the int animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_int(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    value: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_int(entity: FfiEntity, parameter: u32, value: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         write_parameter(
             acacia_core::Entity::from(entity),
             |animator| engine::check_set_int(animator, name, value),
             engine::apply_set_int,
-            |(name, value)| Some((name.as_str(), ParameterValue::Int(*value))),
+            |(name, value)| Some((*name, ParameterValue::Int(*value))),
         )
     })
 }
 
-/// Fire a trigger animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Fire the trigger animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_trigger(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_trigger(entity: FfiEntity, parameter: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         write_parameter(
             acacia_core::Entity::from(entity),
             |animator| engine::check_set_trigger(animator, name),
@@ -127,25 +107,12 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
     })
 }
 
-/// Set a Vec3 animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Set the Vec3 animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_set_vec3(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    value: In<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_set_vec3(entity: FfiEntity, parameter: u32, value: In<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         let value = match required(value) {
             Ok(value) => value,
             Err(err) => return report("value", err),
@@ -155,7 +122,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
             acacia_core::Entity::from(entity),
             |animator| engine::check_set_vec3(animator, name, vec3),
             engine::apply_set_vec3,
-            |(name, value)| Some((name.as_str(), ParameterValue::Vec3(*value))),
+            |(name, value)| Some((*name, ParameterValue::Vec3(*value))),
         )
     })
 }
@@ -164,25 +131,12 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
 // Parameter getters
 // ===========================================================================
 
-/// Read a float animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Read the float animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_float(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_float(entity: FfiEntity, parameter: u32, out: Out<'_, f32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -263,26 +217,13 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
     })
 }
 
-/// Read a bool animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0. Writes
-/// 0 or 1 to `out`.
+/// Read the bool animation parameter whose interned name is `parameter`,
+/// writing 0 or 1 to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_bool(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_bool(entity: FfiEntity, parameter: u32, out: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -303,25 +244,12 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
     })
 }
 
-/// Read an int animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Read the int animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_int(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_int(entity: FfiEntity, parameter: u32, out: Out<'_, i32>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -342,25 +270,12 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
     })
 }
 
-/// Read a Vec3 animation parameter by name.
-///
-/// # Safety
-///
-/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+/// Read the Vec3 animation parameter whose interned name is `parameter`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_get_vec3(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-    out: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_get_vec3(entity: FfiEntity, parameter: u32, out: Out<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
+        let name = AnimationParameterName::from_raw(parameter);
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }

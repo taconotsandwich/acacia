@@ -536,6 +536,7 @@
     <Compile Include="Animation/AnimationInt.cs" />
     <Compile Include="Animation/AnimationNodeId.cs" />
     <Compile Include="Animation/AnimationParameterId.cs" />
+    <Compile Include="Animation/AnimationParameterName.cs" />
     <Compile Include="Animation/AnimationRestart.cs" />
     <Compile Include="Animation/AnimationSeekEvents.cs" />
     <Compile Include="Animation/AnimationSlot.cs" />

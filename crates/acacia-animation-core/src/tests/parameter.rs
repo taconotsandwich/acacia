@@ -1,6 +1,10 @@
 use glam::Vec3;
 
-use crate::graph::{AnimationParameters, ParameterLayout};
+use crate::engine::{animation_bool_name, animation_float_name, animation_int_name, animation_trigger_name};
+use crate::graph::{
+    AnimationBool, AnimationFloat, AnimationInt, AnimationParameterName, AnimationParameters, AnimationTrigger,
+    ParameterLayout,
+};
 
 fn sample_layout() -> ParameterLayout {
     let mut layout = ParameterLayout::default();
@@ -164,4 +168,76 @@ fn parameter_revision_changes_only_when_a_value_changes() {
     assert_ne!(triggered, changed);
     assert!(params.set_trigger(&layout, "jump"));
     assert_eq!(params.revision(), triggered);
+}
+
+#[test]
+fn a_parameter_name_interns_to_one_value_per_name() {
+    let speed = AnimationParameterName::new("core-interned-speed");
+    let blend = AnimationParameterName::new("core-interned-blend");
+
+    assert_eq!(AnimationParameterName::new("core-interned-speed"), speed);
+    assert_eq!(AnimationParameterName::new("core-interned-blend"), blend);
+    assert_ne!(speed, blend);
+    assert_ne!(speed.raw(), 0);
+    assert_ne!(blend.raw(), 0);
+    assert_eq!(AnimationParameterName::from_raw(speed.raw()), speed);
+    assert_eq!(AnimationParameterName::from_raw(7).raw(), 7);
+}
+
+#[test]
+fn a_handle_carries_the_interned_name_of_its_parameter() {
+    let speed = AnimationParameterName::new("speed");
+
+    assert_eq!(animation_float_name(&AnimationFloat::named("speed")), speed);
+    assert_eq!(animation_bool_name(&AnimationBool::named("speed")), speed);
+    assert_eq!(animation_int_name(&AnimationInt::named("speed")), speed);
+    assert_eq!(animation_trigger_name(&AnimationTrigger::named("speed")), speed);
+    assert_ne!(animation_float_name(&AnimationFloat::named("blend")), speed);
+    assert_ne!(animation_bool_name(&AnimationBool::named("grounded")), speed);
+    assert_ne!(animation_int_name(&AnimationInt::named("combo")), speed);
+    assert_ne!(animation_trigger_name(&AnimationTrigger::named("jump")), speed);
+    assert_eq!(AnimationFloat::named("speed").name(), "speed");
+}
+
+#[test]
+fn a_write_at_an_index_sets_that_slot_and_advances_the_revision_on_a_change() {
+    let layout = sample_layout();
+    let mut params = AnimationParameters::new(&layout);
+    let initial = params.revision();
+
+    params.set_float_at(1, 0.0);
+    params.set_bool_at(0, false);
+    params.set_int_at(0, 0);
+    params.set_vec3_at(0, Vec3::ZERO);
+    assert_eq!(params.revision(), initial);
+
+    params.set_float_at(1, 2.5);
+    assert_eq!(params.floats, [0.0, 2.5]);
+    assert_eq!(params.revision(), initial + 1);
+    params.set_float_at(1, 2.5);
+    assert_eq!(params.revision(), initial + 1);
+
+    params.set_bool_at(0, true);
+    assert_eq!(params.bools, [true]);
+    assert_eq!(params.revision(), initial + 2);
+    params.set_bool_at(0, true);
+    assert_eq!(params.revision(), initial + 2);
+
+    params.set_int_at(0, -4);
+    assert_eq!(params.ints, [-4]);
+    assert_eq!(params.revision(), initial + 3);
+    params.set_int_at(0, -4);
+    assert_eq!(params.revision(), initial + 3);
+
+    params.set_vec3_at(0, Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(params.vec3s, [Vec3::new(1.0, 2.0, 3.0)]);
+    assert_eq!(params.revision(), initial + 4);
+    params.set_vec3_at(0, Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(params.revision(), initial + 4);
+
+    params.set_trigger_at(1);
+    assert_eq!(params.triggers, [false, true]);
+    assert_eq!(params.revision(), initial + 5);
+    params.set_trigger_at(1);
+    assert_eq!(params.revision(), initial + 5);
 }

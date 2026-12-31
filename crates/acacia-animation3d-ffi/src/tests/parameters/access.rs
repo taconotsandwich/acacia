@@ -8,60 +8,47 @@ use super::*;
 use crate::{acacia_animator3d_get_speed, acacia_animator3d_set_speed};
 
 fn set_float(entity: Entity, name: &str, value: f32) -> StatusCode {
-    // SAFETY: `name` holds `name.len()` readable bytes.
-    unsafe { acacia_animator3d_set_float(entity.into(), name.as_ptr(), name.len() as i32, value) }
+    acacia_animator3d_set_float(entity.into(), raw(name), value)
 }
 
 fn set_bool(entity: Entity, name: &str, value: bool) -> StatusCode {
-    // SAFETY: `name` holds `name.len()` readable bytes.
-    unsafe { acacia_animator3d_set_bool(entity.into(), name.as_ptr(), name.len() as i32, u8::from(value)) }
+    acacia_animator3d_set_bool(entity.into(), raw(name), u8::from(value))
 }
 
 fn set_int(entity: Entity, name: &str, value: i32) -> StatusCode {
-    // SAFETY: `name` holds `name.len()` readable bytes.
-    unsafe { acacia_animator3d_set_int(entity.into(), name.as_ptr(), name.len() as i32, value) }
+    acacia_animator3d_set_int(entity.into(), raw(name), value)
 }
 
 fn set_trigger(entity: Entity, name: &str) -> StatusCode {
-    // SAFETY: `name` holds `name.len()` readable bytes.
-    unsafe { acacia_animator3d_set_trigger(entity.into(), name.as_ptr(), name.len() as i32) }
+    acacia_animator3d_set_trigger(entity.into(), raw(name))
 }
 
 fn set_vec3(entity: Entity, name: &str, value: Vec3) -> StatusCode {
     let value = FfiVec3::from(value);
-    // SAFETY: `name` holds `name.len()` readable bytes and `value` is live.
-    unsafe { acacia_animator3d_set_vec3(entity.into(), name.as_ptr(), name.len() as i32, In::from(&value)) }
+    acacia_animator3d_set_vec3(entity.into(), raw(name), In::from(&value))
 }
 
 fn get_float(entity: Entity, name: &str) -> Result<f32, StatusCode> {
     let mut out = f32::MIN;
-    // SAFETY: `name` holds `name.len()` readable bytes and `out` is writable.
-    let status =
-        unsafe { acacia_animator3d_get_float(entity.into(), name.as_ptr(), name.len() as i32, Out::from(&mut out)) };
+    let status = acacia_animator3d_get_float(entity.into(), raw(name), Out::from(&mut out));
     if status == StatusCode::Ok { Ok(out) } else { Err(status) }
 }
 
 fn get_bool(entity: Entity, name: &str) -> Result<u8, StatusCode> {
     let mut out = u8::MAX;
-    // SAFETY: `name` holds `name.len()` readable bytes and `out` is writable.
-    let status =
-        unsafe { acacia_animator3d_get_bool(entity.into(), name.as_ptr(), name.len() as i32, Out::from(&mut out)) };
+    let status = acacia_animator3d_get_bool(entity.into(), raw(name), Out::from(&mut out));
     if status == StatusCode::Ok { Ok(out) } else { Err(status) }
 }
 
 fn get_int(entity: Entity, name: &str) -> Result<i32, StatusCode> {
     let mut out = i32::MIN;
-    // SAFETY: `name` holds `name.len()` readable bytes and `out` is writable.
-    let status =
-        unsafe { acacia_animator3d_get_int(entity.into(), name.as_ptr(), name.len() as i32, Out::from(&mut out)) };
+    let status = acacia_animator3d_get_int(entity.into(), raw(name), Out::from(&mut out));
     if status == StatusCode::Ok { Ok(out) } else { Err(status) }
 }
 
 fn get_vec3(entity: Entity, name: &str) -> Result<Vec3, StatusCode> {
     let mut out = FfiVec3::from(Vec3::MIN);
-    // SAFETY: `name` holds `name.len()` readable bytes and `out` is writable.
-    let status =
-        unsafe { acacia_animator3d_get_vec3(entity.into(), name.as_ptr(), name.len() as i32, Out::from(&mut out)) };
+    let status = acacia_animator3d_get_vec3(entity.into(), raw(name), Out::from(&mut out));
     if status == StatusCode::Ok {
         Ok(Vec3::new(out.x, out.y, out.z))
     } else {
