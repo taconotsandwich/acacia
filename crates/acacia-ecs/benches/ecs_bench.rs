@@ -3,6 +3,7 @@ use criterion::{Criterion, criterion_main};
 
 mod change_benchmarks;
 mod dynamic_benchmarks;
+mod enable_benchmarks;
 mod helpers;
 mod query_benchmarks;
 mod resource_benchmarks;
@@ -14,6 +15,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
 
     change_benchmarks::run(c, sample_bias);
     dynamic_benchmarks::run(c, sample_bias);
+    enable_benchmarks::run(c, sample_bias);
     query_benchmarks::run(c, sample_bias);
     resource_benchmarks::run(c, sample_bias);
 }
