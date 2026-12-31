@@ -1,5 +1,6 @@
 use super::*;
 use crate::session::AssetCreation;
+use crate::session::fixture::assert_creation_is_one_undo_step;
 
 #[test]
 fn create_gesture_reveals_selects_and_preserves_the_previous_asset() {
@@ -38,6 +39,52 @@ fn create_gesture_reveals_selects_and_preserves_the_previous_asset() {
     let after_failure = session.snapshot();
     assert_eq!(after_failure.selected_asset_id, after.selected_asset_id);
     assert_eq!(after_failure.asset_browser_folder, after.asset_browser_folder);
+}
+
+#[test]
+fn creating_a_material_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
+    assert_creation_is_one_undo_step(&mut session, AssetCreation::Material);
+}
+
+#[test]
+fn creating_a_data_asset_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
+    assert_creation_is_one_undo_step(&mut session, AssetCreation::Data("AcaciaRenderer3DAsset"));
+}
+
+/// Undo takes the script away. The C# project the first script brought
+/// stays: later scripts share it.
+#[test]
+fn creating_a_script_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let (mut session, _) = EditorSession::create_project(&project, None).unwrap();
+    enable_test_engine_package(&project, "acacia-script-cs");
+    session.reload_package_refresh_state().unwrap();
+    assert_creation_is_one_undo_step(&mut session, AssetCreation::Script);
+}
+
+#[test]
+fn creating_a_folder_is_one_undo_step() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let (mut session, _) = EditorSession::create_project(&project, None).unwrap();
+    let before = session.snapshot().undo_label;
+    let created = session.create_and_select_asset_folder();
+    assert!(created.is_success(), "{created:?}");
+    let folder = session.snapshot().asset_browser_folder;
+    let dir = project.join("assets").join(&folder);
+    assert!(dir.is_dir());
+    assert_eq!(session.snapshot().undo_label, format!("Create asset folder {folder}"));
+
+    assert!(session.undo().is_success());
+    assert!(!dir.exists());
+    assert_eq!(session.snapshot().undo_label, before);
+    assert!(session.redo().is_success());
+    assert!(dir.is_dir());
 }
 
 #[test]

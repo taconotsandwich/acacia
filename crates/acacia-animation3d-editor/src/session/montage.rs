@@ -193,8 +193,7 @@ impl MontageEditing for EditorSession {
 
     fn create_montage(&mut self, name: &str, clip: AssetId) -> EditorCommandResult {
         create_draft_with::<MontageEditorSession>(self, |service, state| {
-            let asset_id = project::create_montage_asset(service, state, name, clip)?;
-            Ok((None, asset_id))
+            project::create_montage_asset(service, state, name, clip)
         })
     }
 

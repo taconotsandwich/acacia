@@ -85,8 +85,8 @@ the falloff a query applies.
    catalog lacks still opens. The document validates known blocks and
    keeps unknown blocks and untouched TOML as written.
 3. Creating or cloning a profile refuses an existing path, writes the
-   file atomically, imports it, and deletes the file if the import
-   fails. Cloning validates and round-trips the source document.
+   file atomically, imports it, deletes the file if the import fails,
+   and is one undo step. Cloning validates and round-trips the source.
 4. `ZoneTool2D` and `ZoneTool3D` declare `ToolHandle`s in `on_draw` and
    commit live via `EDITOR_SESSION_INSPECTOR_SET_VALUE` in `on_handle`,
    so the host drives picking, snapping, single-step undo and cancel.

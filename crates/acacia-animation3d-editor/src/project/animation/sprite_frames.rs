@@ -20,14 +20,15 @@ fn invalid(message: impl Into<String>) -> EditorProjectError {
     EditorProjectError::InvalidAnimationClipEdit(message.into())
 }
 
-/// Create a sprite clip with no frames and reconcile it into the registry. Returns
-/// the project-relative path. It does not import until it has a frame: the panel says
-/// so and offers to add one, as it does for a clip whose frames were all lost.
+/// Create a sprite clip with no frames and reconcile it into the registry, as one
+/// undo step. Returns the step and the project-relative path. It does not import
+/// until it has a frame: the panel says so and offers to add one, as it does for a
+/// clip whose frames were all lost.
 pub(crate) fn create_sprite_clip_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let source = format!(
         "type = \"{SPRITE_ANIMATION_CLIP_DATA_TYPE}\"\n\
          schema = \"acacia.sprite_animation_clip\"\n\

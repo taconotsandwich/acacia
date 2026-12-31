@@ -3,9 +3,9 @@
 
 use crate::project;
 use acacia_editor::presentation::animation::animation_keys;
-use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 
-use super::{AnimationEditing, animation_edit_rejected, commit_animation_edit};
+use super::{AnimationEditing, animation_edit_rejected, commit_animation_edit, commit_clip_creation};
 
 /// Frame edits of the selected sprite clip.
 pub trait SpriteFrames {
@@ -34,20 +34,7 @@ impl SpriteFrames for EditorSession {
         let outcome = self
             .edit_context()
             .project(|service, state| project::create_sprite_clip_asset(service, state, name));
-        match outcome {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
-                    format!("Created sprite clip {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(err) => (
-                self.edit_context().report("Create sprite clip failed", "assets", err),
-                None,
-            ),
-        }
+        commit_clip_creation(self, outcome, "sprite clip")
     }
 
     fn move_animation_frame(&mut self, stamp: &str, offset: isize) -> EditorCommandResult {

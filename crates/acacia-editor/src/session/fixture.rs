@@ -1,5 +1,6 @@
-//! A Play backend and a project to run it in, and the session events a
-//! test raises by hand, for tests here and in the package editors.
+//! A Play backend and a project to run it in, the session events a test
+//! raises by hand and the proof that a create gesture is one undo step, for
+//! tests here and in the package editors.
 
 use std::path::PathBuf;
 
@@ -8,7 +9,7 @@ use acacia_core::AssetId;
 use acacia_node::NodeFile;
 
 use crate::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
-use crate::session::EditorSession;
+use crate::session::{AssetCreation, EditorSession};
 
 /// A Play backend whose enter or step can be told to fail.
 #[derive(Debug, Default)]
@@ -74,6 +75,50 @@ pub fn play_session(backend: FixtureBackend) -> (tempfile::TempDir, EditorSessio
     session.new_world(Some("assets/worlds/play.acacia".to_string()));
     session.install_play_backend(backend).unwrap();
     (temp, session)
+}
+
+/// Run the create gesture `creation` and prove it is one undo step named for
+/// the new asset: undo takes its file and its asset away with the selection,
+/// and redo puts back the same bytes under the same asset, selected.
+pub fn assert_creation_is_one_undo_step(session: &mut EditorSession, creation: AssetCreation<'_>) {
+    let before = session.snapshot();
+    let created = session.create_and_select_asset(creation);
+    assert!(created.is_success(), "{created:?}");
+    let made = session.snapshot();
+    let asset = made
+        .assets
+        .iter()
+        .find(|asset| asset.id == made.selected_asset_id)
+        .unwrap();
+    let file = std::path::Path::new(&made.project_path).join(&asset.path);
+    let bytes = std::fs::read(&file).unwrap();
+    let name = file.file_name().unwrap().to_str().unwrap();
+    let stem = name.split('.').next().unwrap();
+    assert_eq!(made.undo_label, format!("Create {stem}"));
+
+    let undone = session.undo();
+    assert!(undone.is_success(), "{undone:?}");
+    let after_undo = session.snapshot();
+    assert!(!file.exists(), "undo takes {} away", asset.path);
+    assert!(
+        after_undo.assets.iter().all(|entry| entry.id != asset.id),
+        "undo takes {} away",
+        asset.id
+    );
+    assert_eq!(after_undo.selected_asset_id, before.selected_asset_id);
+    assert_eq!(after_undo.undo_label, before.undo_label, "creating is one step");
+
+    let redone = session.redo();
+    assert!(redone.is_success(), "{redone:?}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
+    let after_redo = session.snapshot();
+    assert!(
+        after_redo
+            .assets
+            .iter()
+            .any(|entry| entry.id == asset.id && entry.path == asset.path)
+    );
+    assert_eq!(after_redo.selected_asset_id, asset.id);
 }
 
 impl EditorSession {

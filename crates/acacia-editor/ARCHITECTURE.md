@@ -19,8 +19,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle` other threads read;
   the Tasks panel shows its `run_jobs` (`RunJobSnapshot`), others the game `follow_inspection_session` saw last
   (`wake_on_remote_inspection` hands the host's waker to remote inspection transports).
-- Records undoable commands with an `EditorTransactionId` and journals file moves, multi-file asset
-  creation (`create_project_assets_journaled`) and rewrites (`rewrite_project_assets_journaled`) so
+- Records undoable commands with an `EditorTransactionId`; journals file moves, every asset creation
+  (`create_project_assets_journaled`) and rewrites (`rewrite_project_assets_journaled`) so
   undo/redo restore exact bytes and IDs, warning in the Console on move or delete; a mid-way failure
   restores every file. Folders and effective imports step through editor trash, batched imports at
   outermost stop, background imports while replaying from base (`apply_requested_import`); custom
@@ -131,8 +131,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Features
 
-- `test-support`: panel snapshot counting, comparable responses and the Play fixtures the package
-  editors and `acacia-play-child` test against.
+- `test-support`: panel snapshot counting, comparable responses, the Play fixtures and the create-step
+  proof (`assert_creation_is_one_undo_step`) the package editors and `acacia-play-child` test against.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`; `import-worker-fixtures`: forwarded to `acacia-import`.
 
 ## Testing

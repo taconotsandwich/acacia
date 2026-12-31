@@ -46,7 +46,7 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
     let (temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     let project_dir = temp.path().join("sample-project");
 
-    let (relative_path, asset_id) =
+    let (_, (relative_path, asset_id)) =
         create_data_asset(&service, &mut state, "LootData", "Sword").unwrap();
     assert_eq!(relative_path, "assets/data/Sword.acaciadata");
 
@@ -81,7 +81,7 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
 fn create_data_asset_accepts_fully_qualified_type_name() {
     let (_temp, mut state, service) = project_for_create(Some(&create_manifest_fixture()));
     // The long name resolves to the same schema; the file header is still short.
-    let (relative_path, _id) =
+    let (_, (relative_path, _id)) =
         create_data_asset(&service, &mut state, "Game.Scripts.LootData", "Chest").unwrap();
     assert_eq!(relative_path, "assets/data/Chest.acaciadata");
 }
@@ -106,7 +106,7 @@ fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
     let (temp, mut state, service) = project_for_create(None);
     let project_dir = temp.path().join("sample-project");
 
-    let (relative_path, _id) =
+    let (_, (relative_path, _id)) =
         create_data_asset(&service, &mut state, "AcaciaRenderer3DAsset", "Renderer").unwrap();
 
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
@@ -152,7 +152,7 @@ fn empty_field_set_writes_header_only() {
     );
     let (temp, mut state, service) = project_for_create(Some(manifest));
     let project_dir = temp.path().join("sample-project");
-    let (relative_path, _id) =
+    let (_, (relative_path, _id)) =
         create_data_asset(&service, &mut state, "MarkerData", "Spawn").unwrap();
     let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
     assert_eq!(body, "type = \"MarkerData\"\n");

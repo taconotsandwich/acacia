@@ -261,8 +261,7 @@ impl RetargetEditing for EditorSession {
 
     fn create_retarget_map(&mut self, name: &str, source: AssetId, target: AssetId) -> EditorCommandResult {
         create_draft_with::<RetargetEditorSession>(self, |service, state| {
-            let (operation, asset_id) = project::create_retarget_map(service, state, name, source, target)?;
-            Ok((Some(operation), asset_id))
+            project::create_retarget_map(service, state, name, source, target)
         })
     }
 

@@ -12,7 +12,8 @@ fn timeline_edit_rejects_non_timeline_asset() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let (relative_path, asset_id) = create_material_asset(&service, &mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
+    let (_, (relative_path, asset_id)) =
+        create_material_asset(&service, &mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
     assert!(project_dir.join(&relative_path).exists());
     let asset_id = asset_id.to_string();
 

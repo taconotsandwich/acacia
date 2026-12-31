@@ -36,7 +36,7 @@ Package: `acacia-ui`. Zone: tooling.
 | `src/designer.rs`, `src/designer/` | `StageTransform`, `DesignerController`, `DesignerCommit` |
 | `src/routes.rs` | the `UIRoute` route group |
 | `src/host.rs`, `src/registration.rs` | host operations, inspector rows and field edits |
-| `src/project.rs`, `src/project/` | journaled document and CSS edits, `create_ui_document_asset` |
+| `src/project.rs`, `src/project/` | journaled document and CSS edits, `create_ui_document_asset` (one undo step) |
 | `src/session.rs`, `src/session/` | `UIEditing`, `CssEditing`, Play inspection session |
 | `src/presentation.rs`, `src/presentation/` | asset inspector, asset structure, preview, viewport |
 | `src/authoring_source.rs` | locating document and stylesheet sources (`AuthoringSourceError`, `LinkedStylesheetError`) |

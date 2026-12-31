@@ -106,23 +106,30 @@ impl AnimationKeys for EditorSession {
             return super::animation_edit_rejected();
         }
         let asset_id = snapshot.selected_asset_id.clone();
-        let outcome = self
-            .edit_context()
-            .project(|service, state| project::make_editable_clip_copy(service, state, &asset_id));
-        match outcome {
-            Ok(copy) => {
-                self.set_asset_browser_folder("animations");
-                self.select_asset(&copy.to_string());
-                EditorCommandResult::succeeded(
-                    "Made an editable copy of the clip.",
-                    "animation",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                )
-            }
-            Err(error) => self
+        self.in_operation_scope("Make editable copy", |session| {
+            let outcome = session
                 .edit_context()
-                .report("Make editable copy failed", "animation", error),
-        }
+                .project(|service, state| project::make_editable_clip_copy(service, state, &asset_id));
+            match outcome {
+                Ok((operation, copy)) => {
+                    session.edit_context().record(operation);
+                    session.set_asset_browser_folder("animations");
+                    session.select_asset(&copy.to_string());
+                    EditorCommandResult::succeeded(
+                        "Made an editable copy of the clip.",
+                        "animation",
+                        vec![
+                            EditorRefreshHint::Assets,
+                            EditorRefreshHint::Console,
+                            EditorRefreshHint::History,
+                        ],
+                    )
+                }
+                Err(error) => session
+                    .edit_context()
+                    .report("Make editable copy failed", "animation", error),
+            }
+        })
     }
 
     fn refresh_clip_from_source(&mut self) -> EditorCommandResult {

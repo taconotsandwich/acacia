@@ -26,20 +26,21 @@ fn invalid(error: impl std::fmt::Display) -> EditorProjectError {
     EditorProjectError::InvalidTweenEdit(error.to_string())
 }
 
-/// Save the runtime's symbolic clip format verbatim as an ordinary text asset.
-/// The engine loads these bytes through its tween asset decoder.
+/// Save the runtime's symbolic clip format verbatim as an ordinary text asset,
+/// as one undo step. The engine loads these bytes through its tween asset
+/// decoder. Returns the step and the project-relative path.
 pub fn create_tween_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let stem = normalize_asset_stem(name)?;
     let path = format!("assets/tweens/{stem}.tween.json");
     let bytes = TweenDocument::read(&acacia_tween::engine::clip_serialize(&TweenClip::sequence()).map_err(invalid)?)?
         .encode()?;
-    create_project_asset(service, state, &path, &bytes)?;
+    let (operation, _) = create_project_asset(service, state, &path, &bytes)?;
     state.report_info(format!("Created tween {stem}."), "assets");
-    Ok(path)
+    Ok((operation, path))
 }
 
 pub fn tween_insert_clip(

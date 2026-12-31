@@ -6,7 +6,8 @@ mod keys;
 mod preview;
 pub(crate) mod registration;
 
-use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
+use acacia_editor::session::edit_context::ASSET_META_REFRESH_HINTS;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::{EditorStateError, TimelineSampleEdit};
 use acacia_node::NodeFile;
 
@@ -88,17 +89,15 @@ pub trait TimelineEditing {
 impl TimelineEditing for EditorSession {
     fn create_timeline(&mut self, name: &str, duration: f32) -> (EditorCommandResult, Option<String>) {
         let mut cx = self.edit_context();
-        match cx.project(|service, state| project::create_timeline_asset(service, state, name, duration)) {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
-                    format!("Created timeline {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(err) => (cx.report("Create timeline failed", "assets", err), None),
-        }
+        let created = cx.project(|service, state| project::create_timeline_asset(service, state, name, duration));
+        cx.commit_with(
+            created,
+            "assets",
+            &ASSET_META_REFRESH_HINTS,
+            |_, path| (format!("Created timeline {path}."), format!("{path} is already there.")),
+            |_, _| {},
+            |session, err| session.edit_context().report("Create timeline failed", "assets", err),
+        )
     }
 
     fn sample_selected_timeline(&self, time: f32) -> Vec<TimelineSampleEdit> {

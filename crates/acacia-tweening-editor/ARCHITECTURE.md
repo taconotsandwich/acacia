@@ -9,7 +9,7 @@ Package: `acacia-tweening`. Zone: tooling.
 
 ## Responsibilities
 
-- Creates and edits `.tween.json` assets: the runtime's symbolic clip
+- Creates (in one undo step) and edits `.tween.json` assets: the runtime's symbolic clip
   format, saved as an ordinary text asset in the project's tweens folder.
 - Gives the tween asset kind its inspector rows (field keys `tween:`) and
   the Timeline panel its `TimelinePanelView` of the selected tween.

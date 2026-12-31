@@ -1,7 +1,4 @@
-use super::{
-    EditorCommandResult, EditorRefreshHint, EditorSession, UIEditing, commit_ui_edit, commit_ui_edit_with,
-    report_ui_error,
-};
+use super::{EditorCommandResult, EditorSession, UIEditing, commit_ui_edit, commit_ui_edit_with};
 use crate::project;
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_editor::state::DropPosition;
@@ -244,23 +241,25 @@ impl UIEditing for EditorSession {
         .0
     }
 
-    /// Create a UI document asset from the default template. Returns the command
-    /// result plus the new path.
+    /// Create a UI document asset from the default template, as one undo step.
+    /// Returns the command result plus the new path.
     fn create_ui_document(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
-        match self
+        let outcome = self
             .edit_context()
-            .project(|service, state| project::create_ui_document_asset(service, state, name))
-        {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
+            .project(|service, state| project::create_ui_document_asset(service, state, name));
+        commit_ui_edit_with(
+            self,
+            outcome,
+            "assets",
+            "Create UI document failed",
+            |path| {
+                (
                     format!("Created UI document {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(err) => (report_ui_error(self, "Create UI document failed", "assets", err), None),
-        }
+                    format!("{path} is already there."),
+                )
+            },
+            |_, _| {},
+        )
     }
 }
 

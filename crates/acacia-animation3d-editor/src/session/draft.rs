@@ -213,12 +213,13 @@ pub(crate) fn open_draft<S: DraftPreviewSpec>(session: &mut EditorSession, asset
     }
 }
 
+/// What a draft's creator answers: the undo step that wrote the new asset,
+/// and the asset.
+type DraftCreated<E> = Result<(AssetFilesystemOperation, AssetId), E>;
+
 pub(crate) fn create_draft_with<S: DraftPreviewSpec>(
     session: &mut EditorSession,
-    create_fn: impl FnOnce(
-        &ProjectImportService,
-        &mut EditorState,
-    ) -> Result<(Option<AssetFilesystemOperation>, AssetId), S::Error>,
+    create_fn: impl FnOnce(&ProjectImportService, &mut EditorState) -> DraftCreated<S::Error>,
 ) -> EditorCommandResult {
     if has_unsaved_draft::<S>(session) {
         return report_draft_error::<S>(session, S::unsaved_error());
@@ -226,9 +227,7 @@ pub(crate) fn create_draft_with<S: DraftPreviewSpec>(
     let outcome = session.edit_context().project(create_fn);
     match outcome {
         Ok((operation, asset_id)) => {
-            if let Some(operation) = operation {
-                session.edit_context().record(operation);
-            }
+            session.edit_context().record(operation);
             session.set_asset_browser_folder("animations");
             session.select_asset(&asset_id.to_string());
             open_draft::<S>(session, asset_id)

@@ -387,7 +387,8 @@ fn all_eleven_value_kinds_validation_lossless_unknown_blocks_undo_and_cloning() 
 
     // Publish one matching `acacia.node.nodeasset` and one real wrong-type `acacia.material.material`.
     let good_asset = publish_good_node_asset(&service, &mut state);
-    let (_mat_rel, wrong_asset) = create_material_asset(&service, &mut state, "wrong", [1.0, 1.0, 1.0, 1.0]).unwrap();
+    let (_, (_mat_rel, wrong_asset)) =
+        create_material_asset(&service, &mut state, "wrong", [1.0, 1.0, 1.0, 1.0]).unwrap();
 
     // Write managed schema with all 11 ZoneValueKinds to project's native scripts build dir.
     let scripts_dir = acacia_paths::editor_scripts_native_dir(&project_dir);
@@ -522,7 +523,7 @@ fields = [{ name = "secret", overrides = true, value = [1, 2, 3] }]
 
     // Create + journaled edit + undo/redo + clone via ProjectImportService / EditorState.
     assert!(is_zone_profile_type(ZONE_PROFILE_TYPE_NAME));
-    let (rel_path, asset_id) = create_zone_profile_asset(&service, &mut state, "boss_zone").unwrap();
+    let (_, (rel_path, asset_id)) = create_zone_profile_asset(&service, &mut state, "boss_zone").unwrap();
     assert_eq!(rel_path, "assets/zones/boss_zone.acaciadata");
     let id_str = asset_id.to_string();
 
@@ -545,7 +546,7 @@ fields = [{ name = "secret", overrides = true, value = [1, 2, 3] }]
     assert!(std::fs::read_to_string(&disk_path).unwrap().contains("4.5"));
     drop((op1, op2));
 
-    let (clone_rel, clone_id) = clone_zone_profile_asset(&service, &mut state, &id_str, "boss_clone").unwrap();
+    let (_, (clone_rel, clone_id)) = clone_zone_profile_asset(&service, &mut state, &id_str, "boss_clone").unwrap();
     let clone_path = project_dir.join(&clone_rel);
     assert_ne!(clone_id, asset_id);
     let _ = set_project_asset_field_journaled(

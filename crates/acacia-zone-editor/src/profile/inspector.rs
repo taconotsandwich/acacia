@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use acacia_asset::ProjectImportStore;
 use acacia_core::SettingValueKind;
 use acacia_core::{Asset, AssetId};
 use acacia_editor::package::{AssetKindClaim, AssetKindProvider, InspectorActionProvider, NewAssetProvider};
@@ -12,7 +11,8 @@ use acacia_editor::project::{
     AssetFilesystemOperation, EditorProjectError, OnImportFailure, create_project_asset, normalize_asset_stem,
     open_project_dir_from_state, source_path_from_registry_path,
 };
-use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
+use acacia_editor::session::edit_context::ASSET_META_REFRESH_HINTS;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::{EditorState, FieldHints, FieldRange, InspectorField};
 use acacia_import::ProjectImportService;
 use acacia_zone::ZoneProfile;
@@ -314,17 +314,7 @@ fn set_profile_asset_field(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     if field_key == CLONE_PROFILE_KEY {
         drop(document);
-        let project_dir = open_project_dir_from_state(state)?;
-        let cloned = clone_zone_profile_asset(service, state, asset_id, value)?;
-        let generation = ProjectImportStore::open_immutable(&project_dir)
-            .ok()
-            .and_then(|store| store.generation_sha256().cloned())
-            .unwrap_or_else(|| acacia_asset::hash_bytes(&[]));
-        let operation = AssetFilesystemOperation::unchanged(
-            format!("Clone zone profile {asset_id} to {}", cloned.0),
-            project_dir,
-            generation,
-        );
+        let (operation, _) = clone_zone_profile_asset(service, state, asset_id, value)?;
         return Ok(operation);
     }
 
@@ -411,27 +401,29 @@ fn parse_bool_flag(field: &str, raw: &str) -> Result<bool, EditorProjectError> {
     }
 }
 
-/// Creates a new `ZoneProfile` `.acaciadata` asset under `assets/zones/<stem>.acaciadata`.
+/// Creates a new `ZoneProfile` `.acaciadata` asset under `assets/zones/<stem>.acaciadata`,
+/// as one undo step. Returns the step, the project-relative path and the asset.
 pub fn create_zone_profile_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
-) -> Result<(String, AssetId), EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, (String, AssetId)), EditorProjectError> {
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/zones/{stem}.acaciadata");
     let content = format!("type = \"{}\"\n", ZoneProfile::TYPE_NAME);
-    let asset_id = create_project_asset(service, state, &relative_path, content.as_bytes())?;
+    let (operation, asset_id) = create_project_asset(service, state, &relative_path, content.as_bytes())?;
     state.report_info(format!("Created zone profile {stem}."), "assets");
-    Ok((relative_path, asset_id))
+    Ok((operation, (relative_path, asset_id)))
 }
 
-/// Explicitly clones an authored `ZoneProfile` asset into a separate `.acaciadata` file.
+/// Explicitly clones an authored `ZoneProfile` asset into a separate `.acaciadata` file,
+/// as one undo step. Returns the step, the project-relative path and the new asset.
 pub fn clone_zone_profile_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     source_asset_id: &str,
     target_name: &str,
-) -> Result<(String, AssetId), EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, (String, AssetId)), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(target_name)?;
     let before_bytes = {
@@ -447,24 +439,34 @@ pub fn clone_zone_profile_asset(
     })?;
 
     let relative_path = format!("assets/zones/{stem}.acaciadata");
-    let new_id = create_project_asset(service, state, &relative_path, &cloned_bytes)?;
+    let (operation, new_id) = create_project_asset(service, state, &relative_path, &cloned_bytes)?;
     state.report_info(format!("Cloned zone profile to {stem}."), "assets");
-    Ok((relative_path, new_id))
+    Ok((operation, (relative_path, new_id)))
+}
+
+/// Journal the zone profile `outcome` made as one undo step and answer its path.
+fn commit_zone_profile(
+    session: &mut EditorSession,
+    outcome: Result<(AssetFilesystemOperation, (String, AssetId)), EditorProjectError>,
+    succeeded: &str,
+    failed: &str,
+) -> (EditorCommandResult, Option<String>) {
+    let (result, made) = session.edit_context().commit_with(
+        outcome,
+        "assets",
+        &ASSET_META_REFRESH_HINTS,
+        |_, (path, _)| (format!("{succeeded} {path}."), format!("{path} is already there.")),
+        |_, _| {},
+        |session, error| session.edit_context().report(failed, "assets", error),
+    );
+    (result, made.map(|(path, _)| path))
 }
 
 fn create_zone_profile_command(session: &mut EditorSession, name: &str) -> (EditorCommandResult, Option<String>) {
-    let mut cx = session.edit_context();
-    match cx.project(|service, state| create_zone_profile_asset(service, state, name)) {
-        Ok((path, _)) => (
-            EditorCommandResult::succeeded(
-                format!("Created zone profile {path}."),
-                "assets",
-                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-            ),
-            Some(path),
-        ),
-        Err(error) => (cx.report("Create zone profile failed", "assets", error), None),
-    }
+    let outcome = session
+        .edit_context()
+        .project(|service, state| create_zone_profile_asset(service, state, name));
+    commit_zone_profile(session, outcome, "Created zone profile", "Create zone profile failed")
 }
 
 fn act_on_zone_profile_row(
@@ -481,15 +483,10 @@ fn act_on_zone_profile_row(
     }
     let asset_id = snapshot.selected_asset_id.clone();
     let target_name = format!("{asset_id}_copy");
-    let mut cx = session.edit_context();
-    match cx.project(|service, state| clone_zone_profile_asset(service, state, &asset_id, &target_name)) {
-        Ok((path, _)) => Some(EditorCommandResult::succeeded(
-            format!("Cloned zone profile to {path}."),
-            "assets",
-            vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-        )),
-        Err(error) => Some(cx.report("Clone zone profile failed", "assets", error)),
-    }
+    let outcome = session
+        .edit_context()
+        .project(|service, state| clone_zone_profile_asset(service, state, &asset_id, &target_name));
+    Some(commit_zone_profile(session, outcome, "Cloned zone profile to", "Clone zone profile failed").0)
 }
 
 #[cfg(test)]

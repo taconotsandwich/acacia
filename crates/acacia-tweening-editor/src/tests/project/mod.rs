@@ -157,7 +157,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
     )
     .unwrap();
     let (_, service) = acacia_editor::project::open_project_into_state(&mut state, &project_dir, None).unwrap();
-    let path = create_tween_asset(&service, &mut state, "Move").unwrap();
+    let (_, path) = create_tween_asset(&service, &mut state, "Move").unwrap();
     let asset = state
         .snapshot()
         .assets

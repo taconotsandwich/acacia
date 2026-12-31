@@ -14,16 +14,19 @@ pub use styles::{
 
 const DEFAULT_UI_DOCUMENT: &str = "<!DOCTYPE html><html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      #title { display: block; font-size: 18px; }\n    </style>\n  </head>\n  <body>\n    <div acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label acacia-id=\"title\" id=\"title\">New Document</label>\n      <button acacia-id=\"button\" id=\"button\">Click</button>\n    </div>\n  </body>\n</html>\n";
 
+/// Create a UI document at `assets/ui/<name>.html` from the default markup, as
+/// one undo step. Returns the step and the project-relative path.
 pub fn create_ui_document_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
-) -> Result<String, UIAuthoringError> {
+) -> Result<(AssetFilesystemOperation, String), UIAuthoringError> {
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/ui/{stem}.html");
-    create_unimported_project_asset(service, state, &relative_path, DEFAULT_UI_DOCUMENT.as_bytes())?;
+    let (operation, _) =
+        create_unimported_project_asset(service, state, &relative_path, DEFAULT_UI_DOCUMENT.as_bytes())?;
     state.report_info(format!("Created UI document {stem}."), "assets");
-    Ok(relative_path)
+    Ok((operation, relative_path))
 }
 
 pub(super) fn rewrite_document<T>(

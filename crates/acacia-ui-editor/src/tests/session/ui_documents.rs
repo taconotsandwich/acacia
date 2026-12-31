@@ -91,3 +91,29 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     session.undo();
     assert_eq!(std::fs::read(root.join(&path)).unwrap(), after_duplicate);
 }
+
+#[test]
+fn creating_a_ui_document_is_one_undo_step() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("ui-authoring");
+    let (mut session, _) = EditorSession::create_project(&root, None).unwrap();
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
+    let mut manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap()
+        .parse::<toml_edit::DocumentMut>()
+        .unwrap();
+    manifest["engine"]["packages"]["enabled"]
+        .as_array_mut()
+        .unwrap()
+        .push("acacia-ui");
+    std::fs::write(manifest_path, manifest.to_string()).unwrap();
+    session.reload_packages().unwrap();
+    acacia_editor::session::fixture::assert_creation_is_one_undo_step(
+        &mut session,
+        acacia_editor::session::AssetCreation::Template {
+            kind: "ui-document",
+            template: "",
+        },
+    );
+}

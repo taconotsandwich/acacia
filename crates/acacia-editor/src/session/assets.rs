@@ -195,57 +195,46 @@ impl EditorSession {
         (result, path.and_then(|path| self.asset_id_for_path(&path)))
     }
 
+    /// Create an unlit material named `name` as one undo step and return the
+    /// new asset's id.
     pub fn create_material(&mut self, name: &str, base_color: [f32; 4]) -> (EditorCommandResult, Option<String>) {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return (
-                    self.report_project_error("Material create failed", "assets", error),
-                    None,
-                );
-            }
-        };
-        match project::create_material_asset(&service, &mut self.workspace.state, name, base_color) {
-            Ok((path, id)) => (
-                EditorCommandResult::succeeded(
-                    format!("Created material asset {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(id.to_string()),
-            ),
-            Err(err) => (self.report_project_error("Material create failed", "assets", err), None),
-        }
+        let created = self
+            .edit_context()
+            .project(|service, state| project::create_material_asset(service, state, name, base_color));
+        self.commit_asset_creation(created, "Created material asset", "Material create failed")
     }
 
     /// Create a data asset of the harvested type `type_name` at `assets/data/<name>`
-    /// and return the new asset's id. Mirrors [`Self::create_material`]: the project
-    /// layer validates the type against the built schema and rolls the file back on
-    /// import failure.
+    /// as one undo step and return the new asset's id. Mirrors
+    /// [`Self::create_material`]: the project layer validates the type against the
+    /// built schema and rolls the file back on import failure.
     pub fn create_data_asset(&mut self, type_name: &str, name: &str) -> (EditorCommandResult, Option<String>) {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return (
-                    self.report_project_error("Data asset create failed", "assets", error),
-                    None,
-                );
-            }
-        };
-        match project::create_data_asset(&service, &mut self.workspace.state, type_name, name) {
-            Ok((path, id)) => (
-                EditorCommandResult::succeeded(
-                    format!("Created data asset {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(id.to_string()),
-            ),
-            Err(err) => (
-                self.report_project_error("Data asset create failed", "assets", err),
-                None,
-            ),
-        }
+        let created = self
+            .edit_context()
+            .project(|service, state| project::create_data_asset(service, state, type_name, name));
+        self.commit_asset_creation(created, "Created data asset", "Data asset create failed")
+    }
+
+    /// Journal the asset `created` made, or report why it failed, answering
+    /// the new asset's id.
+    fn commit_asset_creation(
+        &mut self,
+        created: Result<
+            (project::AssetFilesystemOperation, (String, acacia_core::AssetId)),
+            project::EditorProjectError,
+        >,
+        succeeded: &str,
+        failed: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        let (result, created) = self.edit_context().commit_with(
+            created,
+            "assets",
+            &ASSET_META_REFRESH_HINTS,
+            |_, (path, _)| (format!("{succeeded} {path}."), format!("{path} is already there.")),
+            |_, _| {},
+            |session, err| session.report_project_error(failed, "assets", err),
+        );
+        (result, created.map(|(_, id)| id.to_string()))
     }
 
     /// Create an asset folder named `name` under the project-relative `parent`

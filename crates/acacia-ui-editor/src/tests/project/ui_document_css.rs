@@ -7,7 +7,7 @@ fn create_ui_document_writes_stable_element_ids() {
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let markup = std::fs::read_to_string(&file).unwrap();
 
@@ -34,7 +34,7 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let css_file = file.parent().unwrap().join("theme.css");
     std::fs::write(&css_file, ".panel {\n  color: white;\n}\n").unwrap();
@@ -124,7 +124,7 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
@@ -161,7 +161,7 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let css_file = file.parent().unwrap().join("theme.css");
     std::fs::write(&css_file, ".root {\n  color: white;\n}\n").unwrap();
@@ -204,7 +204,7 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let style_file = file.parent().unwrap().join("theme.style");
     std::fs::write(&style_file, ".panel {\n  color: white;\n}\n").unwrap();
@@ -237,7 +237,7 @@ fn set_ui_document_style_properties_journaled_batches_embedded_and_inline_with_u
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
     let service = project_import_service_for_project(temp.path()).unwrap();
 
-    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let (_, path) = create_ui_document_asset(&service, &mut state, "hud").unwrap();
     let file = temp.path().join(&path);
     let initial_markup = std::fs::read_to_string(&file)
         .unwrap()

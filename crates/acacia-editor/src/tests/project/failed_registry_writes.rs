@@ -338,12 +338,14 @@ fn an_asset_is_created_while_another_cannot_be_read() {
     enable_test_engine_package(&project.project_dir, "acacia-script-cs");
     type Create = fn(&ProjectImportService, &mut EditorState) -> Result<String, EditorProjectError>;
     let creations: [Create; 4] = [
-        |service, state| create_material_asset(service, state, "metal", [1.0; 4]).map(|(path, _)| path),
-        |service, state| create_data_asset(service, state, "AcaciaRenderer3DAsset", "Renderer").map(|(path, _)| path),
-        |service, state| create_project_script_asset(service, state, "PlayerController"),
+        |service, state| create_material_asset(service, state, "metal", [1.0; 4]).map(|(_, (path, _))| path),
+        |service, state| {
+            create_data_asset(service, state, "AcaciaRenderer3DAsset", "Renderer").map(|(_, (path, _))| path)
+        },
+        |service, state| create_project_script_asset(service, state, "PlayerController").map(|(_, path)| path),
         |service, state| {
             let path = "assets/custom/enemy.txt";
-            create_unimported_project_asset(service, state, path, b"enemy").map(|()| path.to_owned())
+            create_unimported_project_asset(service, state, path, b"enemy").map(|_| path.to_owned())
         },
     ];
 
@@ -368,7 +370,7 @@ fn an_asset_is_created_beside_a_source_that_cannot_be_registered() {
     std::fs::create_dir_all(project.project_dir.join("assets/data")).unwrap();
     std::fs::write(project.project_dir.join(untyped), "lives = 3\n").unwrap();
 
-    let (path, id) = create_material_asset(&project.service, &mut project.state, "metal", [1.0; 4]).unwrap();
+    let (_, (path, id)) = create_material_asset(&project.service, &mut project.state, "metal", [1.0; 4]).unwrap();
 
     let row = project.state.assets().iter().find(|asset| asset.path == path).unwrap();
     assert_eq!(row.id, id.to_string());

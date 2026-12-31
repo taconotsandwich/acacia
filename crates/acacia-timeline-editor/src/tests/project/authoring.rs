@@ -6,7 +6,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
 
-    let relative_path = create_timeline_asset(&service, &mut state, "Opening", 8.5).unwrap();
+    let (_, relative_path) = create_timeline_asset(&service, &mut state, "Opening", 8.5).unwrap();
     assert_eq!(relative_path, "assets/timelines/Opening.acaciadata");
     let source = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
     assert!(source.contains("type = \"TimelineAsset\""));
@@ -37,7 +37,7 @@ fn set_timeline_duration_rewrites_timeline_file() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let relative_path = create_timeline_asset(&service, &mut state, "Opening", 2.0).unwrap();
+    let (_, relative_path) = create_timeline_asset(&service, &mut state, "Opening", 2.0).unwrap();
     let asset_id = state
         .snapshot()
         .assets
@@ -198,7 +198,7 @@ fn project_with_empty_timeline() -> (
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    let relative_path = create_timeline_asset(&service, &mut state, "Edit", 10.0).unwrap();
+    let (_, relative_path) = create_timeline_asset(&service, &mut state, "Edit", 10.0).unwrap();
     let asset_id = state
         .snapshot()
         .assets

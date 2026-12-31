@@ -154,3 +154,17 @@ fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset(
     assert!(session.tween_preview_request(&revision).is_ok());
     assert_eq!(std::fs::read(&file).unwrap(), before);
 }
+
+#[test]
+fn creating_a_tween_is_one_undo_step() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join("assets")).unwrap();
+    std::fs::write(
+        temp.path().join("test-project.acaprj"),
+        "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
+    )
+    .unwrap();
+    let (mut session, _) = EditorSession::open_project(temp.path(), None).unwrap();
+    acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, AssetCreation::Tween);
+}

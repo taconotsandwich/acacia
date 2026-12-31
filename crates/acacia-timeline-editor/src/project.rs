@@ -48,7 +48,8 @@ use view::parse_timeline_tracks;
 pub use view::selected_timeline_view;
 use view::timeline_inspector_fields;
 
-/// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
+/// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`, as
+/// one undo step. Returns the step and the project-relative path.
 ///
 /// The document is a typed data asset: a `type = "TimelineAsset"` header followed by
 /// the timeline document fields (`schema` + `duration` plus explicit empty
@@ -61,7 +62,7 @@ pub fn create_timeline_asset(
     state: &mut EditorState,
     name: &str,
     duration: f32,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/timelines/{stem}.acaciadata");
     let duration = duration.max(0.0);
@@ -78,9 +79,9 @@ pub fn create_timeline_asset(
     // `type = "TimelineAsset"` header is stamped onto the registry `type_name`;
     // that is what gives a built timeline kind `TimelineAsset` rather than the
     // generic `Data`.
-    create_project_asset(service, state, &relative_path, content.as_bytes())?;
+    let (operation, _) = create_project_asset(service, state, &relative_path, content.as_bytes())?;
     state.report_info(format!("Created timeline {stem}."), "assets");
-    Ok(relative_path)
+    Ok((operation, relative_path))
 }
 
 /// Append a new `[[tracks]]` lane to a timeline. Returns the rewrite operation

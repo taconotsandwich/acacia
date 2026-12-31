@@ -5,7 +5,7 @@
 
 use acacia_editor::presentation::animation::AnimationSelection;
 use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
-use acacia_editor::session::edit_context::ASSET_EDIT_REFRESH_HINTS;
+use acacia_editor::session::edit_context::{ASSET_EDIT_REFRESH_HINTS, ASSET_META_REFRESH_HINTS};
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 
 use crate::project;
@@ -146,21 +146,7 @@ impl AnimationEditing for EditorSession {
         let outcome = self.edit_context().project(|service, state| {
             project::create_animation_clip_asset(service, state, name, duration, sample_rate)
         });
-        match outcome {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
-                    format!("Created animation clip {path}."),
-                    "assets",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(err) => (
-                self.edit_context()
-                    .report("Create animation clip failed", "assets", err),
-                None,
-            ),
-        }
+        commit_clip_creation(self, outcome, "animation clip")
     }
 
     fn sprite_animation_clip_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult {
@@ -188,6 +174,26 @@ impl AnimationEditing for EditorSession {
         });
         commit_animation_edit(self, outcome, "Set animation key duration failed")
     }
+}
+
+/// Journal the creation of a `kind` clip as one undo step and answer its path.
+fn commit_clip_creation(
+    session: &mut EditorSession,
+    outcome: Result<(AssetFilesystemOperation, String), EditorProjectError>,
+    kind: &str,
+) -> (EditorCommandResult, Option<String>) {
+    session.edit_context().commit_with(
+        outcome,
+        "assets",
+        &ASSET_META_REFRESH_HINTS,
+        |_, path| (format!("Created {kind} {path}."), format!("{path} is already there.")),
+        |_, _| {},
+        |session, err| {
+            session
+                .edit_context()
+                .report(&format!("Create {kind} failed"), "assets", err)
+        },
+    )
 }
 
 /// Journal an animation clip timing edit and repaint every surface that can

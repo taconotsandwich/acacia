@@ -33,16 +33,17 @@ pub(crate) use view::selected_animation_view;
 const SPRITE_CLIP_DIRECTIONS: [&str; 4] = ["forward", "ping_pong", "reverse", "ping_pong_reverse"];
 
 /// Create an empty animation-clip asset at `assets/animations/<name>.acaciadata`
-/// and reconcile it into the registry. Returns the project-relative path. The
-/// clip starts with no skeleton and no tracks; the Animation window inspects it
-/// as an animation-clip context rather than a timeline asset.
+/// and reconcile it into the registry, as one undo step. Returns the step and
+/// the project-relative path. The clip starts with no skeleton and no tracks;
+/// the Animation window inspects it as an animation-clip context rather than a
+/// timeline asset.
 pub fn create_animation_clip_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     duration: f32,
     sample_rate: f32,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let source = format!(
         "type = \"acacia.animation3d.animationclip3d\"\n\
          schema = \"{ANIMATION_CLIP_SCHEMA}\"\n\
@@ -56,18 +57,19 @@ pub fn create_animation_clip_asset(
 }
 
 /// Write a new clip's source at `assets/animations/<name>.acaciadata` and reconcile
-/// it into the registry. Returns the project-relative path.
+/// it into the registry, as one undo step. Returns the step and the
+/// project-relative path.
 fn create_clip_source(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
     source: &str,
-) -> Result<String, EditorProjectError> {
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/animations/{stem}.acaciadata");
-    create_unimported_project_asset(service, state, &relative_path, source.as_bytes())?;
+    let (operation, _) = create_unimported_project_asset(service, state, &relative_path, source.as_bytes())?;
     state.report_info(format!("Created animation clip {stem}."), "assets");
-    Ok(relative_path)
+    Ok((operation, relative_path))
 }
 
 fn animation_positive_value(value: &str, field: &str) -> Result<f64, EditorProjectError> {

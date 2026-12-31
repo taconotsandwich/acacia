@@ -104,26 +104,30 @@ impl EditorSession {
         self.scripts.reload_locked()
     }
 
-    /// Create a script from the project template, answering its path in the
-    /// project.
+    /// Create a script from the project template as one undo step, answering
+    /// its path in the project.
     pub fn create_script_asset(&mut self, script_name: &str) -> (EditorCommandResult, Option<String>) {
         let created = self
-            .project_import_service()
-            .and_then(|service| project::create_project_script_asset(&service, &mut self.workspace.state, script_name));
-        match created {
-            Ok(path) => (
-                EditorCommandResult::succeeded(
+            .edit_context()
+            .project(|service, state| project::create_project_script_asset(service, state, script_name));
+        self.edit_context().commit_with(
+            created,
+            "scripting",
+            &[
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+            |_, path| {
+                (
                     format!("Created C# script {path}."),
-                    "scripting",
-                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
-                ),
-                Some(path),
-            ),
-            Err(err) => (
-                self.report_project_error("Script create failed", "scripting", err),
-                None,
-            ),
-        }
+                    format!("{path} is already there."),
+                )
+            },
+            |_, _| {},
+            |session, err| session.report_project_error("Script create failed", "scripting", err),
+        )
     }
 
     pub fn build_scripts(&mut self) -> EditorCommandResult {
