@@ -10,7 +10,12 @@ const SECOND: Vec2 = Vec2::new(7.0, 7.0);
 
 /// One square from the origin to `(10, 10)`.
 fn floor(agent: NavAgentTypeId) -> NavMesh2D {
-    let outline = vec![Vec2::ZERO, Vec2::new(10.0, 0.0), Vec2::splat(10.0), Vec2::new(0.0, 10.0)];
+    let outline = vec![
+        Vec2::ZERO,
+        Vec2::new(10.0, 0.0),
+        Vec2::splat(10.0),
+        Vec2::new(0.0, 10.0),
+    ];
     NavMesh2D::from_convex_polygons(agent, &[(outline, 0)]).expect("the floor is a valid mesh")
 }
 
