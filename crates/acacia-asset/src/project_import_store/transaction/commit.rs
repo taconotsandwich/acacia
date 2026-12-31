@@ -197,7 +197,7 @@ impl ProjectImportWrite {
             let (stage, result) = if written {
                 (
                     "object materialisation",
-                    validated_object_path(&self.layout.live_root, digest),
+                    validated_object_path(&self.layout.live_root, digest, &*self.hash_object),
                 )
             } else {
                 (

@@ -1,8 +1,8 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
-use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::fs::{File, OpenOptions};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
@@ -20,7 +20,8 @@ use super::layout::{
     require_confined_directory, sync_directory,
 };
 use super::read::{
-    baseline_selects, load_current, load_exact, load_generation, validate_object_reference, validated_object_path,
+    HashObject, baseline_selects, hash_whole_object, load_current, load_exact, load_generation,
+    validate_object_reference, validated_object_path,
 };
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
@@ -50,6 +51,7 @@ pub struct ProjectImportWrite {
     manifests: BTreeMap<String, ImportManifest>,
     written_targets: BTreeSet<String>,
     object_publication_started: AtomicBool,
+    hash_object: Box<HashObject>,
     #[cfg(test)]
     commit_fault: core::sync::atomic::AtomicU8,
     _write_fence: ProjectImportFenceGuard,
@@ -209,6 +211,7 @@ impl ProjectImportWrite {
             manifests: snapshot.manifests,
             written_targets: BTreeSet::new(),
             object_publication_started: AtomicBool::new(false),
+            hash_object: Box::new(hash_whole_object),
             #[cfg(test)]
             commit_fault: core::sync::atomic::AtomicU8::new(0),
             _write_fence: write_fence,
@@ -317,8 +320,20 @@ impl ProjectImportWrite {
         self.layout.object(object_sha256)
     }
 
+    /// Let `hash` answer for the objects already in the store when this
+    /// transaction checks records and commits. It gets an object's path and
+    /// the file open there, and may leave out reading a file it can tell has
+    /// not changed. Without it every byte is hashed, as always for an object
+    /// this transaction stages or publishes.
+    pub fn hash_objects_with(
+        &mut self,
+        hash: impl Fn(&Path, &File) -> io::Result<Sha256Digest> + Send + Sync + 'static,
+    ) {
+        self.hash_object = Box::new(hash);
+    }
+
     pub fn record_outputs_are_valid(&self, record: &crate::ImportRecord) -> Result<bool, AssetRegistryError> {
-        super::read::record_outputs_are_valid(&self.layout.live_root, record)
+        super::read::record_outputs_are_valid(&self.layout.live_root, record, &*self.hash_object)
     }
 
     pub fn collect_unreferenced_objects(&mut self) -> Result<usize, AssetRegistryError> {

@@ -62,6 +62,51 @@ fn unreachable_generation_without_head_is_never_adopted() {
 }
 
 #[test]
+fn a_transaction_checks_and_commits_objects_by_the_hash_it_is_given_and_a_store_by_their_bytes() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    let id = write
+        .registry_mut()
+        .register_authored_source("assets/item.bin", "TestAsset")
+        .expect("register");
+    add_output(&mut write, &active, "assets/item.bin", id, b"original");
+    let store = write.commit().expect("commit");
+    let path = first_output_path(&store, &active);
+    let record = store
+        .manifest(&active)
+        .expect("manifest")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
+        .expect("record");
+    std::fs::write(&path, b"tampered").expect("tamper");
+
+    let answering = |digest: crate::Sha256Digest| {
+        let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+        write.manifest_mut(&active);
+        let expected = path.clone();
+        write.hash_objects_with(move |path, file| {
+            assert_eq!(path, expected);
+            assert_eq!(file.metadata()?.len(), 8);
+            Ok(digest.clone())
+        });
+        write
+    };
+    let trusting = answering(crate::hash_bytes(b"original"));
+    assert!(trusting.record_outputs_are_valid(record).expect("check record"));
+    trusting.commit().expect("commit by the given hash");
+
+    let refusing = answering(crate::hash_bytes(b"tampered"));
+    assert!(!refusing.record_outputs_are_valid(record).expect("check record"));
+    assert!(refusing.commit().is_err());
+
+    let mut whole = ProjectImportStore::begin_write(project.path()).expect("begin");
+    whole.manifest_mut(&active);
+    assert!(!whole.record_outputs_are_valid(record).expect("check record"));
+    assert!(whole.commit().is_err());
+    assert!(!store.record_outputs_are_valid(record).expect("check record"));
+}
+
+#[test]
 fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
     let project = tempfile::tempdir().expect("project");
     let active = target("linux");

@@ -168,7 +168,7 @@ pub(super) fn run_stage2(
 
     if let Some(previous) = previous_manifest
         && compiled_state_matches_stamp(previous, entries, &backends, &compilation_stamp, |digest| {
-            object_is_valid(&write.object_path(digest), digest)
+            unchanged_object_is_valid(pipeline, &write.object_path(digest), digest)
         })
     {
         let carried_outputs = previous.compiled_outputs().cloned().collect();
@@ -688,7 +688,16 @@ fn pipeline_object_is_valid(pipeline: &ImportPipeline, digest: &Sha256Digest) ->
     else {
         return false;
     };
-    object_is_valid(&path, digest)
+    unchanged_object_is_valid(pipeline, &path, digest)
+}
+
+/// [`object_is_valid`] for the check of a project, which reads an object only
+/// when its metadata does not vouch for the hash already known.
+fn unchanged_object_is_valid(pipeline: &ImportPipeline, path: &Path, expected: &Sha256Digest) -> bool {
+    let hashes = pipeline.importer_registry.source_hashes();
+    fs::File::open(path)
+        .and_then(|file| hashes.hash_object(&pipeline.project_root, path, &file))
+        .is_ok_and(|actual| &actual == expected)
 }
 
 fn object_is_valid(path: &Path, expected: &Sha256Digest) -> bool {

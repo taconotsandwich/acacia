@@ -435,6 +435,42 @@ fn stage2_has_pending_changes_tracks_compilation_stamp_changes() {
 }
 
 #[test]
+fn stage2_check_reads_a_compiled_object_only_when_its_metadata_changed() {
+    let project = MaterialProjectFixture::new();
+    let target = editor_target();
+    let service = project.open_service(&target);
+    service.prepare_editor_target().expect("first prepare");
+    let hashes = std::sync::Arc::clone(
+        service
+            .lock_pipeline()
+            .expect("lock pipeline")
+            .as_ref()
+            .expect("open pipeline")
+            .source_hashes(),
+    );
+    let hour = std::time::Duration::from_secs(3600);
+    *hashes.now.lock().unwrap() = Some(std::time::SystemTime::now() + hour);
+    let prepare = || service.prepare_editor_target().expect("prepare");
+    assert_eq!(prepare(), EditorTargetHeal::AlreadyImported);
+
+    let store = ProjectImportStore::open(&project.root).expect("open store");
+    let library = store.manifest(&target).unwrap().shader_library().unwrap();
+    let object = store.object_path(&library.object_sha256);
+    let content = fs::read(&object).expect("read library");
+    let mut corrupted = content.clone();
+    corrupted[0] ^= 1;
+    fs::write(&object, &corrupted).expect("corrupt library");
+    hashes.vouch_for(&project.root, &object);
+    assert_eq!(prepare(), EditorTargetHeal::AlreadyImported);
+
+    let file = fs::File::options().write(true).open(&object).expect("open library");
+    file.set_modified(std::time::SystemTime::now() - hour)
+        .expect("age library");
+    assert!(matches!(prepare(), EditorTargetHeal::RefreshedStale { .. }));
+    assert_eq!(fs::read(&object).expect("read library"), content);
+}
+
+#[test]
 fn stage2_server_role_marks_all_shaders_and_materials_build_only() {
     let project = MaterialProjectFixture::new();
     let server_target = ImportTarget::for_role("linux", ImportRole::Server).expect("server target");

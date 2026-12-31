@@ -49,7 +49,8 @@ fn add_large_sources(project: &Path) {
     }
 }
 
-/// The sample project with the sources of `add`, all imported once they rested.
+/// The sample project with the sources of `add`, all imported once they rested
+/// and checked once their outputs did, as in a project that is worked on.
 fn imported_project(add: impl Fn(&Path)) -> (TempDir, ProjectImportService) {
     let scratch = tempfile::tempdir().expect("a folder for the project");
     let project = scratch.path().join("sample-core");
@@ -60,6 +61,8 @@ fn imported_project(add: impl Fn(&Path)) -> (TempDir, ProjectImportService) {
     let service = ProjectImportService::open(&project, RuntimeRole::Client, &ImportTarget::editor())
         .expect("the import service opens with the worker beside this program");
     assert!(!service.import_all().expect("the first import").is_empty());
+    std::thread::sleep(REST);
+    assert!(service.stale_assets().expect("the first check").is_empty());
     (scratch, service)
 }
 
