@@ -19,7 +19,9 @@ fn animated_project(temp: &tempfile::TempDir) -> EditorSession {
 fn creating_an_animation_clip_is_one_undo_step() {
     let temp = tempfile::tempdir().unwrap();
     let mut session = animated_project(&temp);
-    assert_creation_is_one_undo_step(&mut session, AssetCreation::AnimationClip);
+    assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(AssetCreation::AnimationClip)
+    });
 }
 
 #[cfg(feature = "animation2d")]
@@ -29,7 +31,9 @@ fn creating_a_sprite_clip_is_one_undo_step() {
     let mut session = animated_project(&temp);
     enable_test_engine_package(&temp.path().join("project"), "acacia-animation2d");
     session.reload_packages().unwrap();
-    assert_creation_is_one_undo_step(&mut session, AssetCreation::SpriteClip);
+    assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(AssetCreation::SpriteClip)
+    });
 }
 
 /// The copy and its selection are one step: undo takes the copy's file away

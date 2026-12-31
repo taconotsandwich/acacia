@@ -125,8 +125,7 @@ fn creating_a_timeline_is_one_undo_step() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(temp.path().join("sample-project"), None).unwrap();
-    acacia_editor::session::fixture::assert_creation_is_one_undo_step(
-        &mut session,
-        acacia_editor::session::AssetCreation::Timeline,
-    );
+    acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(acacia_editor::session::AssetCreation::Timeline)
+    });
 }

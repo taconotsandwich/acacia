@@ -9,7 +9,7 @@ use acacia_core::AssetId;
 use acacia_node::NodeFile;
 
 use crate::play::{PlayError, PlayModeBackend, PlaySessionStart, PlayStepResult, PlayViewport};
-use crate::session::{AssetCreation, EditorSession};
+use crate::session::{EditorCommandResult, EditorSession};
 
 /// A Play backend whose enter or step can be told to fail.
 #[derive(Debug, Default)]
@@ -77,19 +77,30 @@ pub fn play_session(backend: FixtureBackend) -> (tempfile::TempDir, EditorSessio
     (temp, session)
 }
 
-/// Run the create gesture `creation` and prove it is one undo step named for
-/// the new asset: undo takes its file and its asset away with the selection,
-/// and redo puts back the same bytes under the same asset, selected.
-pub fn assert_creation_is_one_undo_step(session: &mut EditorSession, creation: AssetCreation<'_>) {
+/// Run `create`, a gesture that makes an asset file, and prove it is one undo
+/// step named for that file: undo takes the file and its asset away and puts
+/// the selection back, and redo puts back the same bytes under the same asset
+/// with the selection the gesture left. The asset is the new one the gesture
+/// selects, else the one asset it adds.
+pub fn assert_creation_is_one_undo_step(
+    session: &mut EditorSession,
+    create: impl FnOnce(&mut EditorSession) -> EditorCommandResult,
+) {
     let before = session.snapshot();
-    let created = session.create_and_select_asset(creation);
+    let created = create(session);
     assert!(created.is_success(), "{created:?}");
     let made = session.snapshot();
-    let asset = made
+    let added: Vec<_> = made
         .assets
         .iter()
-        .find(|asset| asset.id == made.selected_asset_id)
-        .unwrap();
+        .filter(|asset| before.assets.iter().all(|old| old.id != asset.id))
+        .collect();
+    let selected = added.iter().copied().find(|asset| asset.id == made.selected_asset_id);
+    let asset = selected.unwrap_or_else(|| {
+        let paths: Vec<_> = added.iter().map(|asset| asset.path.as_str()).collect();
+        assert_eq!(paths.len(), 1, "the gesture adds one asset: {paths:?}");
+        added[0]
+    });
     let file = std::path::Path::new(&made.project_path).join(&asset.path);
     let bytes = std::fs::read(&file).unwrap();
     let name = file.file_name().unwrap().to_str().unwrap();
@@ -118,7 +129,7 @@ pub fn assert_creation_is_one_undo_step(session: &mut EditorSession, creation: A
             .iter()
             .any(|entry| entry.id == asset.id && entry.path == asset.path)
     );
-    assert_eq!(after_redo.selected_asset_id, asset.id);
+    assert_eq!(after_redo.selected_asset_id, made.selected_asset_id);
 }
 
 impl EditorSession {

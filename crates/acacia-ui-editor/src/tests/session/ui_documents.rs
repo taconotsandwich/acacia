@@ -109,11 +109,11 @@ fn creating_a_ui_document_is_one_undo_step() {
         .push("acacia-ui");
     std::fs::write(manifest_path, manifest.to_string()).unwrap();
     session.reload_packages().unwrap();
-    acacia_editor::session::fixture::assert_creation_is_one_undo_step(
-        &mut session,
-        acacia_editor::session::AssetCreation::Template {
-            kind: "ui-document",
-            template: "",
-        },
-    );
+    let document = acacia_editor::session::AssetCreation::Template {
+        kind: "ui-document",
+        template: "",
+    };
+    acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(document)
+    });
 }

@@ -166,5 +166,7 @@ fn creating_a_tween_is_one_undo_step() {
     )
     .unwrap();
     let (mut session, _) = EditorSession::open_project(temp.path(), None).unwrap();
-    acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, AssetCreation::Tween);
+    acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(AssetCreation::Tween)
+    });
 }

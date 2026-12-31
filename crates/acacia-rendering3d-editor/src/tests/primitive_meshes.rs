@@ -120,12 +120,12 @@ fn session_create_primitive_mesh_node_fails_without_a_node_when_the_asset_write_
 fn creating_a_primitive_mesh_is_one_undo_step() {
     let (_temp, mut session, _) = primitive_session();
     for shape in ["cube", "sphere", "plane", "capsule"] {
-        acacia_editor::session::fixture::assert_creation_is_one_undo_step(
-            &mut session,
-            acacia_editor::session::AssetCreation::Template {
-                kind: "primitive-mesh",
-                template: shape,
-            },
-        );
+        let template = acacia_editor::session::AssetCreation::Template {
+            kind: "primitive-mesh",
+            template: shape,
+        };
+        acacia_editor::session::fixture::assert_creation_is_one_undo_step(&mut session, |session| {
+            session.create_and_select_asset(template)
+        });
     }
 }

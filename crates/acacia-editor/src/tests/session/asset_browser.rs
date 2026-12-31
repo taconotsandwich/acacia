@@ -45,14 +45,18 @@ fn create_gesture_reveals_selects_and_preserves_the_previous_asset() {
 fn creating_a_material_is_one_undo_step() {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
-    assert_creation_is_one_undo_step(&mut session, AssetCreation::Material);
+    assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(AssetCreation::Material)
+    });
 }
 
 #[test]
 fn creating_a_data_asset_is_one_undo_step() {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
-    assert_creation_is_one_undo_step(&mut session, AssetCreation::Data("AcaciaRenderer3DAsset"));
+    assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(AssetCreation::Data("AcaciaRenderer3DAsset"))
+    });
 }
 
 /// Undo takes the script away. The C# project the first script brought
@@ -64,7 +68,9 @@ fn creating_a_script_is_one_undo_step() {
     let (mut session, _) = EditorSession::create_project(&project, None).unwrap();
     enable_test_engine_package(&project, "acacia-script-cs");
     session.reload_package_refresh_state().unwrap();
-    assert_creation_is_one_undo_step(&mut session, AssetCreation::Script);
+    assert_creation_is_one_undo_step(&mut session, |session| {
+        session.create_and_select_asset(AssetCreation::Script)
+    });
 }
 
 #[test]
