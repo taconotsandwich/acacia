@@ -140,9 +140,12 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
 
 #[test]
 fn fade_factories_keep_the_requested_shape() {
-    assert_eq!(AudioFade::ease_in(0.5).shape, acacia_audio_clock::FadeShape::EaseIn);
-    assert_eq!(AudioFade::ease_out(0.5).shape, acacia_audio_clock::FadeShape::EaseOut);
-    assert_eq!(AudioFade::s_curve(0.5).shape, acacia_audio_clock::FadeShape::SCurve);
+    assert_eq!(AudioFade::ease_in(0.5).shape, acacia_audio_effects::CurveShape::EaseIn);
+    assert_eq!(
+        AudioFade::ease_out(0.5).shape,
+        acacia_audio_effects::CurveShape::EaseOut
+    );
+    assert_eq!(AudioFade::s_curve(0.5).shape, acacia_audio_effects::CurveShape::SCurve);
 }
 
 #[test]

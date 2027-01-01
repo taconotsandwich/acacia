@@ -3,8 +3,8 @@ use AudioModulationCombination::{Add, Multiply, Replace};
 use acacia_audio_clock::AudioAutomationPoint;
 use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_voice::voice::modulation::{AudioModulationTarget, AudioModulator};
@@ -13,7 +13,7 @@ fn point(value: f32) -> [AudioAutomationPoint; 1] {
     [AudioAutomationPoint {
         dsp_sample: 0,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }]
 }
 
@@ -158,7 +158,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
         };
         let multiply = constant(2.0).with_target(AudioModulationTarget::SendLevel {
             bus: AudioBusId::MASTER,
-            pre_fader: tap == AudioSendTap::PreFader,
+            tap,
         });
         let mut h = Harness::new(&[0.1; 4], true, vec![], vec![]);
         h.audio
@@ -171,7 +171,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                             constant(0.25)
                                 .with_target(AudioModulationTarget::SendLevel {
                                     bus: AudioBusId::MASTER,
-                                    pre_fader: tap == AudioSendTap::PreFader,
+                                    tap,
                                 })
                                 .with_combination(Add),
                         ),
@@ -205,7 +205,7 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
                             constant(0.125)
                                 .with_target(AudioModulationTarget::SendLevel {
                                     bus: AudioBusId::MASTER,
-                                    pre_fader: tap == AudioSendTap::PreFader,
+                                    tap,
                                 })
                                 .with_combination(Replace),
                         ),

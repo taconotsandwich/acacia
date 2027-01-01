@@ -90,7 +90,6 @@ pub use acacia_audio_clock::AudioSessionState;
 pub use acacia_audio_clock::AutomationCurve;
 pub use acacia_audio_clock::BeatClock;
 pub use acacia_audio_clock::DspClock;
-pub use acacia_audio_clock::FadeShape;
 pub use acacia_audio_clock::MusicalTime;
 pub use acacia_audio_clock::Quantization;
 pub use acacia_audio_clock::clock::deadline::RecordedDeadline;

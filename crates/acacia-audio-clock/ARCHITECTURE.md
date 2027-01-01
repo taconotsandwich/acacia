@@ -14,8 +14,8 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns musical time: `BeatClock` over a `TempoMap`, `Quantization`
   grids, `BeatTracker` notices, and `AudioScheduledTime`, an absolute sample
   or a retained `MusicalTime` that tempo edits move until first use.
-- Owns `AutomationCurve` and `AudioAutomationTarget`, `AudioFade` and
-  `FadeShape`, `AudioEffect`, `AudioSendTap` and `AudioSessionState`.
+- Owns `AutomationCurve` and `AudioAutomationTarget`, `AudioFade`,
+  `AudioEffect`, `AudioSendTap` and `AudioSessionState`.
 - Owns the render-thread transport: `runtime_channel` and the
   non-blocking `Mailbox`.
 - Owns the `ports` traits (`ControlHost`, `ScheduleHost`,
@@ -26,14 +26,14 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `clock::dsp_clock` | `DspClock`, the `AudioClock` resource, `SessionRuntime` and `DspClockInternal` (render clock, manual output, latency) |
+| `clock::dsp_clock` | `DspClock`, the `AudioClock` resource and the `AudioClockInternal` that reaches its `DspClock`, `SessionRuntime` and `DspClockInternal` (render clock, manual output, latency) |
 | `clock::beat_clock` | `BeatClock`, `TempoMap`, `TempoSegment`; beat and sample conversion, meter, tick resolution, subscribed subdivisions |
 | `clock::scheduling` | `Quantization`, `BeatNotice`, `quantize`; `src/clock/scheduling/tracker.rs` holds `BeatTracker` |
 | `clock::deadline` | `AudioScheduledTime`, `MusicalTime`, `DeadlineUpdate`, `schedule_beat` and `schedule_quantized`; `src/clock/deadline/recording.rs` holds the serde records and `ReplaySchedule` |
 | `clock::automation` | `AudioAutomationPoint`, `AutomationCurve`; `src/clock/automation/control.rs` holds `AudioAutomationTarget` and `AudioAutomation` |
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
-| `fade`, `fade_shape`, `audio_effect`, `audio_send_tap`, `session` | `AudioFade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
+| `fade`, `audio_effect`, `audio_send_tap`, `session` | `AudioFade` and `FadeInternal`; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
 | `engine` | For engine crates: `wire_code` of a quantization, the parts and id of an `AudioAutomation`, `validate_automation_points`, `sample_fade` |
 
 ## Key types
@@ -91,13 +91,12 @@ bars, ticks and subscribed subdivisions since the last poll.
 ## Dependencies
 
 - `acacia-audio-core` (`AudioMemory`, `AudioError`, ids),
-  `acacia-audio-effects` (`AudioEffectParameterId`), `acacia-curve`
-  (easing), `acacia-ecs` (`Resource`); `rtrb`, `crossbeam-utils`,
-  `serde`.
+  `acacia-audio-effects` (`AudioEffectParameterId`, `CurveShape`),
+  `acacia-ecs` (`Resource`); `rtrb`, `crossbeam-utils`, `serde`.
 - Dependents: every audio crate except `acacia-audio-core`,
   `acacia-audio-codec`, `acacia-audio-dsp`, `acacia-audio-effects`,
-  `acacia-audio-spatial`, `acacia-audio-analysis` and
-  `acacia-audio-plugin-api`.
+  `acacia-audio-spatial`, `acacia-audio-analysis`,
+  `acacia-audio-capture-api` and `acacia-audio-plugin-api`.
 
 ## Features
 
@@ -118,7 +117,7 @@ bars, ticks and subscribed subdivisions since the last poll.
   `subscriptions`, with `proptest` grids), `clock::deadline` (tempo
   edits, identities, replay validation), `deadline_memory` under
   `ThreadCountingAllocator`, `clock::automation` curves and target
-  ranges, `AudioFade` and `FadeShape`, and the transport.
+  ranges, `AudioFade`, and the transport.
 - Steps: `breadth.acacia-audio-clock.full`,
   and the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

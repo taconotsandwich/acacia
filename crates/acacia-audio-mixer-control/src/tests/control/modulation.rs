@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::modulation::{
@@ -64,7 +65,7 @@ fn a_send_modulator_must_target_another_bus() {
             0,
             Some(lfo().with_target(AudioModulationTarget::SendLevel {
                 bus: music,
-                pre_fader: false
+                tap: AudioSendTap::PostFader
             }))
         ),
         Err(AudioError::InvalidParameter {
@@ -80,7 +81,7 @@ fn a_send_modulator_must_target_another_bus() {
             0,
             Some(lfo().with_target(AudioModulationTarget::SendLevel {
                 bus: reverb,
-                pre_fader: false,
+                tap: AudioSendTap::PostFader,
             })),
         )
         .unwrap()
@@ -89,7 +90,7 @@ fn a_send_modulator_must_target_another_bus() {
         mixer.modulator(handle).unwrap().target(),
         AudioModulationTarget::SendLevel {
             bus: reverb,
-            pre_fader: false
+            tap: AudioSendTap::PostFader
         }
     );
     assert!(matches!(

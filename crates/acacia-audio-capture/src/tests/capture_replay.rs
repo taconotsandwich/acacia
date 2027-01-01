@@ -3,6 +3,7 @@
 //! renders anything.
 
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_source_graph::engine::SourceGraphDefinitionInternal as _;
 use std::sync::Arc;
 
@@ -10,7 +11,7 @@ use acacia_audio_analysis::LoudnessAnalyzer;
 use acacia_audio_capture_api::{
     AudioCheckpointStatus, AudioCommandCaptureLog, AudioCommandCaptureOptions, CommandRecorder,
 };
-use acacia_audio_clock::{AudioFade, AudioScheduledTime, FadeShape};
+use acacia_audio_clock::{AudioFade, AudioScheduledTime};
 use acacia_audio_core::{
     AudioBusId, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, PreparedMixMatrix,
 };
@@ -289,7 +290,7 @@ fn a_scheduled_stop_with_a_negative_fade_is_refused_up_front() {
         at: AudioScheduledTime::DspSample(96),
         fade: AudioFade {
             seconds: 0.001,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         },
     });
     live.render(128);
@@ -453,7 +454,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
             200,
             AudioFade {
                 seconds: 64.0 / 48_000.0,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         )
         .unwrap(),

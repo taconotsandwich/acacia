@@ -88,8 +88,8 @@ pub struct AudioSidechainConfig {
     pub key_bus: String,
     pub threshold_db: f32,
     pub ratio: f32,
-    pub attack_ms: f32,
-    pub release_ms: f32,
+    pub attack_seconds: f32,
+    pub release_seconds: f32,
 }
 
 impl Default for AudioSidechainConfig {
@@ -98,8 +98,8 @@ impl Default for AudioSidechainConfig {
             key_bus: String::new(),
             threshold_db: -24.0,
             ratio: 4.0,
-            attack_ms: 10.0,
-            release_ms: 100.0,
+            attack_seconds: 0.01,
+            release_seconds: 0.1,
         }
     }
 }

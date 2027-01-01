@@ -39,7 +39,7 @@ snapshot = "duck.acaciadata"
         let mut events = world.remove_resource::<AudioEvents>().unwrap();
         let mut audio = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
         let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
-        let mut beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
+        let mut beat = BeatClock::new(world.resource::<AudioClock>().dsp().clone());
         events.update(
             &mut audio,
             &mut mixer,

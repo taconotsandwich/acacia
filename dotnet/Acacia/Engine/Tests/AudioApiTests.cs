@@ -198,7 +198,7 @@ public class AudioApiTests
             voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Seconds = float.NaN })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Shape = (FadeShape)9 })
+            voice.StopAt(AudioScheduledTime.AtSample(0), new AudioFade { Shape = (CurveShape)9 })
         );
     }
 
@@ -359,7 +359,7 @@ public class AudioApiTests
             Assert.Equal((uint)FfiAudioPlayOptionFlags.FadeIn, options.Flags);
         }
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            FfiAudioPlayOptions.From(new AudioPlayOptions { FadeIn = new AudioFade { Shape = (FadeShape)255 } })
+            FfiAudioPlayOptions.From(new AudioPlayOptions { FadeIn = new AudioFade { Shape = (CurveShape)255 } })
         );
     }
 
@@ -400,7 +400,7 @@ public class AudioApiTests
         var vca = new AudioVca(new AudioVcaId(1));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => vca.Volume = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            vca.FadeVolumeTo(1f, new AudioFade { Shape = (FadeShape)255 })
+            vca.FadeVolumeTo(1f, new AudioFade { Shape = (CurveShape)255 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetPeakLevel(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetRmsLevel(-1));

@@ -5,6 +5,7 @@
 use super::*;
 use crate::conversions::IntoFfi;
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_io::{AudioInput, AudioInputSession, AudioInputSessionId};
 use std::ptr::{null, null_mut};
@@ -221,7 +222,7 @@ fn a_start_is_refused_before_the_device_opens() {
             "AudioInput or AudioClock resource or world not found"
         );
 
-        scope.with_mut(|world| world.insert_resource(AudioClock(clock(RATE))));
+        scope.with_mut(|world| world.insert_resource(AudioClock::from_dsp(clock(RATE))));
         // Options are checked before the permission, which the fake grants.
         assert_eq!(start_with(65, 500), StatusCode::InvalidArgument);
         assert_eq!(

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_io::AudioInput;
 use acacia_audio_io::AudioInputSession;
 
@@ -34,7 +35,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
     let idle = acacia_audio_io::engine::retain_managed_input(&mut input, idle_session()).0;
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
-    world.insert_resource(AudioClock(clock(48_000)));
+    world.insert_resource(AudioClock::from_dsp(clock(48_000)));
     let mut status = FfiAudioInputProcessingStatus {
         echo_cancellation: 7,
         noise_suppression: 7,

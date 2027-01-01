@@ -1,6 +1,7 @@
 //! A Play session that presents into the Game View drives the audio output
 //! too.
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -66,7 +67,7 @@ fn presenting_play_advances_dsp_time_across_frames() {
             .session_world()
             .unwrap()
             .resource::<acacia_audio::AudioClock>()
-            .0,
+            .dsp(),
     );
     let started = clock.current_samples();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

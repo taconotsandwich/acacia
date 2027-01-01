@@ -183,7 +183,7 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
     });
     let mut graph = graph(&config);
     graph.vcas[0].fade =
-        acacia_audio_capture_api::FadeState::new_transition(0.0, 1.0, 4, acacia_audio_clock::FadeShape::EaseIn);
+        acacia_audio_capture_api::FadeState::new_transition(0.0, 1.0, 4, acacia_audio_effects::CurveShape::EaseIn);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
@@ -229,8 +229,8 @@ fn sidechain_reads_key_post_fader_rms_before_processing_ducked_bus() {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,
-                attack_ms: 0.0,
-                release_ms: 0.0,
+                attack_seconds: 0.0,
+                release_seconds: 0.0,
             }),
             ..bus("Music")
         },

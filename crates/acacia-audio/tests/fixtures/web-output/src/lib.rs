@@ -1,5 +1,6 @@
 #![cfg(target_arch = "wasm32")]
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -70,7 +71,7 @@ pub fn status() -> String {
         };
         let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);
-        let clock = &app.world.resource::<AudioClock>().0;
+        let clock = &app.world.resource::<AudioClock>().dsp();
         let diagnostics = state.diagnostics();
         let meter = app.world.resource::<AudioMixer>().bus_meter(AudioBusId::MASTER).expect("master meter");
         format!(

@@ -1,12 +1,13 @@
 use super::*;
+use acacia_audio_effects::CurveShape;
 
 #[test]
 fn fade_snapshots_resume_every_shape_at_partial_complete_and_overshot_positions() {
     for shape in [
-        FadeShape::Linear,
-        FadeShape::EaseIn,
-        FadeShape::EaseOut,
-        FadeShape::SCurve,
+        CurveShape::Linear,
+        CurveShape::EaseIn,
+        CurveShape::EaseOut,
+        CurveShape::SCurve,
     ] {
         for duration in [0, 1, 137] {
             for elapsed in [0, 1, 53, 137, 191] {
@@ -28,14 +29,14 @@ fn fade_snapshots_resume_every_shape_at_partial_complete_and_overshot_positions(
 
 #[test]
 fn fade_in_starts_at_zero() {
-    let fade = FadeState::new_fade_in(480, FadeShape::Linear);
+    let fade = FadeState::new_fade_in(480, CurveShape::Linear);
     assert_eq!(fade.current, 0.0);
     assert!(fade.active);
 }
 
 #[test]
 fn fade_in_progresses() {
-    let mut fade = FadeState::new_fade_in(100, FadeShape::Linear);
+    let mut fade = FadeState::new_fade_in(100, CurveShape::Linear);
     for _ in 0..50 {
         fade.advance();
     }
@@ -45,7 +46,7 @@ fn fade_in_progresses() {
 
 #[test]
 fn fade_in_completes() {
-    let mut fade = FadeState::new_fade_in(100, FadeShape::Linear);
+    let mut fade = FadeState::new_fade_in(100, CurveShape::Linear);
     for _ in 0..101 {
         fade.advance();
     }
@@ -55,14 +56,14 @@ fn fade_in_completes() {
 
 #[test]
 fn fade_out_starts_at_one() {
-    let fade = FadeState::new_fade_out(480, FadeShape::Linear);
+    let fade = FadeState::new_fade_out(480, CurveShape::Linear);
     assert_eq!(fade.current, 1.0);
     assert!(fade.active);
 }
 
 #[test]
 fn fade_out_progresses() {
-    let mut fade = FadeState::new_fade_out(100, FadeShape::Linear);
+    let mut fade = FadeState::new_fade_out(100, CurveShape::Linear);
     for _ in 0..50 {
         fade.advance();
     }
@@ -71,7 +72,7 @@ fn fade_out_progresses() {
 
 #[test]
 fn fade_out_completes() {
-    let mut fade = FadeState::new_fade_out(100, FadeShape::Linear);
+    let mut fade = FadeState::new_fade_out(100, CurveShape::Linear);
     for _ in 0..101 {
         fade.advance();
     }
@@ -96,14 +97,14 @@ fn instant_fade_advance_is_stable() {
 
 #[test]
 fn zero_duration_fade_in_is_instant() {
-    let fade = FadeState::new_fade_in(0, FadeShape::Linear);
+    let fade = FadeState::new_fade_in(0, CurveShape::Linear);
     assert_eq!(fade.current, 1.0);
     assert!(fade.is_complete());
 }
 
 #[test]
 fn zero_duration_fade_out_is_instant() {
-    let fade = FadeState::new_fade_out(0, FadeShape::Linear);
+    let fade = FadeState::new_fade_out(0, CurveShape::Linear);
     assert_eq!(fade.current, 0.0);
     assert!(fade.is_complete());
 }
@@ -111,10 +112,10 @@ fn zero_duration_fade_out_is_instant() {
 #[test]
 fn shaped_fades_follow_the_curve_and_finish_on_the_requested_sample() {
     for (shape, quarter) in [
-        (FadeShape::Linear, 0.25),
-        (FadeShape::EaseIn, 0.0625),
-        (FadeShape::EaseOut, 0.4375),
-        (FadeShape::SCurve, 0.15625),
+        (CurveShape::Linear, 0.25),
+        (CurveShape::EaseIn, 0.0625),
+        (CurveShape::EaseOut, 0.4375),
+        (CurveShape::SCurve, 0.15625),
     ] {
         let mut fade = FadeState::new_fade_in(4, shape);
         assert_eq!(fade.advance(), quarter);
@@ -131,12 +132,12 @@ fn shaped_fades_follow_the_curve_and_finish_on_the_requested_sample() {
 
 #[test]
 fn interrupting_a_fade_continues_from_its_current_gain() {
-    let mut fade = FadeState::new_fade_in(100, FadeShape::EaseIn);
+    let mut fade = FadeState::new_fade_in(100, CurveShape::EaseIn);
     for _ in 0..50 {
         fade.advance();
     }
     assert_eq!(fade.current, 0.25);
-    fade = FadeState::new_transition(fade.current, 0.0, 2, FadeShape::Linear);
+    fade = FadeState::new_transition(fade.current, 0.0, 2, CurveShape::Linear);
     assert_eq!(fade.advance(), 0.125);
     assert_eq!(fade.advance(), 0.0);
     assert!(fade.is_complete());
@@ -144,7 +145,7 @@ fn interrupting_a_fade_continues_from_its_current_gain() {
 
 #[test]
 fn fades_report_their_duration_elapsed_samples_and_progress() {
-    let mut fade = FadeState::new_fade_in(480, FadeShape::EaseIn);
+    let mut fade = FadeState::new_fade_in(480, CurveShape::EaseIn);
     assert_eq!(fade.duration_samples(), 480);
     assert_eq!(fade.elapsed_samples(), 0);
     assert_eq!(fade.progress(), 0.0);
@@ -161,14 +162,14 @@ fn fades_report_their_duration_elapsed_samples_and_progress() {
     let instant = FadeState::new_instant(0.3);
     assert_eq!(instant.duration_samples(), 0);
     assert_eq!(instant.progress(), 1.0);
-    let unchanged = FadeState::new_transition(0.4, 0.4, 64, FadeShape::Linear);
+    let unchanged = FadeState::new_transition(0.4, 0.4, 64, CurveShape::Linear);
     assert_eq!(unchanged.duration_samples(), 64);
     assert_eq!(unchanged.progress(), 1.0);
 }
 
 #[test]
 fn recorded_fades_refuse_non_finite_levels_and_finished_active_cursors() {
-    let fade = RecordedFade::capture(&FadeState::new_fade_in(8, FadeShape::Linear)).unwrap();
+    let fade = RecordedFade::capture(&FadeState::new_fade_in(8, CurveShape::Linear)).unwrap();
     fade.validate().unwrap();
     for invalid in [
         RecordedFade {
@@ -194,7 +195,7 @@ fn recorded_fades_refuse_non_finite_levels_and_finished_active_cursors() {
     }
     .validate()
     .unwrap();
-    let mut broken = FadeState::new_fade_in(8, FadeShape::Linear);
+    let mut broken = FadeState::new_fade_in(8, CurveShape::Linear);
     broken.target = f32::NAN;
     assert!(RecordedFade::capture(&broken).is_none());
 }

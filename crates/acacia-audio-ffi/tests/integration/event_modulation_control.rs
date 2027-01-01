@@ -15,11 +15,11 @@ fn event_modulator_ffi_restarts_and_releases_live_handles() {
     enter_world(&mut world, |_| {
         let definition = configured_asset(|event| {
             event.modulators = vec![AudioModulator::Ahdsr {
-                attack: 0.0,
-                hold: 0.0,
-                decay: 0.0,
+                attack_seconds: 0.0,
+                hold_seconds: 0.0,
+                decay_seconds: 0.0,
                 sustain: 1.0,
-                release: 0.1,
+                release_seconds: 0.1,
                 target: AudioModulationTarget::Volume,
                 combination: AudioModulationCombination::Multiply,
             }];

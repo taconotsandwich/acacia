@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_app::App;
 use acacia_audio::{
     AudioClock, AudioPlugin, Audio, engine::AudioState, MidiAccessState, MidiDevices, MidiInput, MidiInputOptions,
@@ -138,7 +139,7 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin)
         .add_plugin(AudioPlugin::without_output());
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     clock.advance(100);
     let state_audio = app.world.resource::<Audio>();
     let state = AudioState::of(&state_audio);

@@ -1032,7 +1032,6 @@
     <Compile Include="Audio/AudioPlaybackState.cs" />
     <Compile Include="Audio/AudioSpawnOptions.cs" />
     <Compile Include="Audio/AudioVoiceId.cs" />
-    <Compile Include="Audio/FadeShape.cs" />
     <Compile Include="FfiAudioPlayOptionFlags.cs" />
     <Compile Include="FfiAudioPlayOptions.cs" />
     <Compile Include="Audio/AudioVca.cs" />
@@ -1044,14 +1043,10 @@
     <Compile Include="Audio/AudioVoiceSend.cs" />
     <Compile Include="AudioPresetScope.cs" />
     <Compile Include="AudioPlayScope.cs" />
-    <Compile Include="Audio/AudioAhdsrModulator.cs" />
-    <Compile Include="Audio/AudioLfoModulator.cs" />
     <Compile Include="Audio/AudioLfoWaveform.cs" />
     <Compile Include="Audio/AudioModulationCombination.cs" />
     <Compile Include="Audio/AudioModulationTarget.cs" />
     <Compile Include="Audio/AudioModulator.cs" />
-    <Compile Include="Audio/AudioRandomModulator.cs" />
-    <Compile Include="Audio/AudioSidechainModulator.cs" />
     <Compile Include="Audio/AudioModulation.cs" />
     <Compile Include="Audio/AudioModulatorOwner.cs" />
     <Compile Include="Audio/AudioRenderState.cs" />

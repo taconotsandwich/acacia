@@ -1,45 +1,45 @@
-use crate::FadeShape;
 use acacia_audio_core::engine::Validate;
+use acacia_audio_effects::CurveShape;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioFade {
     pub seconds: f32,
-    pub shape: FadeShape,
+    pub shape: CurveShape,
 }
 
 impl AudioFade {
     pub const IMMEDIATE: Self = Self {
         seconds: 0.0,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     };
 
     pub const fn linear(seconds: f32) -> Self {
         Self {
             seconds,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         }
     }
 
     pub const fn ease_in(seconds: f32) -> Self {
         Self {
             seconds,
-            shape: FadeShape::EaseIn,
+            shape: CurveShape::EaseIn,
         }
     }
 
     pub const fn ease_out(seconds: f32) -> Self {
         Self {
             seconds,
-            shape: FadeShape::EaseOut,
+            shape: CurveShape::EaseOut,
         }
     }
 
     pub const fn s_curve(seconds: f32) -> Self {
         Self {
             seconds,
-            shape: FadeShape::SCurve,
+            shape: CurveShape::SCurve,
         }
     }
 }

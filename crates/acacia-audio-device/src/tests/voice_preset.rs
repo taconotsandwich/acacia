@@ -111,11 +111,11 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     for modulators in [
         vec![Some(modulator); 9],
         vec![Some(AudioModulator::Ahdsr {
-            attack: -1.0,
-            hold: 0.0,
-            decay: 0.0,
+            attack_seconds: -1.0,
+            hold_seconds: 0.0,
+            decay_seconds: 0.0,
             sustain: 1.0,
-            release: 0.0,
+            release_seconds: 0.0,
             target: AudioModulationTarget::Volume,
             combination: AudioModulationCombination::Multiply,
         })],

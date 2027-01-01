@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_core::engine::RawId as _;
@@ -62,11 +63,11 @@ fn gain(value: f32) -> AudioModulator {
 
 fn envelope(attack: f32, release: f32) -> AudioModulator {
     acacia_audio_voice::voice::modulation::AudioModulator::Ahdsr {
-        attack,
-        hold: 0.0,
-        decay: 0.0,
+        attack_seconds: attack,
+        hold_seconds: 0.0,
+        decay_seconds: 0.0,
         sustain: 1.0,
-        release,
+        release_seconds: release,
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     }
@@ -92,13 +93,13 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         gain(0.5),
         gain(0.25).with_target(AudioModulationTarget::SendLevel {
             bus: acacia_audio_core::AudioBusId::from_raw(42),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         }),
         envelope(0.01, 0.2).with_target(AudioModulationTarget::PlaybackRate),
         AudioModulator::Sidechain {
             key_bus: AudioBusId::from_raw(42),
-            attack: 0.01,
-            release: 0.2,
+            attack_seconds: 0.01,
+            release_seconds: 0.2,
             floor_db: -60.0,
             ceiling_db: 0.0,
             min: 0.2,

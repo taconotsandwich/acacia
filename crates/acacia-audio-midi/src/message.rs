@@ -36,7 +36,7 @@ impl MidiMessage {
         (self.status() < 0xf0).then_some(self.status() & 0x0f)
     }
 
-    pub fn is_sysex(&self) -> bool {
+    pub fn is_sys_ex(&self) -> bool {
         self.status() == 0xf0
     }
 }

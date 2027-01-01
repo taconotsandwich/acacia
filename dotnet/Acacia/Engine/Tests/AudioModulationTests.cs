@@ -19,7 +19,7 @@ public class AudioModulationTests
             );
         }
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
-            bus.SetModulator(0, new AudioRandomModulator(1, 0))
+            bus.SetModulator(0, new AudioModulator.Random(1, 0))
         );
         Assert.Throws<InvalidOperationException>(() => bus.SetModulator(0, null));
         Assert.Throws<InvalidOperationException>(() => bus.GetModulator(0));
@@ -153,22 +153,22 @@ public class AudioModulationTests
     {
         AudioModulator[] values =
         [
-            new AudioSidechainModulator(new AudioBusId(42), -50, 6, 0.01f, 0.2f, 0.1f, 0.9f, true),
-            new AudioLfoModulator(AudioLfoWaveform.Sine, 2, -1, 1)
+            new AudioModulator.Sidechain(new AudioBusId(42), -50, 6, 0.01f, 0.2f, 0.1f, 0.9f, true),
+            new AudioModulator.Lfo(AudioLfoWaveform.Sine, 2, -1, 1)
             {
                 Target = new AudioModulationTarget.EffectParameter(7, AudioGainParam.GainDb, -12),
             },
-            new AudioLfoModulator(AudioLfoWaveform.Triangle, 2, 0.25f, 0.75f, 0.5f)
+            new AudioModulator.Lfo(AudioLfoWaveform.Triangle, 2, 0.25f, 0.75f, 0.5f)
             {
                 Target = new AudioModulationTarget.PlaybackRate(),
             },
-            new AudioRandomModulator(0.1f, 0.9f)
+            new AudioModulator.Random(0.1f, 0.9f)
             {
                 Target = new AudioModulationTarget.SendLevel(new AudioBusId(42), AudioSendTap.PreFader),
             },
-            new AudioRandomModulator(0.1f, 0.9f) { Target = new AudioModulationTarget.SendLevel(new AudioBusId(42)) },
-            new AudioAhdsrModulator(0.01f, 0.02f, 0.03f, 0.5f, 0.04f),
-            new AudioRandomModulator(0.5f, 2f, 3, 0x123456789abcdef0),
+            new AudioModulator.Random(0.1f, 0.9f) { Target = new AudioModulationTarget.SendLevel(new AudioBusId(42)) },
+            new AudioModulator.Ahdsr(0.01f, 0.02f, 0.03f, 0.5f, 0.04f),
+            new AudioModulator.Random(0.5f, 2f, 3, 0x123456789abcdef0),
         ];
         foreach (AudioModulator value in values)
             Assert.Equal(value, AudioModulator.FromNative(value.ToNative()));
@@ -213,18 +213,18 @@ public class AudioModulationTests
             }
         )
         {
-            FfiAudioModulator value = new AudioRandomModulator(0, 1) { Target = target }.ToNative();
+            FfiAudioModulator value = new AudioModulator.Random(0, 1) { Target = target }.ToNative();
             Assert.Equal(native, value.Target);
             Assert.Equal(target, AudioModulator.FromNative(value)!.Target);
         }
-        Assert.Equal(new AudioModulationTarget.Volume(), new AudioRandomModulator(0, 1).Target);
+        Assert.Equal(new AudioModulationTarget.Volume(), new AudioModulator.Random(0, 1).Target);
     }
 
     [Fact]
     public void EffectModulationRejectsInvalidTargetsAndBipolarMultipliers()
     {
         static FfiAudioModulator Native(int slot, AudioEffectParameterId parameter, float amount) =>
-            new AudioRandomModulator(0, 1)
+            new AudioModulator.Random(0, 1)
             {
                 Target = new AudioModulationTarget.EffectParameter(slot, parameter, amount),
             }.ToNative();
@@ -255,7 +255,7 @@ public class AudioModulationTests
                     + "multipliers must be non-negative",
                 AudioExceptionTests
                     .Refused<AudioError.InvalidParameter>(() =>
-                        new AudioRandomModulator(-1, 1) { Target = target }.ToNative()
+                        new AudioModulator.Random(-1, 1) { Target = target }.ToNative()
                     )
                     .Message
             );
@@ -265,7 +265,7 @@ public class AudioModulationTests
     public void CustomEffectTargetsKeepTheirParameter()
     {
         AudioEffectParameterId last = AudioEffectParameterId.At(AudioEffectKind.Custom, 63);
-        AudioModulator definition = new AudioLfoModulator(AudioLfoWaveform.Saw, 2, -1, 1)
+        AudioModulator definition = new AudioModulator.Lfo(AudioLfoWaveform.Saw, 2, -1, 1)
         {
             Target = new AudioModulationTarget.EffectParameter(7, last, 0.5f),
             Combination = AudioModulationCombination.Add,
@@ -281,21 +281,21 @@ public class AudioModulationTests
     {
         AudioModulator[] invalid =
         [
-            new AudioSidechainModulator(new AudioBusId(42), 0, 0),
-            new AudioSidechainModulator(new AudioBusId(42), -121, 0),
-            new AudioSidechainModulator(new AudioBusId(42), -20, 25),
-            new AudioSidechainModulator(new AudioBusId(42), Attack: -1),
-            new AudioSidechainModulator(new AudioBusId(42), Release: float.NaN),
-            new AudioLfoModulator(AudioLfoWaveform.Sine, 0),
-            new AudioLfoModulator(AudioLfoWaveform.Sine, 1001),
-            new AudioLfoModulator(AudioLfoWaveform.Sine, 1, Phase: 1),
-            new AudioLfoModulator(AudioLfoWaveform.Sine, 1, Phase: float.NaN),
-            new AudioAhdsrModulator(-1, 0, 0, 1, 0),
-            new AudioAhdsrModulator(0, 0, 0, 2, 0),
-            new AudioAhdsrModulator(0, 0, 0, 1, float.PositiveInfinity),
-            new AudioRandomModulator(2, 1),
-            new AudioRandomModulator(0, 17),
-            new AudioRandomModulator(0, 1, float.NaN),
+            new AudioModulator.Sidechain(new AudioBusId(42), 0, 0),
+            new AudioModulator.Sidechain(new AudioBusId(42), -121, 0),
+            new AudioModulator.Sidechain(new AudioBusId(42), -20, 25),
+            new AudioModulator.Sidechain(new AudioBusId(42), AttackSeconds: -1),
+            new AudioModulator.Sidechain(new AudioBusId(42), ReleaseSeconds: float.NaN),
+            new AudioModulator.Lfo(AudioLfoWaveform.Sine, 0),
+            new AudioModulator.Lfo(AudioLfoWaveform.Sine, 1001),
+            new AudioModulator.Lfo(AudioLfoWaveform.Sine, 1, Phase: 1),
+            new AudioModulator.Lfo(AudioLfoWaveform.Sine, 1, Phase: float.NaN),
+            new AudioModulator.Ahdsr(-1, 0, 0, 1, 0),
+            new AudioModulator.Ahdsr(0, 0, 0, 2, 0),
+            new AudioModulator.Ahdsr(0, 0, 0, 1, float.PositiveInfinity),
+            new AudioModulator.Random(2, 1),
+            new AudioModulator.Random(0, 17),
+            new AudioModulator.Random(0, 1, float.NaN),
         ];
         foreach (AudioModulator value in invalid)
             Assert.Equal(
@@ -306,7 +306,7 @@ public class AudioModulationTests
                     .Message
             );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AudioBus(AudioBusId.Master).SetModulator(0, new AudioLfoModulator((AudioLfoWaveform)4, 1))
+            new AudioBus(AudioBusId.Master).SetModulator(0, new AudioModulator.Lfo((AudioLfoWaveform)4, 1))
         );
         foreach (int slot in new[] { -1, 8, int.MaxValue })
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => default(AudioVoice).GetModulator(slot));
@@ -318,18 +318,18 @@ public class AudioModulationTests
     {
         foreach (var combination in Enum.GetValues<AudioModulationCombination>())
         {
-            AudioModulator modulator = new AudioRandomModulator(0.25f, 0.75f) { Combination = combination };
+            AudioModulator modulator = new AudioModulator.Random(0.25f, 0.75f) { Combination = combination };
             var native = modulator.ToNative();
             Assert.Equal((byte)combination, native.Combination);
             Assert.Equal(modulator, AudioModulator.FromNative(native));
-            AudioModulator signed = new AudioRandomModulator(-0.5f, 0.5f) { Combination = combination };
+            AudioModulator signed = new AudioModulator.Random(-0.5f, 0.5f) { Combination = combination };
             if (combination == AudioModulationCombination.Add)
                 Assert.Equal(-0.5f, signed.ToNative().Min);
             else
                 AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => signed.ToNative());
         }
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AudioRandomModulator(0, 1) { Combination = (AudioModulationCombination)3 }.ToNative()
+            new AudioModulator.Random(0, 1) { Combination = (AudioModulationCombination)3 }.ToNative()
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             AudioModulator.FromNative(new FfiAudioModulator { Kind = 3, Combination = 3 })
@@ -341,7 +341,7 @@ public class AudioModulationTests
     {
         foreach (var combination in Enum.GetValues<AudioModulationCombination>())
         {
-            AudioModulator modulator = new AudioLfoModulator(AudioLfoWaveform.Saw, 2, -1, 1)
+            AudioModulator modulator = new AudioModulator.Lfo(AudioLfoWaveform.Saw, 2, -1, 1)
             {
                 Target = new AudioModulationTarget.Pan(),
                 Combination = combination,
@@ -359,7 +359,7 @@ public class AudioModulationTests
     {
         foreach (var combination in Enum.GetValues<AudioModulationCombination>())
         {
-            AudioModulator modulator = new AudioLfoModulator(AudioLfoWaveform.Sine, 5, -1, 1)
+            AudioModulator modulator = new AudioModulator.Lfo(AudioLfoWaveform.Sine, 5, -1, 1)
             {
                 Target = new AudioModulationTarget.Transposition(-24),
                 Combination = combination,
@@ -376,7 +376,7 @@ public class AudioModulationTests
                 "invalid audio parameter transposition modulator: amount must be finite",
                 AudioExceptionTests
                     .Refused<AudioError.InvalidParameter>(() =>
-                        new AudioRandomModulator(0, 1) { Target = new AudioModulationTarget.Transposition(amount) }.ToNative()
+                        new AudioModulator.Random(0, 1) { Target = new AudioModulationTarget.Transposition(amount) }.ToNative()
                     )
                     .Message
             );

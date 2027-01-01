@@ -292,12 +292,12 @@ const _: () = {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMidiAccessStatus {
     pub state: u8,
-    pub sysex_enabled: u8,
+    pub sys_ex_enabled: u8,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiMidiAccessStatus>() == 2);
     assert!(core::mem::offset_of!(FfiMidiAccessStatus, state) == 0);
-    assert!(core::mem::offset_of!(FfiMidiAccessStatus, sysex_enabled) == 1);
+    assert!(core::mem::offset_of!(FfiMidiAccessStatus, sys_ex_enabled) == 1);
 };
 
 #[repr(C)]

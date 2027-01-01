@@ -1,4 +1,5 @@
 use crate::AudioState;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
@@ -391,7 +392,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         AudioModulationTarget::PlaybackRate,
         AudioModulationTarget::SendLevel {
             bus: AudioBusId::MASTER,
-            pre_fader: false,
+            tap: AudioSendTap::PostFader,
         },
     ] {
         assert!(

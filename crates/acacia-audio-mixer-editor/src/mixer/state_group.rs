@@ -2,7 +2,7 @@
 //! text over the typed group. The group's own validation is the only rule for
 //! what a group may hold; the rest here says why before a dangling name exists.
 
-use acacia_audio::{AudioFade, AudioStateEntry, AudioStateGroup, AudioStateTransition, FadeShape};
+use acacia_audio::{AudioFade, AudioStateEntry, AudioStateGroup, AudioStateTransition, CurveShape};
 
 use super::error::MixerDocumentError;
 use acacia_audio_session_editor::document::{document_table, merge_document};
@@ -144,16 +144,19 @@ pub fn plan_set_default_transition(text: &str, fade: AudioFade) -> Result<String
     })
 }
 
-const SHAPES: [(&str, FadeShape); 4] = [
-    ("linear", FadeShape::Linear),
-    ("ease_in", FadeShape::EaseIn),
-    ("ease_out", FadeShape::EaseOut),
-    ("s_curve", FadeShape::SCurve),
+const SHAPES: [(&str, CurveShape); 7] = [
+    ("linear", CurveShape::Linear),
+    ("ease_in", CurveShape::EaseIn),
+    ("ease_out", CurveShape::EaseOut),
+    ("s_curve", CurveShape::SCurve),
+    ("log", CurveShape::Log),
+    ("exponential", CurveShape::Exponential),
+    ("constant", CurveShape::Constant),
 ];
 
-const SHAPE_NAMES: &str = "linear, ease_in, ease_out, s_curve";
+const SHAPE_NAMES: &str = "linear, ease_in, ease_out, s_curve, log, exponential, constant";
 
-fn shape_name(shape: FadeShape) -> &'static str {
+fn shape_name(shape: CurveShape) -> &'static str {
     SHAPES
         .iter()
         .find(|(_, known)| *known == shape)
@@ -169,7 +172,7 @@ pub fn parse_fade(seconds: &str, shape: &str) -> Result<AudioFade, MixerDocument
             source,
         })?;
     let shape = match shape {
-        "" => FadeShape::Linear,
+        "" => CurveShape::Linear,
         typed => SHAPES
             .iter()
             .find(|(name, _)| *name == typed)

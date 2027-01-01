@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock};
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::AudioWaveform};
+use acacia_audio_effects::CurveShape;
 
 use crate::{
     AudioState, command_capture::AudioCommandCaptureLog, command_capture::AudioCommandReplay,
@@ -227,7 +227,7 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
             0.65,
             AudioFade {
                 seconds: 0.002,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         )
         .unwrap();

@@ -30,7 +30,7 @@ fn saw(bus: u32, tap: AudioSendTap) -> AudioModulator {
         max: 1.0,
         target: AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(bus),
-            pre_fader: tap == AudioSendTap::PreFader,
+            tap,
         },
         combination: AudioModulationCombination::Multiply,
     }

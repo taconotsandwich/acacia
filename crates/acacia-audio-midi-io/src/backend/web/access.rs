@@ -30,7 +30,7 @@ pub(crate) fn access_status() -> MidiAccessStatus {
         } else {
             MidiAccessState::Unsupported
         },
-        sysex_enabled: state.access.as_ref().is_some_and(web_sys::MidiAccess::sysex_enabled),
+        sys_ex_enabled: state.access.as_ref().is_some_and(web_sys::MidiAccess::sysex_enabled),
         last_error: state.last_error.clone(),
     })
 }

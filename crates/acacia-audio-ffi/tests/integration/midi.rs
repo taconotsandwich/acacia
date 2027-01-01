@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{Audio, AudioClock, AudioMixerSettings, AudioPlugin, engine::AudioState};
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_ffi::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus, FfiMidiDispatchInfo, FfiMidiQueueStatus};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -178,7 +179,7 @@ fn read_due(id: u64, out: &mut [u8], info: &mut FfiMidiDispatchInfo) -> i32 {
 #[test]
 fn midi_scheduling_preserves_bounds_order_pause_and_short_reads() {
     let mut app = app();
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     enter_world(&mut app.world, |_| {
         let id = scheduler(2, 6);
         let first = schedule(id, 10, &[0x90, 60, 100]);

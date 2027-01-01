@@ -6,6 +6,7 @@
 //! cargo run -p acacia-audio --example mic_probe
 //! ```
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -33,11 +34,11 @@ fn main() {
 
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
-    let clock = AudioClock(Arc::clone(
+    let clock = AudioClock::from_dsp(Arc::clone(
         &app.world
             .get_resource::<AudioClock>()
             .expect("the audio plugin registers its clock")
-            .0,
+            .dsp(),
     ));
 
     let options = AudioInputOptions::default();
@@ -57,7 +58,7 @@ fn main() {
     };
     let format = input.format().expect("format of the open capture");
     // From here on the output clock and the device run side by side.
-    let start_sample = clock.0.current_samples();
+    let start_sample = clock.dsp().current_samples();
     println!(
         "capturing from {} ({} Hz x {} channels) as {} Hz x {} channels",
         format.device_name, format.device_sample_rate, format.device_channels, format.sample_rate, format.channels,
@@ -95,7 +96,7 @@ fn main() {
     let diagnostics = input.diagnostics();
     input.stop();
     let rms = (sum_squares / (frames_total.max(1) * channels as u64) as f64).sqrt();
-    let clock_seconds = position.dsp_sample.saturating_sub(start_sample) as f64 / f64::from(clock.0.sample_rate());
+    let clock_seconds = position.dsp_sample.saturating_sub(start_sample) as f64 / f64::from(clock.dsp().sample_rate());
     let device_seconds = position.captured as f64 / f64::from(format.device_sample_rate);
     println!(
         "read {frames_total} frames in {:.2} s: peak {peak:.3}, rms {rms:.4}",

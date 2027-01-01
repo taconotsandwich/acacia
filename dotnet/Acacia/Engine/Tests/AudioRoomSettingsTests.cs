@@ -12,7 +12,7 @@ public class AudioRoomSettingsTests
         Assert.Equal(4, settings.MaxPortals);
         Assert.Equal([(0f, 0f), (MathF.PI, 1f)], settings.Points);
         Assert.Equal(CurveShape.Linear, settings.Shape);
-        Assert.Equal(4, (int)CurveShape.Constant);
+        Assert.Equal(6, (int)CurveShape.Constant);
     }
 
     [Fact]

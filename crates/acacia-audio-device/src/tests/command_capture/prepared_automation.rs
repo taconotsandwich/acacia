@@ -11,6 +11,7 @@ use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -30,12 +31,12 @@ fn curve(first: f32, last: f32) -> AutomationCurve {
             AudioAutomationPoint {
                 dsp_sample: 17,
                 value: first,
-                shape: FadeShape::SCurve,
+                shape: CurveShape::SCurve,
             },
             AudioAutomationPoint {
                 dsp_sample: 417,
                 value: last,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         ],
         &acacia_audio_core::AudioMemory::default(),
@@ -153,7 +154,7 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
                     AudioAutomationPoint {
                         dsp_sample: 0,
                         value: 0.0,
-                        shape: FadeShape::Linear,
+                        shape: CurveShape::Linear,
                     };
                     AutomationCurve::MAX_POINTS + 1
                 ]
@@ -287,9 +288,9 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.effects = effects();
     voice.volume = 0.7;
     voice.pan = 0.4;
-    voice.volume_fade = FadeState::new_transition(0.05, 0.7, 217, FadeShape::Linear);
-    voice.tape = FadeState::new_transition(0.2, 1.0, 169, FadeShape::SCurve);
-    voice.seek_ramp = FadeState::new_transition(0.1, 1.0, 71, FadeShape::Linear);
+    voice.volume_fade = FadeState::new_transition(0.05, 0.7, 217, CurveShape::Linear);
+    voice.tape = FadeState::new_transition(0.2, 1.0, 169, CurveShape::SCurve);
+    voice.seek_ramp = FadeState::new_transition(0.1, 1.0, 71, CurveShape::Linear);
     voice.gain_automation = curve(0.07, 0.9);
     voice.pan_automation = curve(-0.8, 0.2);
     voice.transpose_automation = curve(-4.0, 7.0);

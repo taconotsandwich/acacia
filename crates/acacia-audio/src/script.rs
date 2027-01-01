@@ -40,7 +40,6 @@ pub use acacia_audio_clock::AudioFade;
 pub use acacia_audio_clock::AudioScheduledTime;
 pub use acacia_audio_clock::AudioSendTap;
 pub use acacia_audio_clock::AudioSessionState;
-pub use acacia_audio_clock::FadeShape;
 pub use acacia_audio_clock::Quantization;
 pub use acacia_audio_codec::stream::buffers::AudioStreamBufferOptions;
 pub use acacia_audio_codec::stream::buffers::AudioStreamBufferStatus;

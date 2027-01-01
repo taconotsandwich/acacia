@@ -6,6 +6,7 @@
 //! cargo run -p acacia-audio --example output_switch
 //! ```
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -38,7 +39,7 @@ fn main() {
 
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
-    let clock = Arc::clone(&app.world.resource::<AudioClock>().0);
+    let clock = Arc::clone(&app.world.resource::<AudioClock>().dsp());
     report(&app, "opened");
     play_tone(&mut app, clock.sample_rate());
     run(&mut app, Duration::from_millis(700));

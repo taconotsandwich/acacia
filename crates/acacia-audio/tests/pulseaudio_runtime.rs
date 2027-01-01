@@ -3,6 +3,7 @@
 #[path = "support/wait.rs"]
 mod workloads;
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -95,7 +96,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     for name in ["acacia_second", "acacia_sink", "acacia_second", "acacia_sink"] {
-        let before = app.world.resource::<AudioClock>().0.current_samples();
+        let before = app.world.resource::<AudioClock>().dsp().current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "move", "name": name}));
         wait_for_output_change(&mut app);
@@ -110,7 +111,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
         assert_eq!(input.device_id, format!("pulseaudio:{name}.monitor"));
         assert_eq!(input.device_sample_rate, 48000);
         assert!(capture.error().is_none());
-        assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
+        assert!(app.world.resource::<AudioClock>().dsp().current_samples() > before);
         assert!(monitor.played_seconds() >= position);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
     }
@@ -163,7 +164,7 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     for rate in [44100, 48000] {
-        let before = app.world.resource::<AudioClock>().0.current_samples();
+        let before = app.world.resource::<AudioClock>().dsp().current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "stop", "crash": true}));
         wait_for_output_failure(&mut app);
@@ -183,7 +184,7 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
             );
             std::panic::resume_unwind(error);
         }
-        assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
+        assert!(app.world.resource::<AudioClock>().dsp().current_samples() > before);
         assert!(monitor.played_seconds() >= position);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
         let state_audio = app.world.resource::<Audio>();
@@ -459,7 +460,7 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
     );
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
-    let before = app.world.resource::<AudioClock>().0.current_samples();
+    let before = app.world.resource::<AudioClock>().dsp().current_samples();
     control(json!({"action": "remove_sink", "name": "acacia_auto_move"}));
     wait_for_output_change(&mut app);
     backend_signal::read_signal(&mut app, &mut capture);
@@ -473,7 +474,7 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
     );
     assert_eq!(capture.format().unwrap().device_id, "pulseaudio:acacia_sink.monitor");
     assert!(capture.error().is_none());
-    assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
+    assert!(app.world.resource::<AudioClock>().dsp().current_samples() > before);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     drop(capture);
     drop(app);
@@ -494,9 +495,9 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     );
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
-    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
-    let before = clock.0.current_samples();
+    let before = clock.dsp().current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_last"}));
     wait_for_output_and_input_loss(&mut app, capture.id());
@@ -525,7 +526,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
         .unwrap();
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
-    assert!(clock.0.current_samples() > before);
+    assert!(clock.dsp().current_samples() > before);
     assert!(monitor.played_seconds() >= position);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert!(capture.error().is_none());

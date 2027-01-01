@@ -8,19 +8,18 @@ mod audio_send_tap;
 pub mod clock;
 pub mod engine;
 mod fade;
-mod fade_shape;
 pub mod ports;
 mod session;
 pub mod transport;
 
 pub use audio_effect::{AudioEffect, AudioEffectInternal, AudioEffectTargetKind};
 pub use audio_send_tap::AudioSendTap;
+pub use clock::dsp_clock::AudioClockInternal;
 pub use clock::{
     AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AudioClock, AudioScheduledTime, AutomationCurve,
     BeatClock, BeatNotice, BeatTracker, DspClock, MusicalTime, Quantization, TempoMap, TempoSegment,
 };
 pub use fade::{AudioFade, FadeInternal};
-pub use fade_shape::FadeShape;
 pub use session::AudioSessionState;
 
 #[cfg(test)]

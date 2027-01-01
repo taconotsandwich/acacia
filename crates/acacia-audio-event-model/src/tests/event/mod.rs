@@ -81,7 +81,7 @@ fn footstep_event() -> AudioEventDefinition {
         fade_in: acacia_audio_clock::AudioFade::default(),
         fade_out: acacia_audio_clock::AudioFade {
             seconds: 0.1,
-            shape: acacia_audio_clock::FadeShape::EaseOut,
+            shape: acacia_audio_effects::CurveShape::EaseOut,
         },
     }
 }

@@ -4,8 +4,8 @@
 use super::*;
 use crate::control::internal::AudioMixerInternal;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_source_graph::MixerHost;
 
 #[test]
@@ -34,7 +34,7 @@ fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
         .unwrap();
     let fade = AudioFade {
         seconds: 0.01,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     };
     assert_eq!(
         AudioMixerInternal::release_snapshot_event(&mut mixer, audible, "duck", 100, fade).unwrap(),

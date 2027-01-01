@@ -107,8 +107,8 @@ impl GraphLayoutInternal for GraphLayout {
                 key_bus,
                 threshold_db,
                 ratio,
-                attack_ms,
-                release_ms,
+                attack_seconds,
+                release_seconds,
             }) = &bus.sidechain
             {
                 let key = routes[resolve(key_bus)? as usize].id;
@@ -116,8 +116,8 @@ impl GraphLayoutInternal for GraphLayout {
                     key_bus: key,
                     threshold_db: *threshold_db,
                     ratio: *ratio,
-                    attack_ms: *attack_ms,
-                    release_ms: *release_ms,
+                    attack_ms: *attack_seconds * 1000.0,
+                    release_ms: *release_seconds * 1000.0,
                 };
                 if !duck.valid() {
                     return Err(invalid("invalid sidechain parameters"));

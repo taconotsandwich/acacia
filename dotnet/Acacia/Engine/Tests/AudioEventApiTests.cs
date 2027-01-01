@@ -34,7 +34,7 @@ public class AudioEventApiTests
             instance.SetSnapshotIntensity(0.5f, new AudioFade { Seconds = -1 })
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (FadeShape)255 })
+            instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (CurveShape)255 })
         );
         Assert.Throws<InvalidOperationException>(() => instance.SnapshotIntensity);
         Assert.Throws<InvalidOperationException>(() => instance.SetSnapshotIntensity(0.5f, AudioFade.SCurve(0.1f)));

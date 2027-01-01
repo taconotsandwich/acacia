@@ -1,5 +1,6 @@
 use super::support::{audio_world, make_audio_handle};
-use acacia_audio::{AudioBusId, AudioMixer, AudioSnapshot, FadeShape};
+use acacia_audio::{AudioBusId, AudioMixer, AudioSnapshot};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_ffi::*;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_core::AssetId;
@@ -56,7 +57,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     assert_eq!(bus, AudioBusId::MASTER);
     let ramp = &mix.layers()[0].ramps[0];
     assert_eq!(ramp.duration_samples, 24_000);
-    assert_eq!(ramp.shape, FadeShape::SCurve);
+    assert_eq!(ramp.shape, CurveShape::SCurve);
     assert_eq!(ramp.to_weight, 1.0);
     assert_eq!(mix.layers()[0].volume_db, -12.0);
     // SAFETY: each name points at its own bytes for the length passed with

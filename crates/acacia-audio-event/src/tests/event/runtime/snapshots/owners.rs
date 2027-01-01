@@ -1,7 +1,8 @@
 use super::*;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioBusId;
+use acacia_audio_effects::CurveShape;
+use acacia_audio_effects::CurveShapeInternal as _;
 use acacia_audio_event_model::Instrument;
 
 fn weights(output: &[f32], weight: impl Fn(usize) -> f32) {
@@ -39,10 +40,10 @@ fn snapshot_owners_keep_independent_attacks_and_releases_through_a_weight_crosso
 #[test]
 fn snapshot_owners_retain_zero_intensity_and_restart_with_the_last_target() {
     for shape in [
-        FadeShape::Linear,
-        FadeShape::EaseIn,
-        FadeShape::EaseOut,
-        FadeShape::SCurve,
+        CurveShape::Linear,
+        CurveShape::EaseIn,
+        CurveShape::EaseOut,
+        CurveShape::SCurve,
     ] {
         let mut h = Harness::new(32);
         asset(&mut h, "duck.acaciadata", 0.0, 0.0);
@@ -60,7 +61,7 @@ fn snapshot_owners_retain_zero_intensity_and_restart_with_the_last_target() {
             .unwrap();
         h.tick();
         weights(&h.render(481), |frame| {
-            0.5 * acacia_audio_clock::engine::sample_fade(shape, frame as f32 / 480.0)
+            0.5 * shape.sample(f64::from(frame as u32) / 480.0) as f32
         });
         h.tick();
         assert_eq!(h.events.snapshot_intensity(id).unwrap(), 0.5);

@@ -19,11 +19,13 @@ const ZOOM_STEP: f64 = 2.0;
 /// share one source of truth.
 const HANDLE_SIZE: f32 = 10.0;
 
-pub(crate) const CURVE_SHAPES: [CurveShape; 5] = [
+pub(crate) const CURVE_SHAPES: [CurveShape; 7] = [
     CurveShape::Linear,
+    CurveShape::EaseIn,
+    CurveShape::EaseOut,
+    CurveShape::SCurve,
     CurveShape::Log,
     CurveShape::Exponential,
-    CurveShape::SCurve,
     CurveShape::Constant,
 ];
 

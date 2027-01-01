@@ -25,8 +25,7 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<AudioModulator>
         5 => AudioModulationTarget::Transposition { amount: value.amount },
         2 => AudioModulationTarget::SendLevel {
             bus: acacia_audio_core::AudioBusId::from_raw(value.target_bus),
-            pre_fader: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?
-                == acacia_audio_clock::AudioSendTap::PreFader,
+            tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
         },
         3 => AudioModulationTarget::EffectParameter {
             slot: usize::from(value.target_slot),
@@ -59,11 +58,11 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<AudioModulator>
             combination,
         },
         2 => AudioModulator::Ahdsr {
-            attack: value.attack,
-            hold: value.hold,
-            decay: value.decay,
+            attack_seconds: value.attack,
+            hold_seconds: value.hold,
+            decay_seconds: value.decay,
             sustain: value.sustain,
-            release: value.release,
+            release_seconds: value.release,
             target,
             combination,
         },
@@ -79,8 +78,8 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<AudioModulator>
             key_bus: acacia_audio_core::AudioBusId::from_raw(value.source_bus),
             floor_db: value.floor_db,
             ceiling_db: value.ceiling_db,
-            attack: value.attack,
-            release: value.release,
+            attack_seconds: value.attack,
+            release_seconds: value.release,
             min: value.min,
             max: value.max,
             inverted: value.source_inverted != 0,
@@ -101,15 +100,19 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
         AudioModulationTarget::Pan => (4, 0, 0),
         AudioModulationTarget::Transposition { .. } => (5, 0, 0),
         AudioModulationTarget::EffectParameter { .. } => (3, 0, 0),
-        AudioModulationTarget::SendLevel { bus, pre_fader } => (2, bus.raw(), u8::from(pre_fader)),
+        AudioModulationTarget::SendLevel { bus, tap } => (
+            2,
+            bus.raw(),
+            u8::from(tap == acacia_audio_clock::AudioSendTap::PreFader),
+        ),
     };
     let encoded = match value {
         AudioModulator::Sidechain {
             key_bus,
             floor_db,
             ceiling_db,
-            attack,
-            release,
+            attack_seconds: attack,
+            release_seconds: release,
             min,
             max,
             inverted,
@@ -143,11 +146,11 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
             ..empty()
         },
         AudioModulator::Ahdsr {
-            attack,
-            hold,
-            decay,
+            attack_seconds: attack,
+            hold_seconds: hold,
+            decay_seconds: decay,
             sustain,
-            release,
+            release_seconds: release,
             ..
         } => FfiAudioModulator {
             kind: 2,

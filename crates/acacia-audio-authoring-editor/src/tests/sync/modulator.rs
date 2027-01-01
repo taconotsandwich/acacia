@@ -77,16 +77,16 @@ fn every_target_round_trips_through_its_text() {
         },
         AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(2),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         },
         AudioModulationTarget::SendLevel {
             bus: AudioBusId::MASTER,
-            pre_fader: false,
+            tap: AudioSendTap::PostFader,
         },
         // A bus the project does not declare keeps its number.
         AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(9),
-            pre_fader: false,
+            tap: AudioSendTap::PostFader,
         },
     ] {
         assert_eq!(
@@ -99,7 +99,7 @@ fn every_target_round_trips_through_its_text() {
         target_text(
             &AudioModulationTarget::SendLevel {
                 bus: AudioBusId::from_raw(2),
-                pre_fader: true
+                tap: AudioSendTap::PreFader
             },
             &buses
         ),
@@ -210,19 +210,19 @@ fn every_source_round_trips_through_its_fields() {
             combination: AudioModulationCombination::Multiply,
         },
         AudioModulator::Ahdsr {
-            attack: 0.01,
-            hold: 0.5,
-            decay: 0.25,
+            attack_seconds: 0.01,
+            hold_seconds: 0.5,
+            decay_seconds: 0.25,
             sustain: 0.75,
-            release: 2.0,
+            release_seconds: 2.0,
             target: AudioModulationTarget::Volume,
             combination: AudioModulationCombination::Multiply,
         },
         SEEDED,
         AudioModulator::Sidechain {
             key_bus: AudioBusId::from_raw(1),
-            attack: 0.1,
-            release: 0.2,
+            attack_seconds: 0.1,
+            release_seconds: 0.2,
             floor_db: -48.0,
             ceiling_db: -6.0,
             min: 0.25,
@@ -257,8 +257,8 @@ fn warnings(modulator: AudioModulator) -> Vec<Diagnostic> {
 fn sidechain(key_bus: AudioBusId) -> AudioModulator {
     AudioModulator::Sidechain {
         key_bus,
-        attack: 0.1,
-        release: 0.2,
+        attack_seconds: 0.1,
+        release_seconds: 0.2,
         floor_db: -48.0,
         ceiling_db: -6.0,
         min: 0.25,
@@ -291,12 +291,7 @@ fn a_missing_sidechain_is_reported_and_still_saves() {
 
 #[test]
 fn a_target_with_nothing_to_bind_is_reported() {
-    let send = |bus, tap| {
-        warnings(SEEDED.with_target(AudioModulationTarget::SendLevel {
-            bus,
-            pre_fader: tap == AudioSendTap::PreFader,
-        }))
-    };
+    let send = |bus, tap| warnings(SEEDED.with_target(AudioModulationTarget::SendLevel { bus, tap }));
     let undeclared = send(AudioBusId::from_raw(7), AudioSendTap::PostFader);
     assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
     let unsent = send(AudioBusId::from_raw(1), AudioSendTap::PreFader);
@@ -321,7 +316,7 @@ fn a_target_with_nothing_to_bind_is_reported() {
     sent.modulators
         .push(SEEDED.with_target(AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(1),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         }));
     assert!(modulator_problems(&sent, &buses()).is_empty());
 }
@@ -369,7 +364,7 @@ fn a_line_names_the_source_and_where_it_goes() {
             1,
             &SEEDED.with_target(AudioModulationTarget::SendLevel {
                 bus: AudioBusId::from_raw(1),
-                pre_fader: false
+                tap: AudioSendTap::PostFader
             }),
             &buses
         ),
@@ -402,14 +397,14 @@ fn modulators_round_trip_through_the_document() {
         },
         SEEDED.with_target(AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(2),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         }),
         AudioModulator::Ahdsr {
-            attack: 0.5,
-            hold: 0.0,
-            decay: 0.25,
+            attack_seconds: 0.5,
+            hold_seconds: 0.0,
+            decay_seconds: 0.25,
             sustain: 0.5,
-            release: 1.0,
+            release_seconds: 1.0,
             target: AudioModulationTarget::Pan,
             combination: AudioModulationCombination::Add,
         },

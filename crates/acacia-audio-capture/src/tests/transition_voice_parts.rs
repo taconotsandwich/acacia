@@ -2,8 +2,8 @@
 //! time-stretch stream routes and its reverb sends.
 
 use acacia_audio_capture_api::RecordedFade;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioError;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 
 use super::streams::validate as validate_routes;
@@ -48,7 +48,7 @@ fn fade(current: f32, target: f32, start: f32) -> RecordedFade {
         current,
         target,
         active: true,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
         start,
         elapsed: 10,
         duration: 100,

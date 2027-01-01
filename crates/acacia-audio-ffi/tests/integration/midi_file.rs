@@ -1,5 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{Audio, AudioClock, AudioMixerSettings, AudioPlugin, engine::AudioState};
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_ffi::ffi_types::{
     FfiAudioMemoryUsage, FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
     FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo, FfiMidiFileTrackInfo,
@@ -245,7 +246,7 @@ fn midi_file_packet_and_meta_information_survives_the_abi() {
 #[test]
 fn midi_file_playback_short_reads_pause_seek_loop_and_empty_end_events() {
     let mut app = app();
-    let clock = app.world.resource::<AudioClock>().0.clone();
+    let clock = app.world.resource::<AudioClock>().dsp().clone();
     enter_world(&mut app.world, |_| {
         let file = notes();
         let timeline = timeline(&file, 48_000);

@@ -82,7 +82,7 @@ pub enum MidiAccessState {
 #[derive(Debug, Clone)]
 pub struct MidiAccessStatus {
     pub state: MidiAccessState,
-    pub sysex_enabled: bool,
+    pub sys_ex_enabled: bool,
     pub last_error: Option<String>,
 }
 
@@ -93,8 +93,8 @@ impl MidiDevices {
     /// Request browser access, optionally including system-exclusive messages.
     /// Native backends require no MIDI permission prompt. Enumerating ports
     /// never implicitly requests permission.
-    pub fn request_access(sysex: bool) -> Result<(), acacia_audio_core::AudioError> {
-        backend::request_access(sysex)
+    pub fn request_access(sys_ex: bool) -> Result<(), acacia_audio_core::AudioError> {
+        backend::request_access(sys_ex)
     }
     pub fn inputs() -> Result<Vec<MidiPortInfo>, acacia_audio_core::AudioError> {
         backend::inputs()

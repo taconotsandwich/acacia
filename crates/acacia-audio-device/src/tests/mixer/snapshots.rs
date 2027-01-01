@@ -1,9 +1,9 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::{AudioBusId, AudioError, clip::AudioClip};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -320,7 +320,7 @@ fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
     let point = AudioAutomationPoint {
         dsp_sample: 0,
         value: 0.5,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     };
     let gain = h
         .audio

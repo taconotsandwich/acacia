@@ -1,4 +1,5 @@
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -38,7 +39,7 @@ pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<A
     let mixer = AudioMixer::new(AudioState::of(&world.resource::<Audio>()).mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     let clock = AudioState::of(&world.resource::<Audio>()).clock_handle();
-    world.insert_resource(AudioClock(clock));
+    world.insert_resource(AudioClock::from_dsp(clock));
     world.insert_resource(config);
     (world, rx)
 }

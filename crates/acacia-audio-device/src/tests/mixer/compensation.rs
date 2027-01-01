@@ -1,7 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::AudioSpeaker;
@@ -441,7 +440,7 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
                     max: 1.0,
                     target: AudioModulationTarget::SendLevel {
                         bus: AudioBusId::from_raw(29),
-                        pre_fader: false,
+                        tap: AudioSendTap::PostFader,
                     },
                     combination: AudioModulationCombination::Multiply,
                 })],

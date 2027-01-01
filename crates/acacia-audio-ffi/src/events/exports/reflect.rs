@@ -1,18 +1,9 @@
 use acacia_scripting_core::StatusCode;
 
 use crate::device::voice::with_audio_state_mut;
-use acacia_audio_effects::CurveShape;
 use acacia_audio_spatial::schema::{AudioDiffractionSettings, AudioReflectSettings};
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
-
-const SHAPES: [CurveShape; 5] = [
-    CurveShape::Linear,
-    CurveShape::Log,
-    CurveShape::Exponential,
-    CurveShape::SCurve,
-    CurveShape::Constant,
-];
 
 /// `enabled` zero turns reflections off and the other values still validate.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -75,7 +66,8 @@ pub extern "C" fn acacia_audio_reflect_get_settings(
 
 /// Sets how sound bends through portals. `points` holds `count` floats, a
 /// turn in radians and the obstruction it picks up for each point. `shape` is
-/// 0 linear, 1 log, 2 exponential, 3 S-curve or 4 constant.
+/// 0 linear, 1 ease in, 2 ease out, 3 S-curve, 4 log, 5 exponential or 6
+/// constant.
 ///
 /// # Safety
 ///
@@ -95,8 +87,8 @@ pub unsafe extern "C" fn acacia_audio_reflect_set_diffraction(
             Ok(points) => points,
             Err(err) => return report("points", err),
         };
-        let Some(&shape) = SHAPES.get(usize::from(shape)) else {
-            return crate::value::invalid("curve shape must be in 0..=4");
+        let Some(shape) = crate::conversions::fade::curve_shape(shape) else {
+            return crate::value::invalid("curve shape must be in 0..=6");
         };
         let (points, []) = points.as_chunks::<2>() else {
             return crate::value::invalid("diffraction points must hold two floats each");

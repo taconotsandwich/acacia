@@ -231,8 +231,8 @@ dependencies = [
 name = "acacia-audio-capture-api"
 version = "0.1.0"
 dependencies = [
- "acacia-audio-clock",
  "acacia-audio-core",
+ "acacia-audio-effects",
  "serde",
  "serde_json",
 ]
@@ -243,7 +243,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-audio-core",
  "acacia-audio-effects",
- "acacia-curve",
  "acacia-ecs",
  "crossbeam-utils",
  "rtrb",

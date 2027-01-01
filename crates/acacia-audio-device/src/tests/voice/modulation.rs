@@ -35,11 +35,11 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
                 options: AudioPlayOptions::default(),
                 preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
                     modulators: vec![Some(AudioModulator::Ahdsr {
-                        attack: 0.001,
-                        hold: 0.0,
-                        decay: 0.0,
+                        attack_seconds: 0.001,
+                        hold_seconds: 0.0,
+                        decay_seconds: 0.0,
                         sustain: 1.0,
-                        release: 0.001,
+                        release_seconds: 0.001,
                         target: AudioModulationTarget::Volume,
                         combination: AudioModulationCombination::Multiply,
                     })],
@@ -104,11 +104,11 @@ fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
         assert!((lfo.next(4, 0.0) - value).abs() < 1e-6);
     }
     let envelope = AudioModulator::Ahdsr {
-        attack: 0.25,
-        hold: 0.25,
-        decay: 0.25,
+        attack_seconds: 0.25,
+        hold_seconds: 0.25,
+        decay_seconds: 0.25,
         sustain: 0.5,
-        release: 0.25,
+        release_seconds: 0.25,
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     };

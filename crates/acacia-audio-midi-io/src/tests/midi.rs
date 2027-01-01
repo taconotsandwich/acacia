@@ -41,7 +41,7 @@ fn complete_messages_validate_channel_system_lengths_and_seven_bit_data() {
         assert_eq!(message.bytes(), &bytes[..len]);
         assert_eq!(message.channel(), Some(status & 0x0f));
         assert_eq!(message.status(), status);
-        assert!(!message.is_sysex());
+        assert!(!message.is_sys_ex());
         assert!(MidiMessage::new(&bytes[..len - 1]).is_err());
         assert!(MidiMessage::new(&[status, 128, 0][..len]).is_err());
     }
@@ -81,7 +81,7 @@ fn complete_messages_validate_channel_system_lengths_and_seven_bit_data() {
     sysex[0] = 0xf0;
     *sysex.last_mut().unwrap() = 0xf7;
     let message = MidiMessage::new(&sysex).unwrap();
-    assert!(message.is_sysex());
+    assert!(message.is_sys_ex());
     assert_eq!(message.bytes(), sysex);
     sysex.insert(1, 0);
     assert!(MidiMessage::new(&sysex).is_err());

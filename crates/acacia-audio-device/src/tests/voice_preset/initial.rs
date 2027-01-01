@@ -1,9 +1,9 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioScheduledTime;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::AudioTransitionLatePolicy,
@@ -142,7 +142,7 @@ fn stopping_a_pending_initial_preset_does_not_wait_for_its_fade_or_asset() {
             voice,
             AudioFade {
                 seconds: 1.0,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         )
         .unwrap();
@@ -164,7 +164,7 @@ fn scheduled_stop_retires_an_initial_preset_while_its_source_is_still_waiting() 
             AudioScheduledTime::DspSample(32),
             AudioFade {
                 seconds: 1.0,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         )
         .unwrap();
@@ -271,7 +271,7 @@ fn transitions_keep_the_outgoing_audio_until_destination_presets_are_ready() {
             false,
             AudioFade {
                 seconds: 0.064,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
             Default::default(),
             AudioTransitionLatePolicy::WaitForReady,

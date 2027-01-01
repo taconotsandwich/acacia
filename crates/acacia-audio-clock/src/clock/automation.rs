@@ -1,9 +1,9 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_effects::{CurveShape, CurveShapeInternal as _};
 pub mod control;
 pub use control::AutomationTrack;
 pub use control::{AudioAutomation, AudioAutomationTarget};
 
-use crate::FadeShape;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::{ops::RangeInclusive, sync::Arc};
@@ -14,7 +14,7 @@ use std::{ops::RangeInclusive, sync::Arc};
 pub struct AudioAutomationPoint {
     pub dsp_sample: u64,
     pub value: f32,
-    pub shape: FadeShape,
+    pub shape: CurveShape,
 }
 
 #[derive(Debug)]
@@ -129,7 +129,7 @@ impl AutomationCurve {
             return Some(left.value);
         };
         let t = (sample - left.dsp_sample) as f64 / (right.dsp_sample - left.dsp_sample) as f64;
-        let weight = f64::from(crate::engine::sample_fade(left.shape, t as f32));
+        let weight = left.shape.sample(t);
         Some((f64::from(left.value) * (1.0 - weight) + f64::from(right.value) * weight) as f32)
     }
 }

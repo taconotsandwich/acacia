@@ -67,7 +67,7 @@ fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
         seed: 0,
         target: AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(9),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         },
         combination: AudioModulationCombination::Multiply,
     }];

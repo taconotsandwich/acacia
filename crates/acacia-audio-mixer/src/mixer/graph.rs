@@ -381,7 +381,7 @@ impl BusGraph {
             };
             let target = AudioModulationTarget::SendLevel {
                 bus: self.layout.routes[send.target as usize].id,
-                pre_fader: tap == AudioSendTap::PreFader,
+                tap,
             };
             let modulated = self.scratch.modulation.has(target);
             if send.source as usize == source && send.tap == tap && (send.level > 0.0 || modulated) {

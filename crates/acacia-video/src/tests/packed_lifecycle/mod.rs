@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use std::{
     env, fs,
@@ -292,7 +293,7 @@ impl PlayerHarness {
 
         let config = AudioMixerSettings::default();
         let mixer = MixerEngine::new_from_config(&config);
-        let clock = AudioClock(mixer.clock_handle());
+        let clock = AudioClock::from_dsp(mixer.clock_handle());
         let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);
         app.world
             .insert_resource(AudioState::new(command_tx, &config).into_audio());

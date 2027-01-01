@@ -1,11 +1,12 @@
 use super::*;
-use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, FadeShape};
+use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
+use acacia_audio_effects::CurveShape;
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 

@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_app::App;
 use acacia_audio::{
     AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlugin, Audio, engine::AudioState,
@@ -40,7 +41,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         return Err(format!("output identity changed: {format:?}"));
     }
     drop(state_audio);
-    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let mut capture = app
         .world
@@ -66,8 +67,8 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
 }
 
 fn require_clock_advance(clock: &AudioClock) -> Result<(), String> {
-    let before = clock.0.current_samples();
+    let before = clock.dsp().current_samples();
     crate::wait::wait_until("selected default output did not advance", None, || {
-        (clock.0.current_samples() > before).then_some(())
+        (clock.dsp().current_samples() > before).then_some(())
     })
 }

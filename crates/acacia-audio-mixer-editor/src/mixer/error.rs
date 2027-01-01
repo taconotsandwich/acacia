@@ -160,7 +160,7 @@ pub enum MixerPlanError {
     InvalidBindingTargetKind { kind: String },
     #[error("'{text}' is not parameter=value.")]
     InvalidCurvePoint { text: String },
-    #[error("'{value}' is not a curve: linear, log, exponential, s_curve, or constant.")]
+    #[error("'{value}' is not a curve: linear, ease_in, ease_out, s_curve, log, exponential or constant.")]
     InvalidCurveShape { value: String },
     #[error("A curve wrote {value}.")]
     UnexpectedCurveValue { value: String },

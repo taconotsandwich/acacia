@@ -964,7 +964,7 @@ internal struct FfiMidiDispatchInfo
 internal struct FfiMidiAccessStatus
 {
     public byte State;
-    public byte SysexEnabled;
+    public byte SysExEnabled;
 }
 
 [StructLayout(LayoutKind.Sequential)]

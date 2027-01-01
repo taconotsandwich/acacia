@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioMixerSettings, AudioPlugin, MidiDevices};
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use midir::os::unix::{VirtualInput, VirtualOutput};
@@ -91,7 +92,7 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         .create_virtual(&source_name)
         .unwrap();
     let mut world = app();
-    let clock = world.world.resource::<AudioClock>().0.clone();
+    let clock = world.world.resource::<AudioClock>().dsp().clone();
     clock.advance(500);
     clock.set_paused(true);
     let received_clock = clock.clone();

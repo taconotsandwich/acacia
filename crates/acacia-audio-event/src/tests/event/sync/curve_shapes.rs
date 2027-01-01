@@ -7,8 +7,10 @@ use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
-const ALL: [CurveShape; 5] = [
+const ALL: [CurveShape; 7] = [
     CurveShape::Linear,
+    CurveShape::EaseIn,
+    CurveShape::EaseOut,
     CurveShape::Log,
     CurveShape::Exponential,
     CurveShape::SCurve,
@@ -19,6 +21,8 @@ const POSITIONS: [f64; 7] = [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0];
 fn table(shape: CurveShape) -> [f64; 7] {
     match shape {
         CurveShape::Linear => POSITIONS,
+        CurveShape::EaseIn => [0.0, 0.01, 0.0625, 0.25, 0.5625, 0.81, 1.0],
+        CurveShape::EaseOut => [0.0, 0.19, 0.4375, 0.75, 0.9375, 0.99, 1.0],
         CurveShape::Log => [
             0.0,
             0.278753601,

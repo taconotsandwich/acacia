@@ -188,8 +188,8 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         Assert.Equal("Vocal", music.Sidechain!.KeyBus);
         Assert.Equal(2f, music.Sidechain.Ratio);
         Assert.Equal(-24f, music.Sidechain.ThresholdDb);
-        Assert.Equal(10f, music.Sidechain.AttackMs);
-        Assert.Equal(100f, music.Sidechain.ReleaseMs);
+        Assert.Equal(0.01f, music.Sidechain.AttackSeconds);
+        Assert.Equal(0.1f, music.Sidechain.ReleaseSeconds);
         Assert.Equal(
             new AudioEffectParameter((int)AudioReverbParam.DecaySeconds, 3.5f),
             Assert.Single(music.Effects[0].Parameters!)

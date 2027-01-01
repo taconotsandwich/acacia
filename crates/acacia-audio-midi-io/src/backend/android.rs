@@ -45,12 +45,12 @@ pub(crate) fn access_status() -> MidiAccessStatus {
             } else {
                 MidiAccessState::Unsupported
             },
-            sysex_enabled: supported,
+            sys_ex_enabled: supported,
             last_error: None,
         },
         Err(error) => MidiAccessStatus {
             state: MidiAccessState::Failed,
-            sysex_enabled: false,
+            sys_ex_enabled: false,
             last_error: Some(error.to_string()),
         },
     }

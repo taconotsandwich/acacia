@@ -161,8 +161,8 @@ fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,
-                attack_ms: 0.0,
-                release_ms: 0.0,
+                attack_seconds: 0.0,
+                release_seconds: 0.0,
             }),
             ..bus("Music")
         },

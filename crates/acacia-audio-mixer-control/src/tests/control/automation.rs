@@ -6,8 +6,8 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioBusId;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::params::{AudioGateParam, AudioLimiterParam, AudioMultibandDynamicsParam};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind};
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -24,7 +24,7 @@ fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 

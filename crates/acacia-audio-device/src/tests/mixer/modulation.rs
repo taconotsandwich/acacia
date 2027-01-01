@@ -2,8 +2,8 @@ use crate::*;
 use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
@@ -162,7 +162,7 @@ fn point(value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample: 0,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 
@@ -179,11 +179,11 @@ fn bus_modulation_sources_preserve_phase_and_seed_across_callback_sizes() {
             combination: AudioModulationCombination::Multiply,
         },
         AudioModulator::Ahdsr {
-            attack: 0.004,
-            hold: 0.003,
-            decay: 0.005,
+            attack_seconds: 0.004,
+            hold_seconds: 0.003,
+            decay_seconds: 0.005,
             sustain: 0.3,
-            release: 0.004,
+            release_seconds: 0.004,
             target: AudioModulationTarget::Volume,
             combination: AudioModulationCombination::Multiply,
         },
@@ -282,11 +282,11 @@ fn bus_modulation_pause_freezes_phase_and_mute_and_solo_do_not() {
 fn bus_modulation_envelopes_release_from_current_level_and_restart_in_place() {
     let mut h = Harness::new(config(), 64);
     let definition = AudioModulator::Ahdsr {
-        attack: 0.004,
-        hold: 0.0,
-        decay: 0.0,
+        attack_seconds: 0.004,
+        hold_seconds: 0.0,
+        decay_seconds: 0.0,
         sustain: 1.0,
-        release: 0.004,
+        release_seconds: 0.004,
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     };
@@ -372,7 +372,7 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
         constant(0.2)
             .with_target(AudioModulationTarget::SendLevel {
                 bus: AudioBusId::from_raw(2),
-                pre_fader: true,
+                tap: AudioSendTap::PreFader,
             })
             .with_combination(AudioModulationCombination::Replace),
     );
@@ -381,7 +381,7 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
         constant(0.3)
             .with_target(AudioModulationTarget::SendLevel {
                 bus: AudioBusId::from_raw(2),
-                pre_fader: false,
+                tap: AudioSendTap::PostFader,
             })
             .with_combination(AudioModulationCombination::Add),
     );
@@ -410,7 +410,7 @@ fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
             0,
             saw().with_target(AudioModulationTarget::SendLevel {
                 bus: AudioBusId::from_raw(2),
-                pre_fader: true,
+                tap: AudioSendTap::PreFader,
             }),
         );
         assert_eq!(h.samples::<3>(), [0.0; 3]);
@@ -473,11 +473,11 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
             .with_combination(AudioModulationCombination::Add),
         saw().with_target(AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(1),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         }),
         saw().with_target(AudioModulationTarget::SendLevel {
             bus: AudioBusId::from_raw(999),
-            pre_fader: true,
+            tap: AudioSendTap::PreFader,
         }),
     ] {
         assert!(

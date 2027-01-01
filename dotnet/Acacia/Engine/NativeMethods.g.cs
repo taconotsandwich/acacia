@@ -20079,18 +20079,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_request_access")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_midi_request_access_native(byte sysex);
+    private static partial StatusCode acacia_audio_midi_request_access_native(byte sys_ex);
 
-    internal static StatusCode acacia_audio_midi_request_access(byte sysex)
+    internal static StatusCode acacia_audio_midi_request_access(byte sys_ex)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_midi_request_access_native(sysex);
+            return acacia_audio_midi_request_access_native(sys_ex);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_midi_request_access_native(sysex);
+            return acacia_audio_midi_request_access_native(sys_ex);
         }
         finally
         {

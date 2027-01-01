@@ -48,7 +48,7 @@ fn public_control_signatures_use_audio_state() {
 fn a_script_builds_a_modulator_and_retargets_it_with_the_script_module_alone() {
     use crate::script::{
         AudioBusId, AudioEffectKind, AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget,
-        AudioModulator,
+        AudioModulator, AudioSendTap,
     };
     let lfo = AudioModulator::Lfo {
         waveform: AudioLfoWaveform::Square,
@@ -63,7 +63,7 @@ fn a_script_builds_a_modulator_and_retargets_it_with_the_script_module_alone() {
     assert_eq!(lfo.combination(), AudioModulationCombination::Multiply);
     let send = AudioModulationTarget::SendLevel {
         bus: AudioBusId::MUSIC,
-        pre_fader: true,
+        tap: AudioSendTap::PreFader,
     };
     let retargeted = lfo.with_target(send).with_combination(AudioModulationCombination::Add);
     assert_eq!(retargeted.target(), send);
@@ -77,8 +77,8 @@ fn a_script_builds_a_modulator_and_retargets_it_with_the_script_module_alone() {
         key_bus: AudioBusId::VOICE,
         floor_db: -48.0,
         ceiling_db: 0.0,
-        attack: 0.01,
-        release: 0.1,
+        attack_seconds: 0.01,
+        release_seconds: 0.1,
         min: 0.0,
         max: 1.0,
         inverted: true,

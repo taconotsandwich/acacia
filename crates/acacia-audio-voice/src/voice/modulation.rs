@@ -49,13 +49,12 @@ pub enum AudioModulationTarget {
         parameter: acacia_audio_effects::AudioEffectParameterId,
         amount: f32,
     },
-    /// Multiply an existing route's base level: the pre-fader send when
-    /// `pre_fader` is set, the post-fader one otherwise. The phase continues
+    /// Multiply the base level of an existing route. The phase continues
     /// while the route is absent or solo-muted; adding it later uses the
     /// current phase.
     SendLevel {
         bus: acacia_audio_core::AudioBusId,
-        pre_fader: bool,
+        tap: acacia_audio_clock::AudioSendTap,
     },
     /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
     /// The phase advances on mono and multichannel output too.
@@ -87,11 +86,11 @@ pub enum AudioModulator {
     /// from the current level. A completed envelope stays at zero; it does not
     /// stop source or effect processing.
     Ahdsr {
-        attack: f32,
-        hold: f32,
-        decay: f32,
+        attack_seconds: f32,
+        hold_seconds: f32,
+        decay_seconds: f32,
         sustain: f32,
-        release: f32,
+        release_seconds: f32,
         target: AudioModulationTarget,
         combination: AudioModulationCombination,
     },
@@ -111,8 +110,8 @@ pub enum AudioModulator {
         key_bus: acacia_audio_core::AudioBusId,
         floor_db: f32,
         ceiling_db: f32,
-        attack: f32,
-        release: f32,
+        attack_seconds: f32,
+        release_seconds: f32,
         min: f32,
         max: f32,
         inverted: bool,
@@ -171,8 +170,8 @@ fn validate_signal(modulator: &AudioModulator) -> Result<(), acacia_audio_core::
     let rate = |value: f32| value.is_finite() && (0.0..=1000.0).contains(&value);
     let valid = match *modulator {
         AudioModulator::Sidechain {
-            attack,
-            release,
+            attack_seconds: attack,
+            release_seconds: release,
             floor_db,
             ceiling_db,
             min,
@@ -197,11 +196,11 @@ fn validate_signal(modulator: &AudioModulator) -> Result<(), acacia_audio_core::
             ..
         } => range(min, max) && rate(frequency_hz) && frequency_hz > 0.0 && (0.0..1.0).contains(&phase),
         AudioModulator::Ahdsr {
-            attack,
-            hold,
-            decay,
+            attack_seconds: attack,
+            hold_seconds: hold,
+            decay_seconds: decay,
             sustain,
-            release,
+            release_seconds: release,
             ..
         } => {
             [attack, hold, decay, release]
@@ -323,11 +322,11 @@ impl ModulatorState {
             }
             AudioModulator::Random { min, max, .. } => min + (max - min) * self.random_value,
             AudioModulator::Ahdsr {
-                attack,
-                hold,
-                decay,
+                attack_seconds: attack,
+                hold_seconds: hold,
+                decay_seconds: decay,
                 sustain,
-                release,
+                release_seconds: release,
                 ..
             } => {
                 if let Some((start, level)) = self.release {
@@ -353,7 +352,12 @@ impl ModulatorState {
         }
     }
     pub fn next(&mut self, sample_rate: u32, input: f32) -> f32 {
-        if let AudioModulator::Sidechain { attack, release, .. } = self.definition {
+        if let AudioModulator::Sidechain {
+            attack_seconds: attack,
+            release_seconds: release,
+            ..
+        } = self.definition
+        {
             self.sidechain.advance(input, sample_rate, attack, release);
         }
         let value = self.value();

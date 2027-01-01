@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_audio::engine::RawId as _;
 use crate::workloads::audio_fixture::{audio_world, settings, voice, wait_for_voice};
 use acacia_audio::{AudioBusId, AudioPriority};
@@ -81,8 +82,8 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
         .expect("audio stream")
         .generation();
 
-    let rate = app.world.resource::<AudioClock>().0.sample_rate();
-    app.world.resource::<AudioClock>().0.advance(u64::from(rate) / 20);
+    let rate = app.world.resource::<AudioClock>().dsp().sample_rate();
+    app.world.resource::<AudioClock>().dsp().advance(u64::from(rate) / 20);
     acacia_ui_mount::ui_extension_system(&mut app.world);
     assert_eq!(
         position(&app.world),
@@ -103,7 +104,7 @@ fn consumed_audio_drives_video_while_device_clock_gaps_do_not_and_seek_flushes_t
 
     control(&mut app.world, entity, |surface| surface.pause());
     acacia_ui_mount::ui_extension_system(&mut app.world);
-    app.world.resource::<AudioClock>().0.advance(u64::from(rate) / 10);
+    app.world.resource::<AudioClock>().dsp().advance(u64::from(rate) / 10);
     acacia_ui_mount::ui_extension_system(&mut app.world);
     let paused_clock = position(&app.world);
     assert!((paused_clock - 0.05).abs() < 1e-3);

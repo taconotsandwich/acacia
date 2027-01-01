@@ -103,16 +103,14 @@ pub(super) fn prepare_send_modulation(
         .enumerate()
         .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
     {
-        let acacia_audio_voice::voice::modulation::AudioModulationTarget::SendLevel { bus, pre_fader } =
-            modulator.target()
+        let acacia_audio_voice::voice::modulation::AudioModulationTarget::SendLevel { bus, tap } = modulator.target()
         else {
             continue;
         };
-        let route = voice.sends.iter().position(|send| {
-            send.is_some_and(|send| {
-                send.bus == bus && (send.tap == acacia_audio_clock::AudioSendTap::PreFader) == pre_fader
-            })
-        });
+        let route = voice
+            .sends
+            .iter()
+            .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap));
         for frame in 0..shape.frames {
             let value = modulator.next(shape.sample_rate, scratch.sidechain_inputs.level(slot, frame));
             if let Some(route) = route {

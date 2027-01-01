@@ -3,8 +3,8 @@ use super::*;
 fn source(key: AudioBusId, min: f32) -> AudioModulator {
     AudioModulator::Sidechain {
         key_bus: key,
-        attack: 0.0,
-        release: 0.0,
+        attack_seconds: 0.0,
+        release_seconds: 0.0,
         floor_db: -20.0,
         ceiling_db: 0.0,
         min,
@@ -54,7 +54,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                             .unwrap();
                         key.with_target(AudioModulationTarget::SendLevel {
                             bus: AudioBusId::from_raw(2),
-                            pre_fader: true,
+                            tap: AudioSendTap::PreFader,
                         })
                     }
                 };

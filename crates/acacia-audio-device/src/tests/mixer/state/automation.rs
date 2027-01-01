@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 #[cfg(test)]
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
@@ -16,7 +16,7 @@ fn point(dsp_sample: u64, volume: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value: volume,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 
@@ -184,10 +184,10 @@ fn constant_voice(start_at: Option<u64>) -> MixerEngine {
 #[test]
 fn fade_point_shape_controls_the_outgoing_segment() {
     for (shape, expected) in [
-        (FadeShape::Linear, 0.25),
-        (FadeShape::EaseIn, 0.0625),
-        (FadeShape::EaseOut, 0.4375),
-        (FadeShape::SCurve, 0.15625),
+        (CurveShape::Linear, 0.25),
+        (CurveShape::EaseIn, 0.0625),
+        (CurveShape::EaseOut, 0.4375),
+        (CurveShape::SCurve, 0.15625),
     ] {
         let curve = AutomationCurve::new(
             &[AudioAutomationPoint { shape, ..point(0, 0.0) }, point(4, 1.0)],

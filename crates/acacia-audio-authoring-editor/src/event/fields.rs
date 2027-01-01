@@ -4,7 +4,7 @@
 use acacia_audio::engine::RawId as _;
 use acacia_audio::{
     AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEventDefinition, AudioFade, AudioSendTap,
-    EventLayer, FadeShape, VoiceSend,
+    CurveShape, EventLayer, VoiceSend,
 };
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
@@ -48,14 +48,17 @@ pub(crate) fn parse_fade(field: &str, text: &str) -> Result<AudioFade, Diagnosti
         return Err(error(field, "A fade cannot take negative time."));
     }
     let shape = match words.next() {
-        None | Some("linear") => FadeShape::Linear,
-        Some("ease_in") => FadeShape::EaseIn,
-        Some("ease_out") => FadeShape::EaseOut,
-        Some("s_curve") => FadeShape::SCurve,
+        None | Some("linear") => CurveShape::Linear,
+        Some("ease_in") => CurveShape::EaseIn,
+        Some("ease_out") => CurveShape::EaseOut,
+        Some("s_curve") => CurveShape::SCurve,
+        Some("log") => CurveShape::Log,
+        Some("exponential") => CurveShape::Exponential,
+        Some("constant") => CurveShape::Constant,
         Some(other) => {
             return Err(error(
                 field,
-                format!("'{other}' is not linear, ease_in, ease_out or s_curve."),
+                format!("'{other}' is not linear, ease_in, ease_out, s_curve, log, exponential or constant."),
             ));
         }
     };
@@ -67,10 +70,13 @@ pub(crate) fn parse_fade(field: &str, text: &str) -> Result<AudioFade, Diagnosti
 
 pub(crate) fn fade_text(fade: AudioFade) -> String {
     let shape = match fade.shape {
-        FadeShape::Linear => "linear",
-        FadeShape::EaseIn => "ease_in",
-        FadeShape::EaseOut => "ease_out",
-        FadeShape::SCurve => "s_curve",
+        CurveShape::Linear => "linear",
+        CurveShape::EaseIn => "ease_in",
+        CurveShape::EaseOut => "ease_out",
+        CurveShape::SCurve => "s_curve",
+        CurveShape::Log => "log",
+        CurveShape::Exponential => "exponential",
+        CurveShape::Constant => "constant",
     };
     format!("{} {shape}", fade.seconds)
 }

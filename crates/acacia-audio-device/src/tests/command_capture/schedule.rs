@@ -6,6 +6,7 @@ use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
@@ -145,7 +146,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
                     to_weight: 1.0,
                     start_at: start.clone(),
                     duration_samples: 500,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 })]
                 .into_iter(),
                 &run.audio.memory(),
@@ -207,7 +208,7 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
                             to_weight: 1.0,
                             start_at: at,
                             duration_samples: 100,
-                            shape: FadeShape::Linear,
+                            shape: CurveShape::Linear,
                         })]
                         .into_iter(),
                         &run.audio.memory(),

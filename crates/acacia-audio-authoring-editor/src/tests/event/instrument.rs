@@ -3,8 +3,8 @@ use acacia_audio::engine::Validate;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioFade, AudioSendTap, EffectDefinition,
-    EventLayer, EventState, FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, VoiceSend,
+    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvents, AudioFade, AudioSendTap, CurveShape,
+    EffectDefinition, EventLayer, EventState, Instrument, LayerCrossfade, Quantization, SelectionMode, VoiceSend,
 };
 
 use super::super::fields::{effect_row, fade_text, layer_row, parse_fade, send_row};
@@ -141,7 +141,7 @@ fn a_layered_instrument_starts_every_layer_with_its_settings() {
         event.fade_in,
         AudioFade {
             seconds: 0.25,
-            shape: FadeShape::SCurve
+            shape: CurveShape::SCurve
         }
     );
 

@@ -1,5 +1,6 @@
 use crate::VideoState;
 use crate::workloads::audio_fixture::{audio_world, device_markup, settings, wait_for_voice, write_temp_video};
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_ecs::World;
 
@@ -56,7 +57,7 @@ impl DevicePlayback {
         app.add_plugin(AudioPlugin);
         wait_for_voice(&mut app);
 
-        let output_rate = app.world.resource::<AudioClock>().0.sample_rate();
+        let output_rate = app.world.resource::<AudioClock>().dsp().sample_rate();
         if mismatch {
             assert_eq!(
                 output_rate, REQUESTED_OUTPUT_RATE,
@@ -308,7 +309,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     let mut playback = DevicePlayback::new("device-pause-resume", false);
     let run_out_seconds =
         f64::from(PAUSE_RUN_OUT_BLOCKS * playback.app.world.resource::<AudioMixerSettings>().buffer_size)
-            / f64::from(playback.app.world.resource::<AudioClock>().0.sample_rate());
+            / f64::from(playback.app.world.resource::<AudioClock>().dsp().sample_rate());
     let maximum_held_drift = MAX_DRIFT_SECONDS + run_out_seconds;
     settings(&mut playback.app, playback.entity).pause();
     acacia_ui_mount::ui_extension_system(&mut playback.app.world);

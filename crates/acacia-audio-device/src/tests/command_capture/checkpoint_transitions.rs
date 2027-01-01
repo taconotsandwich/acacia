@@ -3,6 +3,7 @@ use crate::command_capture::AudioCommandCaptureLog;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedTransition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::TransitionBridge;
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
@@ -50,10 +51,10 @@ fn command_capture_checkpoint_resumes_waiting_transitions_across_recordings() {
 #[test]
 fn command_capture_checkpoint_preserves_partly_rendered_transition_fades() {
     for shape in [
-        FadeShape::Linear,
-        FadeShape::SCurve,
-        FadeShape::EaseIn,
-        FadeShape::EaseOut,
+        CurveShape::Linear,
+        CurveShape::SCurve,
+        CurveShape::EaseIn,
+        CurveShape::EaseOut,
     ] {
         let mut run = Run::new();
         let old = transitions::old_voice(&mut run);

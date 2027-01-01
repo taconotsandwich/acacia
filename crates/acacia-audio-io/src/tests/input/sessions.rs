@@ -27,7 +27,7 @@ fn failed_open_preserves_live_sessions_and_dropping_an_owner_closes_only_its_cap
                     channels: 65,
                     ..Default::default()
                 },
-                &AudioClock(clock(48_000)),
+                &AudioClock::from_dsp(clock(48_000)),
                 &acacia_audio_core::AudioMemory::default()
             )
             .is_err()
@@ -180,7 +180,7 @@ fn synthetic_microphone_loss_closes_session_and_notifies_input_watch() {
     let session = input
         .open(
             &AudioInputOptions::default(),
-            &AudioClock(clock(48_000)),
+            &AudioClock::from_dsp(clock(48_000)),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();

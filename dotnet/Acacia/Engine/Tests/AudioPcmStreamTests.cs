@@ -22,7 +22,7 @@ public class AudioPcmStreamTests
         )
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() => Audio.Audio.PlayPcmStream(options));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } })
+            Audio.Audio.PlayPcmStream(new AudioPcmStreamOptions { FadeIn = new AudioFade { Shape = (CurveShape)9 } })
         );
     }
 

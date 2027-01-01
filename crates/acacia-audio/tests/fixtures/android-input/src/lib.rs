@@ -2,6 +2,7 @@
 
 mod wait;
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
@@ -107,7 +108,7 @@ fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {
     if input.permission() != AudioInputPermission::Granted {
         return Err("permission not granted".into());
     }
-    let clock = AudioClock(Arc::new(DspClock::new(48_000)));
+    let clock = AudioClock::from_dsp(Arc::new(DspClock::new(48_000)));
     let capabilities = AudioInput::processing_capabilities().map_err(|error| error.to_string())?;
     let mut first = input
         .open(

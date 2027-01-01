@@ -9,10 +9,10 @@ public class AudioAutomationTests
     [Fact]
     public void AutomationPointsCarrySignedValuesAndFullClockPrecision()
     {
-        var point = new AudioAutomationPoint(ulong.MaxValue - 1, -24, FadeShape.SCurve).ToNative();
+        var point = new AudioAutomationPoint(ulong.MaxValue - 1, -24, CurveShape.SCurve).ToNative();
         Assert.Equal(ulong.MaxValue - 1, point.DspSample);
         Assert.Equal(-24, point.Value);
-        Assert.Equal((byte)FadeShape.SCurve, point.Shape);
+        Assert.Equal((byte)CurveShape.SCurve, point.Shape);
         Assert.Equal(
             "invalid audio parameter automation points: automation value must be finite",
             AudioExceptionTests
@@ -22,7 +22,7 @@ public class AudioAutomationTests
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioAutomationPoint(0, float.PositiveInfinity).ToNative()
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioAutomationPoint(0, -1, (FadeShape)255).ToNative());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioAutomationPoint(0, -1, (CurveShape)255).ToNative());
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class AudioAutomationTests
             AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
                 Audio.Audio.ScheduleAutomation(pan, new[] { new AudioAutomationPoint(0, value) })
             );
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.AddPoint(new AudioAutomationPoint(0, 1, (FadeShape)9)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.AddPoint(new AudioAutomationPoint(0, 1, (CurveShape)9)));
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             Audio.Audio.ScheduleAutomation(
                 voice,

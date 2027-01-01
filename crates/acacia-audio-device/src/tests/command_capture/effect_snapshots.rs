@@ -9,6 +9,7 @@ use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 
@@ -36,12 +37,12 @@ fn processed(config: &AudioEffectConfig) -> PreparedEffect {
                 AudioAutomationPoint {
                     dsp_sample: 0,
                     value: min * 0.8 + max * 0.2,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
                 AudioAutomationPoint {
                     dsp_sample: 300,
                     value: min * 0.6 + max * 0.4,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
             ],
             &acacia_audio_core::AudioMemory::default(),

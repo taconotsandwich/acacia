@@ -27,11 +27,13 @@ const SET: &str = "sync-automation-set";
 const REMOVE: &str = "sync-automation-remove";
 
 /// Each shape button, and how the list names the shape.
-const SHAPES: [(&str, CurveShape, &str); 5] = [
+const SHAPES: [(&str, CurveShape, &str); 7] = [
     ("sync-automation-linear", CurveShape::Linear, "linear"),
+    ("sync-automation-ease-in", CurveShape::EaseIn, "ease-in"),
+    ("sync-automation-ease-out", CurveShape::EaseOut, "ease-out"),
+    ("sync-automation-s-curve", CurveShape::SCurve, "s-curve"),
     ("sync-automation-log", CurveShape::Log, "log"),
     ("sync-automation-exponential", CurveShape::Exponential, "exponential"),
-    ("sync-automation-s-curve", CurveShape::SCurve, "s-curve"),
     ("sync-automation-constant", CurveShape::Constant, "constant"),
 ];
 
@@ -48,6 +50,8 @@ const ACTIONS: &[&str] = &[
     SHAPES[2].0,
     SHAPES[3].0,
     SHAPES[4].0,
+    SHAPES[5].0,
+    SHAPES[6].0,
     "sync-curve-surface",
     "sync-curve-cancel",
     "sync-curve-delete",

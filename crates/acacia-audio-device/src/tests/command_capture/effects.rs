@@ -7,6 +7,7 @@ use acacia_audio_clock::AudioAutomationTarget;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -140,12 +141,12 @@ fn points(first: f32, last: f32) -> [AudioAutomationPoint; 2] {
         AudioAutomationPoint {
             dsp_sample: 100,
             value: first,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         },
         AudioAutomationPoint {
             dsp_sample: 6000,
             value: last,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         },
     ]
 }

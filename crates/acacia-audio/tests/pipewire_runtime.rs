@@ -3,6 +3,7 @@
 #[path = "support/wait.rs"]
 mod workloads;
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -31,12 +32,12 @@ fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
     );
     backend_signal::read_signal(&mut app, &mut capture);
     for name in ["acacia_second", "acacia_sink"] {
-        let clock = app.world.resource::<AudioClock>().0.current_samples();
+        let clock = app.world.resource::<AudioClock>().dsp().current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "default", "name": name}));
         wait_for_output_change(&mut app);
         backend_signal::read_signal(&mut app, &mut capture);
-        assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
+        assert!(app.world.resource::<AudioClock>().dsp().current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert!(capture.error().is_none());
@@ -102,9 +103,9 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     control(json!({"action": "remove_sink", "name": "acacia_unrelated"}));
     backend_signal::read_signal(&mut app, &mut capture);
     assert!(capture.error().is_none());
-    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let clock = AudioClock::from_dsp(app.world.resource::<AudioClock>().dsp().clone());
     let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
-    let before = clock.0.current_samples();
+    let before = clock.dsp().current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_removable"}));
     wait_for_output_and_input_loss(&mut app, capture.id());
@@ -141,7 +142,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
         .unwrap();
     control(json!({"action": "connect"}));
     backend_signal::read_signal(&mut app, &mut capture);
-    assert!(clock.0.current_samples() > before);
+    assert!(clock.dsp().current_samples() > before);
     assert!(monitor.played_seconds() >= position);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert!(capture.error().is_none());
@@ -161,7 +162,7 @@ fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
     backend_signal::read_signal(&mut app, &mut capture);
     let nodes = control(json!({"action": "inspect"}))["nodes"].clone();
     for rate in [44100, 48000, 44100, 48000] {
-        let clock = app.world.resource::<AudioClock>().0.current_samples();
+        let clock = app.world.resource::<AudioClock>().dsp().current_samples();
         let position = monitor.played_seconds();
         let negotiated = control(json!({"action": "rate", "rate": rate}));
         assert_eq!(negotiated["format"]["rate"], rate);
@@ -175,7 +176,7 @@ fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
         assert_eq!(capture.format().unwrap().sample_rate, 48000);
         assert_eq!(capture.format().unwrap().device_sample_rate, 48000);
         assert!(capture.error().is_none());
-        assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
+        assert!(app.world.resource::<AudioClock>().dsp().current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert_eq!(control(json!({"action": "inspect"}))["nodes"], nodes);
@@ -194,7 +195,7 @@ fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
         backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
     backend_signal::read_signal(&mut app, &mut capture);
     for rate in [44100, 48000] {
-        let clock = app.world.resource::<AudioClock>().0.current_samples();
+        let clock = app.world.resource::<AudioClock>().dsp().current_samples();
         let position = monitor.played_seconds();
         control(json!({"action": "stop", "crash": true}));
         wait_for_output_failure(&mut app);
@@ -202,7 +203,7 @@ fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
         wait_for_output_change(&mut app);
         control(json!({"action": "connect"}));
         backend_signal::read_signal(&mut app, &mut capture);
-        assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
+        assert!(app.world.resource::<AudioClock>().dsp().current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
         let state_audio = app.world.resource::<Audio>();

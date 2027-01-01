@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_effects::CurveShape;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn recorded_mix() -> RecordedSnapshotMix {
@@ -11,7 +12,7 @@ fn recorded_mix() -> RecordedSnapshotMix {
                 to_weight: 1.0,
                 start_at: RecordedScheduledTime::DspSample { sample: 0 },
                 duration_samples: 100,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             }],
         }],
     }

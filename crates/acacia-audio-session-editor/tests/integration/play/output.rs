@@ -1,5 +1,6 @@
 //! The audio output and the loaders Play opens for a project with audio on.
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
@@ -52,7 +53,7 @@ fn play_audio_package_advances_dsp_time_across_steps() {
             .session_world()
             .unwrap()
             .resource::<acacia_audio::AudioClock>()
-            .0,
+            .dsp(),
     );
     let started = clock.current_samples();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

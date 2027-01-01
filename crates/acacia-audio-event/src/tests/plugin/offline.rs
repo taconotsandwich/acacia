@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_core::engine::RawId as _;
 use acacia_loader::AssetLoaderPlugin;
 
@@ -49,28 +50,28 @@ fn an_offline_render_mixes_the_queued_voices_and_moves_the_clock() {
     let output = AudioState::of(&app.world.resource::<Audio>()).render(1000).unwrap();
     assert_eq!(output.len(), 2000, "interleaved stereo");
     assert!(output.iter().any(|&sample| sample != 0.0));
-    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
+    assert_eq!(app.world.resource::<AudioClock>().dsp().current_samples(), 1000);
 
-    app.world.resource::<AudioClock>().0.set_paused(true);
+    app.world.resource::<AudioClock>().dsp().set_paused(true);
     let silence = AudioState::of(&app.world.resource::<Audio>()).render(1000).unwrap();
     assert_eq!(silence.len(), 2000);
     assert!(silence.iter().all(|&sample| sample == 0.0));
-    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
+    assert_eq!(app.world.resource::<AudioClock>().dsp().current_samples(), 1000);
 }
 
 #[test]
 fn pausing_before_the_first_manual_render_does_not_start_playback() {
     let app = offline_app();
     play_ramp(&app);
-    app.world.resource::<AudioClock>().0.set_paused(true);
+    app.world.resource::<AudioClock>().dsp().set_paused(true);
     let output = AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
-    assert!(app.world.resource::<AudioClock>().0.is_paused());
-    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 0);
-    app.world.resource::<AudioClock>().0.set_paused(false);
+    assert!(app.world.resource::<AudioClock>().dsp().is_paused());
+    assert_eq!(app.world.resource::<AudioClock>().dsp().current_samples(), 0);
+    app.world.resource::<AudioClock>().dsp().set_paused(false);
     let output = AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap();
     assert!(output.iter().any(|sample| sample.abs() > 0.0));
-    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
+    assert_eq!(app.world.resource::<AudioClock>().dsp().current_samples(), 17);
 }
 
 #[test]
@@ -86,7 +87,7 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
     drop(state_audio);
     let output = AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
-    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
+    assert_eq!(app.world.resource::<AudioClock>().dsp().current_samples(), 17);
 }
 
 #[test]

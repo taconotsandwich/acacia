@@ -112,7 +112,8 @@ mixer how long to keep a bus alive and how much to compensate.
 - Dependents: `acacia-audio-codec`, `acacia-audio-spatial`,
   `acacia-audio-dsp`, `acacia-audio-voice`, `acacia-audio-mixer`,
   `acacia-audio-mixer-control`, `acacia-audio-analysis`,
-  `acacia-audio-pcm`, `acacia-audio-capture`, `acacia-audio-io`,
+  `acacia-audio-pcm`, `acacia-audio-clock`,
+  `acacia-audio-capture-api`, `acacia-audio-capture`, `acacia-audio-io`,
   `acacia-audio-source-graph`, `acacia-audio-event-model`,
   `acacia-audio-event`, `acacia-audio-device`, `acacia-audio-ffi`,
   `acacia-audio` and the audio authoring and mixer editors.

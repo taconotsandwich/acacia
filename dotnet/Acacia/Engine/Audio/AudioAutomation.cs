@@ -92,7 +92,7 @@ public readonly record struct AudioAutomation
                 {
                     var points = new AudioAutomationPoint[actual];
                     for (int i = 0; i < actual; i++)
-                        points[i] = new(native[i].DspSample, native[i].Value, (FadeShape)native[i].Shape);
+                        points[i] = new(native[i].DspSample, native[i].Value, (CurveShape)native[i].Shape);
                     return points;
                 }
                 count = actual;

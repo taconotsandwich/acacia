@@ -82,8 +82,8 @@ the log, and each live read is answered from the recorded one.
 
 ## Dependencies
 
-- `acacia-audio-core` (memory, errors), `acacia-audio-clock`
-  (`FadeShape`); `serde`, `serde_json`.
+- `acacia-audio-core` (memory, errors), `acacia-audio-effects`
+  (`CurveShape`); `serde`, `serde_json`.
 - Dependents: `acacia-audio-voice`, `acacia-audio-pcm`,
   `acacia-audio-analysis`, `acacia-audio-source-graph`,
   `acacia-audio-mixer`, `acacia-audio-mixer-control`,

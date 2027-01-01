@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use acacia_audio::{
-    AudioEventDefinition, AudioFade, AudioMixerSettings, EventCommand, FadeShape, Instrument, TimelineAction,
+    AudioEventDefinition, AudioFade, AudioMixerSettings, CurveShape, EventCommand, Instrument, TimelineAction,
 };
 
 use super::super::instrument_edit::{
@@ -75,7 +75,7 @@ fn a_command_keeps_what_its_kinds_share_and_each_validates() {
         event: "target".to_owned(),
         fade: AudioFade {
             seconds: 0.5,
-            shape: FadeShape::EaseOut,
+            shape: CurveShape::EaseOut,
         },
     };
     assert_eq!(event.instrument, Instrument::Command { command: stop });

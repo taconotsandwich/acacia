@@ -15,8 +15,8 @@ const LFO: AudioModulator = AudioModulator::Lfo {
 fn sidechain(invert: bool) -> AudioModulator {
     AudioModulator::Sidechain {
         key_bus: acacia_audio_core::AudioBusId::from_raw(3),
-        attack: 0.0,
-        release: 0.0,
+        attack_seconds: 0.0,
+        release_seconds: 0.0,
         floor_db: -40.0,
         ceiling_db: 0.0,
         min: 0.25,
@@ -109,11 +109,11 @@ fn sidechain_levels_map_from_floor_to_ceiling_onto_the_output_range() {
 #[test]
 fn an_envelope_attacks_holds_decays_sustains_and_releases_in_seconds() {
     let mut state = ModulatorState::new(AudioModulator::Ahdsr {
-        attack: 0.5,
-        hold: 0.25,
-        decay: 0.5,
+        attack_seconds: 0.5,
+        hold_seconds: 0.25,
+        decay_seconds: 0.5,
         sustain: 0.5,
-        release: 1.0,
+        release_seconds: 1.0,
         target: AudioModulationTarget::Volume,
         combination: AudioModulationCombination::Multiply,
     });

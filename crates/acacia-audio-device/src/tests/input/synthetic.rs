@@ -2,6 +2,7 @@
 //! uses: its gates, its watch and its notices.
 
 use super::*;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_io::input::testing::{SyntheticDevice, SyntheticMicrophone};
 
 use acacia_audio_core::AudioMemory;
@@ -19,7 +20,7 @@ fn input(microphone: &SyntheticMicrophone) -> AudioInput {
 }
 
 fn open(input: &mut AudioInput) -> Result<AudioInputSession, AudioError> {
-    let clock = acacia_audio_clock::AudioClock(clock(48_000));
+    let clock = acacia_audio_clock::AudioClock::from_dsp(clock(48_000));
     input.open(&AudioInputOptions::default(), &clock, &AudioMemory::default())
 }
 
@@ -72,7 +73,7 @@ fn what_it_says_comes_out_of_the_session_at_the_requested_format() {
     let mut session = input
         .open(
             &AudioInputOptions::default(),
-            &acacia_audio_clock::AudioClock(output),
+            &acacia_audio_clock::AudioClock::from_dsp(output),
             &AudioMemory::default(),
         )
         .unwrap();

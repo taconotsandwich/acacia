@@ -2,7 +2,7 @@
 //! envelope, a random source or the level of another bus.
 
 use acacia_audio::engine::RawId as _;
-use acacia_audio::{AudioBusId, AudioEventDefinition, AudioModulationTarget, AudioModulator, AudioSendTap};
+use acacia_audio::{AudioBusId, AudioEventDefinition, AudioModulationTarget, AudioModulator};
 use acacia_audio_session_editor::document::project_buses;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use acacia_ui_api::UIEvent;
@@ -77,17 +77,13 @@ pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBus
                     ),
                 ));
             }
-            AudioModulationTarget::SendLevel { bus, pre_fader } => {
-                if !event
-                    .sends
-                    .iter()
-                    .any(|send| send.bus == bus && (send.tap == AudioSendTap::PreFader) == pre_fader)
-                {
+            AudioModulationTarget::SendLevel { bus, tap } => {
+                if !event.sends.iter().any(|send| send.bus == bus && send.tap == tap) {
                     problems.push(Diagnostic::warning(
                         Some(&field),
                         format!(
                             "This event has no {} send to {}, so this modulator scales nothing until one is added.",
-                            name_of(&TAPS, pre_fader),
+                            name_of(&TAPS, tap),
                             bus_text(bus, buses)
                         ),
                     ));

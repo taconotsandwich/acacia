@@ -1,8 +1,8 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget};
@@ -187,7 +187,7 @@ fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 
@@ -259,7 +259,7 @@ fn voice_send_automation_multiplies_modulation_and_taps_are_independent() {
                     max: 1.0,
                     target: AudioModulationTarget::SendLevel {
                         bus: AudioBusId::from_raw(29),
-                        pre_fader: true,
+                        tap: AudioSendTap::PreFader,
                     },
                     combination: AudioModulationCombination::Multiply,
                 })],

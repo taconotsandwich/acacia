@@ -32,7 +32,7 @@ pub extern "C" fn acacia_audio_midi_access_snapshot(
                 MidiAccessState::Denied => 4,
                 MidiAccessState::Failed => 5,
             },
-            sysex_enabled: u8::from(status.sysex_enabled),
+            sys_ex_enabled: u8::from(status.sys_ex_enabled),
         };
         match super::super::insert(super::super::Entry::Snapshot(Snapshot::Access(status))) {
             Ok(id) => {
@@ -69,12 +69,12 @@ pub unsafe extern "C" fn acacia_audio_midi_access_error(snapshot: u64, out: *mut
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_request_access(sysex: u8) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_request_access(sys_ex: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if sysex > 1 {
+        if sys_ex > 1 {
             return value::invalid("MIDI SysEx access must be zero or one");
         }
-        MidiDevices::request_access(sysex != 0).map_or_else(status_from_audio_error, |()| StatusCode::Ok)
+        MidiDevices::request_access(sys_ex != 0).map_or_else(status_from_audio_error, |()| StatusCode::Ok)
     })
 }
 

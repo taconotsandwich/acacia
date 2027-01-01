@@ -1,7 +1,7 @@
 //! State group edits: each comes out as a group the runtime's rules accept and a
 //! name nothing dangles from, or as a refusal that leaves the text alone.
 
-use acacia_audio::{AudioFade, AudioStateGroup, FadeShape};
+use acacia_audio::{AudioFade, AudioStateGroup, CurveShape};
 
 use crate::mixer::MixerDocumentError;
 use crate::mixer::state_group::{
@@ -142,10 +142,10 @@ fn a_reference_with_a_problem_is_shown_and_stays() {
 fn a_fade_reads_each_shape_and_refuses_what_is_not_one() {
     assert_eq!(parse_fade("0.5", "").unwrap(), AudioFade::linear(0.5));
     for (name, shape) in [
-        ("linear", FadeShape::Linear),
-        ("ease_in", FadeShape::EaseIn),
-        ("ease_out", FadeShape::EaseOut),
-        ("s_curve", FadeShape::SCurve),
+        ("linear", CurveShape::Linear),
+        ("ease_in", CurveShape::EaseIn),
+        ("ease_out", CurveShape::EaseOut),
+        ("s_curve", CurveShape::SCurve),
     ] {
         assert_eq!(parse_fade("1", name).unwrap().shape, shape);
     }

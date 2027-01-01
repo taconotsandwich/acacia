@@ -49,7 +49,7 @@ public readonly record struct AudioConcurrencySettings
             Rule = (AudioConcurrencyRule)value.Rule,
             LimitToOwner = value.LimitToOwner != 0,
             RetriggerSeconds = value.RetriggerSeconds,
-            StealFade = new AudioFade { Seconds = value.StealFadeSeconds, Shape = (FadeShape)value.StealFadeShape },
+            StealFade = new AudioFade { Seconds = value.StealFadeSeconds, Shape = (CurveShape)value.StealFadeShape },
             Ducking = new AudioConcurrencyDucking
             {
                 VolumeScale = value.DuckVolumeScale,

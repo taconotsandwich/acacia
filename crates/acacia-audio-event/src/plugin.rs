@@ -1,3 +1,4 @@
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
@@ -253,7 +254,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             .expect("audio runtime control storage")
             .into_audio(),
         );
-        app.add_resource(AudioClock(runtime.clock));
+        app.add_resource(AudioClock::from_dsp(runtime.clock));
         AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).set_output_format(runtime.output);
         AudioState::of_mut(&mut app.world.resource_mut::<Audio>()).set_output_error(runtime.output_error);
     } else if output_mode == RuntimeOwnership::ProcessLifetime
@@ -278,9 +279,9 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             state.set_output_error(runtime.output_error);
         }
         if let Some(mut audio_clock) = app.world.get_resource_mut::<AudioClock>() {
-            audio_clock.0 = runtime.clock;
+            *audio_clock = AudioClock::from_dsp(runtime.clock);
         } else {
-            app.add_resource(AudioClock(runtime.clock));
+            app.add_resource(AudioClock::from_dsp(runtime.clock));
         }
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         {
@@ -306,7 +307,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     if let Some(clock) = app
         .world
         .get_resource::<AudioClock>()
-        .map(|audio_clock| Arc::clone(&audio_clock.0))
+        .map(|audio_clock| Arc::clone(&audio_clock.dsp()))
     {
         let needs_beat_clock = app
             .world

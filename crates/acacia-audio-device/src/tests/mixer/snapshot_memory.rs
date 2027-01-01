@@ -15,7 +15,7 @@ fn mix(memory: &AudioMemory) -> Result<SnapshotMix, AudioError> {
                     to_weight: 1.0,
                     start_at: 0.into(),
                     duration_samples: 100,
-                    shape: acacia_audio_clock::FadeShape::Linear,
+                    shape: acacia_audio_effects::CurveShape::Linear,
                 })]
                 .into_iter(),
                 memory,

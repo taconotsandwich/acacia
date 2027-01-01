@@ -128,11 +128,11 @@ public class AudioInputTests
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AudioInputSession(1).Monitor(
-                new AudioInputMonitorOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } }
+                new AudioInputMonitorOptions { FadeIn = new AudioFade { Shape = (CurveShape)9 } }
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AudioInputSession(1).StopMonitor(new AudioFade { Shape = (FadeShape)9 })
+            new AudioInputSession(1).StopMonitor(new AudioFade { Shape = (CurveShape)9 })
         );
         AudioExceptionTests.Refused<AudioError.InvalidParameter>(() =>
             new AudioInputSession(1).StopMonitor(new AudioFade { Seconds = -1f })

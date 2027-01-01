@@ -1,6 +1,7 @@
 #[path = "fixtures/audio.rs"]
 mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
+use acacia_audio::engine::AudioClockInternal as _;
 use acacia_audio::engine::{AudioMixerInternal as _, AudioState};
 use acacia_audio::{
     Audio, AudioBeatEvent, AudioBusId, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput,
@@ -30,7 +31,7 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let clock = Arc::new(DspClock::new(config.sample_rate));
     app.add_resource(state.into_audio());
     app.add_resource(mixer);
-    app.add_resource(AudioClock(clock.clone()));
+    app.add_resource(AudioClock::from_dsp(clock.clone()));
     app.add_resource(BeatClock::new(clock));
     let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     app.add_resource(events);

@@ -2,7 +2,7 @@
 //! is one undo step, and what conflicts shows.
 
 use acacia_audio::{
-    AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioFade, FadeShape,
+    AudioConcurrencyDucking, AudioConcurrencyRule, AudioConcurrencySettings, AudioDuckingMode, AudioFade, CurveShape,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 
@@ -41,7 +41,7 @@ const SETTINGS: AudioConcurrencySettings = AudioConcurrencySettings {
     retrigger_seconds: 0.25,
     steal_fade: AudioFade {
         seconds: 0.5,
-        shape: FadeShape::SCurve,
+        shape: CurveShape::SCurve,
     },
     ducking: AudioConcurrencyDucking {
         volume_scale: 0.5,

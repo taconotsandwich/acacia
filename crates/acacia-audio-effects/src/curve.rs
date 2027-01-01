@@ -1,14 +1,20 @@
 use serde::{Deserialize, Serialize};
 
-/// How an automation curve or layer crossfade moves between two values.
+/// How a fade, an automation curve or a layer crossfade moves between two values.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CurveShape {
     #[default]
     Linear,
-    Log,
-    Exponential,
+    /// Starts slow: the square of the progress.
+    EaseIn,
+    /// Settles slowly: `EaseIn` mirrored.
+    EaseOut,
     SCurve,
+    /// Rises fast and settles, over one decade.
+    Log,
+    /// Starts slow and rises late, over one decade.
+    Exponential,
     /// Holds the left value until the next point.
     Constant,
 }
@@ -35,6 +41,8 @@ impl CurveShapeInternal for CurveShape {
         let t = t.clamp(0.0, 1.0);
         match self {
             Self::Linear => t,
+            Self::EaseIn => t * t,
+            Self::EaseOut => t * (2.0 - t),
             Self::Log => (1.0 + 9.0 * t).log10(),
             Self::Exponential => (10f64.powf(t) - 1.0) / 9.0,
             Self::SCurve => t * t * (3.0 - 2.0 * t),

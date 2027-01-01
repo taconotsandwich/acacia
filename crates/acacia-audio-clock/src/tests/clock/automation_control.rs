@@ -1,9 +1,9 @@
 use super::*;
 use crate::AudioEffectInternal as _;
-use crate::FadeShape;
 use crate::clock::AudioAutomationPoint;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 
 fn points(values: &[f32]) -> Vec<AudioAutomationPoint> {
     values
@@ -12,7 +12,7 @@ fn points(values: &[f32]) -> Vec<AudioAutomationPoint> {
         .map(|(index, &value)| AudioAutomationPoint {
             dsp_sample: index as u64,
             value,
-            shape: FadeShape::Linear,
+            shape: CurveShape::Linear,
         })
         .collect()
 }

@@ -1,7 +1,7 @@
 use crate::*;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_pcm::engine::pcm_stream_voice;
 
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget};
@@ -29,7 +29,7 @@ fn point(sample: u64, value: f32) -> AudioAutomationPoint {
     AudioAutomationPoint {
         dsp_sample: ORIGIN + sample,
         value,
-        shape: FadeShape::Linear,
+        shape: CurveShape::Linear,
     }
 }
 

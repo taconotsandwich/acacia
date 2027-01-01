@@ -57,8 +57,8 @@ pub fn sidechain() -> SettingsFieldDef {
                 text("key_bus", "Key Bus"),
                 number("threshold_db", "Threshold (dB)"),
                 number("ratio", "Ratio"),
-                number("attack_ms", "Attack (ms)"),
-                number("release_ms", "Release (ms)"),
+                number("attack_seconds", "Attack (s)"),
+                number("release_seconds", "Release (s)"),
             ],
         },
     )

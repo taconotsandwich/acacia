@@ -11,6 +11,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::AudioSpeakerLayout;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -103,8 +104,8 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     )
     .unwrap();
     graph.buses[1].volume = 0.713;
-    graph.buses[1].fade = acacia_audio_capture_api::FadeState::new_transition(0.25, 0.713, 37, FadeShape::Linear);
-    graph.vcas[0].fade = acacia_audio_capture_api::FadeState::new_transition(0.1, 0.7, 29, FadeShape::Linear);
+    graph.buses[1].fade = acacia_audio_capture_api::FadeState::new_transition(0.25, 0.713, 37, CurveShape::Linear);
+    graph.vcas[0].fade = acacia_audio_capture_api::FadeState::new_transition(0.1, 0.7, 29, CurveShape::Linear);
     graph.buses[2].effects.bypass[0] = true;
     run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     run.render(43);
@@ -478,12 +479,12 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
             AudioAutomationPoint {
                 dsp_sample: 0,
                 value: -30.0,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
             AudioAutomationPoint {
                 dsp_sample: 64,
                 value: -3.0,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             },
         ],
         &acacia_audio_core::AudioMemory::default(),

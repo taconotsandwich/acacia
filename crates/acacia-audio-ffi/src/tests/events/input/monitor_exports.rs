@@ -3,8 +3,8 @@
 
 use crate::ffi_types::{FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions};
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::CurveShape;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -82,7 +82,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             start.fade_in,
             AudioFade {
                 seconds: 0.1,
-                shape: FadeShape::EaseOut,
+                shape: CurveShape::EaseOut,
             }
         );
         assert_eq!(monitor_voice(session), Some(voice));
@@ -96,7 +96,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             fade,
             AudioFade {
                 seconds: 0.25,
-                shape: FadeShape::Linear,
+                shape: CurveShape::Linear,
             }
         );
         assert_eq!(monitor_voice(session), None);
@@ -119,7 +119,7 @@ fn a_monitor_is_refused_before_anything_reaches_the_mixer() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
         for (volume, fade_shape, latency_ms, error) in [
-            (1.0, 9, 20, "invalid audio parameter fade shape: must be in 0..=3"),
+            (1.0, 9, 20, "invalid audio parameter fade shape: must be in 0..=6"),
             (
                 1.0,
                 0,

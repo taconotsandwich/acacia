@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_effects::CurveShape;
 
 #[test]
 fn compensation_delays_clock_send_automation_with_its_audio() {
@@ -15,12 +16,12 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                 AudioAutomationPoint {
                     dsp_sample: origin,
                     value: 0.0,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
                 AudioAutomationPoint {
                     dsp_sample: origin + 16,
                     value: 1.0,
-                    shape: FadeShape::Linear,
+                    shape: CurveShape::Linear,
                 },
             ];
             if voice_send {

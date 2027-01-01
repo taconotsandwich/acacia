@@ -152,7 +152,7 @@ public sealed class AudioPresetTests
     [Fact]
     public void EmptyModulatorSlotsPreserveTheIndicesOfLaterSlots()
     {
-        var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123) { Target = new AudioModulationTarget.PlaybackRate() };
+        var modulator = new AudioModulator.Random(0.25f, 0.5f, 2, 123) { Target = new AudioModulationTarget.PlaybackRate() };
         using var scope = new AudioPresetScope(new AudioPreset { Modulators = [null, modulator] });
         var preset = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
         Assert.Equal(2u, preset.ModulatorCount);
@@ -235,7 +235,7 @@ public sealed class AudioPresetTests
                 },
             },
             Sends = new[] { new AudioVoiceSend(AudioBusId.Master, 0.5f, AudioSendTap.PreFader) },
-            Modulators = [new AudioAhdsrModulator(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
+            Modulators = [new AudioModulator.Ahdsr(0.1f, 0.2f, 0.3f, 0.5f, 0.4f)],
         };
         using var scope = new AudioPresetScope(preset);
         FfiAudioPreset value = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);

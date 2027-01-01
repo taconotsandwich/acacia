@@ -1,8 +1,9 @@
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_clock::{AudioFade, FadeShape};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
+use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -235,7 +236,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
             volume: 0.5,
             fade: AudioFade {
                 seconds: -1.0,
-                shape: FadeShape::Linear
+                shape: CurveShape::Linear
             }
         }
         .apply(&mut context)

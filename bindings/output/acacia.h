@@ -677,7 +677,7 @@ struct acacia_audio_ambisonic_options {
 
 struct acacia_midi_access_status {
     uint8_t state;
-    uint8_t sysex_enabled;
+    uint8_t sys_ex_enabled;
 };
 
 struct acacia_midi_articulation {
@@ -4373,7 +4373,7 @@ acacia_status_code acacia_audio_midi_scheduler_status(uint64_t id, acacia_midi_q
 int32_t acacia_audio_midi_scheduler_read(uint64_t id, uint8_t* out, int32_t capacity, acacia_midi_dispatch_info* info);
 acacia_status_code acacia_audio_midi_access_snapshot(acacia_midi_access_status* out, uint64_t* snapshot);
 int32_t acacia_audio_midi_access_error(uint64_t snapshot, uint8_t* out, int32_t capacity);
-acacia_status_code acacia_audio_midi_request_access(uint8_t sysex);
+acacia_status_code acacia_audio_midi_request_access(uint8_t sys_ex);
 acacia_status_code acacia_audio_midi_ports_snapshot(uint8_t direction, uint64_t* out, uint32_t* count);
 int32_t acacia_audio_midi_port_text(uint64_t snapshot, uint32_t index, uint8_t field, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_midi_device_text(uint64_t id, uint8_t field, uint8_t* out, int32_t capacity);

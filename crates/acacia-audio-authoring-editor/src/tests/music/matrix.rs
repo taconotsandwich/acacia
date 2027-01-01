@@ -9,7 +9,7 @@ mod order;
 #[path = "matrix/rows.rs"]
 mod rows;
 
-use acacia_audio::{AudioEventDefinition, AudioFade, FadeShape, Instrument, ParameterKind};
+use acacia_audio::{AudioEventDefinition, AudioFade, CurveShape, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
     stinger::MusicSync, stinger::Stinger, switch::SwitchCase,
@@ -147,11 +147,11 @@ fn saved_rules_reopen_as_typed_beside_all_the_panel_left_alone() {
             sync: MusicSync::NextBeat,
             fade_out: AudioFade {
                 seconds: 0.25,
-                shape: FadeShape::SCurve,
+                shape: CurveShape::SCurve,
             },
             fade_in: AudioFade {
                 seconds: 0.5,
-                shape: FadeShape::EaseOut,
+                shape: CurveShape::EaseOut,
             },
             bridge: Some(BRIDGE.to_owned()),
             destination_marker: Some("mid".to_owned()),

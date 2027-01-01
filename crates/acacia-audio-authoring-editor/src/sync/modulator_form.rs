@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use acacia_audio::engine::ModulatorInternal as _;
 use acacia_audio::{
     AudioBusId, AudioEffectKind, AudioEffectParameterId, AudioLfoWaveform, AudioModulationCombination,
-    AudioModulationTarget, AudioModulator, MAX_MODULATORS,
+    AudioModulationTarget, AudioModulator, AudioSendTap, MAX_MODULATORS,
 };
 use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -91,8 +91,11 @@ pub(super) const COMBINATIONS: [(&str, AudioModulationCombination); 3] = [
     ("replace", AudioModulationCombination::Replace),
 ];
 
-/// A send level target's tap, by whether it is the pre-fader send.
-pub(super) const TAPS: [(&str, bool); 2] = [("pre_fader", true), ("post_fader", false)];
+/// A send level target's tap.
+pub(super) const TAPS: [(&str, AudioSendTap); 2] = [
+    ("pre_fader", AudioSendTap::PreFader),
+    ("post_fader", AudioSendTap::PostFader),
+];
 
 /// The implicit root every project has, which the mixer settings do not list.
 pub(super) const MASTER_ID: AudioBusId = AudioBusId::MASTER;
@@ -158,8 +161,8 @@ pub(super) fn target_text(target: &AudioModulationTarget, buses: &[AudioBusEntry
             acacia_audio_effects::engine::effect_name(parameter.kind()),
             parameter_text(parameter)
         ),
-        AudioModulationTarget::SendLevel { bus, pre_fader } => {
-            format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, pre_fader))
+        AudioModulationTarget::SendLevel { bus, tap } => {
+            format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, tap))
         }
     }
 }
@@ -181,7 +184,7 @@ pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<AudioM
         }),
         ["send_level", bus @ .., tap] if !bus.is_empty() => Ok(AudioModulationTarget::SendLevel {
             bus: parse_bus(&bus.join(" "), buses)?,
-            pre_fader: named(&TAPS, "a send tap", tap)?,
+            tap: named(&TAPS, "a send tap", tap)?,
         }),
         _ => Err(format!(
             "'{}' is not a target: use volume, playback_rate, pan, transposition <amount>, effect_param <slot> <effect> <parameter> <amount> or send_level <bus> <tap>.",
@@ -267,11 +270,11 @@ impl ModulatorForm {
                 ],
             ),
             AudioModulator::Ahdsr {
-                attack,
-                hold,
-                decay,
+                attack_seconds: attack,
+                hold_seconds: hold,
+                decay_seconds: decay,
                 sustain,
-                release,
+                release_seconds: release,
                 ..
             } => (
                 "ahdsr",
@@ -302,8 +305,8 @@ impl ModulatorForm {
                 key_bus,
                 floor_db,
                 ceiling_db,
-                attack,
-                release,
+                attack_seconds: attack,
+                release_seconds: release,
                 min,
                 max,
                 inverted,
@@ -349,11 +352,11 @@ impl ModulatorForm {
                 combination,
             }),
             "ahdsr" => Ok(AudioModulator::Ahdsr {
-                attack: number("Attack", self.text(ATTACK))?,
-                hold: number("Hold", self.text(HOLD))?,
-                decay: number("Decay", self.text(DECAY))?,
+                attack_seconds: number("Attack", self.text(ATTACK))?,
+                hold_seconds: number("Hold", self.text(HOLD))?,
+                decay_seconds: number("Decay", self.text(DECAY))?,
                 sustain: number("Sustain", self.text(SUSTAIN))?,
-                release: number("Release", self.text(RELEASE))?,
+                release_seconds: number("Release", self.text(RELEASE))?,
                 target,
                 combination,
             }),
@@ -374,8 +377,8 @@ impl ModulatorForm {
             }
             "sidechain" => Ok(AudioModulator::Sidechain {
                 key_bus: parse_bus(self.text(KEY_BUS), buses)?,
-                attack: number("Attack", self.text(ATTACK))?,
-                release: number("Release", self.text(RELEASE))?,
+                attack_seconds: number("Attack", self.text(ATTACK))?,
+                release_seconds: number("Release", self.text(RELEASE))?,
                 floor_db: number("Floor", self.text(FLOOR))?,
                 ceiling_db: number("Ceiling", self.text(CEILING))?,
                 min: number("Minimum", self.text(MIN))?,

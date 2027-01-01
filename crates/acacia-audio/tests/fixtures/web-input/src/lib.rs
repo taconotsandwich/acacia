@@ -1,5 +1,6 @@
 #![cfg(target_arch = "wasm32")]
 
+use acacia_audio::engine::AudioClockInternal as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -114,7 +115,7 @@ pub fn start_capture(
         .map_err(|_| JsValue::from_str("expected echo, noise, and gain processing modes"))?;
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        let clock = AudioClock(Arc::clone(&session.app.world.resource::<AudioClock>().0));
+        let clock = AudioClock::from_dsp(Arc::clone(&session.app.world.resource::<AudioClock>().dsp()));
         let memory =
             acacia_audio::engine::AudioState::of(&session.app.world.resource::<acacia_audio::Audio>()).memory();
         let options = AudioInputOptions {
@@ -156,7 +157,7 @@ pub fn resume_audio() -> Result<(), JsValue> {
             .app
             .world
             .resource::<AudioClock>()
-            .0
+            .dsp()
             .resume_session()
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })
@@ -166,7 +167,7 @@ pub fn resume_audio() -> Result<(), JsValue> {
 pub fn pause_mixer(paused: bool) {
     SESSION.with_borrow(|slot| {
         if let Some(session) = slot {
-            session.app.world.resource::<AudioClock>().0.set_paused(paused);
+            session.app.world.resource::<AudioClock>().dsp().set_paused(paused);
         }
     });
 }
@@ -279,7 +280,7 @@ pub fn status() -> String {
             return "{\"alive\":false}".to_string();
         };
         let input = session.input.as_ref();
-        let clock = &session.app.world.resource::<AudioClock>().0;
+        let clock = &session.app.world.resource::<AudioClock>().dsp();
         let format = input.and_then(AudioInputSession::format).map_or_else(
             || "null".to_string(),
             |format| {
@@ -386,7 +387,7 @@ pub fn set_master_volume(volume: f32) -> Result<(), JsValue> {
 pub fn start_output_tone() -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
         let session = slot.as_mut().ok_or_else(|| JsValue::from_str("no session"))?;
-        let rate = session.app.world.resource::<AudioClock>().0.sample_rate();
+        let rate = session.app.world.resource::<AudioClock>().dsp().sample_rate();
         let samples: Vec<f32> = (0..rate)
             .flat_map(|frame| {
                 let value = (frame as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5;

@@ -2,11 +2,11 @@ use super::*;
 use acacia_audio_clock::FadeInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_effects::CurveShape;
 
 use crate::mixer::reclaim::Reclaim;
 
 use acacia_audio_clock::AudioFade;
-use acacia_audio_clock::FadeShape;
 /// A stop waiting for its sample on the output clock.
 #[derive(Debug)]
 pub struct PendingStop {
@@ -17,7 +17,7 @@ pub struct PendingStop {
 
 impl ActiveVoice {
     /// Fade out from the current gain and finish once silent.
-    fn begin_stop(&mut self, duration: u32, shape: FadeShape, sample: u64) {
+    fn begin_stop(&mut self, duration: u32, shape: CurveShape, sample: u64) {
         if let Some(group) = &self.group_start {
             group.cancel();
         }

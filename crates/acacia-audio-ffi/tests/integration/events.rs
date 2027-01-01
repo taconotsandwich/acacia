@@ -1,6 +1,7 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
@@ -108,7 +109,7 @@ fn tick(world: &mut World) {
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
     let mut beat = world
         .remove_resource::<BeatClock>()
-        .unwrap_or_else(|| BeatClock::new(world.resource::<AudioClock>().0.clone()));
+        .unwrap_or_else(|| BeatClock::new(world.resource::<AudioClock>().dsp().clone()));
     events.update(
         &mut audio,
         &mut mixer,

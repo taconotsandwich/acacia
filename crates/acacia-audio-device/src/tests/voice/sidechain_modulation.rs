@@ -18,8 +18,8 @@ use std::sync::Arc;
 fn source(invert: bool) -> AudioModulator {
     AudioModulator::Sidechain {
         key_bus: AudioBusId::from_raw(9),
-        attack: 0.0,
-        release: 0.0,
+        attack_seconds: 0.0,
+        release_seconds: 0.0,
         floor_db: -20.0,
         ceiling_db: 0.0,
         min: 0.0,
@@ -150,8 +150,8 @@ fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
     let render = |chunk| {
         let source = AudioModulator::Sidechain {
             key_bus: AudioBusId::MASTER,
-            attack: 0.0,
-            release: 0.0,
+            attack_seconds: 0.0,
+            release_seconds: 0.0,
             floor_db: -20.0,
             ceiling_db: 0.0,
             min: 0.5,
@@ -218,7 +218,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
             let target = if send {
                 AudioModulationTarget::SendLevel {
                     bus: AudioBusId::MASTER,
-                    pre_fader: true,
+                    tap: AudioSendTap::PreFader,
                 }
             } else {
                 AudioModulationTarget::EffectParameter {
@@ -266,8 +266,8 @@ fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() 
     let render = |chunk| {
         let source = AudioModulator::Sidechain {
             key_bus: AudioBusId::from_raw(9),
-            attack: 0.004,
-            release: 0.02,
+            attack_seconds: 0.004,
+            release_seconds: 0.02,
             floor_db: -40.0,
             ceiling_db: 0.0,
             min: 0.5,
@@ -299,8 +299,8 @@ fn sidechain_pitch_envelope_has_identical_audio_and_progress_across_callbacks() 
 fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
     let source = AudioModulator::Sidechain {
         key_bus: AudioBusId::from_raw(9),
-        attack: 0.0,
-        release: 0.1,
+        attack_seconds: 0.0,
+        release_seconds: 0.1,
         floor_db: -20.0,
         ceiling_db: 0.0,
         min: 0.0,
@@ -324,8 +324,8 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
             &AudioPreset {
                 modulators: vec![Some(AudioModulator::Sidechain {
                     key_bus: AudioBusId::from_raw(u32::MAX),
-                    attack: 0.0,
-                    release: 0.0,
+                    attack_seconds: 0.0,
+                    release_seconds: 0.0,
                     floor_db: -20.0,
                     ceiling_db: 0.0,
                     min: 0.25,
@@ -368,8 +368,8 @@ fn sidechain_level_mapping_validates_ranges_and_roundtrips() {
         assert!(
             AudioModulator::Sidechain {
                 key_bus: AudioBusId::from_raw(9),
-                attack,
-                release,
+                attack_seconds: attack,
+                release_seconds: release,
                 floor_db,
                 ceiling_db,
                 min: 0.0,

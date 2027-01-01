@@ -20,11 +20,11 @@ fn lfo() -> AudioModulator {
 
 fn envelope() -> AudioModulator {
     AudioModulator::Ahdsr {
-        attack: 0.01,
-        hold: 0.0,
-        decay: 0.1,
+        attack_seconds: 0.01,
+        hold_seconds: 0.0,
+        decay_seconds: 0.1,
         sustain: 0.5,
-        release: 0.2,
+        release_seconds: 0.2,
         target: AudioModulationTarget::Pan,
         combination: AudioModulationCombination::Add,
     }

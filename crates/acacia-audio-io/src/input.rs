@@ -1,6 +1,7 @@
 //! Microphone capture sessions and shared platform permission.
 
 use acacia_audio_clock::AudioClock;
+use acacia_audio_clock::AudioClockInternal as _;
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioInputPermission;
@@ -266,7 +267,7 @@ impl AudioInput {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<AudioInputSession, AudioError> {
         options.validate()?;
-        if clock.0.manual_output() && !self.runs_beside_a_manual_render() {
+        if clock.dsp().manual_output() && !self.runs_beside_a_manual_render() {
             return Err(AudioError::InvalidParameter {
                 name: "output_mode",
                 reason: "live input cannot start during manual rendering",
@@ -279,7 +280,7 @@ impl AudioInput {
         if self.permission_state != acacia_audio_core::AudioInputPermission::Granted {
             return Err(AudioError::InputPermission(self.permission_state));
         }
-        let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
+        let sample_rate = options.sample_rate.unwrap_or_else(|| clock.dsp().sample_rate());
         let (owner, reader, device) = self.open_device(options, clock, sample_rate, memory)?;
         let capture_channels = options.capture_channels(device.channels)?;
         let format = AudioInputFormat {
@@ -317,7 +318,7 @@ impl AudioInput {
             let (reader, device) = microphone.open(options, memory)?;
             return Ok((None, reader, device));
         }
-        let opened = backend::open(options, Arc::clone(&clock.0), sample_rate, memory)?;
+        let opened = backend::open(options, Arc::clone(&clock.dsp()), sample_rate, memory)?;
         Ok((Some(opened.owner), opened.reader, opened.device))
     }
 

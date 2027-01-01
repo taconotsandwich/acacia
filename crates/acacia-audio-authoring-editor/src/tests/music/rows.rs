@@ -1,8 +1,8 @@
 //! Every table reads back what it shows, and leaves the rest of a document alone.
 
 use acacia_audio::{
-    AudioEventDefinition, AudioFade, AudioTimeStretchQuality, AudioTransitionLatePolicy, EventCommand, EventLayer,
-    EventTransition, FadeShape, Instrument, Quantization, TransitionDestination,
+    AudioEventDefinition, AudioFade, AudioTimeStretchQuality, AudioTransitionLatePolicy, CurveShape, EventCommand,
+    EventLayer, EventTransition, Instrument, Quantization, TransitionDestination,
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
@@ -64,7 +64,7 @@ fn actions_read_back_in_the_order_the_runtime_takes_them() {
     assert!(matches!(
         &actions[4].command,
         EventCommand::StopEvent { fade, .. }
-            if fade.seconds == 0.25 && fade.shape == FadeShape::EaseIn
+            if fade.seconds == 0.25 && fade.shape == CurveShape::EaseIn
     ));
     let shown = actions_text(&actions);
     assert_eq!(parse_actions(&shown).unwrap(), actions);

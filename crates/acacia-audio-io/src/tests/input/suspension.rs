@@ -71,7 +71,7 @@ fn opening_live_input_in_manual_mode_fails_before_permission_or_device_access() 
     assert!(matches!(
         input.open(
             &Default::default(),
-            &AudioClock(clock),
+            &AudioClock::from_dsp(clock),
             &acacia_audio_core::AudioMemory::default()
         ),
         Err(AudioError::InvalidParameter {

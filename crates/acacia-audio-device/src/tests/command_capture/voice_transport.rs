@@ -5,6 +5,7 @@ use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::channels::AudioChannelMixMatrix;
 use acacia_audio_core::channels::AudioSpeakerLayout;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::mixer::state::reverb_zones::ReverbSends;
 use acacia_audio_spatial::spatial::PreparedAttenuation;
 use acacia_audio_spatial::{
@@ -118,7 +119,7 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
         }),
         fades: std::array::from_fn(|index| {
             if index == 0 {
-                FadeState::new_transition(0.13, 0.37, 409, FadeShape::SCurve)
+                FadeState::new_transition(0.13, 0.37, 409, CurveShape::SCurve)
             } else {
                 FadeState::new_instant(0.0)
             }
