@@ -144,7 +144,7 @@ impl WorldView for UnavailableWorldView {
     }
 
     fn ray_at(&self, _x: f32, _y: f32) -> ([f32; 3], [f32; 3]) {
-        ([0.0; 3], [0.0; 3])
+        ([0.0; 3], [0.0, 0.0, -1.0])
     }
 
     fn screen_point(&self, _world: [f32; 3]) -> Option<[i32; 2]> {

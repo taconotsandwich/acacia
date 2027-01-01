@@ -95,6 +95,8 @@ pub trait WorldView {
     fn present_ring_frame(&mut self, ring: &FrameRing) -> Presentation;
     fn profiler_snapshot(&self, selected: Option<u64>) -> ProfilerSnapshot;
     fn profiling_enabled(&self) -> bool;
+    /// The world ray (origin, unit direction) under render-buffer pixel
+    /// `(x, y)`.
     fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]);
     fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), WorldViewError>;
     fn refresh_imported_assets(

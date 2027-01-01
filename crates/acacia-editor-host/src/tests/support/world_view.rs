@@ -431,7 +431,7 @@ impl WorldView for TestWorldView {
     }
 
     fn ray_at(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
-        self.pointer_ray.map_or(([0.0; 3], [0.0; 3]), |ray| ray(x, y))
+        self.pointer_ray.map_or(([0.0; 3], [0.0, 0.0, -1.0]), |ray| ray(x, y))
     }
 
     fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), crate::world_view::WorldViewError> {
