@@ -11,7 +11,7 @@ public static class HandleFixture
     internal static void Log(string message) => System.IO.File.AppendAllText(MARKER, message + "\n");
 }
 
-[EditorTool("fixture.handles.move3d", Name = "Move Handle 3D", Icon = "assets/icons/move.png")]
+[EditorTool("fixture.handles.move3d", DisplayName = "Move Handle 3D", Icon = "assets/icons/move.png")]
 public sealed class MoveHandle3DTool : EditorTool
 {
     private Vector3 _localField = Vector3.Zero;
@@ -79,7 +79,7 @@ public sealed class MoveHandle3DTool : EditorTool
     protected override void OnWillBeDeactivated() => HandleFixture.Log("deactivated");
 }
 
-[EditorTool("fixture.handles.clamp", Name = "Clamp Handle", Icon = "assets/icons/clamp.png")]
+[EditorTool("fixture.handles.clamp", DisplayName = "Clamp Handle", Icon = "assets/icons/clamp.png")]
 public sealed class ClampHandleTool : EditorTool
 {
     private Vector3 _pos = new(1f, 0f, 0f);
@@ -104,7 +104,7 @@ public sealed class ClampHandleTool : EditorTool
     }
 }
 
-[EditorTool("fixture.handles.disappear", Name = "Disappearing Handle", Icon = "assets/icons/vanish.png")]
+[EditorTool("fixture.handles.disappear", DisplayName = "Disappearing Handle", Icon = "assets/icons/vanish.png")]
 public sealed class DisappearingHandleTool : EditorTool
 {
     private bool _show = true;
@@ -131,7 +131,7 @@ public sealed class DisappearingHandleTool : EditorTool
     }
 }
 
-[EditorTool("fixture.handles.throw", Name = "Throwing Handle", Icon = "assets/icons/throw.png")]
+[EditorTool("fixture.handles.throw", DisplayName = "Throwing Handle", Icon = "assets/icons/throw.png")]
 public sealed class ThrowingHandleTool : EditorTool
 {
     private bool _shouldThrow = true;
@@ -163,7 +163,7 @@ public sealed class ThrowingHandleTool : EditorTool
     }
 }
 
-[EditorTool("fixture.handles.duplicate", Name = "Duplicate Handle", Icon = "assets/icons/dup.png")]
+[EditorTool("fixture.handles.duplicate", DisplayName = "Duplicate Handle", Icon = "assets/icons/dup.png")]
 public sealed class DuplicateHandleTool : EditorTool
 {
     protected override void OnDraw(ToolDrawContext draw)
@@ -173,7 +173,7 @@ public sealed class DuplicateHandleTool : EditorTool
     }
 }
 
-[EditorTool("fixture.handles.2d", Name = "Handle 2D", Icon = "assets/icons/move2d.png")]
+[EditorTool("fixture.handles.2d", DisplayName = "Handle 2D", Icon = "assets/icons/move2d.png")]
 public sealed class Handle2DTool : EditorTool
 {
     protected override void OnDraw(ToolDrawContext draw)
@@ -210,7 +210,7 @@ public sealed class Handle2DTool : EditorTool
     }
 }
 
-[EditorTool("fixture.handles.select_on_start", Name = "Select On Start", Icon = "assets/icons/move.png")]
+[EditorTool("fixture.handles.select_on_start", DisplayName = "Select On Start", Icon = "assets/icons/move.png")]
 public sealed class SelectOnStartTool : EditorTool
 {
     protected override void OnDraw(ToolDrawContext draw)

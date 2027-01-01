@@ -14,7 +14,7 @@ namespace Acacia.Editor.Terrain2D;
 
 [EditorTool(
     "acacia.terrain2d.shape",
-    Name = "Edit Shape",
+    DisplayName = "Edit Shape",
     ComponentTarget = typeof(Acacia.Engine.Terrain2D.Terrain2D),
     Icon = "builtin:shape-edit"
 )]

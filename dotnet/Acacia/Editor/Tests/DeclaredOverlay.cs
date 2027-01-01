@@ -2,7 +2,7 @@ using Acacia.Editor.Viewports;
 
 namespace Acacia.Editor.Tests;
 
-[Overlay(Id, Title = "Declared Overlay", DefaultDisplay = true)]
+[Overlay(Id, DisplayName = "Declared Overlay", DefaultDisplay = true)]
 public sealed class DeclaredOverlay : EditorOverlay
 {
     public const string Id = "acacia.tests.declared-overlay";

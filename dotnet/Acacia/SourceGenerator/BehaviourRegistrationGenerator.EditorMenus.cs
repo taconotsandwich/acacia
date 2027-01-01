@@ -352,12 +352,12 @@ namespace Acacia.SourceGenerator
 
             string type = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             run =
-                "global::Acacia.Editor.EditorDeclarationTable.MissingAssetActionContext("
+                "global::Acacia.Editor.CompilerServices.EditorDeclarationTable.MissingAssetActionContext("
                 + MenuCommandLiteral(path)
                 + ")";
             assetHandler = compilation.IsSymbolAccessibleWithin(method, compilation.Assembly)
                 ? "static context => " + type + "." + method.Name + "(context)"
-                : "global::Acacia.Editor.EditorDeclarationTable.StaticAssetAction(typeof("
+                : "global::Acacia.Editor.CompilerServices.EditorDeclarationTable.StaticAssetAction(typeof("
                     + type
                     + "), "
                     + SymbolDisplay.FormatLiteral(method.Name, true)
@@ -515,7 +515,7 @@ namespace Acacia.SourceGenerator
             if (compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
                 return "static () => " + type + "." + method.Name + "()";
 
-            return "global::Acacia.Editor.EditorDeclarationTable."
+            return "global::Acacia.Editor.CompilerServices.EditorDeclarationTable."
                 + (predicate ? "StaticPredicate" : "StaticAction")
                 + "(typeof("
                 + type

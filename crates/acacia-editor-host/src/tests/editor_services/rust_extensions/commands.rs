@@ -471,24 +471,24 @@ public static class CombinedCommandsFixture
     [OnCodeInitializing]
     private static void Init()
     {{
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.command", "C# Fixture Command", "Fixture", "Runs in C#"),
             ctx =>
             {{
                 var mode = ctx.Arguments.TryGetValue("mode", out var value) ? value : "plain";
                 Log("cs:" + mode);
             }});
-        EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Fixture/C# Command", "fixture.cs.command", -5));
-        EditorCommands.RegisterShortcut(new ShortcutBinding("fixture.cs.command", "Ctrl+Alt+C"));
-        EditorCommands.Register(
+        EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Fixture/C# Command", "fixture.cs.command", -5));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("fixture.cs.command", "Ctrl+Alt+C"));
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.add-runtime", "Add Runtime", "Fixture", "Adds a runtime command"),
             _ =>
             {{
-                _runtimeHandle = EditorCommands.Register(
+                _runtimeHandle = EditorCommandRegistry.Register(
                     new CommandDescriptor("fixture.cs.runtime", "Runtime C# Command", "Fixture", "Added later"),
                     _ => Log("cs:runtime"));
             }});
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.cs.remove-runtime", "Remove Runtime", "Fixture", "Disposes runtime command"),
             _ =>
             {{

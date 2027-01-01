@@ -39,24 +39,23 @@ public static class FixtureHooks
                 "Fixture",
                 DockArea.Right),
             () => new FixtureWindow());
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor(
                 "fixture.command.clear",
                 "Clear Fixture Notes",
                 "Fixture",
                 "Clear the fixture notes window"),
             _ => { });
-        EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Fixture/Clear Notes", "fixture.command.clear", 10));
-        EditorCommands.RegisterShortcut(new ShortcutBinding("fixture.command.clear", "Ctrl+Shift+K"));
-        EditorCreateMenu.Register(new NodeCreationDescriptor(
+        EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Fixture/Clear Notes", "fixture.command.clear", 10));
+        EditorCommandRegistry.RegisterShortcut(new ShortcutBinding("fixture.command.clear", "Ctrl+Shift+K"));
+        NodeCreationRegistry.Register(new NodeCreationDescriptor(
             "fixture.create.sprite",
             "Create/Fixture Sprite",
             "Fixture Sprite",
             NodeDimension.D2,
             new[] { new ComponentTypeRef("FixtureSprite", "Fixture Sprite") },
             "photo",
-            20,
-            NodeCreationPlacement.None));
+            20));
         AssetActionRegistry.Register(
             new AssetActionDescriptor(
                 "fixture.asset.reimport",
@@ -82,7 +81,7 @@ public abstract class FixtureTurret : AcaciaScript
 
 [EditorTool(
     "fixture.tool.move",
-    Name = "Fixture Move",
+    DisplayName = "Fixture Move",
     Dimensions = EditorTargetDimensions.D2,
     Icon = "assets/icons/fixture-move.png",
     Order = 30)]
@@ -94,12 +93,12 @@ public sealed class FixtureWindow : EditorWindow
 {
 }
 
-[Overlay("fixture.overlay.stats", Title = "Fixture Stats", DefaultDisplay = true)]
+[Overlay("fixture.overlay.stats", DisplayName = "Fixture Stats", DefaultDisplay = true)]
 public sealed class FixtureOverlay : EditorOverlay
 {
 }
 
-[SettingsPage("Project/Fixture", Scope = SettingsScope.User, Keywords = new[] { "fixture", "notes" })]
+[SettingsPage("Project/Fixture", Keywords = new[] { "fixture", "notes" })]
 public sealed class FixtureSettings : SettingsPage
 {
 }

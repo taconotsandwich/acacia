@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;

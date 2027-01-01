@@ -10,6 +10,7 @@ fn bake_source(marker: &Path) -> String {
         r#"
 using Acacia.Editor;
 using Acacia.Editor.World;
+using Acacia.Editor.Windows;
 public static class BakeMenu {{
     [MenuItem("Fixture/Bake", Shortcut = "Ctrl+Shift+B")]
     private static void Bake() => System.IO.File.WriteAllText({}, "baked");

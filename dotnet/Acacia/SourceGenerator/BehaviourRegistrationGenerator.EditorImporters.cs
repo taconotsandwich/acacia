@@ -14,14 +14,14 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string EditorAssetsNamespace = EditorNamespace + ".Assets";
-        private const int DefaultAssetImporterVersion = 0;
+        private const string DefaultAssetImporterVersion = "0";
         private const string AssetImporterAttributeName = "AssetImporterAttribute";
 
         private sealed class EditorImporterModel : EditorDeclarationModel
         {
             public EditorImporterModel(
                 string id,
-                int version,
+                string version,
                 string package,
                 string[] extensions,
                 string codeName,
@@ -37,7 +37,7 @@ namespace Acacia.SourceGenerator
             }
 
             public string Id { get; }
-            public int Version { get; }
+            public string Version { get; }
             public string Package { get; }
             public string[] Extensions { get; }
             public string CodeName { get; }
@@ -105,11 +105,11 @@ namespace Acacia.SourceGenerator
         {
             string? id =
                 attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
-            int version = DefaultAssetImporterVersion;
+            string version = DefaultAssetImporterVersion;
             var extensions = new List<string>();
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
-                if (argument.Key == "Version" && argument.Value.Value is int value)
+                if (argument.Key == "Version" && argument.Value.Value is string value)
                     version = value;
                 else if (argument.Key == "Extensions" && argument.Value.Kind == TypedConstantKind.Array)
                     extensions.AddRange(
@@ -124,8 +124,10 @@ namespace Acacia.SourceGenerator
                 error = $"[AssetImporter] id '{id}' must be nonempty lowercase letters, digits, '-', '_', '.' or ':'.";
             else if (importerIds.Contains(id))
                 error = $"[AssetImporter] id '{id}' is already declared in this assembly.";
-            else if (version < 0)
-                error = $"[AssetImporter] '{id}' version {version} must be non-negative.";
+            else if (version.Length == 0 || version.Trim() != version || version.Any(char.IsControl))
+                error =
+                    $"[AssetImporter] '{id}' version '{version}' must be nonempty text without surrounding whitespace "
+                    + "or control characters.";
             else if (extensions.Count == 0)
                 error = $"[AssetImporter] '{id}' must own at least one extension.";
             else if (package.Length == 0 || !IsCanonicalImporterToken(package))
@@ -185,12 +187,7 @@ namespace Acacia.SourceGenerator
                     .Append(">(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
                     .Append(SymbolDisplay.FormatLiteral(importer.Id, true))
                     .Append(", ")
-                    .Append(
-                        SymbolDisplay.FormatLiteral(
-                            importer.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                            true
-                        )
-                    )
+                    .Append(SymbolDisplay.FormatLiteral(importer.Version, true))
                     .Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(importer.Package, true))
                     .Append(", ")

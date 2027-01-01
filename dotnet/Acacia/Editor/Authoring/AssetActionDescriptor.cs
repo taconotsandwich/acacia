@@ -10,7 +10,7 @@ public sealed record AssetActionDescriptor(
     string MenuPath,
     string DisplayName,
     IReadOnlyList<string> Extensions,
-    string IconId,
+    string Icon,
     int Order,
     string? CommandId = null
 );

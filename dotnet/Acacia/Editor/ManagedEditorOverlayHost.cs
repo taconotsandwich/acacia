@@ -231,7 +231,7 @@ internal sealed class ManagedEditorOverlayHost
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(factory);
         ManagedEditorDeclarationHost.RequireId(descriptor.Id, "editor overlay id");
-        ManagedEditorDeclarationHost.RequireText(descriptor.Title, "editor overlay title");
+        ManagedEditorDeclarationHost.RequireText(descriptor.DisplayName, "editor overlay display name");
         var registration = new OverlayRegistration(descriptor, factory);
         if (!_registrations.TryAdd(descriptor.Id, registration))
         {

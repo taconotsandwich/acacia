@@ -47,7 +47,7 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? windowBase
         )
         {
-            AttributeData? attribute = EditorClassAttribute(type, "EditorWindowAttribute", EditorNamespace);
+            AttributeData? attribute = EditorClassAttribute(type, "EditorWindowAttribute", EditorWindowsNamespace);
             if (attribute is null)
                 return null;
 
@@ -66,7 +66,7 @@ namespace Acacia.SourceGenerator
             if (error is null && !ids.Add(id!))
                 error = $"[EditorWindow] class '{name}': window id '{id}' is already declared in this assembly.";
 
-            string title = type.Name;
+            string displayName = type.Name;
             string category = "General";
             string? dock = "Right";
             string? instances = "Single";
@@ -74,11 +74,11 @@ namespace Acacia.SourceGenerator
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
                 if (
-                    argument.Key == "Title"
+                    argument.Key == "DisplayName"
                     && argument.Value.Value is string value
                     && !string.IsNullOrWhiteSpace(value)
                 )
-                    title = value;
+                    displayName = value;
                 else if (argument.Key == "Category" && argument.Value.Value is string group)
                     category = group;
                 else if (argument.Key == "Dock" && argument.Value.Value is int area)
@@ -117,7 +117,7 @@ namespace Acacia.SourceGenerator
                 + ".EditorWindowDescriptor("
                 + SymbolDisplay.FormatLiteral(id!, true)
                 + ", "
-                + SymbolDisplay.FormatLiteral(title, true)
+                + SymbolDisplay.FormatLiteral(displayName, true)
                 + ", "
                 + SymbolDisplay.FormatLiteral(category, true)
                 + ", global::"

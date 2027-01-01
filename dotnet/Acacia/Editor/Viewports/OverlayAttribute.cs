@@ -13,8 +13,8 @@ public sealed class OverlayAttribute : Attribute
     /// <summary>The overlay's stable id.</summary>
     public string Id { get; }
 
-    /// <summary>The title the viewport shows for the overlay; the class name when empty.</summary>
-    public string Title { get; set; } = string.Empty;
+    /// <summary>The name the viewport shows for the overlay; the class name when empty.</summary>
+    public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Whether the overlay is displayed until the user hides it.</summary>
     public bool DefaultDisplay { get; set; }

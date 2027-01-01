@@ -11,7 +11,7 @@ namespace Acacia.Editor.Terrain3D;
 
 [EditorTool(
     "acacia.terrain3d.sculpt",
-    Name = "Sculpt Terrain",
+    DisplayName = "Sculpt Terrain",
     ComponentTarget = typeof(Acacia.Engine.Terrain3D.Terrain3D),
     Icon = "builtin:terrain-sculpt",
     Dimensions = EditorTargetDimensions.D3

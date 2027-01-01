@@ -161,11 +161,10 @@
     <Compile Include="Assets/AssetImportOutput.cs" />
     <Compile Include="Assets/AssetImporterEntry.cs" />
     <Compile Include="Authoring/EditorTargetDimensions.cs" />
-    <Compile Include="Authoring/NodeCreationPlacement.cs" />
     <Compile Include="Authoring/NodeCreationDescriptor.cs" />
     <Compile Include="Authoring/EditorToolDescriptor.cs" />
-    <Compile Include="Authoring/EditorCreateMenu.cs" />
-    <Compile Include="Authoring/EditorTools.cs" />
+    <Compile Include="Authoring/NodeCreationRegistry.cs" />
+    <Compile Include="Authoring/EditorToolRegistry.cs" />
     <Compile Include="Authoring/BuiltinEditorDeclarations.cs" />
     <Compile Include="Authoring/AssetActionDescriptor.cs" />
     <Compile Include="Authoring/AssetActionContext.cs" />
@@ -210,14 +209,14 @@
     <Compile Include="OnExitingEditModeAttribute.cs" />
     <Compile Include="OnExitingPlayModeAttribute.cs" />
     <Compile Include="OnEnteringEditModeAttribute.cs" />
-    <Compile Include="MenuItemAttribute.cs" />
-    <Compile Include="ShortcutAttribute.cs" />
+    <Compile Include="Windows/MenuItemAttribute.cs" />
+    <Compile Include="Windows/ShortcutAttribute.cs" />
     <Compile Include="CodeLoadReason.cs" />
     <Compile Include="CodeUnloadReason.cs" />
-    <Compile Include="EditorHook.cs" />
-    <Compile Include="EditorDeclarationTableAttribute.cs" />
-    <Compile Include="EditorDeclarationSource.cs" />
-    <Compile Include="EditorDeclarationTable.cs" />
+    <Compile Include="CompilerServices/EditorHook.cs" />
+    <Compile Include="CompilerServices/EditorDeclarationTableAttribute.cs" />
+    <Compile Include="CompilerServices/EditorDeclarationSource.cs" />
+    <Compile Include="CompilerServices/EditorDeclarationTable.cs" />
     <Compile Include="EditorHookEntry.cs" />
     <Compile Include="EditorCommandEntry.cs" />
     <Compile Include="EditorMenuValidatorEntry.cs" />
@@ -371,7 +370,7 @@
     <Compile Include="Authoring/ToolKeyEvent.cs" />
     <Compile Include="Authoring/EditorToolHost.cs" />
     <Compile Include="Authoring/EditorToolEntry.cs" />
-    <Compile Include="EditorWindowAttribute.cs" />
+    <Compile Include="Windows/EditorWindowAttribute.cs" />
     <Compile Include="Inspection/CustomComponentEditorAttribute.cs" />
     <Compile Include="Inspection/CustomFieldDrawerAttribute.cs" />
     <Compile Include="Inspection/FieldDrawer.cs" />
@@ -460,7 +459,7 @@
     <Compile Include="Windows/EditorWindow.cs" />
     <Compile Include="Windows/EditorWindowRegistry.cs" />
     <Compile Include="Windows/EditorWindows.cs" />
-    <Compile Include="Windows/EditorCommands.cs" />
+    <Compile Include="Windows/EditorCommandRegistry.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Authoring/ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />

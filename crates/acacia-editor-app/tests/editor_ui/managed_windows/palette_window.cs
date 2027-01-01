@@ -3,7 +3,7 @@ using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.UI;
 
-[EditorWindow("fixture.palette", Title = "Palette", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple, Opens = new[] { "PaletteSwatch|acaciadata|0" })]
+[EditorWindow("fixture.palette", DisplayName = "Palette", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple, Opens = new[] { "PaletteSwatch|acaciadata|0" })]
 public sealed class PaletteWindow : EditorWindow
 {
     private EditorGui? gui;

@@ -5,7 +5,7 @@ using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Tilemap;
 
-[Overlay("acacia.tilemap.palette", Title = "Tiles", DefaultDisplay = true)]
+[Overlay("acacia.tilemap.palette", DisplayName = "Tiles", DefaultDisplay = true)]
 internal sealed class TilemapPaletteOverlay : EditorOverlay
 {
     private static readonly string[] TransformContainers = ["transform-2d", "transform-3d"];

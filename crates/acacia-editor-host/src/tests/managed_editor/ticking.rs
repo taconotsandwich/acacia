@@ -129,7 +129,7 @@ const REFRESH_WRITE_SOURCE: &str = r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-[EditorWindow("fixture.refresh-window", Title = "Refresh Window")]
+[EditorWindow("fixture.refresh-window", DisplayName = "Refresh Window")]
 public sealed class RefreshWindow : EditorWindow
 {
     internal static RefreshWindow? Current;

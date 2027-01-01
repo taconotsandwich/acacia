@@ -12,7 +12,7 @@ public partial class SourceGeneratorTests
 
             namespace Studio
             {
-                [AssetImporter("acme.csv-table", Version = int.MaxValue, Extensions = new[] { ".CSV", "tsv" })]
+                [AssetImporter("acme.csv-table", Version = "2.1-beta", Extensions = new[] { ".CSV", "tsv" })]
                 public sealed class CsvTableImporter : AssetImporter
                 {
                     public override void Import(AssetImportContext context) { }
@@ -29,12 +29,12 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
-        int defaultVersion = new global::Acacia.Editor.Assets.AssetImporterAttribute("acme.notes").Version;
+        string defaultVersion = new global::Acacia.Editor.Assets.AssetImporterAttribute("acme.notes").Version;
         fixture.Run(declared =>
             Assert.Equal(
                 new[]
                 {
-                    "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Studio.CsvTableImporter",
+                    "importer acme.csv-table 2.1-beta editordeclarationfixture csv,tsv Studio.CsvTableImporter",
                     $"importer acme.notes {defaultVersion} editordeclarationfixture note Studio.NotesImporter",
                 },
                 declared.Entries
@@ -90,7 +90,7 @@ public partial class SourceGeneratorTests
                 public override void Import(AssetImportContext context) { }
             }
 
-            [AssetImporter("acme.zero", Version = int.MinValue, Extensions = new[] { "zero" })]
+            [AssetImporter("acme.zero", Version = " 1", Extensions = new[] { "zero" })]
             public sealed class ZeroImporter : AssetImporter
             {
                 public override void Import(AssetImportContext context) { }
@@ -126,7 +126,7 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("extension '.' must be letters, digits"));
         Assert.Contains(messages, message => message.Contains("extension '..csv' must be letters, digits"));
         Assert.Contains(messages, message => message.Contains("declares extension 'csv' more than once"));
-        Assert.Contains(messages, message => message.Contains("'acme.zero' version -2147483648 must be non-negative"));
+        Assert.Contains(messages, message => message.Contains("'acme.zero' version ' 1' must be nonempty text"));
         Assert.Contains(messages, message => message.Contains("id 'acme.twice' is already declared in this assembly"));
     }
 
@@ -151,7 +151,7 @@ public partial class SourceGeneratorTests
                     public int MaxWidth;
                 }
 
-                [AssetImporter("acme.rich-csv", Version = 1, Extensions = new[] { ".rcsv" })]
+                [AssetImporter("acme.rich-csv", Version = "1", Extensions = new[] { ".rcsv" })]
                 public sealed class RichCsvImporter : AssetImporter
                 {
                     [InspectorName("Trim Cells")]

@@ -708,7 +708,7 @@ fn kept_window_source(marker: &Path, conflict: bool) -> String {
     let hook = if conflict {
         r#"[OnCodeInitializing]
     private static void Conflict() =>
-        EditorCommands.Register(new CommandDescriptor("conflict.command", "Conflict", "Tests", ""), _ => { });"#
+        EditorCommandRegistry.Register(new CommandDescriptor("conflict.command", "Conflict", "Tests", ""), _ => { });"#
     } else {
         ""
     };

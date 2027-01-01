@@ -10,7 +10,7 @@ using Acacia.Engine.UI;
 // managed API, so both are held to the same behavior of the host routes.
 [EditorWindow(
     "fixture.audio-documents",
-    Title = "Audio Documents",
+    DisplayName = "Audio Documents",
     Category = "Tools",
     Dock = DockArea.Right,
     Opens = new[]

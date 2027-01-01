@@ -102,11 +102,7 @@ namespace Acacia.SourceGenerator
             AttributeData? declared
         )
         {
-            INamedTypeSymbol? attributedType = declared is { ConstructorArguments: { Length: 1 } }
-                ? declared.ConstructorArguments[0].Value as INamedTypeSymbol
-                : null;
-            bool declaredDescriptorKey =
-                declared is { ConstructorArguments: { Length: 1 } } && declared.ConstructorArguments[0].Value is string;
+            bool declaredDescriptorKey = declared is { ConstructorArguments: { Length: 1 } };
             string name = type.ToDisplayString();
             string? error = null;
             if (IsInGenericType(type))
@@ -119,10 +115,6 @@ namespace Acacia.SourceGenerator
                     $"Component editor '{name}' uses a descriptor key in [CustomComponentEditor] but derives from "
                     + $"ComponentEditor<{component.ToDisplayString()}>; derive directly from ComponentEditor to target "
                     + "a descriptor key.";
-            else if (declared is not null && !SymbolEqualityComparer.Default.Equals(attributedType, component))
-                error =
-                    $"Component editor '{name}' targets '{attributedType?.ToDisplayString() ?? "unknown"}' in "
-                    + $"[CustomComponentEditor] but derives from ComponentEditor<{component.ToDisplayString()}>.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error =
                     $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected "

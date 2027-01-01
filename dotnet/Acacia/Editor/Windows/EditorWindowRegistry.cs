@@ -11,7 +11,7 @@ public static class EditorWindowRegistry
         Func<EditorWindow> factory
     ) => EditorApi.NativeHost.Windows.Register(windowType, descriptor, factory);
 
-    public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
+    public static IReadOnlyList<EditorWindowDescriptor> GetAll() =>
         EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(
             RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
         );

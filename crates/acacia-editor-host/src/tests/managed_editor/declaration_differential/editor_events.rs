@@ -45,6 +45,7 @@ fn extension_command_runs_during_play() {
         &format!(
             r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 public static class PlayCommand {{
     [MenuItem("Fixture/Log Play State")]
     private static void Log() =>

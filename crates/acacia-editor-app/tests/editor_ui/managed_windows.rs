@@ -475,7 +475,7 @@ using Acacia.Editor;
 using Acacia.Editor.Windows;
 using Acacia.Engine.UI;
 
-[EditorWindow("fixture.remount-probe", Title = "Remount", Category = "Tools", Dock = DockArea.Right)]
+[EditorWindow("fixture.remount-probe", DisplayName = "Remount", Category = "Tools", Dock = DockArea.Right)]
 public sealed class RemountProbeWindow : EditorWindow
 {
     private int _mounts;

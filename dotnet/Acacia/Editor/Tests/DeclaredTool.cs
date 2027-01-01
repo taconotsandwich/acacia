@@ -5,7 +5,7 @@ namespace Acacia.Editor.Tests;
 
 [EditorTool(
     Id,
-    Name = "Declared",
+    DisplayName = "Declared",
     Icon = "assets/icons/declared.png",
     ComponentTarget = typeof(Camera3D),
     Order = 4,

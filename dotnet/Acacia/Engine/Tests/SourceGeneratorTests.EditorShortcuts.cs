@@ -23,6 +23,7 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(
             $$"""
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
             public static class Tools
             {
                 [Shortcut("tools.next", {{literal}})]
@@ -50,6 +51,7 @@ public partial class SourceGeneratorTests
     {
         string source = $$"""
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
             public static class Tools
             {
                 [MenuItem("Tools/Bake", Shortcut = "{{chord}}")]

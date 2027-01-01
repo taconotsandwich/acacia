@@ -13,7 +13,7 @@ namespace Acacia.Editor.Tilemap2D;
 
 [EditorTool(
     "acacia.tilemap2d.paint",
-    Name = "Paint Tiles",
+    DisplayName = "Paint Tiles",
     ComponentTarget = typeof(Acacia.Engine.Tilemap2D.Tilemap2D),
     Icon = "builtin:tilemap-paint",
     Dimensions = EditorTargetDimensions.D2
@@ -37,7 +37,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
     public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
     public override IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets => _autoTileSets;
 
-    public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap2DPaintTool>();
+    public override void ActivateFromPalette() => EditorToolRegistry.SetActive<Tilemap2DPaintTool>();
 
     protected override bool CanInteract => _data is not null && _grid.TileWidth > 0 && _grid.TileHeight > 0;
 

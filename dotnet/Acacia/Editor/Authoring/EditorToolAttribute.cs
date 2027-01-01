@@ -14,7 +14,7 @@ public sealed class EditorToolAttribute : Attribute
     public string Id { get; }
 
     /// <summary>The toolbar name; the class name when not given.</summary>
-    public string? Name { get; set; }
+    public string? DisplayName { get; set; }
 
     /// <summary>The toolbar image, which every tool needs: a project asset path.</summary>
     public string Icon { get; set; } = string.Empty;

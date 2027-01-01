@@ -2,7 +2,7 @@ using Acacia.Editor.Settings;
 
 namespace Acacia.Editor.Tests;
 
-[SettingsPage(Path, Scope = SettingsScope.User, Keywords = new[] { "acme", "grid" })]
+[SettingsPage(Path, Keywords = new[] { "acme", "grid" })]
 public sealed class DeclaredSettingsPage : SettingsPage
 {
     public const string Path = "Preferences/Acacia Tests";

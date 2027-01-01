@@ -10,7 +10,7 @@ using Acacia.Editor.Windows;
 public static class UndoScopeFixture {
     [OnCodeInitializing]
     public static void Initialize() {
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.undo.leave_open", "Leave Scope Open", "Fixture", ""),
             _ => { EditorUndo.BeginOperationScope("Left open"); });
     }

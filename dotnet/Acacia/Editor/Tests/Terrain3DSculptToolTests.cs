@@ -30,7 +30,7 @@ public sealed class Terrain3DSculptToolTests : IDisposable
 
         var attr = Assert.Single(toolType.GetCustomAttributes<EditorToolAttribute>(inherit: false));
         Assert.Equal("acacia.terrain3d.sculpt", attr.Id);
-        Assert.Equal("Sculpt Terrain", attr.Name);
+        Assert.Equal("Sculpt Terrain", attr.DisplayName);
         Assert.Equal("builtin:terrain-sculpt", attr.Icon);
         Assert.NotEqual("builtin:tilemap-paint", attr.Icon);
         Assert.Equal(EditorTargetDimensions.D3, attr.Dimensions);

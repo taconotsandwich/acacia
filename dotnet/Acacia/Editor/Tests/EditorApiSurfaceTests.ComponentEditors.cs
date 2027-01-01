@@ -150,7 +150,7 @@ public sealed partial class EditorApiSurfaceTests
                     processor.TypeName == typeof(SampleBuildProcessor).FullName
                 );
 
-                EditorCommands.Execute(StartupPlugin.CommandId);
+                EditorCommandRegistry.Execute(StartupPlugin.CommandId);
                 Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
 
                 session.Windows.OpenById(StartupPlugin.WindowId);
@@ -201,7 +201,7 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
         Assert.True(Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCommandCount)) > 0);
-        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommandRegistry.GetAll());
     }
 
     [Fact]

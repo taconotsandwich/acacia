@@ -27,9 +27,9 @@ public sealed class EditorCodeStoppingTests
         var first = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>(), cancelGrace: Grace);
         first.Invoke(() =>
         {
-            EditorCommands.Register(new CommandDescriptor("tests.loop", "Loop", "Tests", ""), Loop);
-            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Loop", "tests.loop", 0));
-            EditorCommands.Execute("tests.loop");
+            EditorCommandRegistry.Register(new CommandDescriptor("tests.loop", "Loop", "Tests", ""), Loop);
+            EditorCommandRegistry.RegisterMenuItem(new MenuItemDescriptor("Tests/Loop", "tests.loop", 0));
+            EditorCommandRegistry.Execute("tests.loop");
         });
 
         var waited = Stopwatch.StartNew();
@@ -72,8 +72,11 @@ public sealed class EditorCodeStoppingTests
         );
         first.Invoke(() =>
         {
-            EditorCommands.Register(new CommandDescriptor("tests.cooperate", "Cooperate", "Tests", ""), Cooperate);
-            EditorCommands.Execute("tests.cooperate");
+            EditorCommandRegistry.Register(
+                new CommandDescriptor("tests.cooperate", "Cooperate", "Tests", ""),
+                Cooperate
+            );
+            EditorCommandRegistry.Execute("tests.cooperate");
         });
         Assert.Equal(0, first.Tick().Ran);
         Assert.Empty(steps);

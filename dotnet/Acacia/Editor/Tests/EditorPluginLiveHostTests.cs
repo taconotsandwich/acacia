@@ -32,7 +32,7 @@ public sealed class EditorPluginLiveHostTests
         {
             session.Invoke(() =>
             {
-                EditorCommands.Register(new CommandDescriptor("test.live", "Live", "Tests", ""), _ =>
+                EditorCommandRegistry.Register(new CommandDescriptor("test.live", "Live", "Tests", ""), _ =>
                     EditorConsole.Clear()
                 );
             });
@@ -73,7 +73,7 @@ public sealed class EditorPluginLiveHostTests
         {
             session.Invoke(() =>
             {
-                EditorCommands.Register(new CommandDescriptor("test.awaiting", "Awaiting", "Tests", ""), _ =>
+                EditorCommandRegistry.Register(new CommandDescriptor("test.awaiting", "Awaiting", "Tests", ""), _ =>
                     ClearAfterYield()
                 );
             });
@@ -94,7 +94,7 @@ public sealed class EditorPluginLiveHostTests
         }
     }
 
-    [Route("Tests.Editor.Session.Live.Clear", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.Live.Clear", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async Task ClearFromRoute()
     {
         await Task.Yield();
@@ -280,10 +280,10 @@ public sealed class EditorPluginLiveHostTests
         AssetActionContext? action = null;
         session.Invoke(() =>
         {
-            EditorCommands.Register(new CommandDescriptor("tests.command", "Command", "Tests", ""), context =>
+            EditorCommandRegistry.Register(new CommandDescriptor("tests.command", "Command", "Tests", ""), context =>
                 command = context
             );
-            EditorCommands.Register(new CommandDescriptor("tests.throws", "Throws", "Tests", ""), _ =>
+            EditorCommandRegistry.Register(new CommandDescriptor("tests.throws", "Throws", "Tests", ""), _ =>
                 throw new ArgumentException("the handler refused")
             );
             AssetActionRegistry.Register(
@@ -443,33 +443,33 @@ public sealed class EditorPluginLiveHostTests
             string? nestedMode = null;
             session.Invoke(() =>
             {
-                EditorCommands.Register(new CommandDescriptor("cs.nested", "Nested", "Tests", ""), ctx =>
+                EditorCommandRegistry.Register(new CommandDescriptor("cs.nested", "Nested", "Tests", ""), ctx =>
                     nestedMode = ctx.Arguments.TryGetValue("mode", out var value) ? value : null
                 );
-                EditorCommands.Register(new CommandDescriptor("cs.throws", "Throws", "Tests", ""), _ =>
+                EditorCommandRegistry.Register(new CommandDescriptor("cs.throws", "Throws", "Tests", ""), _ =>
                     throw new InvalidOperationException("boom from cs")
                 );
 
-                var commands = EditorCommands.GetRegisteredCommands();
+                var commands = EditorCommandRegistry.GetAll();
                 Assert.Contains(commands, c => c.Id == "menu:Fixture/Rust Command");
-                var searched = EditorCommands.Search("rust");
+                var searched = EditorCommandRegistry.Search("rust");
                 Assert.Equal("menu:Fixture/Rust Command", Assert.Single(searched).Id);
-                var menus = EditorCommands.GetRegisteredMenuItems();
+                var menus = EditorCommandRegistry.GetAllMenuItems();
                 Assert.Contains(menus, m => m.Path == "Fixture/Rust Command" && m.Order == 5);
-                var shortcuts = EditorCommands.GetRegisteredShortcuts();
+                var shortcuts = EditorCommandRegistry.GetAllShortcuts();
                 Assert.Contains(shortcuts, s => s.CommandId == "fixture.rust.shortcut" && s.Shortcut == "Ctrl+Alt+N");
 
-                EditorCommands.Execute("menu:Fixture/Rust Command");
-                EditorCommands.Execute(
+                EditorCommandRegistry.Execute("menu:Fixture/Rust Command");
+                EditorCommandRegistry.Execute(
                     new CommandContext("cs.nested", new Dictionary<string, string> { ["mode"] = "nested-ok" })
                 );
                 Assert.Equal("nested-ok", nestedMode);
 
                 int beforeUnknown = _requests.Count;
-                Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.Execute("missing.unknown"));
+                Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommandRegistry.Execute("missing.unknown"));
                 Assert.Equal(beforeUnknown + 1, _requests.Count);
 
-                var failure = Assert.Throws<EditorHostException>(() => EditorCommands.Execute("cs.throws"));
+                var failure = Assert.Throws<EditorHostException>(() => EditorCommandRegistry.Execute("cs.throws"));
                 Assert.Equal(EditorHostErrorKind.HostFailure, failure.Kind);
                 Assert.Contains("boom from cs", failure.Message);
             });

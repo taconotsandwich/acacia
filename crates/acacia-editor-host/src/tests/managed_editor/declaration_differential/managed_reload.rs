@@ -8,7 +8,7 @@ fn plugin_source(marker: &Path, generation: &str, with_removed: bool) -> String 
     let disabled = serde_json::to_string(marker.with_extension("disabled").to_str().unwrap()).unwrap();
     let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
     let removed = if with_removed {
-        "EditorCommands.Register(new CommandDescriptor(\"fixture.reload.removed\", \"Remove Me\", \"Fixture\", \"\"), _ => { });"
+        "EditorCommandRegistry.Register(new CommandDescriptor(\"fixture.reload.removed\", \"Remove Me\", \"Fixture\", \"\"), _ => { });"
     } else {
         ""
     };
@@ -19,7 +19,7 @@ using Acacia.Editor.Windows;
 public static class ReloadFixture {{
     [OnCodeInitializing]
     private static void Initialize() {{
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.reload.keep", "{generation}", "Fixture", ""),
             _ => System.IO.File.WriteAllText({marker}, "{generation}"));
         EditorWindowRegistry.Register(

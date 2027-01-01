@@ -47,7 +47,7 @@ fn managed_importer_preserves_error_messages_larger_than_one_megabyte() {
 
 namespace Fixture.Import;
 
-[AssetImporter("acme.large-error", Version = 1, Extensions = new[] { ".largeerr" })]
+[AssetImporter("acme.large-error", Version = "1", Extensions = new[] { ".largeerr" })]
 public sealed class LargeErrorImporter : AssetImporter
 {
     public override void Import(AssetImportContext context)

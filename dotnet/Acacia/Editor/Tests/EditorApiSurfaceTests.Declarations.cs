@@ -38,7 +38,7 @@ public sealed partial class EditorApiSurfaceTests
                 .GetType(typeof(DeclaredMenuItems).FullName!)!
                 .GetProperty(nameof(DeclaredMenuItems.Runs), BindingFlags.Public | BindingFlags.Static)!;
             Assert.Equal(0, runs.GetValue(null));
-            EditorCommands.Execute(commandId);
+            EditorCommandRegistry.Execute(commandId);
             Assert.Equal(1, runs.GetValue(null));
         });
     }
@@ -121,7 +121,7 @@ public sealed partial class EditorApiSurfaceTests
         );
 
         var page = Assert.Single(declarations.SettingsPages, entry => entry.Path == DeclaredSettingsPage.Path);
-        Assert.Equal("user", page.Scope);
+        Assert.Equal("project", page.Scope);
         Assert.Equal(new[] { "acme", "grid" }, page.Keywords);
     }
 

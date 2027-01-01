@@ -14,7 +14,7 @@ using Acacia.Editor.World;
 public static class ManagedRouteSelectionFixture {
     [OnCodeInitializing]
     public static void Initialize() {
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.routes.read_selection", "Read Selection", "Fixture", ""),
             _ => {
                 var selected = Selection.Nodes;
@@ -130,7 +130,7 @@ public sealed class RouteMonitorWindow : EditorWindow {{
 public static class PackageRouteRefreshFixture {{
     [OnCodeInitializing]
     public static void Initialize() {{
-        EditorCommands.Register(
+        EditorCommandRegistry.Register(
             new CommandDescriptor("fixture.routes.mutate_window", "Mutate Window", "Fixture", ""),
             _ => RouteMonitorWindow.Current?.MarkUpdated("Updated By Route")
         );

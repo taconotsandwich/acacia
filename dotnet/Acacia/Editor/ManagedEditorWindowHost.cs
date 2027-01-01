@@ -1,4 +1,5 @@
 using System.Globalization;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.UI;
@@ -146,7 +147,7 @@ internal sealed partial class ManagedEditorWindowHost
             GetRegisteredWindows()
                 .Select(descriptor => new EditorWindowDeclaration(
                     descriptor.Id,
-                    descriptor.Title,
+                    descriptor.DisplayName,
                     descriptor.Category,
                     descriptor.DefaultDockArea.ToString(),
                     descriptor.Instances.ToString(),
@@ -217,7 +218,7 @@ internal sealed partial class ManagedEditorWindowHost
         _registrations
             .Values.Select(registration => registration.Descriptor)
             .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
-            .ThenBy(descriptor => descriptor.Title, StringComparer.Ordinal)
+            .ThenBy(descriptor => descriptor.DisplayName, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
             .ToArray();
 
@@ -239,7 +240,7 @@ internal sealed partial class ManagedEditorWindowHost
             throw new ArgumentException("Editor window descriptor id must not be empty.");
         }
 
-        if (string.IsNullOrWhiteSpace(descriptor.Title))
+        if (string.IsNullOrWhiteSpace(descriptor.DisplayName))
         {
             throw new ArgumentException($"Editor window '{descriptor.Id}' must have a title.");
         }
@@ -545,7 +546,7 @@ internal sealed partial class ManagedEditorWindowHost
             return;
         }
         var title = string.IsNullOrWhiteSpace(open.Window.Title)
-            ? _registrations[open.DeclarationId].Descriptor.Title
+            ? _registrations[open.DeclarationId].Descriptor.DisplayName
             : open.Window.Title;
         var message = open.Window.CloseMessage;
         open.PendingClose = new EditorWindowClosePrompt(

@@ -1,6 +1,6 @@
 namespace Acacia.Editor.Windows;
 
-public static class EditorCommands
+public static class EditorCommandRegistry
 {
     public static IDisposable Register(CommandDescriptor descriptor, Action<CommandContext> handler) =>
         EditorApi.NativeHost.Declarations.RegisterCommand(descriptor, handler);
@@ -11,7 +11,7 @@ public static class EditorCommands
     public static void Execute(CommandContext context) =>
         EditorApi.Invoke(RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, EditorApi.Arg("context", context));
 
-    public static IReadOnlyList<CommandDescriptor> GetRegisteredCommands() =>
+    public static IReadOnlyList<CommandDescriptor> GetAll() =>
         EditorApi.Invoke<IReadOnlyList<CommandDescriptor>>(RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS);
 
     public static IReadOnlyList<CommandDescriptor> Search(string query) =>
@@ -26,9 +26,9 @@ public static class EditorCommands
     public static IDisposable RegisterShortcut(ShortcutBinding shortcut) =>
         EditorApi.NativeHost.Declarations.RegisterShortcut(shortcut);
 
-    public static IReadOnlyList<MenuItemDescriptor> GetRegisteredMenuItems() =>
+    public static IReadOnlyList<MenuItemDescriptor> GetAllMenuItems() =>
         EditorApi.Invoke<IReadOnlyList<MenuItemDescriptor>>(RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS);
 
-    public static IReadOnlyList<ShortcutBinding> GetRegisteredShortcuts() =>
+    public static IReadOnlyList<ShortcutBinding> GetAllShortcuts() =>
         EditorApi.Invoke<IReadOnlyList<ShortcutBinding>>(RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS);
 }

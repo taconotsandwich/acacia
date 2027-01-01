@@ -10,16 +10,17 @@ public sealed class RouteTests
         "Tests.Editor.Session.Echo",
         Scope = RouteScope.Session,
         Description = "Echo a typed argument",
-        Kind = RouteKind.Query
+        Kind = RouteKind.Query,
+        Agent = true
     )]
     internal static string Echo(string value) => value;
 
-    [Route("Tests.Editor.Session.Fail", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.Fail", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static void Fail() => throw new RouteException("expected_failure", "Fixture failure");
 
     internal sealed record Item(string Name, int Count);
 
-    [Route("Tests.Editor.Session.Items", Scope = RouteScope.Session, Kind = RouteKind.Query)]
+    [Route("Tests.Editor.Session.Items", Scope = RouteScope.Session, Kind = RouteKind.Query, Agent = true)]
     internal static List<Item> Items(List<Item> items) => items;
 
     [Fact]
@@ -64,7 +65,7 @@ public sealed class RouteTests
         Assert.Throws<ObjectDisposedException>(() => Run("Tests.Editor.Session.Echo", "{\"value\":\"late\"}"));
     }
 
-    [Route("Tests.Editor.Session.Async", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.Async", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async Task<int> Async(CancellationToken cancellation, int value)
     {
         var thread = Environment.CurrentManagedThreadId;
@@ -73,31 +74,31 @@ public sealed class RouteTests
         return value;
     }
 
-    [Route("Tests.Editor.Session.ValueTask", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.ValueTask", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async ValueTask<string> ValueTaskRoute(string value)
     {
         await Task.Yield();
         return value;
     }
 
-    [Route("Tests.Editor.Session.Cancel", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.Cancel", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async ValueTask Cancel(CancellationToken cancellation) =>
         await Task.Delay(Timeout.Infinite, cancellation);
 
-    [Route("Tests.Editor.Session.External", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.External", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async Task External(string key) => await (Task)AppDomain.CurrentDomain.GetData(key)!;
 
-    [Route("Tests.Editor.Session.Stubborn", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.Stubborn", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async Task Stubborn(string key)
     {
         await (Task)AppDomain.CurrentDomain.GetData(key)!;
         AppDomain.CurrentDomain.SetData(key, "continued");
     }
 
-    [Route("Tests.Editor.Session.OffThread", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.OffThread", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async Task OffThread() => await Task.Run(Acacia.Editor.Diagnostics.EditorConsole.Clear);
 
-    [Route("Tests.Editor.Session.AsyncDto", Scope = RouteScope.Session)]
+    [Route("Tests.Editor.Session.AsyncDto", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
     internal static async Task<Item> AsyncDto()
     {
         await Task.Yield();
@@ -340,7 +341,8 @@ public sealed class RouteTests
         "Fixture.Editor.Session.Echo",
         Scope = RouteScope.Session,
         Description = "Echo a value.",
-        Kind = RouteKind.Query
+        Kind = RouteKind.Query,
+        Agent = true
     )]
     internal static string FixtureEcho(string value) => value;
 

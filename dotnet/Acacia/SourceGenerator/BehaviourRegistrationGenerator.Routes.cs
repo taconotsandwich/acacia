@@ -14,8 +14,8 @@ namespace Acacia.SourceGenerator
             public string Name = "";
             public string Description = "";
             public string Scope = "";
-            public string Kind = "Mutation";
-            public bool Agent = true;
+            public string Kind = "";
+            public bool Agent;
             public bool Await;
             public ITypeSymbol? Result;
         }
@@ -30,12 +30,14 @@ namespace Acacia.SourceGenerator
             var name = attribute.ConstructorArguments.FirstOrDefault().Value as string;
             var result = RouteResult(method.ReturnType, out var awaitResult);
             var scope = RouteArgument(attribute, "Scope") is { } scopeValue ? EnumMember(scopeValue) : null;
-            var kind = RouteArgument(attribute, "Kind") is { } kindValue ? EnumMember(kindValue) : "Mutation";
+            var kind = RouteArgument(attribute, "Kind") is { } kindValue ? EnumMember(kindValue) : null;
             var error = EditorDeclarationValidation.RouteNameError(name, scope);
             if (error is not null)
                 error = $"name '{name}': {error}";
             else if (kind is null)
                 error = "the kind must be Query or Mutation.";
+            else if (RouteArgument(attribute, "Agent")?.Value is not bool)
+                error = "Agent must say whether an agent may list and run the route.";
             else if (scan.Routes.Any(route => route.Name == name))
                 error = $"another route already declares '{name}'.";
             else if (
@@ -76,7 +78,7 @@ namespace Acacia.SourceGenerator
                     Description = RouteArgument(attribute, "Description")?.Value as string ?? "",
                     Scope = scope!,
                     Kind = kind!,
-                    Agent = RouteArgument(attribute, "Agent")?.Value as bool? ?? true,
+                    Agent = RouteArgument(attribute, "Agent")?.Value is true,
                 }
             );
         }

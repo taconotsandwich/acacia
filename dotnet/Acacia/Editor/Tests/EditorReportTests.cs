@@ -240,10 +240,10 @@ public sealed class EditorReportTests
         using var reports = new EditorReportCapture();
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            EditorCommands.Register(new CommandDescriptor(id, "Failing Command", "Tests", ""), _ =>
+            EditorCommandRegistry.Register(new CommandDescriptor(id, "Failing Command", "Tests", ""), _ =>
                 ThrowFromExtension("the command cannot run")
             );
-            var failure = Assert.Throws<EditorHostException>(() => EditorCommands.Execute(id));
+            var failure = Assert.Throws<EditorHostException>(() => EditorCommandRegistry.Execute(id));
             Assert.Equal(EditorHostErrorKind.HostFailure, failure.Kind);
             Assert.Equal($"command '{id}' failed: the command cannot run", failure.Message);
         }

@@ -56,7 +56,7 @@ public partial class SourceGeneratorTests
 
             [EditorWindow(
                 "acme.palette",
-                Title = "Palette",
+                DisplayName = "Palette",
                 Category = "Tools",
                 Dock = DockArea.Left,
                 Instances = EditorWindowInstances.Multiple)]

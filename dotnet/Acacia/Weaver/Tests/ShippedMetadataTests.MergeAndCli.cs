@@ -532,7 +532,7 @@ public sealed partial class ShippedMetadataTests
             ModuleDefinition gameModule = game.MainModule;
             TypeDefinition dockAreaDef = editor.MainModule.GetType("Acacia.Editor.Windows.DockArea")!;
             TypeDefinition editorWindowDef = editor.MainModule.GetType("Acacia.Editor.Windows.EditorWindow")!;
-            TypeDefinition attrDef = editor.MainModule.GetType("Acacia.Editor.EditorWindowAttribute")!;
+            TypeDefinition attrDef = editor.MainModule.GetType("Acacia.Editor.Windows.EditorWindowAttribute")!;
             MethodReference attrCtorRef = gameModule.ImportReference(attrDef.Methods.Single(m => m.IsConstructor));
             TypeReference dockAreaRef = gameModule.ImportReference(dockAreaDef);
 

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Routes;
@@ -691,7 +692,9 @@ internal static partial class EditorPluginBootstrap
                 {
                     try
                     {
-                        EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut, id));
+                        EditorCommandRegistry.RegisterShortcut(
+                            new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut, id)
+                        );
                     }
                     catch (Exception error)
                     {

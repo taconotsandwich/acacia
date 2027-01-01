@@ -6,7 +6,7 @@ using Acacia.Engine.UI;
 
 [EditorWindow(
     "fixture.presentation-probe",
-    Title = "Probe",
+    DisplayName = "Probe",
     Category = "Tools",
     Dock = DockArea.Right,
     Instances = EditorWindowInstances.Multiple

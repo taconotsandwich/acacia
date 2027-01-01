@@ -18,7 +18,7 @@ using Acacia.Editor.Windows;
 public static class AwaitingCommand
 {
     [OnCodeInitializing]
-    private static void Register() => EditorCommands.Register(
+    private static void Register() => EditorCommandRegistry.Register(
         new CommandDescriptor("fixture.awaiting", "Awaiting", "Fixture", ""), _ => Run());
     private static async void Run()
     {
@@ -199,14 +199,14 @@ using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 
-[EditorWindow("fixture.draw-target", Title = "Draw Target")]
+[EditorWindow("fixture.draw-target", DisplayName = "Draw Target")]
 public sealed class DrawTargetWindow : EditorWindow
 {
     internal static DrawTargetWindow? Current;
     public override void OnEnable() => Current = this;
 }
 
-[EditorTool("fixture.draw-repainter", Name = "Draw Repainter", Icon = "assets/icons/draw.png")]
+[EditorTool("fixture.draw-repainter", DisplayName = "Draw Repainter", Icon = "assets/icons/draw.png")]
 public sealed class DrawRepainterTool : EditorTool
 {
     protected override void OnDraw(ToolDrawContext draw) => DrawTargetWindow.Current?.Repaint();
@@ -316,7 +316,7 @@ const IDLE_UPDATE_SOURCE: &str = r#"
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-[EditorWindow("fixture.idle-target", Title = "Idle Target")]
+[EditorWindow("fixture.idle-target", DisplayName = "Idle Target")]
 public sealed class IdleTargetWindow : EditorWindow
 {
     internal static IdleTargetWindow? Current;

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Acacia.Editor.CompilerServices;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
@@ -716,7 +717,7 @@ internal static class AssetImportWorkerBootstrap
         new(
             handle,
             descriptor.Id,
-            descriptor.AlgorithmVersion,
+            descriptor.Version,
             descriptor.Package,
             descriptor.Extensions,
             settingsSchema,

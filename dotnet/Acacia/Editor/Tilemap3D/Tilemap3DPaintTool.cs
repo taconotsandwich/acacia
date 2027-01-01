@@ -15,7 +15,7 @@ namespace Acacia.Editor.Tilemap3D;
 
 [EditorTool(
     "acacia.tilemap3d.paint",
-    Name = "Paint Tiles",
+    DisplayName = "Paint Tiles",
     ComponentTarget = typeof(Acacia.Engine.Tilemap3D.Tilemap3D),
     Icon = "builtin:tilemap-paint",
     Dimensions = EditorTargetDimensions.D3
@@ -44,7 +44,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
     public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
     public override IReadOnlyList<TilemapAutoTileSetInfo> AutoTileSets => _autoTileSets;
 
-    public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap3DPaintTool>();
+    public override void ActivateFromPalette() => EditorToolRegistry.SetActive<Tilemap3DPaintTool>();
 
     protected override bool CanInteract => _data is not null && _invertible;
 

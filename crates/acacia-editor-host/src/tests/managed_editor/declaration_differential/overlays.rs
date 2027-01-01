@@ -12,7 +12,7 @@ using Acacia.Editor.Viewports;
 
 namespace AcaciaEditorHostFixture;
 
-[Overlay("fixture.overlay.lifecycle", Title = "Lifecycle", DefaultDisplay = true)]
+[Overlay("fixture.overlay.lifecycle", DisplayName = "Lifecycle", DefaultDisplay = true)]
 public sealed class LifecycleOverlay : EditorOverlay
 {
     private static void Log(string message) => System.IO.File.AppendAllText(MARKER, message + "\n");

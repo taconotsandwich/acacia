@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Viewports;
 using Acacia.Engine.Mathematics;
 using Xunit;
@@ -32,7 +33,7 @@ public sealed partial class EditorApiSurfaceTests
             table.Register();
             Assert.Equal(
                 "builtin:shape-edit",
-                Assert.Single(EditorTools.GetRegisteredTools(), tool => tool.Id == "acacia.tests.builtin-icon").Icon
+                Assert.Single(EditorToolRegistry.GetAll(), tool => tool.Id == "acacia.tests.builtin-icon").Icon
             );
         }
         else
@@ -116,9 +117,9 @@ public sealed partial class EditorApiSurfaceTests
         var host = new RecordingHost();
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
-            EditorTools.SetActive<DeclaredTool>();
-            EditorTools.SetActive(ViewportTool.Move);
-            Assert.Throws<ArgumentException>(() => EditorTools.SetActive<UndeclaredTool>());
+            EditorToolRegistry.SetActive<DeclaredTool>();
+            EditorToolRegistry.SetActive(ViewportTool.Move);
+            Assert.Throws<ArgumentException>(() => EditorToolRegistry.SetActive<UndeclaredTool>());
         }
 
         Assert.Equal(

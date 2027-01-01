@@ -1,6 +1,4 @@
-using Acacia.Editor.Windows;
-
-namespace Acacia.Editor;
+namespace Acacia.Editor.Windows;
 
 /// <summary>
 /// Declares a static method as the command <see cref="Id"/> and binds

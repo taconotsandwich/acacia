@@ -213,7 +213,7 @@ public class GameplayMarker : AcaciaScript;
 #if ACACIA_EDITOR
 [EditorWindow(
     \"fixture.sample-window\",
-    Title = \"Sample Window\",
+    DisplayName = \"Sample Window\",
     Category = \"Fixture\",
     Dock = DockArea.Center)]
 public sealed class SampleEditorWindow : EditorWindow

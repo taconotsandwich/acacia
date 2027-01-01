@@ -39,7 +39,7 @@ public partial class SourceGeneratorTests
             {
                 [EditorTool(
                     "studio.paint",
-                    Name = "Paint",
+                    DisplayName = "Paint",
                     Icon = "assets/icons/paint.png",
                     ComponentTarget = typeof(Camera3D),
                     Order = 5,
@@ -93,7 +93,7 @@ public partial class SourceGeneratorTests
             [EditorTool("studio.icon", Icon = "Assets/Icons/Paint.png")] public sealed class BadIcon : EditorTool { }
             [EditorTool("studio.target", Icon = "assets/icons/a.png", ComponentTarget = typeof(Component3D))]
             public sealed class AbstractTarget : EditorTool { }
-            [EditorTool("studio.name", Name = "", Icon = "assets/icons/a.png")]
+            [EditorTool("studio.name", DisplayName = "", Icon = "assets/icons/a.png")]
             public sealed class NoName : EditorTool { }
             [EditorTool("studio.dimensions", Icon = "assets/icons/a.png", Dimensions = EditorTargetDimensions.None)]
             public sealed class NoDimensions : EditorTool { }
@@ -145,7 +145,7 @@ public partial class SourceGeneratorTests
             )
         );
         Assert.Contains(messages, message =>
-            message.Contains("[EditorTool] on 'NoName': the tool name must not be empty.")
+            message.Contains("[EditorTool] on 'NoName': the tool's DisplayName must not be empty.")
         );
         Assert.Contains(messages, message =>
             message.Contains("[EditorTool] on 'NoDimensions': the tool dimensions must name General, D2 or D3.")

@@ -39,13 +39,18 @@ public partial class SourceGeneratorTests
     {
         var refusals = RouteRefusals(
             """
-            [Route("Fixture.Project.Instance", Scope = RouteScope.Project)] public bool Instance() => true;
-            [Route("Fixture.Project.Generic", Scope = RouteScope.Project)] public static T Generic<T>(T value) => value;
-            [Route("Fixture.Project.Detached", Scope = RouteScope.Project)]
+            [Route("Fixture.Project.Instance", Scope = RouteScope.Project, Kind = RouteKind.Mutation, Agent = true)]
+            public bool Instance() => true;
+            [Route("Fixture.Project.Generic", Scope = RouteScope.Project, Kind = RouteKind.Mutation, Agent = true)]
+            public static T Generic<T>(T value) => value;
+            [Route("Fixture.Project.Detached", Scope = RouteScope.Project, Kind = RouteKind.Mutation, Agent = true)]
             public static async void Detached() { await System.Threading.Tasks.Task.Yield(); }
-            [Route("Fixture.Project.Ref", Scope = RouteScope.Project)] public static void Ref(ref int value) { }
-            [Route("Fixture.Project.Hidden", Scope = RouteScope.Project)] private static void Hidden() { }
-            [Route("Fixture.Project.Kept", Scope = RouteScope.Project)] public static void Kept() { }
+            [Route("Fixture.Project.Ref", Scope = RouteScope.Project, Kind = RouteKind.Mutation, Agent = true)]
+            public static void Ref(ref int value) { }
+            [Route("Fixture.Project.Hidden", Scope = RouteScope.Project, Kind = RouteKind.Mutation, Agent = true)]
+            private static void Hidden() { }
+            [Route("Fixture.Project.Kept", Scope = RouteScope.Project, Kind = RouteKind.Mutation, Agent = true)]
+            public static void Kept() { }
             """
         );
         Assert.Equal(["Detached", "Generic", "Hidden", "Instance", "Ref"], refusals.Keys.Order());
@@ -60,17 +65,26 @@ public partial class SourceGeneratorTests
         var refusals = RouteRefusals(
             """
             [Route("Fixture.Editor.Session.NoScope")] public static void NoScope() { }
-            [Route("Fixture.Editor.Session.BadScope", Scope = (RouteScope)9)] public static void BadScope() { }
-            [Route("Fixture.Editor.Session.BadKind", Scope = RouteScope.Session, Kind = (RouteKind)9)]
+            [Route("Fixture.Editor.Session.BadScope", Scope = (RouteScope)9, Kind = RouteKind.Mutation, Agent = true)]
+            public static void BadScope() { }
+            [Route("Fixture.Editor.Session.BadKind", Scope = RouteScope.Session, Kind = (RouteKind)9, Agent = true)]
             public static void BadKind() { }
-            [Route("Fixture.Editor.Session.Same", Scope = RouteScope.Session)] public static void First() { }
-            [Route("Fixture.Editor.Session.Same", Scope = RouteScope.Session)] public static void Second() { }
+            [Route("Fixture.Editor.Session.NoKind", Scope = RouteScope.Session, Agent = true)]
+            public static void NoKind() { }
+            [Route("Fixture.Editor.Session.NoAgent", Scope = RouteScope.Session, Kind = RouteKind.Query)]
+            public static void NoAgent() { }
+            [Route("Fixture.Editor.Session.Same", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
+            public static void First() { }
+            [Route("Fixture.Editor.Session.Same", Scope = RouteScope.Session, Kind = RouteKind.Mutation, Agent = true)]
+            public static void Second() { }
             """
         );
-        Assert.Equal(["BadKind", "BadScope", "NoScope", "Second"], refusals.Keys.Order());
+        Assert.Equal(["BadKind", "BadScope", "NoAgent", "NoKind", "NoScope", "Second"], refusals.Keys.Order());
         Assert.Contains("the scope must be Launcher, Project, Session or Window.", refusals["NoScope"]);
         Assert.Contains("the scope must be Launcher, Project, Session or Window.", refusals["BadScope"]);
         Assert.Contains("the kind must be Query or Mutation.", refusals["BadKind"]);
+        Assert.Contains("the kind must be Query or Mutation.", refusals["NoKind"]);
+        Assert.Contains("Agent must say whether an agent may list and run the route.", refusals["NoAgent"]);
         Assert.Contains("another route already declares 'Fixture.Editor.Session.Same'.", refusals["Second"]);
     }
 
@@ -99,7 +113,7 @@ public partial class SourceGeneratorTests
                 .Append(", Scope = RouteScope.")
                 .Append(char.ToUpperInvariant(scope[0]))
                 .Append(scope, 1, scope.Length - 1)
-                .Append(")] public static void ")
+                .Append(", Kind = RouteKind.Mutation, Agent = true)] public static void ")
                 .Append(method)
                 .AppendLine("() { }");
             if (!entry.GetProperty("valid").GetBoolean())

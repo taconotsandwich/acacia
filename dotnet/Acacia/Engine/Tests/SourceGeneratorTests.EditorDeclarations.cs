@@ -16,6 +16,7 @@ public partial class SourceGeneratorTests
     {
         const string source = """
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
 
             namespace Studio.Tools
             {
@@ -123,6 +124,7 @@ public partial class SourceGeneratorTests
     {
         const string source = """
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
 
             public static class Menus
             {
@@ -173,6 +175,7 @@ public partial class SourceGeneratorTests
     {
         const string source = """
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
             using Acacia.Editor.Authoring;
 
             namespace Studio
@@ -234,6 +237,7 @@ public partial class SourceGeneratorTests
     {
         const string source = """
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
             using Acacia.Editor.Authoring;
 
             public static class BadAssetMenus
@@ -307,6 +311,7 @@ public partial class SourceGeneratorTests
     {
         const string source = """
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
 
             public sealed class Hooks
             {
@@ -482,7 +487,7 @@ public partial class SourceGeneratorTests
 
             namespace Studio
             {
-                [Overlay("studio.stats", Title = "Stats", DefaultDisplay = true)]
+                [Overlay("studio.stats", DisplayName = "Stats", DefaultDisplay = true)]
                 public sealed class StatsOverlay : EditorOverlay { }
 
                 public static class Panels
@@ -573,7 +578,7 @@ public partial class SourceGeneratorTests
                 [SettingsPage("Project/Acme", Keywords = new[] { "acme", "physics" })]
                 public sealed class AcmeSettings : SettingsPage { }
 
-                [SettingsPage("Preferences/Grid", Scope = SettingsScope.User)]
+                [SettingsPage("Preferences/Grid", Scope = SettingsScope.Project)]
                 internal sealed class GridPreferences : SettingsPage { }
             }
             """;
@@ -586,7 +591,7 @@ public partial class SourceGeneratorTests
             Assert.Equal(
                 new[]
                 {
-                    "settings Preferences/Grid|User||Studio.GridPreferences",
+                    "settings Preferences/Grid|Project||Studio.GridPreferences",
                     "settings Project/Acme|Project|acme,physics|Studio.AcmeSettings",
                 },
                 declared.Entries
@@ -641,9 +646,7 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message =>
             message.Contains("[SettingsPage] class 'BlankKeyword': a keyword must not be empty")
         );
-        Assert.Contains(messages, message =>
-            message.Contains("the scope must be SettingsScope.Project or SettingsScope.User")
-        );
+        Assert.Contains(messages, message => message.Contains("the scope must be SettingsScope.Project"));
         Assert.Contains(messages, message =>
             message.Contains("settings path 'Project/Twice' is already declared in this assembly")
         );
@@ -854,10 +857,13 @@ public partial class SourceGeneratorTests
                 Assembly fixture = context.LoadFromStream(new MemoryStream(EmitImage(Output)));
 
                 CustomAttributeData attribute = Assert.Single(fixture.GetCustomAttributesData(), data =>
-                    data.AttributeType.FullName == "Acacia.Editor.EditorDeclarationTableAttribute"
+                    data.AttributeType.FullName == "Acacia.Editor.CompilerServices.EditorDeclarationTableAttribute"
                 );
                 Type sourceType = Assert.IsAssignableFrom<Type>(attribute.ConstructorArguments[0].Value);
-                Type tableType = editor.GetType("Acacia.Editor.EditorDeclarationTable", throwOnError: true)!;
+                Type tableType = editor.GetType(
+                    "Acacia.Editor.CompilerServices.EditorDeclarationTable",
+                    throwOnError: true
+                )!;
                 object table = Activator.CreateInstance(tableType)!;
                 sourceType.GetMethod("Declare")!.Invoke(Activator.CreateInstance(sourceType), new[] { table });
 

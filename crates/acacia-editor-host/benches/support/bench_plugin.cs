@@ -40,7 +40,7 @@ public static class BenchScriptingPlugin
 
 [EditorWindow(
     "bench.panel",
-    Title = "Bench Panel",
+    DisplayName = "Bench Panel",
     Category = "Bench",
     Instances = EditorWindowInstances.Multiple
 )]

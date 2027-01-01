@@ -4,6 +4,7 @@ using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
+using Acacia.Editor.CompilerServices;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Reflection;
 using Acacia.Editor.Viewports;
@@ -55,14 +56,14 @@ public sealed partial class EditorApiSurfaceTests
         var transport = new RecordingTransport { ResponseJson = StateFailureJson() };
         using (EditorApi.InstallNativeHost(transport))
         {
-            EditorCommands.Register(
+            EditorCommandRegistry.Register(
                 new CommandDescriptor("tests.state-command", "State Command", "Tests", ""),
                 commandContext =>
                 {
                     _ = EditorApplication.Session;
                 }
             );
-            var error = Assert.Throws<EditorHostException>(() => EditorCommands.Execute("tests.state-command"));
+            var error = Assert.Throws<EditorHostException>(() => EditorCommandRegistry.Execute("tests.state-command"));
             Assert.Equal(EditorHostErrorKind.State, error.Kind);
             Assert.Contains("busy", error.Message);
         }
@@ -448,17 +449,17 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var importers = AssetImporterRegistry.GetImporters();
+            var importers = AssetImporterRegistry.GetAll();
             var importer = Assert.Single(importers);
 
             Assert.Equal("copy", importer.Id);
-            Assert.Equal("v1", importer.AlgorithmVersion);
+            Assert.Equal("v1", importer.Version);
             Assert.Equal("acacia-core", importer.Package);
             Assert.Equal(new[] { "txt" }, importer.Extensions);
         }
     }
 
-    [AssetImporter("acacia.test.dotted", Version = 1, Extensions = new[] { ".CSV", "tsv" })]
+    [AssetImporter("acacia.test.dotted", Version = "1", Extensions = new[] { ".CSV", "tsv" })]
     internal sealed class DottedTestImporter : AssetImporter
     {
         public override void Import(AssetImportContext context) { }
@@ -485,7 +486,7 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var exception = Assert.Throws<InvalidOperationException>(() => AssetImporterRegistry.GetImporters());
+            var exception = Assert.Throws<InvalidOperationException>(() => AssetImporterRegistry.GetAll());
             Assert.Contains(expectedMessage, exception.Message);
         }
     }
@@ -793,7 +794,7 @@ public sealed partial class EditorApiSurfaceTests
     public void Registrations_ReachTheSessionsHostOnly()
     {
         var command = new CommandDescriptor("acacia.tests.direct", "Direct", "Tests", "");
-        void Register() => EditorCommands.Register(command, _ => { });
+        void Register() => EditorCommandRegistry.Register(command, _ => { });
         void Subscribe() => EditorEvents.SelectionChanged += _ => { };
 
         var bridge = new RecordingBridge();
@@ -815,7 +816,7 @@ public sealed partial class EditorApiSurfaceTests
 
             Register();
             Subscribe();
-            Assert.Equal(command, Assert.Single(EditorCommands.GetRegisteredCommands()));
+            Assert.Equal(command, Assert.Single(EditorCommandRegistry.GetAll()));
         }
         Assert.Empty(transport.RequestJsons);
     }

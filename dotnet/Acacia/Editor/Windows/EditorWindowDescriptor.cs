@@ -2,7 +2,7 @@ namespace Acacia.Editor.Windows;
 
 public sealed record EditorWindowDescriptor(
     string Id,
-    string Title,
+    string DisplayName,
     string Category,
     DockArea DefaultDockArea,
     EditorWindowInstances Instances = EditorWindowInstances.Single,

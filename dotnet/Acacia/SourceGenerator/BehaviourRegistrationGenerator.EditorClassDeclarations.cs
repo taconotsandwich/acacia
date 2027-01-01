@@ -17,16 +17,16 @@ namespace Acacia.SourceGenerator
 
         private sealed class EditorOverlayModel : EditorDeclarationModel
         {
-            public EditorOverlayModel(string id, string title, bool defaultDisplay, string codeName)
+            public EditorOverlayModel(string id, string displayName, bool defaultDisplay, string codeName)
             {
                 Id = id;
-                Title = title;
+                DisplayName = displayName;
                 DefaultDisplay = defaultDisplay;
                 CodeName = codeName;
             }
 
             public string Id { get; }
-            public string Title { get; }
+            public string DisplayName { get; }
             public bool DefaultDisplay { get; }
             public string CodeName { get; }
         }
@@ -48,7 +48,7 @@ namespace Acacia.SourceGenerator
         }
 
         // The SettingsScope members, in declaration order.
-        private static readonly string[] EditorSettingsScopes = { "Project", "User" };
+        private static readonly string[] EditorSettingsScopes = { "Project" };
 
         private static void AddEditorOverlay(
             Compilation compilation,
@@ -83,16 +83,16 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            string title = type.Name;
+            string displayName = type.Name;
             bool defaultDisplay = false;
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
                 if (
-                    argument.Key == "Title"
+                    argument.Key == "DisplayName"
                     && argument.Value.Value is string value
                     && !string.IsNullOrWhiteSpace(value)
                 )
-                    title = value;
+                    displayName = value;
                 else if (argument.Key == "DefaultDisplay" && argument.Value.Value is bool display)
                     defaultDisplay = display;
             }
@@ -101,7 +101,7 @@ namespace Acacia.SourceGenerator
                 scan.Owned(
                     new EditorOverlayModel(
                         id!,
-                        title,
+                        displayName,
                         defaultDisplay,
                         type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
                     ),
@@ -155,8 +155,7 @@ namespace Acacia.SourceGenerator
             if (error is null && EditorDeclarationValidation.EditorSettingsPathError(path) is string pathError)
                 error = $"[SettingsPage] class '{name}': {pathError}";
             if (error is null && scope is null)
-                error =
-                    $"[SettingsPage] class '{name}': the scope must be SettingsScope.Project or SettingsScope.User.";
+                error = $"[SettingsPage] class '{name}': the scope must be SettingsScope.Project.";
             if (error is null && !settingsPaths.Add(path!))
                 error = $"[SettingsPage] class '{name}': settings path '{path}' is already declared in this assembly.";
             if (error is not null)
@@ -228,7 +227,7 @@ namespace Acacia.SourceGenerator
                     .Append(">(")
                     .Append(SymbolDisplay.FormatLiteral(overlay.Id, true))
                     .Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(overlay.Title, true))
+                    .Append(SymbolDisplay.FormatLiteral(overlay.DisplayName, true))
                     .Append(", ")
                     .Append(overlay.DefaultDisplay ? "true" : "false")
                     .Append(", static () => new ")

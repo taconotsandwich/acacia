@@ -1,4 +1,4 @@
-namespace Acacia.Editor;
+namespace Acacia.Editor.Windows;
 
 /// <summary>
 /// Adds a static method to the editor menu at <see cref="Path"/>. Under

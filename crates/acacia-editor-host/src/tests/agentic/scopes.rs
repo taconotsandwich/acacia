@@ -22,13 +22,13 @@ public sealed class ScopeFixture : EditorWindow { }
 
 public static class ScopeRoutes
 {
-    [Route("Studio.Editor.Session.Levels.Next", Scope = RouteScope.Session, Kind = RouteKind.Query)]
+    [Route("Studio.Editor.Session.Levels.Next", Scope = RouteScope.Session, Kind = RouteKind.Query, Agent = true)]
     public static int Next(int level) => level + 1;
 
-    [Route("Studio.Editor.Session.Levels.Reset", Scope = RouteScope.Session, Agent = false)]
+    [Route("Studio.Editor.Session.Levels.Reset", Scope = RouteScope.Session, Agent = false, Kind = RouteKind.Mutation)]
     public static string Reset() => "reset";
 
-    [Route("Studio.Editor.Window.Repaint", Scope = RouteScope.Window)]
+    [Route("Studio.Editor.Window.Repaint", Scope = RouteScope.Window, Kind = RouteKind.Mutation, Agent = true)]
     public static string Repaint() => "repainted";
 }
 "#;

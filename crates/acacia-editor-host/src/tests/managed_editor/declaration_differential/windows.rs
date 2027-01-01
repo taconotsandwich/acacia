@@ -161,7 +161,7 @@ fn multiple_window_instances_keep_their_panels_and_fields_across_reload() {
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-[EditorWindow("palette", Title = "Palette", Instances = EditorWindowInstances.Multiple)]
+[EditorWindow("palette", DisplayName = "Palette", Instances = EditorWindowInstances.Multiple)]
 public sealed class Palette : EditorWindow
 {
     public int Value;

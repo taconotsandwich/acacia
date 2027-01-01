@@ -102,6 +102,7 @@ fn csharp_order_source(marker: &std::path::Path, generation: &str, extra_command
     format!(
         r#"
 using Acacia.Editor;
+using Acacia.Editor.Windows;
 
 public static class ProviderOrderHooks
 {{

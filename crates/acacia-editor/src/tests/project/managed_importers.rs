@@ -209,7 +209,7 @@ fn write_importer(scripts: &Path, version: u32) {
             r#"using System.IO;
 using Acacia.Editor.Assets;
 
-[AssetImporter("fixture.wiring", Version = {version}, Extensions = new[] {{ ".wiring" }})]
+[AssetImporter("fixture.wiring", Version = "{version}", Extensions = new[] {{ ".wiring" }})]
 public sealed class TableImporter : AssetImporter
 {{
     public override void Import(AssetImportContext context) =>

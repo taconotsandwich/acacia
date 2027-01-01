@@ -103,17 +103,14 @@ internal static class BuiltinEditorDeclarations
         );
     }
 
-    // Default Managed-menu content (dogfood finding E23): the extensibility
-    // mechanism (EditorCommands menu items) was fully wired but had
-    // nothing registered, leaving the Managed menu permanently empty. This
-    // command is fully self-contained (queries the same in-process
-    // registries RegisterDefaults populates) so it always succeeds, including
-    // in a fresh project that has never run Build Scripts.
+    // The Managed menu's one built-in entry. It asks only the in-process
+    // registries RegisterDefaults fills, so it also works in a project whose
+    // scripts were never built.
     [MenuItem("Managed/Show Managed Editor Info")]
     private static void ShowManagedEditorInfo()
     {
-        var commandCount = EditorCommands.GetRegisteredCommands().Count;
-        var nodeEntryCount = EditorCreateMenu.GetNodeEntries().Count;
+        var commandCount = EditorCommandRegistry.GetAll().Count;
+        var nodeEntryCount = NodeCreationRegistry.GetAll().Count;
         Console.WriteLine(
             $"Acacia managed editor: {commandCount} command(s), {nodeEntryCount} node-creation entr"
                 + (nodeEntryCount == 1 ? "y" : "ies")
@@ -126,19 +123,22 @@ internal static class BuiltinEditorDeclarations
         string menuPath,
         string displayName,
         NodeDimension dimension,
-        string iconId,
+        string icon,
         int order,
         params ComponentTypeRef[] components
     )
     {
-        var placement = dimension switch
-        {
-            NodeDimension.D2 => NodeCreationPlacement.Transform2D,
-            NodeDimension.D3 => NodeCreationPlacement.Transform3D,
-            _ => NodeCreationPlacement.None,
-        };
-        EditorCreateMenu.Register(
-            new NodeCreationDescriptor(id, menuPath, displayName, dimension, components, iconId, order, placement)
+        NodeCreationRegistry.Register(
+            new NodeCreationDescriptor(
+                id,
+                menuPath,
+                displayName,
+                dimension,
+                components,
+                icon,
+                order,
+                dimension != NodeDimension.General
+            )
         );
     }
 }

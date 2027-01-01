@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.CompilerServices;
 
 /// <summary>Names the generated declaration source of an editor assembly.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
