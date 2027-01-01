@@ -1,4 +1,3 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
 
@@ -7,15 +6,16 @@ use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tileset::Tileset2D;
 
 fn tilemap() -> Tilemap2D {
-    Tilemap2D::with_tiles(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap()
+    Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        )
 }
 
 fn linear(color: Color) -> [f32; 4] {
@@ -40,7 +40,7 @@ fn entries_multiply_the_palette_by_the_layer_color_in_linear_light() {
     ];
     let layer = Color::new(0.5, 1.0, 0.75, 0.8);
     map.set_tint_palette(&palette).unwrap();
-    map.set_color(layer).unwrap();
+    map.set_color(layer);
 
     let mut table = TilemapTintTable::new();
     assert!(table.sync(&map));
@@ -75,7 +75,7 @@ fn sync_rebuilds_only_when_the_color_or_palette_changes() {
     assert_eq!(table.entries()[1], linear(Color::BLUE));
     assert!(!table.sync(&map));
 
-    map.set_color(Color::GREEN).unwrap();
+    map.set_color(Color::GREEN);
     assert!(table.sync(&map));
     assert_eq!(table.entries()[1], [0.0, 0.0, 0.0, 1.0], "blue times green");
     assert_eq!(table.entries()[0], linear(Color::GREEN));
@@ -89,7 +89,7 @@ fn sync_rebuilds_only_when_the_color_or_palette_changes() {
     );
 
     map.set_tint_palette(&[]).unwrap();
-    map.set_color(Color::WHITE).unwrap();
+    map.set_color(Color::WHITE);
     assert!(table.sync(&map));
     assert!(table.entries().iter().all(|entry| *entry == [1.0; 4]));
 }

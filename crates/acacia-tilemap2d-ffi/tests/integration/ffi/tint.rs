@@ -123,7 +123,7 @@ fn color_is_white_until_set_and_refuses_channels_out_of_range() {
         assert_eq!(set_color(entity, bright), StatusCode::InvalidArgument);
         assert_eq!(
             peek_last_error(),
-            acacia_tilemap::TilemapTintError::ColorOutOfRange(bright).to_string()
+            "a tint color needs every channel finite and in 0..=1"
         );
         assert_eq!(
             set_color(entity, raw_color([f32::NAN, 0.0, 0.0, 1.0])),

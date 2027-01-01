@@ -1,7 +1,6 @@
 //! CPU instructions of tilemap collider generation, for square cells and for
 //! hexagonal ones in maps of the same size and content.
 
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToScript;
 use std::hint::black_box;
 use std::sync::OnceLock;
@@ -87,15 +86,10 @@ fn fixture(side: u32, projection: TilemapProjection) -> Fixture {
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
         *tile = TileCell2D::new(1);
     }
-    let mut tilemap = Tilemap2D::with_tiles(
-        loaded_tileset(),
-        Handle::new(AssetId::new()),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-        initial,
-    )
-    .expect("benchmark tile count matches its dimensions");
+    let mut tilemap = Tilemap2D::default()
+        .with_tileset(loaded_tileset())
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds, initial).expect("benchmark tile count matches its dimensions"));
     if projection == HEX {
         tilemap = tilemap.with_projection(HEX).with_hex_side_length(8);
     }

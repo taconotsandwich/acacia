@@ -1,4 +1,3 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
 use acacia_gpu::TextureStore;
@@ -7,7 +6,7 @@ use acacia_loader::Handle;
 use acacia_render2d::{SpriteAtlasTextures, TextureAtlas};
 use glam::UVec2;
 
-use crate::tile_data::TileCell2D;
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset2D;
 
@@ -54,15 +53,16 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
     world.insert_resource(SpriteAtlasTextures::new());
 
     let entity = world.spawn();
-    let tilemap = Tilemap2D::with_tiles(
-        tileset_handle,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset_handle)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        );
     world.add_component(entity, tilemap);
 
     upload_tilemap_atlas_textures_system(&mut world);
@@ -120,15 +120,16 @@ fn uploads_tilemap_companion_normal_atlas_as_linear_texture() {
     world.insert_resource(SpriteAtlasTextures::new());
 
     let entity = world.spawn();
-    let tilemap = Tilemap2D::with_tiles(
-        tileset_handle,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset_handle)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        );
     world.add_component(entity, tilemap);
 
     upload_tilemap_atlas_textures_system(&mut world);

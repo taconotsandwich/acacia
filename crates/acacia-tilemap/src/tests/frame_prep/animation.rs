@@ -1,4 +1,3 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -6,7 +5,7 @@ use glam::{UVec2, Vec2};
 
 use super::TileAnimations;
 use crate::frame_prep::prepare_tilemap;
-use crate::tile_data::TileCell2D;
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::Tilemap2D;
 use crate::tileset::{TileAnimationFrame, TileDef2D};
 
@@ -34,15 +33,16 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         height: 16,
         ..Default::default()
     });
-    let tilemap = Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        );
     let mut collected = prepare_tilemap(
         acacia_core::Entity::new(1, 0),
         &tilemap,
@@ -90,15 +90,16 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         height: 16,
         ..Default::default()
     });
-    let tilemap = Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        );
     let base = prepare_tilemap(
         acacia_core::Entity::new(1, 0),
         &tilemap,
@@ -156,15 +157,16 @@ fn a_tile_that_does_not_draw_stays_without_area_while_its_animation_plays() {
         height: 16,
         ..Default::default()
     });
-    let tilemap = Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        );
     let mut collected = prepare_tilemap(
         acacia_core::Entity::new(1, 0),
         &tilemap,

@@ -1,6 +1,5 @@
 use super::test_support::*;
 use super::*;
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToGlam;
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_ecs::World;
@@ -318,13 +317,9 @@ fn empty_tilemap_emits_no_children() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     // Empty bounds ⇒ tilemap.is_empty() == true.
-    let tilemap = Tilemap2D::empty(
-        tileset,
-        Handle::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()));
     let e = world.spawn();
     world.add_component(e, tilemap);
     world.add_component(e, make_static_body());

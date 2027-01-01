@@ -67,7 +67,7 @@ public sealed partial class Tilemap2D : Component2D
     /// reads back through <see cref="GetTile"/> until then.
     /// </remarks>
     public void ResizeBounds(RectInt bounds) =>
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap2d_resize_bounds(
                 Entity,
                 bounds.Position.X,
@@ -84,7 +84,7 @@ public sealed partial class Tilemap2D : Component2D
     /// During script dispatch the compress lands with the script's other
     /// writes, after the ones made before it.
     /// </remarks>
-    public void CompressBounds() => ThrowIfFailed(NativeMethods.acacia_tilemap2d_compress_bounds(Entity));
+    public void CompressBounds() => ThrowIfBoundsFailed(NativeMethods.acacia_tilemap2d_compress_bounds(Entity));
 
     /// <summary>World-space projection mode of the grid.</summary>
     /// <remarks>
@@ -154,29 +154,34 @@ public sealed partial class Tilemap2D : Component2D
     /// axis counts as that size. Only <see cref="TilemapProjection.Hexagonal"/>
     /// reads it. A set moves the cells as a <see cref="Projection"/> set
     /// does.</remarks>
-    public unsafe uint HexSideLength
+    /// <exception cref="ArgumentOutOfRangeException">The value is below zero.</exception>
+    public unsafe int HexSideLength
     {
         get
         {
             uint length;
             ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_hex_side_length(Entity, (IntPtr)(&length)));
-            return length;
+            return (int)Math.Min(length, int.MaxValue);
         }
-        set => ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_hex_side_length(Entity, value));
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_hex_side_length(Entity, (uint)value));
+        }
     }
 
     /// <summary>The most cells <see cref="Neighbors"/> lists.</summary>
     private const int MaxNeighbors = 8;
 
     /// <summary>Replace <paramref name="results"/> with the cells around
-    /// <paramref name="cell"/>.</summary>
+    /// <paramref name="cell"/> and return how many there are.</summary>
     /// <remarks>
     /// The cells sharing an edge come first, then the ones sharing only a
     /// corner, each counter-clockwise from +X: four and four on square,
     /// isometric and staggered grids, six and none on hexagons. Pure math:
     /// cells outside <see cref="CellBounds"/> are listed.
     /// </remarks>
-    public unsafe void Neighbors(Vector2Int cell, List<Vector2Int> results)
+    public unsafe int Neighbors(Vector2Int cell, List<Vector2Int> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         int* cells = stackalloc int[MaxNeighbors * 2];
@@ -194,6 +199,7 @@ public sealed partial class Tilemap2D : Component2D
         results.Clear();
         for (int i = 0; i < count; i++)
             results.Add(new Vector2Int(cells[2 * i], cells[2 * i + 1]));
+        return count;
     }
 
     /// <summary>The cell value, <see cref="TileCell2D.Empty"/> for an empty
@@ -246,7 +252,7 @@ public sealed partial class Tilemap2D : Component2D
     /// colliders are rebuilt before the next physics step.
     /// </remarks>
     public void SetTile(Vector2Int cell, TileCell2D tile) =>
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tile.TileId, tile.Flips, tile.Tint)
         );
 
@@ -273,7 +279,7 @@ public sealed partial class Tilemap2D : Component2D
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
     /// <paramref name="terrain"/> is negative or out of range for the loaded
     /// tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// <exception cref="AutoTileException">The tileset is not loaded,
     /// the set has no tile for the terrain, or growing the bounds fails.</exception>
     public unsafe void SetAutoTile(Vector2Int cell, int set, int terrain)
     {
@@ -303,7 +309,7 @@ public sealed partial class Tilemap2D : Component2D
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> or
     /// <paramref name="terrain"/> is negative or out of range for the loaded
     /// tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded,
+    /// <exception cref="AutoTileException">The tileset is not loaded,
     /// the set has no tile for the terrain, or growing the bounds fails.</exception>
     public unsafe void SetAutoTiles(ReadOnlySpan<Vector2Int> cells, int set, int terrain)
     {
@@ -377,7 +383,7 @@ public sealed partial class Tilemap2D : Component2D
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
     /// negative or out of range for the loaded tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// <exception cref="AutoTileException">The tileset is not loaded or
     /// the native call fails.</exception>
     public unsafe void EraseAutoTile(Vector2Int cell, int set)
     {
@@ -403,7 +409,7 @@ public sealed partial class Tilemap2D : Component2D
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="set"/> is
     /// negative or out of range for the loaded tileset.</exception>
-    /// <exception cref="InvalidOperationException">The tileset is not loaded or
+    /// <exception cref="AutoTileException">The tileset is not loaded or
     /// the native call fails.</exception>
     public unsafe void EraseAutoTiles(ReadOnlySpan<Vector2Int> cells, int set)
     {
@@ -475,8 +481,6 @@ public sealed partial class Tilemap2D : Component2D
 
     /// <summary>The sRGB layer color every tile's color multiplies by, alpha
     /// included. White, the default, leaves the tiles as drawn.</summary>
-    /// <exception cref="InvalidOperationException">The set color has a
-    /// channel that is not finite or lies outside 0 to 1.</exception>
     public unsafe Color Color
     {
         get
@@ -500,9 +504,8 @@ public sealed partial class Tilemap2D : Component2D
     /// end draws white. The getter returns a copy.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The set palette is null.</exception>
-    /// <exception cref="InvalidOperationException">The set palette holds more
-    /// than 256 colors, starts with a color other than white, or holds a
-    /// channel that is not finite or lies outside 0 to 1.</exception>
+    /// <exception cref="ArgumentException">The set palette holds more than 256
+    /// colors or starts with a color other than white.</exception>
     public unsafe Color[] TintPalette
     {
         get
@@ -522,6 +525,13 @@ public sealed partial class Tilemap2D : Component2D
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+            if (value.Length > MaxTintPaletteColors)
+                throw new ArgumentException(
+                    $"A tint palette holds at most {MaxTintPaletteColors} colors, not {value.Length}.",
+                    nameof(value)
+                );
+            if (value.Length > 0 && value[0] != Color.White)
+                throw new ArgumentException("A tint palette starts with white.", nameof(value));
             fixed (Color* colors = value)
                 ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tint_palette(Entity, (IntPtr)colors, value.Length));
         }
@@ -774,6 +784,9 @@ public sealed partial class Tilemap2D : Component2D
         if (tileId < 0)
             throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be a tileset index.");
     }
+
+    private static void ThrowIfBoundsFailed(StatusCode status) =>
+        TilemapBoundsException2D.ThrowIfFailed(status, "Native Tilemap2D call failed");
 
     private static void ThrowIfFailed(StatusCode status)
     {

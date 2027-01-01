@@ -15,13 +15,13 @@
 
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::{ToGlam, ToScript, glam_slice};
-use acacia_core::{Color, Entity, RectInt, Vector2, Vector2Int};
+use acacia_core::{AssetId, Color, Entity, RectInt, Vector2, Vector2Int};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::IVec2;
 
 use crate::auto_tile::{check_grown_bounds_2d, map_bounds_error_2d, solve_auto_tiles_2d};
-use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
+use crate::tile_data::{TileCell2D, TileData2D, TilemapBoundsError2D};
 use crate::tileset::Tileset2D;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, SceneTileInstances, Stagger};
 use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex};
@@ -96,8 +96,7 @@ pub struct Tilemap2D {
     cells: TileData2D,
     sort_layer: SortLayer,
     sort_order: SortOrder,
-    /// World-space projection mode. Programmatic constructors initialize it
-    /// to `Orthogonal`.
+    /// World-space projection mode.
     projection: TilemapProjection,
     /// The colors a cell's tint indexes, see [`Self::tint_palette`].
     tint_palette: Vec<Color>,
@@ -129,25 +128,17 @@ pub struct Tilemap2D {
     dirty_history: DirtyHistory,
 }
 
-impl Tilemap2D {
-    /// Tilemap with `bounds` and every cell empty. The hydration system
-    /// replaces the bounds and cells once the referenced [`TileData2D`] asset
-    /// loads.
-    pub fn empty(
-        tileset: Handle<Tileset2D>,
-        tile_data: Handle<TileData2D>,
-        bounds: RectInt,
-        sort_layer: SortLayer,
-        sort_order: SortOrder,
-    ) -> Self {
+impl Default for Tilemap2D {
+    /// No tileset, no tile data, no cells, an orthogonal grid, no tint, and the
+    /// default sort layer.
+    fn default() -> Self {
         Self {
-            tileset,
-            tile_data,
-            cells: TileData2D::new(bounds, vec![TileCell2D::EMPTY; bounds.cell_count()])
-                .expect("one empty cell per bounds cell"),
-            sort_layer,
-            sort_order,
-            projection: TilemapProjection::Orthogonal,
+            tileset: Handle::new(AssetId::NIL),
+            tile_data: Handle::new(AssetId::NIL),
+            cells: TileData2D::default(),
+            sort_layer: SortLayer::default(),
+            sort_order: SortOrder::default(),
+            projection: TilemapProjection::default(),
             tint_palette: Vec::new(),
             color: Color::WHITE,
             stagger_axis: TilemapStaggerAxis::default(),
@@ -164,39 +155,33 @@ impl Tilemap2D {
             dirty_history: DirtyHistory::new(),
         }
     }
+}
 
-    /// Construct from pre-decoded cells, row-major inside `bounds`. Returns
-    /// [`TileDataLenMismatch`] unless there is one cell per bounds cell.
-    pub fn with_tiles(
-        tileset: Handle<Tileset2D>,
-        tile_data: Handle<TileData2D>,
-        bounds: RectInt,
-        sort_layer: SortLayer,
-        sort_order: SortOrder,
-        tiles: Vec<TileCell2D>,
-    ) -> Result<Self, TileDataLenMismatch> {
-        Ok(Self {
-            tileset,
-            tile_data,
-            cells: TileData2D::new(bounds, tiles)?,
-            sort_layer,
-            sort_order,
-            projection: TilemapProjection::Orthogonal,
-            tint_palette: Vec::new(),
-            color: Color::WHITE,
-            stagger_axis: TilemapStaggerAxis::default(),
-            stagger_index: TilemapStaggerIndex::default(),
-            hex_side_length: 0,
-            auto_tile_seed: 0,
-            revision: 1,
-            scene_tiles: SceneTileInstances::default(),
-            #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
-            collision_dirty: DirtyMarks::all(1),
-            #[cfg(feature = "render")]
-            render_rows: DirtyMarks::all(1),
-            #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
-            dirty_history: DirtyHistory::new(),
-        })
+impl Tilemap2D {
+    pub fn with_tileset(mut self, tileset: Handle<Tileset2D>) -> Self {
+        self.set_tileset(tileset);
+        self
+    }
+
+    /// Name the asset the bounds and cells load from; the hydration system
+    /// replaces them once it is ready.
+    pub fn with_tile_data(mut self, tile_data: Handle<TileData2D>) -> Self {
+        self.set_tile_data(tile_data);
+        self
+    }
+
+    /// Start from the bounds and tiles of `cells`.
+    pub fn with_cells(mut self, cells: TileData2D) -> Self {
+        self.cells = cells;
+        self.bounds_changed();
+        self
+    }
+
+    /// Start from `bounds` with every cell inside them empty. Fails when the
+    /// cells cannot be allocated.
+    pub fn with_cell_bounds(mut self, bounds: RectInt) -> Result<Self, TilemapBoundsError2D> {
+        self.resize_bounds(bounds)?;
+        Ok(self)
     }
 
     /// Set the projection mode in-place and return `self` for chaining.

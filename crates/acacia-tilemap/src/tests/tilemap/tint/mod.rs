@@ -1,4 +1,3 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
 
@@ -7,15 +6,13 @@ use crate::{TileCell2D, TileData2D, Tileset2D};
 
 fn tilemap(tiles: Vec<TileCell2D>) -> Tilemap2D {
     let width = tiles.len() as i32;
-    Tilemap2D::with_tiles(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::new(width, 1)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .expect("one cell per bounds cell")
+    Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(width, 1)), tiles)
+                .expect("one cell per bounds cell"),
+        )
 }
 
 fn grey(level: f32) -> Color {
@@ -68,15 +65,16 @@ fn set_tint_moves_the_revision_only_on_a_change() {
 fn set_tint_redraws_only_its_row() {
     use crate::tilemap::dirty_marks::DirtyInvalidation;
 
-    let mut map = Tilemap2D::with_tiles(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::new(Vector2Int::new(-3, 7), Vector2Int::new(1, 3)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0); 3],
-    )
-    .expect("one cell per bounds cell");
+    let mut map = Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::new(-3, 7), Vector2Int::new(1, 3)),
+                vec![TileCell2D::new(0); 3],
+            )
+            .expect("one cell per bounds cell"),
+        );
     let observed = map.content_revision();
 
     map.set_tint(Vector2Int::new(-3, 9), 1);
@@ -145,16 +143,16 @@ fn set_color_keeps_the_layer_color() {
     let before = map.content_revision();
 
     let half = Color::new(1.0, 0.5, 0.0, 0.5);
-    assert_eq!(map.set_color(half), Ok(()));
+    map.set_color(half);
     assert_eq!(map.color(), half);
     let changed = map.content_revision();
     assert_ne!(changed, before);
 
-    map.set_color(half).unwrap();
+    map.set_color(half);
     assert_eq!(map.content_revision(), changed);
 
-    assert_eq!(map.set_color(Color::new(0.0, 0.0, 0.0, 0.0)), Ok(()));
-    assert_eq!(map.set_color(Color::WHITE), Ok(()));
+    map.set_color(Color::new(0.0, 0.0, 0.0, 0.0));
+    map.set_color(Color::WHITE);
 }
 
 #[test]
@@ -190,10 +188,5 @@ fn errors_name_what_was_refused() {
         TilemapTintError::FirstColorNotWhite(Color::BLACK)
             .to_string()
             .starts_with("a tint palette starts with white, not ")
-    );
-    assert!(
-        TilemapTintError::ColorOutOfRange(Color::BLACK)
-            .to_string()
-            .ends_with(" needs every channel finite and in 0..=1")
     );
 }

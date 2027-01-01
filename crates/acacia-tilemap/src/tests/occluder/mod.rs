@@ -2,7 +2,7 @@ use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
+use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, Entity, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
@@ -87,15 +87,13 @@ fn spawn_tilemap_in(world: &mut World, tilemap: Tilemap2D) -> Entity {
 }
 
 fn spawn_tilemap(world: &mut World, tiles: Vec<TileCell2D>, size: UVec2, tileset: Handle<Tileset2D>) -> Entity {
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .expect("one cell per bounds cell");
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()), tiles)
+                .expect("one cell per bounds cell"),
+        );
     spawn_tilemap_in(world, tilemap)
 }
 
@@ -264,47 +262,50 @@ fn isometric_staggered_and_hexagonal_projections_emit_exact_outlines() {
     let tileset = loaded_tileset(UVec2::new(16, 8), vec![def_solid_wall()]);
     let iso = spawn_tilemap_in(
         &mut world,
-        Tilemap2D::with_tiles(
-            tileset.clone(),
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, IVec2::splat(2).to_script()),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0); 4],
-        )
-        .unwrap()
-        .with_projection(TilemapProjection::Isometric),
+        Tilemap2D::default()
+            .with_tileset(tileset.clone())
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, IVec2::splat(2).to_script()),
+                    vec![TileCell2D::new(0); 4],
+                )
+                .unwrap(),
+            )
+            .with_projection(TilemapProjection::Isometric),
     );
     let staggered = spawn_tilemap_in(
         &mut world,
-        Tilemap2D::with_tiles(
-            tileset,
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 1)),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0); 3],
-        )
-        .unwrap()
-        .with_projection(TilemapProjection::Staggered)
-        .with_stagger_axis(TilemapStaggerAxis::X),
+        Tilemap2D::default()
+            .with_tileset(tileset)
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, Vector2Int::new(3, 1)),
+                    vec![TileCell2D::new(0); 3],
+                )
+                .unwrap(),
+            )
+            .with_projection(TilemapProjection::Staggered)
+            .with_stagger_axis(TilemapStaggerAxis::X),
     );
     let hex_tileset = loaded_tileset(UVec2::splat(16), vec![def_solid_wall()]);
     let hex = spawn_tilemap_in(
         &mut world,
-        Tilemap2D::with_tiles(
-            hex_tileset,
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::new(-1, 0), Vector2Int::new(2, 2)),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0); 4],
-        )
-        .unwrap()
-        .with_projection(TilemapProjection::Hexagonal)
-        .with_stagger_axis(TilemapStaggerAxis::Y)
-        .with_stagger_index(TilemapStaggerIndex::Odd)
-        .with_hex_side_length(8),
+        Tilemap2D::default()
+            .with_tileset(hex_tileset)
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::new(-1, 0), Vector2Int::new(2, 2)),
+                    vec![TileCell2D::new(0); 4],
+                )
+                .unwrap(),
+            )
+            .with_projection(TilemapProjection::Hexagonal)
+            .with_stagger_axis(TilemapStaggerAxis::Y)
+            .with_stagger_index(TilemapStaggerIndex::Odd)
+            .with_hex_side_length(8),
     );
 
     generate_tilemap_2d_occluders_system(&mut world);
@@ -533,13 +534,7 @@ fn plugin_pre_render_order_hydrates_generates_propagates_and_prepares_shadows_in
         let tilemap_entity = app.world.spawn();
         app.world.add_component(
             tilemap_entity,
-            Tilemap2D::empty(
-                tileset,
-                tile_data,
-                RectInt::default(),
-                SortLayer::new(0),
-                SortOrder::new(0),
-            ),
+            Tilemap2D::default().with_tileset(tileset).with_tile_data(tile_data),
         );
         app.world.add_component(
             tilemap_entity,
@@ -585,15 +580,16 @@ fn shifted_bounds_idempotence_and_dependency_rebuilds_keep_occluders_accurate() 
     let tileset = loaded_tileset(UVec2::splat(16), vec![def_solid_wall()]);
     let entity = spawn_tilemap_in(
         &mut world,
-        Tilemap2D::with_tiles(
-            tileset.clone(),
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::new(-3, 2), Vector2Int::ONE),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0)],
-        )
-        .unwrap(),
+        Tilemap2D::default()
+            .with_tileset(tileset.clone())
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::new(-3, 2), Vector2Int::ONE),
+                    vec![TileCell2D::new(0)],
+                )
+                .unwrap(),
+            ),
     );
 
     generate_tilemap_2d_occluders_system(&mut world);

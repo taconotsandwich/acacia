@@ -508,3 +508,9 @@ params = [
     { name = "data", type = "u64" },
 ]
 doc = "Shrink the cell bounds of a TileData2D handle to the cells that hold a tile, or to empty bounds at the origin when none does."
+
+[[functions]]
+name = "acacia_tilemap2d_last_error"
+returns = "u8"
+params = []
+doc = "The TilemapBoundsError2D the last call on this thread failed with, or 255 when there is none."

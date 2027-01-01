@@ -72,13 +72,11 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let (tileset, tileset_id) = loaded_tileset_handle(atlas_id, UVec2::new(16, 16));
     let cells: Vec<TileCell2D> = (0..4).map(TileCell2D::new).collect();
     let tile_data = loaded_tile_data_handle(cells.clone());
-    let tilemap = Tilemap2D::empty(
-        tileset,
-        tile_data,
-        RectInt::default(),
-        SortLayer::new(1),
-        SortOrder::new(5),
-    );
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(tile_data)
+        .with_sort_layer(SortLayer::new(1))
+        .with_sort_order(SortOrder::new(5));
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -150,13 +148,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     // tilemap origin at (100, 100) is unambiguously outside.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let tile_data = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let tilemap = Tilemap2D::empty(
-        tileset,
-        tile_data,
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
+    let tilemap = Tilemap2D::default().with_tileset(tileset).with_tile_data(tile_data);
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -225,13 +217,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     // frame and not panic.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let tile_data = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let tilemap = Tilemap2D::empty(
-        tileset,
-        tile_data,
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    );
+    let tilemap = Tilemap2D::default().with_tileset(tileset).with_tile_data(tile_data);
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -270,7 +256,10 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     // would preserve insertion order with foreground before background.
     let (ts_fg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let td_fg = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let fg_tilemap = Tilemap2D::empty(ts_fg, td_fg, RectInt::default(), SortLayer::new(5), SortOrder::new(0));
+    let fg_tilemap = Tilemap2D::default()
+        .with_tileset(ts_fg)
+        .with_tile_data(td_fg)
+        .with_sort_layer(SortLayer::new(5));
     let fg_entity = app.world.spawn();
     app.world.add_component(fg_entity, fg_tilemap);
     app.world.add_component(fg_entity, Transform2D::default());
@@ -278,7 +267,10 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
 
     let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
     let td_bg = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
-    let bg_tilemap = Tilemap2D::empty(ts_bg, td_bg, RectInt::default(), SortLayer::new(1), SortOrder::new(0));
+    let bg_tilemap = Tilemap2D::default()
+        .with_tileset(ts_bg)
+        .with_tile_data(td_bg)
+        .with_sort_layer(SortLayer::new(1));
     let bg_entity = app.world.spawn();
     app.world.add_component(bg_entity, bg_tilemap);
     app.world.add_component(bg_entity, Transform2D::default());

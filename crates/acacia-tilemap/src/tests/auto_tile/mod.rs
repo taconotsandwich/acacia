@@ -1,6 +1,5 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::script_slice;
-use acacia_core::{AssetId, Color, Rect, RectInt, Vector2, Vector2Int};
+use acacia_core::{AssetId, Color, Rect, Vector2, Vector2Int};
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger, enclosing_sides_4, enclosing_sides_hex};
@@ -16,14 +15,10 @@ use crate::engine::tilemap2d::new_tileset_2d_with_auto_tiles;
 use crate::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapProjection, Tileset2D};
 
 fn make_map(projection: TilemapProjection) -> Tilemap2D {
-    Tilemap2D::empty(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
-    .with_projection(projection)
+    Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_projection(projection)
 }
 
 fn tile_def(auto_tile: Option<AutoTile>) -> TileDef2D {
@@ -911,18 +906,19 @@ fn errors_and_atomic_batch_bounds_overflow_change_nothing() {
     let snapshot_bounds = map.cell_bounds();
     let snapshot_tiles = map.tiles().to_vec();
 
-    assert_eq!(
+    assert!(matches!(
         map.set_auto_tile(Vector2Int::new(1, 0), 1, 0, &ts),
-        Err(AutoTileError::SetOutOfRange { set: 1, count: 1 })
-    );
-    assert_eq!(
+        Err(AutoTileError::SetOutOfRange { set: 1, count: 1, .. })
+    ));
+    assert!(matches!(
         map.set_auto_tile(Vector2Int::new(1, 0), 0, 1, &ts),
         Err(AutoTileError::TerrainOutOfRange {
             set: 0,
             terrain: 1,
             count: 1,
+            ..
         })
-    );
+    ));
     // Batch whose last cell overflows i32 bounds must fail atomically with zero changes.
     assert_eq!(
         map.set_auto_tiles(&[Vector2Int::new(1, 0), Vector2Int::new(i32::MAX, 0)], 0, 0, &ts),
@@ -941,10 +937,10 @@ fn errors_and_atomic_batch_bounds_overflow_change_nothing() {
         )],
         vec![tile_def(None)],
     );
-    assert_eq!(
+    assert!(matches!(
         map.set_auto_tile(Vector2Int::new(1, 0), 0, 0, &empty_ts),
-        Err(AutoTileError::NoTile { set: 0, terrain: 0 })
-    );
+        Err(AutoTileError::NoTile { set: 0, terrain: 0, .. })
+    ));
     assert_eq!(map.cell_bounds(), snapshot_bounds);
     assert_eq!(map.tiles(), snapshot_tiles.as_slice());
 }

@@ -160,10 +160,10 @@ pub(crate) fn transform_peering_2d(
         GridKind::Hexagonal(stagger) => {
             let mut cur = peering;
             let (h_map, v_map) = match (stagger.axis, mode == AutoTileMode::Corners) {
-                (TilemapStaggerAxis::Y, false) => ([3, 2, 1, 0, 5, 4], [0, 5, 4, 3, 2, 1]),
-                (TilemapStaggerAxis::Y, true) => ([2, 1, 0, 5, 4, 3], [5, 4, 3, 2, 1, 0]),
                 (TilemapStaggerAxis::X, false) => ([2, 1, 0, 5, 4, 3], [5, 4, 3, 2, 1, 0]),
                 (TilemapStaggerAxis::X, true) => ([1, 0, 5, 4, 3, 2], [4, 3, 2, 1, 0, 5]),
+                (_, false) => ([3, 2, 1, 0, 5, 4], [0, 5, 4, 3, 2, 1]),
+                (_, true) => ([2, 1, 0, 5, 4, 3], [5, 4, 3, 2, 1, 0]),
             };
             if flips.horizontal {
                 let mut next = [None; PEERING_SLOTS_4_SIDED];
@@ -251,16 +251,6 @@ pub(crate) fn checked_neighbors_2d(grid_kind: GridKind, cell: IVec2) -> ([Option
         GridKind::Staggered(stagger) => {
             let near = if stagger.shifts(stagger.line(cell)) { 0 } else { -1 };
             let cells = match stagger.axis {
-                TilemapStaggerAxis::Y => [
-                    checked(near + 1, -1),
-                    checked(near, -1),
-                    checked(near, 1),
-                    checked(near + 1, 1),
-                    checked(1, 0),
-                    checked(0, -2),
-                    checked(-1, 0),
-                    checked(0, 2),
-                ],
                 TilemapStaggerAxis::X => [
                     checked(1, near),
                     checked(-1, near),
@@ -271,20 +261,22 @@ pub(crate) fn checked_neighbors_2d(grid_kind: GridKind, cell: IVec2) -> ([Option
                     checked(-2, 0),
                     checked(0, 1),
                 ],
+                _ => [
+                    checked(near + 1, -1),
+                    checked(near, -1),
+                    checked(near, 1),
+                    checked(near + 1, 1),
+                    checked(1, 0),
+                    checked(0, -2),
+                    checked(-1, 0),
+                    checked(0, 2),
+                ],
             };
             (cells, 8)
         }
         GridKind::Hexagonal(stagger) => {
             let near = if stagger.shifts(stagger.line(cell)) { 0 } else { -1 };
             let sides = match stagger.axis {
-                TilemapStaggerAxis::Y => [
-                    checked(1, 0),
-                    checked(near + 1, -1),
-                    checked(near, -1),
-                    checked(-1, 0),
-                    checked(near, 1),
-                    checked(near + 1, 1),
-                ],
                 TilemapStaggerAxis::X => [
                     checked(1, near),
                     checked(0, -1),
@@ -292,6 +284,14 @@ pub(crate) fn checked_neighbors_2d(grid_kind: GridKind, cell: IVec2) -> ([Option
                     checked(-1, near + 1),
                     checked(0, 1),
                     checked(1, near + 1),
+                ],
+                _ => [
+                    checked(1, 0),
+                    checked(near + 1, -1),
+                    checked(near, -1),
+                    checked(-1, 0),
+                    checked(near, 1),
+                    checked(near + 1, 1),
                 ],
             };
             let mut cells = [None; 8];

@@ -144,7 +144,7 @@ public sealed class TileData3D : IDisposable
             data.SetTile(cell, tileId, orientation);
             return;
         }
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap3d_tile_data_set_tile(
                 _handle,
                 cell.X,
@@ -168,7 +168,7 @@ public sealed class TileData3D : IDisposable
             data.BoxFill(area, tileId, orientation);
             return;
         }
-        ThrowIfFailed(
+        ThrowIfBoundsFailed(
             NativeMethods.acacia_tilemap3d_tile_data_box_fill(
                 _handle,
                 area.Position.X,
@@ -184,14 +184,14 @@ public sealed class TileData3D : IDisposable
     }
 
     /// <summary>Replaces <paramref name="results"/> with the cells that hold a tile.</summary>
-    public unsafe void GetUsedCells(List<Vector3Int> results)
+    public unsafe int GetUsedCells(List<Vector3Int> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         ThrowIfDisposed();
         if (_editorData is { } data)
         {
             data.GetUsedCells(results);
-            return;
+            return results.Count;
         }
         int count;
         ThrowIfFailed(
@@ -202,7 +202,7 @@ public sealed class TileData3D : IDisposable
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, (IntPtr)ptr, count, (IntPtr)(&count))
             );
-        CellValues.Fill(results, cells, count);
+        return CellValues.Fill(results, cells, count);
     }
 
     /// <summary>Sets the cell bounds, keeping the tiles inside both the old
@@ -316,6 +316,9 @@ public sealed class TileData3D : IDisposable
         if (_disposed || (_handle == 0 && _editorData is null))
             throw new ObjectDisposedException(nameof(TileData3D));
     }
+
+    private static void ThrowIfBoundsFailed(StatusCode status) =>
+        TilemapBoundsException3D.ThrowIfFailed(status, "Native TileData3D call failed");
 
     private static void ThrowIfFailed(StatusCode status) =>
         NativeErrors.ThrowIfFailed(status, "Native TileData3D call failed");

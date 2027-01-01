@@ -7,8 +7,8 @@
 use acacia_core::engine::ToScript;
 use std::f32::consts::FRAC_PI_2;
 
-use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Color, Rect, RectInt, Vector2, Vector2Int};
+use acacia_app::{App, DefaultPlugins, FrameExecution, SortLayer};
+use acacia_core::{AssetId, Color, Rect, Vector2, Vector2Int};
 use acacia_ecs::{Children, Parent, Transform2D};
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId, TextureStore};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D, SpotLight2D};
@@ -161,13 +161,10 @@ fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: 
             Vector2::new(32.0, SIZE as f32),
         ))],
     ));
-    let mut tilemap = Tilemap2D::empty(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::default(),
-        sort_layer,
-        SortOrder::new(0),
-    );
+    let mut tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_sort_layer(sort_layer);
     tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let tf = Transform2D::identity().with_local_position(origin.to_script());

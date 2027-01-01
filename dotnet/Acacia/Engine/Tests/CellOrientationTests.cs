@@ -105,10 +105,10 @@ public class CellOrientationTests
                     Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToMatrix())) < 1e-6f
                 );
                 Assert.True(
-                    Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToRotation())) < 1e-5f
+                    Vector3.Distance(expected, Vector3.Transform(axis.ToVector3(), orientation.ToQuaternion())) < 1e-5f
                 );
             }
-            Assert.Equal(orientation, CellOrientation.FromRotation(orientation.ToRotation()));
+            Assert.Equal(orientation, CellOrientation.FromRotation(orientation.ToQuaternion()));
         }
     }
 

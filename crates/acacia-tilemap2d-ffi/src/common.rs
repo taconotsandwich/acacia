@@ -10,7 +10,7 @@ use acacia_scripting_core::ffi::access::{read_component_or_report, write_world a
 pub(super) use acacia_scripting_core::ffi::access::{read_world as with_world, with_component_or_report};
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapBoundsError2D, Tileset2D};
+use acacia_tilemap::{TileCell2D, Tilemap2D, Tileset2D};
 
 const MISSING: &str = "entity has no Tilemap2D";
 
@@ -65,17 +65,6 @@ pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap2D) -> Result<Arc<T
             set_last_error("tileset asset is not loaded");
             Err(StatusCode::InvalidArgument)
         }
-    }
-}
-
-/// Status for a bounds change the tilemap refused, with the reason as the
-/// last error: a cell or bounds too far out is the caller's argument, cells
-/// that cannot be allocated are not.
-pub(super) fn bounds_error_status(err: TilemapBoundsError2D) -> StatusCode {
-    set_last_error(&err.to_string());
-    match err {
-        TilemapBoundsError2D::Overflow { .. } => StatusCode::InvalidArgument,
-        TilemapBoundsError2D::Allocation { .. } => StatusCode::InternalError,
     }
 }
 

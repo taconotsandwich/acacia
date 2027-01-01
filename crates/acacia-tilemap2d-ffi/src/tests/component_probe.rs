@@ -1,6 +1,4 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
-use acacia_core::RectInt;
 use acacia_loader::Handle;
 use acacia_scripting_ffi::ffi::component_probe::managed_component_exists;
 use acacia_tilemap::Tilemap2D;
@@ -15,13 +13,9 @@ fn registered_probe_exposes_the_2d_tilemap() {
     let tilemap = world.spawn();
     world.add_component(
         tilemap,
-        Tilemap2D::empty(
-            Handle::new(AssetId::new()),
-            Handle::new(AssetId::new()),
-            RectInt::default(),
-            SortLayer::new(0),
-            SortOrder::new(0),
-        ),
+        Tilemap2D::default()
+            .with_tileset(Handle::new(AssetId::new()))
+            .with_tile_data(Handle::new(AssetId::new())),
     );
     let bare = world.spawn();
 

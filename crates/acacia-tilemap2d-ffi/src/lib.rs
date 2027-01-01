@@ -20,6 +20,8 @@
 
 mod common;
 mod component_probe;
+mod errors;
+pub use errors::acacia_tilemap2d_last_error;
 pub mod overlays;
 
 mod auto_tile;
@@ -97,6 +99,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_get_tile,
         acacia_tilemap2d_get_tint_palette,
         acacia_tilemap2d_instance_at,
+        acacia_tilemap2d_last_error,
         acacia_tilemap2d_local_to_tile,
         acacia_tilemap2d_neighbors,
         acacia_tilemap2d_resize_bounds,

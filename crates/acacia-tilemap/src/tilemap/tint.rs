@@ -15,6 +15,7 @@ const TINT_PALETTE_CAPACITY: usize = u8::MAX as usize + 1;
 
 /// A tint the tilemap refuses, leaving its palette and color unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum TilemapTintError {
     /// The palette holds more colors than a cell's `u8` tint can index.
     #[error("a tint palette holds at most 256 colors, not {0}")]
@@ -22,9 +23,6 @@ pub enum TilemapTintError {
     /// Tint index 0 is the untinted tile, so the palette starts with white.
     #[error("a tint palette starts with white, not {0:?}")]
     FirstColorNotWhite(Color),
-    /// A channel is not finite or lies outside `0..=1`.
-    #[error("tint color {0:?} needs every channel finite and in 0..=1")]
-    ColorOutOfRange(Color),
 }
 
 impl TilemapTintError {
@@ -90,6 +88,11 @@ impl Tilemap2D {
         Ok(())
     }
 
+    pub fn with_tint_palette(mut self, palette: &[Color]) -> Result<Self, TilemapTintError> {
+        self.set_tint_palette(palette)?;
+        Ok(self)
+    }
+
     /// The layer's sRGB color: every tile's color multiplies by it, alpha
     /// included. White, the default, leaves the tiles as drawn.
     pub fn color(&self) -> Color {
@@ -97,12 +100,16 @@ impl Tilemap2D {
     }
 
     /// Set the layer color.
-    pub fn set_color(&mut self, color: Color) -> Result<(), TilemapTintError> {
+    pub fn set_color(&mut self, color: Color) {
         if self.color != color {
             self.color = color;
             self.bump_revision();
         }
-        Ok(())
+    }
+
+    pub fn with_color(mut self, color: Color) -> Self {
+        self.set_color(color);
+        self
     }
 }
 

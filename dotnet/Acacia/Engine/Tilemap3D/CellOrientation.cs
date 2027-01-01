@@ -314,7 +314,7 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     }
 
     /// <summary>The rotation as a unit quaternion.</summary>
-    public Quaternion ToRotation() => Quaternion.CreateFromRotationMatrix(ToMatrix());
+    public Quaternion ToQuaternion() => Quaternion.CreateFromRotationMatrix(ToMatrix());
 
     /// <summary>Rotates a cell offset, as for a rotated paste.</summary>
     /// <remarks>Each component of the result is a component of

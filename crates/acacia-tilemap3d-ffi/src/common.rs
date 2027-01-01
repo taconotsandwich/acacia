@@ -1,6 +1,7 @@
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
+use crate::errors::status;
 use acacia_core::{BoundsInt, Vector3, Vector3Int};
 use acacia_ecs::World;
 use acacia_ecs::transform3d::WorldTransform3D;
@@ -110,19 +111,11 @@ pub(super) fn tileset_cell(
     Ok(tile)
 }
 
-/// `Ok`, or the status of a cell edit the tilemap refused, with the reason
-/// as the last error: bounds grown past `i32` are the caller's argument,
-/// chunks that cannot be allocated are not.
+/// `Ok`, or the status of a cell edit the tilemap refused.
 pub(super) fn bounds_status(result: Result<bool, TilemapBoundsError3D>) -> StatusCode {
     match result {
         Ok(_) => StatusCode::Ok,
-        Err(err) => {
-            set_last_error(&err.to_string());
-            match err {
-                TilemapBoundsError3D::Overflow { .. } => StatusCode::InvalidArgument,
-                TilemapBoundsError3D::Allocation { .. } => StatusCode::InternalError,
-            }
-        }
+        Err(error) => status(&error),
     }
 }
 

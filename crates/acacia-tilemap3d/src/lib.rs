@@ -54,6 +54,7 @@ pub use cells::{
 pub use collision::{
     ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap_3d_colliders_system,
 };
+pub use coordinates::TilePlacement;
 pub use hydration::{Tilemap3DHydrationState, hydrate_tilemap_3d_cells_system};
 #[cfg(feature = "navigation-3d")]
 pub use navigation::{GENERATE_TILEMAP3D_NAVIGATION_SET, tilemap_3d_navigation_sources_system};

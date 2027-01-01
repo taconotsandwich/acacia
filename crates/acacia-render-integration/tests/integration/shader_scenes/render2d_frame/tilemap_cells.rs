@@ -14,7 +14,7 @@
 //! before it. The tile must match exactly; its colour may differ by 2 levels
 //! per channel, the most an sRGB decode and encode round trip moves it.
 
-use acacia_app::{App, FrameExecution, SortLayer, SortOrder, Time};
+use acacia_app::{App, FrameExecution, Time};
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, Rect, RectInt, Vector2Int};
 use acacia_ecs::Entity;
@@ -26,7 +26,8 @@ use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
-    TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, TilemapProjection, Tileset2D,
+    TileAnimationFrame, TileCell2D, TileData2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame,
+    TilemapProjection, Tileset2D,
 };
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec2, UVec2, Vec2};
@@ -191,19 +192,14 @@ struct Scene {
 
 /// Spawn a patterned tilemap of `layout` over `bounds` at the world origin.
 fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, layout: Layout, bounds: RectInt) -> Entity {
-    let tilemap = Tilemap2D::with_tiles(
-        tileset.clone(),
-        Handle::new(AssetId::new()),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-        patterned(bounds),
-    )
-    .unwrap()
-    .with_projection(layout.projection)
-    .with_stagger_axis(layout.stagger_axis)
-    .with_stagger_index(layout.stagger_index)
-    .with_hex_side_length(layout.hex_side);
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset.clone())
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds, patterned(bounds)).unwrap())
+        .with_projection(layout.projection)
+        .with_stagger_axis(layout.stagger_axis)
+        .with_stagger_index(layout.stagger_index)
+        .with_hex_side_length(layout.hex_side);
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, WorldTransform2D::default());
@@ -604,7 +600,7 @@ fn check_tinted_cells(scene: &mut Scene, label: &str, camera: Vec2) {
     {
         let mut tilemap = scene.app.world.get_component_mut::<Tilemap2D>(scene.tilemap).unwrap();
         tilemap.set_tint_palette(&palette).unwrap();
-        tilemap.set_color(layer).unwrap();
+        tilemap.set_color(layer);
         let bounds = tilemap.cell_bounds();
         for y in 0..bounds.size().y {
             for x in 0..bounds.size().x {

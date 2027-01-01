@@ -34,7 +34,7 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
-use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapProjection, TilemapRenderPlugin2D};
+use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapProjection, TilemapRenderPlugin2D};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 

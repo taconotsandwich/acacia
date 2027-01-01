@@ -22,7 +22,7 @@ const PROJECTIONS: [TilemapProjection; 4] = [
     TilemapProjection::Staggered,
     TilemapProjection::Hexagonal,
 ];
-const STAGGER_AXES: [TilemapStaggerAxis; 2] = [TilemapStaggerAxis::X, TilemapStaggerAxis::Y];
+const STAGGER_AXES: [TilemapStaggerAxis; 2] = [TilemapStaggerAxis::Y, TilemapStaggerAxis::X];
 const STAGGER_INDICES: [TilemapStaggerIndex; 2] = [TilemapStaggerIndex::Odd, TilemapStaggerIndex::Even];
 
 /// The layout the calling script sees: its own pending write during

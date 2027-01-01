@@ -17,6 +17,7 @@ mod hexagonal;
 
 /// The first occupied cell along a ray.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct CellHit {
     /// The cell the ray hit.
     pub cell: Vector3Int,

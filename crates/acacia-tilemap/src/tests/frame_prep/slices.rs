@@ -15,7 +15,7 @@ use glam::{UVec2, Vec2};
 use super::support::{bounds, cell, entity, make_atlas, make_tilemap_in, make_tileset};
 use super::{TilemapFramePrepCache, TilemapPreparedFrame, TilemapSortMode, build_tilemap_draw_slices, prepare_tilemap};
 use crate::frame_prep::prepare_tilemap_frame_system;
-use crate::tile_data::TileCell2D;
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::{Tilemap2D, TilemapProjection};
 use crate::tileset::{TileDef2D, Tileset2D};
 
@@ -318,15 +318,12 @@ fn frame_prep_cache_refreshes_on_sort_marker_filter_mode_and_normal_binding_chan
     let tilemap_entity = world.spawn();
     world.add_component(
         tilemap_entity,
-        Tilemap2D::with_tiles(
-            tileset_handle,
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![cell(0); 4],
-        )
-        .unwrap(),
+        Tilemap2D::default()
+            .with_tileset(tileset_handle)
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)), vec![cell(0); 4]).unwrap(),
+            ),
     );
     world.add_component(tilemap_entity, WorldTransform2D::default());
 

@@ -6,7 +6,6 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToScript;
 use acacia_core::{AssetId, Rect, RectInt, Vector2, Vector2Int};
 use std::path::Path;
@@ -25,7 +24,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{TileCell2D, TileCollision2D, TileDef2D, Tilemap2D, TilemapProjection, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapProjection, Tileset2D};
 use acacia_tilemap2d_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_get_cell_bounds,
     acacia_tilemap2d_get_projection, acacia_tilemap2d_get_tile, acacia_tilemap2d_set_tile,
@@ -155,15 +154,10 @@ fn spawn_tilemap(tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>
 
 fn spawn_tilemap_in(tileset: Handle<Tileset2D>, bounds: RectInt, tiles: Vec<TileCell2D>) -> FfiEntity {
     let entity = acacia_entity_create();
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .expect("one cell per bounds cell");
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds, tiles).expect("one cell per bounds cell"));
     with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), tilemap));
     entity
 }

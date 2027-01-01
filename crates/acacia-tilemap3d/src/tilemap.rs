@@ -4,16 +4,18 @@ use acacia_core::engine::{ToGlam, ToScript, glam_slice};
 use acacia_core::{AssetId, BoundsInt, Entity, Vector3, Vector3Int};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
-use glam::{IVec3, Vec3};
+use glam::IVec3;
 
 use super::auto_tile::{check_grown_bounds_3d, map_bounds_error_3d, solve_auto_tiles_3d};
 use super::cells::{TileCell3D, TileData3D, TilemapBoundsError3D};
+use super::engine::{check_cell_size, check_hex_side_length, check_tile_anchor};
 use super::tileset::Tileset3D;
 use acacia_tilemap_core::engine::SceneTileInstances;
 use acacia_tilemap_core::{AutoTileError, TilemapStaggerAxis, TilemapStaggerIndex};
 
 /// A cell size, tile anchor or hex side length a [`Tilemap3D`] cannot take.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum Tilemap3DSettingError {
     /// Every cell size component must be finite and above zero.
     #[error("cell size {0} must be finite and above zero")]
@@ -29,6 +31,8 @@ pub enum Tilemap3DSettingError {
 /// How a [`Tilemap3D`] lays its cells out in the horizontal X-Z plane.
 /// Layers stack along Y in every layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum TilemapCellLayout {
     /// Boxes: cell `c` covers `[c, c + 1) * cell_size`.
     #[default]
@@ -37,32 +41,6 @@ pub enum TilemapCellLayout {
     /// its column and row like a hexagonal `Tilemap2D`'s cell, with rows
     /// along +Z, and every other line shifted half a cell.
     Hexagonal,
-}
-
-impl Tilemap3DSettingError {
-    /// Refuse a cell size that is not finite or not above zero.
-    pub fn check_cell_size(cell_size: Vector3) -> Result<(), Self> {
-        if !cell_size.is_finite() || cell_size.to_glam().cmple(Vec3::ZERO).any() {
-            return Err(Self::CellSize(cell_size));
-        }
-        Ok(())
-    }
-
-    /// Refuse a tile anchor that is not finite.
-    pub fn check_tile_anchor(tile_anchor: Vector3) -> Result<(), Self> {
-        if !tile_anchor.is_finite() {
-            return Err(Self::TileAnchor(tile_anchor));
-        }
-        Ok(())
-    }
-
-    /// Refuse a hex side length that is not finite or below zero.
-    pub(crate) fn check_hex_side_length(hex_side_length: f32) -> Result<(), Self> {
-        if !hex_side_length.is_finite() || hex_side_length < 0.0 {
-            return Err(Self::HexSideLength(hex_side_length));
-        }
-        Ok(())
-    }
 }
 
 /// A sparse 3D grid of mesh tiles. Each cell holds a tile id and one of the
@@ -166,7 +144,7 @@ impl Tilemap3D {
     }
 
     pub fn set_cell_size(&mut self, cell_size: Vector3) -> Result<(), Tilemap3DSettingError> {
-        Tilemap3DSettingError::check_cell_size(cell_size)?;
+        check_cell_size(cell_size)?;
         if cell_size != self.cell_size {
             self.cell_size = cell_size;
             self.cells.touch_all();
@@ -180,7 +158,7 @@ impl Tilemap3D {
     }
 
     pub fn set_tile_anchor(&mut self, tile_anchor: Vector3) -> Result<(), Tilemap3DSettingError> {
-        Tilemap3DSettingError::check_tile_anchor(tile_anchor)?;
+        check_tile_anchor(tile_anchor)?;
         if tile_anchor != self.tile_anchor {
             self.tile_anchor = tile_anchor;
             self.cells.touch_all();
@@ -263,7 +241,7 @@ impl Tilemap3D {
     }
 
     pub fn set_hex_side_length(&mut self, hex_side_length: f32) -> Result<(), Tilemap3DSettingError> {
-        Tilemap3DSettingError::check_hex_side_length(hex_side_length)?;
+        check_hex_side_length(hex_side_length)?;
         if hex_side_length != self.hex_side_length {
             self.hex_side_length = hex_side_length;
             self.cells.touch_all();

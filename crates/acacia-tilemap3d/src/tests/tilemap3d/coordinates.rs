@@ -65,20 +65,20 @@ fn tile_placement_puts_the_anchor_in_the_cell_and_turns_the_tile() {
     let mut tilemap = Tilemap3D::new();
     tilemap.set_cell_size(Vector3::splat(2.0)).unwrap();
     let identity = tilemap.tile_placement(Vector3Int::new(1, 0, -1), CellOrientation::IDENTITY);
-    assert_eq!(
-        identity.to_glam().transform_point3(Vec3::ZERO),
-        Vec3::new(3.0, 1.0, -1.0)
-    );
-    assert_eq!(identity.to_glam().transform_vector3(Vec3::X), Vec3::X);
+    assert_eq!(identity.position, Vector3::new(3.0, 1.0, -1.0));
+    assert_eq!(identity.orientation, CellOrientation::IDENTITY);
 
     let turned = CellOrientation::IDENTITY.rotate_y(1);
     let placement = tilemap.tile_placement(Vector3Int::ZERO, turned);
-    assert_eq!(placement.to_glam().transform_point3(Vec3::ZERO), Vec3::ONE);
-    assert_eq!(placement.to_glam().transform_vector3(Vec3::X), Vec3::NEG_Z);
+    assert_eq!(placement.position, Vector3::ONE);
+    assert_eq!(placement.orientation, turned);
+    let baked = tilemap.tile_affine(IVec3::ZERO, turned);
+    assert_eq!(baked.transform_point3(Vec3::ZERO), Vec3::ONE);
+    assert_eq!(baked.transform_vector3(Vec3::X), Vec3::NEG_Z);
 
     tilemap.set_tile_anchor(Vector3::new(0.5, 0.0, 0.5)).unwrap();
     let floor = tilemap.tile_placement(Vector3Int::ZERO, CellOrientation::IDENTITY);
-    assert_eq!(floor.to_glam().transform_point3(Vec3::ZERO), Vec3::new(1.0, 0.0, 1.0));
+    assert_eq!(floor.position, Vector3::new(1.0, 0.0, 1.0));
 }
 
 #[test]
@@ -214,10 +214,7 @@ fn hexagonal_tile_placement_offsets_the_anchor_from_the_centre() {
     let mut tilemap = hexagonal(TilemapStaggerAxis::Y, TilemapStaggerIndex::Odd);
     tilemap.set_tile_anchor(Vector3::new(0.5, 0.0, 0.5)).unwrap();
     let placement = tilemap.tile_placement(Vector3Int::new(0, 0, 1), CellOrientation::IDENTITY);
-    assert_eq!(
-        placement.to_glam().transform_point3(Vec3::ZERO),
-        Vec3::new(2.0, 0.0, 2.5)
-    );
+    assert_eq!(placement.position, Vector3::new(2.0, 0.0, 2.5));
 }
 
 #[test]

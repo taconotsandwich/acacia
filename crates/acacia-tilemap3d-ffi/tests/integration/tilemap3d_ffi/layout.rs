@@ -51,16 +51,16 @@ fn ffi_layout_settings_round_trip_and_reject_unknown_codes() {
     enter_world(&mut world, |scope| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
         assert_eq!(code(entity, acacia_tilemap3d_get_cell_layout), 0);
-        assert_eq!(code(entity, acacia_tilemap3d_get_stagger_axis), 1);
+        assert_eq!(code(entity, acacia_tilemap3d_get_stagger_axis), 0);
         assert_eq!(code(entity, acacia_tilemap3d_get_stagger_index), 0);
         assert_eq!(hex_side(entity), 0.0);
 
         assert_eq!(acacia_tilemap3d_set_cell_layout(entity, 1), StatusCode::Ok);
-        assert_eq!(acacia_tilemap3d_set_stagger_axis(entity, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap3d_set_stagger_axis(entity, 1), StatusCode::Ok);
         assert_eq!(acacia_tilemap3d_set_stagger_index(entity, 1), StatusCode::Ok);
         assert_eq!(acacia_tilemap3d_set_hex_side_length(entity, 0.25), StatusCode::Ok);
         assert_eq!(code(entity, acacia_tilemap3d_get_cell_layout), 1);
-        assert_eq!(code(entity, acacia_tilemap3d_get_stagger_axis), 0);
+        assert_eq!(code(entity, acacia_tilemap3d_get_stagger_axis), 1);
         assert_eq!(code(entity, acacia_tilemap3d_get_stagger_index), 1);
         assert_eq!(hex_side(entity), 0.25);
         scope.with_mut(|world| {

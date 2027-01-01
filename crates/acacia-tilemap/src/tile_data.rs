@@ -171,6 +171,7 @@ struct RawTileData {
 /// A cell count that does not match the cell bounds it fills.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{actual} tile cells do not fill bounds of {expected} cells")]
+#[non_exhaustive]
 pub struct TileDataLenMismatch {
     pub expected: usize,
     pub actual: usize,
@@ -179,6 +180,7 @@ pub struct TileDataLenMismatch {
 /// Cell bounds a tile grid cannot take: a [`TileData2D`], or the
 /// [`Tilemap2D`](crate::Tilemap2D) that edits one.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum TilemapBoundsError2D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
     #[error("cell ({}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y)]

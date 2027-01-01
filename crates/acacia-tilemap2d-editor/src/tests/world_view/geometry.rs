@@ -1,9 +1,8 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::{ToGlam, ToScript};
 use acacia_core::{AssetId, RectInt, Vector2Int};
 use acacia_loader::Handle;
 use acacia_tilemap::engine::tilemap2d::new_tileset_2d;
-use acacia_tilemap::{TileCell2D, TilemapProjection};
+use acacia_tilemap::{TileCell2D, TileData2D, TilemapProjection};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::UVec2;
 
@@ -28,16 +27,11 @@ fn tiles(tile_px: UVec2) -> Tileset2D {
 /// An empty tilemap of `projection` spanning `bounds`.
 fn layer(bounds: RectInt, projection: TilemapProjection) -> Tilemap2D {
     let cells = vec![TileCell2D::EMPTY; bounds.cell_count()];
-    Tilemap2D::with_tiles(
-        Handle::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-        cells,
-    )
-    .expect("one cell per bounds cell")
-    .with_projection(projection)
+    Tilemap2D::default()
+        .with_tileset(Handle::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds, cells).expect("one cell per bounds cell"))
+        .with_projection(projection)
 }
 
 /// Cell bounds of a `size` grid whose min cell is cell `(0, 0)`.

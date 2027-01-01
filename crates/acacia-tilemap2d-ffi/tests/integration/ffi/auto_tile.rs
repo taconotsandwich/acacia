@@ -10,7 +10,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_ffi::test_support::Slot;
-use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, Tileset2D};
 use acacia_tilemap_core::engine::AutoTileFfiError;
 use acacia_tilemap_core::{AutoTile, AutoTileMode, AutoTileSet, AutoTileTerrain, AutoTileTransforms};
 use acacia_tilemap2d_ffi::{
@@ -146,15 +146,18 @@ fn auto_tile_immediate_paint_batch_erase_matches_rust_api_and_preserves_tint() {
         let entity = spawn_tilemap(tileset_handle.clone(), UVec2::new(4, 2), vec![TileCell2D::EMPTY; 8]);
         let e = acacia_core::Entity::from(entity);
 
-        let mut rust_map = Tilemap2D::with_tiles(
-            tileset_handle,
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::new(4, 2)),
-            acacia_app::SortLayer::new(0),
-            acacia_app::SortOrder::new(0),
-            vec![TileCell2D::EMPTY; 8],
-        )
-        .unwrap();
+        let mut rust_map = Tilemap2D::default()
+            .with_tileset(tileset_handle)
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, Vector2Int::new(4, 2)),
+                    vec![TileCell2D::EMPTY; 8],
+                )
+                .unwrap(),
+            )
+            .with_sort_layer(acacia_app::SortLayer::new(0))
+            .with_sort_order(acacia_app::SortOrder::new(0));
 
         // Seed tint on (1, 0) and place a non-auto-tile prop at (3, 0).
         assert_eq!(acacia_tilemap2d_set_tile(entity, 1, 0, 0, 0, 7), StatusCode::Ok);

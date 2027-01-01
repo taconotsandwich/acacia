@@ -36,8 +36,11 @@ fn checked<V>(
 }
 
 /// `color`, or the refusal of one with a channel outside `0..=1`.
-fn in_range(color: &Color) -> Result<Color, TilemapTintError> {
-    checked_color(color).ok_or(TilemapTintError::ColorOutOfRange(*color))
+fn in_range(color: &Color) -> Result<Color, StatusCode> {
+    checked_color(color).ok_or_else(|| {
+        set_last_error("a tint color needs every channel finite and in 0..=1");
+        StatusCode::InvalidArgument
+    })
 }
 
 /// Draw the tile at a cell with tint palette index `tint`; an empty cell, as
@@ -99,10 +102,13 @@ pub extern "C" fn acacia_tilemap2d_set_color(entity: FfiEntity, color: In<'_, Co
             Ok(color) => color,
             Err(err) => return report("color", err),
         };
-        let color = match checked(entity, |_| in_range(color)) {
+        let color = match in_range(color) {
             Ok(color) => color,
             Err(status) => return status,
         };
+        if let Err(status) = read_tilemap(entity, |_, _| ()) {
+            return status;
+        }
         update_tilemap(
             entity,
             |e| overlay_record_tilemap_color(e, color),
@@ -180,11 +186,10 @@ pub unsafe extern "C" fn acacia_tilemap2d_set_tint_palette(
             Ok(colors) => colors,
             Err(err) => return report("colors", err),
         };
-        let palette = match checked(entity, |tilemap| {
-            let palette = check_tilemap_2d_tint_palette(tilemap, colors)?;
-            palette.iter().try_for_each(|color| in_range(color).map(|_| ()))?;
-            Ok(palette)
-        }) {
+        if let Some(Err(status)) = colors.iter().map(in_range).find(Result::is_err) {
+            return status;
+        }
+        let palette = match checked(entity, |tilemap| check_tilemap_2d_tint_palette(tilemap, colors)) {
             Ok(palette) => palette,
             Err(status) => return status,
         };

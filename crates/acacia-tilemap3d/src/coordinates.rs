@@ -11,7 +11,7 @@
 //! the anchor, like `Tilemap2D` and Godot.
 
 use acacia_core::engine::{ToGlam, ToScript};
-use acacia_core::{Matrix4x4, Vector3, Vector3Int};
+use acacia_core::{Vector3, Vector3Int};
 use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{Affine3A, IVec2, IVec3, Vec2, Vec3};
 
@@ -28,6 +28,16 @@ pub(super) fn world_from_local(transform: &WorldTransform3D) -> Affine3A {
         transform.rotation().to_glam(),
         transform.position().to_glam(),
     )
+}
+
+/// Where [`Tilemap3D::tile_placement`] puts a tile, in tilemap-local space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct TilePlacement {
+    /// Where the tile's origin sits.
+    pub position: Vector3,
+    /// How the tile is turned about its origin.
+    pub orientation: CellOrientation,
 }
 
 impl Tilemap3D {
@@ -118,25 +128,31 @@ impl Tilemap3D {
             .to_glam()
     }
 
-    /// The tilemap-local transform of a tile at `cell` turned to
-    /// `orientation`: turned first, then moved to the origin, which lies at
+    /// Where a tile at `cell` turned to `orientation` sits in tilemap-local
+    /// space: turned first, then moved to the position, which lies at
     /// `(cell + tile_anchor) * cell_size` on the square layout and at
     /// `tile_to_local(cell) + (tile_anchor - 0.5) * cell_size` on the
-    /// hexagonal one. A tile part's own transform goes on the left.
-    pub fn tile_placement(&self, cell: Vector3Int, orientation: CellOrientation) -> Matrix4x4 {
-        self.tile_affine(cell.to_glam(), orientation).to_script()
+    /// hexagonal one. A tile part's own transform applies before both.
+    pub fn tile_placement(&self, cell: Vector3Int, orientation: CellOrientation) -> TilePlacement {
+        TilePlacement {
+            position: self.tile_origin(cell.to_glam()).to_script(),
+            orientation,
+        }
     }
 
     /// [`Self::tile_placement`] as the affine transform the baking code composes.
     pub(crate) fn tile_affine(&self, cell: IVec3, orientation: CellOrientation) -> Affine3A {
-        let origin = match self.cell_layout() {
+        Affine3A::from_mat3_translation(orientation.to_mat3(), self.tile_origin(cell))
+    }
+
+    fn tile_origin(&self, cell: IVec3) -> Vec3 {
+        match self.cell_layout() {
             TilemapCellLayout::Square => (cell.as_vec3() + self.tile_anchor().to_glam()) * self.cell_size().to_glam(),
             TilemapCellLayout::Hexagonal => {
                 self.tile_to_local(cell.to_script()).to_glam()
                     + (self.tile_anchor().to_glam() - Vec3::splat(0.5)) * self.cell_size().to_glam()
             }
-        };
-        Affine3A::from_mat3_translation(orientation.to_mat3(), origin)
+        }
     }
 
     /// The stagger of the hexagonal layout.

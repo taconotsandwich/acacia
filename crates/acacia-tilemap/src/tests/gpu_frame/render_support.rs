@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, FilterMode, Rect, RectInt, Vector2, Vector2Int};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::api::{
@@ -28,7 +27,7 @@ use crate::frame_prep::prepare_tilemap_frame_system;
 use crate::gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 use crate::render_contributor::{collect_tilemap_draws, record_tilemap_draw};
 use crate::render_resources::TilemapRenderResources;
-use crate::tile_data::TileCell2D;
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::{Tilemap2D, TilemapProjection};
 use crate::tileset::TileDef2D;
 
@@ -365,16 +364,11 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
     world.add_component(cam, WorldTransform2D::default());
 
     let tilemap_entity = world.spawn();
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        cells,
-    )
-    .expect("2x2 tilemap")
-    .with_projection(projection);
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 2)), cells).expect("2x2 tilemap"))
+        .with_projection(projection);
     world.add_component(tilemap_entity, tilemap);
     world.add_component(
         tilemap_entity,
@@ -571,15 +565,16 @@ pub(super) fn render_filter_mode_comparison_scene(gpu: &GpuDevice) -> Vec<u8> {
 
     for (x_origin, filter_mode) in [(-3.0, FilterMode::Linear), (1.0, FilterMode::Nearest)] {
         let entity = world.spawn();
-        let tilemap = Tilemap2D::with_tiles(
-            make_tileset(filter_mode),
-            Handle::new(AssetId::new()),
-            RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-            SortLayer::new(0),
-            SortOrder::new(0),
-            vec![TileCell2D::new(0)],
-        )
-        .expect("1x1 tilemap");
+        let tilemap = Tilemap2D::default()
+            .with_tileset(make_tileset(filter_mode))
+            .with_tile_data(Handle::new(AssetId::new()))
+            .with_cells(
+                TileData2D::new(
+                    RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                    vec![TileCell2D::new(0)],
+                )
+                .expect("1x1 tilemap"),
+            );
         world.add_component(entity, tilemap);
         world.add_component(
             entity,
@@ -707,15 +702,13 @@ pub(super) fn render_lit_normals_scene(
     world.add_component(cam, WorldTransform2D::default());
 
     let tilemap_entity = world.spawn();
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::new(cell_count, 1)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        cells,
-    )
-    .expect("row tilemap");
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(RectInt::new(Vector2Int::ZERO, Vector2Int::new(cell_count, 1)), cells)
+                .expect("row tilemap"),
+        );
     world.add_component(tilemap_entity, tilemap);
     world.add_component(
         tilemap_entity,

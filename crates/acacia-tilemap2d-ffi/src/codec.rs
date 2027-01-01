@@ -12,7 +12,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
 use acacia_tilemap::TileData2D;
 
-use crate::common::{BoundsOut, TileOut, bounds_error_status, cell_from, unchecked_tile_id};
+use crate::common::{BoundsOut, TileOut, cell_from, unchecked_tile_id};
+use crate::errors::{call, status};
 
 static TILE_DATA: SyncHandleTable<TileData2D> = SyncHandleTable::new();
 
@@ -151,14 +152,14 @@ pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(
     flips: u8,
     tint: u8,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let tile = match cell_from(tile_id, flips, tint, unchecked_tile_id) {
             Ok(tile) => tile,
             Err(status) => return status,
         };
         match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(Vector2Int::new(x, y), tile)) {
             Ok(Ok(_)) => StatusCode::Ok,
-            Ok(Err(err)) => bounds_error_status(err),
+            Ok(Err(err)) => status(&err),
             Err(err) => err.into(),
         }
     })
@@ -175,14 +176,14 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
     width: i32,
     height: i32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let Some(bounds) = RectInt::try_new(Vector2Int::new(x, y), Vector2Int::new(width, height)) else {
             set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
             return StatusCode::InvalidArgument;
         };
         match TILE_DATA.with_mut_checked(data, "tile data", |data| data.resize_bounds(bounds)) {
             Ok(Ok(_)) => StatusCode::Ok,
-            Ok(Err(err)) => bounds_error_status(err),
+            Ok(Err(err)) => status(&err),
             Err(err) => err.into(),
         }
     })
@@ -193,10 +194,10 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_compress_bounds(data: u64) -> StatusCode {
-    acacia_ffi_abi::guard(
+    call(
         || match TILE_DATA.with_mut_checked(data, "tile data", TileData2D::compress_bounds) {
             Ok(Ok(_)) => StatusCode::Ok,
-            Ok(Err(err)) => bounds_error_status(err),
+            Ok(Err(err)) => status(&err),
             Err(err) => err.into(),
         },
     )

@@ -1,4 +1,3 @@
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::engine::ToScript;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -64,15 +63,10 @@ fn grid(size: UVec2) -> RectInt {
 }
 
 fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>) -> Entity {
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        grid(size),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        tiles,
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_cells(TileData2D::new(grid(size), tiles).unwrap());
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     world.add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));

@@ -5,7 +5,7 @@ use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::UVec2;
 
-use crate::tile_data::TileCell2D;
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset2D;
 
@@ -45,13 +45,10 @@ pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell2D>, sort_layer: u8, 
 }
 
 pub(super) fn make_tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
-    Tilemap2D::with_tiles(
-        Handle::<Tileset2D>::new(AssetId::new()),
-        Handle::new(AssetId::new()),
-        bounds,
-        SortLayer::new(sort_layer),
-        SortOrder::new(sort_order),
-        tiles,
-    )
-    .unwrap()
+    Tilemap2D::default()
+        .with_tileset(Handle::<Tileset2D>::new(AssetId::new()))
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(TileData2D::new(bounds, tiles).unwrap())
+        .with_sort_layer(SortLayer::new(sort_layer))
+        .with_sort_order(SortOrder::new(sort_order))
 }

@@ -10,7 +10,7 @@ use super::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 impl DescriptorField for TilemapStaggerAxis {
     fn descriptor_field_type() -> acacia_api_desc::FieldType {
-        acacia_api_desc::enum_field_type!(vec!["X".to_string(), "Y".to_string()])
+        acacia_api_desc::enum_field_type!(vec!["Y".to_string(), "X".to_string()])
     }
 
     fn descriptor_default() -> Self {

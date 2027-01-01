@@ -1,4 +1,4 @@
-use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
+use acacia_app::RenderLayerMask;
 use acacia_core::{AssetId, Entity, Rect, Vector2, Vector2Int};
 use acacia_ecs::{RenderLayers, WorldTransform2D};
 use acacia_loader::Handle;
@@ -7,7 +7,7 @@ use glam::{UVec2, Vec2};
 
 use super::*;
 use crate::frame_prep::prepare_tilemap_frame_system;
-use crate::tile_data::TileCell2D;
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::Tilemap2D;
 use crate::tileset::{TileDef2D, Tileset2D};
 
@@ -50,15 +50,16 @@ fn world_with_tilemap() -> (World, Entity) {
             ))],
         ),
     );
-    let tilemap = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        acacia_core::RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0)],
-    )
-    .unwrap();
+    let tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                acacia_core::RectInt::new(Vector2Int::ZERO, Vector2Int::ONE),
+                vec![TileCell2D::new(0)],
+            )
+            .unwrap(),
+        );
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     world.add_component(entity, transform(0.0));

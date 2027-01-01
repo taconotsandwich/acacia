@@ -24,14 +24,14 @@ pub fn spawn_tilemap_node(
             .with_local_scale(Vector2::ONE)
             .to_world(),
     );
-    let tilemap = acacia_tilemap::Tilemap2D::empty(
-        loaded_tileset_2d(glam::UVec2::splat(16)),
-        Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()),
-        acacia_core::RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()),
-        acacia_app::SortLayer::new(sort_layer),
-        acacia_app::SortOrder::new(sort_order),
-    )
-    .with_projection(projection);
+    let tilemap = acacia_tilemap::Tilemap2D::default()
+        .with_tileset(loaded_tileset_2d(glam::UVec2::splat(16)))
+        .with_tile_data(Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()))
+        .with_cell_bounds(acacia_core::RectInt::new(Vector2Int::ZERO, size.as_ivec2().to_script()))
+        .unwrap()
+        .with_sort_layer(acacia_app::SortLayer::new(sort_layer))
+        .with_sort_order(acacia_app::SortOrder::new(sort_order))
+        .with_projection(projection);
     r.app.world.add_component(entity, tilemap);
     r.entity_to_node.insert(entity, id.to_string());
     entity

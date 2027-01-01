@@ -17,9 +17,11 @@ use acacia_core::{Matrix4x4, Quaternion, Vector3Int};
 use glam::{Mat3, Mat4, Quat, Vec3};
 
 /// A signed cell axis, in the order orientation indices use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum CellAxis {
+    #[default]
     PositiveY,
     NegativeY,
     PositiveX,
@@ -30,7 +32,7 @@ pub enum CellAxis {
 
 impl CellAxis {
     /// Every axis, in index order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: &'static [Self] = &[
         Self::PositiveY,
         Self::NegativeY,
         Self::PositiveX,
@@ -161,7 +163,7 @@ impl CellOrientation {
     }
 
     /// The rotation as a unit quaternion.
-    pub fn to_quat(self) -> Quaternion {
+    pub fn to_quaternion(self) -> Quaternion {
         Quat::from_mat3(&self.to_mat3()).to_script()
     }
 

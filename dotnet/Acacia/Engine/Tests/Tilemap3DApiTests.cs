@@ -204,4 +204,17 @@ public class Tilemap3DApiTests
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
         }
     }
+
+    [Fact]
+    public void AnUnsetCellIsEmptyAndTileZeroIsNot()
+    {
+        TileCell3D unset = default;
+        Assert.True(unset.IsEmpty);
+        Assert.Equal(-1, unset.TileId);
+        Assert.Equal(TileCell3D.Empty, unset);
+        TileCell3D first = new(0);
+        Assert.False(first.IsEmpty);
+        Assert.Equal(0, first.TileId);
+        Assert.NotEqual(unset, first);
+    }
 }

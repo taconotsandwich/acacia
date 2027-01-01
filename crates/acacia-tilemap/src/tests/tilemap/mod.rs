@@ -1,5 +1,4 @@
 use super::*;
-use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Vector2Int};
 use glam::Vec2;
 
@@ -16,13 +15,11 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
 }
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
-    Tilemap2D::empty(
-        tileset_handle(),
-        tile_data_handle(),
-        bounds,
-        SortLayer::new(0),
-        SortOrder::new(0),
-    )
+    Tilemap2D::default()
+        .with_tileset(tileset_handle())
+        .with_tile_data(tile_data_handle())
+        .with_cell_bounds(bounds)
+        .unwrap()
 }
 
 #[test]
@@ -61,23 +58,25 @@ fn bounds_with_one_zero_axis_are_empty() {
 }
 
 #[test]
-fn with_tiles_rejects_length_mismatch() {
-    let err = Tilemap2D::with_tiles(
-        tileset_handle(),
-        tile_data_handle(),
-        rect(0, 0, 4, 4),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::EMPTY; 10],
-    )
-    .expect_err("length mismatch must fail");
-    assert_eq!(
-        err,
-        TileDataLenMismatch {
-            expected: 16,
-            actual: 10
-        }
-    );
+fn a_default_tilemap_names_no_asset_and_holds_no_cell() {
+    let map = Tilemap2D::default();
+    assert!(map.tileset().id() == AssetId::NIL && map.tile_data().id() == AssetId::NIL);
+    assert!(map.is_empty());
+    assert_eq!(map.projection(), TilemapProjection::Orthogonal);
+    assert_eq!(map.color(), Color::WHITE);
+    assert!(map.tint_palette().is_empty());
+}
+
+#[test]
+fn cells_and_bounds_build_a_tilemap() {
+    let data = TileData2D::new(rect(1, 2, 2, 1), vec![TileCell2D::new(3), TileCell2D::EMPTY]).unwrap();
+    let map = Tilemap2D::default().with_cells(data.clone());
+    assert_eq!(map.cell_bounds(), data.cell_bounds());
+    assert_eq!(map.tiles(), data.tiles());
+
+    let empty = Tilemap2D::default().with_cell_bounds(rect(-1, 0, 2, 2)).unwrap();
+    assert_eq!(empty.cell_bounds(), rect(-1, 0, 2, 2));
+    assert_eq!(empty.tiles(), [TileCell2D::EMPTY; 4]);
 }
 
 #[test]
@@ -267,15 +266,10 @@ fn apply_tile_data_replaces_bounds_and_tiles() {
 #[test]
 fn selecting_an_animation_frame_replaces_the_handle_and_clears_the_cells() {
     let first = tile_data_handle();
-    let mut m = Tilemap2D::with_tiles(
-        tileset_handle(),
-        first,
-        rect(0, 0, 2, 2),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(4); 4],
-    )
-    .unwrap();
+    let mut m = Tilemap2D::default()
+        .with_tileset(tileset_handle())
+        .with_tile_data(first)
+        .with_cells(TileData2D::new(rect(0, 0, 2, 2), vec![TileCell2D::new(4); 4]).unwrap());
     let next = tile_data_handle();
     let next_id = next.id();
     m.set_tile_data_frame(next);

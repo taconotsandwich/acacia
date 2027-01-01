@@ -253,13 +253,10 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
             Vector2::splat(SIZE as f32),
         ))],
     ));
-    let mut tilemap = Tilemap2D::empty(
-        tileset,
-        Handle::<TileData2D>::new(AssetId::new()),
-        RectInt::default(),
-        SortLayer::new(1),
-        SortOrder::new(0),
-    );
+    let mut tilemap = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::<TileData2D>::new(AssetId::new()))
+        .with_sort_layer(SortLayer::new(1));
     tilemap.set_tile(Vector2Int::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let tile_entity = app.world.spawn();

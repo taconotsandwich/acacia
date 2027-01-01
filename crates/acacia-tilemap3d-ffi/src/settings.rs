@@ -202,7 +202,7 @@ fn decode<T: Copy>(name: &str, code: u8, values: &[T]) -> Result<T, StatusCode> 
 }
 
 const CELL_LAYOUTS: [TilemapCellLayout; 2] = [TilemapCellLayout::Square, TilemapCellLayout::Hexagonal];
-const STAGGER_AXES: [TilemapStaggerAxis; 2] = [TilemapStaggerAxis::X, TilemapStaggerAxis::Y];
+const STAGGER_AXES: [TilemapStaggerAxis; 2] = [TilemapStaggerAxis::Y, TilemapStaggerAxis::X];
 const STAGGER_INDICES: [TilemapStaggerIndex; 2] = [TilemapStaggerIndex::Odd, TilemapStaggerIndex::Even];
 
 /// Read how the cells sit in the horizontal plane: 0 = Square, 1 = Hexagonal.
@@ -211,10 +211,7 @@ const STAGGER_INDICES: [TilemapStaggerIndex; 2] = [TilemapStaggerIndex::Odd, Til
 pub extern "C" fn acacia_tilemap3d_get_cell_layout(entity: FfiEntity, out_cell_layout: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         read_code(entity, "out_cell_layout", out_cell_layout, |tilemap| {
-            match tilemap.cell_layout() {
-                TilemapCellLayout::Square => 0,
-                TilemapCellLayout::Hexagonal => 1,
-            }
+            tilemap.cell_layout() as u8
         })
     })
 }
@@ -238,23 +235,20 @@ pub extern "C" fn acacia_tilemap3d_set_cell_layout(entity: FfiEntity, cell_layou
     })
 }
 
-/// Read the axis whose lines alternate on the hexagonal layout: 0 = X,
-/// 1 = Y, which names the Z axis.
+/// Read the axis whose lines alternate on the hexagonal layout: 0 = Y,
+/// which names the Z axis, 1 = X.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_stagger_axis(entity: FfiEntity, out_stagger_axis: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         read_code(entity, "out_stagger_axis", out_stagger_axis, |tilemap| {
-            match tilemap.stagger_axis() {
-                TilemapStaggerAxis::X => 0,
-                TilemapStaggerAxis::Y => 1,
-            }
+            tilemap.stagger_axis() as u8
         })
     })
 }
 
-/// Set the axis whose lines alternate on the hexagonal layout: 0 = X,
-/// 1 = Y, which names the Z axis.
+/// Set the axis whose lines alternate on the hexagonal layout: 0 = Y,
+/// which names the Z axis, 1 = X.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_stagger_axis(entity: FfiEntity, stagger_axis: u8) -> StatusCode {
@@ -278,15 +272,9 @@ pub extern "C" fn acacia_tilemap3d_set_stagger_axis(entity: FfiEntity, stagger_a
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_stagger_index(entity: FfiEntity, out_stagger_index: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_code(
-            entity,
-            "out_stagger_index",
-            out_stagger_index,
-            |tilemap| match tilemap.stagger_index() {
-                TilemapStaggerIndex::Odd => 0,
-                TilemapStaggerIndex::Even => 1,
-            },
-        )
+        read_code(entity, "out_stagger_index", out_stagger_index, |tilemap| {
+            tilemap.stagger_index() as u8
+        })
     })
 }
 

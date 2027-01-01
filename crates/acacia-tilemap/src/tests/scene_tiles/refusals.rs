@@ -109,15 +109,16 @@ fn a_scene_that_holds_its_own_tilemap_is_refused_and_not_followed() {
     sync_tilemap_2d_scene_tiles_system(&mut app.world);
     let root = instance_at(&app.world, outer, IVec2::ZERO).unwrap();
     let knob = app.world.collect_descendants(root)[0];
-    let inner = Tilemap2D::with_tiles(
-        tileset,
-        Handle::new(AssetId::new()),
-        RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
-        SortLayer::new(0),
-        SortOrder::new(0),
-        vec![TileCell2D::new(0); 2],
-    )
-    .unwrap();
+    let inner = Tilemap2D::default()
+        .with_tileset(tileset)
+        .with_tile_data(Handle::new(AssetId::new()))
+        .with_cells(
+            TileData2D::new(
+                RectInt::new(Vector2Int::ZERO, Vector2Int::new(2, 1)),
+                vec![TileCell2D::new(0); 2],
+            )
+            .unwrap(),
+        );
     app.world.add_component(knob, inner);
     let entities = app.world.alive_count();
 
