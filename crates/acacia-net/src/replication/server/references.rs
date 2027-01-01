@@ -17,7 +17,7 @@ use super::super::entity::{NetworkEntityId, NetworkEntityRegistry};
 use super::super::script::NativeScriptReplication;
 use super::super::script::{
     EncodedScript, ScriptFieldRecord, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
-    extract_script_snapshot,
+    encode_stored_script,
 };
 use super::super::script_reference::{
     MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceId, detach_script_reference_fields,
@@ -267,15 +267,14 @@ pub(super) fn materialize_script_snapshot(
         }
         Some(result?)
     };
-    let snapshot = extract_script_snapshot(
+    Ok(encode_stored_script(
         catalog,
         key.entity(),
         key.script_type_id(),
         fixed_blob,
         dynamic_fields,
-        detached,
-    )?;
-    Ok(EncodedScript::encode(catalog, &snapshot)?)
+        detached.as_ref(),
+    )?)
 }
 
 fn collect_reference_field_records(

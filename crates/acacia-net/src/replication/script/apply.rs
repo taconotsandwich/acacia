@@ -6,7 +6,9 @@ use acacia_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScrip
 use super::super::entity::NetworkEntityId;
 use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog};
 use super::error::ScriptReplicationError;
-use super::snapshot::{ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, validate_field_order};
+use super::snapshot::{
+    EncodedScript, ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, validate_field, validate_field_order,
+};
 
 pub struct DetachedScriptReferences {
     fields: Vec<ScriptFieldRecord>,
@@ -34,13 +36,64 @@ pub fn extract_script_snapshot(
     dynamic_fields: Option<&DynamicScriptFields>,
     detached_references: Option<DetachedScriptReferences>,
 ) -> Result<ScriptSnapshot, ScriptReplicationError> {
-    let schema = catalog
+    let schema = known_schema(catalog, script_type_id)?;
+    let bytes = collect_fields(schema, fixed_blob, dynamic_fields, detached_references.as_ref())?;
+    let fields = schema
+        .fields
+        .iter()
+        .zip(bytes)
+        .map(|(field, bytes)| ScriptFieldRecord {
+            field_id: field.field_id,
+            storage: field.storage,
+            policy: field.policy,
+            bytes: bytes.to_vec(),
+        })
+        .collect();
+    ScriptSnapshot::try_new(
+        entity,
+        schema.script_type_id.get(),
+        schema.layout_id.get(),
+        schema.network_schema_id.get(),
+        fields,
+        detached_references.map(|references| references.attachment),
+    )
+}
+
+/// What [`extract_script_snapshot`] and then [`EncodedScript::encode`] make of
+/// a script, without the snapshot between them.
+pub(crate) fn encode_stored_script(
+    catalog: &ScriptReplicationCatalog,
+    entity: NetworkEntityId,
+    script_type_id: u64,
+    fixed_blob: Option<&[u8]>,
+    dynamic_fields: Option<&DynamicScriptFields>,
+    detached_references: Option<&DetachedScriptReferences>,
+) -> Result<EncodedScript, ScriptReplicationError> {
+    let schema = known_schema(catalog, script_type_id)?;
+    let fields = collect_fields(schema, fixed_blob, dynamic_fields, detached_references)?;
+    let attachment = detached_references.map(|references| &references.attachment);
+    EncodedScript::encode_fields(catalog, schema, entity, &fields, attachment)
+}
+
+fn known_schema(
+    catalog: &ScriptReplicationCatalog,
+    script_type_id: u64,
+) -> Result<&ScriptRecordSchema, ScriptReplicationError> {
+    catalog
         .record(script_type_id)
-        .ok_or(ScriptReplicationError::UnknownScriptSchema { script_type_id })?;
-    let mut detached_references = detached_references;
-    let reference_fields = detached_references
-        .as_mut()
-        .map_or_else(Vec::new, |references| std::mem::take(&mut references.fields));
+        .ok_or(ScriptReplicationError::UnknownScriptSchema { script_type_id })
+}
+
+/// The checked bytes of every field of `schema`, in its order. The reference
+/// fields come from `detached_references`, which holds all of them and no other.
+pub(super) fn collect_fields<'a>(
+    schema: &ScriptRecordSchema,
+    fixed_blob: Option<&'a [u8]>,
+    dynamic_fields: Option<&'a DynamicScriptFields>,
+    detached_references: Option<&'a DetachedScriptReferences>,
+) -> Result<Vec<&'a [u8]>, ScriptReplicationError> {
+    let script_type_id = schema.script_type_id.get();
+    let reference_fields = detached_references.map_or(&[][..], |references| &references.fields);
     let mut reference_index = 0usize;
     let mut fields = Vec::with_capacity(schema.fields.len());
     for field in &schema.fields {
@@ -57,7 +110,7 @@ pub fn extract_script_snapshot(
                 });
             }
             validate_field_record(field, reference)?;
-            fields.push(reference.clone());
+            fields.push(reference.bytes());
             reference_index += 1;
             continue;
         }
@@ -72,7 +125,7 @@ pub fn extract_script_snapshot(
                 }
                 let offset = field.fixed_offset.expect("fixed field offset");
                 let size = field.fixed_size.expect("fixed field size");
-                blob[offset..offset + size].to_vec()
+                &blob[offset..offset + size]
             }
             ScriptFieldStorage::Dynamic => {
                 let storage = dynamic_fields.ok_or(ScriptReplicationError::MissingDynamicStorage)?;
@@ -90,30 +143,18 @@ pub fn extract_script_snapshot(
                         field_id: field.field_id,
                     });
                 }
-                value.bytes.clone()
+                value.bytes.as_slice()
             }
         };
-        fields.push(ScriptFieldRecord::try_new(
-            field.field_id.get(),
-            field.storage,
-            field.policy,
-            bytes,
-        )?);
+        validate_field(field.field_id.get(), field.storage, field.policy, bytes)?;
+        fields.push(bytes);
     }
-    if reference_index != reference_fields.len() {
+    if let Some(unexpected) = reference_fields.get(reference_index) {
         return Err(ScriptReplicationError::UnexpectedDetachedReferenceField {
-            field_id: reference_fields[reference_index].field_id,
+            field_id: unexpected.field_id,
         });
     }
-    let reference_attachment = detached_references.map(|references| references.attachment);
-    ScriptSnapshot::try_new(
-        entity,
-        schema.script_type_id.get(),
-        schema.layout_id.get(),
-        schema.network_schema_id.get(),
-        fields,
-        reference_attachment,
-    )
+    Ok(fields)
 }
 
 #[derive(Debug, Eq, PartialEq)]
