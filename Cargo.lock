@@ -6088,7 +6088,6 @@ dependencies = [
  "acacia-editor-host",
  "acacia-editor-protocol",
  "acacia-editor-rs",
- "acacia-render",
  "acacia-script-rs",
  "acacia-spline",
  "acacia-terrain2d",

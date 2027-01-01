@@ -21,6 +21,9 @@ struct AcaciaSurfaceVertexOutput {
     @location(3) color: vec4<f32>,
     @location(4) world_tangent: vec4<f32>,
     @location(5) crossfade_factor: f32,
+    // The render layers of the object, which acacia_primary_directional_light
+    // takes.
+    @location(6) @interpolate(flat) layer_mask: u32,
 };
 
 struct AcaciaInstanceData {
@@ -33,7 +36,7 @@ struct AcaciaInstanceData {
     lod_level: u32,
     crossfade_factor: f32,
     _padding0: f32,
-    _padding1: f32,
+    layer_mask: u32,
     _padding2: f32,
     previous_model_matrix: mat4x4<f32>,
 };
@@ -125,6 +128,7 @@ fn acacia_surface_vertex_at(
     output.uv = input.uv;
     output.color = input.color;
     output.crossfade_factor = acacia_instances[instance_index].crossfade_factor;
+    output.layer_mask = acacia_instances[instance_index].layer_mask;
     return output;
 }
 

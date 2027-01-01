@@ -150,7 +150,7 @@ fn spawn_rect_sprite(
     entity
 }
 
-fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: SortLayer) {
+fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: SortLayer) -> acacia_core::Entity {
     let atlas_handle = atlas(app, gpu, [GREY, GREY, GREY, 255]);
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         atlas_handle,
@@ -174,6 +174,7 @@ fn spawn_half_tilemap(app: &mut App, gpu: &GpuDevice, origin: Vec2, sort_layer: 
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, tf);
     app.world.add_component(entity, tf.to_world());
+    entity
 }
 
 /// The sort-layer value in `sprite_normal.a` is never blended: a
@@ -538,6 +539,71 @@ fn lit_tilemap_2d_respects_target_sort_layers() {
         pixel(&lit_7, 48, 32)[0] > 80,
         "layer-7 Tilemap2D must be lit by layer-7 light: got {:?}",
         pixel(&lit_7, 48, 32)
+    );
+}
+
+#[test]
+fn a_tilemap_in_a_sorting_group_draws_among_its_sprites_and_lights_on_its_layer() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = build_lit_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
+    let full = Vec2::splat(SIZE as f32);
+    let red = atlas(&mut app, &gpu, [GREY, 0, 0, 255]);
+    let green = atlas(&mut app, &gpu, [0, GREY, 0, 255]);
+    let blue = atlas(&mut app, &gpu, [0, 0, GREY, 255]);
+
+    let group = app.world.spawn();
+    let group_tf = Transform2D::identity();
+    app.world.add_component(group, group_tf);
+    app.world.add_component(group, group_tf.to_world());
+    app.world
+        .add_component(group, SortingGroup::new().with_sort_layer(SortLayer::new(5)));
+    // Between the tilemap's own layer and the group's.
+    spawn_rect_sprite(&mut app, blue, full, Vec2::ZERO, SortLayer::new(3), Color::WHITE);
+    let children = vec![
+        spawn_rect_sprite(&mut app, red, full, Vec2::ZERO, SortLayer::new(0), Color::WHITE),
+        spawn_half_tilemap(&mut app, &gpu, Vec2::new(-32.0, -32.0), SortLayer::new(1)),
+        spawn_rect_sprite(
+            &mut app,
+            green,
+            Vec2::splat(16.0),
+            Vec2::new(-16.0, 0.0),
+            SortLayer::new(2),
+            Color::WHITE,
+        ),
+    ];
+    for &child in &children {
+        app.world.add_component(child, Parent(group));
+    }
+    app.world.add_component(group, Children(children.into()));
+    let light = app.world.spawn();
+    app.world.add_component(
+        light,
+        AmbientLight::default().with_target_sort_layers(vec![SortLayer::new(5)]),
+    );
+
+    let px = step_and_read(&mut app, &gpu, output);
+    let lit = pixel(&px, 4, 8)[0];
+    assert!(
+        lit > 80,
+        "the group's light reaches the tilemap: {:?}",
+        pixel(&px, 4, 8)
+    );
+    assert_eq!(
+        pixel(&px, 4, 8),
+        [lit, lit, lit, 255],
+        "the tilemap covers the back sprite"
+    );
+    assert_eq!(
+        pixel(&px, 16, 32),
+        [0, lit, 0, 255],
+        "the front sprite covers the tilemap"
+    );
+    assert_eq!(
+        pixel(&px, 48, 32),
+        [lit, 0, 0, 255],
+        "the back sprite shows beside the tilemap"
     );
 }
 

@@ -1,6 +1,24 @@
 use super::*;
 use crate::LitPlugin;
 
+/// The G-buffer, the depth-normal prepass and the decals draw with the
+/// frame's sample count, so the device has to draw their formats with it.
+#[test]
+fn the_plugin_fits_the_sample_count_to_what_its_passes_attach() {
+    let mut app = App::new();
+    app.add_resource(AcaciaRenderer::new());
+    app.add_plugin(UnlitPlugin);
+    let registered = app.world.resource::<MultisampledTargetFormats>();
+    let attached = GBUFFER_ATTACHMENTS
+        .iter()
+        .map(|attachment| attachment.format)
+        .chain(DECAL_SCRATCH.map(|(_, format)| format));
+    for format in attached {
+        assert!(registered.formats().contains(&format), "{format:?}");
+    }
+    assert!(registered.formats().contains(&acacia_rhi::TextureFormat::Rgba16Uint));
+}
+
 #[test]
 fn plugin_registers_resources_and_features() {
     let mut app = App::new();

@@ -111,6 +111,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/material_colors.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/multisampling.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/output_preparation.rs",
+    "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/project_lighting.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path/area_shadows.rs",
     concat!(
@@ -227,6 +228,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render-integration/tests/integration/shader_scenes/render3d_bindings.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/render_pass_scenes.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d.rs",
+    "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d/grouped.rs",
     "crates/acacia-render/src/tests/allocator/mod.rs",
     "crates/acacia-render/src/tests/allocator/reuse.rs",
     "crates/acacia-render/src/tests/execute/mod.rs",

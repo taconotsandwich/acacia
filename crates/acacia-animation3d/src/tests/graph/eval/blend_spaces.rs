@@ -16,6 +16,12 @@ fn holding(server: &mut AssetServer, height: f32) -> AssetId {
 /// The height `node` shows on its first update with float parameters
 /// `values`, in order.
 fn height(server: &AssetServer, node: GraphNode, values: &[f32]) -> f32 {
+    height_after(server, node, values, &mut [0; 16])
+}
+
+/// The height `node` shows with float parameters `values` on an update that
+/// starts from `state`.
+fn height_after(server: &AssetServer, node: GraphNode, values: &[f32], state: &mut [u8]) -> f32 {
     let skeleton = make_skeleton(1);
     let mut ctx = make_ctx(&skeleton);
     ctx.asset_server = Some(server);
@@ -30,9 +36,8 @@ fn height(server: &AssetServer, node: GraphNode, values: &[f32]) -> f32 {
         assert!(params.set_float(&layout, &format!("p{index}"), *value));
     }
     let mut arena = PoseArena::new(1, 1);
-    let mut state = vec![0; 16];
     let nodes = [node, GraphNode::Output { input: 0 }];
-    let out = evaluate(&nodes, &mut state, &params, &mut arena, &ctx).unwrap();
+    let out = evaluate(&nodes, state, &params, &mut arena, &ctx).unwrap();
     arena.slot(out).transforms[0].translation.y
 }
 
@@ -61,6 +66,60 @@ fn a_synced_1d_blend_space_blends_the_two_entries_either_side_of_its_parameter()
     for (value, expected) in [(0.5, 1.5), (1.5, 3.0)] {
         let shown = height(&server, node.clone(), &[value]);
         assert!((shown - expected).abs() < 1e-4, "at {value}: {shown}, not {expected}");
+    }
+}
+
+#[test]
+fn a_synced_follower_shorter_than_its_cursors_precision_still_evaluates() {
+    const CURSOR: f32 = 20_000.0;
+    let mut server = clip_server();
+    let leader = holding(&mut server, 1.0);
+    let follower = ramp(&mut server, AssetId::NIL, 0.0005, LoopMode::Loop, 3.0);
+    let sync = Some(SyncGroupConfig {
+        group_name: "locomotion".into(),
+        marker_based: false,
+    });
+    let one = GraphNode::BlendSpace1D {
+        entries: vec![
+            BlendEntry1D {
+                position: 0.0,
+                clip: leader.into(),
+                cursor_offset: 0,
+            },
+            BlendEntry1D {
+                position: 1.0,
+                clip: follower.into(),
+                cursor_offset: 4,
+            },
+        ],
+        param: 0,
+        sync: sync.clone(),
+        out: 0,
+    };
+    let two = GraphNode::BlendSpace2D {
+        entries: vec![
+            BlendEntry2D {
+                position: [0.0, 0.0],
+                clip: leader.into(),
+                cursor_offset: 0,
+            },
+            BlendEntry2D {
+                position: [1.0, 0.0],
+                clip: follower.into(),
+                cursor_offset: 4,
+            },
+        ],
+        param_x: 0,
+        param_y: 1,
+        sync,
+        out: 0,
+    };
+    for (node, values, expected) in [(one, &[0.25][..], 1.5), (two, &[0.25, 0.0][..], 1.2)] {
+        let mut state = [0; 16];
+        write_f32(&mut state, 4, CURSOR);
+        let shown = height_after(&server, node, values, &mut state);
+        assert!((shown - expected).abs() < 1e-4, "{shown}, not {expected}");
+        assert!(read_f32(&state, 4) >= CURSOR);
     }
 }
 

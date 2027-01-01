@@ -76,8 +76,8 @@ Package: `acacia-tilemap`. Zone: runtime.
 2. Pipeline group 0 matches `SpriteRenderResources`'s layout identity;
    `TilemapRenderResources` rebuilds on layout or format changes. Lit passes
    add group 3 (`normal_bgl`, linear normal map or 1x1 fallback), flip normals,
-   discard empty `(a=0,rgb=0)` texels, and write `TilemapInfo::sort_layer`
-   to `@location(1).a` without blending.
+   discard empty `(a=0,rgb=0)` texels, and write `TilemapInfo::sort_layer`,
+   the layer of an enclosing `SortingGroup`, unblended to `@location(1).a`.
 3. Hydration applies each tile-data asset once (`TilemapHydrationState`),
    keeping edits until the handle changes.
 4. 2D collision and shadow occluders dirty per 64x64 chunk

@@ -27,7 +27,7 @@ use crate::motion_matching::query::{frame_cost, nearest_frame, query_database};
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton3D;
-use acacia_animation_core::{AnimationParameters, SyncGroupConfig, compute_sync_time};
+use acacia_animation_core::{AnimationParameters, SyncGroupConfig, synced_follower_cursor};
 
 mod blending;
 mod channel;

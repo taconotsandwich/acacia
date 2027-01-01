@@ -3,18 +3,22 @@
 use std::collections::HashMap;
 
 use acacia_core::Entity;
-use acacia_ecs::engine::visual_world_transform_2d;
+use acacia_ecs::engine::{has_any_previous_pose_2d, visual_world_transform_2d, world_interpolation_alpha};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use glam::Vec2;
 
 use crate::parallax::ParallaxOffset;
+use crate::render_feature::RenderDraw2D;
 use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sort::IsometricProjection;
 use crate::sorting_group::{
-    IntraLevelKey, SortingGroup, SortingGroupIndex, active_sorting_group_chain, intra_group_key,
+    IntraLevelKey, SortingGroup, SortingGroupIndex, active_sorting_group_chain, contributed_level, intra_group_key,
+    sprite_level,
 };
 use crate::sprite_patches::MAX_TILED_SPRITE_QUADS;
+
+use super::SpriteGpuTable;
 
 /// Resolved outermost [`SortingGroup`] parameters and contiguous intra-group
 /// painter rank range assigned to one sprite entity.
@@ -41,16 +45,86 @@ impl GroupedSlotAssignment {
     }
 }
 
+/// The painter ranks one root [`SortingGroup`] gives its sprites.
+#[derive(Debug, Default)]
+pub(crate) struct GroupRanks {
+    /// Each sprite's intra-group key and first rank, in painter order.
+    starts: Vec<(Vec<IntraLevelKey>, u32)>,
+    /// The rank after the last sprite's.
+    end: u32,
+}
+
+impl GroupRanks {
+    /// The rank a contributed draw takes to paint after every sprite whose key
+    /// is less than `levels` and before the others.
+    fn rank_of(&self, levels: &[IntraLevelKey]) -> u32 {
+        let next = self.starts.partition_point(|(key, _)| key.as_slice() < levels);
+        self.starts.get(next).map_or(self.end, |&(_, rank)| rank)
+    }
+}
+
+/// Where a contributed draw sorts inside its root [`SortingGroup`].
+pub(crate) struct GroupedDrawPlace {
+    pub boundary_key: [u32; 4],
+    /// Orders the contributed draws that share `boundary_key`.
+    pub levels: Vec<IntraLevelKey>,
+}
+
+/// Places contributed draws among the sprites of their [`SortingGroup`]s.
+pub(crate) struct GroupedDrawPlacer<'a> {
+    world: &'a World,
+    table: &'a SpriteGpuTable,
+    iso_axis: Vec2,
+    visual_alpha: Option<f32>,
+}
+
+impl<'a> GroupedDrawPlacer<'a> {
+    /// `None` when `table` holds no active group.
+    pub(crate) fn new(world: &'a World, table: &'a SpriteGpuTable) -> Option<Self> {
+        table.sorting_group_index()?;
+        Some(Self {
+            world,
+            table,
+            iso_axis: world
+                .get_resource::<IsometricProjection>()
+                .map(|proj| proj.axis)
+                .unwrap_or(Vec2::ONE),
+            visual_alpha: has_any_previous_pose_2d(world).then(|| world_interpolation_alpha(world)),
+        })
+    }
+
+    /// The place of `draw`, or `None` when its entity is in no active group.
+    pub(crate) fn place(&self, draw: &RenderDraw2D) -> Option<GroupedDrawPlace> {
+        let entity = draw.entity?;
+        let chain = active_sorting_group_chain(self.world, entity);
+        let &(root_entity, _) = chain.first()?;
+        let root = self.table.sorting_group_index()?.get_root(root_entity)?;
+        let own = contributed_level(entity, draw.sort_key);
+        let levels = intra_group_key(self.world, &chain, own, self.iso_axis, self.visual_alpha);
+        // Rank 0 is a mask Increment's, so a group without sprites starts at 1.
+        let rank = self
+            .table
+            .group_ranks
+            .get(&root_entity)
+            .map_or(1, |ranks| ranks.rank_of(&levels));
+        Some(GroupedDrawPlace {
+            boundary_key: root.boundary_words(self.iso_axis, rank),
+            levels,
+        })
+    }
+}
+
 /// Compute [`GroupedSlotAssignment`]s for every active sprite entity inside an
-/// active [`SortingGroup`] using `group_index`.
+/// active [`SortingGroup`] using `group_index`, and the [`GroupRanks`] of each
+/// root group that holds sprites.
 pub(crate) fn compute_group_assignments(
     world: &World,
     group_index: &SortingGroupIndex,
     any_previous: bool,
     visual_alpha: f32,
-) -> HashMap<Entity, GroupedSlotAssignment> {
+) -> (HashMap<Entity, GroupedSlotAssignment>, HashMap<Entity, GroupRanks>) {
     if group_index.is_empty() {
-        return HashMap::new();
+        return (HashMap::new(), HashMap::new());
     }
     let iso_axis = world
         .get_resource::<IsometricProjection>()
@@ -78,9 +152,7 @@ pub(crate) fn compute_group_assignments(
             let key = intra_group_key(
                 world,
                 &chain,
-                entity,
-                renderer,
-                pos,
+                sprite_level(world, entity, renderer, pos, iso_axis),
                 iso_axis,
                 any_previous.then_some(visual_alpha),
             );
@@ -96,6 +168,7 @@ pub(crate) fn compute_group_assignments(
     );
 
     let mut assignments = HashMap::new();
+    let mut ranks = HashMap::new();
     for (root_entity, mut members) in by_root {
         let Some(root) = group_index.get_root(root_entity) else {
             continue;
@@ -104,7 +177,9 @@ pub(crate) fn compute_group_assignments(
         // Rank 0 is reserved for a group-scoped SpriteMask Increment and
         // u32::MAX for its Decrement, so sprite ranks start at 1.
         let mut cursor = 1u32;
-        for (_, entity, span) in members {
+        let mut starts = Vec::with_capacity(members.len());
+        for (key, entity, span) in members {
+            starts.push((key, cursor));
             assignments.insert(
                 entity,
                 GroupedSlotAssignment {
@@ -117,6 +192,7 @@ pub(crate) fn compute_group_assignments(
             );
             cursor = cursor.saturating_add(span).min(u32::MAX - 1);
         }
+        ranks.insert(root_entity, GroupRanks { starts, end: cursor });
     }
-    assignments
+    (assignments, ranks)
 }

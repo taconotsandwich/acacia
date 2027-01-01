@@ -354,9 +354,15 @@ impl MontageInstance {
         let next = self.section_links.get(self.current_section as usize).copied().flatten();
         match next {
             Some(next_idx) if ended => {
+                let Some(next_section) = montage.sections.get(next_idx as usize) else {
+                    self.current_section = next_idx;
+                    self.blend_weight = 0.0;
+                    self.phase = MontagePhase::Finished;
+                    return None;
+                };
                 let left = self.current_section;
                 self.current_section = next_idx;
-                self.cursor = montage.sections[next_idx as usize].entry_cursor(self.speed);
+                self.cursor = next_section.entry_cursor(self.speed);
                 return Some(SectionExit {
                     section: left,
                     from,

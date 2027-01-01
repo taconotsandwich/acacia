@@ -1,11 +1,24 @@
 //! Engine-internal helpers and validated check/apply hooks for `acacia-terrain2d`.
 
 use acacia_core::AssetId;
+#[cfg(feature = "render-2d")]
+use acacia_core::Entity;
+#[cfg(feature = "render-2d")]
+use acacia_ecs::World;
 
+#[cfg(feature = "render-2d")]
+use crate::render::terrain_sort_key;
 use crate::{
     ShapeAngleRange, ShapeCornerSprite, ShapeFill, ShapePointStyle, ShapeProfile, ShapeProfileError,
     StoredShapeProfile, Terrain2D, TerrainError,
 };
+
+/// The key the 2D pass orders the terrain of `entity` by, and picking its hits:
+/// its sort layer and order, or its place in the sorting group around it.
+#[cfg(feature = "render-2d")]
+pub fn terrain_2d_sort_key(world: &World, entity: Entity, terrain: &Terrain2D) -> u128 {
+    acacia_render2d::engine::contributed_sort_key(world, entity, terrain_sort_key(terrain))
+}
 
 /// Validate all settings, the spline and the point styles of `terrain`.
 pub fn validate_terrain_2d(terrain: &Terrain2D) -> Result<(), TerrainError> {

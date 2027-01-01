@@ -35,6 +35,7 @@ mod material_colors;
 mod multisampling;
 mod output_preparation;
 mod pixels;
+mod project_lighting;
 mod project_material;
 #[cfg(feature = "acacia-particles3d")]
 mod vfx_depth;

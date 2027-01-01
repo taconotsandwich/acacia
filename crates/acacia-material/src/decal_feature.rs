@@ -19,7 +19,7 @@ use crate::pbr::PbrMaterial;
 use crate::unlit::UnlitMaterial;
 use acacia_core::AlphaMode;
 
-mod codec;
+pub(crate) mod codec;
 mod gpu;
 use gpu::{create_decal_bind_group_layout, create_decal_pipeline, create_depth_bind_group_layout};
 

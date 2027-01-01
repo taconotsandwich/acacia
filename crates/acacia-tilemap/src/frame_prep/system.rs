@@ -411,6 +411,11 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             collected
         };
         scratch.live_prepared_keys.insert(prepared_key);
+        collected.set_lit_sort_layer(acacia_render2d::engine::effective_sort_layer(
+            world,
+            entity,
+            tilemap.sort_layer(),
+        ));
         prep_cache.tile_animations.apply(&tileset, clock_secs, &mut collected);
         if sort_mode != TilemapSortMode::None {
             collected.draw_slices = build_tilemap_draw_slices(

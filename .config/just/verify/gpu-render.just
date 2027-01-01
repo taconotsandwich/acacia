@@ -177,7 +177,7 @@ gpu-render3d-resources:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render2d-resources:
-    cargo test -p acacia-render2d --features shader-authoring --lib gpu_tests:: --locked --
+    cargo test -p acacia-render2d --features lighting-2d,shader-authoring --lib gpu_tests:: --locked --
 
 
 # Check per-frame render pass contracts.

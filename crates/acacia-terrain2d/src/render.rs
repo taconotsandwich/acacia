@@ -72,14 +72,16 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
         }
         let transform = transform.copied().unwrap_or_default();
         if world_bounds(cache.mesh.bounds, &transform).intersects_open(viewport) {
-            draws.push((
-                entity,
-                sort_key::encode(terrain.sort_layer, true, terrain.sort_order, 0.0, 0, 0),
-            ));
+            draws.push((entity, terrain_sort_key(terrain)));
         }
     });
     world.insert_resource(ShapeRenderFrame { draws });
     prepare_gpu_shapes(world);
+}
+
+/// The key a terrain draws with outside a sorting group.
+pub(super) fn terrain_sort_key(terrain: &Terrain2D) -> u128 {
+    sort_key::encode(terrain.sort_layer, true, terrain.sort_order, 0.0, 0, 0)
 }
 
 fn world_bounds(bounds: Rect, transform: &WorldTransform2D) -> Rect {
@@ -104,7 +106,7 @@ fn collect_terrain_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
                 .draws
                 .iter()
                 .enumerate()
-                .map(|(index, (_, key))| RenderDraw2D::new(*key, index)),
+                .map(|(index, (entity, key))| RenderDraw2D::new(*key, index).with_entity(*entity)),
         );
     }
 }

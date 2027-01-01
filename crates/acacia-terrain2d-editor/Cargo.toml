@@ -42,7 +42,6 @@ world-view = [
     "dep:acacia-core",
     "dep:acacia-ecs",
     "dep:acacia-editor-host",
-    "dep:acacia-render",
     "dep:acacia-terrain2d",
     "acacia-terrain2d/render-2d",
     "dep:glam",
@@ -55,7 +54,6 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
-acacia-render = { path = "../acacia-render", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
 acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }

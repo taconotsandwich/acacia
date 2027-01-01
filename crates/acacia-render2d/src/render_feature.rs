@@ -39,7 +39,8 @@ use crate::parallax::ParallaxOffset;
 use crate::renderer::{SpriteDrawMode, SpriteRenderer};
 use crate::sort::{IsometricProjection, sprite_sort_key};
 use crate::sorting_group::{
-    IntraLevelKey, SortingGroupIndex, active_sorting_group_chain, intra_group_key, world_has_sorting_groups,
+    IntraLevelKey, SortingGroupIndex, active_sorting_group_chain, intra_group_key, sprite_level,
+    world_has_sorting_groups,
 };
 use crate::sprite_asset::{Sprite, TextureAtlas};
 use crate::sprite_patches::{
@@ -342,9 +343,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             let levels = intra_group_key(
                 world,
                 &chain,
-                entity,
-                renderer,
-                visual.position(),
+                sprite_level(world, entity, renderer, visual.position(), iso_axis),
                 iso_axis,
                 any_previous.then_some(alpha),
             );

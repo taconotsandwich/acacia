@@ -5,9 +5,9 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering2D;
 
 /// <summary>
-/// Groups descendant <see cref="SpriteRenderer"/> sprites so they sort atomically against the
-/// rest of the 2D scene at this group's sort layer, sort order, and sort depth while ordering
-/// their own children recursively in painter order across atlases.
+/// Groups descendant sprites, skeletons, tilemaps, and 2D terrains so they sort atomically
+/// against the rest of the 2D scene at this group's sort layer, sort order, and sort depth while
+/// ordering their own children recursively in painter order across atlases.
 /// </summary>
 public sealed partial class SortingGroup : Component2D
 {

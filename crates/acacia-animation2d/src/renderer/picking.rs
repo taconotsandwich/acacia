@@ -140,9 +140,11 @@ pub fn pick_skeleton_2d_at(
             runtime_skin.as_deref(),
             &renderer,
             &mut scratch,
-        ) && best.is_none_or(|(prev_key, _)| hit_key >= prev_key)
-        {
-            best = Some((hit_key, entity));
+        ) {
+            let key = acacia_render2d::engine::contributed_sort_key(world, entity, hit_key);
+            if best.is_none_or(|(prev_key, _)| key >= prev_key) {
+                best = Some((key, entity));
+            }
         }
     }
 

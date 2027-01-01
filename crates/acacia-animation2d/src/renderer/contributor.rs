@@ -42,7 +42,7 @@ fn collect_skeleton_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
         return;
     };
     for (idx, draw) in gpu_frame.draws.iter().enumerate() {
-        output.push(RenderDraw2D::new(draw.sort_key, idx));
+        output.push(RenderDraw2D::new(draw.sort_key, idx).with_entity(draw.entity));
     }
 }
 

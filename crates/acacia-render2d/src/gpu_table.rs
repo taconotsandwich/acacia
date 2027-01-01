@@ -35,6 +35,7 @@ use crate::sorting_group::{SortingGroupIndex, SortingGroupSnapshotEntry};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 use crate::sprite_patches::{SpritePatch, compose_patch_affine, effective_filter_mode};
 
+use groups::GroupRanks;
 pub(crate) use groups::GroupedSlotAssignment;
 pub(crate) use masked::{MaskedSpriteRecord, PreparedMaskedSpriteDraw, cull_and_sort_masked_records};
 pub(crate) use material::{CustomMaterialSpriteRecord, PreparedMaterialSpriteDraw, cull_and_sort_material_records};
@@ -523,6 +524,7 @@ pub(crate) struct SpriteGpuTable {
     last_group_iso_axis: [u32; 2],
     sorting_group_index: SortingGroupIndex,
     group_assignments: HashMap<Entity, GroupedSlotAssignment>,
+    group_ranks: HashMap<Entity, GroupRanks>,
 
     prev_moved_slots: Vec<u32>,
     pending_assets: HashSet<Entity>,
@@ -616,6 +618,7 @@ impl SpriteGpuTable {
             last_group_iso_axis: [1.0_f32.to_bits(), 1.0_f32.to_bits()],
             sorting_group_index: SortingGroupIndex::default(),
             group_assignments: HashMap::new(),
+            group_ranks: HashMap::new(),
             prev_moved_slots: Vec::new(),
             pending_assets: HashSet::new(),
             overridden_entities: HashSet::new(),

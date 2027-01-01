@@ -8,6 +8,7 @@ use acacia_shader::{
 };
 use sha2::{Digest, Sha256};
 
+mod lit_sprite;
 mod surface;
 
 pub use surface::validate_surface_material_layout;
@@ -177,7 +178,8 @@ pub fn compose_project_shader(
 }
 
 /// Compose and validate the variant `defines` selects, holding a surface
-/// provider to its contract.
+/// provider to its contract. A sprite shader also gets the entry points that
+/// draw it into the lit 2D targets.
 pub fn compose_project_shader_variant(
     shader: &ProjectShaderSource,
     imports: &BTreeMap<String, String>,
@@ -191,11 +193,22 @@ pub fn compose_project_shader_variant(
     if let Some(contract) = shader.surface {
         surface::validate_composition(shader, contract, &output.wgsl, defines)?;
     }
+    let is_sprite = output.dependencies.contains(SPRITE_MATERIAL_SHADER_IMPORT);
+    let wgsl = match is_sprite.then(|| lit_sprite::with_lit_entries(&output.wgsl)).flatten() {
+        Some(lit) => {
+            validate_composed_wgsl(&lit).map_err(|error| ProjectShaderError::WgslValidation {
+                shader: shader.virtual_path.clone(),
+                diagnostic: error.diagnostic().to_owned(),
+            })?;
+            lit
+        }
+        None => output.wgsl,
+    };
     Ok(ComposedVariant {
         set_name: shader.library_key.clone(),
-        content_key: content_key(&output.wgsl, defines),
+        content_key: content_key(&wgsl, defines),
         defines: defines.clone(),
-        wgsl: output.wgsl,
+        wgsl,
     })
 }
 

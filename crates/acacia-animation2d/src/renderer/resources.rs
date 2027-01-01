@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
-use acacia_core::{AssetId, FilterMode, Resource, TextureColorSpace, TextureRef};
+use acacia_core::{AssetId, Entity, FilterMode, Resource, TextureColorSpace, TextureRef};
 use acacia_ecs::{Active, World};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
@@ -245,6 +245,7 @@ impl SkeletonTextureCache2D {
 
 /// One GPU-uploaded skeletal draw ready for `RenderPass` submission.
 pub struct SkeletonGpuDraw2D {
+    pub entity: Entity,
     pub sort_key: u128,
     pub blend_mode: SlotBlendMode,
     pub premultiplied_alpha: bool,
@@ -865,6 +866,7 @@ pub fn upload_skeleton_gpu_frame_system(world: &mut World) {
         };
 
         gpu_frame.draws.push(SkeletonGpuDraw2D {
+            entity: draw.entity,
             sort_key: draw.sort_key,
             blend_mode: draw.blend_mode,
             premultiplied_alpha: draw.premultiplied_alpha,

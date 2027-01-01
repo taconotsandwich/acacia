@@ -9,9 +9,11 @@ use std::sync::Arc;
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera2d::{Camera2D, ScreenSize};
+use crate::gpu_cull::NonSpriteDrawKind;
 use crate::gpu_table::SpriteGpuTable;
 use crate::pipeline::{SPRITE_STENCIL_FORMAT, sprite_stencil_depth_state};
-use crate::render_feature::collect_sprites;
+use crate::render_feature::cull_pass::collect_non_sprite_draws;
+use crate::render_feature::{RenderDraw2D, RenderDrawContributor2D, RenderPassTarget2D, collect_sprites};
 use crate::sort::{IsometricProjection, IsometricSort, YSort, sprite_sort_key};
 use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
 use crate::sprite_mask::{
@@ -408,4 +410,154 @@ fn sprite_gpu_table_tracks_sorting_group_enablement_and_removal() {
         table.records()[0].sort_meta & crate::gpu_table::FLAG_IN_SORTING_GROUP,
         0
     );
+}
+
+struct ContributedDraws(Vec<RenderDraw2D>);
+
+impl acacia_ecs::Resource for ContributedDraws {}
+
+fn collect_contributed_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
+    output.extend(world.resource::<ContributedDraws>().0.iter().copied());
+}
+
+fn submit_nothing(
+    _world: &World,
+    _pass: &mut acacia_gpu::api::RenderPass<'_>,
+    _gpu: &acacia_gpu::GpuDevice,
+    _textures: &acacia_gpu::TextureStore,
+    _item_index: usize,
+    _target: RenderPassTarget2D,
+) {
+}
+
+fn spawn_group(world: &mut World, parent: Option<Entity>, order: i16) -> Entity {
+    let group = world.spawn();
+    world.add_component(group, SortingGroup::new().with_sort_order(SortOrder::new(order)));
+    world.add_component(group, Transform2D::identity().to_world());
+    if let Some(parent) = parent {
+        world.add_component(group, Parent(parent));
+    }
+    group
+}
+
+fn spawn_child_sprite(world: &mut World, parent: Entity, sprite: &Handle<Sprite>, order: i16) -> Entity {
+    let child = world.spawn();
+    world.add_component(child, Parent(parent));
+    world.add_component(
+        child,
+        SpriteRenderer::new(sprite.clone()).with_sort_order(SortOrder::new(order)),
+    );
+    world.add_component(child, Transform2D::identity().to_world());
+    child
+}
+
+fn contributed_key(order: i16) -> u128 {
+    acacia_render::sort_key::encode(SortLayer::new(0), true, SortOrder::new(order), 0.0, 0, 0)
+}
+
+#[test]
+fn contributed_draws_sort_among_the_sprites_of_their_group() {
+    let mut world = test_world();
+    let (atlas, sprite) = make_loaded_sprite(AssetId::new());
+    let mut atlas_index = SpriteAtlasIndex::default();
+    atlas_index.register(
+        atlas.id(),
+        Some(GpuTextureId::PLACEHOLDER),
+        SpriteAlphaEncoding::Straight,
+        acacia_core::FilterMode::Nearest,
+    );
+
+    let group = spawn_group(&mut world, None, 5);
+    let nested = spawn_group(&mut world, Some(group), 5);
+    let without_sprites = spawn_group(&mut world, None, 7);
+    let low = spawn_child_sprite(&mut world, group, &sprite, 0);
+    let inner = spawn_child_sprite(&mut world, nested, &sprite, 100);
+    let high = spawn_child_sprite(&mut world, group, &sprite, 10);
+
+    let mut draws = Vec::new();
+    let mut contributed = Vec::new();
+    for (parent, order) in [
+        (Some(group), 20),
+        (Some(group), 3),
+        (Some(group), 2),
+        (Some(nested), 200),
+        (Some(without_sprites), 0),
+        (None, 5),
+        (None, 6),
+    ] {
+        let entity = world.spawn();
+        if let Some(parent) = parent {
+            world.add_component(entity, Parent(parent));
+        }
+        draws.push(RenderDraw2D::new(contributed_key(order), draws.len()).with_entity(entity));
+        contributed.push((entity, contributed_key(order)));
+    }
+    let mut registry = RenderDrawRegistry2D::new();
+    registry.register(RenderDrawContributor2D::new(
+        "test::draws",
+        collect_contributed_draws,
+        submit_nothing,
+    ));
+    world.insert_resource(registry);
+    world.insert_resource(ContributedDraws(draws));
+
+    let mut table = SpriteGpuTable::new();
+    table.sync_cpu(&mut world, &mut atlas_index, &mut SpriteNormalIndex::default(), false);
+    let mut sprite_ranks: Vec<u32> = table.records().iter().map(|record| record.entity_index).collect();
+    sprite_ranks.sort_unstable();
+    assert_eq!(sprite_ranks, [1, 2, 3], "low, inner and high in painter order");
+
+    let ordered = collect_non_sprite_draws(&world, Some(&table), true, &[], &[], &[], &[], &[], &[]);
+    let placed: Vec<(usize, u32)> = ordered
+        .iter()
+        .map(|draw| match draw.kind {
+            NonSpriteDrawKind::Contributor { item_index, .. } => (item_index, draw.boundary_key[3]),
+            _ => panic!("only contributed draws exist"),
+        })
+        .collect();
+    // A draw paints before the sprite of the rank it carries: 2 and 3 before
+    // `inner`, the nested one before `high`, and 20 after the last sprite.
+    assert_eq!(placed, [(5, 0), (2, 2), (1, 2), (3, 3), (0, 4), (6, 0), (4, 1)]);
+
+    let atlas_ref = atlas.get().unwrap();
+    let sprite_key = |entity: Entity| {
+        let renderer = world.get_component::<SpriteRenderer>(entity).unwrap();
+        sprite_sort_key(&world, entity, &renderer, Vec2::ZERO, &atlas_ref, 0)
+    };
+    let draw_key = |index: usize| {
+        let (entity, key) = contributed[index];
+        contributed_sort_key(&world, entity, key)
+    };
+    let picked = [
+        draw_key(5),
+        sprite_key(low),
+        draw_key(2),
+        draw_key(1),
+        sprite_key(inner),
+        draw_key(3),
+        sprite_key(high),
+        draw_key(0),
+        draw_key(6),
+        draw_key(4),
+    ];
+    assert!(picked.is_sorted_by(|a, b| a < b), "picking orders hits as painted");
+}
+
+#[test]
+fn a_group_lights_what_it_holds_on_the_layer_of_its_root() {
+    let mut world = test_world();
+    let own = SortLayer::new(1);
+    let entity = world.spawn();
+    assert_eq!(effective_sort_layer(&world, entity, own), own);
+
+    let root = spawn_group(&mut world, None, 0);
+    world
+        .get_component_mut::<SortingGroup>(root)
+        .unwrap()
+        .set_sort_layer(SortLayer::new(5));
+    let nested = spawn_group(&mut world, Some(root), 0);
+    assert_eq!(effective_sort_layer(&world, entity, own), own);
+
+    world.add_component(entity, Parent(nested));
+    assert_eq!(effective_sort_layer(&world, entity, own), SortLayer::new(5));
 }

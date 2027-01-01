@@ -14,6 +14,50 @@ pub struct SyncGroupConfig {
     pub marker_based: bool,
 }
 
+/// The raw cursor a follower moves to when its leader reaches `leader_time`: the
+/// first cycle of its clip that puts the synced time at or after
+/// `previous_cursor`, so a follower never plays backwards. The cycle is
+/// computed, not counted up to, because one clip may be shorter than the
+/// spacing of `f32` values at the cursor.
+pub fn synced_follower_cursor(
+    previous_cursor: f32,
+    leader_time: f32,
+    leader_markers: &[SyncMarker],
+    follower_markers: &[SyncMarker],
+    leader_duration: f32,
+    follower_duration: f32,
+    marker_based: bool,
+) -> f32 {
+    let local_time = compute_sync_time(
+        leader_time,
+        leader_markers,
+        follower_markers,
+        leader_duration,
+        follower_duration,
+        marker_based,
+    );
+    if !follower_duration.is_finite()
+        || follower_duration <= 0.0
+        || !previous_cursor.is_finite()
+        || !local_time.is_finite()
+    {
+        return local_time;
+    }
+    let previous = f64::from(previous_cursor);
+    let duration = f64::from(follower_duration);
+    let mut cursor = (previous / duration).floor() * duration + f64::from(local_time);
+    let earliest = previous - f64::from(f32::EPSILON);
+    if cursor < earliest {
+        cursor += ((earliest - cursor) / duration).ceil() * duration;
+    }
+    let cursor = cursor as f32;
+    if cursor + f32::EPSILON < previous_cursor {
+        previous_cursor
+    } else {
+        cursor
+    }
+}
+
 /// Given the leader's current time and markers, compute the follower's adjusted time.
 /// If `marker_based` is true, sync by matching marker names.
 /// If `marker_based` is false, sync by normalized time (`leader_time / leader_duration * follower_duration`).

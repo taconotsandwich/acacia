@@ -788,7 +788,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
 
 #[cfg(feature = "lighting-2d")]
 #[test]
-fn custom_sprite_material_draws_in_lit_2d_mrt_pass_without_overwriting_normal_attachment() {
+fn custom_sprite_material_writes_a_flat_normal_and_its_sort_layer_in_the_lit_pass() {
     use crate::camera2d::{Camera2D, ScreenSize};
     use crate::render_feature::SPRITE_NORMAL_TARGET;
     use crate::units::PixelsPerUnit;
@@ -859,7 +859,12 @@ fn custom_sprite_material_draws_in_lit_2d_mrt_pass_without_overwriting_normal_at
 
     let red = solid_sprite(&gpu, &mut textures, [255, 0, 0, 255], 16);
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer::new(red).with_material(Some(handles[0].clone())));
+    world.add_component(
+        e,
+        SpriteRenderer::new(red)
+            .with_sort_layer(acacia_app::SortLayer::new(5))
+            .with_material(Some(handles[0].clone())),
+    );
     world.add_component(e, acacia_ecs::Transform2D::identity().to_world());
 
     crate::view_uniform::prepare_sprite_view_uniform_system(&mut world);
@@ -952,7 +957,7 @@ fn custom_sprite_material_draws_in_lit_2d_mrt_pass_without_overwriting_normal_at
     ];
     assert_eq!(
         normal_rgba,
-        [0.0, 0.0, 0.0, 0.0],
-        "custom sprite material must leave SPRITE_NORMAL_TARGET untouched via ColorWrites::empty()"
+        [0.0, 0.0, 1.0, 5.0],
+        "a custom sprite shader that returns only a color is lit as a flat sprite on its layer"
     );
 }

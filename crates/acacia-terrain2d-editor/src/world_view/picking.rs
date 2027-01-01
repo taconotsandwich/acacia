@@ -12,8 +12,7 @@ use glam::Vec2;
 use super::geometry::terrain2d_world_hit;
 
 /// The topmost Terrain2D at `world_pt` of the z = 0 plane, by the sort key
-/// the 2D pass draws it in. Picking has no frame's atlas table, so it
-/// encodes atlas index 0.
+/// the 2D pass draws it in.
 fn pick_terrain(renderer: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(WorldViewPickOrder, Entity)> {
     let mut best = None;
     let mut consider = |key: u128, entity: Entity| {
@@ -37,7 +36,7 @@ fn pick_terrain(renderer: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
                 .unwrap_or_default();
             if terrain2d_world_hit(world_pt, &transform, &cache.mesh) {
                 consider(
-                    acacia_render::sort_key::encode(terrain.sort_layer(), true, terrain.sort_order(), 0.0, 0, 0),
+                    acacia_terrain2d::engine::terrain_2d_sort_key(renderer.world, entity, terrain),
                     entity,
                 );
             }

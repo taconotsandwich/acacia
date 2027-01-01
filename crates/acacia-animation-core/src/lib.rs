@@ -40,7 +40,7 @@ pub use loop_mode::LoopMode;
 pub use montage::{MontageSection, MontageSectionError, SlotReplacement};
 pub use ragdoll::{RagdollPhase, RagdollState, RagdollTransitionError};
 pub use root_motion::RootMotionMode;
-pub use sync::{SyncGroupConfig, SyncMarker, compute_sync_time};
+pub use sync::{SyncGroupConfig, SyncMarker, compute_sync_time, synced_follower_cursor};
 pub use tags::{ActiveTagTracker, AnimationTag, AnimationTagEvent, AnimationTagSample, TagEventType, TagPayload};
 pub use update_mode::AnimationUpdateMode;
 

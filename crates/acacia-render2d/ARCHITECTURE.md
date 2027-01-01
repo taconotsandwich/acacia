@@ -79,11 +79,11 @@ Package: `acacia-rendering2d`. Zone: runtime.
    custom-material sprites and stencil mask ops interleave with quad
    slices in exact 4-word `sort_key` order; at ties, mask `Increment`
    runs before draws and mask `Decrement` runs after.
-2. When no `SortingGroup` exists in `World`, `SpriteGpuTable`,
-   `collect_sprites` and `sprite_sort_key` take a zero-cost fast path with
-   zero `Parent` walks; when present, grouped sprites use `w1[7:0] = 0xFE`,
-   `w2 = group_rank`, `w3 = intra_rank` so groups sort atomically and
-   never interleave across atlases.
+2. A `World` without a `SortingGroup` takes a fast path with no `Parent`
+   walk. Grouped sprites use `w1[7:0] = 0xFE`, `w2 = group_rank`,
+   `w3 = intra_rank`, so groups sort atomically across atlases; a
+   `RenderDraw2D` with an entity takes the rank of the grouped sprite it
+   paints before, and `engine::effective_sort_layer` is the layer it lights on.
 3. Stencil activates on `Camera2D` views only when an active `SpriteMask`
    or masked draw is visible (detaching interleaved world UI/text so
    depth-stencil states stay compatible); mask `fs_mask` discards below
@@ -92,8 +92,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
    (16-bit capped) and normal slots (0 = neutral). `flags_atlas` packs atlas
    index (`8..23`) and `SortLayer` (`24..31`), written unblended into
    single-sampled `@location(1).a` (empty `a=0,rgb=0` discarded); custom
-   shaders mask `@location(1)` with `ColorWrites::empty()` and keep the
-   layer beneath them (layer 0 only over empty background).
+   shaders draw through their `LitSpriteCoverage` entry, and one without it
+   (own varyings) masks `@location(1)` and keeps the layer beneath it.
 5. `sprite_cull.wgsl` binds at most four storage buffers per stage.
 6. `SpriteGpuTable` tracks per-slot `SpriteFilterMode`; non-bindless mixed
    filters fall back to per-batch samplers.

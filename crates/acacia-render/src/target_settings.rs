@@ -61,22 +61,57 @@ impl RenderTargetSettings {
     }
 
     /// These settings with the highest sample count not above theirs that
-    /// the device with `capabilities` draws each of their formats with. One
-    /// sample is always drawn.
-    pub(crate) fn supported_by(&self, capabilities: &GraphicsCapabilities) -> Self {
-        let features = [self.hdr_format, self.ldr_format, self.depth_format].map(|format| {
-            capabilities
-                .formats
-                .iter()
-                .find(|supported| supported.format == format)
-                .map_or(TextureFormatFeatures::empty(), |supported| supported.features)
-        });
+    /// the device with `capabilities` draws each of their formats and each
+    /// of the `registered` ones with. One sample is always drawn.
+    pub(crate) fn supported_by(&self, capabilities: &GraphicsCapabilities, registered: &[TextureFormat]) -> Self {
+        if self.sample_count == 1 {
+            return *self;
+        }
+        let features: Vec<_> = [self.hdr_format, self.ldr_format, self.depth_format]
+            .iter()
+            .chain(registered)
+            .map(|format| {
+                capabilities
+                    .formats
+                    .iter()
+                    .find(|supported| supported.format == *format)
+                    .map_or(TextureFormatFeatures::empty(), |supported| supported.features)
+            })
+            .collect();
         Self {
             sample_count: supported_sample_count(self.sample_count, &features),
             ..*self
         }
     }
 }
+
+/// The fixed formats passes attach beside the frame's depth, and so draw
+/// with the sample count of [`RenderTargetSettings`]: the G-buffer's integer
+/// formats, motion and the like. A device can have fewer sample counts for
+/// these than for the formats of the settings, so the count is fitted to
+/// them too. A plugin registers the formats its passes attach.
+#[derive(Default)]
+pub struct MultisampledTargetFormats(Vec<TextureFormat>);
+
+impl MultisampledTargetFormats {
+    /// Register `formats` in `world`, each once.
+    pub fn register(world: &mut World, formats: impl IntoIterator<Item = TextureFormat>) {
+        let mut registered = world.remove_resource::<Self>().unwrap_or_default();
+        for format in formats {
+            if !registered.0.contains(&format) {
+                registered.0.push(format);
+            }
+        }
+        world.insert_resource(registered);
+    }
+
+    /// The registered formats, in the order they were registered.
+    pub fn formats(&self) -> &[TextureFormat] {
+        &self.0
+    }
+}
+
+impl Resource for MultisampledTargetFormats {}
 
 /// The highest of 8, 4 and 2 samples not above `asked` that every format
 /// with the `formats` features draws, or else 1.
@@ -98,13 +133,12 @@ pub(crate) fn device_max_dimension(world: &World) -> u32 {
         .map_or(u32::MAX, |gpu| gpu.limits().max_texture_dimension_2d)
 }
 
-/// What [`fit_render_target_to_device`] last did: the settings it left in
-/// the world, the sample count lowering it last logged, and, while a render
-/// scale stays lowered, the device limit it was logged as lowered at, so a
-/// game that moves its render scale every frame is not told every frame.
+/// What [`fit_render_target_to_device`] last logged: the sample count
+/// lowering and, while a render scale stays lowered, the device limit it was
+/// logged as lowered at, so a game that moves its render scale every frame is
+/// not told every frame.
 #[derive(Default)]
 struct DeviceRenderTarget {
-    fitted: Option<RenderTargetSettings>,
     lowered_count: Option<SampleCountLowering>,
     scale_lowered_at: Option<u32>,
 }
@@ -121,8 +155,8 @@ struct SampleCountLowering {
 }
 
 impl DeviceRenderTarget {
-    /// `settings` with the sample count a device with `capabilities` draws.
-    /// Logs a lowered count once for each count asked, count drawn and
+    /// `settings` with the sample count a device with `capabilities` draws
+    /// their formats and the `registered` ones with. Logs a lowered count once for each count asked, count drawn and
     /// formats. Logs a render scale that takes the `output` past
     /// `max_dimension`, the widest texture the device draws, when it starts
     /// to be lowered, and again only once it fitted in between or the limit
@@ -131,15 +165,11 @@ impl DeviceRenderTarget {
         &mut self,
         settings: RenderTargetSettings,
         capabilities: &GraphicsCapabilities,
+        registered: &[TextureFormat],
         max_dimension: u32,
         output: Option<(u32, u32)>,
     ) -> RenderTargetSettings {
-        let fitted = if self.fitted == Some(settings) {
-            settings
-        } else {
-            settings.supported_by(capabilities)
-        };
-        self.fitted = Some(fitted);
+        let fitted = settings.supported_by(capabilities, registered);
         let lowering = SampleCountLowering {
             asked: settings.sample_count,
             drawn: fitted.sample_count,
@@ -172,8 +202,8 @@ impl DeviceRenderTarget {
 }
 
 /// Lower the world's render target settings to what its device draws once
-/// they change: a sample count the device lacks for one of their formats
-/// becomes the highest below it that the device has, so every reader of the
+/// they change: a sample count the device lacks for one of their formats, or
+/// of the [`MultisampledTargetFormats`], becomes the highest below it that the device has, so every reader of the
 /// settings, the pipelines and their warm-up among them, draws with that
 /// count. Whoever set the settings, `Graphics` or the render pipeline
 /// settings, keeps the count it asked for. It runs after each engine writer
@@ -194,9 +224,14 @@ pub(crate) fn fit_render_target_to_device(world: &mut World) {
         .map(|target| (target.width.max(1), target.height.max(1)));
     let mut state = world.remove_resource::<DeviceRenderTarget>().unwrap_or_default();
     let fitted = world.get_resource::<GpuDevice>().map(|gpu| {
+        let registered = world.get_resource::<MultisampledTargetFormats>();
+        let registered = registered
+            .as_deref()
+            .map_or(&[][..], MultisampledTargetFormats::formats);
         state.fit(
             settings,
             gpu.capabilities(),
+            registered,
             gpu.limits().max_texture_dimension_2d,
             output,
         )

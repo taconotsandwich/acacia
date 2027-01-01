@@ -10,7 +10,7 @@ use acacia_rhi::{
     MultisampleState, ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 
-const SCRATCH: [(&str, TextureFormat); 6] = [
+pub(crate) const DECAL_SCRATCH: [(&str, TextureFormat); 6] = [
     ("decal_albedo", TextureFormat::Rgba8Unorm),
     ("decal_normal", TextureFormat::Rgba16Float),
     ("decal_mr", TextureFormat::Rg8Unorm),
@@ -41,7 +41,7 @@ pub(super) fn build(graph: &mut RhiRenderGraph, world: &World, decode: bool) {
         .get_resource::<acacia_shader::ShaderVariantCache>()
         .and_then(|cache| crate::shader_package::variant(cache.library(), "decal_codec", defines).ok());
     graph.add_pass(if decode { "decal_decode" } else { "decal_encode" }, |b| {
-        let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
+        let inputs = if decode { &PACKED[..] } else { &DECAL_SCRATCH[..] };
         let input_ids: Vec<VirtualResourceId> = inputs
             .iter()
             .map(|&(name, _)| {
@@ -52,7 +52,7 @@ pub(super) fn build(graph: &mut RhiRenderGraph, world: &World, decode: bool) {
                 }
             })
             .collect();
-        let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
+        let outputs = if decode { &DECAL_SCRATCH[..] } else { &PACKED[..] };
         for &(name, format) in outputs {
             b.write_color(name, format);
         }
@@ -81,8 +81,8 @@ fn draw(
     decode: bool,
     input_ids: &[VirtualResourceId],
 ) -> Result<(), acacia_gpu::GpuError> {
-    let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
-    let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
+    let inputs = if decode { &PACKED[..] } else { &DECAL_SCRATCH[..] };
+    let outputs = if decode { &DECAL_SCRATCH[..] } else { &PACKED[..] };
     let entries = inputs
         .iter()
         .enumerate()

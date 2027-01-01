@@ -267,43 +267,6 @@ fn montage_reimport_with_fewer_sections_terminates_stale_link_as_target_lost() {
     assert_eq!(status.contribution, PlaybackContribution::None);
 }
 
-#[test]
-fn synced_follower_cursor_terminates_without_looping_for_sub_ulp_duration() {
-    use crate::graph::eval::synced_follower_cursor;
-
-    let leader = clip_translate("leader", 1.0, (0.0, 1.0), None, Vec::new());
-    let follower = clip_translate("follower", 0.0005, (0.0, 1.0), None, Vec::new());
-    let sync = SyncGroupConfig {
-        group_name: "locomotion".into(),
-        marker_based: false,
-    };
-
-    for (prev, leader_time) in [
-        (20_000.0_f32, 0.5_f32),
-        (f32::from_bits(20_000.0_f32.to_bits() + 44), 0.0_f32),
-    ] {
-        let cursor = synced_follower_cursor(prev, leader_time, &leader, &follower, &sync);
-        assert!(cursor.is_finite(), "cursor must be finite, got {cursor}");
-        assert!(
-            cursor + f32::EPSILON >= prev,
-            "cursor must not move backward below {prev}, got {cursor}"
-        );
-    }
-
-    let zero_follower = AnimationClip2D::from_stored(StoredAnimationClip2D {
-        version: ANIMATION_CLIP_2D_FORMAT_VERSION,
-        name: "zero".into(),
-        skeleton: AssetId::NIL,
-        duration: 0.0,
-        timelines: Vec::new(),
-        tags: Vec::new(),
-        sync_markers: Vec::new(),
-    })
-    .unwrap();
-    let zero_cursor = synced_follower_cursor(20_000.0, 0.5, &leader, &zero_follower, &sync);
-    assert_eq!(zero_cursor, 0.0);
-}
-
 fn constraint_reload_base_skeleton() -> StoredSkeleton2D {
     use crate::skeleton::{Attachment2D, PathAttachment2D, StoredSkinEntry2D, VertexVertices2D};
 

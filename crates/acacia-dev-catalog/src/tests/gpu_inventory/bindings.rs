@@ -228,6 +228,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.render-integration"],
     ),
     (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/project_lighting.rs",
+        &["gpu.render-integration"],
+    ),
+    (
         "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path.rs",
         &["gpu.render-integration"],
     ),
@@ -518,6 +522,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     (
         "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d.rs",
+        &["gpu.render-integration"],
+    ),
+    (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/skeleton2d/grouped.rs",
         &["gpu.render-integration"],
     ),
     ("crates/acacia-render/src/tests/allocator/mod.rs", &["gpu.render-allocator"]),

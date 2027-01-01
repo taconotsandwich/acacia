@@ -21,7 +21,7 @@ use acacia_rhi::{
     DepthStencilState, MultisampleState, PrimitiveState, PrimitiveTopology, SamplerBindingType, StencilState,
     TextureFormat, TextureSampleType, TextureViewDimension,
 };
-use acacia_shader::{Shader, ShaderVariantCache, VariantKey};
+use acacia_shader::{LitSpriteCoverage, Shader, ShaderVariantCache, VariantKey};
 
 use crate::instance;
 use crate::pipeline::{SPRITE_NORMAL_FORMAT, SpriteQuadVertex, sprite_stencil_depth_state};
@@ -58,6 +58,8 @@ struct ShaderCacheKey {
 
 struct CachedShader {
     module: ShaderModule,
+    /// The entry points of the module that draw into the lit targets.
+    lit_entries: HashSet<String>,
     group2_layout: BindGroupLayout,
     pipeline_layout: PipelineLayout,
     passes: Vec<MaterialPass>,
@@ -417,6 +419,11 @@ impl SpriteMaterialGpuState {
                 package,
             })
             .map_err(|error| format!("create sprite material shader module: {error}"))?;
+        let lit_entries = sprite_passes
+            .iter()
+            .filter_map(lit_fragment_entry)
+            .filter(|lit| package.entries().iter().any(|entry| entry.name == *lit))
+            .collect();
         let group2_layout = create_group2_layout(gpu, shader)?;
         let device = self.device.as_ref().expect("ensured");
         let pipeline_layout = gpu
@@ -430,6 +437,7 @@ impl SpriteMaterialGpuState {
             key.clone(),
             CachedShader {
                 module,
+                lit_entries,
                 group2_layout,
                 pipeline_layout,
                 passes: sprite_passes,
@@ -512,12 +520,20 @@ impl SpriteMaterialGpuState {
                 blend: blend_state(pass.blend),
                 write_mask: ColorWrites::ALL,
             };
+            // A shader with varyings of its own does not carry the sort
+            // layer to its fragments, so it has no lit entry point and
+            // keeps the normal and the layer beneath it.
+            let lit_entry = lit_fragment_entry(pass).filter(|entry| key.lit && shader.lit_entries.contains(entry));
             let lit_targets = [
                 Some(color_target),
                 Some(ColorTargetState {
                     format: SPRITE_NORMAL_FORMAT,
                     blend: None,
-                    write_mask: ColorWrites::empty(),
+                    write_mask: if lit_entry.is_some() {
+                        ColorWrites::ALL
+                    } else {
+                        ColorWrites::empty()
+                    },
                 }),
             ];
             let unlit_targets = [Some(color_target)];
@@ -557,12 +573,15 @@ impl SpriteMaterialGpuState {
                     mask: !0,
                     alpha_to_coverage_enabled: false,
                 },
-                fragment: pass.fragment_entry.as_deref().map(|entry| FragmentState {
-                    module: &shader.module,
-                    entry_point: Some(entry),
-                    compilation_options: PipelineCompilationOptions::default(),
-                    targets,
-                }),
+                fragment: lit_entry
+                    .as_deref()
+                    .or(pass.fragment_entry.as_deref())
+                    .map(|entry| FragmentState {
+                        module: &shader.module,
+                        entry_point: Some(entry),
+                        compilation_options: PipelineCompilationOptions::default(),
+                        targets,
+                    }),
                 multiview_mask: None,
                 cache: None,
             }) {
@@ -574,6 +593,17 @@ impl SpriteMaterialGpuState {
         shader.pipelines.insert(key, created.clone());
         Ok(created)
     }
+}
+
+/// The entry point that draws `pass` into the lit targets, for a shader that
+/// has it.
+fn lit_fragment_entry(pass: &MaterialPass) -> Option<String> {
+    let coverage = match pass.blend {
+        MaterialBlendMode::Opaque => LitSpriteCoverage::Every,
+        MaterialBlendMode::Alpha | MaterialBlendMode::Additive => LitSpriteCoverage::Alpha,
+        MaterialBlendMode::Premultiplied => LitSpriteCoverage::Premultiplied,
+    };
+    Some(coverage.entry_point(pass.fragment_entry.as_deref()?))
 }
 
 fn create_group2_layout(gpu: &GpuDevice, shader: &MaterialShader) -> Result<BindGroupLayout, String> {

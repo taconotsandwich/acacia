@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::api::RenderPass;
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -13,6 +14,9 @@ pub struct RenderDraw2D {
     pub sort_key: u128,
     pub item_index: usize,
     pub mask_interaction: SpriteMaskInteraction,
+    /// The entity the draw belongs to, whose `SortingGroup` it sorts in. A draw
+    /// without one sorts by `sort_key` alone.
+    pub entity: Option<Entity>,
 }
 
 impl RenderDraw2D {
@@ -21,7 +25,13 @@ impl RenderDraw2D {
             sort_key,
             item_index,
             mask_interaction: SpriteMaskInteraction::None,
+            entity: None,
         }
+    }
+
+    pub const fn with_entity(mut self, entity: Entity) -> Self {
+        self.entity = Some(entity);
+        self
     }
 
     pub const fn with_mask_interaction(mut self, mask_interaction: SpriteMaskInteraction) -> Self {

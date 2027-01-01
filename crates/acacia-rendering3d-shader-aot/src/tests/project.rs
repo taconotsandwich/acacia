@@ -55,21 +55,23 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
         16 + (acacia_material::MAX_LIGHTS_3D as u32) * std::mem::size_of::<acacia_material::GpuLight3D>() as u32
     );
 
+    let reflected_members = |name: &str| -> Vec<(&str, u32)> {
+        module
+            .types
+            .iter()
+            .find_map(|(_, ty)| match &ty.inner {
+                naga::TypeInner::Struct { members, .. } if ty.name.as_deref() == Some(name) => Some(members),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing public ABI struct {name}"))
+            .iter()
+            .map(|member| (member.name.as_deref().unwrap_or(""), member.offset))
+            .collect()
+    };
+    let layer_mask = std::mem::offset_of!(acacia_render3d::InstanceData, layer_mask) as u32;
+    assert!(reflected_members("AcaciaInstanceData").contains(&("layer_mask", layer_mask)));
+
     // Each camera member sits where the runtime buffer writes it.
-    let members = module
-        .types
-        .iter()
-        .find_map(|(_, ty)| match &ty.inner {
-            naga::TypeInner::Struct { members, .. } if ty.name.as_deref() == Some("AcaciaCameraUniforms") => {
-                Some(members.clone())
-            }
-            _ => None,
-        })
-        .expect("the camera module declares AcaciaCameraUniforms");
-    let reflected: Vec<(&str, u32)> = members
-        .iter()
-        .map(|member| (member.name.as_deref().unwrap_or(""), member.offset))
-        .collect();
 
     use acacia_material::CameraUniforms as Uniforms;
     use std::mem::offset_of;
@@ -90,5 +92,5 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
         ("prev_jitter", offset_of!(Uniforms, prev_jitter)),
     ]
     .map(|(name, offset)| (name, offset as u32));
-    assert_eq!(reflected, runtime);
+    assert_eq!(reflected_members("AcaciaCameraUniforms"), runtime);
 }

@@ -383,6 +383,22 @@ fn a_reloaded_asset_without_the_current_section_loses_the_target() {
 }
 
 #[test]
+fn a_reloaded_asset_without_the_linked_section_loses_the_target() {
+    let full = montage(0.0, 0.5);
+    let mut shrunk = full.clone();
+    shrunk.sections.truncate(1);
+    let mut animator = animator();
+    let handle = play(&mut animator, &full, SlotReplacement::Reject);
+    advance(&mut animator, &full, 0.5);
+    let samples = advance(&mut animator, &shrunk, 0.6);
+    assert!(samples.is_empty());
+    assert_eq!(
+        animator.query_playback(handle),
+        state(PlaybackResult::TargetLost, PlaybackContribution::None)
+    );
+}
+
+#[test]
 fn a_montage_with_no_sections_is_rejected() {
     let mut empty = montage(0.0, 0.0);
     empty.sections.clear();
