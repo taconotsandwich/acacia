@@ -3,16 +3,17 @@
 //! process-global statics or drop host `Handle<Sprite>` pins across images.
 
 use std::fmt;
-#[cfg(any(test, feature = "render"))]
+#[cfg(feature = "native-scripts")]
 use std::sync::Arc;
 use std::sync::Weak;
 
-#[cfg(any(test, feature = "render"))]
-use super::skin::RuntimeSkinPin2D;
 use super::skin::{RuntimeSkinHandle2D, RuntimeSkinStore2D, RuntimeSkinStoreError};
+#[cfg(feature = "native-scripts")]
+use super::skin::{RuntimeSkinPin2D, RuntimeSkinTable2D};
 use super::types::SlotIndex;
 
 /// Why an operation on a [`RuntimeSkin2D`] failed.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuntimeSkin2DError {
     /// The world has no [`super::RuntimeSkinTable2D`] resource.
@@ -84,15 +85,18 @@ impl Drop for RuntimeSkin2D {
 }
 
 impl RuntimeSkin2D {
-    #[cfg(any(test, feature = "render"))]
-    pub(crate) fn handle(&self) -> RuntimeSkinHandle2D {
-        self.handle
-    }
-
-    #[cfg(any(test, feature = "render"))]
-    pub(crate) fn pin_binding(&self) -> Option<Arc<RuntimeSkinPin2D>> {
-        let store = self.store.upgrade()?;
-        store.pin_binding(&self.store, self.handle).ok()
+    /// What an animator of the world that owns `table` holds to show this
+    /// skin, or `None` when the skin was made in another world.
+    #[cfg(feature = "native-scripts")]
+    pub(crate) fn pin_binding(
+        &self,
+        table: &RuntimeSkinTable2D,
+    ) -> Option<(RuntimeSkinHandle2D, Arc<RuntimeSkinPin2D>)> {
+        if !Weak::ptr_eq(&self.store, &table.weak_store()) {
+            return None;
+        }
+        let pin = self.store.upgrade()?.pin_binding(&self.store, self.handle).ok()?;
+        Some((self.handle, pin))
     }
 
     /// Removes the attachment entry at `(slot, entry_name)`, returning `true`

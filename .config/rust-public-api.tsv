@@ -205,7 +205,7 @@ acacia-animation2d	Acacia.Engine	method	Animator2D	set_owned_int	self	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_mix	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_position	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_physics_constraint_mix	self|fallible	script
-acacia-animation2d	Acacia.Engine	method	Animator2D	set_runtime_skin	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_runtime_skin	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_skeleton	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_skin	ctx|fallible	script
 acacia-animation2d	Acacia.Engine	method	Animator2D	set_slot_attachment	self|fallible	script
@@ -390,6 +390,7 @@ acacia-animation2d	Acacia.Engine	variant	Animator2DError	IndexOutOfRange	unit	sc
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidAlpha	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidFade	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidParameter	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidRuntimeSkin	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidSpeed	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	MissingAnimator	unit	script
 acacia-animation2d	Acacia.Engine	variant	Animator2DError	MixTableFull	unit	script

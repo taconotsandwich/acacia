@@ -215,6 +215,8 @@ pub enum Animator2DError {
     InvalidAlpha,
     /// A numeric parameter (delay, seek time, vector, softness, or bend) is invalid.
     InvalidParameter,
+    /// The runtime skin was made in another world, or its world is gone.
+    InvalidRuntimeSkin,
 }
 
 impl core::fmt::Display for Animator2DError {
@@ -233,6 +235,7 @@ impl core::fmt::Display for Animator2DError {
             Self::InvalidSpeed => "animation speed must be finite and not negative",
             Self::InvalidAlpha => "blend weight must be finite in 0.0..=1.0",
             Self::InvalidParameter => "invalid animation parameter",
+            Self::InvalidRuntimeSkin => "the runtime skin does not belong to this world",
         })
     }
 }

@@ -30,7 +30,7 @@ use crate::montage::Montage2D;
 use crate::physics_sync::{RagdollMapping2D, SkeletonCollider};
 use crate::renderer::{SkeletonRenderer, SkeletonShadowCaster};
 use crate::skeletal_animator::{Animator2D, Animator2DError, CHECKPOINT_DOMAIN_2D};
-use crate::skeleton::{BonePose2D, RuntimeSkinTable2D, Skeleton2D, Skin2D, SlotIndex};
+use crate::skeleton::{BonePose2D, RuntimeSkin2D, RuntimeSkinTable2D, Skeleton2D, Skin2D, SlotIndex};
 use crate::sockets::SocketAttachment2D;
 use crate::tracks::{AnimationClip2D, TrackMixBlend, TrackPlayOptions};
 use crate::transform_target::TransformAnimationTarget2D;
@@ -106,6 +106,30 @@ impl Animator2D {
                 Ok(())
             }
         }
+    }
+
+    /// Bind the runtime composite `skin` to the animator of `entity`, or clear
+    /// only the runtime skin when `None`.
+    ///
+    /// A skin made in another world fails with
+    /// [`Animator2DError::InvalidRuntimeSkin`] and the animator keeps the skin
+    /// it had.
+    pub fn set_runtime_skin(
+        ctx: &mut ScriptCtx<'_>,
+        entity: Entity,
+        skin: Option<&RuntimeSkin2D>,
+    ) -> Result<(), Animator2DError> {
+        let binding = match skin {
+            Some(skin) => Some(
+                ctx.resource::<RuntimeSkinTable2D>()
+                    .and_then(|table| skin.pin_binding(&table))
+                    .ok_or(Animator2DError::InvalidRuntimeSkin)?,
+            ),
+            None => None,
+        };
+        let animator = ctx.get_on_mut::<Self>(entity).ok_or(Animator2DError::MissingAnimator)?;
+        engine::animator_2d_bind_runtime_skin(animator, binding);
+        Ok(())
     }
 
     /// Bind the default auto-play `clip` on the animator of `entity`, or clear

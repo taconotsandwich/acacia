@@ -11,7 +11,7 @@ use glam::{Affine2, Vec2};
 use crate::skeleton::{
     BonePose2D, IKConstraintIndex, IKConstraintOverride2D, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_SLOTS_2D,
     PathConstraintIndex, PathConstraintOverride2D, PhysicsConstraintIndex, PhysicsConstraintOverride2D,
-    ResolvedAttachment2D, RuntimeSkin2D, RuntimeSkinData2D, RuntimeSkinHandle2D, Skeleton2D, Skin2D, SlotIndex,
+    ResolvedAttachment2D, RuntimeSkinData2D, RuntimeSkinHandle2D, Skeleton2D, Skin2D, SlotIndex,
     TransformConstraintIndex, TransformConstraintOverride2D,
 };
 use crate::tracks::{AnimationClip2D, MAX_TRACKS_2D, TrackMixerError2D};
@@ -206,12 +206,8 @@ impl Animator2D {
 
     // --- Skins & persistent slot attachment overrides -----------------------
 
-    /// Binds a runtime composite [`RuntimeSkin2D`] on this animator.
-    pub fn set_runtime_skin(&mut self, skin: &RuntimeSkin2D) {
-        self.set_runtime_skin_binding(skin.handle(), skin.pin_binding());
-    }
-
-    /// Clears both the authored [`Skin2D`] asset and any bound [`RuntimeSkin2D`].
+    /// Clears both the authored [`Skin2D`] asset and any bound
+    /// [`RuntimeSkin2D`](crate::skeleton::RuntimeSkin2D).
     pub fn clear_skin(&mut self) {
         self.set_skin_handle(acacia_loader::Handle::new(AssetId::NIL));
         self.set_runtime_skin_handle(RuntimeSkinHandle2D::INVALID);
