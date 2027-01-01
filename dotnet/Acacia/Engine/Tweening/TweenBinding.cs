@@ -26,7 +26,7 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     internal string? FieldPath { get; }
     private readonly bool _valid;
 
-    public TweenBinding(uint componentType, uint byteOffset)
+    internal TweenBinding(uint componentType, uint byteOffset)
     {
         ComponentType = componentType;
         ByteOffset = byteOffset;

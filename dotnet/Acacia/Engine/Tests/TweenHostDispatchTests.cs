@@ -34,7 +34,7 @@ public sealed class TweenHostDispatchTests
                 child.Kill();
                 calls.Add(kind);
             }
-            var output = TweenTargets.Output(0f, _ => Reenter("output"));
+            var output = TweenTarget.Output(0f, _ => Reenter("output"));
             var handle = TweenClip
                 .To(output, 1f, 1, manual)
                 .Join(TweenClip.Callback(() => Reenter("marker")))

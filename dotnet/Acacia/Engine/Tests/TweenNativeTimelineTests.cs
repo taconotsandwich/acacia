@@ -132,13 +132,13 @@ public sealed partial class TweenNativeTimelineTests
         WithWorld(() =>
         {
             var entity = Entity();
-            var target = TweenTarget<Vector3>.Named("actor");
+            var target = TweenTarget.Named<Vector3>("actor");
             var clip = TweenClip.To(target, Vector3.One, 1).Append(TweenClip.Callback("done")).With(Manual);
             Assert.Throws<TweenException>(() => clip.Play());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             int calls = 0;
             var bindings = new TweenBindings()
-                .BindTarget("actor", TweenTargets.LocalPosition3D(entity))
+                .BindTarget("actor", TweenTarget.LocalPosition3D(entity))
                 .BindCallback("done", () => calls++);
             clip.Play(bindings);
             TweenPlugin.Advance(1);
@@ -177,7 +177,7 @@ public sealed partial class TweenNativeTimelineTests
             var child = Entity();
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
             var world = TweenClip
-                .To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 10, 1, Manual with { Delay = 0.5 })
+                .To(TweenTarget.WorldPosition3D(child), Vector3.UnitX * 10, 1, Manual with { Delay = 0.5 })
                 .Play();
             var worldWait = world.WaitAsync(TestContext.Current.CancellationToken);
             Move(parent, 10).With(Manual).Play();
@@ -227,7 +227,7 @@ public sealed partial class TweenNativeTimelineTests
     }
 
     private static TweenClip Move(Entity entity, float x) =>
-        TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * x, 1);
+        TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * x, 1);
 
     private static Entity Entity() => NativeMethods.acacia_node_create_with_dimension(2);
 
@@ -258,15 +258,15 @@ public sealed partial class TweenNativeTimelineTests
         WithWorld(() =>
         {
             var entity = Entity();
-            var source = TweenTargets.LocalScale3D(entity);
-            var x = TweenClip.To(TweenTargets.Axis(source, TweenAxis.X), 3f, 1, Manual).Play();
+            var source = TweenTarget.LocalScale3D(entity);
+            var x = TweenClip.To(TweenTarget.Axis(source, TweenAxis.X), 3f, 1, Manual).Play();
             var xWait = x.WaitAsync(TestContext.Current.CancellationToken);
-            var y = TweenClip.To(TweenTargets.Axis(source, TweenAxis.Y), 5f, 1, Manual).Play();
+            var y = TweenClip.To(TweenTarget.Axis(source, TweenAxis.Y), 5f, 1, Manual).Play();
             var yWait = y.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.5);
             Assert.Equal(new Vector3(2, 3, 1), new Transform3D(entity).LocalScale);
             Assert.True(x.IsActive && y.IsActive);
-            var uniform = TweenClip.To(TweenTargets.UniformScale3D(entity), 4f, 1, Manual).Play();
+            var uniform = TweenClip.To(TweenTarget.UniformScale3D(entity), 4f, 1, Manual).Play();
             TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Replaced, xWait.Outcome());
             Assert.Equal(TweenOutcome.Replaced, yWait.Outcome());
@@ -274,13 +274,13 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(new Vector3(3), new Transform3D(entity).LocalScale);
             uniform.Complete();
             Assert.Equal(new Vector3(4), new Transform3D(entity).LocalScale);
-            var named = TweenTargets.Axis(TweenTarget<Vector3>.Named("position"), TweenAxis.Z);
+            var named = TweenTarget.Axis(TweenTarget.Named<Vector3>("position"), TweenAxis.Z);
             TweenClip
                 .To(named, 8f, 1, Manual)
-                .Play(new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)));
+                .Play(new TweenBindings().BindTarget("position", TweenTarget.LocalPosition3D(entity)));
             TweenPlugin.Advance(0.5);
             Assert.Equal(new Vector3(0, 0, 4), new Transform3D(entity).LocalPosition);
-            Assert.Throws<TweenException>(() => TweenTargets.Axis(TweenTarget<Vector2>.Named("two"), TweenAxis.Z));
+            Assert.Throws<TweenException>(() => TweenTarget.Axis(TweenTarget.Named<Vector2>("two"), TweenAxis.Z));
         });
     }
 
@@ -293,13 +293,13 @@ public sealed partial class TweenNativeTimelineTests
             var child = Entity();
             new Transform3D(parent).LocalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2);
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
-            var source = TweenTargets.WorldPosition3D(child);
-            var x = TweenClip.To(TweenTargets.Axis(source, TweenAxis.X), 10f, 1, Manual).Play();
-            var y = TweenClip.To(TweenTargets.Axis(source, TweenAxis.Y), 20f, 1, Manual).Play();
+            var source = TweenTarget.WorldPosition3D(child);
+            var x = TweenClip.To(TweenTarget.Axis(source, TweenAxis.X), 10f, 1, Manual).Play();
+            var y = TweenClip.To(TweenTarget.Axis(source, TweenAxis.Y), 20f, 1, Manual).Play();
             TweenPlugin.Advance(0.5);
             Assert.True(Vector3.Distance(new Vector3(10, -5, 0), new Transform3D(child).LocalPosition) < 0.0001f);
             Assert.True(x.IsActive && y.IsActive);
-            TweenClip.To(TweenTargets.Axis(TweenTargets.LocalPosition3D(child), TweenAxis.Y), 1f, 1, Manual).Play();
+            TweenClip.To(TweenTarget.Axis(TweenTarget.LocalPosition3D(child), TweenAxis.Y), 1f, 1, Manual).Play();
             TweenPlugin.Advance(0);
             Assert.False(x.IsActive || y.IsActive);
         });
@@ -323,7 +323,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(0.15625f, curve.Sample(0.375f));
             var entity = Entity();
             var clip = TweenClip.To(
-                TweenTargets.LocalPosition3D(entity),
+                TweenTarget.LocalPosition3D(entity),
                 Vector3.UnitX * 10,
                 1,
                 Manual with
@@ -359,7 +359,7 @@ public sealed partial class TweenNativeTimelineTests
             var entity = Entity();
             var ease = Ease.Back(EaseDirection.Out, 2);
             TweenClip
-                .To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 10, 1, Manual with { Ease = ease })
+                .To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * 10, 1, Manual with { Ease = ease })
                 .Play();
             TweenPlugin.Advance(0.75);
             Assert.Equal(10 * ease.Evaluate(0.75f), X(entity), 5);
@@ -523,7 +523,7 @@ public sealed partial class TweenNativeTimelineTests
             int markers = 0,
                 completions = 0;
             var handle = TweenClip
-                .To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 20, 2)
+                .To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * 20, 2)
                 .Insert(0.5, TweenClip.Callback(() => markers++))
                 .With(Manual)
                 .Play()

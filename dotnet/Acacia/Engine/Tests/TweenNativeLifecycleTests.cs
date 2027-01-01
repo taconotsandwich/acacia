@@ -45,13 +45,13 @@ public sealed class TweenNativeLifecycleTests
             TweenPlugin.Initialize(8);
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var position = TweenClip
-                .FromTo(TweenTargets.LocalPosition3D(entity), new Vector3(2, 3, 4), Vector3.One, 1)
+                .FromTo(TweenTarget.LocalPosition3D(entity), new Vector3(2, 3, 4), Vector3.One, 1)
                 .Play();
             position.Seek(0);
             Assert.Equal(new Vector3(2, 3, 4), new Transform3D(entity).LocalPosition);
             var rotation = TweenClip
                 .FromTo(
-                    TweenTargets.LocalRotation3D(entity),
+                    TweenTarget.LocalRotation3D(entity),
                     new Quaternion(0, 0, 0, float.MaxValue),
                     Quaternion.Identity,
                     1
@@ -60,12 +60,12 @@ public sealed class TweenNativeLifecycleTests
             rotation.Seek(0);
             Assert.Equal(Quaternion.Identity, new Transform3D(entity).LocalRotation);
             Assert.Throws<TweenException>(() =>
-                TweenClip.FromTo(TweenTargets.LocalRotation3D(entity), default(Quaternion), Quaternion.Identity, 1)
+                TweenClip.FromTo(TweenTarget.LocalRotation3D(entity), default(Quaternion), Quaternion.Identity, 1)
             );
             Assert.Throws<TweenException>(() =>
-                TweenClip.FromTo(TweenTargets.LocalPosition3D(entity), new Vector3(float.NaN), Vector3.One, 1)
+                TweenClip.FromTo(TweenTarget.LocalPosition3D(entity), new Vector3(float.NaN), Vector3.One, 1)
             );
-            var scale = TweenClip.FromTo(TweenTargets.UniformScale3D(entity), 0.5f, 2f, 1).Play();
+            var scale = TweenClip.FromTo(TweenTarget.UniformScale3D(entity), 0.5f, 2f, 1).Play();
             scale.Seek(0);
             Assert.Equal(new Vector3(0.5f), new Transform3D(entity).LocalScale);
             TweenPlugin.Reset();

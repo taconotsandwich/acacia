@@ -48,8 +48,8 @@ public static partial class Tween
     {
         settings ??= TweenSettings.Default;
         if (settings.Curve is not null)
-            return To(TweenTargets.Component(entity, binding), to, duration, settings);
-        TweenTargets.RequireEntityIdentity(entity);
+            return To(TweenTarget.Component(entity, binding), to, duration, settings);
+        TweenTarget.RequireEntityIdentity(entity);
         binding.Validate();
         TweenSettings.RequireTime(duration, nameof(duration));
         settings.Validate(duration);
@@ -123,7 +123,7 @@ public static partial class Tween
         return StartOrClip(
             entity,
             TweenTransformProperty.LocalPosition3D,
-            TweenTargets.LocalPosition3D,
+            TweenTarget.LocalPosition3D,
             to,
             duration,
             settings
@@ -137,7 +137,7 @@ public static partial class Tween
         return StartOrClip(
             entity,
             TweenTransformProperty.LocalRotation3D,
-            TweenTargets.LocalRotation3D,
+            TweenTarget.LocalRotation3D,
             to,
             duration,
             settings
@@ -151,7 +151,7 @@ public static partial class Tween
         return StartOrClip(
             entity,
             TweenTransformProperty.LocalScale3D,
-            TweenTargets.LocalScale3D,
+            TweenTarget.LocalScale3D,
             to,
             duration,
             settings
@@ -162,7 +162,7 @@ public static partial class Tween
     {
         TweenGuards.RequireFloat(to, nameof(to));
         RequireCreation(entity, duration);
-        return To(TweenTargets.UniformScale3D(entity), to, duration, settings);
+        return To(TweenTarget.UniformScale3D(entity), to, duration, settings);
     }
 
     public static TweenHandle Float(
@@ -195,7 +195,7 @@ public static partial class Tween
 
     public static void KillAll(Entity entity)
     {
-        TweenTargets.RequireEntityIdentity(entity);
+        TweenTarget.RequireEntityIdentity(entity);
         TweenLease.Check(NativeMethods.acacia_tween_kill_all(entity));
     }
 

@@ -34,12 +34,12 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
                 var clip = TweenClip.Sequence();
                 for (int i = 0; i < children; i++)
                 {
-                    clip = clip.Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.One, 1));
+                    clip = clip.Append(TweenClip.To(TweenTarget.Named<Vector3>("position"), Vector3.One, 1));
                     if (markers)
                         clip = clip.Append(TweenClip.Callback("marker"));
                 }
                 var bindings = new TweenBindings()
-                    .BindTarget("position", TweenTargets.LocalPosition3D(entity))
+                    .BindTarget("position", TweenTarget.LocalPosition3D(entity))
                     .BindCallback("marker", static () => { });
                 for (int i = 0; i < 128; i++)
                     Retire(clip.Play(bindings));
@@ -83,7 +83,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
                     )
                 );
             }
-            var position = TweenTargets.LocalPosition3D(entity);
+            var position = TweenTarget.LocalPosition3D(entity);
             var oneShotSamples = new double[512];
             long oneShotBytes = 0;
             for (int i = 0; i < oneShotSamples.Length; i++)
@@ -175,10 +175,10 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var clip = TweenClip.Sequence();
             for (int i = 0; i < 64; i++)
-                clip = clip.Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.One * i, 1))
+                clip = clip.Append(TweenClip.To(TweenTarget.Named<Vector3>("position"), Vector3.One * i, 1))
                     .Append(TweenClip.Callback("marker"));
             var bindings = new TweenBindings()
-                .BindTarget("position", TweenTargets.LocalPosition3D(entity))
+                .BindTarget("position", TweenTarget.LocalPosition3D(entity))
                 .BindCallback("marker", () => { });
             for (int i = 0; i < 16; i++)
                 Retire(clip.Play(bindings));
@@ -397,7 +397,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
         {
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var handle = TweenClip
-                .To(TweenTargets.LocalPosition3D(entity), Vector3.One, 10000)
+                .To(TweenTarget.LocalPosition3D(entity), Vector3.One, 10000)
                 .Append(TweenClip.Delay(1))
                 .With(new() { Clock = TweenClock.Manual })
                 .Play();

@@ -8,12 +8,12 @@ public sealed class TweenPreparedClipTests
 {
     private static TweenClip Clip() =>
         TweenClip
-            .To(TweenTarget<Vector3>.Named("position"), Vector3.UnitX * 10, 1)
+            .To(TweenTarget.Named<Vector3>("position"), Vector3.UnitX * 10, 1)
             .Append(TweenClip.Callback("done"))
             .With(new() { Clock = TweenClock.Manual });
 
     private static TweenBindings Bind(Entity entity, Action callback) =>
-        new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)).BindCallback("done", callback);
+        new TweenBindings().BindTarget("position", TweenTarget.LocalPosition3D(entity)).BindCallback("done", callback);
 
     private static Entity Entity(float x = 0)
     {
@@ -35,7 +35,7 @@ public sealed class TweenPreparedClipTests
                 replayed = 0;
             var bindings = Bind(a, () => first++);
             var left = clip.Play(bindings);
-            bindings.BindTarget("position", TweenTargets.LocalPosition3D(b)).BindCallback("done", () => second++);
+            bindings.BindTarget("position", TweenTarget.LocalPosition3D(b)).BindCallback("done", () => second++);
             var right = clip.Play(bindings);
             Assert.NotEqual(left.Id, right.Id);
             TweenPlugin.Advance(0.5);
@@ -68,7 +68,7 @@ public sealed class TweenPreparedClipTests
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             var entity = Entity();
             Assert.Throws<TweenException>(() =>
-                clip.Play(new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)))
+                clip.Play(new TweenBindings().BindTarget("position", TweenTarget.LocalPosition3D(entity)))
             );
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             clip.Play(Bind(entity, () => calls++));

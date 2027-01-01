@@ -2,7 +2,7 @@ using Acacia.Engine.Audio;
 
 namespace Acacia.Engine.Tweening;
 
-public static partial class TweenTargets
+public static partial class TweenTarget
 {
     public static TweenTarget<float> AudioVolume(AudioVoice voice) => AudioTarget(voice, "audio_volume");
 

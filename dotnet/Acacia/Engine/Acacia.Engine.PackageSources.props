@@ -2177,19 +2177,18 @@
     <Compile Include="Tweening/TweenAxis.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />
     <Compile Include="Tweening/TweenTargetBinding.cs" />
-    <Compile Include="Tweening/TweenTargets.cs" />
     <Compile Include="Tweening/TweenTransformProperty.cs" />
     <Compile Include="Tweening/TweenTypedValue.cs" />
     <Compile Include="Tweening/TweenOutputBinding.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
-    <Compile Include="Tweening/TweenTargets.Audio.cs" />
+    <Compile Include="Tweening/TweenTarget.Audio.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
-    <Compile Include="Tweening/TweenTargets.Material.cs" />
+    <Compile Include="Tweening/TweenTarget.Material.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
-    <Compile Include="Tweening/TweenTargets.Camera.cs" />
+    <Compile Include="Tweening/TweenTarget.Camera.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="UI/CheckVisibilityOptions.cs" />

@@ -16,7 +16,7 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             Color delivered = Color.Clear;
-            var target = TweenTargets.Output(Color.Clear, color => delivered = color);
+            var target = TweenTarget.Output(Color.Clear, color => delivered = color);
             var first = TweenClip
                 .To(target, Color.White, 1, Manual with { Ease = Ease.Back(EaseDirection.Out, 2) })
                 .Play();
@@ -38,7 +38,7 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             var values = new List<float>();
-            var target = TweenTargets.Output(0f, values.Add);
+            var target = TweenTarget.Output(0f, values.Add);
             var clip = TweenClip
                 .To(target, 10f, 1)
                 .Append(TweenClip.Delay(0.5))
@@ -73,14 +73,14 @@ public sealed class TweenOutputTests
             Color color = default;
             Quaternion rotation = default;
             var clip = TweenClip
-                .To(TweenTargets.Output(2f, v => scalar = v), 10f, 1)
-                .Join(TweenClip.To(TweenTargets.Output(Vector2.Zero, v => v2 = v), new Vector2(2, 4), 1))
-                .Join(TweenClip.To(TweenTargets.Output(Vector3.Zero, v => v3 = v), new Vector3(2, 4, 6), 1))
-                .Join(TweenClip.To(TweenTargets.Output(Vector4.Zero, v => v4 = v), new Vector4(2, 4, 6, 8), 1))
-                .Join(TweenClip.To(TweenTargets.Output(Color.Clear, v => color = v), Color.White, 1))
+                .To(TweenTarget.Output(2f, v => scalar = v), 10f, 1)
+                .Join(TweenClip.To(TweenTarget.Output(Vector2.Zero, v => v2 = v), new Vector2(2, 4), 1))
+                .Join(TweenClip.To(TweenTarget.Output(Vector3.Zero, v => v3 = v), new Vector3(2, 4, 6), 1))
+                .Join(TweenClip.To(TweenTarget.Output(Vector4.Zero, v => v4 = v), new Vector4(2, 4, 6, 8), 1))
+                .Join(TweenClip.To(TweenTarget.Output(Color.Clear, v => color = v), Color.White, 1))
                 .Join(
                     TweenClip.To(
-                        TweenTargets.Output(Quaternion.Identity, v => rotation = v),
+                        TweenTarget.Output(Quaternion.Identity, v => rotation = v),
                         Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2),
                         1
                     )
@@ -110,10 +110,10 @@ public sealed class TweenOutputTests
         {
             int calls = 0;
             var first = TweenClip
-                .To(TweenTargets.Output(0f, _ => throw new InvalidOperationException("output failed")), 1f, 1, Manual)
+                .To(TweenTarget.Output(0f, _ => throw new InvalidOperationException("output failed")), 1f, 1, Manual)
                 .Play();
             for (int i = 0; i < 63; i++)
-                TweenClip.To(TweenTargets.Output(0f, _ => calls++), 1f, 1, Manual).Play();
+                TweenClip.To(TweenTarget.Output(0f, _ => calls++), 1f, 1, Manual).Play();
             TweenPlugin.AdvanceManual(1);
             var report = TweenPlugin.DrainCallbacks();
             Assert.Equal(64u, report.Invoked);
@@ -132,11 +132,11 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             Vector2 actual = new(2, 4);
-            var target = TweenTargets.Output(actual, value => actual = value);
+            var target = TweenTarget.Output(actual, value => actual = value);
             int markers = 0;
             var clip = TweenClip
-                .To(TweenTargets.Axis(target, TweenAxis.X), 10f, 1)
-                .Join(TweenClip.To(TweenTargets.Axis(target, TweenAxis.Y), 20f, 1))
+                .To(TweenTarget.Axis(target, TweenAxis.X), 10f, 1)
+                .Join(TweenClip.To(TweenTarget.Axis(target, TweenAxis.Y), 20f, 1))
                 .Append(TweenClip.Callback(() => markers++))
                 .With(Manual);
             using (var preview = TweenPreview.Begin(clip))
@@ -170,9 +170,9 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             float actual = 0;
-            var target = TweenTargets.Output(0f, value => actual = value);
+            var target = TweenTarget.Output(0f, value => actual = value);
             var definition = TweenClip.Deserialize(
-                TweenClip.To(TweenTarget<float>.Named("value"), 10f, 1, Manual).Serialize()
+                TweenClip.To(TweenTarget.Named<float>("value"), 10f, 1, Manual).Serialize()
             );
             var first = definition.Play(new TweenBindings().BindTarget("value", target));
             var firstWait = first.WaitAsync(TestContext.Current.CancellationToken);
@@ -195,14 +195,14 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             int later = 0;
-            TweenClip.To(TweenTargets.Output(0f, _ => TweenPlugin.Reset()), 1f, 1, Manual).Play();
-            TweenClip.To(TweenTargets.Output(0f, _ => later++), 1f, 1, Manual).Play();
+            TweenClip.To(TweenTarget.Output(0f, _ => TweenPlugin.Reset()), 1f, 1, Manual).Play();
+            TweenClip.To(TweenTarget.Output(0f, _ => later++), 1f, 1, Manual).Play();
             TweenPlugin.Advance(1);
             Assert.Equal(0, later);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             float value = 2;
             using var preview = TweenPreview.Begin(
-                TweenClip.To(TweenTargets.Output(2f, v => value = v), 10f, 1, Manual)
+                TweenClip.To(TweenTarget.Output(2f, v => value = v), 10f, 1, Manual)
             );
             preview.Seek(.5);
             TweenPlugin.DrainCallbacks();
@@ -219,7 +219,7 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             TweenPlugin.Initialize(new TweenCapacity(1, 1, 4, 1, 8));
-            var clip = TweenClip.To(TweenTargets.Output(0f, _ => { }), 1f, 1, Manual);
+            var clip = TweenClip.To(TweenTarget.Output(0f, _ => { }), 1f, 1, Manual);
             for (int i = 0; i < 128; i++)
             {
                 var handle = clip.Play();
@@ -238,7 +238,7 @@ public sealed class TweenOutputTests
     {
         WithWorld(() =>
         {
-            var handle = TweenClip.To(TweenTargets.Output(0f, static _ => { }), 1f, 100, Manual).Play();
+            var handle = TweenClip.To(TweenTarget.Output(0f, static _ => { }), 1f, 100, Manual).Play();
             for (int i = 0; i < 100; i++)
                 TweenPlugin.Advance(.01);
             long before = GC.GetAllocatedBytesForCurrentThread();
@@ -257,9 +257,9 @@ public sealed class TweenOutputTests
         WithWorld(() =>
         {
             var values = new List<float>();
-            var next = TweenTargets.Output(0f, values.Add);
+            var next = TweenTarget.Output(0f, values.Add);
             TweenClip
-                .To(TweenTargets.Output(0f, _ =>
+                .To(TweenTarget.Output(0f, _ =>
                     {
                         TweenClip.To(next, 1f, 1, Manual).Play();
                         for (int i = 0; i < 4; i++)
@@ -281,10 +281,10 @@ public sealed class TweenOutputTests
         {
             Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_tween_native_output_failure());
             int calls = 0;
-            TweenClip.To(TweenTargets.Output(0f, _ => calls++), 1f, 1, Manual).Play();
+            TweenClip.To(TweenTarget.Output(0f, _ => calls++), 1f, 1, Manual).Play();
             TweenClip
                 .To(
-                    TweenTargets.Output(0f, _ => throw new InvalidOperationException("managed output failed")),
+                    TweenTarget.Output(0f, _ => throw new InvalidOperationException("managed output failed")),
                     1f,
                     1,
                     Manual

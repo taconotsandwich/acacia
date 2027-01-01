@@ -16,19 +16,19 @@ public sealed class TweenTypedBindingTests
             var (entity, id) = Create();
             uint offset = checked((uint)Marshal.OffsetOf<Values>(nameof(Values.V3)).ToInt64());
             var raw = new TweenBinding(id, offset);
-            Assert.Throws<TweenException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
+            Assert.Throws<TweenException>(() => TweenClip.To(TweenTarget.Field<float>(entity, raw), 1, 1).Play());
             TweenBinding<Vector3>.Resolve(id, nameof(Values.V3));
-            Assert.Throws<TweenException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
-            var handle = TweenClip.To(TweenTarget<Vector3>.Field(entity, raw), Vector3.One, 1).Play();
+            Assert.Throws<TweenException>(() => TweenClip.To(TweenTarget.Field<float>(entity, raw), 1, 1).Play());
+            var handle = TweenClip.To(TweenTarget.Field<Vector3>(entity, raw), Vector3.One, 1).Play();
             handle.Complete();
             Assert.True(Ecs.TryReadData<Values>(entity, out var values));
             Assert.Equal(Vector3.One, values.V3);
             var legacy = TweenBinding.Of<Values>(v => v.Scalar);
-            var scalar = TweenClip.To(TweenTarget<float>.Field(entity, legacy), 5, 1).Play();
+            var scalar = TweenClip.To(TweenTarget.Field<float>(entity, legacy), 5, 1).Play();
             scalar.Complete();
             Assert.True(Ecs.TryReadData<Values>(entity, out values));
             Assert.Equal(5, values.Scalar);
-            Assert.Throws<TweenException>(() => TweenTarget<Vector3>.Field(entity, legacy));
+            Assert.Throws<TweenException>(() => TweenTarget.Field<Vector3>(entity, legacy));
         });
     }
 
@@ -72,11 +72,11 @@ public sealed class TweenTypedBindingTests
             var settings = new TweenSettings { Clock = TweenClock.Manual };
             var active = Tween.Float(entity, scalar, 10, 1, settings);
             var activeWait = active.WaitAsync(TestContext.Current.CancellationToken);
-            Tween.To(TweenTargets.Component(entity, v2), new Vector2(4), 1, settings);
-            Tween.To(TweenTargets.Component(entity, v3), new Vector3(6), 1, settings);
-            Tween.To(TweenTargets.Component(entity, v4), Vector4.One, 1, settings);
+            Tween.To(TweenTarget.Component(entity, v2), new Vector2(4), 1, settings);
+            Tween.To(TweenTarget.Component(entity, v3), new Vector3(6), 1, settings);
+            Tween.To(TweenTarget.Component(entity, v4), Vector4.One, 1, settings);
             Tween.To(
-                TweenTargets.Component(entity, rotation),
+                TweenTarget.Component(entity, rotation),
                 Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1),
                 1,
                 settings
@@ -124,7 +124,7 @@ public sealed class TweenTypedBindingTests
             Assert.Throws<TweenException>(() => TweenBinding<float>.Of<Values>(v => v.Scalar + 1));
             var captured = new Values();
             Assert.Throws<TweenException>(() => TweenBinding<float>.Of<Values>(v => captured.Scalar));
-            Assert.Throws<TweenException>(() => TweenTargets.Component(entity, default(TweenBinding<float>)));
+            Assert.Throws<TweenException>(() => TweenTarget.Component(entity, default(TweenBinding<float>)));
             Assert.Throws<TweenException>(() => TweenBinding<float>.Resolve(id, "Inner..Amount"));
             Assert.Equal(0u, Tween.ActiveCount);
         });

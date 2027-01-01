@@ -176,7 +176,7 @@ public sealed class TweenCapacityTests
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
             var transform = new Transform3D(entity);
             var handle = TweenClip
-                .To(TweenTargets.LocalPosition3D(entity), System.Numerics.Vector3.UnitX * 10, 1, Manual)
+                .To(TweenTarget.LocalPosition3D(entity), System.Numerics.Vector3.UnitX * 10, 1, Manual)
                 .Play();
             var burst = TweenClip.Callback(() => { }).With(Manual with { Repeat = TweenRepeat.Restart(3) }).Play();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));

@@ -258,6 +258,14 @@ fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead(
 }
 
 #[test]
+fn the_clock_named_manual_is_the_manual_clock() {
+    assert_eq!(TweenClock::named("manual"), Ok(TweenClock::Manual));
+    assert_eq!(TweenClock::named("game"), Ok(TweenClock::GAME));
+    assert_eq!(TweenClock::named("real"), Ok(TweenClock::REAL));
+    assert!(TweenClock::named(" manual").is_err());
+}
+
+#[test]
 fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     let mut app = App::new();
     let mut time = Time::new();

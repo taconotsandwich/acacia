@@ -2332,7 +2332,6 @@ files = [
   "Tweening/TweenAxis.cs",
   "Tweening/TweenTarget.cs",
   "Tweening/TweenTargetBinding.cs",
-  "Tweening/TweenTargets.cs",
   "Tweening/TweenTransformProperty.cs",
   "Tweening/TweenTypedValue.cs",
   "Tweening/TweenOutputBinding.cs",
@@ -2340,15 +2339,15 @@ files = [
 
 [[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-audio"]]
-files = ["Tweening/TweenTargets.Audio.cs"]
+files = ["Tweening/TweenTarget.Audio.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-rendering3d"]]
-files = ["Tweening/TweenTargets.Material.cs"]
+files = ["Tweening/TweenTarget.Material.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-rendering2d", "acacia-rendering3d"]]
-files = ["Tweening/TweenTargets.Camera.cs"]
+files = ["Tweening/TweenTarget.Camera.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-ui"]]

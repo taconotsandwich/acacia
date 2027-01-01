@@ -14,7 +14,7 @@ public sealed class TweenGroupRepeatTests
             foreach (bool partition in new[] { false, true })
             {
                 var entity = Entity();
-                var position = TweenTargets.LocalPosition3D(entity);
+                var position = TweenTarget.LocalPosition3D(entity);
                 int markers = 0;
                 var clip = TweenClip
                     .To(position, Vector3.UnitX * 10, 1)
@@ -51,7 +51,7 @@ public sealed class TweenGroupRepeatTests
             var settings = new TweenSettings { Repeat = TweenRepeat.Incremental(2), Clock = TweenClock.Manual };
             var inner = TweenClip
                 .Sequence()
-                .Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.UnitX * 10, 1))
+                .Append(TweenClip.To(TweenTarget.Named<Vector3>("position"), Vector3.UnitX * 10, 1))
                 .With(settings);
             var clip = TweenClip.Deserialize(
                 TweenClip
@@ -61,7 +61,7 @@ public sealed class TweenGroupRepeatTests
                     .Serialize()
             );
             var entity = Entity();
-            var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity));
+            var bindings = new TweenBindings().BindTarget("position", TweenTarget.LocalPosition3D(entity));
             using (var preview = TweenPreview.Begin(clip, bindings))
             {
                 foreach (var (time, x) in new[] { (3.5, 35f), (0.5, 5f), (5.5, 55f), (2.5, 25f) })

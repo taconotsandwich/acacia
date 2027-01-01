@@ -14,14 +14,14 @@ public sealed class TweenErrorTests
         Error(TweenError.InvalidTime, () => TweenClip.Delay(-1));
         Error(TweenError.InvalidValue, () => TweenRepeat.Restart(0));
         Error(TweenError.InvalidValue, () =>
-            TweenClip.To(TweenTarget<Vector3>.Named("value"), new Vector3(float.NaN), 1)
+            TweenClip.To(TweenTarget.Named<Vector3>("value"), new Vector3(float.NaN), 1)
         );
         Error(TweenError.InvalidValue, () =>
-            TweenClip.FromTo(TweenTarget<Quaternion>.Named("value"), default, Quaternion.Identity, 1)
+            TweenClip.FromTo(TweenTarget.Named<Quaternion>("value"), default, Quaternion.Identity, 1)
         );
-        Error(TweenError.TypeMismatch, () => TweenTargets.Axis(TweenTarget<Vector2>.Named("two"), TweenAxis.Z));
-        Error(TweenError.MissingBinding, () => TweenTarget<float>.Named(" "));
-        Error(TweenError.MissingBinding, () => TweenClip.To(TweenTarget<float>.Named("absent"), 1, 1).Play());
+        Error(TweenError.TypeMismatch, () => TweenTarget.Axis(TweenTarget.Named<Vector2>("two"), TweenAxis.Z));
+        Error(TweenError.MissingBinding, () => TweenTarget.Named<float>(" "));
+        Error(TweenError.MissingBinding, () => TweenClip.To(TweenTarget.Named<float>("absent"), 1, 1).Play());
         Error(TweenError.InvalidHandle, TweenHandle.Invalid.Pause);
     }
 
@@ -50,7 +50,7 @@ public sealed class TweenErrorTests
             Assert.Empty(TweenPlugin.Reset().Failures);
             Assert.False(callback.IsActive);
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
-            var clip = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1);
+            var clip = TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.One, 1);
             var active = clip.Play();
             Error(TweenError.ConflictingTarget, () => TweenPreview.Begin(clip));
             active.Kill();

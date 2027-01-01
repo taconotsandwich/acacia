@@ -20,7 +20,7 @@ public sealed class TweenSerializationTests
         Assert.Equal(2.5, TweenClip.Deserialize(Fixture).Duration);
         var clip = TweenClip
             .FromTo(
-                TweenTarget<Quaternion>.Named("rotation"),
+                TweenTarget.Named<Quaternion>("rotation"),
                 Quaternion.Identity,
                 Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1),
                 2
@@ -42,7 +42,7 @@ public sealed class TweenSerializationTests
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
             int arrived = 0;
             var bindings = new TweenBindings()
-                .BindTarget("position", TweenTargets.LocalPosition3D(entity))
+                .BindTarget("position", TweenTarget.LocalPosition3D(entity))
                 .BindCallback("arrived", () => arrived++);
             var handle = roundtrip.Play(bindings);
             var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
@@ -62,7 +62,7 @@ public sealed class TweenSerializationTests
     {
         WithWorld(() =>
         {
-            var named = TweenTargets.Axis(TweenTarget<Vector3>.Named("position"), TweenAxis.Y);
+            var named = TweenTarget.Axis(TweenTarget.Named<Vector3>("position"), TweenAxis.Y);
             var clip = TweenClip.To(named, 5, 1).Append(TweenClip.Callback("event"));
             byte[] bytes = clip.Serialize();
             var restored = TweenClip.Deserialize(bytes);
@@ -72,7 +72,7 @@ public sealed class TweenSerializationTests
             Assert.DoesNotContain("entity", document.RootElement.ToString());
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
             Assert.Throws<TweenException>(() =>
-                TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).Serialize()
+                TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.One, 1).Serialize()
             );
             Assert.Throws<TweenException>(() => TweenClip.Callback(() => { }).Serialize());
             var malformed = JsonNode.Parse(Fixture)!;

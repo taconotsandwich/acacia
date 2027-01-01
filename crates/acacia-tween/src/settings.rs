@@ -27,9 +27,13 @@ impl TweenClock {
     /// Unscaled real-time clock (`"real"`).
     pub const REAL: Self = Self::Clock(ClockId::REAL);
 
-    /// Construct a tween clock targeting a custom named clock in `acacia_app::Time`.
+    /// The clock called `name`: a clock of `acacia_app::Time`, or [`Self::Manual`] for
+    /// `"manual"`.
     pub fn named(name: impl AsRef<str>) -> Result<Self, ClockIdError> {
-        ClockId::new(name).map(Self::Clock)
+        match name.as_ref() {
+            "manual" => Ok(Self::Manual),
+            name => ClockId::new(name).map(Self::Clock),
+        }
     }
 
     /// Return the engine `ClockId` driving this tween clock, or `None` for [`Self::Manual`].

@@ -12,7 +12,7 @@ public sealed class TweenEffectTests
         WithWorld(() =>
         {
             var entity = NativeMethods.acacia_node_create_with_dimension(2);
-            var target = TweenTargets.LocalPosition3D(entity);
+            var target = TweenTarget.LocalPosition3D(entity);
             var effect = TweenEffects.Punch(target, Vector3.UnitX * 2, 1, new(1, 0));
             var handle = TweenClip
                 .To(target, Vector3.UnitX * 10, 1)
@@ -37,7 +37,7 @@ public sealed class TweenEffectTests
             {
                 var entity = NativeMethods.acacia_node_create_with_dimension(2);
                 var clip = TweenEffects.Shake(
-                    TweenTargets.LocalPosition3D(entity),
+                    TweenTarget.LocalPosition3D(entity),
                     new Vector3(3),
                     1,
                     new(8, 0.5f, seed)
@@ -63,14 +63,14 @@ public sealed class TweenEffectTests
     [Fact]
     public void EffectsRejectUnsupportedTypesAndInvalidTimingBeforeNativeCalls()
     {
-        var target = TweenTarget<Vector3>.Named("position");
+        var target = TweenTarget.Named<Vector3>("position");
         Assert.Throws<TweenException>(() => TweenEffects.Shake(target, Vector3.One, 1, new(0, 0, 1)));
         Assert.Throws<TweenException>(() => TweenEffects.Punch(target, Vector3.One, 1, new(1, float.NaN)));
         Assert.Throws<TweenException>(() =>
             TweenEffects.Punch(target, Vector3.One, double.MaxValue, new(float.MaxValue, 0))
         );
         Assert.Throws<TweenException>(() =>
-            TweenEffects.Punch(TweenTarget<Quaternion>.Named("rotation"), Quaternion.Identity, 1, new(1, 0))
+            TweenEffects.Punch(TweenTarget.Named<Quaternion>("rotation"), Quaternion.Identity, 1, new(1, 0))
         );
         Assert.Throws<TweenException>(() => TweenEffects.Punch(target, new Vector3(float.NaN), 1, new(1, 0)));
     }
