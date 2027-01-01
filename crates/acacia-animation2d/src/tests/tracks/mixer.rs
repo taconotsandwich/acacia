@@ -15,7 +15,7 @@ use crate::tracks::{
     DeformTimeline2D, IKConstraintKey2D, IKConstraintTimeline2D, Keyframe2D, PhysicsChannel2D,
     PhysicsConstraintResetTimeline2D, ScalarCurveSegment2D, SequenceKeyValue2D, SequenceMode2D, SequenceTimeline2D,
     SteppedCurve2D, SteppedKey2D, StoredAnimationClip2D, Timeline2D, TrackMixBlend, TrackMixer2D,
-    TrackMixerApplyContext2D, TrackPlayOptions2D,
+    TrackMixerApplyContext2D, TrackPlayOptions, TrackPlayOptions2D,
 };
 
 fn build_clip(name: &str, duration: f32, timelines: Vec<Timeline2D>) -> AnimationClip2D {
@@ -915,4 +915,50 @@ fn bone_mask_partial_body_layering_tag_event_thresholds_reverse_playback_and_sna
     // clear_owned hard-clears Track 1 owned by `owner`.
     let _ = restored.clear_owned(owner, AnimationFade::default());
     assert!(restored.track(1).is_none());
+}
+
+#[test]
+fn a_play_that_names_no_fade_takes_the_mix_table_and_a_named_cut_beats_it() {
+    let skel = rig_for_tracks();
+    let (from, to) = (asset_id(50), asset_id(51));
+    let torso_at = |x: f32| {
+        build_clip(
+            "torso",
+            1.0,
+            vec![Timeline2D::BoneTranslateX {
+                bone: 2,
+                curve: Curve2D::new(vec![Keyframe2D::linear(0.0, [x])]).unwrap(),
+            }],
+        )
+    };
+    let clips = HashMap::from([(from, torso_at(10.0)), (to, torso_at(30.0))]);
+    let torso_halfway = |fade: Option<AnimationFade>| {
+        let mut mixer = TrackMixer2D::new();
+        let mix = AnimationFade {
+            seconds: 0.4,
+            curve: Ease::Linear,
+        };
+        mixer.set_mix(from, to, mix).unwrap();
+        mixer.set_animation(0, from, TrackPlayOptions2D::default()).unwrap();
+        let options = TrackPlayOptions {
+            fade,
+            ..TrackPlayOptions::default()
+        };
+        mixer.set_animation(0, to, options.to_internal()).unwrap();
+        let mut pose = SkeletonPose2D::new(&skel);
+        mixer.step_and_apply(
+            &skel,
+            &mut pose,
+            &mut DeformState2D::new(),
+            &mut SkeletonConstraintState2D::new(&skel),
+            &TrackMixerApplyContext2D {
+                delta_seconds: 0.2,
+                ..TrackMixerApplyContext2D::default()
+            },
+            |id| clips.get(&id),
+        );
+        pose.bone_local_pose(2).unwrap().trs.position.x
+    };
+    assert_close(torso_halfway(None), 20.0, 1e-4);
+    assert_close(torso_halfway(Some(AnimationFade::default())), 30.0, 1e-4);
 }

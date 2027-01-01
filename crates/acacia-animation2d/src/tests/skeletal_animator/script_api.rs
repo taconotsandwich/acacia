@@ -241,7 +241,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
             false,
             TrackMixBlend::Replace,
             1.5,
-            AnimationFade::default(),
+            None,
             owner,
         )
         .expect("play track 0");
@@ -529,7 +529,7 @@ impl Update for DeclaredTrackWriter {
             true,
             TrackMixBlend::Replace,
             1.0,
-            AnimationFade::default(),
+            None,
             PlaybackOwner::NONE,
         )
         .expect("declared call_write plays track");
@@ -554,7 +554,7 @@ impl Update for ReadOnlyTrackWriter {
             false,
             TrackMixBlend::Replace,
             1.0,
-            AnimationFade::default(),
+            None,
             PlaybackOwner::NONE,
         );
     }

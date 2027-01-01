@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Acacia.Engine.Animation;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.CompilerServices;
@@ -232,7 +233,7 @@ public class Tier1FieldWeaveTests
         Assert.Equal(1f, fields["_speed"].GetProperty("defaultValue").GetSingle());
         Assert.Equal(1f, fields["_weight"].GetProperty("defaultValue").GetSingle());
         Assert.Equal(0f, fields["_initialTime"].GetProperty("defaultValue").GetSingle());
-        Assert.Equal((int)WrapMode.Once, fields["_wrapMode"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal((int)LoopMode.Once, fields["_loopMode"].GetProperty("defaultValue").GetInt32());
     }
 
     // ------------------------------------------------------------------

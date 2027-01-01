@@ -22,7 +22,7 @@ const PROGRESS: [f32; 6] = [0.1, 0.3, 0.45, 0.55, 0.7, 0.9];
 
 #[test]
 fn every_built_in_ease_rises_at_the_slope_its_values_show() {
-    for ease in Ease::BUILT_IN_ALL {
+    for &ease in Ease::BUILT_IN_ALL {
         for t in PROGRESS {
             assert_slope(ease, t);
         }

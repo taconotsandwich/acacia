@@ -16,8 +16,8 @@ fn look_at(bone_chain: Vec<u16>) -> GraphNode {
             chain_weights: vec![0.5; bone_chain.len()],
             bone_chain,
             target_param: 0,
-            clamp_horizontal: 60.0,
-            clamp_vertical: 45.0,
+            clamp_horizontal: 60_f32.to_radians(),
+            clamp_vertical: 45_f32.to_radians(),
             speed: 10.0,
         },
     }

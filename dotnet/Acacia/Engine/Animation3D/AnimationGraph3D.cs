@@ -219,13 +219,18 @@ internal sealed class AnimationGraph3D
         );
     }
 
+    /// <summary>
+    /// Turn <paramref name="chain"/> towards <paramref name="target"/>, at most
+    /// <paramref name="clampHorizontal"/> radians to either side and
+    /// <paramref name="clampVertical"/> radians up or down.
+    /// </summary>
     public AnimationPose LookAt(
         AnimationPose input,
         IReadOnlyList<BoneIndex> chain,
         AnimationVector3 target,
         IReadOnlyList<float>? chainWeights = null,
-        float clampHorizontal = 90f,
-        float clampVertical = 60f,
+        float clampHorizontal = MathF.PI / 2f,
+        float clampVertical = MathF.PI / 3f,
         float speed = 10f
     )
     {
@@ -498,9 +503,9 @@ internal sealed class AnimationGraph3D
         if (limit.Kind != AnimationAxisLimitKind.Limited)
             return;
 
-        AnimationGuards.RequireFinite(limit.MinDegrees, name);
-        AnimationGuards.RequireFinite(limit.MaxDegrees, name);
-        if (limit.MinDegrees > limit.MaxDegrees)
+        AnimationGuards.RequireFinite(limit.Min, name);
+        AnimationGuards.RequireFinite(limit.Max, name);
+        if (limit.Min > limit.Max)
             throw new ArgumentOutOfRangeException(name, limit, "Axis limit minimum must not exceed its maximum.");
     }
 

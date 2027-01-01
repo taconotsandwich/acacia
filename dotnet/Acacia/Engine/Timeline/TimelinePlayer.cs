@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Timeline;
@@ -21,7 +22,7 @@ namespace Acacia.Engine.Timeline;
 /// </para>
 /// </remarks>
 [Icon(EditorIcons.Film)]
-public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate, ITimelineTimeControl
+public sealed partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate, ITimelineTimeControl
 {
     private readonly HashSet<int> _firedMarkers = new();
     private readonly HashSet<long> _firedMethodCallClips = new();
@@ -38,7 +39,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private float _weight = 1f;
 
     [SerializeField]
-    private WrapMode _wrapMode = WrapMode.Once;
+    private LoopMode _loopMode = LoopMode.Once;
 
     [SerializeField]
     private float _initialTime = 0f;
@@ -179,18 +180,28 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     /// <summary>How playback wraps at the end of the timeline.</summary>
-    public WrapMode WrapMode
+    public LoopMode LoopMode
     {
-        get => _wrapMode;
-        set => _wrapMode = value;
+        get => _loopMode;
+        set => _loopMode = value;
     }
 
-    /// <summary>Global speed multiplier applied to every <see cref="IUpdate.Update"/>'s delta time.</summary>
+    /// <summary>Multiplier of the time each update adds; 0 holds the head where it is.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
     public float Speed
     {
         get => _speed;
-        set => _speed = value;
+        set
+        {
+            if (!IsValidSpeed(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, InvalidSpeed);
+            _speed = value;
+        }
     }
+
+    private const string InvalidSpeed = "A timeline's speed must be finite and not negative.";
+
+    private static bool IsValidSpeed(float speed) => float.IsFinite(speed) && speed >= 0f;
 
     /// <summary>Time offset at which playback begins when <see cref="Play"/> is called.</summary>
     public float InitialTime
@@ -213,8 +224,17 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // Read-only playback state
     // -----------------------------------------------------------------
 
-    /// <summary>Current playback lifecycle state.</summary>
-    public PlaybackState State { get; private set; } = PlaybackState.Stopped;
+    /// <summary>Whether the player is stopped, playing or paused.</summary>
+    public TimelinePlaybackState State { get; private set; } = TimelinePlaybackState.Stopped;
+
+    /// <summary>
+    /// How the latest playback ended: <see cref="PlaybackResult.Active"/> while it plays or is
+    /// paused, <see cref="PlaybackResult.Completed"/> once it reached the timeline's end,
+    /// <see cref="PlaybackResult.Cancelled"/> when it was stopped before,
+    /// <see cref="PlaybackResult.TargetLost"/> when its entity went away, and
+    /// <see cref="PlaybackResult.Unknown"/> before the first <see cref="Play"/>.
+    /// </summary>
+    public PlaybackResult Result { get; private set; }
 
     /// <summary>Current playback time, in seconds, relative to the timeline's start.</summary>
     public float CurrentTime => _currentTime;
@@ -232,7 +252,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// </summary>
     public event Action<TimelineMarkerEvent>? Marker;
 
-    /// <summary>Raised once when playback completes in <see cref="WrapMode.Once"/>.</summary>
+    /// <summary>Raised once when playback completes in <see cref="LoopMode.Once"/>.</summary>
     public event Action? OnFinished;
 
     // -----------------------------------------------------------------
@@ -242,9 +262,16 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="TickLoggingFailures"/>.</summary>
     void IUpdate.Update()
     {
-        if (State == PlaybackState.Playing && Entity.Bits != 0 && !IsAlive)
+        if (State == TimelinePlaybackState.Playing && Entity.Bits != 0 && !IsAlive)
         {
-            Stop();
+            try
+            {
+                Stop();
+            }
+            finally
+            {
+                Result = PlaybackResult.TargetLost;
+            }
             return;
         }
         TickLoggingFailures(Time.DeltaTime);
@@ -301,34 +328,41 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private void TickCore(float deltaTime)
     {
         RefreshAuthoredTimeline();
-        if (State != PlaybackState.Playing)
+        if (State != TimelinePlaybackState.Playing)
             return;
 
         if (Timeline is null)
             return;
 
-        float effectiveDelta = deltaTime * _speed * _direction;
         var failures = new CallbackFailures();
+        // A scene may hold a speed the property refuses.
+        if (!IsValidSpeed(_speed))
+        {
+            failures.Add(new InvalidOperationException(InvalidSpeed));
+            Stop(ref failures);
+            failures.ThrowIfAny();
+        }
+        float effectiveDelta = deltaTime * _speed;
         float newTime;
         bool finished = false;
 
-        switch (WrapMode)
+        switch (LoopMode)
         {
-            case WrapMode.Once:
+            case LoopMode.Once:
                 newTime = AdvanceOnce(effectiveDelta, out finished, ref failures);
                 break;
 
-            case WrapMode.Loop:
+            case LoopMode.Loop:
                 newTime = AdvanceLoop(effectiveDelta, ref failures);
                 break;
 
-            case WrapMode.PingPong:
-                newTime = AdvancePingPong(effectiveDelta, ref failures);
+            case LoopMode.PingPong:
+                newTime = AdvancePingPong(effectiveDelta * _direction, ref failures);
                 break;
 
             default:
                 failures.Add(
-                    new ArgumentOutOfRangeException(nameof(WrapMode), WrapMode, "Unsupported timeline wrap mode.")
+                    new ArgumentOutOfRangeException(nameof(LoopMode), LoopMode, "Unsupported timeline loop mode.")
                 );
                 Stop(ref failures);
                 failures.ThrowIfAny();
@@ -341,7 +375,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         _currentTime = newTime;
 
         // A finished timeline holds only properties still contributing at its endpoint.
-        if (State == PlaybackState.Stopped)
+        if (State == TimelinePlaybackState.Stopped)
             ReleaseAllProperties(ref failures);
         else
         {
@@ -350,9 +384,12 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             ReleaseUnclaimedProperties(ref failures);
         }
         if (finished)
-            State = PlaybackState.Stopped;
+        {
+            State = TimelinePlaybackState.Stopped;
+            Result = PlaybackResult.Completed;
+        }
         // Also covers a callback that stopped the player during this tick.
-        if (State == PlaybackState.Stopped)
+        if (State == TimelinePlaybackState.Stopped)
             ExitAllClips(ref failures);
         if (finished && !SuppressReplayEvents)
         {
@@ -387,10 +424,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             newTime = Timeline.Duration;
             finished = true;
         }
-        else if (rawNewTime < 0f)
-        {
-            newTime = 0f;
-        }
 
         // Crossings processed once on the clamped interval; the fired-set persists for the
         // rest of the Once session so markers never re-fire after Stop.
@@ -411,19 +444,13 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
         float current = NormalizeLoopTime(_currentTime, duration);
         BeginTravel(current, ref failures);
-        if (effectiveDelta >= 0f)
-            return AdvanceLoopForward(current, effectiveDelta, duration, ref failures);
-        return AdvanceLoopBackward(current, -effectiveDelta, duration, ref failures);
-    }
-
-    private float AdvanceLoopForward(float current, float remaining, float duration, ref CallbackFailures failures)
-    {
+        float remaining = effectiveDelta;
         while (remaining > 0f)
         {
             float toEnd = duration - current;
             if (toEnd <= 0f)
             {
-                current = WrapLoop(0f, ref failures);
+                current = WrapLoop(ref failures);
                 continue;
             }
 
@@ -436,43 +463,19 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
             ProcessAllCrossings(current, duration, ref failures);
             remaining -= toEnd;
-            current = WrapLoop(0f, ref failures);
-        }
-        return current;
-    }
-
-    private float AdvanceLoopBackward(float current, float remaining, float duration, ref CallbackFailures failures)
-    {
-        while (remaining > 0f)
-        {
-            if (current <= 0f)
-            {
-                current = WrapLoop(duration, ref failures);
-                continue;
-            }
-
-            if (remaining <= current)
-            {
-                float next = current - remaining;
-                ProcessAllCrossings(current, next, ref failures);
-                return next;
-            }
-
-            remaining -= current;
-            ProcessAllCrossings(current, 0f, ref failures);
-            current = WrapLoop(duration, ref failures);
+            current = WrapLoop(ref failures);
         }
         return current;
     }
 
     /// <summary>
-    /// Jump the head to the other end of the loop: markers and method calls may fire again, and
-    /// the entered clips follow the jump.
+    /// Jump the head back to the start: markers and method calls may fire again, and the entered
+    /// clips follow the jump.
     /// </summary>
-    private float WrapLoop(float time, ref CallbackFailures failures)
+    private float WrapLoop(ref CallbackFailures failures)
     {
         ClearLoopFiredSets();
-        ReconcileEnteredClips(time, ref failures);
-        return time;
+        ReconcileEnteredClips(0f, ref failures);
+        return 0f;
     }
 }

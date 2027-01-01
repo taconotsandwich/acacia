@@ -363,12 +363,13 @@ params = [
     { name = "looped", type = "u8" },
     { name = "mix_blend", type = "u8" },
     { name = "speed", type = "f32" },
+    { name = "has_fade", type = "u8" },
     { name = "fade_seconds", type = "f32" },
     { name = "curve", type = "FfiEase" },
     { name = "owner", type = "u64" },
     { name = "out", type = "*mut PlaybackHandle" },
 ]
-doc = "Play an AnimationClip2D on a track of an entity's Animator2D and write an immediately valid PlaybackHandle."
+doc = "Play an AnimationClip2D on a track of an entity's Animator2D and write an immediately valid PlaybackHandle. Without has_fade the mix table gives the fade."
 
 [[functions]]
 name = "acacia_animator2d_play_track_options"
@@ -381,6 +382,7 @@ params = [
     { name = "mix_blend", type = "u8" },
     { name = "alpha", type = "f32" },
     { name = "speed", type = "f32" },
+    { name = "has_fade", type = "u8" },
     { name = "fade_seconds", type = "f32" },
     { name = "curve", type = "FfiEase" },
     { name = "hold_previous", type = "u8" },
@@ -404,6 +406,7 @@ params = [
     { name = "mix_blend", type = "u8" },
     { name = "alpha", type = "f32" },
     { name = "speed", type = "f32" },
+    { name = "has_fade", type = "u8" },
     { name = "fade_seconds", type = "f32" },
     { name = "curve", type = "FfiEase" },
     { name = "hold_previous", type = "u8" },
@@ -958,6 +961,17 @@ params = [
     { name = "parameter", type = "u32" },
 ]
 doc = "Fire a trigger 2D animation graph parameter by interned name."
+
+[[functions]]
+name = "acacia_animation_graph2d_parameter_kind"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out", type = "*mut u8" },
+]
+doc = "Read how a loaded animation graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph is not loaded, InvalidArgument when it has none of that name."
 
 [[functions]]
 name = "acacia_animator2d_parameter_kind"

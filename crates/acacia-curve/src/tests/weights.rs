@@ -13,7 +13,7 @@ fn flat_rise(out_weight: Option<f32>, in_weight: Option<f32>) -> Curve<f32> {
     start.out_weight = out_weight;
     let mut end = CurveKey::hermite(1.0, 1.0, 0.0, 0.0);
     end.in_weight = in_weight;
-    Curve::new(vec![start, end], CurveInterpolation::CubicHermite)
+    crate::engine::curve_from_unchecked_keys(vec![start, end], CurveInterpolation::CubicHermite)
 }
 
 #[test]
@@ -52,9 +52,10 @@ fn a_weighted_segment_still_leaves_and_arrives_along_its_tangents() {
         CurveKey::weighted(0.0, 0.0_f32, 0.0, 3.0, 0.5, 0.8),
         CurveKey::weighted(2.0, 1.0, -2.0, 0.0, 0.7, 0.5),
     ];
-    let mut curve = Curve::new(keys.clone(), CurveInterpolation::CubicHermite);
-    curve.pre_extrapolation = CurveExtrapolation::Linear;
-    curve.post_extrapolation = CurveExtrapolation::Linear;
+    let curve = Curve::new(keys.clone(), CurveInterpolation::CubicHermite)
+        .unwrap()
+        .with_pre_extrapolation(CurveExtrapolation::Linear)
+        .with_post_extrapolation(CurveExtrapolation::Linear);
     assert!((curve.sample(-1.0) + 3.0).abs() < 1e-4);
     assert!((curve.sample(3.0) + 1.0).abs() < 1e-4);
     assert!((crate::engine::hermite_slope(&keys[0], &keys[1], 0.0) - 3.0).abs() < 1e-9);
@@ -67,7 +68,7 @@ fn the_weighted_slope_matches_the_sampled_values() {
         CurveKey::weighted(1.0, 2.0_f32, 0.0, 4.0, 0.0, 0.7),
         CurveKey::weighted(3.0, -1.0, 1.5, 0.0, 0.2, 0.0),
     ];
-    let curve = Curve::new(keys.clone(), CurveInterpolation::CubicHermite);
+    let curve = Curve::new(keys.clone(), CurveInterpolation::CubicHermite).unwrap();
     for fraction in [0.1_f32, 0.3, 0.5, 0.7, 0.9] {
         let time = 1.0 + 2.0 * fraction;
         let step = 1e-3;
@@ -88,7 +89,8 @@ fn the_turn_of_a_weighted_segment_is_reported_at_its_time() {
             CurveKey::weighted(2.0, 0.0, -4.0, 0.0, 0.2, 0.0),
         ],
         CurveInterpolation::CubicHermite,
-    );
+    )
+    .unwrap();
     let mut points = Vec::new();
     crate::engine::curve_push_critical_points(&curve, &mut points);
     let [start, peak] = points[..] else {
@@ -108,17 +110,19 @@ fn weights_shape_every_lane_and_value_shape_alike() {
             CurveKey::weighted(1.0, 1.0, -1.0, 0.0, 0.1, 0.0),
         ],
         CurveInterpolation::CubicHermite,
-    );
+    )
+    .unwrap();
     let wide = Curve::new(
         vec![
             CurveKey::weighted(0.0, f64::from(0.0_f32), 0.0, 2.0, 0.0, 0.8),
             CurveKey::weighted(1.0, 1.0, -1.0, 0.0, 0.1, 0.0),
         ],
         CurveInterpolation::CubicHermite,
-    );
+    )
+    .unwrap();
     let vector = Curve::new(
         scalar
-            .keyframes()
+            .keys()
             .map(|key| {
                 let mut lanes = CurveKey::hermite(
                     key.time,
@@ -132,9 +136,10 @@ fn weights_shape_every_lane_and_value_shape_alike() {
             })
             .collect(),
         CurveInterpolation::CubicHermite,
-    );
+    )
+    .unwrap();
     let dynamic: ValueCurve = Curve::new(
-        wide.keyframes()
+        wide.keys()
             .map(|key| {
                 let mut value = CurveKey::hermite(
                     key.time,
@@ -148,7 +153,8 @@ fn weights_shape_every_lane_and_value_shape_alike() {
             })
             .collect(),
         CurveInterpolation::CubicHermite,
-    );
+    )
+    .unwrap();
     for time in [0.2_f32, 0.5, 0.8] {
         let expected = scalar.sample(time);
         assert!((wide.sample(time) - f64::from(expected)).abs() < 1e-6);
@@ -162,22 +168,22 @@ fn strict_curves_refuse_weights_outside_the_segment() {
     for weight in [-0.1, 1.5, f32::NAN, f32::INFINITY] {
         let mut key = CurveKey::hermite(0.0, 0.0_f32, 0.0, 0.0);
         key.out_weight = Some(weight);
-        let keys = [key, CurveKey::hermite(1.0, 1.0, 0.0, 0.0)];
+        let keys = vec![key, CurveKey::hermite(1.0, 1.0, 0.0, 0.0)];
         assert_eq!(
-            Curve::try_new(&keys, CurveInterpolation::CubicHermite).unwrap_err(),
+            Curve::new(keys, CurveInterpolation::CubicHermite).unwrap_err(),
             CurveError::InvalidWeight,
             "{weight}"
         );
     }
-    let keys = [
+    let keys = vec![
         CurveKey::weighted(0.0, 0.0_f32, 0.0, 0.0, 0.0, 1.0),
         CurveKey::weighted(1.0, 1.0, 0.0, 0.0, 0.0, 1.0),
     ];
-    assert!(Curve::try_new(&keys, CurveInterpolation::CubicHermite).is_ok());
+    assert!(Curve::new(keys, CurveInterpolation::CubicHermite).is_ok());
 }
 
 #[test]
-fn a_lenient_curve_holds_its_weights_inside_the_segment() {
+fn an_unchecked_curve_holds_its_weights_inside_the_segment() {
     let over = flat_rise(Some(7.0), Some(f32::NAN));
     let held = flat_rise(Some(1.0), None);
     for i in 0..=20 {

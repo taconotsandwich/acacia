@@ -82,8 +82,8 @@ Package: `acacia-animation3d`. Zone: runtime.
    authored one, and a slot keeps at most `MAX_OUTGOING_MONTAGES_PER_SLOT` fading montages.
 4. A graph reload keeps what plays where it can: `transfer_state` matches nodes by debug metadata, not state offsets; a
    playback whose channel the reloaded graph lacks is lost.
-5. Skeleton bones are parent-before-child (`Skeleton3D::validate`); skinning and IK rely on it. Bone LOD compacts the
-   evaluated skeleton, but authored bone indices and masks address the full one.
+5. Skeleton bones are parent-before-child (`Skeleton3D::validate`). Bone LOD compacts the evaluated skeleton, but
+   authored bone indices and masks address the full one. Every angle a graph holds, joint limits too, is in radians.
 6. `TransformAnimationTarget3D` binds to the nearest ancestor controller, so each instance of a model drives its own.
 7. `AnimationGraph3DLoader` refuses a `FootPlacement` node unless the crate is built with `physics`. `BoneMaskLoader`
    comes from `acacia-animation-core` and is registered alongside the 3D asset loaders in `register_animation_loaders`.
@@ -147,4 +147,4 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationSnapshot::capture`, `engine::checkpoints::CHECKPOINT_DOMAIN_3D`.
-- `script`: opt-in script surface re-exporting 3D animation assets, `AnimationVector3`, `Animator3D`, `BlendShapeError` and `BlendShapes`.
+- `script`: opt-in script surface re-exporting 3D animation assets, `AnimationVector3`, `Animator3D`, and `BlendShapeError` and `BlendShapes`, which `acacia` has in `rendering3d`.

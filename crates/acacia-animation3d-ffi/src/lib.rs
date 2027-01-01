@@ -64,9 +64,10 @@ mod parameters;
 pub use checkpoints::acacia_animator3d_capture_checkpoint;
 pub(crate) mod runtime;
 pub use parameters::{
-    acacia_animator3d_get_bool, acacia_animator3d_get_float, acacia_animator3d_get_int, acacia_animator3d_get_vec3,
-    acacia_animator3d_parameter_kind, acacia_animator3d_set_bool, acacia_animator3d_set_float,
-    acacia_animator3d_set_int, acacia_animator3d_set_trigger, acacia_animator3d_set_vec3,
+    acacia_animation_graph3d_parameter_kind, acacia_animator3d_get_bool, acacia_animator3d_get_float,
+    acacia_animator3d_get_int, acacia_animator3d_get_vec3, acacia_animator3d_parameter_kind,
+    acacia_animator3d_set_bool, acacia_animator3d_set_float, acacia_animator3d_set_int, acacia_animator3d_set_trigger,
+    acacia_animator3d_set_vec3,
 };
 pub use runtime::{
     acacia_animation_get_cadence, acacia_animation_get_streaming_budget, acacia_animation_set_cadence,
@@ -450,6 +451,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator3d_set_trigger,
         acacia_animator3d_set_vec3,
         acacia_animator3d_get_float,
+        acacia_animation_graph3d_parameter_kind,
         acacia_animator3d_parameter_kind,
         acacia_animator3d_get_bool,
         acacia_animator3d_get_int,

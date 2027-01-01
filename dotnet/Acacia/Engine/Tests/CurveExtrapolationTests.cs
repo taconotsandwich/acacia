@@ -145,7 +145,7 @@ public class CurveExtrapolationTests
     [Fact]
     public void ScalarJson_CarriesTheExtrapolationAndLeavesOutClamp()
     {
-        var curve = Curve<float>.CreateNormalized(
+        var curve = Curve<float>.Normalized(
             new[] { new CurveKey<float>(0f, 0f), new CurveKey<float>(1f, 1f) },
             CurveInterpolation.Linear
         );

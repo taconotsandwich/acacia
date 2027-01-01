@@ -369,8 +369,8 @@ fn starting(
 }
 
 fn eased_curve() -> Curve<f32> {
-    Curve::try_normalized(
-        &[CurveKey::hermite(0., 0., 0., 0.), CurveKey::hermite(1., 1., 0., 0.)],
+    Curve::normalized(
+        vec![CurveKey::hermite(0., 0., 0., 0.), CurveKey::hermite(1., 1., 0., 0.)],
         CurveInterpolation::CubicHermite,
     )
     .unwrap()

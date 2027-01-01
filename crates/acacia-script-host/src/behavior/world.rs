@@ -1,3 +1,4 @@
+use super::api::StepKind;
 use super::effects::{DeferredEffects, DeferredInstantiation};
 use super::store::BehaviorTask;
 use super::{BehaviorFault, BehaviorInput, BehaviorPredicate, BehaviorStep, BehaviorThunk, WaitCondition};
@@ -155,9 +156,7 @@ impl WorldService<'_> {
                 drop(context);
                 scope.commit();
                 script_commands::flush_core_commands(world);
-                task.input = BehaviorInput {
-                    instantiated: Some(result),
-                };
+                task.input = BehaviorInput::of_instantiation(result);
                 task.ready = true;
             }
             Self::Declared { pending, .. } => {
@@ -216,7 +215,7 @@ fn invoke(
     .with_unscaled_timing(timing.unscaled_delta_time, timing.unscaled_elapsed)
     .for_behavior(owner);
     let step = thunk(value, &mut context, input).map_err(|_| BehaviorFault::Panicked)?;
-    if let BehaviorStep::Wait(WaitCondition::Seconds(seconds)) = step
+    if let StepKind::Wait(WaitCondition::Seconds(seconds)) = step.0
         && (!seconds.is_finite() || seconds < 0.0)
     {
         return Err(BehaviorFault::InvalidWait);

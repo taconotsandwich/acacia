@@ -16,7 +16,7 @@ public sealed class TweenSequenceEasingTests
             {
                 var entity = NativeMethods.acacia_node_create_with_dimension(2);
                 var events = new List<int>();
-                var target = TweenTargets.LocalPosition3D(entity);
+                var target = TweenTarget.LocalPosition3D(entity);
                 var handle = TweenClip
                     .To(target, Vector3.UnitX * 10, 1)
                     .Append(TweenClip.Callback(() => events.Add(1)))
@@ -53,20 +53,20 @@ public sealed class TweenSequenceEasingTests
         {
             var first = NativeMethods.acacia_node_create_with_dimension(2);
             var second = NativeMethods.acacia_node_create_with_dimension(2);
-            var curve = Curve<float>.CreateNormalized(
+            var curve = Curve<float>.Normalized(
                 [new(0, 0), new(0.25f, 1), new(0.5f, 0), new(1, 1)],
                 CurveInterpolation.Linear
             );
             var clip = TweenClip
-                .To(TweenTarget<Vector3>.Named("first"), Vector3.UnitX * 10, 1)
-                .Append(TweenClip.To(TweenTarget<Vector3>.Named("second"), Vector3.UnitX * 20, 1))
+                .To(TweenTarget.Named<Vector3>("first"), Vector3.UnitX * 10, 1)
+                .Append(TweenClip.To(TweenTarget.Named<Vector3>("second"), Vector3.UnitX * 20, 1))
                 .Insert(1, TweenClip.Callback("marker"))
                 .With(new() { Curve = curve, Clock = TweenClock.Manual });
             clip = TweenClip.Deserialize(clip.Serialize());
             int markers = 0;
             var bindings = new TweenBindings()
-                .BindTarget("first", TweenTargets.LocalPosition3D(first))
-                .BindTarget("second", TweenTargets.LocalPosition3D(second))
+                .BindTarget("first", TweenTarget.LocalPosition3D(first))
+                .BindTarget("second", TweenTarget.LocalPosition3D(second))
                 .BindCallback("marker", () => markers++);
             var handle = clip.Play(bindings);
             TweenPlugin.Advance(0.5);

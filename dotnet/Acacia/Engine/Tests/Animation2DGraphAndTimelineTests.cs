@@ -14,15 +14,15 @@ public sealed class Animation2DGraphAndTimelineTests
     [Fact]
     public void AnimationGraph2DAsset_And_Montage2DAsset_Expose_Typed_Handles()
     {
-        var graph = new AnimationGraph2DAsset(AssetId.New());
-        Assert.Equal("speed", graph.Float("speed").Name);
-        Assert.Equal("grounded", graph.Bool("grounded").Name);
-        Assert.Equal("combo", graph.Int("combo").Name);
-        Assert.Equal("attack", graph.Trigger("attack").Name);
+        var graph = new AnimationGraph2DAsset(AssetId.New(), ulong.MaxValue);
         Assert.Throws<ArgumentException>(() => graph.Float("   "));
 
         var montage = new Montage2DAsset(AssetId.New(), 42UL);
         Assert.Equal(42UL, montage.Handle);
+
+        if (!NativeFfiFixture.IsAvailable("2D graph parameters", "acacia_animation_graph2d_parameter_kind"))
+            return;
+        Assert.Throws<InvalidOperationException>(() => graph.Float("speed"));
     }
 
     [Fact]

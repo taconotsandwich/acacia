@@ -45,13 +45,13 @@ public sealed class TweenMaterialTargetTests
                     TweenError.TypeMismatch,
                     Assert
                         .Throws<TweenException>(() =>
-                            TweenTargets.MaterialColor<float>(builtin, PbrMaterialKeys.EmissiveColor)
+                            TweenTarget.MaterialColor<float>(builtin.Entity, PbrMaterialKeys.EmissiveColor)
                         )
                         .Error
                 );
                 TweenClip
                     .To(
-                        TweenTargets.MaterialColor<Vector4>(builtin, PbrMaterialKeys.EmissiveColor),
+                        TweenTarget.MaterialColor<Vector4>(builtin.Entity, PbrMaterialKeys.EmissiveColor),
                         new Vector4(4, 6, 8, 1),
                         1,
                         Manual
@@ -62,7 +62,12 @@ public sealed class TweenMaterialTargetTests
                 Assert.Equal(new Vector3(4, 6, 8), emissive);
                 Assert.Throws<TweenException>(() =>
                     TweenClip
-                        .To(TweenTargets.MaterialColor(builtin, PbrMaterialKeys.EmissiveColor), Color.White, 1, Manual)
+                        .To(
+                            TweenTarget.MaterialColor(builtin.Entity, PbrMaterialKeys.EmissiveColor),
+                            Color.White,
+                            1,
+                            Manual
+                        )
                         .Play()
                 );
             }
@@ -80,7 +85,7 @@ public sealed class TweenMaterialTargetTests
             (builtin, project) =>
             {
                 MaterialOverrides overrides = authored ? project : builtin;
-                var target = TweenTargets.MaterialFloat(overrides, Roughness);
+                var target = TweenTarget.MaterialFloat(overrides.Entity, Roughness);
                 var sequence = TweenClip.To(target, 1f, 1).Append(TweenClip.To(target, 0f, 1)).With(Manual);
                 int calls = 0;
                 var handle = sequence.Play().OnComplete(() => calls++);
@@ -112,7 +117,7 @@ public sealed class TweenMaterialTargetTests
                     Assert
                         .Throws<TweenException>(() =>
                             TweenClip
-                                .To(TweenTargets.MaterialFloat(builtin, PbrMaterialKeys.BaseColor), 1f, 1, Manual)
+                                .To(TweenTarget.MaterialFloat(builtin.Entity, PbrMaterialKeys.BaseColor), 1f, 1, Manual)
                                 .Play()
                         )
                         .Error
@@ -122,7 +127,12 @@ public sealed class TweenMaterialTargetTests
                     Assert
                         .Throws<TweenException>(() =>
                             TweenClip
-                                .To(TweenTargets.MaterialColor(project, Roughness), new Color(1, 1, 1, 1), 1, Manual)
+                                .To(
+                                    TweenTarget.MaterialColor(project.Entity, Roughness),
+                                    new Color(1, 1, 1, 1),
+                                    1,
+                                    Manual
+                                )
                                 .Play()
                         )
                         .Error
@@ -133,7 +143,7 @@ public sealed class TweenMaterialTargetTests
                         .Throws<TweenException>(() =>
                             TweenClip
                                 .To(
-                                    TweenTargets.MaterialColor(builtin, PbrMaterialKeys.EmissiveColor),
+                                    TweenTarget.MaterialColor(builtin.Entity, PbrMaterialKeys.EmissiveColor),
                                     new Color(0, 0, 0, 0),
                                     1,
                                     Manual
@@ -143,11 +153,11 @@ public sealed class TweenMaterialTargetTests
                         .Error
                 );
                 TweenClip
-                    .To(TweenTargets.MaterialColor(builtin, PbrMaterialKeys.BaseColor), new Color(0, 0, 0, 0), 1)
-                    .Join(TweenClip.To(TweenTargets.MaterialColor(project, Tint), new Color(0, 0, 0, 0), 1))
+                    .To(TweenTarget.MaterialColor(builtin.Entity, PbrMaterialKeys.BaseColor), new Color(0, 0, 0, 0), 1)
+                    .Join(TweenClip.To(TweenTarget.MaterialColor(project.Entity, Tint), new Color(0, 0, 0, 0), 1))
                     .Join(
                         TweenClip.To(
-                            TweenTargets.MaterialColor(builtin, PbrMaterialKeys.EmissiveColor),
+                            TweenTarget.MaterialColor(builtin.Entity, PbrMaterialKeys.EmissiveColor),
                             new Color(1, 1, 1, 1),
                             1
                         )
@@ -183,7 +193,7 @@ public sealed class TweenMaterialTargetTests
                     Assert.True(overrides.TryGetColor(key, out Color set));
                     Assert.Equal(color, set);
                     overrides.Clear(key);
-                    TweenClip.To(TweenTargets.MaterialColor(overrides, key), color, 1, Manual).Play();
+                    TweenClip.To(TweenTarget.MaterialColor(overrides.Entity, key), color, 1, Manual).Play();
                     TweenPlugin.Advance(1);
                     Assert.True(overrides.TryGetColor(key, out Color tweened));
                     Assert.Equal(color, tweened);
@@ -205,7 +215,7 @@ public sealed class TweenMaterialTargetTests
                 project.SetFloat(Other, 0.125f);
                 if (overridden)
                     project.SetFloat(Roughness, 0.5f);
-                var clip = TweenClip.To(TweenTargets.MaterialFloat(project, Roughness), 1f, 1, Manual);
+                var clip = TweenClip.To(TweenTarget.MaterialFloat(project.Entity, Roughness), 1f, 1, Manual);
                 using (var preview = TweenPreview.Begin(clip))
                 {
                     preview.Seek(0.5);
@@ -230,8 +240,8 @@ public sealed class TweenMaterialTargetTests
             (_, first) =>
             {
                 MaterialOverrides second = Overrides(1);
-                var up = TweenClip.To(TweenTargets.MaterialFloat(first, Roughness), 1f, 1, Manual).Play();
-                var down = TweenClip.To(TweenTargets.MaterialFloat(second, Roughness), 0f, 1, Manual).Play();
+                var up = TweenClip.To(TweenTarget.MaterialFloat(first.Entity, Roughness), 1f, 1, Manual).Play();
+                var down = TweenClip.To(TweenTarget.MaterialFloat(second.Entity, Roughness), 0f, 1, Manual).Play();
                 TweenPlugin.Advance(0.5);
                 Assert.True(up.IsActive);
                 Assert.True(down.IsActive);
@@ -254,7 +264,7 @@ public sealed class TweenMaterialTargetTests
             (builtin, project) =>
             {
                 MaterialOverrides overrides = authored ? project : builtin;
-                var target = TweenTargets.MaterialFloat(overrides, Roughness);
+                var target = TweenTarget.MaterialFloat(overrides.Entity, Roughness);
                 var handle = TweenClip.To(target, 1f, 1, Manual with { Delay = complete ? 0 : 100 }).Play();
                 if (complete)
                     handle.Pause();
@@ -289,11 +299,11 @@ public sealed class TweenMaterialTargetTests
         WithRenderers(
             (builtin, _) =>
             {
-                var target = TweenTargets.MaterialFloat(builtin, Roughness);
+                var target = TweenTarget.MaterialFloat(builtin.Entity, Roughness);
                 var first = TweenClip.To(target, 1f, 1, Manual).Play();
                 var firstWait = first.WaitAsync(TestContext.Current.CancellationToken);
                 TweenPlugin.Advance(0.25);
-                var clip = TweenClip.To(TweenTarget<float>.Named("surface"), 0f, 1, Manual);
+                var clip = TweenClip.To(TweenTarget.Named<float>("surface"), 0f, 1, Manual);
                 clip = TweenClip.Deserialize(clip.Serialize());
                 var bindings = new TweenBindings().BindTarget("surface", target);
                 var second = clip.Play(bindings);
@@ -305,11 +315,11 @@ public sealed class TweenMaterialTargetTests
     }
 
     [Fact]
-    public void NullOverridesAreRejected()
+    public void AnEntityNobodyMadeIsRejected()
     {
-        Assert.Throws<ArgumentNullException>(() => TweenTargets.MaterialFloat(null!, Roughness));
-        Assert.Throws<ArgumentNullException>(() => TweenTargets.MaterialColor(null!, Tint));
-        Assert.Throws<ArgumentNullException>(() => TweenTargets.MaterialColor<Vector4>(null!, Tint));
+        Assert.Throws<TweenException>(() => TweenTarget.MaterialFloat(default, Roughness));
+        Assert.Throws<TweenException>(() => TweenTarget.MaterialColor(default, Tint));
+        Assert.Throws<TweenException>(() => TweenTarget.MaterialColor<Vector4>(default, Tint));
     }
 
     private static float Float(MaterialOverrides overrides, MaterialPropertyKey key)

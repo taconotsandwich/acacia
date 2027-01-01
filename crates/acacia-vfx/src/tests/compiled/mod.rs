@@ -29,7 +29,7 @@ fn eval_ctx<'a>(effect: &'a CompiledEffect, parameters: &'a [Vec4]) -> EvalConte
 #[test]
 fn lut_rows_hit_curve_endpoints_and_interpolate_between_taps() {
     let mut luts = LutAtlas::default();
-    let row = luts.add_curve(&Curve::from_pairs([(0.0, 0.0f32), (1.0, 2.0)]));
+    let row = luts.add_curve(&Curve::from_pairs([(0.0, 0.0f32), (1.0, 2.0)]).unwrap());
     assert_eq!(luts.sample(row, 0.0).x, 0.0);
     assert_eq!(luts.sample(row, 1.0).x, 2.0);
     assert!((luts.sample(row, 0.5).x - 1.0).abs() < 1e-5);
@@ -332,18 +332,21 @@ fn compiled_color_evaluates_every_mode() {
         Vec4::ZERO,
     );
     let gradient = CompiledColor::compile(
-        &ParticleColor::gradient(Curve::from_pairs([
-            (0.0, Vec4::new(0.2, 0.0, 0.0, 1.0)),
-            (1.0, Vec4::new(0.0, 0.8, 0.0, 1.0)),
-        ])),
+        &ParticleColor::gradient(
+            Curve::from_pairs([
+                (0.0, Vec4::new(0.2, 0.0, 0.0, 1.0)),
+                (1.0, Vec4::new(0.0, 0.8, 0.0, 1.0)),
+            ])
+            .unwrap(),
+        ),
         &mut luts,
         &params,
         Vec4::ZERO,
     );
     let two_gradients = CompiledColor::compile(
         &ParticleColor::TwoGradients {
-            min: Curve::constant(Vec4::new(0.2, 0.2, 0.2, 1.0)),
-            max: Curve::constant(Vec4::new(0.8, 0.8, 0.8, 1.0)),
+            min: Curve::constant(Vec4::new(0.2, 0.2, 0.2, 1.0)).unwrap(),
+            max: Curve::constant(Vec4::new(0.8, 0.8, 0.8, 1.0)).unwrap(),
         },
         &mut luts,
         &params,
@@ -354,7 +357,8 @@ fn compiled_color_evaluates_every_mode() {
             gradient: Curve::from_pairs([
                 (0.0, Vec4::new(0.2, 0.1, 0.3, 1.0)),
                 (1.0, Vec4::new(0.9, 0.7, 0.5, 1.0)),
-            ]),
+            ])
+            .unwrap(),
         },
         &mut luts,
         &params,

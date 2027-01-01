@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Timeline;
@@ -41,7 +42,7 @@ public sealed class TimelineReplayTests : IDisposable
         TimelineRegistry.ResetForPlayExit();
     }
 
-    private static TimelinePlayer Player(TimelineDefinition definition, WrapMode wrap = WrapMode.Once)
+    private static TimelinePlayer Player(TimelineDefinition definition, LoopMode wrap = LoopMode.Once)
     {
         var player = TimelineTestPlayers.Create(wrap);
         player.SetTimeline(definition, RootBindings(Target));
@@ -89,7 +90,7 @@ public sealed class TimelineReplayTests : IDisposable
     {
         var track = Track("calls", Calls);
         track.AddClip(Clip("call", 0.5f, 0));
-        var player = Player(Asset(2, new[] { track }, new[] { Marker("mark", 0.5f) }), WrapMode.Loop);
+        var player = Player(Asset(2, new[] { track }, new[] { Marker("mark", 0.5f) }), LoopMode.Loop);
         int markers = 0;
         player.Marker += _ => markers++;
         var checkpoint = TimelineCheckpoint.Capture(player);

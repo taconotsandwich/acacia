@@ -558,6 +558,8 @@ files = [
   "Animation/AnimationBool.cs",
   "Animation/AnimationCheckpoint.cs",
   "Animation/AnimationFade.cs",
+  "Animation/AnimationGraphParameters.cs",
+  "Animation/AnimationParameterKind.cs",
   "Animation/AnimationFloat.cs",
   "Animation/AnimationGuards.cs",
   "Animation/AnimationInt.cs",
@@ -582,6 +584,7 @@ files = [
   "Animation/PlaybackContribution.cs",
   "Animation/PlaybackHandle.cs",
   "Animation/PlaybackOwner.cs",
+  "Animation/LoopMode.cs",
   "Animation/PlaybackResult.cs",
   "Animation/PlaybackStatus.cs",
   "Animation/PlaybackStop.cs",
@@ -636,7 +639,6 @@ files = [
   "Animation3D/AnimationNodeDescriptor.cs",
   "Animation3D/AnimationNodeKind.cs",
   "Animation3D/AnimationParameterDescriptor.cs",
-  "Animation3D/AnimationParameterKind.cs",
   "Animation3D/AnimationPlaybackChannelNodeDescriptor.cs",
   "Animation3D/AnimationPose.cs",
   "Animation3D/AnimationSelectNodeDescriptor.cs",
@@ -666,7 +668,6 @@ files = [
   "Enablement/Animator3D.g.cs",
   "Animation3D/AnimationPlayback.cs",
   "Animation3D/Animator3D.Playback.cs",
-  "Animation3D/LoopMode.cs",
   "Animation3D/PoseParameterLookup.cs",
   "Animation3D/Montage3DAsset.cs",
 ]
@@ -2203,7 +2204,6 @@ files = [
   "Timeline/MethodCallBinder.cs",
   "Timeline/NativeMethodTarget.cs",
   "Timeline/NativeScriptMethods.cs",
-  "Timeline/PlaybackState.cs",
   "Timeline/TimelineActivationClip.cs",
   "Timeline/CameraBlendTrackBinder.cs",
   "Timeline/CameraCutTrackBinder.cs",
@@ -2260,6 +2260,7 @@ files = [
   "Timeline/TimelinePlayer.ClipLifecycle.cs",
   "Timeline/TimelinePlayer.Controls.cs",
   "Timeline/TimelinePlayer.PropertyOwnership.cs",
+  "Timeline/TimelinePlaybackState.cs",
   "Timeline/TimelinePlayer.cs",
   "Timeline/TimelineClipReader.cs",
   "Timeline/TimelineRegistry.cs",
@@ -2274,7 +2275,6 @@ files = [
   "Timeline/TimelineValidator.cs",
   "Timeline/TrackGroup.cs",
   "Timeline/TrackTypeId.cs",
-  "Timeline/WrapMode.cs",
 ]
 
 [[projects.groups]]
@@ -2343,7 +2343,6 @@ files = [
   "Tweening/TweenAxis.cs",
   "Tweening/TweenTarget.cs",
   "Tweening/TweenTargetBinding.cs",
-  "Tweening/TweenTargets.cs",
   "Tweening/TweenTransformProperty.cs",
   "Tweening/TweenTypedValue.cs",
   "Tweening/TweenOutputBinding.cs",
@@ -2351,15 +2350,15 @@ files = [
 
 [[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-audio"]]
-files = ["Tweening/TweenTargets.Audio.cs"]
+files = ["Tweening/TweenTarget.Audio.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-rendering3d"]]
-files = ["Tweening/TweenTargets.Material.cs"]
+files = ["Tweening/TweenTarget.Material.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-rendering2d", "acacia-rendering3d"]]
-files = ["Tweening/TweenTargets.Camera.cs"]
+files = ["Tweening/TweenTarget.Camera.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-ui"]]

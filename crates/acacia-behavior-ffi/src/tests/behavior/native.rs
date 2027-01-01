@@ -251,7 +251,7 @@ fn a_native_exit_and_feedback_still_reach_the_host() {
                 .iter()
                 .find(|task| task.leaf == NOTE)
                 .expect("the note runs");
-            task.execution.value()
+            acacia_behavior::engine::execution_bits(task.execution)
         });
         let mut posted = u8::MAX;
         assert_eq!(

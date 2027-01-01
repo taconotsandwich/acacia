@@ -112,12 +112,13 @@ fn sampled(
         let bend = if bone % 2 == 0 { 0.6 } else { -1.2 };
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: Curve::new(keys(translation, translation), CurveInterpolation::Linear),
+            translations: Curve::new(keys(translation, translation), CurveInterpolation::Linear).unwrap(),
             rotations: Curve::new(
                 keys(Quat::IDENTITY, Quat::from_rotation_z(bend) * Quat::from_rotation_x(0.1)),
                 CurveInterpolation::Linear,
-            ),
-            scales: Curve::new(keys(Vec3::ONE, Vec3::ONE), CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            scales: Curve::new(keys(Vec3::ONE, Vec3::ONE), CurveInterpolation::Linear).unwrap(),
         });
     }
     let loaded = LoadedClipSource::from_assets(

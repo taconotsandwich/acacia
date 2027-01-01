@@ -38,7 +38,7 @@ impl Behavior for BehaviorActor {
             _ => {
                 self.stage = 3;
                 context.resource::<AppExit>().unwrap().request_with_code(23);
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
         }
     }

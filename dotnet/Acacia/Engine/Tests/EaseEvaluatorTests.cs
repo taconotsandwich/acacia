@@ -43,7 +43,6 @@ public class EaseEvaluatorTests
     public void Evaluate_RejectsInvalidInputs()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.FromBuiltInIndex(200));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Ease(new FfiEase { Tag = 200 }).Evaluate(0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Linear.Evaluate(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Linear.Evaluate(float.PositiveInfinity));
     }

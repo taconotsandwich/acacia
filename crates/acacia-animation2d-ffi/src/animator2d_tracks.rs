@@ -49,6 +49,7 @@ fn parse_track_options(
     mix_blend: u8,
     alpha: f32,
     speed: f32,
+    has_fade: u8,
     fade_seconds: f32,
     curve: FfiEase,
     hold_previous: u8,
@@ -64,7 +65,10 @@ fn parse_track_options(
     let Some(mix_blend) = engine::track_mix_blend_from_raw(mix_blend) else {
         return Err(invalid_argument("unknown TrackMixBlend"));
     };
-    let fade = parse_fade(fade_seconds, curve)?;
+    let fade = match parse_bool_byte(has_fade, "has_fade")? {
+        true => Some(parse_fade(fade_seconds, curve)?),
+        false => None,
+    };
     let options = TrackPlayOptions {
         looped,
         fade,
@@ -205,6 +209,7 @@ pub extern "C" fn acacia_animator2d_play_track(
     looped: u8,
     mix_blend: u8,
     speed: f32,
+    has_fade: u8,
     fade_seconds: f32,
     curve: FfiEase,
     owner: u64,
@@ -216,6 +221,7 @@ pub extern "C" fn acacia_animator2d_play_track(
             mix_blend,
             1.0,
             speed,
+            has_fade,
             fade_seconds,
             curve,
             0,
@@ -243,6 +249,7 @@ pub extern "C" fn acacia_animator2d_play_track_options(
     mix_blend: u8,
     alpha: f32,
     speed: f32,
+    has_fade: u8,
     fade_seconds: f32,
     curve: FfiEase,
     hold_previous: u8,
@@ -259,6 +266,7 @@ pub extern "C" fn acacia_animator2d_play_track_options(
             mix_blend,
             alpha,
             speed,
+            has_fade,
             fade_seconds,
             curve,
             hold_previous,
@@ -286,6 +294,7 @@ pub extern "C" fn acacia_animator2d_then_track(
     mix_blend: u8,
     alpha: f32,
     speed: f32,
+    has_fade: u8,
     fade_seconds: f32,
     curve: FfiEase,
     hold_previous: u8,
@@ -316,6 +325,7 @@ pub extern "C" fn acacia_animator2d_then_track(
             mix_blend,
             alpha,
             speed,
+            has_fade,
             fade_seconds,
             curve,
             hold_previous,

@@ -1,7 +1,7 @@
 use super::*;
 
 fn curve(points: &[(f32, f32)]) -> Processor {
-    Processor::Curve(Curve::from_pairs(points.iter().copied()))
+    Processor::Curve(Curve::from_pairs(points.iter().copied()).unwrap())
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn curve_samples_the_engine_curve_with_its_interpolation() {
         acacia_curve::CurveKey::hermite(0.0, 0.0, 0.0, 0.0),
         acacia_curve::CurveKey::hermite(1.0, 1.0, 0.0, 0.0),
     ];
-    let response = Curve::new(keys, acacia_curve::CurveInterpolation::CubicHermite);
+    let response = Curve::new(keys, acacia_curve::CurveInterpolation::CubicHermite).unwrap();
     let expected = response.sample(0.25);
     let p = Processor::Curve(response);
     assert_eq!(p.apply(InputValue::Axis(0.25), 0.125), InputValue::Axis(expected));

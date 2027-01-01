@@ -19,9 +19,10 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
                 CurveKey::new(2.0, Vec3::new(2.0, 0.0, 0.0)),
             ],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     let baked = source.segmented(id, "", 1.0).unwrap();
     let mut server = clip_server();

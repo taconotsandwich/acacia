@@ -50,14 +50,6 @@ internal static class CinemachineGuards
     internal static float RequireInterpolationParameter(float value, string name) =>
         RuntimeReferenceGuards.RequireFinite(value, name);
 
-    internal static void RequireEase(Ease ease, string name)
-    {
-        if (!ease.IsValid)
-        {
-            throw new ArgumentOutOfRangeException(name, ease, $"{name} has invalid easing parameters.");
-        }
-    }
-
     internal static void RequireCameraChannel(CameraChannel channel, string name)
     {
         if (channel.Value == 0 || (channel.Value & ~CameraChannel.All.Value) != 0)

@@ -22,7 +22,7 @@ public sealed class Curve<T>
     private readonly CurveExtrapolation _preExtrapolation;
     private readonly CurveExtrapolation _postExtrapolation;
 
-    [NoRustTwin("Exposes the whole key list. Rust key reads a single index.")]
+    /// <summary>The keys in order of time.</summary>
     public IReadOnlyList<CurveKey<T>> Keys { get; }
     public CurveInterpolation Interpolation { get; }
     public float Duration => _keys.Length == 0 ? 0f : _keys[^1].Time;
@@ -73,14 +73,11 @@ public sealed class Curve<T>
                 ValidateValue(key.InTangent);
             if (key.HasOutTangent)
                 ValidateValue(key.OutTangent);
-            if (key.Ease is { } ease && !ease.IsValid)
-                throw new ArgumentOutOfRangeException(nameof(keys), "Curve key contains an invalid Ease.");
             if (!IsWeight(key.InWeight) || !IsWeight(key.OutWeight))
                 throw new ArgumentOutOfRangeException(nameof(keys), "Curve key weights must lie in [0, 1].");
         }
 
-        if (!normalized)
-            Array.Sort(_keys, static (a, b) => a.Time.CompareTo(b.Time));
+        Array.Sort(_keys, static (a, b) => a.Time.CompareTo(b.Time));
 
         for (int i = 1; i < _keys.Length; i++)
         {
@@ -136,8 +133,9 @@ public sealed class Curve<T>
     /// <summary>A single-key curve holding <paramref name="value"/>.</summary>
     public static Curve<T> Constant(T value) => FromKeys([new CurveKey<T>(0f, value)]);
 
-    /// <summary>Construct a strictly normalized <c>[0, 1]</c> curve for tween easing.</summary>
-    public static Curve<T> CreateNormalized(ReadOnlySpan<CurveKey<T>> keys, CurveInterpolation interpolation) =>
+    /// <summary>A curve over <c>[0, 1]</c>, as tween easing takes: at least two keys, sorted by time, the
+    /// first at <c>0</c> and the last at <c>1</c>.</summary>
+    public static Curve<T> Normalized(ReadOnlySpan<CurveKey<T>> keys, CurveInterpolation interpolation) =>
         new(keys.ToArray(), interpolation, normalized: true);
 
     /// <summary>Sample a scalar function once at creation into a normalized linear <c>[0, 1]</c> curve.</summary>
@@ -156,7 +154,7 @@ public sealed class Curve<T>
             float t = (float)i / (sampleCount - 1);
             keys[i] = new CurveKey<float>(t, function(t));
         }
-        return Curve<float>.CreateNormalized(keys, CurveInterpolation.Linear);
+        return Curve<float>.Normalized(keys, CurveInterpolation.Linear);
     }
 
     public unsafe (int Lower, float Alpha) FindSegment(float time)

@@ -51,11 +51,12 @@ fn skeleton(leg: f32) -> Skeleton3D {
     )
 }
 
-fn curve<T>(from: T, to: T, duration: f32) -> Curve<T> {
+fn curve<T: acacia_curve::CurveValue>(from: T, to: T, duration: f32) -> Curve<T> {
     Curve::new(
         vec![CurveKey::new(0.0, from), CurveKey::new(duration, to)],
         CurveInterpolation::Linear,
     )
+    .unwrap()
 }
 
 /// A clip moving its root bone from the origin to `end`.
@@ -143,7 +144,7 @@ impl Fixture {
         let mut clip = clip(self.target, 1.0, Vec3::X, LoopMode::Loop);
         *acacia_animation3d::engine::clip_root_motion_mut(&mut clip) = Some(RootMotionTrack {
             translations: curve(Vec3::ZERO, Vec3::Z, 1.0),
-            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
         });
         clip
     }

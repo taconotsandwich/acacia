@@ -8,6 +8,7 @@ public sealed partial class Animator2D
 {
     /// <summary>
     /// Play <paramref name="clip"/> on <paramref name="track"/> and return a tracked playback handle.
+    /// <paramref name="fade"/> is that of <see cref="TrackPlayOptions.Fade"/>.
     /// </summary>
     public unsafe AnimationPlayback2D PlayTrack(
         int track,
@@ -15,7 +16,7 @@ public sealed partial class Animator2D
         bool looped = false,
         TrackMixBlend mixBlend = TrackMixBlend.Replace,
         float speed = 1f,
-        AnimationFade fade = default,
+        AnimationFade? fade = null,
         PlaybackOwner owner = default
     )
     {
@@ -26,7 +27,8 @@ public sealed partial class Animator2D
         EnumGuards.ThrowIfUndefined(mixBlend, nameof(mixBlend));
         AnimationGuards.RequireFinite(speed, nameof(speed));
         AnimationGuards.RequireNonNegative(speed, nameof(speed));
-        RequireFade(fade, nameof(fade));
+        if (fade is { } given)
+            RequireFade(given, nameof(fade));
 
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
@@ -39,8 +41,9 @@ public sealed partial class Animator2D
                 looped ? (byte)1 : (byte)0,
                 (byte)mixBlend,
                 speed,
-                fade.Seconds,
-                fade.Curve.Wire,
+                fade.HasValue ? (byte)1 : (byte)0,
+                fade.GetValueOrDefault().Seconds,
+                fade.GetValueOrDefault().Curve.Wire,
                 owner.Value,
                 (nint)(&result)
             ),
@@ -76,8 +79,9 @@ public sealed partial class Animator2D
                 (byte)options.MixBlend,
                 options.Alpha,
                 options.Speed,
-                options.Fade.Seconds,
-                options.Fade.Curve.Wire,
+                options.Fade.HasValue ? (byte)1 : (byte)0,
+                options.Fade.GetValueOrDefault().Seconds,
+                options.Fade.GetValueOrDefault().Curve.Wire,
                 options.HoldPrevious ? (byte)1 : (byte)0,
                 options.ShortestRotation ? (byte)1 : (byte)0,
                 options.EventThreshold,
@@ -129,8 +133,9 @@ public sealed partial class Animator2D
                 (byte)options.MixBlend,
                 options.Alpha,
                 options.Speed,
-                options.Fade.Seconds,
-                options.Fade.Curve.Wire,
+                options.Fade.HasValue ? (byte)1 : (byte)0,
+                options.Fade.GetValueOrDefault().Seconds,
+                options.Fade.GetValueOrDefault().Curve.Wire,
                 options.HoldPrevious ? (byte)1 : (byte)0,
                 options.ShortestRotation ? (byte)1 : (byte)0,
                 options.EventThreshold,
@@ -416,7 +421,8 @@ public sealed partial class Animator2D
     private static void RequireTrackPlayOptions(TrackPlayOptions options, string argumentName)
     {
         EnumGuards.ThrowIfUndefined(options.MixBlend, $"{argumentName}.{nameof(TrackPlayOptions.MixBlend)}");
-        RequireFade(options.Fade, $"{argumentName}.{nameof(TrackPlayOptions.Fade)}");
+        if (options.Fade is { } fade)
+            RequireFade(fade, $"{argumentName}.{nameof(TrackPlayOptions.Fade)}");
         RequireUnitWeight(options.Alpha, $"{argumentName}.{nameof(TrackPlayOptions.Alpha)}");
         AnimationGuards.RequireFinite(options.Speed, $"{argumentName}.{nameof(TrackPlayOptions.Speed)}");
         AnimationGuards.RequireNonNegative(options.Speed, $"{argumentName}.{nameof(TrackPlayOptions.Speed)}");

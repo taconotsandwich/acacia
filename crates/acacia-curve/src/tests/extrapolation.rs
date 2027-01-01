@@ -15,30 +15,30 @@ fn assert_close(actual: f32, expected: f32, what: &str) {
 
 /// The line `2 * (t - 1)` keyed at `t = 1` and `t = 3`.
 fn ramp(pre: CurveExtrapolation, post: CurveExtrapolation) -> Curve<f32> {
-    let mut curve = Curve::new(
+    Curve::new(
         vec![CurveKey::new(1.0, 0.0), CurveKey::new(3.0, 4.0)],
         CurveInterpolation::Linear,
-    );
-    curve.pre_extrapolation = pre;
-    curve.post_extrapolation = post;
-    curve
+    )
+    .unwrap()
+    .with_pre_extrapolation(pre)
+    .with_post_extrapolation(post)
 }
 
 fn assert_turned(actual: Quat, expected: Quat) {
     assert!(actual.dot(expected).abs() > 1.0 - 1e-6, "{actual} != {expected}");
 }
 
-fn extrapolated<T: crate::CurveValue>(mut curve: Curve<T>, extrapolation: CurveExtrapolation) -> Curve<T> {
-    curve.pre_extrapolation = extrapolation;
-    curve.post_extrapolation = extrapolation;
+fn extrapolated<T: crate::CurveValue>(curve: Curve<T>, extrapolation: CurveExtrapolation) -> Curve<T> {
     curve
+        .with_pre_extrapolation(extrapolation)
+        .with_post_extrapolation(extrapolation)
 }
 
 #[test]
 fn a_new_curve_holds_its_end_values() {
-    let curve = Curve::from_pairs([(1.0, 0.0_f32), (3.0, 4.0)]);
-    assert_eq!(curve.pre_extrapolation, CurveExtrapolation::Clamp);
-    assert_eq!(curve.post_extrapolation, CurveExtrapolation::Clamp);
+    let curve = Curve::from_pairs([(1.0, 0.0_f32), (3.0, 4.0)]).unwrap();
+    assert_eq!(curve.pre_extrapolation(), CurveExtrapolation::Clamp);
+    assert_eq!(curve.post_extrapolation(), CurveExtrapolation::Clamp);
     assert_eq!(curve.sample(-5.0), 0.0);
     assert_eq!(curve.sample(9.0), 4.0);
 }
@@ -82,7 +82,8 @@ fn loop_with_offset_climbs_by_the_keyed_change_each_repeat() {
             CurveKey::new(2.0, 2.0),
         ],
         CurveInterpolation::Step,
-    );
+    )
+    .unwrap();
     let stepped = extrapolated(stepped, CurveExtrapolation::LoopWithOffset);
     assert_eq!(
         stepped.sample(2.5),
@@ -111,7 +112,8 @@ fn linear_follows_the_slope_at_each_end_key() {
             CurveKey::hermite(1.0, 1.0, 3.0, 0.0),
         ],
         CurveInterpolation::CubicHermite,
-    );
+    )
+    .unwrap();
     let hermite = extrapolated(hermite, CurveExtrapolation::Linear);
     assert_close(hermite.sample(-1.0), -1.0, "before the first key along its out tangent");
     assert_close(hermite.sample(2.0), 4.0, "after the last key along its in tangent");
@@ -125,7 +127,8 @@ fn linear_follows_the_slope_at_each_end_key() {
             CurveKey::new(2.0, 4.0),
         ],
         CurveInterpolation::CubicSpline,
-    );
+    )
+    .unwrap();
     let spline = extrapolated(spline, CurveExtrapolation::Linear);
     assert_close(spline.sample(3.0), 5.5, "after the last spline key");
     assert_close(spline.sample(-1.0), -0.5, "before the first spline key");
@@ -133,7 +136,8 @@ fn linear_follows_the_slope_at_each_end_key() {
     let eased = Curve::new(
         vec![CurveKey::with_ease(0.0, 0.0_f32, Ease::InQuad), CurveKey::new(2.0, 1.0)],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let eased = extrapolated(eased, CurveExtrapolation::Linear);
     assert_close(eased.sample(3.0), 2.0, "an ease-in ends at twice the straight slope");
     assert_close(eased.sample(-1.0), 0.0, "an ease-in starts flat");
@@ -144,14 +148,16 @@ fn linear_follows_the_slope_at_each_end_key() {
             CurveKey::new(1.0, 1.0),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let vertical = extrapolated(vertical, CurveExtrapolation::Linear);
     assert_eq!(vertical.sample(-1.0), 0.0, "a vertical start holds the end value");
 
     let stepped = Curve::new(
         vec![CurveKey::new(0.0, 1.0_f32), CurveKey::new(1.0, 3.0)],
         CurveInterpolation::Step,
-    );
+    )
+    .unwrap();
     let stepped = extrapolated(stepped, CurveExtrapolation::Linear);
     assert_eq!(stepped.sample(-2.0), 1.0, "a stepped curve does not slope");
     assert_eq!(stepped.sample(4.0), 3.0);
@@ -159,13 +165,13 @@ fn linear_follows_the_slope_at_each_end_key() {
 
 #[test]
 fn extrapolation_holds_the_ends_of_curves_it_cannot_repeat() {
-    let single = extrapolated(Curve::constant(7.0_f32), CurveExtrapolation::Linear);
+    let single = extrapolated(Curve::constant(7.0_f32).unwrap(), CurveExtrapolation::Linear);
     assert_eq!(single.sample(-3.0), 7.0);
     assert_eq!(single.sample(3.0), 7.0);
     let empty = extrapolated(Curve::<f32>::default(), CurveExtrapolation::Loop);
     assert_eq!(empty.sample(1.0), 0.0);
     let instant = extrapolated(
-        Curve::new(
+        crate::engine::curve_from_unchecked_keys(
             vec![CurveKey::new(1.0, 2.0_f32), CurveKey::new(1.0, 5.0)],
             CurveInterpolation::Linear,
         ),
@@ -188,7 +194,8 @@ fn rotations_repeat_and_keep_turning() {
     let curve = Curve::new(
         vec![CurveKey::new(0.0, Quat::IDENTITY), CurveKey::new(1.0, quarter)],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let turning = extrapolated(curve.clone(), CurveExtrapolation::Linear);
     assert_turned(turning.sample(2.0), Quat::from_rotation_z(PI));
     assert_turned(turning.sample(-1.0), Quat::from_rotation_z(-FRAC_PI_2));
@@ -205,7 +212,8 @@ fn colors_continue_in_linear_light() {
     let curve = Curve::new(
         vec![CurveKey::new(0.0, dim), CurveKey::new(1.0, lit)],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let climbing = extrapolated(curve.clone(), CurveExtrapolation::LoopWithOffset).sample(1.5);
     let expected = Vec4::new(0.4, 0.25, 0.1, 1.0);
     assert!((climbing.to_linear() - expected).length() < 1e-4, "{climbing:?}");
@@ -222,7 +230,8 @@ fn lengths_continue_in_their_unit_and_dynamic_values_by_shape() {
             CurveKey::new(1.0, Length::new(3.0, LengthUnit::Percent)),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let line = extrapolated(lengths, CurveExtrapolation::Linear).sample(2.0);
     assert_eq!(line, Length::new(5.0, LengthUnit::Percent));
 
@@ -232,7 +241,8 @@ fn lengths_continue_in_their_unit_and_dynamic_values_by_shape() {
             CurveKey::new(1.0, Value::Float(2.0)),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     assert_eq!(
         extrapolated(floats, CurveExtrapolation::LoopWithOffset).sample(2.5),
         Value::Float(3.5)
@@ -243,7 +253,8 @@ fn lengths_continue_in_their_unit_and_dynamic_values_by_shape() {
             CurveKey::new(2.0, Value::Vec3(Vec3::X)),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     assert_eq!(
         extrapolated(vectors, CurveExtrapolation::Linear).sample(4.0),
         Value::Vec3(Vec3::X * 2.0)
@@ -254,7 +265,8 @@ fn lengths_continue_in_their_unit_and_dynamic_values_by_shape() {
             CurveKey::new(1.0, Value::String(String::from("b"))),
         ],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let words = extrapolated(words, CurveExtrapolation::LoopWithOffset);
     assert_eq!(
         words.sample(1.25),

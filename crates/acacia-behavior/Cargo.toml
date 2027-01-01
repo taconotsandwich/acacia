@@ -26,6 +26,7 @@ inspection = [
 native-scripts = [
     "dep:acacia-binary",
     "dep:acacia-script-host",
+    "dep:acacia-script-rs-derive",
     "dep:acacia-tree",
     "dep:base64",
 ]
@@ -38,6 +39,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
+acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 acacia-tree = { path = "../acacia-tree", optional = true }
 base64 = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

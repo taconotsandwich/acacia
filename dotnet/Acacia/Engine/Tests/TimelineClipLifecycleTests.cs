@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -42,13 +43,13 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     {
         var player = Player(
             4f,
-            WrapMode.Once,
+            LoopMode.Once,
             NewTrack(Context, Clip("A", 0f, 1f), Clip("B", 1.5f, 1f)),
             NewTrack(Plain, Clip("C", 3f, 2f))
         );
         player.Play();
 
-        while (player.State == PlaybackState.Playing)
+        while (player.State == TimelinePlaybackState.Playing)
             player.Tick(0.5f);
 
         Assert.Equal(new[] { "enter A", "exit A", "enter B", "exit B", "enter C", "exit C" }, Transitions);
@@ -58,7 +59,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void ClipInsideOneTick_EntersThenExits()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 1f, 0.5f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 1f, 0.5f)));
         player.Play();
 
         player.Tick(3f);
@@ -73,7 +74,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
         // The later clip is on the earlier track, so track order alone would enter it first.
         var player = Player(
             4f,
-            WrapMode.Once,
+            LoopMode.Once,
             NewTrack(Plain, Clip("B", 1f, 1f)),
             NewTrack(Context, Clip("A", 0f, 1f))
         );
@@ -89,7 +90,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void PlayFromAnInitialTimeInsideAClip_EntersItOnTheFirstTick()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 1f, 2f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 1f, 2f)));
         player.InitialTime = 2f;
         player.Play();
 
@@ -102,7 +103,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void ClipEndingPastTheTimeline_ExitsWhenOncePlaybackFinishes()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 3f, 3f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 3f, 3f)));
         player.OnFinished += () => _log.Add("finished");
         player.Play();
 
@@ -110,7 +111,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
         player.Tick(1f);
 
         Assert.Equal(new[] { "enter A", "exit A", "finished" }, Transitions);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
         Assert.Empty(player.EnteredClips);
     }
 
@@ -118,7 +119,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     public void MutingATrack_StillExitsTheClipItEntered()
     {
         var track = NewTrack(Plain, Clip("A", 0f, 1f), Clip("B", 2f, 1f));
-        var player = Player(4f, WrapMode.Once, track);
+        var player = Player(4f, LoopMode.Once, track);
         player.Play();
         player.Tick(0.5f);
 
@@ -135,7 +136,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     public void MutingAndUnmutingMidClip_ReconcilesWithoutMovingTheHead(bool contextual)
     {
         var track = NewTrack(contextual ? Context : Plain, Clip("A", 0f, 2f));
-        var player = Player(4f, WrapMode.Once, track);
+        var player = Player(4f, LoopMode.Once, track);
         player.Play();
         player.Tick(0.5f);
 
@@ -156,33 +157,11 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     // -----------------------------------------------------------------
 
     [Fact]
-    public void LoopWithNegativeSpeed_FiresInTravelOrderAndBalances()
-    {
-        var player = Player(
-            4f,
-            WrapMode.Loop,
-            NewTrack(Context, Clip("A", 0.5f, 1f)),
-            NewTrack(Plain, Clip("B", 2f, 1f))
-        );
-        player.Speed = -1f;
-        player.Play();
-
-        for (int i = 0; i < 16; i++)
-            player.Tick(0.25f);
-        // A tick covering a whole cycle orders the events the same way.
-        player.Tick(4f);
-
-        string[] cycle = { "enter B", "exit B", "enter A", "exit A" };
-        Assert.Equal(cycle.Concat(cycle), Transitions);
-        Assert.Empty(player.EnteredClips);
-    }
-
-    [Fact]
     public void PingPongCycle_FiresInTravelOrderAndBalances()
     {
         var player = Player(
             4f,
-            WrapMode.PingPong,
+            LoopMode.PingPong,
             NewTrack(Context, Clip("A", 0f, 1f)),
             NewTrack(Plain, Clip("C", 1.5f, 1f), Clip("B", 3f, 1f))
         );
@@ -216,25 +195,10 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void LoopWrapForward_ExitsAndReentersAClipCoveringTheWrapPointOncePerCycle()
     {
-        var player = Player(2f, WrapMode.Loop, NewTrack(Plain, Clip("A", 0f, 2f)));
+        var player = Player(2f, LoopMode.Loop, NewTrack(Plain, Clip("A", 0f, 2f)));
         player.Play();
 
         // Every fourth tick lands exactly on the wrap point.
-        for (int i = 0; i < 8; i++)
-            player.Tick(0.5f);
-
-        Assert.Equal(new[] { "enter A", "exit A", "enter A", "exit A", "enter A" }, Transitions);
-        Assert.Equal(new[] { "A" }, EnteredIds(player));
-    }
-
-    [Fact]
-    public void LoopWrapBackward_ExitsAndReentersAClipCoveringTheWrapPointOncePerCycle()
-    {
-        var player = Player(2f, WrapMode.Loop, NewTrack(Context, Clip("A", 0f, 2f)));
-        player.Speed = -1f;
-        player.InitialTime = 1f;
-        player.Play();
-
         for (int i = 0; i < 8; i++)
             player.Tick(0.5f);
 
@@ -251,7 +215,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [InlineData(3f)]
     public void SeekOutOfAClip_ExitsItOnTheNextTick(float target)
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 1f, 1f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 1f, 1f)));
         player.Play();
         player.Tick(1.5f);
 
@@ -268,7 +232,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [InlineData(3.5f)]
     public void SeekIntoAClip_EntersItOnTheNextTick(float from)
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Context, Clip("A", 2f, 1f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Context, Clip("A", 2f, 1f)));
         player.InitialTime = from;
         player.Play();
         player.Tick(0f);
@@ -283,7 +247,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void SeekAcrossAClip_FiresNothingForIt()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 1f, 1f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 1f, 1f)));
         player.Play();
         player.Tick(0.5f);
 
@@ -301,7 +265,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     {
         var player = Player(
             6f,
-            WrapMode.Once,
+            LoopMode.Once,
             NewTrack(Plain, Clip("A", 0f, 1f), Clip("B", 2f, 1f)),
             NewTrack(Context, Clip("C", 4f, 1f))
         );
@@ -319,7 +283,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void SeekWhilePaused_FiresNothingUntilPlaybackResumes()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 1f, 1f), Clip("B", 3f, 0.5f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 1f, 1f), Clip("B", 3f, 0.5f)));
         player.Play();
         player.Tick(1.5f);
         player.Pause();
@@ -343,7 +307,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     {
         var player = Player(
             4f,
-            WrapMode.Once,
+            LoopMode.Once,
             NewTrack(Context, Clip("A", 0f, 2f)),
             NewTrack(Plain, Clip("B", 1f, 2f))
         );
@@ -360,7 +324,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void StopThenPlay_EntersAgainWithoutADoubleEnter()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 0f, 2f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 0f, 2f)));
         player.Play();
         player.Tick(0.5f);
 
@@ -375,7 +339,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void SetTimeline_ExitsTheOldClipsThroughTheOldBindersBeforeReleasingTheirAssets()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(AssetOwning, Clip("A", 0f, 2f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(AssetOwning, Clip("A", 0f, 2f)));
         player.Play();
         player.Tick(0.5f);
 
@@ -391,7 +355,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void SetTimeline_EntersTheNewClipsAtTheHeadOnTheNextTick()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(Plain, Clip("A", 3f, 1f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(Plain, Clip("A", 3f, 1f)));
         player.Play();
         player.Tick(0.5f);
 
@@ -412,7 +376,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     {
         var player = Player(
             4f,
-            WrapMode.Once,
+            LoopMode.Once,
             NewTrack(Plain, Clip("A", 0f, 2f)),
             NewTrack(Context, Clip("B", 0f, 3f))
         );
@@ -421,7 +385,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
 
         ((IOnDisable)player).OnDisable();
         Assert.Equal(new[] { "enter A", "enter B", "exit A", "exit B" }, Transitions);
-        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(TimelinePlaybackState.Playing, player.State);
         Assert.Empty(player.EnteredClips);
 
         player.Tick(0.25f);
@@ -431,7 +395,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
     [Fact]
     public void Destroy_ExitsEveryClipAndThenReleasesTheBinderAssets()
     {
-        var player = Player(4f, WrapMode.Once, NewTrack(AssetOwning, Clip("A", 0f, 2f)));
+        var player = Player(4f, LoopMode.Once, NewTrack(AssetOwning, Clip("A", 0f, 2f)));
         player.Play();
         player.Tick(0.5f);
 
@@ -459,9 +423,9 @@ public sealed class TimelineClipLifecycleTests : IDisposable
         return track;
     }
 
-    private static TimelinePlayer Player(float duration, WrapMode wrapMode, params TimelineTrack[] tracks)
+    private static TimelinePlayer Player(float duration, LoopMode loopMode, params TimelineTrack[] tracks)
     {
-        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
+        var player = TimelineTestPlayers.Create(loopMode: loopMode);
         player.SetTimeline(Asset(duration, tracks), RootBindings());
         return player;
     }

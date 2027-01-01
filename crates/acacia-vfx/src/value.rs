@@ -291,10 +291,10 @@ impl<T: ValueType> ParticleValue<T> {
                 push(*min);
                 push(*max);
             }
-            Self::Curve { curve, .. } => curve.keyframes().for_each(|key| push(key.value)),
+            Self::Curve { curve, .. } => curve.keys().for_each(|key| push(key.value)),
             Self::RangeCurve { min, max, .. } => {
-                min.keyframes().for_each(|key| push(key.value));
-                max.keyframes().for_each(|key| push(key.value));
+                min.keys().for_each(|key| push(key.value));
+                max.keys().for_each(|key| push(key.value));
             }
             Self::Binding { .. } | Self::Expression { .. } => {}
         }

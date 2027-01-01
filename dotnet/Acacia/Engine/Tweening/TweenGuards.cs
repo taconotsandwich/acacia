@@ -62,12 +62,6 @@ internal static class TweenGuards
         return value;
     }
 
-    internal static void RequireEase(Ease ease, string name)
-    {
-        if (!ease.IsValid)
-            throw TweenErrors.Create(TweenError.InvalidValue, name, "Invalid Ease configuration.");
-    }
-
     internal static void RequireHandle(TweenHandle handle, string name)
     {
         if (handle == TweenHandle.Invalid)

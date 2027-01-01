@@ -4,8 +4,8 @@ pub use crate::bone::{BoneIndex, BoneMask};
 pub use crate::checkpoints::{AnimationCheckpoint, AnimationCheckpointError};
 pub use crate::graph::{
     AnimationBool, AnimationFade, AnimationFloat, AnimationInt, AnimationNodeId, AnimationParameterId,
-    AnimationRestart, AnimationSeekEvents, AnimationSlot, AnimationSlotId, AnimationState, AnimationSync,
-    AnimationTrigger, GraphInstanceError, ParameterLayout,
+    AnimationPlayError, AnimationRestart, AnimationSeekEvents, AnimationSlot, AnimationSlotId, AnimationState,
+    AnimationSync, AnimationTrigger, GraphInstanceError, ParameterLayout,
 };
 pub use crate::lod_mode::AnimationLodMode;
 pub use crate::montage::{MontageSection, MontageSectionError, SlotReplacement};

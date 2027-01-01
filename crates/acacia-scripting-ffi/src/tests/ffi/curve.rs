@@ -92,7 +92,7 @@ fn sampling_matches_the_curve_crate_for_every_interpolation() {
         CurveInterpolation::CubicSpline,
         CurveInterpolation::CubicHermite,
     ] {
-        let curve = Curve::try_new(&typed, interpolation).unwrap();
+        let curve = Curve::new(typed.to_vec(), interpolation).unwrap();
         for time in [0.25, 1.0, 1.5, 2.75] {
             assert_eq!(
                 sample(&keys, interpolation, time),
@@ -112,7 +112,7 @@ fn an_eased_key_shapes_its_segment_and_an_invalid_ease_is_refused() {
     };
     let keys = [eased, float_key(1.0, 2.0, 0.0, 0.0)];
     let typed = [CurveKey::with_ease(0.0, 0.0, Ease::InQuad), CurveKey::new(1.0, 2.0_f32)];
-    let curve = Curve::try_new(&typed, CurveInterpolation::Linear).unwrap();
+    let curve = Curve::new(typed.to_vec(), CurveInterpolation::Linear).unwrap();
     assert_eq!(
         sample(&keys, CurveInterpolation::Linear, 0.5),
         (StatusCode::Ok, float_value(curve.sample(0.5)))
@@ -195,9 +195,10 @@ fn sampling_continues_past_the_keys_as_the_curve_crate_does() {
     for interpolation in [CurveInterpolation::Linear, CurveInterpolation::CubicHermite] {
         for pre in EXTRAPOLATIONS {
             for post in EXTRAPOLATIONS {
-                let mut curve = Curve::try_new(&typed, interpolation).unwrap();
-                curve.pre_extrapolation = pre;
-                curve.post_extrapolation = post;
+                let curve = Curve::new(typed.clone(), interpolation)
+                    .unwrap()
+                    .with_pre_extrapolation(pre)
+                    .with_post_extrapolation(post);
                 for time in [-4.5, -0.75, 1.5, 3.25, 7.0] {
                     assert_eq!(
                         sample_extrapolated(&keys, interpolation, [pre as u8, post as u8], time),
@@ -247,8 +248,8 @@ fn weighted_keys_sample_as_the_curve_crate_does_and_bad_weights_are_refused() {
     ];
     let mut arriving = CurveKey::hermite(2.0, 1.0_f32, -1.0, 0.5);
     arriving.in_weight = Some(0.1);
-    let curve = Curve::try_new(
-        &[CurveKey::weighted(0.0, 0.0, 0.0, 3.0, 0.0, 0.9), arriving],
+    let curve = Curve::new(
+        vec![CurveKey::weighted(0.0, 0.0, 0.0, 3.0, 0.0, 0.9), arriving],
         CurveInterpolation::CubicHermite,
     )
     .unwrap();
@@ -315,9 +316,10 @@ fn derivatives_match_the_curve_crate_for_every_extrapolation() {
     for interpolation in [CurveInterpolation::Linear, CurveInterpolation::CubicHermite] {
         for pre in EXTRAPOLATIONS {
             for post in EXTRAPOLATIONS {
-                let mut curve = Curve::try_new(&typed, interpolation).unwrap();
-                curve.pre_extrapolation = pre;
-                curve.post_extrapolation = post;
+                let curve = Curve::new(typed.clone(), interpolation)
+                    .unwrap()
+                    .with_pre_extrapolation(pre)
+                    .with_post_extrapolation(post);
                 for time in [-4.5, -0.75, 0.5, 2.0, 3.25, 7.0] {
                     assert_eq!(
                         sample_derivative(&keys, interpolation, [pre, post], FLOAT_SHAPE, time),
@@ -349,7 +351,8 @@ fn a_rotation_derivative_crosses_as_its_angular_velocity() {
     let curve = Curve::new(
         vec![CurveKey::new(0.0, Quat::IDENTITY), CurveKey::new(1.0, quarter)],
         CurveInterpolation::Linear,
-    );
+    )
+    .unwrap();
     let velocity = curve.sample_derivative(0.5);
     let clamp = [CurveExtrapolation::Clamp; 2];
     assert_eq!(
@@ -371,7 +374,7 @@ fn a_rotation_derivative_crosses_as_its_angular_velocity() {
 }
 
 #[test]
-fn a_scalar_curve_keeps_its_span_of_time_modes_and_refuses_bad_keys() {
+fn a_scalar_curve_keeps_its_span_and_modes_sorts_its_keys_and_refuses_bad_ones() {
     let keys = [float_key(0.5, 1.0, 0.0, 0.0), float_key(2.0, 0.25, 0.0, 0.0)];
     let modes = [
         CurveInterpolation::Linear as u8,
@@ -380,15 +383,20 @@ fn a_scalar_curve_keeps_its_span_of_time_modes_and_refuses_bad_keys() {
     ];
     let curve = scalar_curve_from_ffi(&keys, modes[0], modes[1], modes[2]).expect("valid keys");
     assert_eq!(curve.duration(), 2.0);
-    assert_eq!(curve.interpolation, CurveInterpolation::Linear);
-    assert_eq!(curve.pre_extrapolation, CurveExtrapolation::Linear);
-    assert_eq!(curve.post_extrapolation, CurveExtrapolation::PingPong);
+    assert_eq!(curve.interpolation(), CurveInterpolation::Linear);
+    assert_eq!(curve.pre_extrapolation(), CurveExtrapolation::Linear);
+    assert_eq!(curve.post_extrapolation(), CurveExtrapolation::PingPong);
     assert_eq!(curve.sample(1.25), 0.625);
 
     let unordered = [keys[1], keys[0]];
     assert_eq!(
-        scalar_curve_from_ffi(&unordered, modes[0], modes[1], modes[2]).err(),
-        Some(StatusCode::InvalidArgument)
+        scalar_curve_from_ffi(&unordered, modes[0], modes[1], modes[2]),
+        Ok(curve)
+    );
+    let same_time = [keys[0], keys[0]];
+    assert_eq!(
+        scalar_curve_from_ffi(&same_time, modes[0], modes[1], modes[2]),
+        Err(StatusCode::InvalidArgument)
     );
     assert!(scalar_curve_from_ffi(&keys, u8::MAX, modes[1], modes[2]).is_err());
     assert!(scalar_curve_from_ffi(&keys, modes[0], u8::MAX, modes[2]).is_err());

@@ -107,7 +107,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
             weights: Curve::new(
                 vec![keyframe(0.0, 0.2_f32), keyframe(1.0, 0.2_f32)],
                 CurveInterpolation::Linear,
-            ),
+            ).unwrap(),
         });
     clip_b
         .tracks
@@ -119,7 +119,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
             weights: Curve::new(
                 vec![keyframe(0.0, 1.0_f32), keyframe(1.0, 1.0_f32)],
                 CurveInterpolation::Linear,
-            ),
+            ).unwrap(),
         });
     let server = server_with_clips(&[(clip_a_id, clip_a), (clip_b_id, clip_b)]);
     let mut layout = ParameterLayout::default();
@@ -191,7 +191,7 @@ fn sampled_zero_morph_weight_is_retained_as_an_override() {
         weights: Curve::new(
             vec![keyframe(0.0, 0.0_f32), keyframe(1.0, 0.0_f32)],
             CurveInterpolation::Linear,
-        ),
+        ).unwrap(),
     });
     let server = server_with_clips(&[(clip_id, clip)]);
     let mut weights = MorphWeights::default();
@@ -349,15 +349,15 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
                     keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
                 ],
                 CurveInterpolation::Linear,
-            ),
+            ).unwrap(),
             rotations: Curve::new(
                 vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
                 CurveInterpolation::Linear,
-            ),
+            ).unwrap(),
             scales: Curve::new(
                 vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
                 CurveInterpolation::Linear,
-            ),
+            ).unwrap(),
         });
     montage_clip.tags.push(acacia_animation_core::engine::animation_tag_new(
         "attack".to_string(),

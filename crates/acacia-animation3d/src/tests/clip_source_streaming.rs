@@ -159,14 +159,15 @@ fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
             CurveKey::new(2.0, Vec3::new(2.0, 0.0, 0.0)),
         ],
         CurveInterpolation::Linear,
-    );
-    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
+    )
+    .unwrap();
+    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear).unwrap();
     let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     clip.root_motion = Some(RootMotionTrack {
         translations,
@@ -205,7 +206,8 @@ fn morph_weights_come_from_the_segment_the_time_falls_in() {
         weights: Curve::new(
             vec![CurveKey::new(0.0, 0.0), CurveKey::new(2.0, 1.0)],
             CurveInterpolation::Linear,
-        ),
+        )
+        .unwrap(),
     });
     let id = AssetId::new();
     let baked = clip.segmented(owner, "", 1.0).unwrap();

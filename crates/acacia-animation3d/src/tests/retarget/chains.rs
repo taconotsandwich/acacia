@@ -478,15 +478,17 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
             translations: Curve::new(
                 keys(rest.translation, rest.translation + Vec3::X * 0.3),
                 CurveInterpolation::Linear,
-            ),
+            )
+            .unwrap(),
             rotations: Curve::new(
                 keys(
                     Quat::IDENTITY,
                     Quat::from_rotation_z(0.6) * Quat::from_rotation_x(0.2 * bone as f32),
                 ),
                 CurveInterpolation::Linear,
-            ),
-            scales: Curve::new(keys(Vec3::ONE, Vec3::splat(1.2)), CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            scales: Curve::new(keys(Vec3::ONE, Vec3::splat(1.2)), CurveInterpolation::Linear).unwrap(),
         });
     }
     let loaded = LoadedClipSource::from_assets(

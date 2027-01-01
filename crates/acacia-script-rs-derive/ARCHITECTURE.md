@@ -1,7 +1,8 @@
 # acacia-script-rs-derive
 
 The author-facing proc macros for Rust plugins: `#[script]`, `#[data]`, the
-value-tree codec, inspector attributes and the editor declarations.
+value-tree codec, the behavior leaves and task types, inspector attributes and
+the editor declarations.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -21,6 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | `parse` (`data_args`, `field_args`, `presentation`) | `#[script]` and `#[data]` arguments, the struct and its `#[field]` markers |
 | `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access lists, layout claims |
 | `serializable`, `options`, `project_settings`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; `#[project_settings("key")]` `ProjectSettingsType` binding and `PROJECT_SETTINGS_CLAIMS` registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
+| `behavior` | `behavior_leaves`: the `LeafProvider` of an impl block whose fns carry `#[condition]`, `#[task]` or `#[action]`; `behavior_task_type`: a task struct's `BehaviorTaskType` from its `#[field]`s |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code hooks (optional `CodeLoadReason` / `CodeUnloadReason` parameter) and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
 | `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` (emitting `order` on both declaration and callback) |
 | `route`, `syn_ext` | `route` and the `RouteSchema` derive; shared parsing helpers |
@@ -70,9 +72,9 @@ Package: `acacia-core`. Zone: runtime.
 
 - `acacia-api-desc`, `acacia-macro-paths`, `acacia-script-manifest`,
   `acacia-scripting-tools`, `syn`, `quote`, `proc-macro2`.
-- Dependents: `acacia-script-rs` re-exports the script macros and
-  `acacia-editor-rs` the editor attributes; depending on any of them would
-  be a cycle.
+- Dependents: `acacia-script-rs` re-exports the script macros,
+  `acacia-behavior` the behavior ones and `acacia-editor-rs` the editor
+  attributes; depending on any of them would be a cycle.
 
 ## Testing
 
@@ -85,5 +87,5 @@ Package: `acacia-core`. Zone: runtime.
 ## Entry points
 
 - The macros in `src/lib.rs`, the hooks among them made by `editor_hook`;
-  `acacia-script-rs` re-exports the script macros and `acacia-editor-rs`
-  the editor attributes.
+  `acacia-script-rs` re-exports the script macros, `acacia-behavior` the
+  behavior ones and `acacia-editor-rs` the editor attributes.

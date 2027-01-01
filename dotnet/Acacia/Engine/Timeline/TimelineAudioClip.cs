@@ -21,7 +21,7 @@ public sealed class TimelineAudioClip : TimelineClip
     /// Optional fade duration in seconds applied to this clip's own voice when it stops at clip exit, on a player stop,
     /// or on a track mute.
     /// </summary>
-    public float FadeOutSeconds { get; set; }
+    public float FadeOutSeconds { get; internal set; }
 
     /// <summary>Construct an audio clip with timing and a sound reference.</summary>
     internal TimelineAudioClip(TimelineClipId id, float startTime, float duration, AssetRef<AudioClipAsset> sound)

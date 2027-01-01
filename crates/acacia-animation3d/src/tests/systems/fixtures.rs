@@ -142,15 +142,15 @@ fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
                 keyframe(1.0, Vec3::new(x_at_one_second, 0.0, 0.0)),
             ],
             CurveInterpolation::Linear,
-        ),
+        ).unwrap(),
         rotations: Curve::new(
             vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
             CurveInterpolation::Linear,
-        ),
+        ).unwrap(),
         scales: Curve::new(
             vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
             CurveInterpolation::Linear,
-        ),
+        ).unwrap(),
     });
     clip
 }
@@ -165,11 +165,11 @@ fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
                 keyframe(1.0, Vec3::new(x_at_one_second, 0.0, 0.0)),
             ],
             CurveInterpolation::Linear,
-        ),
+        ).unwrap(),
         rotations: Curve::new(
             vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
             CurveInterpolation::Linear,
-        ),
+        ).unwrap(),
     });
     clip
 }

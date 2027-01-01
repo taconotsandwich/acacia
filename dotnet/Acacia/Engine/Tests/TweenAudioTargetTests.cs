@@ -10,7 +10,7 @@ public sealed class TweenAudioTargetTests
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 
     private static TweenClip Volume(AudioVoice voice, float to) =>
-        TweenClip.To(TweenTargets.AudioVolume(voice), to, 1, Manual);
+        TweenClip.To(TweenTarget.AudioVolume(voice), to, 1, Manual);
 
     [Fact]
     public void OvershootingEaseKeepsValidAudioTweensAlive()
@@ -21,7 +21,7 @@ public sealed class TweenAudioTargetTests
             int completions = 0;
             var volume = Volume(voice, 0).With(settings).Play().OnComplete(() => completions++);
             var pitch = TweenClip
-                .To(TweenTargets.AudioPitch(voice), 0.01f, 1, settings)
+                .To(TweenTarget.AudioPitch(voice), 0.01f, 1, settings)
                 .Play()
                 .OnComplete(() => completions++);
             TweenPlugin.Advance(0.5);
@@ -48,7 +48,7 @@ public sealed class TweenAudioTargetTests
                 .With(Manual)
                 .Play()
                 .OnComplete(() => completions++);
-            var pitch = TweenClip.To(TweenTargets.AudioPitch(voice), 2f, 1, Manual with { Delay = 1 }).Play();
+            var pitch = TweenClip.To(TweenTarget.AudioPitch(voice), 2f, 1, Manual with { Delay = 1 }).Play();
             if (small)
                 for (int i = 0; i < 3; i++)
                     TweenPlugin.Advance(0.5);
@@ -125,13 +125,13 @@ public sealed class TweenAudioTargetTests
         WithVoice(voice =>
         {
             var clip = TweenClip
-                .To(TweenTarget<float>.Named("volume"), 0f, 1, Manual)
-                .Join(TweenClip.To(TweenTarget<float>.Named("pitch"), 2f, 1, Manual))
+                .To(TweenTarget.Named<float>("volume"), 0f, 1, Manual)
+                .Join(TweenClip.To(TweenTarget.Named<float>("pitch"), 2f, 1, Manual))
                 .With(Manual);
             clip = TweenClip.Deserialize(clip.Serialize());
             var bindings = new TweenBindings()
-                .BindTarget("volume", TweenTargets.AudioVolume(voice))
-                .BindTarget("pitch", TweenTargets.AudioPitch(voice));
+                .BindTarget("volume", TweenTarget.AudioVolume(voice))
+                .BindTarget("pitch", TweenTarget.AudioPitch(voice));
             using (var preview = TweenPreview.Begin(clip, bindings))
             {
                 preview.Seek(0.5);
@@ -154,14 +154,14 @@ public sealed class TweenAudioTargetTests
         {
             Assert.Equal(
                 TweenError.MissingBinding,
-                Assert.Throws<TweenException>(() => TweenTargets.AudioVolume(default)).Error
+                Assert.Throws<TweenException>(() => TweenTarget.AudioVolume(default)).Error
             );
             Assert.Equal(TweenError.InvalidValue, Assert.Throws<TweenException>(() => Volume(voice, -1).Play()).Error);
             Assert.Equal(
                 TweenError.InvalidValue,
                 Assert
                     .Throws<TweenException>(() =>
-                        TweenClip.FromTo(TweenTargets.AudioPitch(voice), 0f, 1f, 1, Manual).Play()
+                        TweenClip.FromTo(TweenTarget.AudioPitch(voice), 0f, 1f, 1, Manual).Play()
                     )
                     .Error
             );

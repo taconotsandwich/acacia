@@ -35,12 +35,14 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
         translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
             CurveInterpolation::Linear,
-        ),
+        )
+        .unwrap(),
         rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
             CurveInterpolation::Linear,
-        ),
-        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear).unwrap(),
     });
     clip
 }
@@ -192,8 +194,9 @@ fn once_clip_trajectory_stops_at_the_last_root_position() {
         translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::Z * 2.0)],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     let clips = bind(skeleton_id, vec![clip]);
     let db = build_database(skeleton_id, &skeleton, &clips, &config(vec![0.25, 0.75])).unwrap();

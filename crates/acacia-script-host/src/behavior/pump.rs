@@ -1,9 +1,10 @@
+use super::api::StepKind;
 use super::containment::guard;
 use super::effects::DeferredEffects;
 use super::store::{BehaviorFault, BehaviorStatus, BehaviorTask, Behaviors, WaitRecord};
 use super::system::{declared_entries, node_access, run_declared};
 use super::world::WorldService;
-use super::{BehaviorStep, WaitCondition, batch};
+use super::{WaitCondition, batch};
 use crate::invoke::FrameTiming;
 use crate::{ctx::ScriptSeams, registry::NativeScriptRegistry};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
@@ -160,12 +161,12 @@ fn run_task(
         task.ready = false;
         report.steps += 1;
         let (step, barrier) = world.resume(entity, task, thunk, timing, seams)?;
-        match step {
-            BehaviorStep::Complete => {
+        match step.0 {
+            StepKind::Complete => {
                 task.handle.complete();
                 return Ok(());
             }
-            BehaviorStep::Wait(WaitCondition::Predicate(predicate)) => {
+            StepKind::Wait(WaitCondition::Predicate(predicate)) => {
                 if world.check_predicate(entity, task.owner, &predicate, timing, seams)? {
                     task.ready = true;
                     if barrier {
@@ -176,15 +177,15 @@ fn run_task(
                     return Ok(());
                 }
             }
-            BehaviorStep::Wait(condition) => {
+            StepKind::Wait(condition) => {
                 task.wait = Some(WaitRecord::new(condition, tick));
                 return Ok(());
             }
-            BehaviorStep::Instantiate(prototype) => {
+            StepKind::Instantiate(prototype) => {
                 world.instantiate(entity, task, prototype, timing, seams);
                 return Ok(());
             }
-            BehaviorStep::Continue => {
+            StepKind::Continue => {
                 task.ready = true;
                 if barrier {
                     return Ok(());

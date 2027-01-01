@@ -7,7 +7,8 @@ use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_loader::Handle;
+use acacia_loader::{Handle, UntypedHandle};
+use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, enter_world};
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
@@ -289,4 +290,33 @@ fn deferred_parameter_writes_validate_immediately_and_read_through_overlay() {
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(flushed, 3.25);
     clear_commands();
+}
+
+#[test]
+fn a_graph_answers_for_the_parameters_it_declares() {
+    let graph = engine::graph_new(AssetId::NIL, Vec::new(), layout(), Vec::new(), 1, 0, Vec::new());
+    let loaded = alloc_asset_handle(UntypedHandle::from_typed(&Handle::from_loaded(
+        AssetId::new(),
+        std::sync::Arc::new(graph),
+    )));
+    let pending = alloc_asset_handle(UntypedHandle::from_typed(&Handle::<AnimationGraph3D>::new(
+        AssetId::new(),
+    )));
+    let kind = |handle: u64, name: &str| {
+        let mut out = u8::MAX;
+        // SAFETY: `name` holds `name.len()` readable bytes.
+        let status = unsafe {
+            acacia_animation_graph3d_parameter_kind(handle, name.as_ptr(), name.len() as i32, Out::from(&mut out))
+        };
+        (status, out)
+    };
+    for (name, number) in [("speed", 0), ("armed", 1), ("combo", 2), ("go", 3), ("aim", 4)] {
+        assert_eq!(kind(loaded, name), (StatusCode::Ok, number));
+    }
+    assert_eq!(kind(loaded, "sped"), (StatusCode::InvalidArgument, u8::MAX));
+    assert_eq!(peek_last_error(), "unknown parameter");
+    for handle in [0, pending] {
+        assert_eq!(kind(handle, "speed"), (StatusCode::NotReady, u8::MAX));
+        assert_eq!(peek_last_error(), "animation graph is not loaded");
+    }
 }

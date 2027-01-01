@@ -78,11 +78,12 @@ fn skeleton() -> Skeleton3D {
     )
 }
 
-fn linear<T>(from: T, to: T) -> Curve<T> {
+fn linear<T: acacia_curve::CurveValue>(from: T, to: T) -> Curve<T> {
     Curve::new(
         vec![CurveKey::new(0.0, from), CurveKey::new(DURATION, to)],
         CurveInterpolation::Linear,
     )
+    .unwrap()
 }
 
 /// A clip whose root travels `travel` and turns `turn` radians about +Y over
@@ -94,8 +95,8 @@ fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) 
         tracks.push(BoneTrack {
             bone_index,
             translations: linear(from, to),
-            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-            scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+            scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
         });
     }
     clip.root_motion = Some(RootMotionTrack {

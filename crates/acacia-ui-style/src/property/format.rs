@@ -759,14 +759,14 @@ pub(super) fn fmt_timing_function(tf: Ease) -> String {
         tf if tf == Ease::EASE_IN => "ease-in".to_string(),
         tf if tf == Ease::EASE_OUT => "ease-out".to_string(),
         tf if tf == Ease::EASE_IN_OUT => "ease-in-out".to_string(),
-        Ease::CubicBezier { x1, y1, x2, y2 } => format!(
+        Ease::CubicBezier { x1, y1, x2, y2, .. } => format!(
             "cubic-bezier({}, {}, {}, {})",
             fmt_num(x1),
             fmt_num(y1),
             fmt_num(x2),
             fmt_num(y2)
         ),
-        Ease::Steps { count, position } => {
+        Ease::Steps { count, position, .. } => {
             let pos = match position {
                 StepPosition::JumpStart => "jump-start",
                 StepPosition::JumpEnd => "jump-end",

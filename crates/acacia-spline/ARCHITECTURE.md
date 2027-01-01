@@ -44,8 +44,9 @@ Package: `acacia-core`. Zone: runtime.
   `with_points` refuses non-finite values and more than
   `MAX_SPLINE_POINTS`. A `Linear` point's handles sit on it (straight
   toward a linear neighbour), `Auto` takes Catmull-Rom handles through
-  `acacia-curve`'s `catmull_rom_handle`, `Continuous` and `Broken` read
-  their tangents.
+  `acacia-curve`'s `catmull_rom_handle`, `Broken` reads its
+  tangents as they are and `Continuous` reads them turned onto one line,
+  the direction halfway between them, each at its own length.
 - `SplineError`: why a spline refused its points.
 
 ## Flow

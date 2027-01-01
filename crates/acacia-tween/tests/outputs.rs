@@ -379,8 +379,8 @@ fn require_output_space_reserves_active_count_plus_preview_writers() {
 fn shake_returns_exact_baseline_when_curve_hits_unit_progress_mid_clip() {
     let mut world = World::new();
     let (target, values) = scalar(0.);
-    let curve = Curve::try_normalized(
-        &[CurveKey::new(0., 0.), CurveKey::new(0.5, 1.), CurveKey::new(1., 0.25)],
+    let curve = Curve::normalized(
+        vec![CurveKey::new(0., 0.), CurveKey::new(0.5, 1.), CurveKey::new(1., 0.25)],
         CurveInterpolation::Linear,
     )
     .unwrap();

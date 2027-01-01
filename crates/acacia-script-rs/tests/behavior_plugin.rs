@@ -17,7 +17,7 @@ impl Behavior for Sequence {
         if self.stage == 1 {
             BehaviorStep::next_frame()
         } else {
-            BehaviorStep::Complete
+            BehaviorStep::COMPLETE
         }
     }
 }

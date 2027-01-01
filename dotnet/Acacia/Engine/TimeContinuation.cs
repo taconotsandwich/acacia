@@ -4,6 +4,7 @@ internal sealed class TimeContinuation : IContinuation
 {
     private readonly float _duration;
     private float _elapsed;
+    private bool _completed;
     private PendingContinuation? _pending;
 
     public TimeContinuation(float duration)
@@ -19,14 +20,16 @@ internal sealed class TimeContinuation : IContinuation
             () =>
             {
                 _elapsed += Time.DeltaTime;
-                return _elapsed >= _duration;
+                _completed = _elapsed >= _duration;
+                return _completed;
             },
             ct: ct
         );
         return _pending;
     }
 
-    public bool IsCompleted => _elapsed >= _duration;
+    // Only a tick completes the wait, so a wait of 0 seconds ends in the next frame.
+    public bool IsCompleted => _completed;
 
     public void Register(Action continuation) => _pending?.Register(continuation);
 }

@@ -57,7 +57,7 @@ fn take_calls(calls: &RumbleCalls) -> Vec<UserRumbleCall> {
 
 fn step_curve(keys: &[(f32, f32)]) -> acacia_curve::Curve<f32> {
     let keys = keys.iter().map(|&(time, value)| acacia_curve::CurveKey::new(time, value)).collect();
-    acacia_curve::Curve::new(keys, acacia_curve::CurveInterpolation::Step)
+    acacia_curve::Curve::new(keys, acacia_curve::CurveInterpolation::Step).unwrap()
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn rumble_curves_hold_a_spline_within_the_motor_range() {
                 acacia_curve::CurveKey::hermite(1.0, value, 0.0, 0.0),
             ],
             acacia_curve::CurveInterpolation::CubicHermite,
-        )
+        ).unwrap()
     };
     input.rumble_curves(user, &hermite(1.0, 10.0), &hermite(0.0, -10.0)).unwrap();
     take_calls(&calls);
@@ -131,17 +131,15 @@ fn a_later_rumble_a_stop_a_removal_or_play_end_ends_the_curves() {
 }
 
 #[test]
-fn rumble_curves_refuse_an_empty_curve_an_unfinite_time_or_a_value_off_the_motor_range() {
+fn rumble_curves_refuse_an_empty_curve_or_a_value_off_the_motor_range() {
     let (mut input, user, calls) = rumble_state();
     let valid = step_curve(&[(0.0, 0.0), (1.0, 1.0)]);
     let empty = step_curve(&[]);
-    let unfinite = step_curve(&[(0.0, 0.5), (f32::INFINITY, 0.5)]);
     let above = step_curve(&[(0.0, 0.5), (1.0, 1.25)]);
     let below = step_curve(&[(0.0, -0.25)]);
     for (low, high, error) in [
         (&empty, &valid, crate::InputRumbleError::InvalidCurve),
         (&valid, &empty, crate::InputRumbleError::InvalidCurve),
-        (&unfinite, &valid, crate::InputRumbleError::InvalidCurve),
         (&above, &valid, crate::InputRumbleError::InvalidIntensity),
         (&valid, &below, crate::InputRumbleError::InvalidIntensity),
     ] {

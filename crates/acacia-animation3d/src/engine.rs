@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_animation_core::{
-    AnimationLodMode, AnimationParameterName, AnimationParameters, AnimationSeekEvents, AnimationTag,
-    AnimationUpdateMode, FollowOnOptions, LoopMode, MontageSectionError, ParameterLayout, PlayStateOptions,
-    RootMotionMode, SlotReplacement, StateTarget, SyncMarker,
+    AnimationLodMode, AnimationParameterName, AnimationParameters, AnimationPlayError, AnimationSeekEvents,
+    AnimationTag, AnimationUpdateMode, FollowOnOptions, LoopMode, MontageSectionError, ParameterLayout,
+    PlayStateOptions, RootMotionMode, SlotReplacement, StateTarget, SyncMarker,
 };
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop, PlaybackTable};
 use acacia_core::{AssetId, ClockId, SkinInfluences};
@@ -325,12 +325,9 @@ pub fn check_play_montage(
     owner: PlaybackOwner,
     replacement: SlotReplacement,
     on_owner_exit: PlaybackStop,
-) -> Result<MontagePlayOptions, &'static str> {
-    if !speed.is_finite() {
-        return Err("montage speed must be finite");
-    }
+) -> Result<MontagePlayOptions, AnimationPlayError> {
     Ok(MontagePlayOptions {
-        speed,
+        speed: acacia_animation_core::engine::check_montage_speed(speed)?,
         owner,
         replacement,
         on_owner_exit,
@@ -342,7 +339,7 @@ pub fn check_play_montage_authored(
     montage: &Montage3D,
     speed: f32,
     owner: PlaybackOwner,
-) -> Result<MontagePlayOptions, &'static str> {
+) -> Result<MontagePlayOptions, AnimationPlayError> {
     let authored = MontagePlayOptions::authored(montage);
     check_play_montage(speed, owner, authored.replacement, authored.on_owner_exit)
 }

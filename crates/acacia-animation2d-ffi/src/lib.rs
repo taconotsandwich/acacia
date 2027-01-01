@@ -75,11 +75,11 @@ pub use animator2d_tracks::{
 
 mod animator2d_graph;
 pub use animator2d_graph::{
-    acacia_animator2d_get_bool, acacia_animator2d_get_float, acacia_animator2d_get_int, acacia_animator2d_graph,
-    acacia_animator2d_parameter_kind, acacia_animator2d_play_state, acacia_animator2d_seek_state,
-    acacia_animator2d_set_bool, acacia_animator2d_set_float, acacia_animator2d_set_graph, acacia_animator2d_set_int,
-    acacia_animator2d_set_owned_bool, acacia_animator2d_set_owned_float, acacia_animator2d_set_owned_int,
-    acacia_animator2d_set_trigger, acacia_animator2d_then_state,
+    acacia_animation_graph2d_parameter_kind, acacia_animator2d_get_bool, acacia_animator2d_get_float,
+    acacia_animator2d_get_int, acacia_animator2d_graph, acacia_animator2d_parameter_kind, acacia_animator2d_play_state,
+    acacia_animator2d_seek_state, acacia_animator2d_set_bool, acacia_animator2d_set_float, acacia_animator2d_set_graph,
+    acacia_animator2d_set_int, acacia_animator2d_set_owned_bool, acacia_animator2d_set_owned_float,
+    acacia_animator2d_set_owned_int, acacia_animator2d_set_trigger, acacia_animator2d_then_state,
 };
 
 mod animator2d_montage;
@@ -256,6 +256,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator2d_set_bool,
         acacia_animator2d_set_int,
         acacia_animator2d_set_trigger,
+        acacia_animation_graph2d_parameter_kind,
         acacia_animator2d_parameter_kind,
         acacia_animator2d_get_float,
         acacia_animator2d_get_bool,

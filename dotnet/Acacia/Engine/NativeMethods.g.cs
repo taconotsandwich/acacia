@@ -456,6 +456,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Read how a loaded animation graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph is not loaded, InvalidArgument when it has none of that name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_graph3d_parameter_kind")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_graph3d_parameter_kind_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animation_graph3d_parameter_kind(ulong handle, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_graph3d_parameter_kind_native(handle, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_graph3d_parameter_kind_native(handle, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_graph3d_parameter_kind", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Read how the animator's graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph can still arrive; InvalidArgument once it has none of that name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_parameter_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3696,21 +3720,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-    /// <summary>Play an AnimationClip2D on a track of an entity's Animator2D and write an immediately valid PlaybackHandle.</summary>
+    /// <summary>Play an AnimationClip2D on a track of an entity's Animator2D and write an immediately valid PlaybackHandle. Without has_fade the mix table gives the fade.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play_track")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_play_track_native(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float speed, float fade_seconds, FfiEase curve, ulong owner, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_play_track_native(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float speed, byte has_fade, float fade_seconds, FfiEase curve, ulong owner, IntPtr @out);
 
-    internal static StatusCode acacia_animator2d_play_track(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float speed, float fade_seconds, FfiEase curve, ulong owner, IntPtr @out)
+    internal static StatusCode acacia_animator2d_play_track(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float speed, byte has_fade, float fade_seconds, FfiEase curve, ulong owner, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_play_track_native(entity, track, asset_id_ptr, looped, mix_blend, speed, fade_seconds, curve, owner, @out);
+            return acacia_animator2d_play_track_native(entity, track, asset_id_ptr, looped, mix_blend, speed, has_fade, fade_seconds, curve, owner, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_play_track_native(entity, track, asset_id_ptr, looped, mix_blend, speed, fade_seconds, curve, owner, @out);
+            return acacia_animator2d_play_track_native(entity, track, asset_id_ptr, looped, mix_blend, speed, has_fade, fade_seconds, curve, owner, @out);
         }
         finally
         {
@@ -3723,18 +3747,18 @@ internal static partial class NativeMethods
     /// <summary>Play an AnimationClip2D on a track of an entity's Animator2D using full TrackPlayOptions.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play_track_options")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_play_track_options_native(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_play_track_options_native(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, byte has_fade, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, IntPtr @out);
 
-    internal static StatusCode acacia_animator2d_play_track_options(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, IntPtr @out)
+    internal static StatusCode acacia_animator2d_play_track_options(Entity entity, uint track, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, byte has_fade, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_play_track_options_native(entity, track, asset_id_ptr, looped, mix_blend, alpha, speed, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, @out);
+            return acacia_animator2d_play_track_options_native(entity, track, asset_id_ptr, looped, mix_blend, alpha, speed, has_fade, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_play_track_options_native(entity, track, asset_id_ptr, looped, mix_blend, alpha, speed, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, @out);
+            return acacia_animator2d_play_track_options_native(entity, track, asset_id_ptr, looped, mix_blend, alpha, speed, has_fade, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, @out);
         }
         finally
         {
@@ -3747,18 +3771,18 @@ internal static partial class NativeMethods
     /// <summary>Chain an AnimationClip2D onto the track holding predecessor and write its PlaybackHandle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_then_track")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator2d_then_track_native(Entity entity, FfiPlaybackHandle predecessor, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, float delay, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_then_track_native(Entity entity, FfiPlaybackHandle predecessor, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, byte has_fade, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, float delay, IntPtr @out);
 
-    internal static StatusCode acacia_animator2d_then_track(Entity entity, FfiPlaybackHandle predecessor, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, float delay, IntPtr @out)
+    internal static StatusCode acacia_animator2d_then_track(Entity entity, FfiPlaybackHandle predecessor, IntPtr asset_id_ptr, byte looped, byte mix_blend, float alpha, float speed, byte has_fade, float fade_seconds, FfiEase curve, byte hold_previous, byte shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, ulong owner, float delay, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_animator2d_then_track_native(entity, predecessor, asset_id_ptr, looped, mix_blend, alpha, speed, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, delay, @out);
+            return acacia_animator2d_then_track_native(entity, predecessor, asset_id_ptr, looped, mix_blend, alpha, speed, has_fade, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, delay, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_animator2d_then_track_native(entity, predecessor, asset_id_ptr, looped, mix_blend, alpha, speed, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, delay, @out);
+            return acacia_animator2d_then_track_native(entity, predecessor, asset_id_ptr, looped, mix_blend, alpha, speed, has_fade, fade_seconds, curve, hold_previous, shortest_rotation, event_threshold, attachment_threshold, draw_order_threshold, owner, delay, @out);
         }
         finally
         {
@@ -5011,6 +5035,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_trigger", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Read how a loaded animation graph declares a parameter: Float 0, Bool 1, Int 2, Trigger 3, Vec3 4. NotReady while the graph is not loaded, InvalidArgument when it has none of that name.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_graph2d_parameter_kind")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_graph2d_parameter_kind_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animation_graph2d_parameter_kind(ulong handle, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_graph2d_parameter_kind_native(handle, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_graph2d_parameter_kind_native(handle, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_graph2d_parameter_kind", __ffiStart);
         }
     }
 
@@ -27335,28 +27383,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_ease_evaluate", __ffiStart);
-        }
-    }
-
-    /// <summary>Validate an Ease specification.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_ease_validate")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_curve_ease_validate_native(FfiEase ease);
-
-    internal static StatusCode acacia_curve_ease_validate(FfiEase ease)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_curve_ease_validate_native(ease);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_curve_ease_validate_native(ease);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_ease_validate", __ffiStart);
         }
     }
 

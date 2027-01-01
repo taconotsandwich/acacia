@@ -22,9 +22,7 @@ public sealed class TweenCameraTargetTests
     {
         WithCamera(kind, entity =>
         {
-            var camera = kind == 2 ? CameraRef.From(new Camera2D(entity)) : CameraRef.From(new Camera3D(entity));
-            var target =
-                kind == 0 ? TweenTargets.CameraFieldOfView(camera) : TweenTargets.CameraOrthographicSize(camera);
+            var target = kind == 0 ? TweenTarget.CameraFieldOfView(entity) : TweenTarget.CameraOrthographicSize(entity);
             float end = kind == 0 ? 3f : 0.1f;
             int completions = 0;
             var handle = TweenClip
@@ -58,7 +56,7 @@ public sealed class TweenCameraTargetTests
         WithCamera(0, entity =>
         {
             var camera = new Camera3D(entity);
-            var target = TweenTargets.CameraFieldOfView(CameraRef.From(camera));
+            var target = TweenTarget.CameraFieldOfView(entity);
             int calls = 0;
             var handle = TweenClip
                 .To(target, 2f, 1)
@@ -86,9 +84,7 @@ public sealed class TweenCameraTargetTests
         WithCamera(1, entity =>
         {
             var camera = new Camera3D(entity);
-            var handle = TweenClip
-                .To(TweenTargets.CameraOrthographicSize(CameraRef.From(camera)), 8f, 1, Manual)
-                .Play();
+            var handle = TweenClip.To(TweenTarget.CameraOrthographicSize(entity), 8f, 1, Manual).Play();
             TweenPlugin.Advance(0.5);
             Assert.Equal(6f, camera.OrthographicSize);
             Assert.Equal(2f, camera.Aspect);
@@ -106,7 +102,7 @@ public sealed class TweenCameraTargetTests
         WithCamera(2, entity =>
         {
             var camera = new Camera2D(entity);
-            var clip = TweenClip.To(TweenTargets.CameraOrthographicSize(CameraRef.From(camera)), 6f, 1, Manual);
+            var clip = TweenClip.To(TweenTarget.CameraOrthographicSize(entity), 6f, 1, Manual);
             using (var preview = TweenPreview.Begin(clip))
             {
                 preview.Seek(0.5);
@@ -133,15 +129,7 @@ public sealed class TweenCameraTargetTests
         {
             var camera = new Camera3D(entity);
             var handle = TweenClip
-                .To(
-                    TweenTargets.CameraFieldOfView(CameraRef.From(camera)),
-                    2f,
-                    1,
-                    Manual with
-                    {
-                        Delay = paused ? 0 : 100,
-                    }
-                )
+                .To(TweenTarget.CameraFieldOfView(entity), 2f, 1, Manual with { Delay = paused ? 0 : 100 })
                 .Play();
             int calls = 0;
             handle.OnTerminated(result =>
@@ -171,7 +159,7 @@ public sealed class TweenCameraTargetTests
         WithCamera(0, entity =>
         {
             var camera = new Camera3D(entity);
-            var target = TweenTargets.CameraFieldOfView(CameraRef.From(camera));
+            var target = TweenTarget.CameraFieldOfView(entity);
             var first = TweenClip.To(target, 2f, 1, Manual).Play();
             var firstWait = first.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
@@ -191,7 +179,7 @@ public sealed class TweenCameraTargetTests
     {
         WithCamera(0, entity =>
         {
-            var target = TweenTargets.CameraFieldOfView(CameraRef.From(new Camera3D(entity)));
+            var target = TweenTarget.CameraFieldOfView(entity);
             var handle = TweenClip.To(target, 2f, 1, Manual with { Delay = 100 }).Play();
             int calls = 0;
             handle.OnTerminated(result =>
@@ -212,13 +200,12 @@ public sealed class TweenCameraTargetTests
     {
         WithCamera(0, entity =>
         {
-            var camera = CameraRef.From(new Camera3D(entity));
             foreach (float invalid in new[] { 0f, -1f, MathF.PI, 4f })
                 Assert.Equal(
                     TweenError.InvalidValue,
                     Assert
                         .Throws<TweenException>(() =>
-                            TweenClip.To(TweenTargets.CameraFieldOfView(camera), invalid, 1, Manual).Play()
+                            TweenClip.To(TweenTarget.CameraFieldOfView(entity), invalid, 1, Manual).Play()
                         )
                         .Error
                 );
@@ -226,7 +213,7 @@ public sealed class TweenCameraTargetTests
                 TweenError.MissingBinding,
                 Assert
                     .Throws<TweenException>(() =>
-                        TweenClip.To(TweenTargets.CameraOrthographicSize(camera), 10f, 1, Manual).Play()
+                        TweenClip.To(TweenTarget.CameraOrthographicSize(entity), 10f, 1, Manual).Play()
                     )
                     .Error
             );

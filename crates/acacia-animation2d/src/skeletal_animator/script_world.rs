@@ -8,8 +8,8 @@
 //! so plugin dylibs never read or drop host-allocated loader payloads directly.
 
 use acacia_animation_core::{
-    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, AnimationFade, BoneIndex, GraphInstanceError,
-    MontageSectionError, SlotReplacement,
+    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, AnimationFade, AnimationPlayError, BoneIndex,
+    GraphInstanceError, MontageSectionError, SlotReplacement,
 };
 #[cfg(feature = "physics-2d")]
 use acacia_animation_core::{RagdollState, RagdollTransitionError};
@@ -164,7 +164,7 @@ impl Animator2D {
     }
 
     /// Play `clip` on `track` of `entity`'s animator and return its owned
-    /// [`PlaybackHandle`].
+    /// [`PlaybackHandle`]. `fade` is that of [`TrackPlayOptions::fade`].
     #[allow(clippy::too_many_arguments)]
     pub fn play_track(
         ctx: &mut ScriptCtx<'_>,
@@ -174,7 +174,7 @@ impl Animator2D {
         looped: bool,
         mix_blend: TrackMixBlend,
         speed: f32,
-        fade: AnimationFade,
+        fade: Option<AnimationFade>,
         owner: PlaybackOwner,
     ) -> Result<PlaybackHandle, Animator2DError> {
         let options = TrackPlayOptions {
@@ -271,7 +271,9 @@ impl Animator2D {
             .map_err(|_| GraphInstanceError::UnresolvedGraph)
     }
 
-    /// Play `montage` on its declared slot using explicit replacement and exit policy.
+    /// Play `montage` on its declared slot using explicit replacement and exit
+    /// policy. Nothing plays when it fails: `speed` is not finite or the montage
+    /// is not loaded.
     pub fn play_montage(
         &mut self,
         montage: &AssetHandle<Montage2D>,
@@ -279,12 +281,12 @@ impl Animator2D {
         speed: f32,
         owner: PlaybackOwner,
         on_owner_exit: PlaybackStop,
-    ) -> Option<PlaybackHandle> {
-        let options = engine::check_play_montage_2d(speed, owner, replacement, on_owner_exit).ok()?;
+    ) -> Result<PlaybackHandle, AnimationPlayError> {
+        let options = engine::check_play_montage_2d(speed, owner, replacement, on_owner_exit)?;
         let id = montage.asset_ref().id();
         montage
             .asset(|loaded| engine::animator_2d_play_montage(self, loaded, id, options))
-            .ok()
+            .map_err(|_| AnimationPlayError::MontageNotLoaded)
     }
 
     /// Play `montage` on its declared slot under the interruption policy authored on it.
@@ -293,14 +295,14 @@ impl Animator2D {
         montage: &AssetHandle<Montage2D>,
         speed: f32,
         owner: PlaybackOwner,
-    ) -> Option<PlaybackHandle> {
+    ) -> Result<PlaybackHandle, AnimationPlayError> {
         let id = montage.asset_ref().id();
         montage
             .asset(|loaded| {
-                let options = engine::check_play_montage_2d_authored(loaded, speed, owner).ok()?;
-                Some(engine::animator_2d_play_montage(self, loaded, id, options))
+                let options = engine::check_play_montage_2d_authored(loaded, speed, owner)?;
+                Ok(engine::animator_2d_play_montage(self, loaded, id, options))
             })
-            .ok()?
+            .unwrap_or(Err(AnimationPlayError::MontageNotLoaded))
     }
 
     /// Jump the active montage playback `handle` on `entity` to `section`.

@@ -57,7 +57,7 @@ pub extern "C" fn acacia_animator3d_play_montage(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match engine::check_play_montage(speed, owner, replacement, on_owner_exit) {
             Ok(options) => options,
-            Err(message) => return invalid_argument(message),
+            Err(error) => return invalid_argument(&error.to_string()),
         };
 
         // Look up the montage asset via the FFI handle table.
@@ -89,7 +89,7 @@ pub extern "C" fn acacia_animator3d_play_montage_authored(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match engine::check_play_montage_authored(&montage, speed, owner) {
             Ok(options) => options,
-            Err(message) => return invalid_argument(message),
+            Err(error) => return invalid_argument(&error.to_string()),
         };
         play_montage(entity, montage, montage_id, options, out)
     })

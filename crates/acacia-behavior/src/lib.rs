@@ -41,3 +41,17 @@ pub use vm::{
 
 pub mod engine;
 pub mod script;
+
+// What the code `#[behavior_leaves]` and `#[behavior_task_type]` generate names.
+#[cfg(feature = "native-scripts")]
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::brain::{
+        BehaviorTaskRegistry, BehaviorTaskType, BehaviorTaskValue, DeclaredBehaviorTask, LeafProvider, LeafTable,
+        choice_field, read_choice,
+    };
+}
+
+// The macros name this crate by its own name, in its unit tests too.
+#[cfg(all(test, feature = "native-scripts"))]
+extern crate self as acacia_behavior;

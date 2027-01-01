@@ -194,10 +194,6 @@ fn validate_decoded_montage(montage: &Montage2D) -> Result<(), InvalidMontage2D>
                 blend.duration
             )));
         }
-        blend
-            .curve
-            .validate()
-            .map_err(|err| InvalidMontage2D(format!("{label} curve: {err}")))?;
     }
     if !montage.blend_out_trigger.is_finite() || montage.blend_out_trigger < 0.0 {
         return Err(InvalidMontage2D(format!(

@@ -103,6 +103,9 @@ Package: `acacia-animation2d`. Zone: runtime.
    polygon, off without); `CHECKPOINT_DOMAIN_2D` snapshots and restores both
    `TrackMixer2D` tracks and `AnimationGraph2D`/`Montage2D` state.
 
+6. `TrackPlayOptions::fade` of `None` takes the mix table's fade for the two
+   clips; a fade of 0 seconds is a cut and beats the table.
+
 ## Dependencies
 
 - `acacia-animation-core`, `acacia-api-desc`, `acacia-core`, `acacia-curve`,

@@ -29,6 +29,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animation_get_cadence();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_get_streaming_budget();
+        #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animation_graph2d_parameter_kind();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_graph3d_parameter_kind();
         #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         fn acacia_animation_intern_parameter_name();
         #[cfg(feature = "acacia-animation3d")]
@@ -2077,7 +2081,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_icon();
         fn acacia_curve_ease_evaluate();
-        fn acacia_curve_ease_validate();
         fn acacia_curve_find_segment();
         fn acacia_curve_sample();
         fn acacia_curve_sample_derivative();
@@ -5053,6 +5056,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animation_get_cadence as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_get_streaming_budget as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animation_graph2d_parameter_kind as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_graph3d_parameter_kind as *const () as usize);
     #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
     black_box(acacia_animation_intern_parameter_name as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -7101,7 +7108,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_icon as *const () as usize);
     black_box(acacia_curve_ease_evaluate as *const () as usize);
-    black_box(acacia_curve_ease_validate as *const () as usize);
     black_box(acacia_curve_find_segment as *const () as usize);
     black_box(acacia_curve_sample as *const () as usize);
     black_box(acacia_curve_sample_derivative as *const () as usize);

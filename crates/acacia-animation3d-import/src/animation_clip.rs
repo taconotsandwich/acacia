@@ -228,7 +228,10 @@ where
             convert(keyframe.value, &format!("{key_field}.value"))?,
         ));
     }
-    Ok(Curve::new(keyframes, curve.interpolation))
+    Ok(acacia_curve::engine::curve_from_unchecked_keys(
+        keyframes,
+        curve.interpolation,
+    ))
 }
 
 fn animation_curve_vec3_from_document(

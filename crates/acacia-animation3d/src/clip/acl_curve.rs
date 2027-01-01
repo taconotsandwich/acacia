@@ -233,7 +233,7 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
     if !max_error.is_finite() || max_error < 0.0 {
         return Err(CurveCompressionError::InvalidErrorLimit);
     }
-    let Some(source) = curve.as_keys() else {
+    let Some(source) = acacia_curve::engine::curve_lossless_keys(curve) else {
         return Err(CurveCompressionError::AlreadyCompressed);
     };
     validate_lossless_keys(source).map_err(CurveCompressionError::InvalidCurve)?;
@@ -246,7 +246,7 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
         .flatten()
         .map(|value| f64::from(value.abs()))
         .fold(1.0_f64, f64::max);
-    let rounding = if curve.interpolation == CurveInterpolation::Step {
+    let rounding = if curve.interpolation() == CurveInterpolation::Step {
         0.0
     } else {
         64.0 * f64::from(f32::EPSILON) * magnitude * (T::COMPONENTS as f64).sqrt()
@@ -270,20 +270,20 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
                 return false;
             };
             let arc = previous.is_none_or(|(original, decoded_previous)| {
-                curve.interpolation == CurveInterpolation::Step
+                curve.interpolation() == CurveInterpolation::Step
                     || T::preserves_arc(original, key.value, decoded_previous, decoded)
             });
             previous = Some((key.value, decoded));
             key.value.error(decoded) <= budget && arc
         });
         if valid {
-            let mut compressed = acacia_curve::engine::curve_from_compressed(
+            let compressed = acacia_curve::engine::curve_from_compressed(
                 Arc::new(AclCurveBacking::new(packed)),
-                curve.interpolation,
+                curve.interpolation(),
             );
-            compressed.pre_extrapolation = curve.pre_extrapolation;
-            compressed.post_extrapolation = curve.post_extrapolation;
-            return Ok(compressed);
+            return Ok(compressed
+                .with_pre_extrapolation(curve.pre_extrapolation())
+                .with_post_extrapolation(curve.post_extrapolation()));
         }
     }
     Ok(curve.clone())
@@ -291,7 +291,7 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
 
 #[cfg(all(feature = "runtime", any(feature = "authoring", test)))]
 pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: f32) -> Result<Curve<T>, String> {
-    if let Some(keys) = curve.as_keys() {
+    if let Some(keys) = acacia_curve::engine::curve_lossless_keys(curve) {
         validate_lossless_keys(keys)?;
     } else if let Some(acl) = acacia_curve::engine::curve_compressed_backing(curve)
         .and_then(|backing| backing.as_any().downcast_ref::<AclCurveBacking<T>>())
@@ -308,8 +308,11 @@ pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: 
     }
     let first = curve.find_segment(start).0.saturating_sub(1);
     let last = (curve.find_segment(end).0 + 3).min(curve.len());
-    if let Some(keys) = curve.as_keys() {
-        return Ok(Curve::new(keys[first..last].to_vec(), curve.interpolation));
+    if let Some(keys) = acacia_curve::engine::curve_lossless_keys(curve) {
+        return Ok(acacia_curve::engine::curve_from_unchecked_keys(
+            keys[first..last].to_vec(),
+            curve.interpolation(),
+        ));
     }
     let backing = acacia_curve::engine::curve_compressed_backing(curve)
         .and_then(|backing| backing.as_any().downcast_ref::<AclCurveBacking<T>>())
@@ -323,7 +326,7 @@ pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: 
     };
     Ok(acacia_curve::engine::curve_from_compressed(
         Arc::new(AclCurveBacking::new(packed)),
-        curve.interpolation,
+        curve.interpolation(),
     ))
 }
 
@@ -341,7 +344,7 @@ pub(crate) mod serde_curve {
         } else {
             CurveKeys::Lossless(
                 curve
-                    .keyframes()
+                    .keys()
                     .map(|k| LosslessKey {
                         time: k.time,
                         value: k.value,
@@ -353,9 +356,9 @@ pub(crate) mod serde_curve {
             magic: CURVE_MAGIC,
             version: CURVE_FORMAT,
             keys,
-            interpolation: curve.interpolation,
-            pre_extrapolation: curve.pre_extrapolation,
-            post_extrapolation: curve.post_extrapolation,
+            interpolation: curve.interpolation(),
+            pre_extrapolation: curve.pre_extrapolation(),
+            post_extrapolation: curve.post_extrapolation(),
         }
         .serialize(serializer)
     }
@@ -367,19 +370,19 @@ pub(crate) mod serde_curve {
         if payload.magic != CURVE_MAGIC || payload.version != CURVE_FORMAT {
             return Err(serde::de::Error::custom("unsupported animation curve header"));
         }
-        let mut curve = match payload.keys {
+        let curve = match payload.keys {
             CurveKeys::Lossless(keys) => {
                 let converted: Vec<CurveKey<T>> = keys.into_iter().map(|k| CurveKey::new(k.time, k.value)).collect();
                 validate_lossless_keys(&converted).map_err(serde::de::Error::custom)?;
-                Curve::new(converted, payload.interpolation)
+                acacia_curve::engine::curve_from_unchecked_keys(converted, payload.interpolation)
             }
             CurveKeys::Acl(acl) => {
                 acl.validate::<T>().map_err(serde::de::Error::custom)?;
                 acacia_curve::engine::curve_from_compressed(Arc::new(AclCurveBacking::new(acl)), payload.interpolation)
             }
         };
-        curve.pre_extrapolation = payload.pre_extrapolation;
-        curve.post_extrapolation = payload.post_extrapolation;
-        Ok(curve)
+        Ok(curve
+            .with_pre_extrapolation(payload.pre_extrapolation)
+            .with_post_extrapolation(payload.post_extrapolation))
     }
 }

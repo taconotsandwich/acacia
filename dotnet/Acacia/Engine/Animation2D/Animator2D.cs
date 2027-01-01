@@ -321,11 +321,5 @@ public sealed partial class Animator2D : Component2D
     {
         AnimationGuards.RequireFinite(fade.Seconds, argumentName);
         AnimationGuards.RequireNonNegative(fade.Seconds, argumentName);
-        if (!fade.Curve.IsValid)
-            throw new ArgumentOutOfRangeException(
-                argumentName,
-                fade.Curve,
-                $"{argumentName} contains invalid Ease parameters."
-            );
     }
 }

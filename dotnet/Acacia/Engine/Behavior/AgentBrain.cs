@@ -170,9 +170,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
 
     /// <summary>
     /// Gets the time, in seconds, the evaluation running the current leaf covers, including steps a lower
-    /// tick rate skipped (convenience for leaves).
+    /// tick rate skipped, on the clock the brain owns; zero outside a leaf.
     /// </summary>
-    protected float DeltaTime => _runner?.LeafDeltaTime ?? Time.DeltaTime;
+    protected float DeltaTime => _runner?.LeafDeltaTime ?? 0f;
 
     /// <summary>Gets the per-brain blackboard for graph-private working memory.</summary>
     protected Blackboard Scratch { get; } = new();

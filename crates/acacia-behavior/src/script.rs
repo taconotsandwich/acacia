@@ -9,19 +9,15 @@ pub use crate::ExecutionId;
 pub use crate::ExecutionPhase;
 pub use crate::ExitCause;
 pub use crate::LayerStatus;
-#[cfg(feature = "native-scripts")]
-pub use crate::LeafKind;
 pub use crate::ParallelPolicy;
 pub use crate::PausePolicy;
 pub use crate::RegionKind;
 pub use crate::RootCompletion;
-#[cfg(feature = "native-scripts")]
-pub use crate::VmError;
 pub use crate::blackboard::{Blackboard, BlackboardKey};
 #[cfg(feature = "native-scripts")]
 pub use crate::brain::{
-    AgentBrain, AgentBrainError, BehaviorContractError, BehaviorTask, BehaviorTaskContext, BehaviorTaskRegistry,
-    BehaviorTaskType, FeedbackEventArgs, FeedbackKind, FeedbackResult, GraphChangedEventArgs, LeafProvider, LeafTable,
-    StateChangedEventArgs, TaskExitEventArgs, TaskTarget,
+    AgentBrain, AgentBrainError, BehaviorContractError, BehaviorTask, BehaviorTaskContext, FeedbackEventArgs,
+    FeedbackKind, FeedbackResult, GraphChangedEventArgs, StateChangedEventArgs, TaskExitEventArgs, TaskTarget,
 };
-pub use crate::typed_task::{BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError};
+#[cfg(feature = "native-scripts")]
+pub use acacia_script_rs_derive::{behavior_leaves, behavior_task_type};

@@ -53,7 +53,7 @@ pub extern "C" fn acacia_animator2d_play_montage(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match engine::check_play_montage_2d(speed, owner, replacement, on_owner_exit) {
             Ok(options) => options,
-            Err(message) => return invalid_argument(message),
+            Err(error) => return invalid_argument(&error.to_string()),
         };
         let Some((montage, montage_id)) = resolve_montage_2d_asset(montage_handle) else {
             return invalid_argument("montage asset not loaded or invalid handle");
@@ -81,7 +81,7 @@ pub extern "C" fn acacia_animator2d_play_montage_authored(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match engine::check_play_montage_2d_authored(&montage, speed, owner) {
             Ok(options) => options,
-            Err(message) => return invalid_argument(message),
+            Err(error) => return invalid_argument(&error.to_string()),
         };
         play_montage_2d(entity, montage, montage_id, options, out)
     })

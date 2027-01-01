@@ -58,7 +58,6 @@ internal sealed class CameraBlendCore<TState>
     {
         _requireState(in target, nameof(target));
         CinemachineGuards.RequireBlendDuration(duration, nameof(duration));
-        CinemachineGuards.RequireEase(ease, nameof(ease));
 
         if (!_initialized)
         {

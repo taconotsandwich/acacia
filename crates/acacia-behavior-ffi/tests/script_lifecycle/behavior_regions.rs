@@ -287,7 +287,7 @@ fn agent_brain_matches_a_natively_driven_execution() {
         .find(|task| task.leaf == "script-test.hold")
         .expect("the attack holds its task")
         .execution;
-    assert_eq!(brain.post(hold.value(), FINISH), 0);
+    assert_eq!(brain.post(acacia_behavior::engine::execution_bits(hold), FINISH), 0);
     native
         .vm
         .post_feedback(hold, BehaviorOutcome { kind: 7, value: FINISH })

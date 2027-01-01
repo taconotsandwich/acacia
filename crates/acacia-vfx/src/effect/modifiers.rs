@@ -340,7 +340,7 @@ impl RotationModifier {
 }
 
 fn linear_playback() -> ParticleValue<f32> {
-    ParticleValue::curve(Curve::from_pairs([(0.0, 0.0), (1.0, 1.0)]))
+    ParticleValue::curve(Curve::from_pairs([(0.0, 0.0), (1.0, 1.0)]).expect("two ordered keys"))
 }
 
 fn one_grid() -> UVec2 {

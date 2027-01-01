@@ -269,7 +269,7 @@ pub use crate::engine_graph::{
     animator_2d_set_owned_parameter, animator_2d_then_state, animator_2d_then_state_as, apply_animator_2d_set_bool,
     apply_animator_2d_set_float, apply_animator_2d_set_int, apply_animator_2d_set_trigger, check_animator_2d_set_bool,
     check_animator_2d_set_float, check_animator_2d_set_int, check_animator_2d_set_trigger, check_play_montage_2d,
-    check_play_montage_2d_authored,
+    check_play_montage_2d_authored, graph_2d_parameter_layout,
 };
 pub use crate::engine_graph::{
     graph_2d_handle, graph_2d_revision, montage_2d_duration, montage_2d_handle, montage_2d_section_next_section,

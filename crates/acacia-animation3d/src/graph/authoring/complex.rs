@@ -158,7 +158,7 @@ pub(super) fn bone_settings(node: &GraphNode) -> ValueResult<Vec<AnimationFullBo
 }
 
 /// An optional `{ kind = "free" | "locked" | "limited", min, max }` field of a
-/// bone setting; `min` and `max` are degrees. An absent field leaves the axis
+/// bone setting; `min` and `max` are radians. An absent field leaves the axis
 /// free.
 fn axis_limit(
     setting: &BTreeMap<String, GraphValue>,

@@ -66,7 +66,7 @@ internal sealed class Animator2DTrackBinder : ITrackBinder, ITimelineCheckpointB
     private static PlaybackHandle PlayOnAnimator(Entity entity, TimelineAnimator2DTrackClip clip)
     {
         var animator = RequireAnimator(entity);
-        var fade = new AnimationFade(clip.FadeInSeconds, Ease.Linear);
+        AnimationFade? fade = clip.FadeInSeconds > 0f ? new AnimationFade(clip.FadeInSeconds, Ease.Linear) : null;
         var playback = animator.PlayTrack(clip.Track, clip.Clip, clip.Looped, clip.MixBlend, clip.Speed, fade);
         return playback.Handle;
     }

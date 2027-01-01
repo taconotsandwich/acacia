@@ -2,7 +2,8 @@ use alloc::vec::Vec;
 use core::f32::consts::PI;
 
 use libm::{asin, atan2, ceil, cosf, expf, floor, floorf, pow, powf, sin, sinf, sqrtf};
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::CurveError;
 use crate::segment::CubicSegment;
@@ -86,7 +87,13 @@ pub struct EaseWire {
 ///
 /// CSS keywords (`ease`, `ease-in`, `ease-out`, `ease-in-out`) are named [`Ease::CubicBezier`] presets
 /// rather than distinct variants.
+///
+/// Every value holds checked parameters: a variant that takes them is built only through its
+/// constructor ([`Ease::back`], [`Ease::elastic`], [`Ease::cubic_bezier`], [`Ease::steps`]),
+/// and reading a saved ease checks it the same way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+#[non_exhaustive]
 pub enum Ease {
     #[default]
     Linear,
@@ -122,25 +129,41 @@ pub enum Ease {
     InOutBounce,
     /// Damped-oscillation approximation anchored at endpoints `f(0) = 0` and `f(1) = 1`.
     Spring,
+    #[non_exhaustive]
     Back {
         direction: EaseDirection,
         overshoot: f32,
     },
+    #[non_exhaustive]
     Elastic {
         direction: EaseDirection,
         amplitude: f32,
         period: f32,
     },
+    #[non_exhaustive]
     CubicBezier {
         x1: f32,
         y1: f32,
         x2: f32,
         y2: f32,
     },
+    #[non_exhaustive]
     Steps {
         count: u32,
         position: StepPosition,
     },
+}
+
+impl Serialize for Ease {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Ease {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::deserialize(deserializer)?.checked().map_err(D::Error::custom)
+    }
 }
 
 const TAG_LINEAR: u32 = 0;
@@ -201,7 +224,7 @@ impl Ease {
     pub const BUILT_IN_COUNT: usize = 32;
 
     /// All 32 built-in variants in canonical tag order (`0..=31`).
-    pub const BUILT_IN_ALL: [Self; Self::BUILT_IN_COUNT] = [
+    pub const BUILT_IN_ALL: &'static [Self] = &[
         Self::Linear,
         Self::InSine,
         Self::OutSine,
@@ -312,8 +335,8 @@ impl Ease {
         Ok(Self::Steps { count, position })
     }
 
-    /// Validate any parameter invariants if an instance was built directly from struct fields.
-    pub fn validate(self) -> Result<Self, CurveError> {
+    /// This ease with the parameters it was read with checked as its constructor checks them.
+    fn checked(self) -> Result<Self, CurveError> {
         match self {
             Self::Back { direction, overshoot } => Self::back(direction, overshoot),
             Self::Elastic {
@@ -325,10 +348,6 @@ impl Ease {
             Self::Steps { count, position } => Self::steps(count, position),
             _ => Ok(self),
         }
-    }
-
-    pub fn is_valid(self) -> bool {
-        self.validate().is_ok()
     }
 
     pub const fn from_built_in_index(index: u8) -> Option<Self> {
@@ -558,10 +577,9 @@ impl Ease {
         self.evaluate_unit(t.clamp(0.0, 1.0))
     }
 
-    /// Strictly validate parameters and reject non-finite inputs before evaluating.
+    /// Evaluate as [`Ease::evaluate`] does, refusing non-finite progress.
     #[inline]
     pub fn try_evaluate(self, t: f32) -> Result<f32, CurveError> {
-        self.validate()?;
         if !t.is_finite() {
             return Err(CurveError::NonFiniteTime);
         }
@@ -856,9 +874,6 @@ fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
 }
 
 fn stepped(count: u32, position: StepPosition, t: f32) -> f32 {
-    if count == 0 || (position == StepPosition::JumpNone && count < 2) {
-        return 0.0;
-    }
     let count = count as f32;
     let climbed = floorf(t * count);
     let value = match position {

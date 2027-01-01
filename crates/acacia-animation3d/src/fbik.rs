@@ -53,7 +53,7 @@ pub fn solve_full_body_ik(
 
     // Step 4: Iterative constraint projection.
     let iterations = config.solver.iterations.max(1) as usize;
-    let max_angle = config.solver.max_angle.to_radians();
+    let max_angle = config.solver.max_angle;
     let over_relaxation = config.solver.over_relaxation.clamp(0.0, 2.0);
 
     // Build a lookup for bone settings by bone index.
@@ -306,13 +306,11 @@ fn quat_from_euler(x: f32, y: f32, z: f32) -> Quat {
 }
 
 /// Clamp an angle (radians) according to an AnimationAxisLimit.
-/// AnimationAxisLimit min/max values are specified in degrees and are
-/// converted to radians here before clamping.
 fn clamp_axis(angle: f32, limit: &AnimationAxisLimit) -> f32 {
     match limit {
         AnimationAxisLimit::Free => angle,
         AnimationAxisLimit::Locked => 0.0,
-        AnimationAxisLimit::Limited { min, max } => angle.clamp(min.to_radians(), max.to_radians()),
+        AnimationAxisLimit::Limited { min, max } => angle.clamp(*min, *max),
     }
 }
 

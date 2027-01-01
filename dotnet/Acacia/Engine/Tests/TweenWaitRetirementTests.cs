@@ -42,7 +42,7 @@ public sealed class TweenWaitRetirementTests
                 )
             );
             var binding = TweenBinding<float>.Resolve(component, nameof(Scalar.Value));
-            var clip = TweenClip.To(TweenTargets.Component(entity, binding), 1, 1, Manual);
+            var clip = TweenClip.To(TweenTarget.Component(entity, binding), 1, 1, Manual);
             if (outcome == TweenOutcome.ConflictRejected)
             {
                 clip.Play();

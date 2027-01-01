@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Timeline;
@@ -57,9 +58,9 @@ public class TimelineIntegrationTests
     private static Curve<Vector3> LinearVec3(Vector3 a, Vector3 b, float duration = 1f) =>
         new(new[] { new CurveKey<Vector3>(0f, a), new CurveKey<Vector3>(duration, b) }, CurveInterpolation.Linear);
 
-    private static TimelinePlayer Player(TimelineDefinition asset, WrapMode wrapMode = WrapMode.Once)
+    private static TimelinePlayer Player(TimelineDefinition asset, LoopMode loopMode = LoopMode.Once)
     {
-        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
+        var player = TimelineTestPlayers.Create(loopMode: loopMode);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -216,7 +217,7 @@ public class TimelineIntegrationTests
     public void Scenario_LoopWrap_FiresMarkersOncePerPass()
     {
         var asset = Asset(duration: 2f, tracks: Array.Empty<TimelineTrack>(), markers: new[] { Marker("MidPass", 1f) });
-        var player = Player(asset, WrapMode.Loop);
+        var player = Player(asset, LoopMode.Loop);
 
         int fireCount = 0;
         player.Marker += _ => fireCount++;
@@ -240,7 +241,7 @@ public class TimelineIntegrationTests
     public void Scenario_PingPong_ReversesAndMarkersFireOnReverseToo()
     {
         var asset = Asset(duration: 2f, tracks: Array.Empty<TimelineTrack>(), markers: new[] { Marker("Mid", 1f) });
-        var player = Player(asset, WrapMode.PingPong);
+        var player = Player(asset, LoopMode.PingPong);
 
         var fired = new List<float>();
         player.Marker += _ => fired.Add(player.CurrentTime);
@@ -285,7 +286,7 @@ public class TimelineIntegrationTests
     public void Failure_SeekBeyondEnd_ClampsAndFiresOnFinishedIfOnce()
     {
         var asset = Asset(4f, Array.Empty<TimelineTrack>());
-        var player = Player(asset, WrapMode.Once);
+        var player = Player(asset, LoopMode.Once);
 
         int finished = 0;
         player.OnFinished += () => finished++;
@@ -300,7 +301,7 @@ public class TimelineIntegrationTests
 
         player.Tick(0.5f);
         Assert.Equal(1, finished);
-        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, player.State);
     }
 
     [Fact]
@@ -309,7 +310,7 @@ public class TimelineIntegrationTests
         var player = TimelineTestPlayers.Create();
         player.Play();
         player.Tick(1f); // must not throw
-        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(TimelinePlaybackState.Playing, player.State);
         Assert.Equal(0f, player.CurrentTime);
     }
 
@@ -336,7 +337,7 @@ public class TimelineIntegrationTests
                 Marker("E", 0.875f),
             }
         );
-        var player = Player(asset, WrapMode.Loop);
+        var player = Player(asset, LoopMode.Loop);
 
         var log = new List<(int Tick, string Name)>();
         player.Marker += marker => log.Add((-1, marker.Id.Value)); // tick stamped below

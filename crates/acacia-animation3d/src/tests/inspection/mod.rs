@@ -76,9 +76,10 @@ fn ramp(server: &mut AssetServer, skeleton: AssetId, duration: f32, mode: LoopMo
         translations: Curve::new(
             vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(duration, Vec3::X)],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     crate::test_assets::load(server, id, &clip);
     id

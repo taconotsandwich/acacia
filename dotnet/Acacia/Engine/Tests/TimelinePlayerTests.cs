@@ -1,3 +1,4 @@
+using Acacia.Engine.Animation;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -42,9 +43,9 @@ public class TimelinePlayerTests
         IEnumerable<TimelineTrack>? tracks = null
     ) => Asset(duration, tracks, markers);
 
-    private static TimelinePlayer MakePlayer(TimelineDefinition asset, WrapMode wrap = WrapMode.Once)
+    private static TimelinePlayer MakePlayer(TimelineDefinition asset, LoopMode wrap = LoopMode.Once)
     {
-        var player = TimelineTestPlayers.Create(wrapMode: wrap);
+        var player = TimelineTestPlayers.Create(loopMode: wrap);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -57,7 +58,7 @@ public class TimelinePlayerTests
     public void NewPlayer_StartsStoppedAtTimeZero()
     {
         var p = MakePlayer(MakeAsset());
-        Assert.Equal(PlaybackState.Stopped, p.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, p.State);
         Assert.Equal(0f, p.CurrentTime);
     }
 
@@ -67,14 +68,14 @@ public class TimelinePlayerTests
         var p = MakePlayer(MakeAsset());
         p.InitialTime = 2.5f;
         p.Play();
-        Assert.Equal(PlaybackState.Playing, p.State);
+        Assert.Equal(TimelinePlaybackState.Playing, p.State);
         Assert.Equal(2.5f, p.CurrentTime, Tol);
     }
 
     [Fact]
     public void Tick_RejectsUndefinedWrapMode()
     {
-        var p = MakePlayer(MakeAsset(), (WrapMode)200);
+        var p = MakePlayer(MakeAsset(), (LoopMode)200);
         p.Play();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => p.Tick(0.1f));
@@ -91,7 +92,7 @@ public class TimelinePlayerTests
         p.Pause();
         p.Tick(1f);
         Assert.Equal(1f, p.CurrentTime, Tol); // frozen
-        Assert.Equal(PlaybackState.Paused, p.State);
+        Assert.Equal(TimelinePlaybackState.Paused, p.State);
 
         p.Play();
         p.Tick(0.5f);
@@ -105,7 +106,7 @@ public class TimelinePlayerTests
         p.Play();
         p.Tick(3f);
         p.Stop();
-        Assert.Equal(PlaybackState.Stopped, p.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, p.State);
         Assert.Equal(3f, p.CurrentTime, Tol);
     }
 
@@ -235,23 +236,57 @@ public class TimelinePlayerTests
     [Fact]
     public void Once_ClampsAndFiresOnFinishedThenStops()
     {
-        var p = MakePlayer(MakeAsset(duration: 2f), wrap: WrapMode.Once);
+        var p = MakePlayer(MakeAsset(duration: 2f), wrap: LoopMode.Once);
         int finished = 0;
         p.OnFinished += () => finished++;
 
         p.Play();
         p.Tick(5f); // past the end
 
-        Assert.Equal(PlaybackState.Stopped, p.State);
+        Assert.Equal(TimelinePlaybackState.Stopped, p.State);
+        Assert.Equal(PlaybackResult.Completed, p.Result);
         Assert.Equal(2f, p.CurrentTime, Tol);
         Assert.Equal(1, finished);
+    }
+
+    [Fact]
+    public void Result_FollowsThePlayback()
+    {
+        var p = MakePlayer(MakeAsset(duration: 2f), wrap: LoopMode.Once);
+        Assert.Equal(PlaybackResult.Unknown, p.Result);
+
+        p.Play();
+        Assert.Equal(PlaybackResult.Active, p.Result);
+        p.Pause();
+        Assert.Equal(PlaybackResult.Active, p.Result);
+        p.Stop();
+        Assert.Equal(PlaybackResult.Cancelled, p.Result);
+
+        p.Play();
+        p.Tick(5f);
+        p.Stop();
+        Assert.Equal(PlaybackResult.Completed, p.Result);
+    }
+
+    [Theory]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void Speed_RefusesWhatCannotPlayForward(float speed)
+    {
+        var p = MakePlayer(MakeAsset(duration: 2f), wrap: LoopMode.Once);
+        p.Speed = 2f;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.Speed = speed);
+
+        Assert.Equal(2f, p.Speed);
     }
 
     [Fact]
     public void Loop_WrapsToZeroAndClearsFiredMarkers()
     {
         var marker = Marker("Tick", 1f);
-        var p = MakePlayer(MakeAsset(duration: 2f, markers: new[] { marker }), wrap: WrapMode.Loop);
+        var p = MakePlayer(MakeAsset(duration: 2f, markers: new[] { marker }), wrap: LoopMode.Loop);
         int count = 0;
         p.Marker += _ => count++;
 
@@ -272,7 +307,7 @@ public class TimelinePlayerTests
     public void Loop_LargeDelta_ProcessesEveryForwardPass()
     {
         var marker = Marker("Tick", 1f);
-        var p = MakePlayer(MakeAsset(duration: 2f, markers: new[] { marker }), wrap: WrapMode.Loop);
+        var p = MakePlayer(MakeAsset(duration: 2f, markers: new[] { marker }), wrap: LoopMode.Loop);
         int count = 0;
         p.Marker += _ => count++;
 
@@ -286,7 +321,7 @@ public class TimelinePlayerTests
     [Fact]
     public void PingPong_ReversesDirectionAtBoundary()
     {
-        var p = MakePlayer(MakeAsset(duration: 2f), wrap: WrapMode.PingPong);
+        var p = MakePlayer(MakeAsset(duration: 2f), wrap: LoopMode.PingPong);
         p.Play();
         p.Tick(2.5f); // past end -> bounces back to (2 - 0.5) = 1.5
         Assert.Equal(1.5f, p.CurrentTime, Tol);
@@ -299,7 +334,7 @@ public class TimelinePlayerTests
     [Fact]
     public void PingPong_LargeDelta_ReflectsAcrossEveryBoundary()
     {
-        var p = MakePlayer(MakeAsset(duration: 2f), wrap: WrapMode.PingPong);
+        var p = MakePlayer(MakeAsset(duration: 2f), wrap: LoopMode.PingPong);
 
         p.Play();
         p.Tick(6.5f);
@@ -355,13 +390,13 @@ public class TimelinePlayerTests
         p.Tick(0.5f);
 
         // No exception; fired-set is internal but observable through stop+replay below.
-        Assert.Equal(PlaybackState.Playing, p.State);
+        Assert.Equal(TimelinePlaybackState.Playing, p.State);
 
         // After Stop, fired set clears; replay can re-cross.
         p.Stop();
         p.Play();
         p.Tick(3f);
-        Assert.Equal(PlaybackState.Playing, p.State);
+        Assert.Equal(TimelinePlaybackState.Playing, p.State);
     }
 
     [Fact]
@@ -403,8 +438,10 @@ public class TimelinePlayerTests
         p.Tick(0f); // same time
         Assert.Equal(0, count);
 
-        p.Speed = -1f;
-        p.Tick(1.5f); // backward across the marker
+        p.LoopMode = LoopMode.PingPong;
+        p.Tick(p.Duration - 2f); // to the end, past the marker
+        p.Tick(1.5f); // backward
+        p.Tick(p.Duration - 1.5f); // backward across the marker, to the start
         Assert.Equal(0, count);
     }
 }

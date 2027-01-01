@@ -94,8 +94,10 @@ fn nonlinear_marker_order_matches_large_and_small_updates_across_roots() {
 
 #[test]
 fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
-    let curve = Curve::try_normalized(
-        &[(0., 0.), (0.25, 1.), (0.5, 0.), (1., 1.)].map(|(time, value)| CurveKey::new(time, value)),
+    let curve = Curve::normalized(
+        [(0., 0.), (0.25, 1.), (0.5, 0.), (1., 1.)]
+            .map(|(time, value)| CurveKey::new(time, value))
+            .to_vec(),
         CurveInterpolation::Linear,
     )
     .unwrap();
@@ -208,8 +210,8 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
 #[test]
 fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
     let mut settings_list: Vec<TweenSettings> = Ease::BUILT_IN_ALL
-        .into_iter()
-        .map(|ease| TweenSettings {
+        .iter()
+        .map(|&ease| TweenSettings {
             ease,
             repeat: TweenRepeat::yoyo(2).unwrap(),
             ..Default::default()
@@ -223,10 +225,7 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
         Ease::out_elastic(2., 0.1).unwrap(),
         Ease::in_out_elastic(2., 0.1).unwrap(),
         Ease::CSS_EASE,
-        Ease::Steps {
-            count: 4,
-            position: acacia_tween::StepPosition::JumpEnd,
-        },
+        Ease::steps(4, acacia_tween::StepPosition::JumpEnd).unwrap(),
     ] {
         settings_list.push(TweenSettings {
             ease,
@@ -235,8 +234,8 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
         });
     }
     for curve in [
-        Curve::try_normalized(
-            &[
+        Curve::normalized(
+            vec![
                 CurveKey::hermite(0., 0., 0., 12.),
                 CurveKey::hermite(0.5, 0.5, -12., 12.),
                 CurveKey::hermite(1., 1., -12., 0.),
@@ -244,8 +243,8 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
             CurveInterpolation::CubicHermite,
         )
         .unwrap(),
-        Curve::try_normalized(
-            &[CurveKey::new(0., 0.4), CurveKey::new(1., 0.6)],
+        Curve::normalized(
+            vec![CurveKey::new(0., 0.4), CurveKey::new(1., 0.6)],
             CurveInterpolation::Linear,
         )
         .unwrap(),

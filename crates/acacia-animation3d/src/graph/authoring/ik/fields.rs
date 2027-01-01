@@ -1,5 +1,7 @@
 //! The fields each inverse kinematics kind has, and what each one takes.
 
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4};
+
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
 
 #[derive(Clone, Copy)]
@@ -107,8 +109,16 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
         field(Keys::PROPERTY_BONE_CHAIN, "Bone Chain", Spec::Bones),
         field(Keys::PROPERTY_CHAIN_WEIGHTS, "Chain Weights", Spec::Numbers),
         field(Keys::PROPERTY_TARGET_PARAM, "Target", VEC3),
-        field(Keys::PROPERTY_CLAMP_HORIZONTAL, "Horizontal Clamp", Spec::Number(90.0)),
-        field(Keys::PROPERTY_CLAMP_VERTICAL, "Vertical Clamp", Spec::Number(60.0)),
+        field(
+            Keys::PROPERTY_CLAMP_HORIZONTAL,
+            "Horizontal Clamp (Radians)",
+            Spec::Number(FRAC_PI_2),
+        ),
+        field(
+            Keys::PROPERTY_CLAMP_VERTICAL,
+            "Vertical Clamp (Radians)",
+            Spec::Number(FRAC_PI_3),
+        ),
         field(Keys::PROPERTY_SPEED, "Speed", Spec::Number(10.0)),
     ];
     const FOOT: &[Field] = &[
@@ -137,7 +147,11 @@ pub(super) fn fields(kind: &str) -> &'static [Field] {
         field(Keys::PROPERTY_ITERATIONS, "Iterations", Spec::Integer(8, U8_MAX)),
         field(Keys::PROPERTY_MASS_MULTIPLIER, "Mass Multiplier", Spec::Number(1.0)),
         field(Keys::PROPERTY_ALLOW_STRETCH, "Allow Stretch", Spec::Toggle(false)),
-        field(Keys::PROPERTY_MAX_ANGLE, "Maximum Angle", Spec::Number(45.0)),
+        field(
+            Keys::PROPERTY_MAX_ANGLE,
+            "Maximum Angle (Radians)",
+            Spec::Number(FRAC_PI_4),
+        ),
         field(Keys::PROPERTY_OVER_RELAXATION, "Over Relaxation", Spec::Number(1.3)),
         field(
             Keys::PROPERTY_ROOT_BEHAVIOR,

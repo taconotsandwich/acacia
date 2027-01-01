@@ -22,7 +22,7 @@ struct Track;
 
 fn runtime(mode: CurveInterpolation, keys: impl Iterator<Item = (f64, f64)>) -> Curve<f32> {
     let keyframes = keys.map(|(x, y)| CurveKey::new(x as f32, y as f32)).collect();
-    Curve::new(keyframes, mode)
+    acacia_curve::engine::curve_from_unchecked_keys(keyframes, mode)
 }
 
 impl CurveDomain for Track {

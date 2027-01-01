@@ -13,7 +13,7 @@ use acacia_script_host::engine::world_access;
 
 use super::*;
 use crate::authoring::BehaviorTaskCatalog;
-use crate::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
+use crate::engine::{BehaviorTaskField, NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
 use crate::script::{BehaviorClock, PausePolicy, TaskTarget};
 use crate::{BehaviorPlugin, BehaviorRuntimeSet};
 
@@ -136,16 +136,20 @@ struct SentryLeaves {
     during: Option<During>,
 }
 
-impl LeafProvider for SentryLeaves {
-    fn bind_leaves(table: &mut LeafTable<Self>) {
-        table.condition("Resting", |brain, _| brain.resting);
-        table.task("Report", |brain, cx| {
-            if let Some(during) = brain.during.take() {
-                let line = during(brain, cx);
-                note(cx, line);
-            }
-            LayerStatus::Running
-        });
+#[behavior_leaves]
+impl SentryLeaves {
+    #[condition("Resting")]
+    fn resting(brain: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> bool {
+        brain.leaves().resting
+    }
+
+    #[task("Report")]
+    fn report(brain: &mut AgentBrain<Self>, cx: &mut ScriptCtx<'_>) -> LayerStatus {
+        if let Some(during) = brain.leaves_mut().during.take() {
+            let line = during(brain, cx);
+            note(cx, line);
+        }
+        LayerStatus::Running
     }
 }
 
@@ -335,7 +339,7 @@ fn an_engine_task_runs_beside_the_leaves_of_a_rust_brain() {
     let node = post.node;
     assert_eq!(post.seen(node), 2);
 
-    post.sentry(|brain, _| brain.resting = true);
+    post.sentry(|brain, _| brain.leaves_mut().resting = true);
     assert_eq!(post.update(), ["tick post", "exit Preempted post", "heard Preempted"]);
     assert_eq!(post.journal.alive(), 0);
     let state = post.sentry(|brain, _| brain.current_state().map(str::to_string));
@@ -445,7 +449,7 @@ fn a_brain_opened_by_the_callback_that_destroys_its_entity_is_held_nowhere() {
 fn a_leaf_posts_feedback_to_its_own_brain() {
     let mut post = Post::watching("post");
     post.sentry(|brain, _| {
-        brain.during = Some(|brain, _| {
+        brain.leaves_mut().during = Some(|brain, _| {
             let own = brain.leaf_execution().expect("a task leaf has an activation");
             format!("posted {:?}", brain.post_feedback(own, FeedbackKind::new(4), 7))
         });
@@ -459,7 +463,7 @@ fn a_leaf_posts_feedback_to_its_own_brain() {
 fn a_leaf_replaces_the_graph_of_its_own_brain() {
     let mut post = Post::watching("post");
     post.sentry(|brain, _| {
-        brain.during = Some(|brain, cx| {
+        brain.leaves_mut().during = Some(|brain, cx| {
             let asked = brain.set_graph(cx, AssetRef::new(SECOND), false);
             format!("asked {asked:?} in {:?}", brain.current_state())
         });
@@ -477,7 +481,7 @@ fn a_brain_is_inspected_while_it_answers_a_leaf() {
 
     let mut post = Post::watching("post");
     post.sentry(|brain, _| {
-        brain.during = Some(|_, cx| {
+        brain.leaves_mut().during = Some(|_, cx| {
             let brains = world_access(cx)
                 .get_component::<BehaviorRuntimeSet>(cx.entity())
                 .expect("the node holds the brain");

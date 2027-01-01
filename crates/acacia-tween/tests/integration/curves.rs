@@ -5,11 +5,9 @@ fn key(time: f32, value: f32, tangent: f32) -> Key<f32> {
 }
 
 #[test]
-fn curves_preserve_nonuniform_key_spacing_tangents_and_ownership() {
-    let mut keys = [key(0.0, 0.0, 0.0), key(0.25, 0.0625, 0.5), key(1.0, 1.0, 2.0)];
-    let curve = Curve::try_normalized(&keys, Mode::CubicHermite).unwrap();
-    keys[1].value = 99.0;
-    assert_ne!(keys[1].value, curve.as_keys().unwrap()[1].value);
+fn curves_preserve_nonuniform_key_spacing_and_tangents() {
+    let keys = vec![key(0.0, 0.0, 0.0), key(0.25, 0.0625, 0.5), key(1.0, 1.0, 2.0)];
+    let curve = Curve::normalized(keys, Mode::CubicHermite).unwrap();
     for time in [0.0, 0.125, 0.25, 0.5, 0.875, 1.0] {
         assert!((curve.try_evaluate(time).unwrap() - time * time).abs() < 1e-6);
     }
@@ -44,7 +42,7 @@ fn malformed_curves_and_nonfinite_extrema_are_rejected() {
         vec![key(0.0, 0.0, f32::NAN), key(1.0, 1.0, 0.0)],
         vec![key(0.0, f32::MAX, f32::MAX), key(1.0, f32::MAX, -f32::MAX)],
     ] {
-        assert!(Curve::try_normalized(&keys, Mode::CubicHermite).is_err());
+        assert!(Curve::normalized(keys, Mode::CubicHermite).is_err());
     }
     assert!(Curve::bake(|_| f32::INFINITY, 2).is_err());
     assert!(Curve::bake(|t| t, 65_537).is_err());

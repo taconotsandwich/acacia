@@ -29,8 +29,8 @@ fn edits_nested_graphs_without_losing_settings_curves_effects_or_join_cursor() {
     .unwrap()
     .with(TweenSettings {
         curve: Some(
-            acacia_tween::Curve::try_normalized(
-                &[
+            acacia_tween::Curve::normalized(
+                vec![
                     acacia_tween::CurveKey::hermite(0., 0., 0., 0.),
                     acacia_tween::CurveKey::hermite(1., 1., 2., 2.),
                 ],

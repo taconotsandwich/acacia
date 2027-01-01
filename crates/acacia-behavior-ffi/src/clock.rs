@@ -1,5 +1,6 @@
 use crate::ffi_types::FfiBehaviorYield;
-use acacia_behavior::{BehaviorClock, BehaviorOutcome, ExecutionId, FeedbackRejected, PausePolicy};
+use acacia_behavior::engine::execution_from_bits;
+use acacia_behavior::{BehaviorClock, BehaviorOutcome, FeedbackRejected, PausePolicy};
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -115,9 +116,7 @@ pub extern "C" fn acacia_behavior_post_feedback(
         let owner = owner(entity, script_type_id, attachment_identity);
         let posted = with_instance_mut(owner, handle, |instance, _| {
             let outcome = BehaviorOutcome { kind, value };
-            Ok(instance
-                .vm_mut()
-                .post_feedback(ExecutionId::from_bits(execution), outcome))
+            Ok(instance.vm_mut().post_feedback(execution_from_bits(execution), outcome))
         });
         match posted {
             Ok(posted) => {

@@ -230,13 +230,36 @@ impl<'a, K: Knot> Path<'a, K> {
         catmull_rom_handle(previous, next)
     }
 
+    /// The in and out handles of a continuous point, turned onto one line through the
+    /// point: each keeps its length and both take the direction halfway between the two
+    /// tangents, so swapping them runs the same curve backwards. Tangents that already
+    /// oppose, a zero one beside any other, and two that point the same way read as they
+    /// are.
+    fn continuous_handles(&self, index: usize) -> [K::Vector; 2] {
+        let point = &self.points[index];
+        let (arriving, leaving) = (point.in_tangent(), point.out_tangent());
+        let (in_length, out_length) = (arriving.length(), leaving.length());
+        let lengths = in_length * out_length;
+        if lengths <= 0.0 || arriving.dot(leaving) <= -lengths * (1.0 - 1e-6) {
+            return [arriving, leaving];
+        }
+        let between = leaving / out_length - arriving / in_length;
+        let size = between.length();
+        if size <= 1e-6 {
+            return [arriving, leaving];
+        }
+        let direction = between / size;
+        [direction * -in_length, direction * out_length]
+    }
+
     /// The offset from point `index` to the handle of the segment it starts.
     pub fn out_handle(&self, index: usize) -> K::Vector {
         let point = &self.points[index];
         match point.mode() {
             SplineTangentMode::Linear => self.linear_handle(index, self.next(index)),
             SplineTangentMode::Auto => self.auto_handle(index),
-            SplineTangentMode::Continuous | SplineTangentMode::Broken => point.out_tangent(),
+            SplineTangentMode::Continuous => self.continuous_handles(index)[1],
+            SplineTangentMode::Broken => point.out_tangent(),
         }
     }
 
@@ -246,7 +269,8 @@ impl<'a, K: Knot> Path<'a, K> {
         match point.mode() {
             SplineTangentMode::Linear => self.linear_handle(index, self.previous(index)),
             SplineTangentMode::Auto => self.auto_handle(index) * -1.0,
-            SplineTangentMode::Continuous | SplineTangentMode::Broken => point.in_tangent(),
+            SplineTangentMode::Continuous => self.continuous_handles(index)[0],
+            SplineTangentMode::Broken => point.in_tangent(),
         }
     }
 
@@ -341,12 +365,12 @@ impl<'a, K: Knot> Path<'a, K> {
             points[segment] = match start.mode() {
                 SplineTangentMode::Linear => start,
                 SplineTangentMode::Auto => start.with_tangents(continuous, self.in_handle(segment), p01 - p0),
-                mode => start.with_tangents(mode, start.in_tangent(), p01 - p0),
+                mode => start.with_tangents(mode, self.in_handle(segment), p01 - p0),
             };
             points[end_index] = match end.mode() {
                 SplineTangentMode::Linear => end,
                 SplineTangentMode::Auto => end.with_tangents(continuous, p23 - p3, self.out_handle(end_index)),
-                mode => end.with_tangents(mode, p23 - p3, end.out_tangent()),
+                mode => end.with_tangents(mode, p23 - p3, self.out_handle(end_index)),
             };
             let point = K::at(middle).with_tangents(continuous, p012 - middle, p123 - middle);
             K::between(&start, &end, u, point)

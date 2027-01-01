@@ -58,23 +58,23 @@ impl State {
         match self.mode.clone() {
             Mode::Complete => {
                 self.value += 1;
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::Timer(seconds) => {
                 if step == 0 {
                     BehaviorStep::seconds(seconds)
                 } else {
                     self.value += 1;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::Phases => match step {
                 0 | 1 => BehaviorStep::next_fixed_update(),
                 2 | 3 => BehaviorStep::end_of_frame(),
                 4 => BehaviorStep::next_frame(),
-                _ => BehaviorStep::Complete,
+                _ => BehaviorStep::COMPLETE,
             },
-            Mode::Busy => BehaviorStep::Continue,
+            Mode::Busy => BehaviorStep::CONTINUE,
             Mode::Panic(target) => {
                 cx.destroy(target);
                 panic!("behavior failed");
@@ -82,59 +82,59 @@ impl State {
             Mode::Destroy(target) => {
                 if step == 0 {
                     cx.destroy(target);
-                    BehaviorStep::Continue
+                    BehaviorStep::CONTINUE
                 } else {
                     assert!(!cx.is_alive(target));
                     self.value += 1;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::Disable => {
                 if step == 0 {
                     cx.set_script_enabled(false);
-                    BehaviorStep::Continue
+                    BehaviorStep::CONTINUE
                 } else {
                     self.value += 1;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::Instantiate(target) => {
                 if step == 0 {
-                    BehaviorStep::Instantiate(target)
+                    BehaviorStep::instantiate(target)
                 } else {
-                    let entity = input.instantiated.expect("barrier result").unwrap();
+                    let entity = input.instantiated().expect("barrier result").unwrap();
                     assert!(cx.is_alive(entity));
                     self.result = Some(entity);
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::Missing(target) => {
                 if step == 0 {
-                    BehaviorStep::Instantiate(target)
+                    BehaviorStep::instantiate(target)
                 } else {
-                    assert!(input.instantiated.unwrap().is_err());
-                    BehaviorStep::Complete
+                    assert!(input.instantiated().unwrap().is_err());
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::RawInstantiate(target) => {
                 cx.instantiate(target).unwrap();
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::Cancel(handle) => {
                 handle.cancel();
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::Violate => {
                 let _ = cx.get::<Secret>();
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::Duplicate => {
                 cx.start_behavior();
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::Branch => {
                 if step == 6 {
-                    return BehaviorStep::Complete;
+                    return BehaviorStep::COMPLETE;
                 }
                 if step.is_multiple_of(2) {
                     self.value += step;
@@ -146,18 +146,18 @@ impl State {
             Mode::Parallel(probe) => {
                 probe.run(cx);
                 self.value += 1;
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::Trace(log, label) => {
                 log.lock().unwrap().push(label);
-                BehaviorStep::Complete
+                BehaviorStep::COMPLETE
             }
             Mode::UntilReady { target } => {
                 if step == 0 {
                     BehaviorStep::until(move |this: &Left, cx| this.0.value >= 2 && !cx.is_alive(target))
                 } else {
                     self.value += 10;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::UntilAlreadyTrue => {
@@ -166,7 +166,7 @@ impl State {
                     BehaviorStep::until(|this: &Left, cx| this.0.value == 5 && cx.is_alive(cx.entity()))
                 } else {
                     self.value += 1;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::DuringAlive { target } => {
@@ -174,7 +174,7 @@ impl State {
                     BehaviorStep::during(move |this: &Left, cx| this.0.value == 0 || cx.is_alive(target))
                 } else {
                     self.value += 20;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::DuringAlreadyFalse => {
@@ -182,7 +182,7 @@ impl State {
                     BehaviorStep::during(|this: &Left, cx| this.0.value > 0 && cx.is_alive(cx.entity()))
                 } else {
                     self.value += 1;
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
             Mode::PredicatePanic => BehaviorStep::until(|_: &Left, _| panic!("predicate boom")),
@@ -193,7 +193,7 @@ impl State {
                     handle.ready()
                 } else {
                     self.value = handle.asset(|t| t.text().len() as u32).unwrap_or(0);
-                    BehaviorStep::Complete
+                    BehaviorStep::COMPLETE
                 }
             }
         }

@@ -535,6 +535,8 @@
     <Compile Include="Animation/AnimationBool.cs" />
     <Compile Include="Animation/AnimationCheckpoint.cs" />
     <Compile Include="Animation/AnimationFade.cs" />
+    <Compile Include="Animation/AnimationGraphParameters.cs" />
+    <Compile Include="Animation/AnimationParameterKind.cs" />
     <Compile Include="Animation/AnimationFloat.cs" />
     <Compile Include="Animation/AnimationGuards.cs" />
     <Compile Include="Animation/AnimationInt.cs" />
@@ -559,6 +561,7 @@
     <Compile Include="Animation/PlaybackContribution.cs" />
     <Compile Include="Animation/PlaybackHandle.cs" />
     <Compile Include="Animation/PlaybackOwner.cs" />
+    <Compile Include="Animation/LoopMode.cs" />
     <Compile Include="Animation/PlaybackResult.cs" />
     <Compile Include="Animation/PlaybackStatus.cs" />
     <Compile Include="Animation/PlaybackStop.cs" />
@@ -610,7 +613,6 @@
     <Compile Include="Animation3D/AnimationNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationNodeKind.cs" />
     <Compile Include="Animation3D/AnimationParameterDescriptor.cs" />
-    <Compile Include="Animation3D/AnimationParameterKind.cs" />
     <Compile Include="Animation3D/AnimationPlaybackChannelNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationPose.cs" />
     <Compile Include="Animation3D/AnimationSelectNodeDescriptor.cs" />
@@ -640,7 +642,6 @@
     <Compile Include="Enablement/Animator3D.g.cs" />
     <Compile Include="Animation3D/AnimationPlayback.cs" />
     <Compile Include="Animation3D/Animator3D.Playback.cs" />
-    <Compile Include="Animation3D/LoopMode.cs" />
     <Compile Include="Animation3D/PoseParameterLookup.cs" />
     <Compile Include="Animation3D/Montage3DAsset.cs" />
   </ItemGroup>
@@ -2054,7 +2055,6 @@
     <Compile Include="Timeline/MethodCallBinder.cs" />
     <Compile Include="Timeline/NativeMethodTarget.cs" />
     <Compile Include="Timeline/NativeScriptMethods.cs" />
-    <Compile Include="Timeline/PlaybackState.cs" />
     <Compile Include="Timeline/TimelineActivationClip.cs" />
     <Compile Include="Timeline/CameraBlendTrackBinder.cs" />
     <Compile Include="Timeline/CameraCutTrackBinder.cs" />
@@ -2111,6 +2111,7 @@
     <Compile Include="Timeline/TimelinePlayer.ClipLifecycle.cs" />
     <Compile Include="Timeline/TimelinePlayer.Controls.cs" />
     <Compile Include="Timeline/TimelinePlayer.PropertyOwnership.cs" />
+    <Compile Include="Timeline/TimelinePlaybackState.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineClipReader.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />
@@ -2125,7 +2126,6 @@
     <Compile Include="Timeline/TimelineValidator.cs" />
     <Compile Include="Timeline/TrackGroup.cs" />
     <Compile Include="Timeline/TrackTypeId.cs" />
-    <Compile Include="Timeline/WrapMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="Timeline/Animation2DTimelineRegistration.cs" />
@@ -2188,19 +2188,18 @@
     <Compile Include="Tweening/TweenAxis.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />
     <Compile Include="Tweening/TweenTargetBinding.cs" />
-    <Compile Include="Tweening/TweenTargets.cs" />
     <Compile Include="Tweening/TweenTransformProperty.cs" />
     <Compile Include="Tweening/TweenTypedValue.cs" />
     <Compile Include="Tweening/TweenOutputBinding.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
-    <Compile Include="Tweening/TweenTargets.Audio.cs" />
+    <Compile Include="Tweening/TweenTarget.Audio.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
-    <Compile Include="Tweening/TweenTargets.Material.cs" />
+    <Compile Include="Tweening/TweenTarget.Material.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
-    <Compile Include="Tweening/TweenTargets.Camera.cs" />
+    <Compile Include="Tweening/TweenTarget.Camera.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="UI/CheckVisibilityOptions.cs" />

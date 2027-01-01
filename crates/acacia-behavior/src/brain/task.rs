@@ -13,13 +13,13 @@ use super::events::FeedbackKind;
 use crate::blackboard::Blackboard;
 use crate::engine::NATIVE_TASK_PREFIX;
 use crate::typed_task::{
-    AssetTypeLookup, BehaviorBindingProblem, BehaviorTaskConfigReader, BehaviorTaskField, BehaviorTaskTypeError,
-    TaskConfig, check_config, check_declaration,
+    AssetTypeLookup, BehaviorBindingProblem, BehaviorTaskConfigReader, BehaviorTaskField, TaskConfig, check_config,
+    check_declaration,
 };
 use crate::{ExecutionId, ExitCause, LayerStatus};
 
-/// A reusable leaf any graph can place as a typed task node. Each activation
-/// gets a new instance from the factory its type registered, so instance
+/// A reusable leaf any graph can place as a typed task node, declared with
+/// `#[behavior_task_type]`. Each activation gets a new instance, so instance
 /// fields are per-activation state: a re-entered node starts clean.
 pub trait BehaviorTask: Send + Sync + 'static {
     /// Runs once when the activation starts, before its first [`tick`](Self::tick).
@@ -112,58 +112,39 @@ type Bind = Arc<dyn Fn(&BehaviorTaskConfigReader<'_>) -> TaskFactory + Send + Sy
 /// configuration fields it declares, and how it makes one task per activation.
 #[derive(Clone)]
 pub struct BehaviorTaskType {
-    id: String,
+    id: &'static str,
     fields: Vec<BehaviorTaskField>,
     bind: Bind,
 }
 
 impl BehaviorTaskType {
-    /// Declares a task type without configuration. Identifiers under
-    /// `acacia.` are reserved for the engine's own tasks.
-    pub fn of<T: BehaviorTask>(id: &str, create: fn() -> T) -> Result<Self, BehaviorTaskTypeError> {
-        Self::declare(
-            id,
-            &[],
-            Arc::new(move |_: &BehaviorTaskConfigReader<'_>| {
-                Arc::new(move || Box::new(create()) as Box<dyn BehaviorTask>) as TaskFactory
-            }),
-        )
-    }
-
-    /// Declares a task type with typed configuration. At bind, `decode` reads
-    /// a node's validated configuration once; each activation then gets a new
-    /// task from `create`.
-    pub fn of_configured<T, C>(
-        id: &str,
-        fields: &[BehaviorTaskField],
-        decode: fn(&BehaviorTaskConfigReader<'_>) -> C,
-        create: fn(&C) -> T,
-    ) -> Result<Self, BehaviorTaskTypeError>
-    where
-        T: BehaviorTask,
-        C: Send + Sync + 'static,
-    {
-        Self::declare(
+    /// The task type `id`. At bind, `decode` reads a node's validated
+    /// configuration into a task once; each activation then gets a copy of it.
+    ///
+    /// # Panics
+    ///
+    /// When the identifier or the fields break the declaration rules.
+    /// `#[behavior_task_type]` refuses those at compile time.
+    pub fn declare<T: BehaviorTask + Clone>(
+        id: &'static str,
+        fields: Vec<BehaviorTaskField>,
+        decode: fn(&BehaviorTaskConfigReader<'_>) -> T,
+    ) -> Self {
+        assert!(
+            !id.starts_with(NATIVE_TASK_PREFIX),
+            "task type identifier '{id}' is reserved for the engine"
+        );
+        if let Err(error) = check_declaration(id, &fields) {
+            panic!("{error}");
+        }
+        Self {
             id,
             fields,
-            Arc::new(move |reader: &BehaviorTaskConfigReader<'_>| {
-                // Decoded once per bind: every activation of the node shares the value.
-                let config = decode(reader);
-                Arc::new(move || Box::new(create(&config)) as Box<dyn BehaviorTask>) as TaskFactory
+            bind: Arc::new(move |reader: &BehaviorTaskConfigReader<'_>| {
+                let task = decode(reader);
+                Arc::new(move || Box::new(task.clone()) as Box<dyn BehaviorTask>) as TaskFactory
             }),
-        )
-    }
-
-    fn declare(id: &str, fields: &[BehaviorTaskField], bind: Bind) -> Result<Self, BehaviorTaskTypeError> {
-        if id.starts_with(NATIVE_TASK_PREFIX) {
-            return Err(BehaviorTaskTypeError::ReservedId(id.to_string()));
         }
-        check_declaration(id, fields)?;
-        Ok(Self {
-            id: id.to_string(),
-            fields: fields.to_vec(),
-            bind,
-        })
     }
 
     /// Validates a node's configuration, and only then decodes it. `None`
@@ -174,7 +155,7 @@ impl BehaviorTaskType {
         asset_type: AssetTypeLookup<'_>,
         problems: &mut Vec<BehaviorBindingProblem>,
     ) -> Option<TaskFactory> {
-        check_config(&self.id, &self.fields, config, asset_type, problems)
+        check_config(self.id, &self.fields, config, asset_type, problems)
             .then(|| (self.bind)(&BehaviorTaskConfigReader::new(config, &self.fields)))
     }
 }
@@ -189,24 +170,36 @@ impl fmt::Debug for BehaviorTaskType {
     }
 }
 
+/// A task a graph can place, as `#[behavior_task_type]` declares it.
+pub trait DeclaredBehaviorTask: BehaviorTask {
+    /// The task type of its nodes.
+    fn task_type() -> BehaviorTaskType;
+}
+
 /// The task types a brain's graphs can place, by the identifier a typed task
 /// node names.
 #[derive(Clone, Debug, Default)]
 pub struct BehaviorTaskRegistry {
-    types: BTreeMap<String, BehaviorTaskType>,
+    types: BTreeMap<&'static str, BehaviorTaskType>,
+    duplicate: Option<&'static str>,
 }
 
 impl BehaviorTaskRegistry {
-    /// Registers a declared task type.
-    pub fn register(&mut self, task_type: BehaviorTaskType) -> Result<(), BehaviorTaskTypeError> {
-        if self.types.contains_key(&task_type.id) {
-            return Err(BehaviorTaskTypeError::DuplicateTaskType(task_type.id));
+    /// Registers the task type `T` declares.
+    pub fn register<T: DeclaredBehaviorTask>(&mut self) {
+        let task_type = T::task_type();
+        let id = task_type.id;
+        if self.types.insert(id, task_type).is_some() {
+            self.duplicate.get_or_insert(id);
         }
-        self.types.insert(task_type.id.clone(), task_type);
-        Ok(())
     }
 
     pub(super) fn get(&self, id: &str) -> Option<&BehaviorTaskType> {
         self.types.get(id)
+    }
+
+    /// The first identifier registered twice.
+    pub(super) fn duplicate(&self) -> Option<&'static str> {
+        self.duplicate
     }
 }

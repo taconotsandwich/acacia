@@ -80,15 +80,16 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     for (bone, angles) in [(0, [0.2, 0.8]), (1, [-0.8, -0.8])] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: Curve::new(vec![], CurveInterpolation::Linear),
+            translations: Curve::new(vec![], CurveInterpolation::Linear).unwrap(),
             rotations: Curve::new(
                 vec![
                     CurveKey::new(0.0, Quat::from_rotation_z(angles[0])),
                     CurveKey::new(1.0, Quat::from_rotation_z(angles[1])),
                 ],
                 CurveInterpolation::Linear,
-            ),
-            scales: Curve::new(vec![], CurveInterpolation::Linear),
+            )
+            .unwrap(),
+            scales: Curve::new(vec![], CurveInterpolation::Linear).unwrap(),
         });
     }
     let mut server = app.world.resource_mut::<AssetServer>();

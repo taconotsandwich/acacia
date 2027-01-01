@@ -3528,6 +3528,7 @@ acacia_status_code acacia_animator3d_set_float(acacia_entity entity, uint32_t pa
 acacia_status_code acacia_animator3d_set_bool(acacia_entity entity, uint32_t parameter, uint8_t value);
 acacia_status_code acacia_animator3d_set_int(acacia_entity entity, uint32_t parameter, int32_t value);
 acacia_status_code acacia_animator3d_set_trigger(acacia_entity entity, uint32_t parameter);
+acacia_status_code acacia_animation_graph3d_parameter_kind(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator3d_parameter_kind(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator3d_get_float(acacia_entity entity, uint32_t parameter, float* out);
 acacia_status_code acacia_animator3d_get_bool(acacia_entity entity, uint32_t parameter, uint8_t* out);
@@ -3663,9 +3664,9 @@ acacia_status_code acacia_animator2d_get_flip_x(acacia_entity entity, uint8_t* o
 acacia_status_code acacia_animator2d_set_flip_x(acacia_entity entity, uint8_t flip_x);
 acacia_status_code acacia_animator2d_get_flip_y(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator2d_set_flip_y(acacia_entity entity, uint8_t flip_y);
-acacia_status_code acacia_animator2d_play_track(acacia_entity entity, uint32_t track, const uint8_t* asset_id_ptr, uint8_t looped, uint8_t mix_blend, float speed, float fade_seconds, acacia_ffi_ease curve, uint64_t owner, acacia_playback_handle* out);
-acacia_status_code acacia_animator2d_play_track_options(acacia_entity entity, uint32_t track, const uint8_t* asset_id_ptr, uint8_t looped, uint8_t mix_blend, float alpha, float speed, float fade_seconds, acacia_ffi_ease curve, uint8_t hold_previous, uint8_t shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, uint64_t owner, acacia_playback_handle* out);
-acacia_status_code acacia_animator2d_then_track(acacia_entity entity, acacia_playback_handle predecessor, const uint8_t* asset_id_ptr, uint8_t looped, uint8_t mix_blend, float alpha, float speed, float fade_seconds, acacia_ffi_ease curve, uint8_t hold_previous, uint8_t shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, uint64_t owner, float delay, acacia_playback_handle* out);
+acacia_status_code acacia_animator2d_play_track(acacia_entity entity, uint32_t track, const uint8_t* asset_id_ptr, uint8_t looped, uint8_t mix_blend, float speed, uint8_t has_fade, float fade_seconds, acacia_ffi_ease curve, uint64_t owner, acacia_playback_handle* out);
+acacia_status_code acacia_animator2d_play_track_options(acacia_entity entity, uint32_t track, const uint8_t* asset_id_ptr, uint8_t looped, uint8_t mix_blend, float alpha, float speed, uint8_t has_fade, float fade_seconds, acacia_ffi_ease curve, uint8_t hold_previous, uint8_t shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, uint64_t owner, acacia_playback_handle* out);
+acacia_status_code acacia_animator2d_then_track(acacia_entity entity, acacia_playback_handle predecessor, const uint8_t* asset_id_ptr, uint8_t looped, uint8_t mix_blend, float alpha, float speed, uint8_t has_fade, float fade_seconds, acacia_ffi_ease curve, uint8_t hold_previous, uint8_t shortest_rotation, float event_threshold, float attachment_threshold, float draw_order_threshold, uint64_t owner, float delay, acacia_playback_handle* out);
 acacia_status_code acacia_animator2d_then_empty_track(acacia_entity entity, acacia_playback_handle predecessor, float fade_seconds, acacia_ffi_ease curve, float delay, acacia_playback_handle* out);
 acacia_status_code acacia_animator2d_set_mix(acacia_entity entity, const uint8_t* from_id_ptr, const uint8_t* to_id_ptr, float fade_seconds, acacia_ffi_ease curve);
 acacia_status_code acacia_animator2d_set_empty_track(acacia_entity entity, uint32_t track, float fade_seconds, acacia_ffi_ease curve);
@@ -3718,6 +3719,7 @@ acacia_status_code acacia_animator2d_set_float(acacia_entity entity, uint32_t pa
 acacia_status_code acacia_animator2d_set_bool(acacia_entity entity, uint32_t parameter, uint8_t value);
 acacia_status_code acacia_animator2d_set_int(acacia_entity entity, uint32_t parameter, int32_t value);
 acacia_status_code acacia_animator2d_set_trigger(acacia_entity entity, uint32_t parameter);
+acacia_status_code acacia_animation_graph2d_parameter_kind(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator2d_parameter_kind(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator2d_get_float(acacia_entity entity, uint32_t parameter, float* out);
 acacia_status_code acacia_animator2d_get_bool(acacia_entity entity, uint32_t parameter, uint8_t* out);
@@ -4672,7 +4674,6 @@ acacia_status_code acacia_readback_poll(uint64_t handle, uint8_t* out_status, ui
 acacia_status_code acacia_readback_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
 acacia_status_code acacia_readback_release(uint64_t handle);
 acacia_status_code acacia_curve_ease_evaluate(acacia_ffi_ease ease, float time, float* output);
-acacia_status_code acacia_curve_ease_validate(acacia_ffi_ease ease);
 acacia_status_code acacia_curve_validate_keys(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t shape, uint8_t normalized);
 acacia_status_code acacia_curve_sample(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t pre_extrapolation, uint8_t post_extrapolation, uint8_t shape, float time, acacia_ffi_curve_value* output);
 acacia_status_code acacia_curve_sample_derivative(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t pre_extrapolation, uint8_t post_extrapolation, uint8_t shape, float time, acacia_ffi_curve_value* output);

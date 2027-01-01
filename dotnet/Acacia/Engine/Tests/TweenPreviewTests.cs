@@ -24,7 +24,7 @@ public sealed class TweenPreviewTests
         try
         {
             var entity = Entity();
-            preview = TweenPreview.Begin(TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1));
+            preview = TweenPreview.Begin(TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.One, 1));
             preview.Seek(0.5);
         }
         finally
@@ -43,7 +43,7 @@ public sealed class TweenPreviewTests
             var entity = Entity();
             var transform = new Transform3D(entity);
             transform.LocalPosition = Vector3.UnitX * 4;
-            var target = TweenTargets.LocalPosition3D(entity);
+            var target = TweenTarget.LocalPosition3D(entity);
             var clip = TweenClip
                 .To(target, Vector3.UnitX * 10, 1)
                 .Append(TweenClip.To(target, Vector3.UnitX * 20, 1))
@@ -74,7 +74,7 @@ public sealed class TweenPreviewTests
                 File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip.json"))
             );
             var entity = Entity();
-            var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity));
+            var bindings = new TweenBindings().BindTarget("position", TweenTarget.LocalPosition3D(entity));
             using var preview = TweenPreview.Begin(clip, bindings);
             preview.Seek(1.75);
             Assert.Equal(11.5f, new Transform3D(entity).LocalPosition.X);
@@ -100,9 +100,9 @@ public sealed class TweenPreviewTests
             childTransform.LocalPosition = Vector3.UnitX;
             childTransform.LocalScale = new(2, 3, 4);
             var clip = TweenClip
-                .To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 15, 1)
-                .Join(TweenClip.To(TweenTargets.LocalPosition3D(parent), Vector3.UnitX * 14, 1))
-                .Join(TweenClip.To(TweenTargets.UniformScale3D(child), 8, 1));
+                .To(TweenTarget.WorldPosition3D(child), Vector3.UnitX * 15, 1)
+                .Join(TweenClip.To(TweenTarget.LocalPosition3D(parent), Vector3.UnitX * 14, 1))
+                .Join(TweenClip.To(TweenTarget.UniformScale3D(child), 8, 1));
             var live = clip.Play();
             Assert.Throws<TweenException>(() => TweenPreview.Begin(clip));
             live.Kill();
@@ -138,7 +138,7 @@ public sealed class TweenPreviewTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference AbandonPreview(Entity entity)
     {
-        var preview = TweenPreview.Begin(TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 10, 1));
+        var preview = TweenPreview.Begin(TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * 10, 1));
         preview.Seek(0.5);
         return new WeakReference(preview);
     }

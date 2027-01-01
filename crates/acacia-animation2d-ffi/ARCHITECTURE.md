@@ -59,7 +59,8 @@ Package: `acacia-animation2d`. Zone: runtime.
    (`Dispose`) removes the entry immediately.
 6. The parameter setters and getters of `Animator2D` take the number that
    `acacia-animation-ffi` interned the name as; owned parameters and
-   `acacia_animator2d_parameter_kind` take the name.
+   `acacia_animator2d_parameter_kind` take the name, as does
+   `acacia_animation_graph2d_parameter_kind`, which asks a loaded graph.
 7. Reads and checks of an animator borrow it. The first deferred write of a
    dispatch other than a parameter set copies the animator into the overlay,
    and later writes change that copy. A parameter set before that copy exists

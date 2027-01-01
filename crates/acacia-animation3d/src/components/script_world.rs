@@ -29,8 +29,8 @@ use crate::montage::Montage3D;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton3D;
 use acacia_animation_core::{
-    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, BoneIndex, GraphInstanceError,
-    MontageSectionError, SlotReplacement,
+    AnimationCheckpoint, AnimationCheckpointError, AnimationCheckpoints, AnimationPlayError, BoneIndex,
+    GraphInstanceError, MontageSectionError, SlotReplacement,
 };
 #[cfg(feature = "physics")]
 use acacia_animation_core::{RagdollState, RagdollTransitionError};
@@ -132,8 +132,8 @@ impl Animator3D {
     /// Play `montage` on its declared slot; `replacement` says what happens
     /// to a montage already holding the slot, and `on_owner_exit` how this one
     /// leaves when `owner` is released. The returned handle reads a refused
-    /// play as `Rejected`. `None`, and nothing played, when `speed` is not
-    /// finite or the montage is not loaded.
+    /// play as `Rejected`. Nothing plays when it fails: `speed` is not finite
+    /// or the montage is not loaded.
     pub fn play_montage(
         &mut self,
         montage: &AssetHandle<Montage3D>,
@@ -141,12 +141,12 @@ impl Animator3D {
         speed: f32,
         owner: PlaybackOwner,
         on_owner_exit: PlaybackStop,
-    ) -> Option<PlaybackHandle> {
-        let options = engine::check_play_montage(speed, owner, replacement, on_owner_exit).ok()?;
+    ) -> Result<PlaybackHandle, AnimationPlayError> {
+        let options = engine::check_play_montage(speed, owner, replacement, on_owner_exit)?;
         let id = montage.asset_ref().id();
         montage
             .asset(|loaded| engine::animator_play_montage(self, loaded, id, options))
-            .ok()
+            .map_err(|_| AnimationPlayError::MontageNotLoaded)
     }
 
     /// [`Self::play_montage`] under the interruption policy authored on
@@ -156,14 +156,14 @@ impl Animator3D {
         montage: &AssetHandle<Montage3D>,
         speed: f32,
         owner: PlaybackOwner,
-    ) -> Option<PlaybackHandle> {
+    ) -> Result<PlaybackHandle, AnimationPlayError> {
         let id = montage.asset_ref().id();
         montage
             .asset(|loaded| {
-                let options = engine::check_play_montage_authored(loaded, speed, owner).ok()?;
-                Some(engine::animator_play_montage(self, loaded, id, options))
+                let options = engine::check_play_montage_authored(loaded, speed, owner)?;
+                Ok(engine::animator_play_montage(self, loaded, id, options))
             })
-            .ok()?
+            .unwrap_or(Err(AnimationPlayError::MontageNotLoaded))
     }
 
     /// Jump the montage `handle` plays on `entity` to `section`. It stays

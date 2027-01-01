@@ -20,7 +20,7 @@ use sampling::{CurveKeySource, CurveSegmentHint, sample_keys, sample_keys_deriva
 pub use value::CurveValue;
 pub(crate) use value::{hermite_slope, hermite_turning_fractions};
 
-/// Maximum number of keys accepted by [`Curve::try_new`] and [`Curve::try_normalized`].
+/// Maximum number of keys accepted by [`Curve::new`] and [`Curve::normalized`].
 pub const MAX_CURVE_KEYS: usize = 65_536;
 
 /// Interpolation strategy applied between consecutive [`CurveKey`]s.
@@ -396,11 +396,9 @@ impl<T: Clone> CurveKeySource<T> for CurveStorage<T> {
 #[derive(Clone)]
 pub struct Curve<T> {
     storage: CurveStorage<T>,
-    pub interpolation: CurveInterpolation,
-    /// How the curve continues before its first key.
-    pub pre_extrapolation: CurveExtrapolation,
-    /// How the curve continues after its last key.
-    pub post_extrapolation: CurveExtrapolation,
+    interpolation: CurveInterpolation,
+    pre_extrapolation: CurveExtrapolation,
+    post_extrapolation: CurveExtrapolation,
 }
 
 /// Dynamically typed keyed curve evaluating through [`acacia_value::interpolate`].
@@ -444,8 +442,9 @@ impl<T: PartialEq + Clone> PartialEq for Curve<T> {
 }
 
 impl<T> Curve<T> {
-    /// Construct a curve, sorting keys by IEEE total order so lookup stays total and panic-free.
-    pub fn new(mut keys: Vec<CurveKey<T>>, interpolation: CurveInterpolation) -> Self {
+    /// A curve over keys an engine importer or codec vouches for, sorted by IEEE total order
+    /// so lookup stays total and panic-free.
+    pub(crate) fn from_unchecked_keys_internal(mut keys: Vec<CurveKey<T>>, interpolation: CurveInterpolation) -> Self {
         keys.sort_by(|a, b| a.time.total_cmp(&b.time));
         Self::with_storage(CurveStorage::Lossless(keys), interpolation)
     }
@@ -460,23 +459,33 @@ impl<T> Curve<T> {
         }
     }
 
-    /// Construct a lossless linear curve from keys, sorting them by timestamp.
-    pub fn from_keys(keys: Vec<CurveKey<T>>) -> Self {
-        Self::new(keys, CurveInterpolation::Linear)
+    /// How the curve blends between its keys.
+    pub fn interpolation(&self) -> CurveInterpolation {
+        self.interpolation
     }
 
-    /// Construct a lossless linear curve from `(time, value)` pairs, sorting them by timestamp.
-    pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {
-        let keys: Vec<_> = pairs
-            .into_iter()
-            .map(|(time, value)| CurveKey::new(time, value))
-            .collect();
-        Self::from_keys(keys)
+    /// How the curve continues before its first key.
+    pub fn pre_extrapolation(&self) -> CurveExtrapolation {
+        self.pre_extrapolation
     }
 
-    /// Construct a single-key constant curve holding `value`.
-    pub fn constant(value: T) -> Self {
-        Self::from_keys(vec![CurveKey::new(0.0, value)])
+    /// How the curve continues after its last key.
+    pub fn post_extrapolation(&self) -> CurveExtrapolation {
+        self.post_extrapolation
+    }
+
+    /// The same curve, continuing before its first key by `extrapolation`.
+    #[must_use]
+    pub fn with_pre_extrapolation(mut self, extrapolation: CurveExtrapolation) -> Self {
+        self.pre_extrapolation = extrapolation;
+        self
+    }
+
+    /// The same curve, continuing after its last key by `extrapolation`.
+    #[must_use]
+    pub fn with_post_extrapolation(mut self, extrapolation: CurveExtrapolation) -> Self {
+        self.post_extrapolation = extrapolation;
+        self
     }
 
     /// Construct a curve backed by an immutable compressed or external key store.
@@ -513,7 +522,7 @@ impl<T> Curve<T> {
     }
 
     /// Borrow lossless key storage, or `None` when backed by compressed storage.
-    pub fn as_keys(&self) -> Option<&[CurveKey<T>]> {
+    pub(crate) fn lossless_keys_internal(&self) -> Option<&[CurveKey<T>]> {
         match &self.storage {
             CurveStorage::Lossless(keys) => Some(keys),
             CurveStorage::Compressed(_) => None,
@@ -596,8 +605,8 @@ impl<T: Clone> Curve<T> {
         Some(key)
     }
 
-    /// Iterate over all keys in order.
-    pub fn keyframes(&self) -> CurveKeyIter<'_, T> {
+    /// The keys in order of time.
+    pub fn keys(&self) -> CurveKeyIter<'_, T> {
         CurveKeyIter {
             curve: self,
             index: 0,
@@ -606,7 +615,7 @@ impl<T: Clone> Curve<T> {
     }
 }
 
-/// Iterator returned by [`Curve::keyframes`].
+/// Iterator returned by [`Curve::keys`].
 pub struct CurveKeyIter<'a, T> {
     curve: &'a Curve<T>,
     index: usize,
@@ -634,18 +643,51 @@ impl<T: Clone> Iterator for CurveKeyIter<'_, T> {
 impl<T: Clone> ExactSizeIterator for CurveKeyIter<'_, T> {}
 
 impl<T: CurveValue> Curve<T> {
-    /// Strictly construct a non-empty lossless curve whose keys are finite, strictly increasing,
-    /// carry valid parameters, and have bounded Hermite extrema.
-    pub fn try_new(keys: &[CurveKey<T>], interpolation: CurveInterpolation) -> Result<Self, CurveError> {
-        validate_strict_keys(keys, interpolation, false)?;
-        Ok(Self::with_storage(CurveStorage::Lossless(keys.to_vec()), interpolation))
+    /// A curve through `keys`, sorted by time. Refused when a time, value or tangent is not
+    /// finite, two keys share a time, a weight lies outside `0..=1`, a Hermite segment
+    /// overflows, or there are more than [`MAX_CURVE_KEYS`]. No keys makes the empty curve,
+    /// which samples as zero.
+    pub fn new(keys: Vec<CurveKey<T>>, interpolation: CurveInterpolation) -> Result<Self, CurveError> {
+        Self::checked(keys, interpolation, false)
     }
 
-    /// Strictly construct a normalized `[0, 1]` lossless curve (`keys.len() >= 2`, endpoints at `0.0`
-    /// and `1.0`), as used by tweening curves.
-    pub fn try_normalized(keys: &[CurveKey<T>], interpolation: CurveInterpolation) -> Result<Self, CurveError> {
-        validate_strict_keys(keys, interpolation, true)?;
-        Ok(Self::with_storage(CurveStorage::Lossless(keys.to_vec()), interpolation))
+    /// A curve over `[0, 1]`, as tween easing takes: [`Curve::new`] with at least two keys,
+    /// the first at `0.0` and the last at `1.0`.
+    pub fn normalized(keys: Vec<CurveKey<T>>, interpolation: CurveInterpolation) -> Result<Self, CurveError> {
+        Self::checked(keys, interpolation, true)
+    }
+
+    fn checked(
+        keys: Vec<CurveKey<T>>,
+        interpolation: CurveInterpolation,
+        normalized: bool,
+    ) -> Result<Self, CurveError> {
+        let curve = Self::from_unchecked_keys_internal(keys, interpolation);
+        if let CurveStorage::Lossless(keys) = &curve.storage {
+            validate_strict_keys(keys, interpolation, normalized)?;
+        }
+        Ok(curve)
+    }
+
+    /// A linear curve through `keys`, sorted by time and checked as [`Curve::new`] does.
+    pub fn from_keys(keys: Vec<CurveKey<T>>) -> Result<Self, CurveError> {
+        Self::new(keys, CurveInterpolation::Linear)
+    }
+
+    /// A linear curve through `(time, value)` pairs, sorted by time and checked as
+    /// [`Curve::new`] does.
+    pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Result<Self, CurveError> {
+        Self::from_keys(
+            pairs
+                .into_iter()
+                .map(|(time, value)| CurveKey::new(time, value))
+                .collect(),
+        )
+    }
+
+    /// A single-key curve holding `value`, which must be finite.
+    pub fn constant(value: T) -> Result<Self, CurveError> {
+        Self::from_keys(vec![CurveKey::new(0.0, value)])
     }
 
     /// Validate that this curve is stored losslessly and satisfies normalized `[0, 1]` bounds.
@@ -724,7 +766,7 @@ impl Curve<f32> {
                 CurveKey::new(time, function(time))
             })
             .collect();
-        Self::try_normalized(&keys, CurveInterpolation::Linear)
+        Self::normalized(keys, CurveInterpolation::Linear)
     }
 }
 
@@ -733,20 +775,19 @@ fn validate_strict_keys<T: CurveValue>(
     interpolation: CurveInterpolation,
     normalized_endpoints: bool,
 ) -> Result<(), CurveError> {
-    let min_keys = if normalized_endpoints { 2 } else { 1 };
-    if keys.len() < min_keys {
+    if normalized_endpoints && keys.len() < 2 {
         return Err(CurveError::EmptyKeys);
     }
     if keys.len() > MAX_CURVE_KEYS {
         return Err(CurveError::TooManyKeys);
     }
+    if keys.iter().any(|key| !key.time.is_finite()) {
+        return Err(CurveError::NonFiniteTime);
+    }
     if normalized_endpoints && (keys[0].time != 0.0 || keys[keys.len() - 1].time != 1.0) {
         return Err(CurveError::InvalidEndpoints);
     }
     for key in keys {
-        if !key.time.is_finite() {
-            return Err(CurveError::NonFiniteTime);
-        }
         if !key.value.is_finite_value()
             || !key.in_tangent.as_ref().is_none_or(CurveValue::is_finite_value)
             || !key.out_tangent.as_ref().is_none_or(CurveValue::is_finite_value)
@@ -756,12 +797,9 @@ fn validate_strict_keys<T: CurveValue>(
         if !key.has_valid_weights() {
             return Err(CurveError::InvalidWeight);
         }
-        if let Some(ease) = key.ease {
-            ease.validate()?;
-        }
     }
     if keys.windows(2).any(|pair| pair[0].time >= pair[1].time) {
-        return Err(CurveError::UnsortedTime);
+        return Err(CurveError::DuplicateTime);
     }
     if interpolation == CurveInterpolation::CubicHermite {
         for pair in keys.windows(2) {
@@ -805,7 +843,7 @@ impl<T: Serialize + Clone> Serialize for Curve<T> {
         let human = serializer.is_human_readable();
         let keys: Vec<CurveKey<T>> = match &self.storage {
             CurveStorage::Lossless(keys) => keys.clone(),
-            CurveStorage::Compressed(_) => self.keyframes().collect(),
+            CurveStorage::Compressed(_) => self.keys().collect(),
         };
         let interpolation = !human || self.interpolation != CurveInterpolation::Linear;
         let pre_extrapolation = !human || !self.pre_extrapolation.is_clamp();
@@ -908,20 +946,13 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
                         "curve key {index} has a non-finite time"
                     )));
                 }
-                if let Some(ease) = key.ease
-                    && let Err(err) = ease.validate()
-                {
-                    return Err(de::Error::custom(alloc::format!(
-                        "curve key {index} has invalid ease: {err}"
-                    )));
-                }
                 if !key.has_valid_weights() {
                     return Err(de::Error::custom(alloc::format!(
                         "curve key {index} has a weight outside 0..=1"
                     )));
                 }
             }
-            let mut curve = Curve::new(keys, interpolation);
+            let mut curve = Curve::from_unchecked_keys_internal(keys, interpolation);
             curve.pre_extrapolation = pre_extrapolation;
             curve.post_extrapolation = post_extrapolation;
             Ok(curve)

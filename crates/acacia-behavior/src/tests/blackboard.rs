@@ -48,8 +48,18 @@ fn entries_change_in_place_and_go_on_remove_and_clear() {
 }
 
 #[test]
+fn a_key_may_take_its_name_from_data() {
+    let mut blackboard = Blackboard::default();
+    {
+        let authored = format!("tar{}", "get");
+        blackboard.set(BlackboardKey::new(&authored), 9_u32);
+    }
+
+    assert_eq!(blackboard.get(TARGET), Some(&9));
+}
+
+#[test]
 #[should_panic(expected = "a blackboard key needs a name")]
 fn a_key_needs_a_name() {
-    let name = String::from("   ").leak();
-    BlackboardKey::<u32>::new(name);
+    BlackboardKey::<u32>::new("   ");
 }

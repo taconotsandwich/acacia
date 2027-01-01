@@ -26,8 +26,8 @@ fn turning_clip(skeleton_id: AssetId) -> AnimationClip3D {
         })
         .unzip();
     clip.root_motion = Some(RootMotionTrack {
-        translations: Curve::new(translations, CurveInterpolation::Linear),
-        rotations: Curve::new(rotations, CurveInterpolation::Linear),
+        translations: Curve::new(translations, CurveInterpolation::Linear).unwrap(),
+        rotations: Curve::new(rotations, CurveInterpolation::Linear).unwrap(),
     });
     clip
 }

@@ -2,12 +2,10 @@
 //! parameter overrides, and state playback channels.
 
 use acacia_animation_core::engine::{
-    animation_restart_from_raw, animation_seek_events_from_raw, animation_sync_from_raw, check_fade_seconds,
-    check_play_state, check_seek_state, parameter_layout_kind_of,
+    animation_parameter_kind_raw, animation_restart_from_raw, animation_seek_events_from_raw, animation_sync_from_raw,
+    check_fade_seconds, check_play_state, check_seek_state, parameter_layout_kind_of,
 };
-use acacia_animation_core::{
-    AnimationFade, AnimationParameterKind, AnimationParameterName, FollowOnOptions, StateTarget,
-};
+use acacia_animation_core::{AnimationFade, AnimationParameterName, FollowOnOptions, StateTarget};
 use acacia_animation_ffi::parameter_access::ParameterValue;
 use acacia_animation2d::graph::AnimationGraph2D;
 use acacia_animation2d::{Animator2D, engine};
@@ -165,6 +163,47 @@ pub extern "C" fn acacia_animator2d_set_trigger(entity: FfiEntity, parameter: u3
     })
 }
 
+/// Read how the loaded graph `handle` holds declares the parameter `name`, as
+/// the animator's own lookup names kinds. `NotReady` while the graph is not
+/// loaded and `InvalidArgument` when it has none of that name.
+///
+/// # Safety
+///
+/// `name_ptr` must point to `name_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animation_graph2d_parameter_kind(
+    handle: u64,
+    name_ptr: *const u8,
+    name_len: i32,
+    out: Out<'_, u8>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let graph = acacia_scripting_core::assets::asset_handles()
+            .get(&handle)
+            .and_then(|untyped| untyped.value().handle().typed::<AnimationGraph2D>())
+            .and_then(|graph| graph.get());
+        let Some(graph) = graph else {
+            set_last_error("animation graph is not loaded");
+            return StatusCode::NotReady;
+        };
+        let Some(kind) = parameter_layout_kind_of(engine::graph_2d_parameter_layout(&graph), name) else {
+            set_last_error("unknown parameter");
+            return StatusCode::InvalidArgument;
+        };
+        out.write(animation_parameter_kind_raw(kind));
+        StatusCode::Ok
+    })
+}
+
 /// # Safety
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -195,13 +234,7 @@ pub unsafe extern "C" fn acacia_animator2d_parameter_kind(
                 return StatusCode::ComponentNotFound;
             };
             if let Some(kind) = parameter_layout_kind_of(engine::animator_2d_parameter_layout(&animator), name) {
-                out.write(match kind {
-                    AnimationParameterKind::Float => 0,
-                    AnimationParameterKind::Bool => 1,
-                    AnimationParameterKind::Int => 2,
-                    AnimationParameterKind::Trigger => 3,
-                    AnimationParameterKind::Vec3 => 4,
-                });
+                out.write(animation_parameter_kind_raw(kind));
                 return StatusCode::Ok;
             }
             let server = world.get_resource::<AssetServer>();
@@ -436,7 +469,7 @@ pub extern "C" fn acacia_animator2d_play_state(
         let owner = acacia_core::engine::playback_owner_from_raw(owner);
         let options = match check_play_state(fade, restart, sync, owner) {
             Ok(options) => options,
-            Err(message) => return invalid_argument(message),
+            Err(error) => return invalid_argument(&error.to_string()),
         };
 
         let e = Entity::from(entity);

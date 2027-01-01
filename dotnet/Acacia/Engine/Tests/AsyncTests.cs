@@ -56,6 +56,22 @@ public class AsyncTests : IDisposable
     }
 
     [Fact]
+    public void Seconds_Of_Zero_Resumes_In_The_Next_Frame()
+    {
+        bool resumed = false;
+
+        RunAsync(async () =>
+        {
+            await global::Acacia.Engine.Acacia.Seconds(0f);
+            resumed = true;
+        });
+
+        Assert.False(resumed);
+        ContinuationScheduler.Tick();
+        Assert.True(resumed);
+    }
+
+    [Fact]
     public void Seconds_Rejects_Invalid_Durations()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>

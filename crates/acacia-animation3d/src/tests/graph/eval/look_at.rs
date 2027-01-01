@@ -20,13 +20,14 @@ fn look_at_nodes(config: LookAtConfig) -> Vec<GraphNode> {
     ]
 }
 
+/// A look-at limited to `horizontal` and `vertical` degrees.
 fn config(weight: f32, speed: f32, horizontal: f32, vertical: f32) -> LookAtConfig {
     LookAtConfig {
         bone_chain: vec![0],
         chain_weights: vec![weight],
         target_param: 0,
-        clamp_horizontal: horizontal,
-        clamp_vertical: vertical,
+        clamp_horizontal: horizontal.to_radians(),
+        clamp_vertical: vertical.to_radians(),
         speed,
     }
 }

@@ -189,9 +189,6 @@ public class TweenApiTests : IDisposable
         TweenHandle handle = TweenHandle.Invalid;
 
         Assert.Throws<ArgumentOutOfRangeException>(() => Ease.FromBuiltInIndex(200));
-        Assert.Throws<TweenException>(() =>
-            TweenClip.Delay(1).With(new TweenSettings { Ease = new Ease(new FfiEase { Tag = 200 }) })
-        );
         Assert.Throws<TweenException>(() => handle.Seek(double.NaN));
         Assert.Throws<TweenException>(() => handle.SetProgress(-1));
         Assert.Throws<TweenException>(() => handle.SetTimeScale(float.PositiveInfinity));

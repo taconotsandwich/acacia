@@ -7,8 +7,8 @@ use super::{
     probe_type, task, tree,
 };
 use crate::BtNodeKind;
+use crate::engine::{BehaviorTaskField, BehaviorTaskTypeError};
 use crate::engine::{NativeTaskSet, NativeTaskType};
-use crate::script::{BehaviorTaskField, BehaviorTaskTypeError};
 use crate::typed_task::BehaviorBindingProblemKind as Kind;
 
 #[derive(Clone, Debug, Default, acacia_ecs::Component)]

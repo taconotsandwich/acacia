@@ -97,8 +97,8 @@ use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,
 };
+use acacia_behavior::engine::BehaviorTaskField;
 use acacia_behavior::engine::{NativeTask, NativeTaskContext, NativeTaskSet, NativeTaskType};
-use acacia_behavior::script::BehaviorTaskField;
 use acacia_behavior::{BehaviorRuntimeSet, LayerStatus};
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
 use acacia_core::{AssetId, Entity};

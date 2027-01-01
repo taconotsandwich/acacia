@@ -5,7 +5,7 @@
 //! traits and types are defined by `acacia-script-host`.
 
 pub use acacia_app::script::Time;
-pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep};
+pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep, InstantiateError};
 pub use acacia_script_host::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
     OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, Start, Update,

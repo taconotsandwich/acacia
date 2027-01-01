@@ -1,6 +1,7 @@
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use crate::{Ease, EaseDirection};
+use crate::{CurveError, Ease, EaseDirection, StepPosition};
 
 fn assert_close(actual: f32, expected: f32, what: &str) {
     assert!((actual - expected).abs() < 1e-5, "{what}: {actual} != {expected}");
@@ -40,7 +41,7 @@ fn ease_directions_decode_from_their_wire_bytes() {
 
 #[test]
 fn every_built_in_ease_is_found_by_its_own_name() {
-    for ease in Ease::BUILT_IN_ALL {
+    for &ease in Ease::BUILT_IN_ALL {
         let name = ease.built_in_name().unwrap_or_else(|| panic!("{ease:?} has no name"));
         assert_eq!(Ease::from_name(name), Some(ease), "{name}");
     }
@@ -149,10 +150,50 @@ fn a_bezier_whose_rise_degenerates_to_a_quadratic_reports_its_single_turn() {
 
 #[test]
 fn built_in_indices_round_trip_and_parameterized_eases_have_none() {
-    for (index, ease) in Ease::BUILT_IN_ALL.into_iter().enumerate() {
+    for (index, ease) in Ease::BUILT_IN_ALL.iter().copied().enumerate() {
         assert_eq!(ease.built_in_index(), Some(index as u8));
         assert_eq!(Ease::from_built_in_index(index as u8), Some(ease));
     }
     assert_eq!(Ease::CSS_EASE.built_in_index(), None);
     assert_eq!(Ease::back(EaseDirection::In, 1.0).unwrap().built_in_index(), None);
+}
+
+#[test]
+fn a_saved_ease_reads_back_and_one_with_bad_parameters_is_refused() {
+    let saved = [
+        (Ease::InOutQuad, r#""InOutQuad""#),
+        (
+            Ease::steps(3, StepPosition::JumpEnd).unwrap(),
+            r#"{"Steps":{"count":3,"position":"JumpEnd"}}"#,
+        ),
+        (
+            Ease::back(EaseDirection::Out, 0.5).unwrap(),
+            r#"{"Back":{"direction":"Out","overshoot":0.5}}"#,
+        ),
+    ];
+    for (ease, text) in saved {
+        assert_eq!(serde_json::to_string(&ease).unwrap(), text);
+        assert_eq!(serde_json::from_str::<Ease>(text).unwrap(), ease);
+    }
+    for (text, error) in [
+        (
+            r#"{"Back":{"direction":"Out","overshoot":-0.5}}"#,
+            CurveError::NegativeOvershoot,
+        ),
+        (
+            r#"{"Elastic":{"direction":"In","amplitude":0.0,"period":1.0}}"#,
+            CurveError::InvalidAmplitude,
+        ),
+        (
+            r#"{"CubicBezier":{"x1":2.0,"y1":0.0,"x2":0.5,"y2":1.0}}"#,
+            CurveError::InvalidBezierX,
+        ),
+        (
+            r#"{"Steps":{"count":0,"position":"JumpEnd"}}"#,
+            CurveError::InvalidStepCount,
+        ),
+    ] {
+        let refused = serde_json::from_str::<Ease>(text).unwrap_err().to_string();
+        assert!(refused.contains(&error.to_string()), "{text}: {refused}");
+    }
 }

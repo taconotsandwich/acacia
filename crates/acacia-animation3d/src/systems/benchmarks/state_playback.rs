@@ -64,9 +64,10 @@ pub(in crate::systems) fn ramp(server: &mut AssetServer, duration: f32, loop_mod
                 CurveKey::new(duration, Vec3::new(duration, height, 0.0)),
             ],
             CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
-        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        )
+        .unwrap(),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear).unwrap(),
     });
     super::assets::load(server, id, &clip);
     id

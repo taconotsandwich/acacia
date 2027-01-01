@@ -44,7 +44,7 @@ impl Searched {
     /// before. Every value is the one a fresh read gives.
     fn searches(&self, interpolation: CurveInterpolation, times: impl IntoIterator<Item = f32>) -> usize {
         let clamp = CurveExtrapolation::Clamp;
-        let curve = Curve::new(self.keys.clone(), interpolation);
+        let curve = crate::engine::curve_from_unchecked_keys(self.keys.clone(), interpolation);
         let mut hint = CurveSegmentHint::default();
         self.searches.set(0);
         for time in times {
@@ -157,10 +157,9 @@ fn curve() -> impl Strategy<Value = Curve<f32>> {
         prop::sample::select(&EXTRAPOLATIONS[..]),
     )
         .prop_map(|(keys, interpolation, pre, post)| {
-            let mut curve = Curve::new(keys, interpolation);
-            curve.pre_extrapolation = pre;
-            curve.post_extrapolation = post;
-            curve
+            crate::engine::curve_from_unchecked_keys(keys, interpolation)
+                .with_pre_extrapolation(pre)
+                .with_post_extrapolation(post)
         })
 }
 

@@ -41,6 +41,22 @@ public class AgentBrainValidatorTests
     }
 
     [Fact]
+    public void Brain_DeltaTime_IsZeroOutsideATick()
+    {
+        var brain = DetachedScripts.Create<DetachedBrain>();
+        float frame = Time.DeltaTime;
+        Time.DeltaTime = 0.5f;
+        try
+        {
+            Assert.Equal(0f, brain.LeafSeconds);
+        }
+        finally
+        {
+            Time.DeltaTime = frame;
+        }
+    }
+
+    [Fact]
     public void Brain_Graph_IsHeldInTheScriptBlob()
     {
         var brain = DetachedScripts.Create<DetachedBrain>();

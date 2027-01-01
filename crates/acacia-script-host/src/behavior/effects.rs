@@ -83,13 +83,7 @@ impl DeferredInstantiation {
             scope.commit();
             script_commands::flush_core_commands(world);
             if let Some(store) = world.get_component::<Behaviors>(self.entity) {
-                store.deliver(
-                    self.owner,
-                    &self.handle,
-                    BehaviorInput {
-                        instantiated: Some(result),
-                    },
-                );
+                store.deliver(self.owner, &self.handle, BehaviorInput::of_instantiation(result));
             }
         });
         if outcome.is_err() {

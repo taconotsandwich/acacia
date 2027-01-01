@@ -25,11 +25,12 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_value::Value;
 use glam::{Mat4, Quat, Vec3};
 
-fn curve<T: Serialize>(a: T, b: T) -> Curve<T> {
+fn curve<T: Serialize + acacia_curve::CurveValue>(a: T, b: T) -> Curve<T> {
     Curve::new(
         vec![CurveKey::new(0.0, a), CurveKey::new(5.0, b)],
         CurveInterpolation::Linear,
     )
+    .unwrap()
 }
 
 struct Fixture {
@@ -133,8 +134,8 @@ fn fixture() -> Fixture {
                     bone_chain: vec![0],
                     chain_weights: vec![1.0],
                     target_parameter: AnimationParameterId(2),
-                    clamp_horizontal: 45.0,
-                    clamp_vertical: 30.0,
+                    clamp_horizontal: 45_f32.to_radians(),
+                    clamp_vertical: 30_f32.to_radians(),
                     speed: 2.0,
                 },
             },

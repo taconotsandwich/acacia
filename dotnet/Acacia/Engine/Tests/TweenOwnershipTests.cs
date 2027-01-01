@@ -9,7 +9,7 @@ public sealed class TweenOwnershipTests
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 
     private static TweenClip Move(Entity entity, float to, double duration = 1) =>
-        TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * to, duration, Manual);
+        TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * to, duration, Manual);
 
     private static float X(Entity entity) => new Transform3D(entity).LocalPosition.X;
 
@@ -134,7 +134,7 @@ public sealed class TweenOwnershipTests
                     spare.Kill();
                 var next = TweenClip
                     .FromTo(
-                        TweenTargets.LocalPosition3D(entity),
+                        TweenTarget.LocalPosition3D(entity),
                         Vector3.Zero,
                         Vector3.UnitX * 20,
                         1,
@@ -172,13 +172,13 @@ public sealed class TweenOwnershipTests
         WithWorld(entity =>
         {
             new Transform3D(entity).LocalScale = new(2, 3, 4);
-            var scale = TweenClip.To(TweenTargets.UniformScale3D(entity), 10f, 1, Manual with { Delay = 1 }).Play();
+            var scale = TweenClip.To(TweenTarget.UniformScale3D(entity), 10f, 1, Manual with { Delay = 1 }).Play();
             scale.Seek(1.5);
             scale.Seek(0);
             Assert.Equal(new Vector3(2, 3, 4), new Transform3D(entity).LocalScale);
             var explicitStart = TweenClip
                 .FromTo(
-                    TweenTargets.LocalPosition3D(entity),
+                    TweenTarget.LocalPosition3D(entity),
                     Vector3.UnitX * 50,
                     Vector3.UnitX * 100,
                     1,
@@ -206,7 +206,7 @@ public sealed class TweenOwnershipTests
             var child = NativeMethods.acacia_node_create_with_dimension(2);
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
             var handle = TweenClip
-                .To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 10, 1)
+                .To(TweenTarget.WorldPosition3D(child), Vector3.UnitX * 10, 1)
                 .Append(Move(parent, 100, 0))
                 .With(Manual)
                 .Play();

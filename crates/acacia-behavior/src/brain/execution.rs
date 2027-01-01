@@ -6,14 +6,13 @@ use acacia_core::Entity;
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_script_host::engine::{host_resource, push_world_command, script_attachment, world_access};
 
+use super::error::AgentBrainError;
 use crate::ecs::{BehaviorInstanceHandle, BehaviorOwner};
 use crate::engine::{
     BehaviorSeam, InstanceState, NativeTaskBindError, NativeTaskBindings, Operation, Progress, TaskCommand, TaskWorld,
 };
 use crate::typed_task::AssetTypeLookup;
-use crate::{
-    BehaviorClock, BehaviorGraph, BehaviorOutcome, ExecutionId, ExitCause, FeedbackRejected, PausePolicy, VmError,
-};
+use crate::{BehaviorClock, BehaviorGraph, BehaviorOutcome, ExecutionId, ExitCause, FeedbackRejected, PausePolicy};
 
 /// The seam the world's `BehaviorPlugin` inserted, or that of a world without
 /// one.
@@ -67,9 +66,10 @@ impl Execution {
 
     /// Runs one operation of the VM and the engine tasks it answers, up to
     /// the yield the brain answers. The instance is free again by then.
-    pub(super) fn run(&self, cx: &ScriptCtx<'_>, operation: Operation<'_>) -> Result<Progress, VmError> {
+    pub(super) fn run(&self, cx: &ScriptCtx<'_>, operation: Operation<'_>) -> Result<Progress, AgentBrainError> {
         let push = pusher(cx);
         (self.seam.run)(self.handle(), &TaskWorld::deferred(world_access(cx), &push), operation)
+            .map_err(AgentBrainError::of_vm)
     }
 
     /// Gives up the operation the VM is suspended in, if any.
@@ -86,12 +86,12 @@ impl Execution {
         clock: BehaviorClock,
         tick_interval: u32,
         pause_policy: PausePolicy,
-    ) -> Result<(), VmError> {
-        (self.seam.configure_clock)(self.handle(), clock, tick_interval, pause_policy)
+    ) -> Result<(), AgentBrainError> {
+        (self.seam.configure_clock)(self.handle(), clock, tick_interval, pause_policy).map_err(AgentBrainError::of_vm)
     }
 
-    pub(super) fn set_paused(&self, paused: bool) -> Result<(), VmError> {
-        (self.seam.set_paused)(self.handle(), paused)
+    pub(super) fn set_paused(&self, paused: bool) -> Result<(), AgentBrainError> {
+        (self.seam.set_paused)(self.handle(), paused).map_err(AgentBrainError::of_vm)
     }
 
     pub(super) fn post_feedback(

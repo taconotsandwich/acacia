@@ -1329,6 +1329,7 @@ dependencies = [
  "acacia-loader",
  "acacia-script-host",
  "acacia-script-rs",
+ "acacia-script-rs-derive",
  "acacia-scripting-core",
  "acacia-tree",
  "base64 0.23.1",

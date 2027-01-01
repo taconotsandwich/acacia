@@ -305,7 +305,7 @@ public class TimelinePlayerExtrapolationTests
     /// <summary>Tick to <paramref name="time"/> in <see cref="Step"/> ticks, flushing after each.</summary>
     private static void PlayTo(TimelinePlayer player, float time)
     {
-        while (player.CurrentTime < time && player.State == PlaybackState.Playing)
+        while (player.CurrentTime < time && player.State == TimelinePlaybackState.Playing)
         {
             player.Tick(Step);
             ((ILateUpdate)player).LateUpdate();

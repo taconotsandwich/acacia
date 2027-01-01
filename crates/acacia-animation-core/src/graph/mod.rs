@@ -19,6 +19,6 @@ pub use parameter::{
 };
 pub use parameter_name::AnimationParameterName;
 pub use state::{
-    AnimationFade, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync, FollowOnOptions,
-    MAX_FOLLOW_ONS, PlayStateOptions, StateTarget,
+    AnimationFade, AnimationPlayError, AnimationRestart, AnimationSeekEvents, AnimationState, AnimationSync,
+    FollowOnOptions, MAX_FOLLOW_ONS, PlayStateOptions, StateTarget,
 };

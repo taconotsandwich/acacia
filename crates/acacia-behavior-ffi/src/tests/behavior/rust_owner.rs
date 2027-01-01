@@ -2,7 +2,7 @@
 //! registers ends one that its script did not.
 
 use acacia_app::App;
-use acacia_behavior::script::{AgentBrain, BehaviorGraph, LeafProvider, LeafTable};
+use acacia_behavior::script::{AgentBrain, BehaviorGraph, behavior_leaves};
 use acacia_behavior::{BehaviorPlugin, BtNodeKind, ExitCause, LayerStatus};
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::value::{Table, Value};
@@ -21,9 +21,11 @@ use super::owner_end::{Exits, HOLD, Witness, register_hold};
 #[derive(Clone, Default)]
 struct Leaves;
 
-impl LeafProvider for Leaves {
-    fn bind_leaves(table: &mut LeafTable<Self>) {
-        table.task("Ready", |_, _| LayerStatus::Running);
+#[behavior_leaves]
+impl Leaves {
+    #[task("Ready")]
+    fn ready(_: &mut AgentBrain<Self>, _: &mut ScriptCtx<'_>) -> LayerStatus {
+        LayerStatus::Running
     }
 }
 

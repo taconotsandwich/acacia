@@ -28,9 +28,9 @@ Package: `acacia-behavior`. Zone: runtime.
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
 | `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance` (a VM and its native tasks) and the `BehaviorInstanceHandle` that shares and locks one, `BehaviorOwner`, `BehaviorPlugin` |
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
-| `brain` | `AgentBrain` for Rust scripts: `LeafTable` and `LeafProvider`, `BehaviorTask` and `BehaviorTaskContext`, `BehaviorTaskType` and `BehaviorTaskRegistry`, `TaskTarget`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data`; inside, `binding` pairs each leaf with what answers it, `drive` answers the yields of one operation, and `execution` is the brain's hold on its instance |
+| `brain` | `AgentBrain` for Rust scripts: `BehaviorTask` and `BehaviorTaskContext`, the `LeafTable`, `LeafProvider`, `BehaviorTaskType`, `BehaviorTaskRegistry` and `BehaviorTaskValue` the macros implement and fill, `TaskTarget`, the event args, `BehaviorContractError`, and the graph asset read through `ScriptCtx::load_data`; inside, `binding` pairs each leaf with what answers it, `drive` answers the yields of one operation, and `execution` is the brain's hold on its instance |
 | `typed_task`, `blackboard` | What a typed task binds and runs through in any host: `TaskConfig` (the configuration wire format), `BehaviorTaskField`, `BehaviorTaskConfigReader`, the identifier rule, binding problems and `TaskActivations`; `Blackboard` and `BlackboardKey` |
-| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld` (a task's component, resource and liveness reads, and its writes), and the `NativeTaskRuntime` of each `BehaviorInstance`; with `native-scripts`, `BehaviorSeam`, the resource of host functions that open, run and end a Rust brain's instance. `src/script.rs` holds the opt-in script re-exports |
+| `engine` | Cross-crate `BehaviorGraph` decode and inspection helpers (`behavior_graph_*`); the native task host: `NativeTask`, `NativeTaskContext`, `NativeTaskType` (an id under `acacia.`, the components its tasks write and, with `graph-authoring`, its catalog listing), the `NativeTaskSet` resource of a world's types and its `NativeTaskBindings`, `TaskWorld` (a task's component, resource and liveness reads, and its writes), and the `NativeTaskRuntime` of each `BehaviorInstance`; the numbers of `ExecutionId`s and the typed task fields and reader for the C ABI; with `native-scripts`, `BehaviorSeam`, the resource of host functions that open, run and end a Rust brain's instance. `src/script.rs` holds the opt-in script re-exports |
 
 ## Key types
 
@@ -43,7 +43,9 @@ Package: `acacia-behavior`. Zone: runtime.
 - `BehaviorRuntimeSet`: the brains on one entity, by `BehaviorInstanceId`, each
   of a `BehaviorOwner` (entity, script type, attachment identity).
 - `AgentBrain<L>`: a `#[script]` type's field, with a handle to its instance.
-  `L: LeafProvider` binds the leaves as fns over the brain and its task types.
+  `L` is the type whose `#[behavior_leaves]` impl block names the leaves and
+  task types; `leaves` and `leaves_mut` reach it.
+- `BlackboardKey<T>`: a typed key over a name known at build time or at run time.
 
 ## Flow
 
@@ -111,7 +113,7 @@ Package: `acacia-behavior`. Zone: runtime.
 - `acacia-core`, `acacia-ecs`, `acacia-app` and `uuid`. `graph-authoring` adds
   `acacia-graph`, `acacia-binary`, `base64`, `serde` and `serde_json`;
   `inspection` `acacia-inspection` and `acacia-binary`; `native-scripts`
-  `acacia-script-host`, `acacia-tree`, `acacia-binary` and `base64`.
+  `acacia-script-host`, `-script-rs-derive`, `-tree`, `-binary` and `base64`.
 - Dependents: `acacia-behavior-ffi`, `-editor`, `-animation`, `acacia-runtime`,
   `acacia-graph-import`, `acacia-graph-editor`, `acacia` (as `behavior`).
 
@@ -142,6 +144,7 @@ Package: `acacia-behavior`. Zone: runtime.
 - `authoring::BehaviorGraphCompiler` (`acacia-graph-import`);
   `BehaviorGraphSchema` and `authored_revision` (`acacia-graph-editor`).
 - `inspection::behavior_inspection_provider` (`acacia.behavior` domain).
-- `script`: `BehaviorGraph`, the status, clock and policy enums, the task
-  fields, reader and blackboard and, with `native-scripts`, the `brain` items.
-  It cannot build or inspect a graph's nodes: graphs come from the editor.
+- `script`: `BehaviorGraph`, the status, clock and policy enums, the blackboard
+  and, with `native-scripts`, the `brain` items and the two macros. It names
+  neither the VM nor a graph's nodes: graphs come from the editor.
+- `__private`: what the code of those macros names.

@@ -133,7 +133,7 @@ fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> O
         speed,
         blend_in,
         blend_out,
-        curve: Curve::new(keyframes, timeline_interpolation_mode(clip)),
+        curve: acacia_curve::engine::curve_from_unchecked_keys(keyframes, timeline_interpolation_mode(clip)),
     })
 }
 
@@ -160,7 +160,7 @@ fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampl
         speed,
         blend_in,
         blend_out,
-        curve: Curve::new(keyframes, timeline_interpolation_mode(clip)),
+        curve: acacia_curve::engine::curve_from_unchecked_keys(keyframes, timeline_interpolation_mode(clip)),
     })
 }
 

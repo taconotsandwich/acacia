@@ -114,7 +114,6 @@ struct WireSettings {
 
 impl WireSettings {
     fn decode(&self) -> Result<TweenSettings, TweenError> {
-        self.ease.validate().map_err(|_| TweenError::InvalidValue)?;
         if let Some(curve) = &self.curve {
             acacia_curve::engine::curve_validate_normalized(curve).map_err(|_| TweenError::InvalidValue)?;
         }
@@ -181,12 +180,7 @@ pub fn clock(value: u8) -> Result<TweenClock, TweenError> {
 }
 
 pub fn clock_name(name: &str) -> Result<TweenClock, TweenError> {
-    match name {
-        "game" => Ok(TweenClock::GAME),
-        "real" => Ok(TweenClock::REAL),
-        "manual" => Ok(TweenClock::Manual),
-        other => TweenClock::named(other).map_err(|_| TweenError::InvalidValue),
-    }
+    TweenClock::named(name).map_err(|_| TweenError::InvalidValue)
 }
 
 pub fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {

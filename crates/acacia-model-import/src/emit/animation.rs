@@ -6,7 +6,6 @@ use acacia_animation3d::{
     scoped_morph_target_name,
 };
 use acacia_core::AssetId;
-use acacia_curve::Curve;
 
 pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip3D {
     let mut clip = engine::clip_new(skeleton_id, animation.duration, animation.sample_rate);
@@ -64,15 +63,15 @@ pub(super) fn compress_clip(
 fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
     BoneTrack {
         bone_index: track.bone_index,
-        translations: Curve::new(track.translations.clone(), track.interpolation),
-        rotations: Curve::new(track.rotations.clone(), track.interpolation),
-        scales: Curve::new(track.scales.clone(), track.interpolation),
+        translations: acacia_curve::engine::curve_from_unchecked_keys(track.translations.clone(), track.interpolation),
+        rotations: acacia_curve::engine::curve_from_unchecked_keys(track.rotations.clone(), track.interpolation),
+        scales: acacia_curve::engine::curve_from_unchecked_keys(track.scales.clone(), track.interpolation),
     }
 }
 
 fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     MorphTrack {
         target_name: scoped_morph_target_name(track.target_bone_index, &track.target_name),
-        weights: Curve::new(track.weights.clone(), track.interpolation),
+        weights: acacia_curve::engine::curve_from_unchecked_keys(track.weights.clone(), track.interpolation),
     }
 }

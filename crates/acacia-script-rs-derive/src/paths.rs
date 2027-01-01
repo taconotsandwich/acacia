@@ -1,5 +1,5 @@
-//! The paths every expansion reaches the support modules of the script API
-//! and the editor API through.
+//! The paths every expansion reaches the support modules of the script API,
+//! the behavior API and the editor API through.
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
@@ -15,6 +15,18 @@ pub(crate) const SCRIPT_API: ScriptApi = ScriptApi;
 impl ToTokens for ScriptApi {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         tokens.extend(acacia_macro_paths::private_root("script", "acacia_script_rs"));
+    }
+}
+
+/// `acacia_behavior::__private` as the crate being expanded names it:
+/// `<facade>::__private::behavior` in a game.
+pub(crate) struct BehaviorApi;
+
+pub(crate) const BEHAVIOR_API: BehaviorApi = BehaviorApi;
+
+impl ToTokens for BehaviorApi {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        tokens.extend(acacia_macro_paths::private_root("behavior", "acacia_behavior"));
     }
 }
 

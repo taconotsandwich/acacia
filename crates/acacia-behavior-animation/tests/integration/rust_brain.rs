@@ -1,7 +1,7 @@
 //! The animation tasks under the `AgentBrain` of a Rust script.
 
 use acacia_animation2d::SpriteAnimator;
-use acacia_behavior::script::{AgentBrain, LeafProvider, LeafTable, TaskTarget};
+use acacia_behavior::script::{AgentBrain, TaskTarget, behavior_leaves};
 use acacia_core::AssetRef;
 use acacia_core::playback::PlaybackResult;
 use acacia_script_host::test_harness::ScriptHarness;
@@ -18,9 +18,8 @@ const PARTNER: TaskTarget = TaskTarget::new(7);
 #[derive(Clone, Default)]
 struct NoLeaves;
 
-impl LeafProvider for NoLeaves {
-    fn bind_leaves(_: &mut LeafTable<Self>) {}
-}
+#[behavior_leaves]
+impl NoLeaves {}
 
 #[script]
 #[derive(Clone, Default)]

@@ -1,8 +1,9 @@
-use acacia_animation_core::engine::parameter_layout_kind_of;
-use acacia_animation_core::{AnimationParameterKind, AnimationParameterName};
+use acacia_animation_core::AnimationParameterName;
+use acacia_animation_core::engine::{animation_parameter_kind_raw, parameter_layout_kind_of};
 use acacia_animation_ffi::parameter_access::{ParameterAccess, ParameterValue};
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::engine;
+use acacia_animation3d::graph::node::AnimationGraph3D;
 use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -132,6 +133,47 @@ pub extern "C" fn acacia_animator3d_get_float(entity: FfiEntity, parameter: u32,
     })
 }
 
+/// Read how the loaded graph `handle` holds declares the parameter `name`, as
+/// the animator's own lookup names kinds. `NotReady` while the graph is not
+/// loaded and `InvalidArgument` when it has none of that name.
+///
+/// # Safety
+///
+/// `name_ptr` must point to `name_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animation_graph3d_parameter_kind(
+    handle: u64,
+    name_ptr: *const u8,
+    name_len: i32,
+    out: Out<'_, u8>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let graph = acacia_scripting_core::assets::asset_handles()
+            .get(&handle)
+            .and_then(|untyped| untyped.value().handle().typed::<AnimationGraph3D>())
+            .and_then(|graph| graph.get());
+        let Some(graph) = graph else {
+            set_last_error("animation graph is not loaded");
+            return StatusCode::NotReady;
+        };
+        let Some(kind) = parameter_layout_kind_of(engine::graph_parameter_layout(&graph), name) else {
+            set_last_error("unknown parameter");
+            return StatusCode::InvalidArgument;
+        };
+        out.write(animation_parameter_kind_raw(kind));
+        StatusCode::Ok
+    })
+}
+
 /// Read how the animator's graph declares a parameter, writing the kind as
 /// `Float` 0, `Bool` 1, `Int` 2, `Trigger` 3 or `Vec3` 4.
 /// Reports `NotReady` while the graph can still arrive and `InvalidArgument`
@@ -169,13 +211,7 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
                 return StatusCode::ComponentNotFound;
             };
             if let Some(kind) = parameter_layout_kind_of(engine::animator_parameter_layout(&animator), name) {
-                out.write(match kind {
-                    AnimationParameterKind::Float => 0,
-                    AnimationParameterKind::Bool => 1,
-                    AnimationParameterKind::Int => 2,
-                    AnimationParameterKind::Trigger => 3,
-                    AnimationParameterKind::Vec3 => 4,
-                });
+                out.write(animation_parameter_kind_raw(kind));
                 return StatusCode::Ok;
             }
             let server = world.get_resource::<AssetServer>();
