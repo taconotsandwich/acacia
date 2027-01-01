@@ -15,10 +15,10 @@ pub fn dispatch_active_transitions(world: &mut World) {
     }
     let mut scratch = world.remove_resource::<ScriptDispatchScratch>().unwrap_or_default();
     scratch.transitions.clear();
-    let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
-    index.capture_activity_changes(world);
-    index.collect_active_transitions(world, &mut scratch.transitions);
-    world.insert_resource(index);
+    world.resource_scope::<ScriptDispatchIndex, _>(|world, mut index| {
+        index.capture_activity_changes(world);
+        index.collect_active_transitions(world, &mut scratch.transitions);
+    });
 
     if scratch.transitions.is_empty() {
         world.insert_resource(scratch);
