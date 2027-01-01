@@ -51,9 +51,13 @@ fn qualify(gpu: &GpuDevice) {
             let cloud = scene.spawn(
                 VolumetricClouds::default()
                     .with_coverage(1.0)
+                    .unwrap()
                     .with_extinction(0.1)
+                    .unwrap()
                     .with_scattering_albedo(0.0)
+                    .unwrap()
                     .with_wind(Vector2::ZERO)
+                    .unwrap()
                     .with_casts_shadows(false),
                 WorldTransform3D::default(),
             );

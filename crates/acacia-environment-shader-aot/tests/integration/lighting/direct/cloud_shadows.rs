@@ -93,10 +93,12 @@ fn qualify(gpu: &GpuDevice) {
         );
         let field = VolumetricClouds::default()
             .with_coverage(1.0)
+            .unwrap()
             .with_extinction(0.1)
+            .unwrap()
             .with_casts_shadows(false)
-            .with_wind(Vector2::ZERO);
-        acacia_environment::engine::validate_volumetric_clouds(&field).unwrap();
+            .with_wind(Vector2::ZERO)
+            .unwrap();
         let field = scene.spawn(field, WorldTransform3D::default());
         // Settle the initial cloud capture before comparing a fixed field.
         let _ = scene.render();
