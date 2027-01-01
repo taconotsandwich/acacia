@@ -2972,6 +2972,7 @@ files = [
 requirements = [["acacia-terrain3d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Terrain3D/Terrain3DSculptMode.cs",
+  "Terrain3D/Terrain3DFalloff.cs",
   "Terrain3D/Terrain3DSculptBrush.cs",
   "Terrain3D/Terrain3DSculptTool.cs",
 ]

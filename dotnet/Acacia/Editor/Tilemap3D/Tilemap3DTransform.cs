@@ -15,6 +15,8 @@ public sealed class Tilemap3DTransform
     private int _floorLevel;
     public event Action? Changed;
 
+    private Tilemap3DTransform() { }
+
     public CellOrientation Orientation
     {
         get => _orientation;

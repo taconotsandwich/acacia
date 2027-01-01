@@ -484,6 +484,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Terrain3D/Terrain3DSculptMode.cs" AcaciaEnginePackages="acacia-terrain3d" />
+    <Compile Include="Terrain3D/Terrain3DFalloff.cs" AcaciaEnginePackages="acacia-terrain3d" />
     <Compile Include="Terrain3D/Terrain3DSculptBrush.cs" AcaciaEnginePackages="acacia-terrain3d" />
     <Compile Include="Terrain3D/Terrain3DSculptTool.cs" AcaciaEnginePackages="acacia-terrain3d" />
   </ItemGroup>

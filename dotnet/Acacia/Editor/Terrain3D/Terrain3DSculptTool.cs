@@ -176,12 +176,12 @@ internal sealed class Terrain3DSculptTool : EditorTool
         for (int step = 1; step <= PreviewSegments; step++)
         {
             var next = PointAt(step);
-            draw.Line(previous, next, ringColor, overlay: true);
+            draw.Line(previous, next, ringColor);
             previous = next;
         }
 
         float tickLength = MathF.Min(radius * 0.4f, 1.5f);
-        draw.Line(center, center + normal * tickLength, ringColor, overlay: true);
+        draw.Line(center, center + normal * tickLength, ringColor);
     }
 
     private void OnSelectionChanged(SelectionChangedEvent _)
@@ -211,7 +211,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
         var scope = _scope;
         _scope = null;
         _lastStampPosition = null;
-        scope?.Dispose();
+        scope?.Complete();
     }
 
     private void CancelStroke()
@@ -219,10 +219,7 @@ internal sealed class Terrain3DSculptTool : EditorTool
         var scope = _scope;
         _scope = null;
         _lastStampPosition = null;
-        if (scope is not null)
-        {
-            EditorUndo.AbortOperationScope(scope);
-        }
+        scope?.Abort();
     }
 
     private static TerrainHit? TryQueryTerrain(NodeRef target, Ray ray)

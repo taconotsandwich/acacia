@@ -14,6 +14,8 @@ public sealed class Tilemap2DTransform
     private byte _tint;
     public event Action? Changed;
 
+    private Tilemap2DTransform() { }
+
     public bool FlipHorizontal
     {
         get => _flipHorizontal;

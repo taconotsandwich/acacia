@@ -8,7 +8,7 @@ internal sealed class Terrain3DSculptBrush
     private Terrain3DSculptMode _mode = Terrain3DSculptMode.Raise;
     private float _radius = 4.0f;
     private float _strength = 0.5f;
-    private float _falloff = 2.0f;
+    private Terrain3DFalloff _falloff = Terrain3DFalloff.Smooth;
     private float _heightDelta = 1.0f;
     private float _targetHeight;
     private int _layerIndex;
@@ -74,14 +74,14 @@ internal sealed class Terrain3DSculptBrush
         }
     }
 
-    internal float Falloff
+    internal Terrain3DFalloff Falloff
     {
         get => _falloff;
         set
         {
-            if (!float.IsFinite(value) || value < 0.0f)
+            if (!Enum.IsDefined(value))
             {
-                throw new ArgumentOutOfRangeException(nameof(value), "Falloff must be a non-negative finite number.");
+                throw new ArgumentOutOfRangeException(nameof(value), "Falloff must be a declared Terrain3DFalloff.");
             }
 
             if (_falloff == value)
@@ -197,7 +197,7 @@ internal sealed class Terrain3DSculptBrush
         _mode = Terrain3DSculptMode.Raise;
         _radius = 4.0f;
         _strength = 0.5f;
-        _falloff = 2.0f;
+        _falloff = Terrain3DFalloff.Smooth;
         _heightDelta = 1.0f;
         _targetHeight = 0.0f;
         _layerIndex = 0;
