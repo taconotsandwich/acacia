@@ -10,6 +10,9 @@ use acacia_core::__private::sync::Mutex;
 use acacia_loader::GroupHandle;
 use uuid::Uuid;
 
+#[cfg(feature = "std")]
+use crate::plugin::DecodedFile;
+
 /// State of a node loading operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -43,6 +46,9 @@ struct NodeLoadOperationInner {
     node_id: Mutex<Option<Uuid>>,
     #[cfg(feature = "std")]
     scene_assets: Mutex<Option<crate::plugin::readiness::SceneAssets>>,
+    /// The file the operation waits on, held until it activates or ends.
+    #[cfg(feature = "std")]
+    decoded_file: Mutex<Option<DecodedFile>>,
 }
 
 /// Tracks an async node loading operation.
@@ -66,6 +72,8 @@ impl NodeLoadOperation {
                 node_id: Mutex::new(None),
                 #[cfg(feature = "std")]
                 scene_assets: Mutex::new(None),
+                #[cfg(feature = "std")]
+                decoded_file: Mutex::new(None),
             }),
         }
     }
@@ -145,6 +153,8 @@ impl NodeLoadOperation {
                         )
                         .is_ok()
                     {
+                        #[cfg(feature = "std")]
+                        drop(self.take_decoded_file());
                         return true;
                     }
                 }
@@ -177,6 +187,18 @@ impl NodeLoadOperation {
     #[cfg_attr(not(feature = "std"), allow(dead_code))]
     pub(crate) fn mark_failed(&self) {
         self.inner.state.store(NodeLoadOpState::Failed as u8, Ordering::Release);
+        #[cfg(feature = "std")]
+        drop(self.take_decoded_file());
+    }
+
+    #[cfg(feature = "std")]
+    pub(crate) fn set_decoded_file(&self, file: DecodedFile) {
+        *self.inner.decoded_file.lock() = Some(file);
+    }
+
+    #[cfg(feature = "std")]
+    pub(crate) fn take_decoded_file(&self) -> Option<DecodedFile> {
+        self.inner.decoded_file.lock().take()
     }
 
     // -- Internal methods used by the loaded-node system --

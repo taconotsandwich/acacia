@@ -31,6 +31,8 @@ pub use readiness::SceneAssetReferences;
 pub use console::register_node_console_commands;
 pub use initialize::{NodeInitializationError, initialize_node, validate_node_initialization};
 #[cfg(feature = "std")]
+pub(crate) use lifecycle::DecodedFile;
+#[cfg(feature = "std")]
 pub use lifecycle::load_node_async;
 pub use lifecycle::{
     NodeAssetReference, collect_node_asset_references, collect_resolvable_node_asset_references,

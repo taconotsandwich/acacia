@@ -69,13 +69,20 @@ pub(crate) struct SceneAssets {
 
 impl SceneAssets {
     pub(crate) fn new(world: &World, registry: &NodeComponentRegistry, file: &NodeFile) -> Result<Self, NodeError> {
+        Self::with_references(world, registry, file).map(|(_, assets)| assets)
+    }
+
+    /// The ids the components of `file` name, and the assets it waits on.
+    pub(crate) fn with_references(
+        world: &World,
+        registry: &NodeComponentRegistry,
+        file: &NodeFile,
+    ) -> Result<(Vec<AssetId>, Self), NodeError> {
         let mut file = file.clone();
         crate::policy::apply_node_load_policy(world, registry, &mut file)?;
-        let requests = super::lifecycle::collect_node_asset_refs(registry, &file)?
-            .into_iter()
-            .map(|id| id.to_string())
-            .collect();
-        Ok(Self {
+        let references = super::lifecycle::collect_node_asset_refs(registry, &file)?;
+        let requests = references.iter().map(AssetId::to_string).collect();
+        let assets = Self {
             files: vec![file],
             node_assets: HashSet::new(),
             requests,
@@ -86,7 +93,8 @@ impl SceneAssets {
             waiting: false,
             collected_inputs: None,
             dependency_states: HashMap::new(),
-        })
+        };
+        Ok((references, assets))
     }
 
     /// Discover dependencies until settled or awaiting asset completion.
