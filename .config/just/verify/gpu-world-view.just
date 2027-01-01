@@ -79,6 +79,15 @@ gpu-world-view-rendering-terrain3d:
 gpu-world-view-rendering-navigation3d:
     cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-navigation3d,acacia-rendering3d --test integration -- world_view_rendering_navigation3d::navigation_overlay_tests::
 
+# World View Tilemap cross-package GPU integration tests
+[private, group("gpu")]
+[metadata("id=gpu.world-view-rendering-tilemap", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-tilemap")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-world-view-rendering-tilemap:
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-tilemap --test integration -- world_view_rendering_tilemap::tile_picking::
+
 # World View Tilemap3D cross-package GPU integration tests
 [private, group("gpu")]
 [metadata("id=gpu.world-view-rendering-tilemap3d", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-editor,acacia-tilemap3d")]
@@ -95,4 +104,4 @@ gpu-world-view-rendering-tilemap3d:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-world-view-tilemap-rendering3d:
-    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-tilemap,acacia-rendering3d --test integration -- world_view_rendering_tilemap::tile_picking:: world_view_tilemap_rendering3d::capture::
+    cargo test --locked -p acacia-world-view-integration --no-default-features --features acacia-tilemap,acacia-rendering3d --test integration -- world_view_tilemap_rendering3d::capture::

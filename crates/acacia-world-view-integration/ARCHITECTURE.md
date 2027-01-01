@@ -115,8 +115,8 @@ None.
   `gpu.world-view-rendering2d-environment3d`,
   `gpu.world-view-rendering-dimensions`, `gpu.world-view-rendering-terrain2d`,
   `gpu.world-view-rendering-terrain3d`,
-  `gpu.world-view-rendering-navigation3d`, `gpu.world-view-rendering-tilemap3d`,
-  `gpu.world-view-tilemap-rendering3d`.
+  `gpu.world-view-rendering-navigation3d`, `gpu.world-view-rendering-tilemap`,
+  `gpu.world-view-rendering-tilemap3d`, `gpu.world-view-tilemap-rendering3d`.
 
 ## Entry points
 
