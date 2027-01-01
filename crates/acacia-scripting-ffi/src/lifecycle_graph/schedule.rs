@@ -85,9 +85,10 @@ pub(crate) fn reconcile_lifecycle_graph(world: &mut World, target: &mut impl Lif
     let desired = desired_nodes(world);
     let type_revision = type_revision(world);
     let descriptor_revision = descriptor_revision(world);
-    let mut state = world
-        .remove_resource::<ManagedLifecycleGraphState>()
-        .unwrap_or_default();
+    if world.get_resource::<ManagedLifecycleGraphState>().is_none() {
+        world.insert_resource(ManagedLifecycleGraphState::default());
+    }
+    let mut state = world.resource_mut::<ManagedLifecycleGraphState>();
 
     for (phase, key) in state.installed.drain(..) {
         target.remove(phase, key);
@@ -167,7 +168,6 @@ pub(crate) fn reconcile_lifecycle_graph(world: &mut World, target: &mut impl Lif
 
     state.type_revision = type_revision;
     state.descriptor_revision = descriptor_revision;
-    world.insert_resource(state);
 }
 
 fn desired_nodes(world: &World) -> Vec<DesiredNode> {

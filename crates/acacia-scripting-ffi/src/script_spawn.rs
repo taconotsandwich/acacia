@@ -252,34 +252,35 @@ fn apply_spawn(
         Ok(placement) => placement,
         Err(status) => return status,
     };
-    let Some(registry) = world.remove_resource::<NodeComponentRegistry>() else {
+    let result = world.resource_scope::<NodeComponentRegistry, _>(|world, registry| {
+        std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let instance = acacia_node::instantiate_node_file_with_sources(
+                world,
+                &registry,
+                file,
+                NodeInstantiationOptions {
+                    asset_id: Some(asset_id),
+                    root_placement,
+                    targets: Some(targets),
+                    ..Default::default()
+                },
+            )?;
+            let root = instance.load.root_entities[0];
+            if let Some(parent) = options.parent {
+                world.set_parent(root, parent);
+            }
+            acacia_node::mark_node_entities(world, &instance.load.all_entities);
+            world.propagate_active_hierarchy();
+            #[cfg(feature = "dimension-2d")]
+            world.propagate_transforms_2d();
+            #[cfg(feature = "dimension-3d")]
+            world.propagate_transforms_3d();
+            Ok::<_, acacia_node::NodeError>(())
+        }))
+    });
+    let Some(result) = result else {
         return failure(StatusCode::InternalError, "NodeComponentRegistry not found");
     };
-    let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
-        let instance = acacia_node::instantiate_node_file_with_sources(
-            world,
-            &registry,
-            file,
-            NodeInstantiationOptions {
-                asset_id: Some(asset_id),
-                root_placement,
-                targets: Some(targets),
-                ..Default::default()
-            },
-        )?;
-        let root = instance.load.root_entities[0];
-        if let Some(parent) = options.parent {
-            world.set_parent(root, parent);
-        }
-        acacia_node::mark_node_entities(world, &instance.load.all_entities);
-        world.propagate_active_hierarchy();
-        #[cfg(feature = "dimension-2d")]
-        world.propagate_transforms_2d();
-        #[cfg(feature = "dimension-3d")]
-        world.propagate_transforms_3d();
-        Ok::<_, acacia_node::NodeError>(())
-    }));
-    world.insert_resource(registry);
     let status = match result {
         Ok(Ok(())) => return StatusCode::Ok,
         Ok(Err(error)) => failure(

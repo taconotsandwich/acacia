@@ -124,38 +124,41 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     let callback = world
         .get_resource::<acacia_scripting_core::ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet);
-    let mut frame = world.remove_resource::<ManagedLifecycleFrame>().unwrap_or_default();
-    frame.callback = callback;
-    frame.entries.clear();
-    frame.started.clear();
-    frame.cancelled.store(false, Ordering::Release);
-    let time = TimeSnapshot::from_time(&world.resource::<Time>());
-    frame.clock = DispatchClock::at(time);
-    frame.delta_seconds = match phase {
-        Phase::Update | Phase::LateUpdate => time.delta_time,
-        Phase::FixedUpdate => time.fixed_delta_time,
-        _ => 0.0,
-    };
-    let storage_epoch = if callback.is_some() {
-        world
-            .resource_mut::<ScriptStorageEpoch>()
-            .claim_for_dispatch()
-            .expect("managed lifecycle storage epoch exhausted")
-            .value()
-    } else {
-        0
-    };
-    frame.set_storage_epoch(storage_epoch);
-
-    if callback.is_some() && ensure_dispatch_index(world) && refresh_indexed_phase_activity(world) {
-        match phase {
-            Phase::Update => collect_update_entries(world, &mut frame),
-            Phase::FixedUpdate => collect_tick_entries(world, &mut frame, ManagedLifecycleStage::FixedUpdate),
-            Phase::LateUpdate => collect_tick_entries(world, &mut frame, ManagedLifecycleStage::LateUpdate),
-            _ => {}
-        }
+    if world.get_resource::<ManagedLifecycleFrame>().is_none() {
+        world.insert_resource(ManagedLifecycleFrame::default());
     }
-    world.insert_resource(frame);
+    world.resource_scope::<ManagedLifecycleFrame, _>(|world, mut frame| {
+        frame.callback = callback;
+        frame.entries.clear();
+        frame.started.clear();
+        frame.cancelled.store(false, Ordering::Release);
+        let time = TimeSnapshot::from_time(&world.resource::<Time>());
+        frame.clock = DispatchClock::at(time);
+        frame.delta_seconds = match phase {
+            Phase::Update | Phase::LateUpdate => time.delta_time,
+            Phase::FixedUpdate => time.fixed_delta_time,
+            _ => 0.0,
+        };
+        let storage_epoch = if callback.is_some() {
+            world
+                .resource_mut::<ScriptStorageEpoch>()
+                .claim_for_dispatch()
+                .expect("managed lifecycle storage epoch exhausted")
+                .value()
+        } else {
+            0
+        };
+        frame.set_storage_epoch(storage_epoch);
+
+        if callback.is_some() && ensure_dispatch_index(world) && refresh_indexed_phase_activity(world) {
+            match phase {
+                Phase::Update => collect_update_entries(world, &mut frame),
+                Phase::FixedUpdate => collect_tick_entries(world, &mut frame, ManagedLifecycleStage::FixedUpdate),
+                Phase::LateUpdate => collect_tick_entries(world, &mut frame, ManagedLifecycleStage::LateUpdate),
+                _ => {}
+            }
+        }
+    });
 }
 
 fn collect_update_entries(world: &World, frame: &mut ManagedLifecycleFrame) {

@@ -121,15 +121,14 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
 pub(in crate::ffi::script) fn commit_registration_with_installed_field_map(
     world: &mut acacia_ecs::World,
 ) -> StatusCode {
-    let Some(field_map) = world.remove_resource::<FieldMapResource>() else {
+    let status = world.resource_scope::<FieldMapResource, _>(|world, field_map| {
+        validate_and_commit_registration_set(world, &field_map)
+    });
+    status.unwrap_or_else(|| {
         abort_registration_set_in_world(world);
         set_last_error("no field map resource installed");
-        return StatusCode::InternalError;
-    };
-
-    let status = validate_and_commit_registration_set(world, &field_map);
-    world.insert_resource(field_map);
-    status
+        StatusCode::InternalError
+    })
 }
 
 /// Load the strict `field_map.bin` + `behavior_manifest.json` pair and store it

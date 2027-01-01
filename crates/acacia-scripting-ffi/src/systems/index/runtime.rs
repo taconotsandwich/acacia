@@ -30,15 +30,15 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
         return true;
     }
     drop(index);
-    let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
-    if state_changed {
-        index.synchronize_dispatch_state(world);
-    }
-    if index.observed_type_revision != revision {
-        index.synchronize_metadata(world);
-    }
-    index.prepare_dispatch();
-    world.insert_resource(index);
+    world.resource_scope::<ScriptDispatchIndex, _>(|world, mut index| {
+        if state_changed {
+            index.synchronize_dispatch_state(world);
+        }
+        if index.observed_type_revision != revision {
+            index.synchronize_metadata(world);
+        }
+        index.prepare_dispatch();
+    });
     true
 }
 
@@ -60,48 +60,43 @@ pub(crate) fn index_attached_script(
         })
     });
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
-    let Some(mut index) = world.remove_resource::<ScriptDispatchIndex>() else {
-        return;
-    };
-    if attachment_metadata.is_some() && !index.accept_attachment_change(revisions_before, revisions_after) {
-        world.insert_resource(index);
-        return;
-    }
-    if let (Some((attachment_identity, insertion_sequence, slot, fixed_blob, lifecycle_active)), Some(type_map)) =
-        (attachment_metadata, world.get_resource::<ScriptTypeMap>())
-    {
-        // Metadata reconciliation may still be pending, but the current type map
-        // already provides valid metadata for this new entry.
-        let enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id);
-        let active_in_hierarchy = world.is_active_in_hierarchy(entity);
-        let indexed = index.upsert(
-            DispatchAttachmentKey {
-                key: DispatchIndexKey { entity, script_type_id },
-                attachment_identity,
-            },
-            insertion_sequence,
-            &slot,
-            &type_map,
-            enabled,
-            active_in_hierarchy,
-        );
-        if let Some(indexed) = indexed {
-            indexed.fixed_blob = fixed_blob;
-            index.queue_owed_transition(entity, enabled && active_in_hierarchy, lifecycle_active);
+    world.resource_scope::<ScriptDispatchIndex, _>(|world, mut index| {
+        if attachment_metadata.is_some() && !index.accept_attachment_change(revisions_before, revisions_after) {
+            return;
         }
-    }
-    world.insert_resource(index);
+        if let (Some((attachment_identity, insertion_sequence, slot, fixed_blob, lifecycle_active)), Some(type_map)) =
+            (attachment_metadata, world.get_resource::<ScriptTypeMap>())
+        {
+            // Metadata reconciliation may still be pending, but the current type map
+            // already provides valid metadata for this new entry.
+            let enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id);
+            let active_in_hierarchy = world.is_active_in_hierarchy(entity);
+            let indexed = index.upsert(
+                DispatchAttachmentKey {
+                    key: DispatchIndexKey { entity, script_type_id },
+                    attachment_identity,
+                },
+                insertion_sequence,
+                &slot,
+                &type_map,
+                enabled,
+                active_in_hierarchy,
+            );
+            if let Some(indexed) = indexed {
+                indexed.fixed_blob = fixed_blob;
+                index.queue_owed_transition(entity, enabled && active_in_hierarchy, lifecycle_active);
+            }
+        }
+    });
 }
 
 pub(crate) fn refresh_indexed_phase_activity(world: &mut World) -> bool {
-    let Some(mut index) = world.remove_resource::<ScriptDispatchIndex>() else {
-        return false;
-    };
-    index.capture_activity_changes(world);
-    index.refresh_phase_activity(world);
-    index.prepare_dispatch();
-    world.insert_resource(index);
-    true
+    let refreshed = world.resource_scope::<ScriptDispatchIndex, _>(|world, mut index| {
+        index.capture_activity_changes(world);
+        index.refresh_phase_activity(world);
+        index.prepare_dispatch();
+    });
+    refreshed.is_some()
 }
 
 pub(crate) fn remove_indexed_script(
