@@ -24,6 +24,9 @@
 
 mod component_probe;
 
+mod errors;
+pub use errors::{acacia_terrain3d_last_error, acacia_terrain3d_tile_last_error};
+
 mod queries;
 pub use queries::{
     acacia_terrain3d_is_hole, acacia_terrain3d_raycast, acacia_terrain3d_sample_normal, acacia_terrain3d_sample_splat,
@@ -69,12 +72,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_terrain3d_get_tile_state,
         acacia_terrain3d_get_tile_world_size,
         acacia_terrain3d_is_hole,
+        acacia_terrain3d_last_error,
         acacia_terrain3d_raycast,
         acacia_terrain3d_read_heights,
         acacia_terrain3d_release_tile,
         acacia_terrain3d_sample_normal,
         acacia_terrain3d_sample_splat,
         acacia_terrain3d_set_settings,
+        acacia_terrain3d_tile_last_error,
         acacia_terrain3d_try_sample_height,
         acacia_terrain3d_update_tile,
         acacia_terrain3d_write_heights,

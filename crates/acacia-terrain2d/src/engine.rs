@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use crate::render::terrain_sort_key;
 use crate::{
     ShapeAngleRange, ShapeCornerSprite, ShapeFill, ShapePointStyle, ShapeProfile, ShapeProfileError,
-    StoredShapeProfile, Terrain2D, TerrainError,
+    StoredShapeProfile, Terrain2D, Terrain2DError,
 };
 
 /// The key the 2D pass orders the terrain of `entity` by, and picking its hits:
@@ -21,15 +21,15 @@ pub fn terrain_2d_sort_key(world: &World, entity: Entity, terrain: &Terrain2D) -
 }
 
 /// Validate all settings, the spline and the point styles of `terrain`.
-pub fn validate_terrain_2d(terrain: &Terrain2D) -> Result<(), TerrainError> {
+pub fn validate_terrain_2d(terrain: &Terrain2D) -> Result<(), Terrain2DError> {
     terrain.validate_fields()
 }
 
 /// Validate a mutation to `current`, returning the updated validated copy.
 pub fn check_terrain_2d(
     current: &Terrain2D,
-    change: impl FnOnce(&mut Terrain2D) -> Result<(), TerrainError>,
-) -> Result<Terrain2D, TerrainError> {
+    change: impl FnOnce(&mut Terrain2D) -> Result<(), Terrain2DError>,
+) -> Result<Terrain2D, Terrain2DError> {
     let mut updated = current.clone();
     change(&mut updated)?;
     updated.validate_fields()?;
@@ -41,8 +41,13 @@ pub fn apply_terrain_2d(target: &mut Terrain2D, validated: Terrain2D) {
     *target = validated;
 }
 
+/// The place of `error` in C# `Terrain2DError`.
+pub const fn terrain_2d_error_code(error: &Terrain2DError) -> u8 {
+    error.code()
+}
+
 /// Validate the style of one point: its height must be finite and non-negative.
-pub fn validate_shape_point_style(style: &ShapePointStyle) -> Result<(), TerrainError> {
+pub fn validate_shape_point_style(style: &ShapePointStyle) -> Result<(), Terrain2DError> {
     style.validate()
 }
 

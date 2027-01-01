@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::{Geometry2D, Vector2};
 use acacia_spline::SplineData;
 
-use crate::{ShapePointStyle, Terrain2D};
+use crate::{ShapePointStyle, Terrain2D, Terrain2DError};
 
 const EPSILON: f32 = 1e-4;
 
@@ -198,10 +198,13 @@ fn a_terrain_outlines_its_spline_at_its_detail() {
     terrain
         .set_spline(blob.clone(), SplineData::new(vec![ShapePointStyle::default(); 4]))
         .unwrap();
-    let mut from_terrain = Vec::new();
-    terrain.get_outline(&mut from_terrain);
-    let mut from_spline = Vec::new();
-    Terrain2D::compute_outline(&blob, 4, &mut from_spline);
+    let mut from_terrain = vec![Vector2::ZERO; 3];
+    assert_eq!(terrain.get_outline(&mut from_terrain), from_terrain.len());
+    let mut from_spline = vec![Vector2::ZERO; 3];
+    assert_eq!(
+        Terrain2D::compute_outline(&blob, 4, &mut from_spline),
+        from_spline.len()
+    );
     assert_eq!(from_terrain, from_spline);
     compute(&blob, 4, &mut from_spline);
     assert_eq!(from_terrain, from_spline);
@@ -229,7 +232,7 @@ fn a_split_point_takes_the_blended_style_of_its_segment() {
     ]);
 
     // A quarter of the way along the first of three segments.
-    let (index, style) = Terrain2D::split_style(&path, &styles, 0.25 / 3.0).unwrap();
+    let (index, style) = Terrain2D::split_style(&path, &styles, 0.25 / 3.0).unwrap().unwrap();
     assert_eq!(index, 1);
     assert!((style.height - 1.5).abs() < EPSILON, "{style:?}");
     assert_eq!(style.sprite_variant, 2);
@@ -238,16 +241,31 @@ fn a_split_point_takes_the_blended_style_of_its_segment() {
     assert_close(split.points()[index].position, Vector2::new(1.0, 0.0));
 
     // The closing segment inserts after the last point and blends toward the first.
-    let (index, style) = Terrain2D::split_style(&path, &styles, 2.5 / 3.0).unwrap();
+    let (index, style) = Terrain2D::split_style(&path, &styles, 2.5 / 3.0).unwrap().unwrap();
     assert_eq!(index, 3);
     assert!((style.height - 0.75).abs() < EPSILON, "{style:?}");
     assert_eq!(style.sprite_variant, 7);
 
-    // A point without a style blends from the default style.
-    let (_, style) = Terrain2D::split_style(&path, &SplineData::default(), 0.5 / 3.0).unwrap();
-    assert_eq!(style, ShapePointStyle::default());
+    let lone = linear(&[[0.0, 0.0]], false);
+    let one = SplineData::new(vec![ShapePointStyle::default()]);
+    assert_eq!(Terrain2D::split_style(&lone, &one, 0.5), Ok(None));
+}
+
+#[test]
+fn a_split_refuses_styles_and_fractions_it_cannot_blend() {
+    let path = linear(&[[0.0, 0.0], [4.0, 0.0]], false);
+    let styles = SplineData::new(vec![ShapePointStyle::default(); 2]);
     assert_eq!(
-        Terrain2D::split_style(&linear(&[[0.0, 0.0]], false), &styles, 0.5),
-        None
+        Terrain2D::split_style(&path, &SplineData::default(), 0.5),
+        Err(Terrain2DError::PointStyleCount)
+    );
+    assert_eq!(
+        Terrain2D::split_style(&path, &styles, f32::NAN),
+        Err(Terrain2DError::NonFinite)
+    );
+    let negative = SplineData::new(vec![ShapePointStyle::default().with_height(-1.0); 2]);
+    assert_eq!(
+        Terrain2D::split_style(&path, &negative, 0.5),
+        Err(Terrain2DError::PointHeight)
     );
 }

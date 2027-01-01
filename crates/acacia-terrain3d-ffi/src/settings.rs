@@ -5,9 +5,10 @@
 //! deferred writes validate immediately against the script overlay and never
 //! drop errors on flush.
 
+use crate::errors::{settings_call, settings_status};
 use crate::ffi_types::FfiTerrainSettings;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_scripting_core::checked_write::{read_component_with, write_component};
+use acacia_scripting_core::checked_write::{read_component_with, write_component_with_status};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_terrain::Terrain3D;
 use acacia_terrain::engine::terrain3d::{
@@ -69,17 +70,18 @@ pub extern "C" fn acacia_terrain3d_get_settings(entity: FfiEntity, out: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_set_settings(entity: FfiEntity, settings: In<'_, FfiTerrainSettings>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    settings_call(|| {
         let settings = match required(settings) {
             Ok(settings) => from_ffi(*settings),
             Err(err) => return report("settings", err),
         };
-        write_component(
+        write_component_with_status(
             acacia_core::Entity::from(entity),
             TERRAIN_KEY,
             MISSING,
             |terrain| check_set_terrain_settings(terrain, settings),
             apply_set_terrain_settings,
+            settings_status,
         )
     })
 }

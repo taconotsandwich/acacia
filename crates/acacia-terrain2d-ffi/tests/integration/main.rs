@@ -17,8 +17,8 @@ use acacia_terrain2d::{
 };
 use acacia_terrain2d_ffi::{
     FfiShapePointStyle, acacia_terrain2d_compute_outline, acacia_terrain2d_get_color, acacia_terrain2d_get_outline,
-    acacia_terrain2d_get_point, acacia_terrain2d_get_spline, acacia_terrain2d_set_color, acacia_terrain2d_set_point,
-    acacia_terrain2d_set_spline, acacia_terrain2d_split_style,
+    acacia_terrain2d_get_point, acacia_terrain2d_get_spline, acacia_terrain2d_last_error, acacia_terrain2d_set_color,
+    acacia_terrain2d_set_point, acacia_terrain2d_set_spline, acacia_terrain2d_split_style,
 };
 use glam::Vec2;
 
@@ -46,10 +46,7 @@ fn square(size: f32) -> Shape {
     })
     .collect();
     let styles = (0..4)
-        .map(|variant| ShapePointStyle {
-            sprite_variant: variant,
-            ..ShapePointStyle::default()
-        })
+        .map(|variant| ShapePointStyle::default().with_sprite_variant(variant))
         .collect();
     (points, styles)
 }
@@ -327,6 +324,7 @@ fn point_buffers_report_null_storage_short_capacity_and_bad_flags() {
                 StatusCode::InvalidArgument
             );
             assert_eq!(peek_last_error(), "shape point height must be finite and non-negative");
+            assert_eq!(acacia_terrain2d_last_error(), 1);
             let mut short = [FfiSplinePoint2D::default(); 3];
             let (mut count, mut closed) = (0u32, 0u8);
             assert_eq!(
@@ -383,10 +381,7 @@ fn a_terrain_reads_open_and_splits_by_its_point_styles() {
     assert_eq!((found, index), (1, 2));
     assert_eq!(
         style.decode().unwrap(),
-        ShapePointStyle {
-            sprite_variant: 1,
-            ..ShapePointStyle::default()
-        }
+        ShapePointStyle::default().with_sprite_variant(1)
     );
     // SAFETY: a spline without points reads nothing.
     let status = unsafe {
@@ -402,7 +397,8 @@ fn a_terrain_reads_open_and_splits_by_its_point_styles() {
         )
     };
     assert_eq!((status, found), (StatusCode::Ok, 0));
-    // SAFETY: the fraction is refused before any read.
+    assert_eq!(acacia_terrain2d_last_error(), 255);
+    // SAFETY: `points` and `styles` hold the count the call names.
     let status = unsafe {
         acacia_terrain2d_split_style(
             points.as_ptr(),
@@ -416,7 +412,8 @@ fn a_terrain_reads_open_and_splits_by_its_point_styles() {
         )
     };
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(peek_last_error(), "fraction must be finite");
+    assert_eq!(peek_last_error(), "collider offset and split fraction must be finite");
+    assert_eq!(acacia_terrain2d_last_error(), 7);
 }
 
 #[test]

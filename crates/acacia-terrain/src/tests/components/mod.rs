@@ -223,3 +223,43 @@ fn grid_and_tile_size_read_from_loaded_terrain_data() {
     assert_eq!(loaded.grid_size(), acacia_core::Vector2Int::new(2, 2));
     assert_eq!(loaded.tile_world_size(), 64.0);
 }
+
+#[test]
+fn a_refused_terrain_setting_names_its_reason_and_keeps_the_value() {
+    use acacia_core::Vector2;
+
+    use crate::{StreamingConfig, Terrain3D, Terrain3DError};
+
+    let mut terrain = Terrain3D::default();
+    let (levels, collision) = (terrain.clipmap_levels(), terrain.collision_resolution());
+    let streaming = StreamingConfig::default();
+    for (refusal, reason) in [
+        (terrain.set_clipmap_levels(0), Terrain3DError::ClipmapLevels),
+        (
+            terrain.set_clipmap_base_resolution(0),
+            Terrain3DError::ClipmapBaseResolution,
+        ),
+        (terrain.set_collision_resolution(3), Terrain3DError::CollisionResolution),
+        (
+            terrain.set_world_origin_xz(Vector2::new(f32::NAN, 0.0)),
+            Terrain3DError::NonFiniteWorldOrigin,
+        ),
+        (
+            terrain.set_streaming_config(streaming.with_load_distance(-1.0)),
+            Terrain3DError::StreamingDistance,
+        ),
+        (
+            terrain.set_streaming_config(streaming.with_load_distance(f32::MAX).with_hysteresis_margin(f32::MAX)),
+            Terrain3DError::UnloadDistance,
+        ),
+        (
+            terrain.set_streaming_config(streaming.with_max_concurrent_loads(0)),
+            Terrain3DError::ZeroConcurrentLoads,
+        ),
+    ] {
+        assert_eq!(refusal, Err(reason));
+    }
+    assert_eq!(terrain.clipmap_levels(), levels);
+    assert_eq!(terrain.collision_resolution(), collision);
+    assert_eq!(terrain.world_origin_xz(), Vector2::ZERO);
+}

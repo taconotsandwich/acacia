@@ -34,10 +34,15 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
         Terrain3D::default()
             .with_terrain_data(acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()))
             .with_world_origin_xz(Vector2::ZERO)
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
+            .unwrap()
             .with_collision_resolution(0)
-            .with_streaming_config(StreamingConfig::default()),
+            .unwrap()
+            .with_streaming_config(StreamingConfig::default())
+            .unwrap(),
     );
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_component_exists(entity.into(), TERRAIN_3D_KIND), StatusCode::Ok);

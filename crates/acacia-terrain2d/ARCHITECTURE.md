@@ -23,7 +23,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `component`, `point_style`, `descriptor`, `point_values` | `Terrain2D`, `TerrainError`, `ShapePointStyle`, node-file descriptor registration and the `Points`/`Closed` table codec |
+| `component`, `point_style`, `descriptor`, `point_values` | `Terrain2D`, `Terrain2DError`, `ShapePointStyle`, node-file descriptor registration and the `Points`/`Closed` table codec |
 | `outline`, `profile` | Private spline flattening and winding normalization; `ShapeProfile`, `ShapeCornerKind`, `StoredShapeProfile` and `ShapeProfileLoader` |
 | `mesh`, `fill`, `edges`, `corners`, `mesh_cache` | `ShapeMesh`, `ShapeEdgeBatch`, `ShapeVertex`, `ShapeMeshSettings`; `ShapeMeshCache` and `rebuild_terrain_2d_mesh_system` |
 | `collider`, `plugin` | `sync_terrain_2d_collider_system` (`physics-2d`); `TerrainPlugin2D` |
@@ -118,4 +118,4 @@ Package: `acacia-terrain2d`. Zone: runtime.
 - `register_terrain_2d_descriptor` (`acacia-import`); `SHAPE_SHADER_VARIANTS`
   (`acacia-terrain2d-shader-aot`).
 - `script`: `Terrain2D`, `ShapePointStyle`, `ShapeProfile`, `ShapeCornerKind`
-  and `TerrainError`, re-exported as `acacia::terrain2d`.
+  and `Terrain2DError`, re-exported as `acacia::terrain2d`.

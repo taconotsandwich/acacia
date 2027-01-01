@@ -1,4 +1,5 @@
-use super::common::{find_tile_child, tile_error_status};
+use super::common::find_tile_child;
+use crate::errors::{tile_call, tile_status};
 use acacia_ffi_abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -52,7 +53,7 @@ pub unsafe extern "C" fn acacia_terrain3d_create_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    tile_call(|| {
         // SAFETY: C# passes each pointer readable for its length in elements;
         // an empty channel may be null.
         let (heights, splats, holes) = unsafe {
@@ -95,7 +96,7 @@ pub unsafe extern "C" fn acacia_terrain3d_update_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    tile_call(|| {
         // SAFETY: C# passes each pointer readable for its length in elements;
         // an empty channel may be null.
         let (heights, splats, holes) = unsafe {
@@ -134,11 +135,10 @@ fn write_tile_content(
         Ok(holes) => holes.iter().map(|flag| *flag != 0).collect(),
         Err(err) => return report("holes_ptr", err),
     };
-    let content = TerrainTileContent {
-        heights,
-        splats,
-        holes: &holes,
-    };
+    let content = TerrainTileContent::default()
+        .with_heights(heights)
+        .with_splats(splats)
+        .with_holes(&holes);
     with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -185,7 +185,7 @@ fn write_tile_content(
         });
         match written {
             Ok(()) => StatusCode::Ok,
-            Err(error) => tile_error_status(error),
+            Err(error) => tile_status(error),
         }
     })
     .unwrap_or_else(|| {

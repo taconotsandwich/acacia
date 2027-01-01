@@ -25,6 +25,10 @@ use glam::UVec2;
 use serde::{Deserialize, Serialize};
 
 use crate::data::{TerrainData, TerrainTileData};
+use crate::engine::terrain3d::{
+    check_clipmap_base_resolution, check_clipmap_levels, check_collision_resolution, check_streaming_config,
+};
+use crate::error::Terrain3DError;
 
 /// Marks a 3D entity as a terrain-streaming reference point.
 ///
@@ -168,66 +172,81 @@ impl Terrain3D {
         self.world_origin_xz.to_script()
     }
 
-    pub fn set_world_origin_xz(&mut self, world_origin_xz: Vector2) {
-        self.world_origin_xz = world_origin_xz.to_glam();
+    /// Refuses an origin that is not finite.
+    pub fn set_world_origin_xz(&mut self, world_origin_xz: Vector2) -> Result<(), Terrain3DError> {
+        let origin = world_origin_xz.to_glam();
+        if !origin.is_finite() {
+            return Err(Terrain3DError::NonFiniteWorldOrigin);
+        }
+        self.world_origin_xz = origin;
+        Ok(())
     }
 
-    pub fn with_world_origin_xz(mut self, world_origin_xz: Vector2) -> Self {
-        self.world_origin_xz = world_origin_xz.to_glam();
-        self
+    pub fn with_world_origin_xz(mut self, world_origin_xz: Vector2) -> Result<Self, Terrain3DError> {
+        self.set_world_origin_xz(world_origin_xz)?;
+        Ok(self)
     }
 
     pub fn clipmap_levels(&self) -> u32 {
         self.clipmap_levels
     }
 
-    pub fn set_clipmap_levels(&mut self, clipmap_levels: u32) {
-        self.clipmap_levels = clipmap_levels;
+    /// Refuses a count outside 1 to 16.
+    pub fn set_clipmap_levels(&mut self, clipmap_levels: u32) -> Result<(), Terrain3DError> {
+        self.clipmap_levels = check_clipmap_levels(clipmap_levels)?;
+        Ok(())
     }
 
-    pub fn with_clipmap_levels(mut self, clipmap_levels: u32) -> Self {
-        self.clipmap_levels = clipmap_levels;
-        self
+    pub fn with_clipmap_levels(mut self, clipmap_levels: u32) -> Result<Self, Terrain3DError> {
+        self.set_clipmap_levels(clipmap_levels)?;
+        Ok(self)
     }
 
     pub fn clipmap_base_resolution(&self) -> u32 {
         self.clipmap_base_resolution
     }
 
-    pub fn set_clipmap_base_resolution(&mut self, clipmap_base_resolution: u32) {
-        self.clipmap_base_resolution = clipmap_base_resolution;
+    /// Refuses a resolution outside 2 to 1024.
+    pub fn set_clipmap_base_resolution(&mut self, clipmap_base_resolution: u32) -> Result<(), Terrain3DError> {
+        self.clipmap_base_resolution = check_clipmap_base_resolution(clipmap_base_resolution)?;
+        Ok(())
     }
 
-    pub fn with_clipmap_base_resolution(mut self, clipmap_base_resolution: u32) -> Self {
-        self.clipmap_base_resolution = clipmap_base_resolution;
-        self
+    pub fn with_clipmap_base_resolution(mut self, clipmap_base_resolution: u32) -> Result<Self, Terrain3DError> {
+        self.set_clipmap_base_resolution(clipmap_base_resolution)?;
+        Ok(self)
     }
 
     pub fn collision_resolution(&self) -> u32 {
         self.collision_resolution
     }
 
-    pub fn set_collision_resolution(&mut self, collision_resolution: u32) {
-        self.collision_resolution = collision_resolution;
+    /// Takes 0 for the automatic resolution, or a power of two from 8 to the heightmap
+    /// resolution.
+    pub fn set_collision_resolution(&mut self, collision_resolution: u32) -> Result<(), Terrain3DError> {
+        self.collision_resolution = check_collision_resolution(self, collision_resolution)?;
+        Ok(())
     }
 
-    pub fn with_collision_resolution(mut self, collision_resolution: u32) -> Self {
-        self.collision_resolution = collision_resolution;
-        self
+    pub fn with_collision_resolution(mut self, collision_resolution: u32) -> Result<Self, Terrain3DError> {
+        self.set_collision_resolution(collision_resolution)?;
+        Ok(self)
     }
 
     pub fn streaming_config(&self) -> StreamingConfig {
         self.streaming_config
     }
 
-    /// Set the streaming distances, budget and load cap.
-    pub fn set_streaming_config(&mut self, streaming_config: StreamingConfig) {
-        self.streaming_config = streaming_config;
+    /// Set the streaming distances, budget and load cap. Refuses a distance that is
+    /// negative or not finite, and a cap of no loads.
+    pub fn set_streaming_config(&mut self, streaming_config: StreamingConfig) -> Result<(), Terrain3DError> {
+        self.streaming_config = check_streaming_config(streaming_config)?;
+        Ok(())
     }
 
-    pub fn with_streaming_config(mut self, streaming_config: StreamingConfig) -> Self {
-        self.set_streaming_config(streaming_config);
-        self
+    pub fn with_streaming_config(mut self, streaming_config: StreamingConfig) -> Result<Self, Terrain3DError> {
+        self.set_streaming_config(streaming_config)?;
+        Ok(self)
     }
 
     // The collider material and collision filter come from the loaded
@@ -258,6 +277,7 @@ impl Terrain3D {
 /// past `load_distance + hysteresis_margin` are unloaded. The asymmetric
 /// band prevents oscillation when the camera sits near a boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct StreamingConfig {
     /// Distance (metres, XZ plane) inside which an `Unloaded` tile
     /// begins loading.
@@ -312,6 +332,31 @@ impl Default for StreamingConfig {
 }
 
 impl StreamingConfig {
+    pub fn with_load_distance(mut self, load_distance: f32) -> Self {
+        self.load_distance = load_distance;
+        self
+    }
+
+    pub fn with_hysteresis_margin(mut self, hysteresis_margin: f32) -> Self {
+        self.hysteresis_margin = hysteresis_margin;
+        self
+    }
+
+    pub fn with_memory_budget_mb(mut self, memory_budget_mb: u32) -> Self {
+        self.memory_budget_mb = memory_budget_mb;
+        self
+    }
+
+    pub fn with_max_concurrent_loads(mut self, max_concurrent_loads: u32) -> Self {
+        self.max_concurrent_loads = max_concurrent_loads;
+        self
+    }
+
+    pub fn with_mip_streaming(mut self, mip_streaming: bool) -> Self {
+        self.mip_streaming = mip_streaming;
+        self
+    }
+
     /// Distance at which a loaded tile transitions back to `Unloaded`.
     /// Always `load_distance + hysteresis_margin`.
     pub fn unload_distance(&self) -> f32 {

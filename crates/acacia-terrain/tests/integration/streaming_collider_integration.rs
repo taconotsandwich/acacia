@@ -60,18 +60,22 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
     Terrain3D::default()
         .with_terrain_data(handle)
         .with_world_origin_xz(Vector2::ZERO)
-        .with_streaming_config(StreamingConfig {
-            load_distance: 100_000.0,
-            hysteresis_margin: 10_000.0,
-            memory_budget_mb: 0, // No eviction during the integration.
-            // Unlimited concurrent loads — the collider integration
-            // wants every tile to advance to Active in one tick.
-            max_concurrent_loads: u32::MAX,
-            mip_streaming: true,
-        })
+        .unwrap()
+        .with_streaming_config(
+            StreamingConfig::default()
+                .with_load_distance(100_000.0)
+                .with_hysteresis_margin(10_000.0)
+                .with_memory_budget_mb(0)
+                .with_max_concurrent_loads(u32::MAX)
+                .with_mip_streaming(true),
+        )
+        .unwrap()
         .with_clipmap_levels(6)
+        .unwrap()
         .with_clipmap_base_resolution(64)
+        .unwrap()
         .with_collision_resolution(0)
+        .unwrap()
 }
 
 fn register_components(world: &mut World) {
@@ -192,7 +196,7 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
     let mut streaming_config = terrain.streaming_config();
     streaming_config.load_distance = 200.0;
     streaming_config.hysteresis_margin = 50.0;
-    terrain.set_streaming_config(streaming_config);
+    terrain.set_streaming_config(streaming_config).unwrap();
     world.add_component(terrain_entity, terrain);
 
     // Reach Active for all 4 tiles.

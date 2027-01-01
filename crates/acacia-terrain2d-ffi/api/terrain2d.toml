@@ -360,3 +360,10 @@ name = "acacia_terrain2d_test_world_attach"
 package = "acacia-terrain2d"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_terrain2d_last_error"
+package = "acacia-terrain2d"
+returns = "u8"
+params = []
+doc = "The Terrain2DError the last terrain call on this thread failed with, or 255 when there is none."

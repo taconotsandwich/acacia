@@ -32,6 +32,31 @@ public class TerrainApiValidationTests
     }
 
     [Fact]
+    public void StreamingConfig_RejectsCountsNoTerrainTakes()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StreamingConfig { MemoryBudgetMb = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StreamingConfig { MaxConcurrentLoads = 0 });
+    }
+
+    [Fact]
+    public void AnUnsetStreamingConfigHoldsTheDefaults()
+    {
+        StreamingConfig unset = default;
+        var defaults = new StreamingConfig
+        {
+            LoadDistance = 1_000f,
+            HysteresisMargin = 128f,
+            MemoryBudgetMb = 512,
+            MaxConcurrentLoads = 4,
+            MipStreaming = true,
+        };
+        Assert.Equal(defaults, unset);
+        Assert.Equal(defaults.GetHashCode(), unset.GetHashCode());
+        Assert.Equal(1_128f, unset.UnloadDistance);
+        Assert.NotEqual(defaults, unset with { MipStreaming = false });
+    }
+
+    [Fact]
     public void TerrainConfiguration_RejectsSilentClampShapes()
     {
         var terrain = new TerrainComponent(default);
@@ -42,7 +67,6 @@ public class TerrainApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.CollisionResolution = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.CollisionResolution = 1);
         Assert.Throws<ArgumentException>(() => terrain.CollisionResolution = 12);
-        Assert.Throws<ArgumentNullException>(() => terrain.StreamingConfig = null!);
     }
 
     [Fact]
@@ -77,9 +101,11 @@ public class TerrainApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.TrySampleSplat(new Vector3(float.NaN, 0f, 0f), out _));
         Assert.Throws<InvalidEntityException>(() => terrain.SampleHeight(Vector3.Zero));
         Assert.Throws<InvalidEntityException>(() => terrain.TrySampleHeight(Vector3.Zero, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.TryIsHole(new Vector3(float.NaN, 0f, 0f), out _));
+        Assert.Throws<InvalidEntityException>(() => terrain.TryIsHole(Vector3.Zero, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            terrain.Raycast(Vector3.Zero, Vector3.UnitZ, float.NaN, out _, out _)
+            terrain.Raycast(Vector3.Zero, Vector3.UnitZ, float.NaN, out _)
         );
     }
 

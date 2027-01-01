@@ -177,7 +177,7 @@ impl Hills {
         let mut terrain = terrain.expect("the terrain");
         let mut config = terrain.streaming_config();
         change(&mut config);
-        terrain.set_streaming_config(config);
+        terrain.set_streaming_config(config).unwrap();
     }
 }
 
@@ -242,16 +242,14 @@ fn spawn_terrain(app: &mut App, tile: AssetId) -> Entity {
             .map(|index| ([index % SIDE, index / SIDE], tile))
             .collect::<BTreeMap<_, _>>(),
     });
-    let streaming = StreamingConfig {
-        max_concurrent_loads: u32::MAX,
-        ..StreamingConfig::default()
-    };
+    let streaming = StreamingConfig::default().with_max_concurrent_loads(u32::MAX);
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
         Terrain3D::default()
             .with_terrain_data(scenes::loaded(data))
-            .with_streaming_config(streaming),
+            .with_streaming_config(streaming)
+            .unwrap(),
     );
     terrain
 }

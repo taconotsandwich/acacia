@@ -32,11 +32,10 @@ fn line() -> Vec<SplinePoint2D> {
 
 fn styles() -> Vec<ShapePointStyle> {
     vec![
-        ShapePointStyle {
-            height: 2.0,
-            sprite_variant: 3,
-            corner: false,
-        },
+        ShapePointStyle::default()
+            .with_height(2.0)
+            .with_sprite_variant(3)
+            .with_corner(false),
         ShapePointStyle::default(),
     ]
 }

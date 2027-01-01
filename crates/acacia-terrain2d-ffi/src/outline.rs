@@ -4,6 +4,7 @@ use acacia_scripting_core::{StatusCode, report};
 use acacia_spline_ffi::FfiSplinePoint2D;
 use acacia_terrain2d::Terrain2D;
 
+use crate::errors::{call, refuse};
 use crate::types::{FfiShapePointStyle, copy_outline, invalid, point_styles, spline};
 
 /// Returns the required vector count of the outline a terrain on the spline draws, with
@@ -21,7 +22,7 @@ pub unsafe extern "C" fn acacia_terrain2d_compute_outline(
     out_xy: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         // SAFETY: C# passes `points` readable for `count` points; an empty list
         // may be null.
         let Ok(spline) = (unsafe { spline(points, count, closed) }) else {
@@ -59,7 +60,7 @@ pub unsafe extern "C" fn acacia_terrain2d_split_style(
     out_index: Out<'_, i32>,
     out_style: Out<'_, FfiShapePointStyle>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         for (name, null) in [
             ("out_found", out_found.is_null()),
             ("out_index", out_index.is_null()),
@@ -68,9 +69,6 @@ pub unsafe extern "C" fn acacia_terrain2d_split_style(
             if null {
                 return report(name, ArgError::Null { len: None });
             }
-        }
-        if !fraction.is_finite() {
-            return invalid("fraction must be finite");
         }
         // SAFETY: C# passes `points` readable for `count` points; an empty list may
         // be null.
@@ -85,7 +83,7 @@ pub unsafe extern "C" fn acacia_terrain2d_split_style(
             Err(status) => return status,
         };
         match Terrain2D::split_style(&spline, &styles, fraction) {
-            Some((index, style)) => {
+            Ok(Some((index, style))) => {
                 let Ok(index) = i32::try_from(index) else {
                     return invalid("shape point index exceeds i32");
                 };
@@ -93,11 +91,12 @@ pub unsafe extern "C" fn acacia_terrain2d_split_style(
                 out_index.write(index);
                 out_style.write(FfiShapePointStyle::encode(&style));
             }
-            None => {
+            Ok(None) => {
                 out_found.write(0);
                 out_index.write(0);
                 out_style.write(FfiShapePointStyle::default());
             }
+            Err(error) => return refuse(error),
         }
         StatusCode::Ok
     })

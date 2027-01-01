@@ -5,10 +5,7 @@ fn sample_height_returns_error_for_dead_entity() {
     // Use an obviously-invalid entity (raw bits = 0).
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(Entity::new(99_999, 1));
-        assert_eq!(
-            sample_height_value(entity, 0.0, 0.0),
-            Err(StatusCode::EntityDead),
-        );
+        assert_eq!(sample_height_value(entity, 0.0, 0.0), Err(StatusCode::EntityDead),);
     });
 }
 
@@ -146,8 +143,9 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
     let terrain_entity = spawn_terrain(&mut world);
     let data = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&data);
-    acacia_loader::engine::handle_set_loaded(&data, acacia_terrain::engine::terrain3d::new_terrain_data(
-        acacia_terrain::engine::terrain3d::TerrainDataFields {
+    acacia_loader::engine::handle_set_loaded(
+        &data,
+        acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
             splatmap_resolution: 8,
             ..acacia_terrain::engine::terrain3d::TerrainDataFields {
                 grid_size: UVec2::new(1, 1),
@@ -166,8 +164,8 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
                 },
                 tiles: std::collections::BTreeMap::new(),
             }
-        },
-    ));
+        }),
+    );
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
@@ -208,8 +206,9 @@ fn get_physics_writes_the_terrain_data_collider_material() {
     let terrain_entity = spawn_terrain(&mut world);
     let data = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&data);
-    acacia_loader::engine::handle_set_loaded(&data, acacia_terrain::engine::terrain3d::new_terrain_data(
-        acacia_terrain::engine::terrain3d::TerrainDataFields {
+    acacia_loader::engine::handle_set_loaded(
+        &data,
+        acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
             friction: 0.25,
             restitution: 0.5,
             collision_filter: acacia_ecs::CollisionFilter {
@@ -233,8 +232,8 @@ fn get_physics_writes_the_terrain_data_collider_material() {
                 },
                 tiles: std::collections::BTreeMap::new(),
             }
-        },
-    ));
+        }),
+    );
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
@@ -323,16 +322,22 @@ fn sample_height_respects_terrain_world_origin() {
         Terrain3D::default()
             .with_terrain_data(data_handle)
             .with_world_origin_xz(Vector2::new(100.0, 50.0))
-            .with_streaming_config(StreamingConfig {
-                load_distance: 1_000.0,
-                hysteresis_margin: 100.0,
-                memory_budget_mb: 0,
-                max_concurrent_loads: u32::MAX,
-                mip_streaming: true,
-            })
+            .unwrap()
+            .with_streaming_config(
+                StreamingConfig::default()
+                    .with_load_distance(1_000.0)
+                    .with_hysteresis_margin(100.0)
+                    .with_memory_budget_mb(0)
+                    .with_max_concurrent_loads(u32::MAX)
+                    .with_mip_streaming(true),
+            )
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
-            .with_collision_resolution(0),
+            .unwrap()
+            .with_collision_resolution(0)
+            .unwrap(),
     );
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
@@ -340,16 +345,10 @@ fn sample_height_respects_terrain_world_origin() {
         // In-bounds at world (102, 52) -> terrain-local (2, 2) ->
         // midpoint of the flat tile.
         let in_bounds = sample_height_value(entity, 102.0, 52.0).unwrap();
-        assert!(
-            (in_bounds - 50.0).abs() < 0.1,
-            "expected ~50, got {in_bounds}",
-        );
+        assert!((in_bounds - 50.0).abs() < 0.1, "expected ~50, got {in_bounds}",);
         // Out-of-bounds at world (2, 2) -> terrain-local (-98, -48) ->
         // invalid because the sampler rejects negative local coords.
-        assert_eq!(
-            sample_height_value(entity, 2.0, 2.0),
-            Err(StatusCode::InvalidArgument),
-        );
+        assert_eq!(sample_height_value(entity, 2.0, 2.0), Err(StatusCode::InvalidArgument),);
     });
 }
 
@@ -367,7 +366,7 @@ fn is_hole_returns_zero_for_solid_loaded_tile() {
 }
 
 #[test]
-fn is_hole_returns_minus_one_for_oob() {
+fn is_hole_tells_ground_it_cannot_answer_for_from_an_error() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = spawn_terrain(&mut world);
@@ -375,7 +374,11 @@ fn is_hole_returns_minus_one_for_oob() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let r = acacia_terrain3d_is_hole(entity, 999.0, 0.0);
-        assert_eq!(r, -1, "OOB should report -1 (error/OOB, not hole)");
+        assert_eq!(r, 2, "a position off the terrain has no answer");
+        assert_eq!(
+            acacia_terrain3d_is_hole(FfiEntity::from(Entity::PLACEHOLDER), 2.0, 2.0),
+            -1
+        );
     });
 }
 
@@ -393,10 +396,7 @@ fn sample_normal_returns_up_for_flat_tile() {
         let status = acacia_terrain3d_sample_normal(entity, 2.0, 2.0, nx.out(), ny.out(), nz.out());
         assert_eq!(status, StatusCode::Ok);
         assert!(nx.get().abs() < 1e-3 && nz.get().abs() < 1e-3);
-        assert!(
-            (ny.get() - 1.0).abs() < 1e-3,
-            "flat tile normal should be Y up"
-        );
+        assert!((ny.get() - 1.0).abs() < 1e-3, "flat tile normal should be Y up");
     });
 }
 

@@ -11,6 +11,7 @@ mod component;
 mod corners;
 mod descriptor;
 mod edges;
+mod error;
 mod fill;
 mod mesh;
 mod mesh_cache;
@@ -32,8 +33,9 @@ mod shaders;
 
 #[cfg(feature = "physics-2d")]
 pub use collider::sync_terrain_2d_collider_system;
-pub use component::{Terrain2D, TerrainError};
+pub use component::Terrain2D;
 pub use descriptor::register_terrain_2d_descriptor;
+pub use error::Terrain2DError;
 pub use mesh::{
     DEFAULT_CORNER_ANGLE_THRESHOLD, DEFAULT_FILL_PIXELS_PER_UNIT, DEFAULT_SPLINE_DETAIL, ShapeEdgeBatch, ShapeMesh,
     ShapeMeshSettings, ShapeVertex,

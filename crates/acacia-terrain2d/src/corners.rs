@@ -17,7 +17,7 @@ pub(super) struct PlacedCorner {
 
 /// The corner placed at each point of the outline, indexed by point. A
 /// corner goes at an interior point with its corner flag set when the turn
-/// there exceeds `threshold` degrees and the profile has a loaded sprite for
+/// there exceeds `threshold` radians and the profile has a loaded sprite for
 /// the corner's kind.
 pub(super) fn place_corners(
     outline: &FlatOutline,
@@ -42,7 +42,7 @@ pub(super) fn place_corners(
             continue;
         };
         let cross = d_in.perp_dot(d_out);
-        let turn = cross.atan2(d_in.dot(d_out)).abs().to_degrees();
+        let turn = cross.atan2(d_in.dot(d_out)).abs();
         if turn <= threshold {
             continue;
         }

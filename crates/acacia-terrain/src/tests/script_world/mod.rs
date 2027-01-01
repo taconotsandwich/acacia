@@ -10,8 +10,8 @@ use acacia_script_host::test_harness::ScriptHarness;
 use glam::{UVec2, Vec2, Vec3};
 
 use crate::{
-    StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainLayer, TerrainStreamingSource, TerrainTile,
-    TerrainTileContent, TerrainTileError, TexelRect, TileState,
+    StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainHit, TerrainLayer, TerrainStreamingSource,
+    TerrainTile, TerrainTileContent, TerrainTileError, TexelRect, TileState,
 };
 
 /// Heightmap and splatmap texels per tile edge.
@@ -50,6 +50,7 @@ fn terrain_component(terrain_data: Handle<TerrainData>) -> Terrain3D {
     Terrain3D::default()
         .with_terrain_data(terrain_data)
         .with_world_origin_xz(ORIGIN.to_script())
+        .unwrap()
 }
 
 /// A harness holding a terrain whose data has loaded, with an unloaded tile
@@ -155,7 +156,8 @@ fn of_mut_writes_through_to_the_component() {
     let (written, bare) = harness.ctx(terrain, |ctx| {
         Terrain3D::of_mut(ctx, terrain)
             .expect("the node has a terrain")
-            .set_streaming_config(streaming);
+            .set_streaming_config(streaming)
+            .unwrap();
         let written = ctx
             .get_on::<Terrain3D>(terrain)
             .map(|component| component.streaming_config());
@@ -204,7 +206,11 @@ fn a_created_tile_is_sampled_at_once() {
     assert_eq!(solid, Some(false));
     assert_eq!(
         hit,
-        Some((cell_middle(0).to_script() + Vector3::UNIT_Y * 25.0, Vector3::UNIT_Y)),
+        Some(TerrainHit {
+            point: cell_middle(0).to_script() + Vector3::UNIT_Y * 25.0,
+            normal: Vector3::UNIT_Y,
+            distance: 35.0,
+        }),
         "the ray meets the flat tile straight below its origin"
     );
 

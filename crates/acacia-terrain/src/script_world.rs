@@ -22,6 +22,18 @@ use crate::{
     TerrainTileError,
 };
 
+/// Where a [`Terrain3D::raycast`] met the terrain.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct TerrainHit {
+    /// The point of the surface the ray met, in world space.
+    pub point: Vector3,
+    /// The surface normal there.
+    pub normal: Vector3,
+    /// How far along the ray the point lies, in world units.
+    pub distance: f32,
+}
+
 impl Terrain3D {
     /// The `Terrain3D` of `terrain`, or `None` when the node carries none.
     pub fn of<'c>(ctx: &'c ScriptCtx<'_>, terrain: Entity) -> Option<Borrow<'c, Terrain3D>> {
@@ -60,15 +72,16 @@ impl Terrain3D {
     }
 
     /// Cast a ray against the terrain heightmap, on the CPU and apart from
-    /// physics, stepping one heightmap vertex at a time. Returns the hit point
-    /// and the surface normal there, or `None` on a miss.
+    /// physics, stepping one heightmap vertex at a time. `direction` needs no
+    /// unit length. Returns the first hit within `max_distance`, or `None` on a
+    /// miss.
     pub fn raycast(
         ctx: &ScriptCtx<'_>,
         terrain: Entity,
         origin: Vector3,
         direction: Vector3,
         max_distance: f32,
-    ) -> Option<(Vector3, Vector3)> {
+    ) -> Option<TerrainHit> {
         let surface = surface(ctx, terrain)?;
         let hit = surface.raycast(
             origin.to_glam(),
@@ -76,7 +89,11 @@ impl Terrain3D {
             max_distance,
             surface.vertex_spacing()?,
         )?;
-        Some((hit.position.to_script(), hit.normal.to_script()))
+        Some(TerrainHit {
+            point: hit.position.to_script(),
+            normal: hit.normal.to_script(),
+            distance: hit.distance,
+        })
     }
 
     /// Create a script-owned tile at the empty, unlisted cell `(x, y)` from

@@ -3,14 +3,16 @@ use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use acacia_spline_ffi::FfiSplinePoint2D;
+use acacia_terrain2d::Terrain2DError;
 
 use crate::access::{mutate, read_terrain};
+use crate::errors::{call, refuse};
 use crate::types::{FfiShapePointStyle, copy_outline, invalid, point_styles, spline};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         read_terrain(entity, |terrain| terrain.spline().points().len())
             .ok()
             .and_then(|count| i32::try_from(count).ok())
@@ -26,7 +28,7 @@ pub extern "C" fn acacia_terrain2d_get_point(
     out_point: Out<'_, FfiSplinePoint2D>,
     out_style: Out<'_, FfiShapePointStyle>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         if out_point.is_null() {
             return report("out_point", ArgError::Null { len: None });
         }
@@ -34,12 +36,12 @@ pub extern "C" fn acacia_terrain2d_get_point(
             return report("out_style", ArgError::Null { len: None });
         }
         if index < 0 {
-            return invalid("shape point index is out of range");
+            return refuse(Terrain2DError::PointIndex);
         }
         read_terrain(entity, |terrain| {
             let index = index as usize;
-            let (Some(point), Some(style)) = (terrain.point(index), terrain.point_styles().get(index)) else {
-                return invalid("shape point index is out of range");
+            let (Some(point), Some(style)) = (terrain.get_point(index), terrain.point_styles().get(index)) else {
+                return refuse(Terrain2DError::PointIndex);
             };
             out_point.write(FfiSplinePoint2D::encode(&point));
             out_style.write(FfiShapePointStyle::encode(style));
@@ -57,7 +59,7 @@ pub extern "C" fn acacia_terrain2d_set_point(
     point: In<'_, FfiSplinePoint2D>,
     style: In<'_, FfiShapePointStyle>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let (index, point, style) = match point_edit(index, point, style) {
             Ok(edit) => edit,
             Err(status) => return status,
@@ -74,7 +76,7 @@ pub extern "C" fn acacia_terrain2d_insert_point(
     point: In<'_, FfiSplinePoint2D>,
     style: In<'_, FfiShapePointStyle>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         let (index, point, style) = match point_edit(index, point, style) {
             Ok(edit) => edit,
             Err(status) => return status,
@@ -86,9 +88,9 @@ pub extern "C" fn acacia_terrain2d_insert_point(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_remove_point(entity: FfiEntity, index: i32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         if index < 0 {
-            return invalid("shape point index is out of range");
+            return refuse(Terrain2DError::PointIndex);
         }
         mutate(entity, move |terrain| terrain.remove_point(index as usize))
     })
@@ -111,7 +113,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_spline(
     out_count: Out<'_, u32>,
     out_closed: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -168,7 +170,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_spline(
     count: u32,
     closed: u8,
 ) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         // SAFETY: C# passes `points` readable for `count` points; an empty list may
         // be null.
         let spline = match unsafe { spline(points, count, closed) } {
@@ -193,7 +195,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_spline(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy: *mut f32, capacity: i32) -> i32 {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         read_terrain(entity, |terrain| {
             // SAFETY: C# passes `out_xy` writable for `capacity` (x, y) pairs, or null
             // to ask for the count.
@@ -215,7 +217,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_local_bounds(entity: FfiEntity, out_bounds: Out<'_, [f32; 4]>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
+    call(|| {
         if out_bounds.is_null() {
             return report("out_bounds", ArgError::Null { len: None });
         }
@@ -236,6 +238,6 @@ fn point_edit(
 ) -> Result<(usize, acacia_spline::SplinePoint2D, acacia_terrain2d::ShapePointStyle), StatusCode> {
     let point = required(point).map_err(|err| report("point", err))?;
     let style = required(style).map_err(|err| report("style", err))?;
-    let index = usize::try_from(index).map_err(|_| invalid("shape point index is out of range"))?;
+    let index = usize::try_from(index).map_err(|_| refuse(Terrain2DError::PointIndex))?;
     Ok((index, point.decode()?, style.decode()?))
 }

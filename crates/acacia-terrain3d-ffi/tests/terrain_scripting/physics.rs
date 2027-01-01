@@ -39,10 +39,15 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
+            .unwrap()
             .with_streaming_config(StreamingConfig::default())
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
+            .unwrap()
             .with_collision_resolution(0)
+            .unwrap()
     });
 
     probe.run_on(&mut world, terrain, "TerrainPhysicsProbe");

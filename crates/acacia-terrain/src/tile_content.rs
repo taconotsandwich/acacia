@@ -9,6 +9,7 @@
 /// Content for one terrain tile, supplied through `Terrain3D::create_tile`
 /// and `Terrain3D::update_tile`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TerrainTileContent<'a> {
     /// Required. World-space heights for the tile, `resolution * resolution`
     /// values in row-major order.
@@ -22,8 +23,28 @@ pub struct TerrainTileContent<'a> {
     pub holes: &'a [bool],
 }
 
-/// Why a terrain tile call was refused.
+impl<'a> TerrainTileContent<'a> {
+    pub fn with_heights(mut self, heights: &'a [f32]) -> Self {
+        self.heights = heights;
+        self
+    }
+
+    pub fn with_splats(mut self, splats: &'a [u8]) -> Self {
+        self.splats = splats;
+        self
+    }
+
+    pub fn with_holes(mut self, holes: &'a [bool]) -> Self {
+        self.holes = holes;
+        self
+    }
+}
+
+/// Why a terrain tile call was refused. C# `TerrainTileError` lists the same reasons in
+/// the same order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum TerrainTileError {
     /// The node carries no `Terrain3D`.
     #[error("the node carries no Terrain3D")]

@@ -4,28 +4,8 @@ use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::engine::terrain3d as terrain_engine;
-use acacia_terrain::{Terrain3D, TerrainTile, TerrainTileData, TerrainTileError, TileState};
+use acacia_terrain::{Terrain3D, TerrainTile, TerrainTileData, TileState};
 use glam::UVec2;
-
-/// Record why a tile call was refused and return its status code.
-pub(super) fn tile_error_status(error: TerrainTileError) -> StatusCode {
-    set_last_error(&error.to_string());
-    match error {
-        TerrainTileError::NotTerrain => StatusCode::ComponentNotFound,
-        TerrainTileError::OutsideGrid
-        | TerrainTileError::DataNotLoaded
-        | TerrainTileError::ResolutionOverflow
-        | TerrainTileError::HeightsLength
-        | TerrainTileError::NonFiniteHeight
-        | TerrainTileError::SplatsLength
-        | TerrainTileError::HolesLength => StatusCode::InvalidArgument,
-        TerrainTileError::Occupied => StatusCode::AlreadyExists,
-        TerrainTileError::NotResident | TerrainTileError::NoTile | TerrainTileError::NotScripted => {
-            StatusCode::InvalidHandle
-        }
-        TerrainTileError::NotSpawned | TerrainTileError::ReloadRaced => StatusCode::InternalError,
-    }
-}
 
 pub(super) fn coord_in_grid(coord: UVec2, grid_size: UVec2) -> bool {
     coord.x < grid_size.x && coord.y < grid_size.y

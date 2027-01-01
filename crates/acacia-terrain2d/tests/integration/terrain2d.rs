@@ -20,13 +20,11 @@ fn terrain(open: bool) -> Terrain2D {
     let mut terrain = Terrain2D::default();
     terrain.set_profile(Handle::new(AssetId::new()));
     terrain.set_spline_detail(23).unwrap();
-    terrain.set_corner_angle_threshold(47.5).unwrap();
+    terrain.set_corner_angle_threshold(0.75).unwrap();
     terrain.set_fill_pixels_per_unit(64.0).unwrap();
     terrain.set_world_space_uv(!open);
     terrain.set_stretch_uv(open);
-    terrain
-        .set_color(acacia_core::Color::new(0.125, 0.5, 0.75, 0.875))
-        .unwrap();
+    terrain.set_color(acacia_core::Color::new(0.125, 0.5, 0.75, 0.875));
     terrain.set_sort_layer(SortLayer::new(7));
     terrain.set_sort_order(SortOrder::new(-12));
     terrain.set_update_collider(!open);
@@ -56,21 +54,16 @@ fn terrain(open: bool) -> Terrain2D {
         },
     ];
     let styles = vec![
-        ShapePointStyle {
-            height: 1.5,
-            sprite_variant: -3,
-            corner: false,
-        },
-        ShapePointStyle {
-            height: 0.75,
-            sprite_variant: 2,
-            corner: true,
-        },
+        ShapePointStyle::default()
+            .with_height(1.5)
+            .with_sprite_variant(-3)
+            .with_corner(false),
+        ShapePointStyle::default()
+            .with_height(0.75)
+            .with_sprite_variant(2)
+            .with_corner(true),
         ShapePointStyle::default(),
-        ShapePointStyle {
-            height: 0.0,
-            ..ShapePointStyle::default()
-        },
+        ShapePointStyle::default().with_height(0.0),
     ];
     terrain
         .set_spline(

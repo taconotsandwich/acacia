@@ -29,8 +29,8 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileDataLoader, TileState,
-    terrain_streaming_system,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileContent, TerrainTileDataLoader,
+    TileState, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 
@@ -113,6 +113,15 @@ fn wait_for_failed<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServ
     }
 }
 
+fn streaming(load: f32, hysteresis: f32, budget_mb: u32, loads: u32, mips: bool) -> StreamingConfig {
+    StreamingConfig::default()
+        .with_load_distance(load)
+        .with_hysteresis_margin(hysteresis)
+        .with_memory_budget_mb(budget_mb)
+        .with_max_concurrent_loads(loads)
+        .with_mip_streaming(mips)
+}
+
 #[test]
 fn streaming_loads_tile_blob_via_asset_server_load_by_id() {
     let dir = tempdir("via_load_id");
@@ -173,16 +182,15 @@ fn streaming_loads_tile_blob_via_asset_server_load_by_id() {
         Terrain3D::default()
             .with_terrain_data(terrain_data_handle)
             .with_world_origin_xz(Vector2::ZERO)
-            .with_streaming_config(StreamingConfig {
-                load_distance: 10_000.0,
-                hysteresis_margin: 100.0,
-                memory_budget_mb: 0,
-                max_concurrent_loads: u32::MAX,
-                mip_streaming: true,
-            })
+            .unwrap()
+            .with_streaming_config(streaming(10_000.0, 100.0, 0, u32::MAX, true))
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
-            .with_collision_resolution(0),
+            .unwrap()
+            .with_collision_resolution(0)
+            .unwrap(),
     );
 
     // Tick 1: spawn tile children, transition every Unloaded to
@@ -286,16 +294,15 @@ fn streaming_handles_missing_tile_blob_gracefully() {
         Terrain3D::default()
             .with_terrain_data(handle)
             .with_world_origin_xz(Vector2::ZERO)
-            .with_streaming_config(StreamingConfig {
-                load_distance: 10_000.0,
-                hysteresis_margin: 100.0,
-                memory_budget_mb: 0,
-                max_concurrent_loads: u32::MAX,
-                mip_streaming: true,
-            })
+            .unwrap()
+            .with_streaming_config(streaming(10_000.0, 100.0, 0, u32::MAX, true))
+            .unwrap()
             .with_clipmap_levels(6)
+            .unwrap()
             .with_clipmap_base_resolution(64)
-            .with_collision_resolution(0),
+            .unwrap()
+            .with_collision_resolution(0)
+            .unwrap(),
     );
 
     // First tick must complete without panicking. The tile entity is
@@ -469,13 +476,8 @@ fn absent_cell_stays_unloaded_without_issuing_load_when_server_present() {
         terrain,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_streaming_config(StreamingConfig {
-                load_distance: 10_000.0,
-                hysteresis_margin: 100.0,
-                memory_budget_mb: 0,
-                max_concurrent_loads: 4,
-                mip_streaming: true,
-            }),
+            .with_streaming_config(streaming(10_000.0, 100.0, 0, 4, true))
+            .unwrap(),
     );
 
     terrain_streaming_system(&mut world, Vec3::new(64.0, 0.0, 32.0));
@@ -546,14 +548,8 @@ fn failed_tile_stays_latched_and_recovers_on_reimport_without_moving() {
         terrain,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_streaming_config(StreamingConfig {
-                load_distance: 10_000.0,
-                hysteresis_margin: 100.0,
-                memory_budget_mb: 0,
-                // Cap = 1 proves a latched failed tile does NOT starve healthy tiles.
-                max_concurrent_loads: 1,
-                mip_streaming: false,
-            }),
+            .with_streaming_config(streaming(10_000.0, 100.0, 0, 1, false))
+            .unwrap(),
     );
 
     // Camera stays parked at (32, 0, 32) the entire test — never moves!
@@ -710,13 +706,8 @@ fn scripted_tile_survives_terrain_data_reload_and_logs_one_warning_on_conflict()
         terrain,
         Terrain3D::default()
             .with_terrain_data(data_handle.clone())
-            .with_streaming_config(StreamingConfig {
-                load_distance: 100.0,
-                hysteresis_margin: 10.0,
-                memory_budget_mb: 1,
-                max_concurrent_loads: 4,
-                mip_streaming: false,
-            }),
+            .with_streaming_config(streaming(100.0, 10.0, 1, 4, false))
+            .unwrap(),
     );
 
     // Tick 1 spawns empty cell (0, 0).
@@ -728,10 +719,7 @@ fn scripted_tile_survives_terrain_data_reload_and_logs_one_warning_on_conflict()
         acacia_terrain::engine::terrain3d::check_tile_content(
             &terrain_comp,
             UVec2::ZERO,
-            &acacia_terrain::TerrainTileContent {
-                heights: &heights,
-                ..Default::default()
-            },
+            &TerrainTileContent::default().with_heights(&heights),
         )
         .unwrap()
     };

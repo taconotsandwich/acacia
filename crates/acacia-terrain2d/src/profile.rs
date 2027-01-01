@@ -21,6 +21,8 @@ pub const SHAPE_PROFILE_TYPE_NAME: &str = "acacia.terrain.shapeprofile";
 /// a concave one, and the quadrant of the bisector of the two outer normals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[repr(u8)]
+#[non_exhaustive]
 pub enum ShapeCornerKind {
     OuterTopLeft,
     OuterTopRight,

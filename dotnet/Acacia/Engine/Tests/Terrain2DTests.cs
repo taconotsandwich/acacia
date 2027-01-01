@@ -37,13 +37,13 @@ public class Terrain2DTests
 
                 Assert.Null(terrain.Profile);
                 var profileId = AssetId.New();
-                terrain.Profile = new ShapeProfileAsset { Id = profileId };
-                Assert.Equal(profileId, terrain.Profile!.Id);
+                terrain.Profile = AssetRef<ShapeProfileAsset>.From(profileId);
+                Assert.Equal(profileId, terrain.Profile!.Value.Id);
                 terrain.Profile = null;
                 Assert.Null(terrain.Profile);
 
                 terrain.SplineDetail = 32;
-                terrain.CornerAngleThreshold = 45f;
+                terrain.CornerAngleThreshold = 0.75f;
                 terrain.FillPixelsPerUnit = 64f;
                 terrain.WorldSpaceUV = true;
                 terrain.StretchUV = true;
@@ -55,7 +55,7 @@ public class Terrain2DTests
                 terrain.ColliderOffset = -0.25f;
 
                 Assert.Equal(32, terrain.SplineDetail);
-                Assert.Equal(45f, terrain.CornerAngleThreshold);
+                Assert.Equal(0.75f, terrain.CornerAngleThreshold);
                 Assert.Equal(64f, terrain.FillPixelsPerUnit);
                 Assert.True(terrain.WorldSpaceUV);
                 Assert.True(terrain.StretchUV);
@@ -199,13 +199,22 @@ public class Terrain2DTests
             Closed = true,
         };
         var outline = new List<Vector2> { Vector2.One };
-        TerrainComponent.ComputeOutline(square, 16, outline);
+        Assert.Equal(4, TerrainComponent.ComputeOutline(square, 16, outline));
         Assert.Equal(new[] { clockwise[0], clockwise[3], clockwise[2], clockwise[1] }, outline);
         TerrainComponent.ComputeOutline(new Spline2D { Points = square.Points }, 16, outline);
         Assert.Equal(clockwise, outline);
         var pair = new Spline2D { Points = square.Points.Take(2).ToArray(), Closed = true };
-        TerrainComponent.ComputeOutline(pair, 16, outline);
+        Assert.Equal(0, TerrainComponent.ComputeOutline(pair, 16, outline));
         Assert.Empty(outline);
+    }
+
+    [Fact]
+    public void AnUnsetPointStyleHoldsTheDefaults()
+    {
+        ShapePointStyle unset = default;
+        Assert.Equal(new ShapePointStyle(1f, 0, true), unset);
+        Assert.Equal(new ShapePointStyle(1f, 0, true).GetHashCode(), unset.GetHashCode());
+        Assert.NotEqual(unset, unset with { Corner = false });
     }
 
     [Fact]

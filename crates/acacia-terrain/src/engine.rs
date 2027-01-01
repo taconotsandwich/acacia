@@ -11,8 +11,8 @@ pub mod terrain3d {
 
     use crate::{
         MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig, Terrain3D,
-        TerrainData, TerrainLayer, TerrainTile, TerrainTileContent, TerrainTileData, TerrainTileError, TexelRect,
-        TileState, hole_mask::HoleMask, write_heights_region,
+        Terrain3DError, TerrainData, TerrainLayer, TerrainTile, TerrainTileContent, TerrainTileData, TerrainTileError,
+        TexelRect, TileState, hole_mask::HoleMask, write_heights_region,
     };
 
     /// Smallest explicit collider resolution; `0` selects the automatic default.
@@ -29,25 +29,6 @@ pub mod terrain3d {
         pub memory_budget_mb: u32,
         pub max_concurrent_loads: u32,
         pub mip_streaming: bool,
-    }
-
-    /// Validation error returned by [`check_set_terrain_settings`].
-    #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-    pub enum TerrainSettingsError {
-        #[error("clipmap_levels must be in [1, {MAX_CLIPMAP_LEVELS}]")]
-        ClipmapLevels,
-        #[error("clipmap_base_resolution must be in [{MIN_BASE_RESOLUTION}, {MAX_BASE_RESOLUTION}]")]
-        ClipmapBaseResolution,
-        #[error("collision_resolution must be 0 or a power of two of at least {MIN_COLLISION_RESOLUTION}")]
-        CollisionResolutionFormat,
-        #[error("collision_resolution must not exceed the heightmap resolution {limit}")]
-        CollisionResolutionLimit { limit: u32 },
-        #[error("load_distance and hysteresis_margin must be finite and non-negative")]
-        NegativeOrNonFiniteDistance,
-        #[error("load_distance + hysteresis_margin must be finite")]
-        OverflowingUnloadDistance,
-        #[error("max_concurrent_loads must be at least 1")]
-        ZeroConcurrentLoads,
     }
 
     /// Read the script-editable settings of `terrain`.
@@ -69,37 +50,68 @@ pub mod terrain3d {
     pub fn check_set_terrain_settings(
         terrain: &Terrain3D,
         settings: TerrainSettings,
-    ) -> Result<TerrainSettings, TerrainSettingsError> {
-        if !(1..=MAX_CLIPMAP_LEVELS).contains(&settings.clipmap_levels) {
-            return Err(TerrainSettingsError::ClipmapLevels);
-        }
-        if !(MIN_BASE_RESOLUTION..=MAX_BASE_RESOLUTION).contains(&settings.clipmap_base_resolution) {
-            return Err(TerrainSettingsError::ClipmapBaseResolution);
-        }
-        let collision = settings.collision_resolution;
-        if collision != 0 {
-            if collision < MIN_COLLISION_RESOLUTION || !collision.is_power_of_two() {
-                return Err(TerrainSettingsError::CollisionResolutionFormat);
-            }
-            let limit = terrain
-                .terrain_data
-                .get()
-                .map_or(MAX_RESOLUTION, |data| data.heightmap_resolution);
-            if collision > limit {
-                return Err(TerrainSettingsError::CollisionResolutionLimit { limit });
-            }
-        }
-        let (load, margin) = (settings.load_distance, settings.hysteresis_margin);
-        if !load.is_finite() || load < 0.0 || !margin.is_finite() || margin < 0.0 {
-            return Err(TerrainSettingsError::NegativeOrNonFiniteDistance);
-        }
-        if !(load + margin).is_finite() {
-            return Err(TerrainSettingsError::OverflowingUnloadDistance);
-        }
-        if settings.max_concurrent_loads == 0 {
-            return Err(TerrainSettingsError::ZeroConcurrentLoads);
-        }
+    ) -> Result<TerrainSettings, Terrain3DError> {
+        check_clipmap_levels(settings.clipmap_levels)?;
+        check_clipmap_base_resolution(settings.clipmap_base_resolution)?;
+        check_collision_resolution(terrain, settings.collision_resolution)?;
+        check_streaming_config(StreamingConfig {
+            load_distance: settings.load_distance,
+            hysteresis_margin: settings.hysteresis_margin,
+            memory_budget_mb: settings.memory_budget_mb,
+            max_concurrent_loads: settings.max_concurrent_loads,
+            mip_streaming: settings.mip_streaming,
+        })?;
         Ok(settings)
+    }
+
+    pub(crate) fn check_clipmap_levels(levels: u32) -> Result<u32, Terrain3DError> {
+        if !(1..=MAX_CLIPMAP_LEVELS).contains(&levels) {
+            return Err(Terrain3DError::ClipmapLevels);
+        }
+        Ok(levels)
+    }
+
+    pub(crate) fn check_clipmap_base_resolution(resolution: u32) -> Result<u32, Terrain3DError> {
+        if !(MIN_BASE_RESOLUTION..=MAX_BASE_RESOLUTION).contains(&resolution) {
+            return Err(Terrain3DError::ClipmapBaseResolution);
+        }
+        Ok(resolution)
+    }
+
+    pub(crate) fn check_collision_resolution(terrain: &Terrain3D, resolution: u32) -> Result<u32, Terrain3DError> {
+        if resolution == 0 {
+            return Ok(resolution);
+        }
+        if resolution < MIN_COLLISION_RESOLUTION || !resolution.is_power_of_two() {
+            return Err(Terrain3DError::CollisionResolution);
+        }
+        let limit = terrain
+            .terrain_data
+            .get()
+            .map_or(MAX_RESOLUTION, |data| data.heightmap_resolution);
+        if resolution > limit {
+            return Err(Terrain3DError::CollisionResolutionLimit { limit });
+        }
+        Ok(resolution)
+    }
+
+    pub(crate) fn check_streaming_config(config: StreamingConfig) -> Result<StreamingConfig, Terrain3DError> {
+        let (load, margin) = (config.load_distance, config.hysteresis_margin);
+        if !load.is_finite() || load < 0.0 || !margin.is_finite() || margin < 0.0 {
+            return Err(Terrain3DError::StreamingDistance);
+        }
+        if !config.unload_distance().is_finite() {
+            return Err(Terrain3DError::UnloadDistance);
+        }
+        if config.max_concurrent_loads == 0 {
+            return Err(Terrain3DError::ZeroConcurrentLoads);
+        }
+        Ok(config)
+    }
+
+    /// The place of `error` in C# `Terrain3DError`.
+    pub const fn terrain_3d_error_code(error: &Terrain3DError) -> u8 {
+        error.code()
     }
 
     /// Apply validated `settings` onto `terrain`.

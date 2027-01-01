@@ -53,21 +53,24 @@ pub extern "C" fn acacia_terrain3d_try_sample_height(
 }
 
 /// Returns `1` if the world-space `(x, z)` position falls on a
-/// terrain hole, `0` if the position is solid terrain, and `-1`
-/// on any error (entity dead, no `Terrain3D`, tile not loaded, OOB).
+/// terrain hole, `0` if the position is solid terrain, `2` off the
+/// terrain and where its data or tile has not loaded, and `-1` on an
+/// error (entity dead, no `Terrain3D`).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let Ok(surface) = terrain_surface(world, acacia_core::Entity::from(entity)) else {
-                return -1;
+            let surface = match terrain_surface(world, acacia_core::Entity::from(entity)) {
+                Ok(surface) => surface,
+                Err(StatusCode::InvalidArgument) => return 2,
+                Err(_) => return -1,
             };
             let probe = surface.is_hole(Vec3::new(world_x, 0.0, world_z));
             match probe {
                 Some(true) => 1,
                 Some(false) => 0,
-                None => -1,
+                None => 2,
             }
         })
         .unwrap_or(-1)

@@ -4,7 +4,7 @@
 use crate::routes::api;
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
 use acacia_spline::{Spline2D, SplinePoint2D};
-use acacia_terrain2d::{ShapePointStyle, TerrainError};
+use acacia_terrain2d::{ShapePointStyle, Terrain2DError};
 use serde::Deserialize;
 
 /// Failure interacting with the active 2D terrain shape tool.
@@ -13,7 +13,7 @@ pub enum Terrain2DShapeToolError {
     #[error("The terrain shape tool is not active")]
     ToolNotActive,
     #[error("{0}")]
-    InvalidPoint(#[source] TerrainError),
+    InvalidPoint(#[source] Terrain2DError),
     #[error("Invalid terrain tool state: {0}")]
     InvalidState(#[source] serde_json::Error),
     #[error("{0}")]

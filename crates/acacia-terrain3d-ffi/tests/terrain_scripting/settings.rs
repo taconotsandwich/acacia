@@ -15,13 +15,12 @@ const READ_BACK: i32 = 4;
 /// Settings unlike the defaults on both sides, so a managed copy of its own
 /// cannot pass for the component.
 fn authored_streaming() -> StreamingConfig {
-    StreamingConfig {
-        load_distance: 250.0,
-        hysteresis_margin: 32.0,
-        memory_budget_mb: 64,
-        max_concurrent_loads: 2,
-        mip_streaming: false,
-    }
+    StreamingConfig::default()
+        .with_load_distance(250.0)
+        .with_hysteresis_margin(32.0)
+        .with_memory_budget_mb(64)
+        .with_max_concurrent_loads(2)
+        .with_mip_streaming(false)
 }
 
 /// The values `TerrainSettingsProbe` writes.
@@ -70,10 +69,15 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
             .with_world_origin_xz(Vector2::ZERO)
+            .unwrap()
             .with_streaming_config(authored_streaming())
+            .unwrap()
             .with_clipmap_levels(9)
+            .unwrap()
             .with_clipmap_base_resolution(128)
+            .unwrap()
             .with_collision_resolution(8)
+            .unwrap()
     });
     let authored = settings_of(&component(&world, terrain));
 

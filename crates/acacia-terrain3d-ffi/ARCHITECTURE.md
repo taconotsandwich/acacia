@@ -37,7 +37,9 @@ Package: `acacia-terrain3d`. Zone: runtime.
 3. The queries and the tile writes run the code the Rust script twins run:
    `TerrainSurface`, and `check_tile_content`, `check_tile_cell_unlisted`,
    `fill_script_tile`, `replace_tile_content` and `release_script_tile`, whose
-   `TerrainTileError` maps to a status and the last error. A script tile
+   `TerrainTileError` maps to a status, the last error and
+   `acacia_terrain3d_tile_last_error`; a refused setting maps to
+   `acacia_terrain3d_last_error`. A script tile
    fills only an empty unlisted cell, becomes `Active` at once and sets
    `TerrainTile::scripted`; updating a listed cell changes the running copy
    only, and release takes only script-created tiles. Height sampling

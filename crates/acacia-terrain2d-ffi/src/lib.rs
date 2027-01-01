@@ -1,11 +1,13 @@
 mod access;
 mod component_probe;
+mod errors;
 mod outline;
 mod points;
 mod properties;
 mod test_fixtures;
 mod types;
 
+pub use errors::acacia_terrain2d_last_error;
 pub use outline::{acacia_terrain2d_compute_outline, acacia_terrain2d_split_style};
 pub use points::{
     acacia_terrain2d_get_local_bounds, acacia_terrain2d_get_outline, acacia_terrain2d_get_point,
@@ -55,6 +57,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_terrain2d_get_update_collider,
         acacia_terrain2d_get_world_space_uv,
         acacia_terrain2d_insert_point,
+        acacia_terrain2d_last_error,
         acacia_terrain2d_remove_point,
         acacia_terrain2d_set_collider_detail,
         acacia_terrain2d_set_collider_offset,

@@ -80,6 +80,8 @@ pub mod data_loader;
 pub mod debug;
 #[cfg(feature = "terrain3d")]
 pub mod engine;
+#[cfg(feature = "terrain3d")]
+mod error;
 #[cfg(feature = "render-3d")]
 mod forward;
 #[cfg(feature = "render-3d")]
@@ -139,6 +141,8 @@ pub use data::{TerrainData, TerrainTileData};
 pub use data_loader::TerrainDataLoader;
 #[cfg(feature = "render-3d")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
+#[cfg(feature = "terrain3d")]
+pub use error::Terrain3DError;
 #[cfg(feature = "render-3d")]
 pub use gpu_storage::{
     DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY, SlotError, TerrainGpuStorage, allocate_terrain_gpu_storage_system,
@@ -180,6 +184,8 @@ pub use render_plugin::TerrainRenderPlugin3D;
 pub use render_resources::{
     TerrainRenderResources, prepare_terrain_render_resources_system, register_lazy_init_system,
 };
+#[cfg(all(feature = "native-scripts", feature = "terrain3d"))]
+pub use script_world::TerrainHit;
 #[cfg(feature = "terrain3d")]
 pub use stored::{
     StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer, StoredTerrainTile,
