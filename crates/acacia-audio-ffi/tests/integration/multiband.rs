@@ -7,7 +7,7 @@ use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-use super::support::kept;
+use super::support::{kept, param};
 
 #[test]
 fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
@@ -39,14 +39,18 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
         else {
             panic!("multiband effect construction command");
         };
-        for (index, param) in MultibandDynamics::PARAMS.iter().enumerate() {
+        for (index, known) in MultibandDynamics::PARAMS.iter().enumerate() {
             assert_eq!(
-                acacia_audio_effect_get_param(handle, index as u32),
-                acacia_audio_effects::engine::float_bounds(param).unwrap().2
+                acacia_audio_effect_get_param(handle, param(AudioEffectKind::MultibandDynamics, index)),
+                acacia_audio_effects::engine::float_bounds(known).unwrap().2
             );
         }
         assert_eq!(
-            acacia_audio_effect_set_param(handle, MultibandDynamics::HIGH_GAIN_DB as u32, -9.0),
+            acacia_audio_effect_set_param(
+                handle,
+                param(AudioEffectKind::MultibandDynamics, MultibandDynamics::HIGH_GAIN_DB),
+                -9.0
+            ),
             StatusCode::Ok
         );
         let AudioCommand::SetBusEffectParam { index, value, .. } = rx.recv().unwrap() else {
@@ -60,9 +64,16 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
                 .and_then(|value| acacia_audio_effects::engine::float_value(&value)),
             Some(-9.0)
         );
-        assert_eq!(acacia_audio_effect_get_param(handle, 22), -9.0);
         assert_eq!(
-            acacia_audio_effect_set_param(handle, MultibandDynamics::LOOKAHEAD_MS as u32, 5.0),
+            acacia_audio_effect_get_param(handle, param(AudioEffectKind::MultibandDynamics, 22)),
+            -9.0
+        );
+        assert_eq!(
+            acacia_audio_effect_set_param(
+                handle,
+                param(AudioEffectKind::MultibandDynamics, MultibandDynamics::LOOKAHEAD_MS),
+                5.0
+            ),
             StatusCode::Ok
         );
         let AudioCommand::SetBusEffectParam { index, value, .. } = rx.recv().unwrap() else {
@@ -71,18 +82,25 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
         assert!(effect.set_param(index, value.borrowed()));
         assert_eq!(effect.effect().latency_frames(), 240);
         assert_eq!(
-            acacia_audio_effect_get_param(handle, MultibandDynamics::LOOKAHEAD_MS as u32),
+            acacia_audio_effect_get_param(
+                handle,
+                param(AudioEffectKind::MultibandDynamics, MultibandDynamics::LOOKAHEAD_MS)
+            ),
             5.0
         );
         assert_eq!(
-            acacia_audio_effect_set_param(handle, MultibandDynamics::PARAMS.len() as u32, 0.0),
+            acacia_audio_effect_set_param(
+                handle,
+                param(AudioEffectKind::MultibandDynamics, MultibandDynamics::PARAMS.len()),
+                0.0
+            ),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_effect_set_bypass(handle, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_effect_get_bypass(handle), 1);
         assert_eq!(acacia_audio_effect_remove(handle), StatusCode::Ok);
         assert_eq!(
-            acacia_audio_effect_set_param(handle, 22, 0.0),
+            acacia_audio_effect_set_param(handle, param(AudioEffectKind::MultibandDynamics, 22), 0.0),
             StatusCode::InvalidArgument
         );
     })

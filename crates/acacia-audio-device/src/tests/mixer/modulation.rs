@@ -320,7 +320,10 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     let curve = h
         .mixer
         .schedule_automation(
-            AudioAutomationTarget::EffectParameter { effect: gain, index: 0 },
+            AudioAutomationTarget::EffectParameter {
+                effect: gain,
+                parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+            },
             &[point(-6.0)],
         )
         .unwrap();
@@ -329,8 +332,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
         saw()
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: gain.slot(),
-                effect: AudioEffectKind::Gain,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
                 amount: 4.0,
             })
             .with_combination(AudioModulationCombination::Add),

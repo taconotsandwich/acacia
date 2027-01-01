@@ -1,4 +1,4 @@
-use super::support::{audio_world, kept, make_audio_handle, written};
+use super::support::{audio_world, kept, make_audio_handle, param, written};
 use acacia_audio::{AudioCommand, AudioEffectKind};
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_ffi::ffi_types::{
@@ -49,7 +49,6 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         target: 0,
         target_pre_fader: 0,
         target_slot: 0,
-        target_effect: 0,
         target_parameter: 0,
         amount: 0.0,
         source_bus: 0,
@@ -109,7 +108,10 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         };
         let (status, handle) = kept(blank, |out| acacia_audio_voice_get_effect(voice, 0, out));
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_audio_effect_get_param(handle, 0), -6.0);
+        assert_eq!(
+            acacia_audio_effect_get_param(handle, param(AudioEffectKind::Gain, 0)),
+            -6.0
+        );
         assert_eq!(acacia_audio_effect_get_bypass(handle), 1);
         assert_eq!(acacia_audio_voice_get_send(voice, 0, 1), 0.5);
         let empty = FfiAudioModulator {
@@ -153,7 +155,10 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             StatusCode::InvalidArgument
         );
         assert!(rx.is_empty());
-        assert_eq!(acacia_audio_effect_get_param(handle, 0), -6.0);
+        assert_eq!(
+            acacia_audio_effect_get_param(handle, param(AudioEffectKind::Gain, 0)),
+            -6.0
+        );
         preset.effect_count = 0;
         preset.send_count = 0;
         // A zero-kind slot leaves a hole without renumbering subsequent entries.
@@ -287,7 +292,10 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
             assert_eq!(result, StatusCode::Ok);
             assert_eq!(load_state(target), 2);
             assert!(rx.is_empty());
-            assert_eq!(acacia_audio_effect_get_param(handle, 0), 0.0);
+            assert_eq!(
+                acacia_audio_effect_get_param(handle, param(AudioEffectKind::ConvolutionReverb, 0)),
+                0.0
+            );
             let missing = |_: &str| Err(acacia_audio::AudioError::Decode("preset impulse missing".into()));
             scope.with_mut(|world| {
                 if bus {
@@ -300,7 +308,10 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
                 }
             });
             assert_eq!(load_state(target), 3);
-            assert_eq!(acacia_audio_effect_get_param(handle, 0), 0.0);
+            assert_eq!(
+                acacia_audio_effect_get_param(handle, param(AudioEffectKind::ConvolutionReverb, 0)),
+                0.0
+            );
             assert!(rx.is_empty());
             // SAFETY: a null output with zero capacity only asks for the length.
             let required = unsafe { error(target, std::ptr::null_mut(), 0) };

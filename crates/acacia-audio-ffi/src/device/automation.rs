@@ -2,6 +2,7 @@ use crate::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
 use acacia_audio_clock::AudioEffectInternal as _;
 use acacia_audio_clock::clock::automation::control::AudioAutomationTargetInternal;
 use acacia_audio_core::engine::RawId as _;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
@@ -36,7 +37,7 @@ fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AudioAutomat
 fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<AudioAutomationTarget, StatusCode> {
     let target = abi::required(target).map_err(|err| report("target", err))?;
     let owner = target.owner;
-    if !matches!(target.kind, 5 | 6) && (target.generation != 0 || target.slot != 0 || target.index != 0) {
+    if !matches!(target.kind, 5 | 6) && (target.generation != 0 || target.slot != 0 || target.parameter != 0) {
         return Err(invalid("non-effect targets do not accept effect identity fields"));
     }
     if matches!(target.kind, 0..=2 | 7) && (target.destination != 0 || target.tap != 0) {
@@ -60,7 +61,6 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<AudioAutom
         5 | 6 => {
             if target.generation == 0
                 || target.slot as usize >= acacia_audio_effects::MAX_EFFECTS
-                || target.index as usize >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS
                 || target.destination != 0
                 || target.tap != 0
             {
@@ -76,7 +76,8 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<AudioAutom
                     target.slot as usize,
                     target.generation,
                 ),
-                index: target.index as usize,
+                parameter: acacia_audio_effects::AudioEffectParameterId::from_code(target.parameter)
+                    .map_err(status_from_audio_error)?,
             })
         }
         _ => Err(invalid("unknown clock automation target")),

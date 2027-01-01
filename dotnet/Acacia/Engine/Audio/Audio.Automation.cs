@@ -12,6 +12,7 @@ public static partial class Audio
         ReadOnlySpan<AudioAutomationPoint> points
     )
     {
+        ArgumentNullException.ThrowIfNull(target);
         FfiAudioAutomationTarget nativeTarget = target.ToNative();
         FfiAudioAutomationPoint[] native = target.Resolve(points);
         ulong id;

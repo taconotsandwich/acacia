@@ -233,7 +233,7 @@ internal struct FfiAudioAutomationTarget
     public uint Owner;
     public uint Destination;
     public uint Slot;
-    public uint Index;
+    public uint Parameter;
     public byte Kind;
     public byte Tap;
 }
@@ -809,8 +809,7 @@ internal struct FfiAudioModulator
     public float Release;
     public uint TargetBus;
     public byte TargetSlot;
-    public byte TargetEffect;
-    public ushort TargetParameter;
+    public uint TargetParameter;
     public float Amount;
     public uint SourceBus;
     public float FloorDb;

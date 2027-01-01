@@ -93,7 +93,8 @@ pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBus
                     ));
                 }
             }
-            AudioModulationTarget::EffectParameter { slot, effect: kind, .. } => {
+            AudioModulationTarget::EffectParameter { slot, parameter, .. } => {
+                let kind = parameter.kind();
                 let holds = event
                     .effects
                     .get(slot)

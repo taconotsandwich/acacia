@@ -37,8 +37,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                             .unwrap();
                         key.with_target(AudioModulationTarget::EffectParameter {
                             slot: gain.slot(),
-                            effect: AudioEffectKind::Gain,
-                            parameter: 0,
+                            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
                             amount: -20.0,
                         })
                         .with_combination(AudioModulationCombination::Add)

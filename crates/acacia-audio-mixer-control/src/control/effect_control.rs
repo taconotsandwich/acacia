@@ -3,10 +3,11 @@ use acacia_audio_core::engine::Validate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_effects::effects::PreparedAudioEffectParameterValue;
 use acacia_audio_effects::effects::{
-    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
-    AudioEffectProcessor,
+    AudioEffectKind, AudioEffectParameterId, AudioEffectParameterInfo, AudioEffectParameterShape,
+    AudioEffectParameterValue, AudioEffectProcessor,
 };
 use std::borrow::Cow;
 use std::ops::Deref;
@@ -133,7 +134,8 @@ impl EffectControl {
         self._load_error_storage = storage;
     }
 
-    pub(crate) fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError> {
+    pub(crate) fn automation_bounds(&self, parameter: AudioEffectParameterId) -> Result<(f32, f32), AudioError> {
+        let index = parameter.index_on(self.kind)?;
         let (min, max, _) = self
             .parameters
             .get(index)
@@ -185,7 +187,7 @@ pub trait EffectControlInternal: Sized {
 
     fn update_sidechain(&mut self, key: Option<acacia_audio_core::AudioBusId>, delay: usize);
 
-    fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError>;
+    fn automation_bounds(&self, parameter: AudioEffectParameterId) -> Result<(f32, f32), AudioError>;
 
     fn automation(&self) -> &[AutomationTrack];
 
@@ -220,8 +222,8 @@ impl EffectControlInternal for EffectControl {
         EffectControl::update_sidechain(self, key, delay)
     }
 
-    fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError> {
-        EffectControl::automation_bounds(self, index)
+    fn automation_bounds(&self, parameter: AudioEffectParameterId) -> Result<(f32, f32), AudioError> {
+        EffectControl::automation_bounds(self, parameter)
     }
 
     fn automation(&self) -> &[AutomationTrack] {

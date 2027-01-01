@@ -384,7 +384,6 @@ public readonly record struct AudioBus
 
     internal unsafe void SetSidechain(AudioBus key, AudioSidechain settings)
     {
-        ArgumentNullException.ThrowIfNull(key);
         FfiAudioSidechain ffi = settings.ToNative();
         AudioInterop.Check(
             NativeMethods.acacia_audio_bus_set_sidechain(Id.Value, key.Id.Value, (IntPtr)(&ffi)),

@@ -1,5 +1,7 @@
 //! The script handle of an authored audio event, `AudioEventInstance`.
 
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
+use acacia_audio_effects::engine::effect_parameter;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_audio_clock::{AudioFade, AudioSendTap, Quantization};
@@ -8,7 +10,9 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::engine::access::{read_mixer, resolve_loaded_asset};
 use acacia_audio_device::engine::bus_handle;
 use acacia_audio_device::handles::AudioBus;
-use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
+use acacia_audio_effects::effects::{
+    AudioEffectKind, AudioEffectParameterId, AudioEffectParameterInfo, AudioEffectParameterValue,
+};
 use acacia_audio_mixer::event::AudioTransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::AudioTransitionStatus;
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -488,40 +492,78 @@ impl AudioEventInstance {
         self.read_events(ctx, |events, id| events.effect_kind(id, slot))
     }
 
-    /// Number of parameters on the effect in `slot`.
-    pub fn get_effect_parameter_count(&self, ctx: &ScriptCtx<'_>, slot: usize) -> Result<usize, AudioError> {
-        self.read_events(ctx, |events, id| events.effect_param_count(id, slot))
+    /// Every parameter of the effect in `slot`, in the order of its parameter
+    /// enum. A custom effect lists the ones its processor declares.
+    pub fn get_effect_parameters(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        slot: usize,
+    ) -> Result<Vec<AudioEffectParameterId>, AudioError> {
+        self.read_events(ctx, |events, id| {
+            let kind = events.effect_kind(id, slot)?;
+            Ok((0..events.effect_param_count(id, slot)?)
+                .map(|index| effect_parameter(kind, index))
+                .collect())
+        })
     }
 
-    /// Metadata describing parameter `index` of the effect in `slot`.
+    /// The parameter called `name` of the effect in `slot`, or `None` when it
+    /// has no such one.
+    pub fn find_effect_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        slot: usize,
+        name: &str,
+    ) -> Result<Option<AudioEffectParameterId>, AudioError> {
+        self.read_events(ctx, |events, id| {
+            let kind = events.effect_kind(id, slot)?;
+            for index in 0..events.effect_param_count(id, slot)? {
+                if events.effect_param_info(id, slot, index)?.name == name {
+                    return Ok(Some(effect_parameter(kind, index)));
+                }
+            }
+            Ok(None)
+        })
+    }
+
+    /// Metadata describing `parameter` of the effect in `slot`.
     pub fn get_effect_parameter_info(
         &self,
         ctx: &ScriptCtx<'_>,
         slot: usize,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
     ) -> Result<AudioEffectParameterInfo, AudioError> {
-        self.read_events(ctx, |events, id| events.effect_param_info(id, slot, index).cloned())
+        self.read_events(ctx, |events, id| {
+            let index = parameter.into().index_on(events.effect_kind(id, slot)?)?;
+            events.effect_param_info(id, slot, index).cloned()
+        })
     }
 
-    /// Current value of parameter `index` of the effect in `slot`.
+    /// Current value of `parameter` of the effect in `slot`.
     pub fn get_effect_parameter(
         &self,
         ctx: &ScriptCtx<'_>,
         slot: usize,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
     ) -> Result<AudioEffectParameterValue<'static>, AudioError> {
-        self.read_events(ctx, |events, id| Ok(events.effect_param(id, slot, index)?.into_owned()))
+        self.read_events(ctx, |events, id| {
+            let index = parameter.into().index_on(events.effect_kind(id, slot)?)?;
+            Ok(events.effect_param(id, slot, index)?.into_owned())
+        })
     }
 
-    /// Set parameter `index` of the effect in `slot`.
+    /// Set `parameter` of the effect in `slot`.
     pub fn set_effect_parameter<'a>(
         &self,
         ctx: &mut ScriptCtx<'_>,
         slot: usize,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
         value: impl Into<AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
-        self.write_events(ctx, |events, id| events.set_effect_param(id, slot, index, value))
+        self.write_events(ctx, |events, id| {
+            let index = parameter.into().index_on(events.effect_kind(id, slot)?)?;
+            events.set_effect_param(id, slot, index, value)
+        })
     }
 
     /// Whether the effect in `slot` is bypassed.

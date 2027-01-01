@@ -13,7 +13,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-use super::support::kept;
+use super::support::{kept, param};
 
 #[path = "effect_order.rs"]
 mod order;
@@ -57,8 +57,14 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         assert_eq!(effect.target_id, voice.raw());
         assert_eq!(acacia_audio_voice_get_effect_count(voice.raw()), 1);
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
-        assert_eq!(acacia_audio_effect_set_param(effect, 0, -6.0206), StatusCode::Ok);
-        assert_eq!(acacia_audio_effect_get_param(effect, 0), -6.0206);
+        assert_eq!(
+            acacia_audio_effect_set_param(effect, param(AudioEffectKind::Gain, 0), -6.0206),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_effect_get_param(effect, param(AudioEffectKind::Gain, 0)),
+            -6.0206
+        );
         assert_eq!(acacia_audio_effect_get_kind(effect), AudioEffectKind::Gain as i32);
         assert_eq!(acacia_audio_effect_get_load_state(effect), 0);
         assert_eq!(
@@ -139,11 +145,14 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         assert_eq!(status, StatusCode::Ok);
         assert_ne!(queried.generation, effect.generation);
         assert_eq!(
-            acacia_audio_effect_set_param(effect, 0, 0.0),
+            acacia_audio_effect_set_param(effect, param(AudioEffectKind::Gain, 0), 0.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_effect_remove(effect), StatusCode::InvalidArgument);
-        assert_eq!(acacia_audio_effect_get_param(queried, 0), 0.0);
+        assert_eq!(
+            acacia_audio_effect_get_param(queried, param(AudioEffectKind::Gain, 0)),
+            0.0
+        );
     })
     .expect("no world is bound");
 }
@@ -173,24 +182,36 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
             acacia_audio_effect_get_kind(slot),
             i32::from(AudioEffectKind::Gain as u8)
         );
-        assert_eq!(acacia_audio_effect_set_param(slot, 0, -6.0), StatusCode::PoolFull);
-        assert_eq!(acacia_audio_effect_get_param(slot, 0), 0.0);
+        assert_eq!(
+            acacia_audio_effect_set_param(slot, param(AudioEffectKind::Gain, 0), -6.0),
+            StatusCode::PoolFull
+        );
+        assert_eq!(
+            acacia_audio_effect_get_param(slot, param(AudioEffectKind::Gain, 0)),
+            0.0
+        );
         assert_eq!(acacia_audio_effect_remove(slot), StatusCode::PoolFull);
         assert_eq!(acacia_audio_effect_set_bypass(slot, 1), StatusCode::PoolFull);
         assert_eq!(acacia_audio_effect_get_bypass(slot), 0);
         rx.recv().unwrap();
-        assert_eq!(acacia_audio_effect_set_param(slot, 0, -6.0), StatusCode::Ok);
-        assert_eq!(acacia_audio_effect_get_param(slot, 0), -6.0);
+        assert_eq!(
+            acacia_audio_effect_set_param(slot, param(AudioEffectKind::Gain, 0), -6.0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_effect_get_param(slot, param(AudioEffectKind::Gain, 0)),
+            -6.0
+        );
         let AudioCommand::SetBusEffectParam { value, .. } = rx.recv().unwrap() else {
             panic!("parameter command")
         };
         assert_eq!(value.borrowed(), (-6.0).into());
         assert_eq!(
-            acacia_audio_effect_set_param(slot, 0, f32::NAN),
+            acacia_audio_effect_set_param(slot, param(AudioEffectKind::Gain, 0), f32::NAN),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_effect_set_param(slot, 99, 0.0),
+            acacia_audio_effect_set_param(slot, param(AudioEffectKind::Gain, 99), 0.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_effect_set_bypass(slot, 2), StatusCode::InvalidArgument);
@@ -200,7 +221,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         assert_eq!(acacia_audio_effect_remove(slot), StatusCode::Ok);
         let removed = slot;
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
-        assert!(acacia_audio_effect_get_param(slot, 0).is_nan());
+        assert!(acacia_audio_effect_get_param(slot, param(AudioEffectKind::Gain, 0)).is_nan());
         assert_eq!(acacia_audio_effect_get_kind(slot), -1);
         assert_eq!(acacia_audio_effect_remove(slot), StatusCode::InvalidArgument);
         rx.recv().unwrap();
@@ -210,10 +231,10 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(slot.slot, 0);
         assert_ne!(removed.generation, slot.generation);
-        assert!(acacia_audio_effect_get_param(removed, 0).is_nan());
+        assert!(acacia_audio_effect_get_param(removed, param(AudioEffectKind::Gain, 0)).is_nan());
         assert_eq!(acacia_audio_effect_remove(removed), StatusCode::InvalidArgument);
         assert_eq!(
-            acacia_audio_effect_set_param(removed, 0, 0.5),
+            acacia_audio_effect_set_param(removed, param(AudioEffectKind::Gain, 0), 0.5),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_effect_set_bypass(removed, 1), StatusCode::InvalidArgument);
@@ -476,10 +497,22 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
             acacia_audio_effect_get_kind(slot),
             i32::from(AudioEffectKind::Custom as u8)
         );
-        assert_eq!(acacia_audio_effect_get_param(slot, 0), 1.0);
-        assert_eq!(acacia_audio_effect_set_param(slot, 0, 10.0), StatusCode::Ok);
-        assert_eq!(acacia_audio_effect_get_param(slot, 0), 4.0);
-        assert_eq!(acacia_audio_effect_set_param(slot, 1, 0.0), StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_audio_effect_get_param(slot, param(AudioEffectKind::Custom, 0)),
+            1.0
+        );
+        assert_eq!(
+            acacia_audio_effect_set_param(slot, param(AudioEffectKind::Custom, 0), 10.0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_effect_get_param(slot, param(AudioEffectKind::Custom, 0)),
+            4.0
+        );
+        assert_eq!(
+            acacia_audio_effect_set_param(slot, param(AudioEffectKind::Custom, 1), 0.0),
+            StatusCode::InvalidArgument
+        );
         assert_eq!(acacia_audio_effect_remove(slot), StatusCode::Ok);
         assert_eq!(acacia_audio_bus_get_effect_count(0), 0);
     })

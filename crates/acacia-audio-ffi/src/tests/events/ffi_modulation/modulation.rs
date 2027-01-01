@@ -1,3 +1,4 @@
+use crate::device::effects::parameters::param;
 use acacia_audio_core::engine::RawId as _;
 use std::sync::Arc;
 
@@ -29,7 +30,6 @@ fn modulator(kind: u8) -> FfiAudioModulator {
         target: 0,
         target_pre_fader: 0,
         target_slot: 0,
-        target_effect: 0,
         target_parameter: 0,
         amount: 0.0,
         source_bus: 0,
@@ -195,8 +195,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
                 target: 3,
                 combination: 1,
                 target_slot: 7,
-                target_effect: AudioEffectKind::Gain as u8,
-                target_parameter: 0,
+                target_parameter: param(AudioEffectKind::Gain, 0),
                 amount: -12.0,
                 rate_hz: 2.0,
                 min: -1.0,
@@ -290,28 +289,26 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: 255,
+                target_parameter: 255 << 16,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: AudioEffectKind::Gain as u8,
-                target_parameter: 1,
+                target_parameter: param(AudioEffectKind::Gain, 1),
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: AudioEffectKind::Gain as u8,
+                target_parameter: param(AudioEffectKind::Gain, 0),
                 target_slot: 8,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: AudioEffectKind::Limiter as u8,
-                target_parameter: Limiter::LOOKAHEAD_MS as u16,
+                target_parameter: param(AudioEffectKind::Limiter, Limiter::LOOKAHEAD_MS),
                 ..modulator(3)
             },
             FfiAudioModulator {

@@ -69,7 +69,8 @@ bars, ticks and subscribed subdivisions since the last poll.
 
 ## Invariants and decisions
 
-1. Depends on no audio crate except `acacia-audio-core`; almost every
+1. Depends on no audio crate except `acacia-audio-core` and
+   `acacia-audio-effects`; almost every
    other audio crate depends on this one, so an edge to them is a cycle.
 2. The render thread never blocks on the control thread: it owns the
    ring consumer, `RuntimeSender::try_send` only tries its lock, and
@@ -89,7 +90,8 @@ bars, ticks and subscribed subdivisions since the last poll.
 
 ## Dependencies
 
-- `acacia-audio-core` (`AudioMemory`, `AudioError`, ids), `acacia-curve`
+- `acacia-audio-core` (`AudioMemory`, `AudioError`, ids),
+  `acacia-audio-effects` (`AudioEffectParameterId`), `acacia-curve`
   (easing), `acacia-ecs` (`Resource`); `rtrb`, `crossbeam-utils`,
   `serde`.
 - Dependents: every audio crate except `acacia-audio-core`,

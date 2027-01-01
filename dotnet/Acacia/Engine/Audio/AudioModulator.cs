@@ -9,24 +9,17 @@ public abstract record AudioModulator
 {
     private protected AudioModulator() { }
 
-    public AudioModulationTarget Target { get; init; } = AudioModulationTarget.Volume;
+    public AudioModulationTarget Target { get; init; } = new AudioModulationTarget.Volume();
     public AudioModulationCombination Combination { get; init; } = AudioModulationCombination.Multiply;
 
     internal FfiAudioModulator ToNative()
     {
+        ArgumentNullException.ThrowIfNull(Target);
         if (!EnumGuards.IsDefined(Combination))
             throw new ArgumentOutOfRangeException(nameof(Combination));
         var value = SourceToNative();
         value.Combination = (byte)Combination;
-        value.TargetSlot = (byte)Target.Slot;
-        value.TargetEffect = (byte)Target.Effect;
-        value.TargetParameter = (ushort)Target.Parameter;
-        value.Amount = Target.Amount;
-        value.Target = (byte)Target.Kind;
-        value.TargetBus = Target.Bus.Value;
-        value.TargetPreFader = Target is { Kind: AudioModulationTargetKind.SendLevel, Tap: AudioSendTap.PreFader }
-            ? (byte)1
-            : (byte)0;
+        Target.WriteTo(ref value);
         return value;
     }
 
@@ -128,7 +121,7 @@ public abstract record AudioModulator
         if (result is not null)
             result = result with
             {
-                Target = AudioModulationTarget.FromNative(value),
+                Target = AudioModulationTarget.FromNative(in value),
                 Combination = (AudioModulationCombination)value.Combination,
             };
         _ = result?.ToNative();
@@ -141,10 +134,7 @@ public abstract record AudioModulator
         Range(max, min, 16);
         AudioGuards.RequireParameter(
             min >= 0
-                || Target.Kind
-                    is AudioModulationTargetKind.EffectParameter
-                        or AudioModulationTargetKind.Pan
-                        or AudioModulationTargetKind.Transposition
+                || Target.Signed
                 || Combination == AudioModulationCombination.Add,
             "modulator",
             "volume, playback_rate and send replacement values or multipliers must be non-negative"

@@ -6,6 +6,7 @@ use acacia_audio_clock::clock::automation::control::{
 use acacia_audio_clock::clock::automation::{AutomationCurveInternal as _, AutomationTrack};
 use acacia_audio_clock::{AudioAutomation, AudioAutomationPoint, AudioAutomationTarget, AutomationCurve};
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
 use acacia_audio_mixer_control::engine::{self as automation, AutomationHost};
@@ -60,13 +61,13 @@ impl AutomationHost for AudioState {
     }
 
     fn automation_track(&self, target: AudioAutomationTarget) -> Result<&AutomationTrack, AudioError> {
-        if let AudioAutomationTarget::EffectParameter { effect, index } = target {
+        if let AudioAutomationTarget::EffectParameter { effect, parameter } = target {
             let control = self.effect(effect).ok_or(AudioError::InvalidParameter {
                 name: "effect",
                 reason: "effect handle is stale or belongs to another target",
             })?;
-            control.automation_bounds(index)?;
-            return Ok(&control.automation()[index]);
+            control.automation_bounds(parameter)?;
+            return Ok(&control.automation()[parameter.index()]);
         }
         let tracked = self.tracked(target.voice()?)?;
         if matches!(target, AudioAutomationTarget::VoiceTransposition(_)) {
@@ -86,11 +87,11 @@ impl AutomationHost for AudioState {
         handle.target().validate(&curve)?;
         let voice = handle.target().voice()?;
         self.automation_track(handle.target())?;
-        if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
+        if let AudioAutomationTarget::EffectParameter { effect, parameter } = handle.target() {
             let (min, max) = self
                 .effect(effect)
                 .expect("validated effect")
-                .automation_bounds(index)?;
+                .automation_bounds(parameter)?;
             curve.validate_range(min, max)?;
         }
         let prepared =
@@ -113,11 +114,11 @@ impl AutomationHost for AudioState {
         if matches!(handle.target(), AudioAutomationTarget::VoiceTransposition(_)) {
             tracked.transpose_automation = track;
             tracked.time_stretch_prepared |= prepared_now;
-        } else if let AudioAutomationTarget::EffectParameter { effect, index } = handle.target() {
+        } else if let AudioAutomationTarget::EffectParameter { effect, parameter } = handle.target() {
             tracked.effects[effect.slot()]
                 .as_mut()
                 .expect("validated effect")
-                .automation_mut()[index] = track;
+                .automation_mut()[parameter.index()] = track;
         } else {
             let slot = handle
                 .target()

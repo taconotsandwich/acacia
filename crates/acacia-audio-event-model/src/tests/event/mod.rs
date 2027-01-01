@@ -103,8 +103,10 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
             seed: 0,
             target: acacia_audio_voice::voice::modulation::AudioModulationTarget::EffectParameter {
                 slot: 0,
-                effect: acacia_audio_effects::effects::AudioEffectKind::Custom,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(
+                    acacia_audio_effects::effects::AudioEffectKind::Custom,
+                    0,
+                ),
                 amount: 1.0,
             },
             combination: acacia_audio_voice::voice::modulation::AudioModulationCombination::Add,

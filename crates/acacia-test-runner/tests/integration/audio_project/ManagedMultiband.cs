@@ -149,7 +149,7 @@ internal static class ManagedMultiband
             effect = bus ? AudioMixer.MasterBus.AddEffect(AudioEffectKind.MultibandDynamics)
                 : voice.AddEffect(AudioEffectKind.MultibandDynamics);
             stage = "set lookahead";
-            int parameter = (int)AudioMultibandDynamicsParam.LookaheadMs;
+            AudioEffectParameterId parameter = AudioMultibandDynamicsParam.LookaheadMs;
             effect.Value.SetParameter(parameter, milliseconds);
             Expect.Near(milliseconds, effect.Value.GetParameter(parameter), 0.00001);
             stage = "render impulse";

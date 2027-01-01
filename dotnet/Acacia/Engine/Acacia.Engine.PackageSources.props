@@ -686,7 +686,6 @@
     <Compile Include="Audio/AudioAutomation.cs" />
     <Compile Include="Audio/AudioAutomationPoint.cs" />
     <Compile Include="Audio/AudioAutomationTarget.cs" />
-    <Compile Include="Audio/AudioAutomationTargetKind.cs" />
     <Compile Include="Audio/AudioClock.cs" />
     <Compile Include="Audio/Quantization.cs" />
     <Compile Include="Audio/QuantizationKind.cs" />
@@ -709,6 +708,7 @@
     <Compile Include="Audio/AudioEffectLoadState.cs" />
     <Compile Include="Audio/AudioEffectTargetKind.cs" />
     <Compile Include="Audio/AudioEffectParameterInfo.cs" />
+    <Compile Include="Audio/AudioEffectParameterId.cs" />
     <Compile Include="Audio/AudioEffectParameterShape.cs" />
     <Compile Include="AudioProcessor.cs" />
     <Compile Include="AudioProcessorKind.cs" />
@@ -1055,7 +1055,6 @@
     <Compile Include="Audio/AudioLfoWaveform.cs" />
     <Compile Include="Audio/AudioModulationCombination.cs" />
     <Compile Include="Audio/AudioModulationTarget.cs" />
-    <Compile Include="Audio/AudioModulationTargetKind.cs" />
     <Compile Include="Audio/AudioModulator.cs" />
     <Compile Include="Audio/AudioRandomModulator.cs" />
     <Compile Include="Audio/AudioSidechainModulator.cs" />

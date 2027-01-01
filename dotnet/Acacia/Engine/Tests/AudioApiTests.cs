@@ -482,9 +482,7 @@ public class AudioApiTests
             effect,
             new AudioEffect(new FfiAudioEffectHandle { Generation = 2, TargetId = AudioBusId.Master.Value })
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(-1, 0f));
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => effect.SetParameter(0, float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetParameter(-1));
+        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => effect.SetParameter(AudioGainParam.GainDb, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectKind)255));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Normalize));
         Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Custom));

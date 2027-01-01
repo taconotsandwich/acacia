@@ -101,6 +101,7 @@ pub use acacia_audio_device::handles::AudioVca;
 pub use acacia_audio_device::handles::AudioVoice;
 pub use acacia_audio_device::source_graph::AudioSourceGraphDefinition;
 pub use acacia_audio_effects::AudioEffectKind;
+pub use acacia_audio_effects::AudioEffectParameterId;
 pub use acacia_audio_effects::AudioEffectParameterInfo;
 pub use acacia_audio_effects::AudioEffectParameterShape;
 pub use acacia_audio_effects::AudioEffectParameterValue;

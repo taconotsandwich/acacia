@@ -77,7 +77,10 @@ fn each_target_admits_its_own_value_range() {
     );
     let effect = AudioEffect::from_parts(AudioEffectTargetKind::Bus(bus), 0, 1);
     assert_range(
-        AudioAutomationTarget::EffectParameter { effect, index: 0 },
+        AudioAutomationTarget::EffectParameter {
+            effect,
+            parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+        },
         &[-1.0e6, 0.0, 1.0e6],
         &[f32::NAN, f32::INFINITY],
     );

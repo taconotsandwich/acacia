@@ -26,7 +26,7 @@ fn transposition(owner: u32) -> FfiAudioAutomationTarget {
         owner,
         destination: 0,
         slot: 0,
-        index: 0,
+        parameter: 0,
         kind: 7,
         tap: 0,
     }
@@ -157,7 +157,10 @@ fn transposition_rejects_unrelated_target_fields_before_world_access() {
             ..target
         },
         FfiAudioAutomationTarget { slot: 1, ..target },
-        FfiAudioAutomationTarget { index: 1, ..target },
+        FfiAudioAutomationTarget {
+            parameter: 0x1_0000,
+            ..target
+        },
         FfiAudioAutomationTarget {
             destination: 1,
             ..target

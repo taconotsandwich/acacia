@@ -1,6 +1,7 @@
 use super::*;
 use crate::device::effects::acacia_audio_bus_add_effect;
 use crate::device::effects::acacia_audio_effect_remove;
+use crate::device::effects::parameters::param;
 use crate::device::effects::voice::{acacia_audio_voice_add_effect, acacia_audio_voice_get_effect};
 use crate::device::preset::acacia_audio_voice_apply_preset;
 use crate::events::modulator_control::acacia_audio_bus_get_modulator;
@@ -48,7 +49,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                 kind: 3,
                 target: 3,
                 target_slot: 0,
-                target_effect: AudioEffectKind::Gain as u8,
+                target_parameter: param(AudioEffectKind::Gain, 0),
                 amount: 6.0,
                 combination: 1,
                 min: 1.0,

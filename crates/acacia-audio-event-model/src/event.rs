@@ -321,10 +321,9 @@ impl Validate for AudioEventDefinition {
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
             if let acacia_audio_voice::voice::modulation::AudioModulationTarget::EffectParameter {
-                slot,
-                effect: acacia_audio_effects::effects::AudioEffectKind::Custom,
-                ..
+                slot, parameter, ..
             } = modulator.target()
+                && parameter.kind() == acacia_audio_effects::effects::AudioEffectKind::Custom
                 && self
                     .effects
                     .get(slot)

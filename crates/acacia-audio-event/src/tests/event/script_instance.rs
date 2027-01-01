@@ -7,7 +7,9 @@ use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioEventId};
 use acacia_audio_device::handles::AudioMixerScriptExt as _;
 use acacia_audio_device::notices::PendingNotice;
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
+use acacia_audio_effects::effects::params::{AudioGainParam, AudioPanParam};
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
+use acacia_audio_effects::engine::effect_parameter;
 use acacia_audio_event_model::{
     AudioEvent, AudioEventDefinition, EventTransition, Instrument, Marker, StealingMode, Timeline,
     TransitionDestination,
@@ -693,30 +695,43 @@ fn values_out_of_range_are_refused_as_csharp_refuses_them() {
             assert!(instance.set_playback_rate(ctx, value).is_err());
             assert!(instance.set_tempo(ctx, value).is_err());
             assert!(instance.set_transpose_semitones(ctx, value).is_err());
-            assert!(instance.set_effect_parameter(ctx, 0, 0, value).is_err());
+            assert!(
+                instance
+                    .set_effect_parameter(ctx, 0, AudioGainParam::GainDb, value)
+                    .is_err()
+            );
             assert!(instance.stop(ctx, AudioFade::linear(value)).is_err());
         }
         assert!(instance.set_timeline_position(ctx, f64::NAN).is_err());
         assert_eq!(instance.get_parameter(ctx, "Intensity").unwrap(), 0.2);
         assert_eq!(instance.volume(ctx).unwrap(), 1.0);
 
-        // Effect slots are 0..8 and parameter indices 0..64.
+        // Effect slots are 0..8, and a gain has one parameter.
+        let past = effect_parameter(AudioEffectKind::Gain, 1);
         assert_eq!(instance.get_effect_kind(ctx, 0).unwrap(), AudioEffectKind::Gain);
         assert!(instance.get_effect_kind(ctx, 8).is_err());
-        assert!(instance.get_effect_parameter_count(ctx, 8).is_err());
+        assert!(instance.get_effect_parameters(ctx, 8).is_err());
         assert!(instance.get_effect_bypass(ctx, 8).is_err());
         assert!(instance.set_effect_bypass(ctx, 8, true).is_err());
-        assert!(instance.get_effect_parameter_info(ctx, 0, 64).is_err());
-        assert!(instance.get_effect_parameter(ctx, 0, 64).is_err());
-        assert!(instance.set_effect_parameter(ctx, 0, 64, 0.0_f32).is_err());
-        assert!(instance.set_effect_parameter(ctx, 8, 0, 0.0_f32).is_err());
+        assert!(instance.get_effect_parameter_info(ctx, 0, past).is_err());
+        assert!(instance.get_effect_parameter(ctx, 0, past).is_err());
+        assert!(instance.set_effect_parameter(ctx, 0, past, 0.0_f32).is_err());
+        assert!(
+            instance
+                .set_effect_parameter(ctx, 8, AudioGainParam::GainDb, 0.0_f32)
+                .is_err()
+        );
         assert!(instance.get_modulator(ctx, 8).is_err());
 
         // A data payload holds at most 65,536 bytes.
         let oversized = vec![0_u8; 65_537];
-        assert!(instance.set_effect_parameter(ctx, 0, 0, oversized.as_slice()).is_err());
+        assert!(
+            instance
+                .set_effect_parameter(ctx, 0, AudioGainParam::GainDb, oversized.as_slice())
+                .is_err()
+        );
         assert_eq!(
-            instance.get_effect_parameter(ctx, 0, 0).unwrap(),
+            instance.get_effect_parameter(ctx, 0, AudioGainParam::GainDb).unwrap(),
             AudioEffectParameterValue::Float(-3.0)
         );
 
@@ -831,16 +846,26 @@ fn programmer_clip_effects_sends_modulators_listeners_time_stretch_and_snapshot(
         // Effects parameter read/write and bypass.
         assert_eq!(inst.effect_count(ctx).unwrap(), 1);
         assert_eq!(inst.get_effect_kind(ctx, 0).unwrap(), AudioEffectKind::Gain);
-        assert!(inst.get_effect_parameter_count(ctx, 0).unwrap() >= 1);
-        let info = inst.get_effect_parameter_info(ctx, 0, 0).unwrap();
+        assert_eq!(
+            inst.get_effect_parameters(ctx, 0).unwrap(),
+            [AudioGainParam::GainDb.into()]
+        );
+        assert_eq!(
+            inst.find_effect_parameter(ctx, 0, "gain_db").unwrap(),
+            Some(AudioGainParam::GainDb.into())
+        );
+        assert_eq!(inst.find_effect_parameter(ctx, 0, "mix").unwrap(), None);
+        assert!(inst.get_effect_parameter(ctx, 0, AudioPanParam::Pan).is_err());
+        let info = inst.get_effect_parameter_info(ctx, 0, AudioGainParam::GainDb).unwrap();
         assert!(!info.name.is_empty());
         assert_eq!(
-            inst.get_effect_parameter(ctx, 0, 0).unwrap(),
+            inst.get_effect_parameter(ctx, 0, AudioGainParam::GainDb).unwrap(),
             AudioEffectParameterValue::Float(-3.0)
         );
-        inst.set_effect_parameter(ctx, 0, 0, -6.0_f32).unwrap();
+        inst.set_effect_parameter(ctx, 0, AudioGainParam::GainDb, -6.0_f32)
+            .unwrap();
         assert_eq!(
-            inst.get_effect_parameter(ctx, 0, 0).unwrap(),
+            inst.get_effect_parameter(ctx, 0, AudioGainParam::GainDb).unwrap(),
             AudioEffectParameterValue::Float(-6.0)
         );
         assert!(!inst.get_effect_bypass(ctx, 0).unwrap());

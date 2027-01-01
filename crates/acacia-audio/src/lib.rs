@@ -193,6 +193,7 @@ pub use acacia_audio_effects::CurveShape;
 pub use acacia_audio_effects::cost::CpuCost;
 pub use acacia_audio_effects::effects::AudioEffectConfig;
 pub use acacia_audio_effects::effects::AudioEffectKind;
+pub use acacia_audio_effects::effects::AudioEffectParameterId;
 pub use acacia_audio_effects::effects::AudioEffectParameterInfo;
 pub use acacia_audio_effects::effects::AudioEffectParameterShape;
 pub use acacia_audio_effects::effects::AudioEffectParameterValue;

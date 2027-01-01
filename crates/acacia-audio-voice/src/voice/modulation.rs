@@ -1,4 +1,5 @@
 use crate::voice::modulation::control::ModulatorActionInternal;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 
 use serde::{Deserialize, Serialize};
 
@@ -45,8 +46,7 @@ pub enum AudioModulationTarget {
     /// A different effect or empty slot leaves an unbound modulator running.
     EffectParameter {
         slot: usize,
-        effect: acacia_audio_effects::AudioEffectKind,
-        parameter: usize,
+        parameter: acacia_audio_effects::AudioEffectParameterId,
         amount: f32,
     },
     /// Multiply an existing route's base level: the pre-fader send when
@@ -431,10 +431,10 @@ impl ModulatorInternal for AudioModulator {
             }
             AudioModulationTarget::EffectParameter {
                 slot,
-                effect,
                 parameter,
                 amount,
             } => {
+                let (effect, parameter) = (parameter.kind(), parameter.index());
                 if slot >= acacia_audio_effects::MAX_EFFECTS
                     || !amount.is_finite()
                     || if effect == acacia_audio_effects::AudioEffectKind::Custom {
@@ -451,7 +451,7 @@ impl ModulatorInternal for AudioModulator {
                 {
                     return Err(acacia_audio_core::AudioError::InvalidParameter {
                         name: "effect modulator",
-                        reason: "requires slot 0..8, finite amount and a valid parameter index; latency-changing lookahead is not modulatable",
+                        reason: "requires slot 0..8, finite amount and a parameter the effect has; latency-changing lookahead is not modulatable",
                     });
                 }
             }
@@ -491,14 +491,10 @@ impl ModulatorInternal for AudioModulator {
         &self,
         parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_effects::AudioEffectParameterInfo]>,
     ) -> Result<(), acacia_audio_core::AudioError> {
-        if let AudioModulationTarget::EffectParameter {
-            slot,
-            effect: acacia_audio_effects::AudioEffectKind::Custom,
-            parameter,
-            ..
-        } = self.target()
+        if let AudioModulationTarget::EffectParameter { slot, parameter, .. } = self.target()
+            && parameter.kind() == acacia_audio_effects::AudioEffectKind::Custom
             && parameters(slot)
-                .and_then(|parameters| parameters.get(parameter))
+                .and_then(|parameters| parameters.get(parameter.index()))
                 .and_then(acacia_audio_effects::engine::float_bounds)
                 .is_none()
         {

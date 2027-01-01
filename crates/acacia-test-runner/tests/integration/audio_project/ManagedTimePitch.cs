@@ -46,13 +46,13 @@ internal static class ManagedTimePitch
         AudioVoice effectVoice = Audio.Play(clip.Asset, Options(new()));
         try {
             AudioEffect effect = effectVoice.AddEffect(AudioEffectKind.PitchShift);
-            effect.SetParameter((int)AudioPitchShiftParam.Semitones, 12);
-            effect.SetParameter((int)AudioPitchShiftParam.Mix, 1);
+            effect.SetParameter(AudioPitchShiftParam.Semitones, 12);
+            effect.SetParameter(AudioPitchShiftParam.Mix, 1);
             int latency = checked((int)effect.LatencyFrames);
             Expect.IsTrue(latency > 0);
             Audio.Render(latency + 16384);
             Measure(effectVoice, 1, 440);
-            effect.SetParameter((int)AudioPitchShiftParam.Semitones, -12);
+            effect.SetParameter(AudioPitchShiftParam.Semitones, -12);
             Audio.Render(latency + 16384);
             Measure(effectVoice, 1, 110);
             effect.Remove();

@@ -1562,10 +1562,12 @@ acacia-audio	Acacia.Engine	method	AudioDevices	refresh	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioDevices	unwatch	self	script
 acacia-audio	Acacia.Engine	method	AudioDevices	watch	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffect	target_kind	self	script
+acacia-audio	Acacia.Engine	method	AudioEffectParameterId	kind	self	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterInfo	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterValue	into_owned	self	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	bus	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	bypass	trait|fallible	script
+acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	find_parameter	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	get_boolean_parameter	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	get_data_parameter	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	get_integer_parameter	trait|fallible	script
@@ -1575,7 +1577,7 @@ acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	kind	trait|fallible	scrip
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	latency_frames	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	load_error	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	load_state	trait|fallible	script
-acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	parameter_count	trait|fallible	script
+acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	parameters	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	position	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	read_data_parameter	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectScriptExt	set_boolean_parameter	trait|fallible	script
@@ -1594,11 +1596,12 @@ acacia-audio	Acacia.Engine	method	AudioEventInstance	concurrency_owner	self|fall
 acacia-audio	Acacia.Engine	method	AudioEventInstance	effect_count	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	effective_listeners	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	error	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioEventInstance	find_effect_parameter	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_effect_bypass	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_effect_kind	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_effect_parameter	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioEventInstance	get_effect_parameter_count	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_effect_parameter_info	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioEventInstance	get_effect_parameters	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_modulator	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_music_trigger_status	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEventInstance	get_parameter	self|fallible	script
@@ -1788,8 +1791,8 @@ acacia-audio	Acacia.Engine	method	AudioPcmSubscription	format	self	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	read	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	status	self	script
 acacia-audio	Acacia.Engine	method	AudioPcmSubscription	stop	self	script
-acacia-audio	Acacia.Engine	method	AudioPortal	back_room	self	script
-acacia-audio	Acacia.Engine	method	AudioPortal	front_room	self	script
+acacia-audio	Acacia.Engine	method	AudioPortal	back_room	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioPortal	front_room	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioPortal	name	self	script
 acacia-audio	Acacia.Engine	method	AudioPortal	openness	self	script
 acacia-audio	Acacia.Engine	method	AudioPortal	set_back_room	self|fallible	script
@@ -1810,14 +1813,14 @@ acacia-audio	Acacia.Engine	method	AudioRecording	status	self	script
 acacia-audio	Acacia.Engine	method	AudioRecording	stop	self	script
 acacia-audio	Acacia.Engine	method	AudioRenderState	is_terminal	self	script
 acacia-audio	Acacia.Engine	method	AudioRoom	name	self	script
-acacia-audio	Acacia.Engine	method	AudioRoom	room_tone	self	script
+acacia-audio	Acacia.Engine	method	AudioRoom	room_tone	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	room_tone_volume	self	script
 acacia-audio	Acacia.Engine	method	AudioRoom	set_name	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	set_room_tone	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	set_room_tone_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	set_wall_material	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	validate	self|fallible	script
-acacia-audio	Acacia.Engine	method	AudioRoom	wall_material	self	script
+acacia-audio	Acacia.Engine	method	AudioRoom	wall_material	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	with_name	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	with_room_tone	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioRoom	with_room_tone_volume	self|fallible	script
@@ -2108,6 +2111,7 @@ acacia-audio	Acacia.Engine	struct	AudioDeviceUpdate		pub_fields=previous,current
 acacia-audio	Acacia.Engine	struct	AudioDevices			script
 acacia-audio	Acacia.Engine	struct	AudioDiffractionSettings		pub_fields=max_portals,points,shape	script
 acacia-audio	Acacia.Engine	struct	AudioEffect			script
+acacia-audio	Acacia.Engine	struct	AudioEffectParameterId			script
 acacia-audio	Acacia.Engine	struct	AudioEffectParameterInfo		pub_fields=name,shape	script
 acacia-audio	Acacia.Engine	struct	AudioEnvelopeOptions		pub_fields=attack_ms,release_ms,hop_size,mode	script
 acacia-audio	Acacia.Engine	struct	AudioEnvelopeSnapshot		pub_fields=level,sample_rate,dsp_sample,sequence	script
@@ -2755,7 +2759,7 @@ acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::BusSend	destinat
 acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::BusSend	source		script
 acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::BusSend	tap		script
 acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::EffectParameter	effect		script
-acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::EffectParameter	index		script
+acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::EffectParameter	parameter		script
 acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::VoiceSend	bus		script
 acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::VoiceSend	tap		script
 acacia-audio	Acacia.Engine	variant_field	AudioAutomationTarget::VoiceSend	voice		script
@@ -2786,7 +2790,6 @@ acacia-audio	Acacia.Engine	variant_field	AudioFileRecordingEvent::Header	format	
 acacia-audio	Acacia.Engine	variant_field	AudioFileRecordingEvent::Header	max_frames		script
 acacia-audio	Acacia.Engine	variant_field	AudioGraphSignal::Audio	channels		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	amount		script
-acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	effect		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	parameter		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::EffectParameter	slot		script
 acacia-audio	Acacia.Engine	variant_field	AudioModulationTarget::SendLevel	bus		script

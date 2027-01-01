@@ -31,6 +31,7 @@ struct Harness {
     rx: crossbeam_channel::Receiver<AudioCommand>,
     voice: AudioVoiceId,
     effect: AudioEffect,
+    kind: AudioEffectKind,
 }
 
 fn point(dsp_sample: u64, value: f32) -> AudioAutomationPoint {
@@ -79,6 +80,7 @@ impl Harness {
                 },
             )
             .unwrap();
+        let kind = effect.kind();
         let effect = if bus {
             mixer.add_effect(AudioBusId::MASTER, &effect)
         } else {
@@ -92,6 +94,7 @@ impl Harness {
             rx,
             voice,
             effect,
+            kind,
         }
     }
 
@@ -101,7 +104,7 @@ impl Harness {
     fn target(&self, index: usize) -> AudioAutomationTarget {
         AudioAutomationTarget::EffectParameter {
             effect: self.effect,
-            index,
+            parameter: acacia_audio_effects::engine::effect_parameter(self.kind, index),
         }
     }
     fn schedule(&mut self, index: usize, points: &[AudioAutomationPoint]) -> Result<AudioAutomation, AudioError> {
@@ -204,8 +207,7 @@ fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() 
         seed: 0,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: 2.0,
         },
         combination: AudioModulationCombination::Add,

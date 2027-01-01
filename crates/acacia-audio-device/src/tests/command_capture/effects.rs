@@ -331,7 +331,10 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
         .unwrap();
     run.audio
         .schedule_automation(
-            AudioAutomationTarget::EffectParameter { effect, index: 0 },
+            AudioAutomationTarget::EffectParameter {
+                effect,
+                parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+            },
             &points(-3.0, -12.0),
         )
         .unwrap();
@@ -376,7 +379,10 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
         .unwrap();
     run.audio
         .schedule_automation(
-            AudioAutomationTarget::EffectParameter { effect, index: 1 },
+            AudioAutomationTarget::EffectParameter {
+                effect,
+                parameter: acacia_audio_effects::effects::params::AudioConvolutionReverbParam::GainDb.into(),
+            },
             &points(-1.0, -16.0),
         )
         .unwrap();

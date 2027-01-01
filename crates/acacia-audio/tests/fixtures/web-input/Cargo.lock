@@ -129,6 +129,7 @@ name = "acacia-audio-clock"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-core",
+ "acacia-audio-effects",
  "acacia-curve",
  "acacia-ecs",
  "crossbeam-utils",

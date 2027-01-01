@@ -223,8 +223,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
             } else {
                 AudioModulationTarget::EffectParameter {
                     slot: 0,
-                    effect: AudioEffectKind::Gain,
-                    parameter: 0,
+                    parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
                     amount: -20.0,
                 }
             };

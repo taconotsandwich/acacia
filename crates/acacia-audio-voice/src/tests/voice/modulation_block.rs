@@ -23,8 +23,7 @@ fn prepared_values_combine_in_slot_order_on_their_own_target_only() {
         constant(0.25)
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 1,
-                effect: AudioEffectKind::Limiter,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Limiter, 0),
                 amount: 2.0,
             })
             .with_combination(AudioModulationCombination::Add),

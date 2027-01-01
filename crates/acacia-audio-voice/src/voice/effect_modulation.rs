@@ -1,4 +1,5 @@
 use super::modulation::{AudioModulationTarget, MAX_MODULATORS, ModulationCombinationInternal, ModulatorState};
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_effects::effects::AudioEffectKind;
 pub type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
 
@@ -10,8 +11,8 @@ pub fn retire_effect<T>(
 ) {
     for modulator in modulators {
         let bound = modulator.as_ref().map(&target).is_some_and(|value| {
-            matches!(value, AudioModulationTarget::EffectParameter { slot: bound, effect, .. }
-                if bound == slot && effect == kind)
+            matches!(value, AudioModulationTarget::EffectParameter { slot: bound, parameter, .. }
+                if bound == slot && parameter.kind() == kind)
         });
         if bound {
             *modulator = None;
@@ -29,14 +30,13 @@ pub(super) fn target(value: AudioModulationTarget) -> Option<(Target, f32)> {
     match value {
         AudioModulationTarget::EffectParameter {
             slot,
-            effect,
             parameter,
             amount,
         } => Some((
             Target {
                 slot,
-                kind: effect,
-                index: parameter,
+                kind: parameter.kind(),
+                index: parameter.index(),
             },
             amount,
         )),

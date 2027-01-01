@@ -16,9 +16,11 @@ Package: `acacia-audio`. Zone: runtime.
   `AudioEffectKind` share, each effect's `AudioEffectParameterInfo`
   table, and one parameter enum per built-in kind (`AudioReverbParam` and
   the rest) naming that table's indices, the twins of C#'s.
+- Owns `AudioEffectParameterId`, a parameter of one kind of effect: the
+  only way a script names a parameter to get, set, automate or modulate.
 - `AudioEffectConfig` is engine configuration, not script API: a script,
   like C#, adds an effect by `AudioEffectKind` and sets its parameters by
-  index.
+  `AudioEffectParameterId`.
 - Owns `AudioEffectConfig`, the serializable description an effect is built
   from on the control thread, and `AudioEffectParameterValue` and
   `PreparedAudioEffectParameterValue`, the values a parameter takes.
@@ -37,6 +39,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `effects::reverb`, `effects::convolution`, `effects::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
 | `effects::pitch_shift`, `effects::harmonizer`, `effects::distortion`, `effects::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
 | `effects::params` | `AudioLowPassParam` through `AudioHarmonizerParam`: the parameter index enums of the built-in kinds |
+| `effects::parameter_id` | `AudioEffectParameterId`, made from those enums, and `AudioEffectParameterIdInternal`, its place in the table and its number in the C ABI |
 | `effects::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/effects/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
 | `effects::config` | `AudioEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
 | `effects::snapshot`, `effects::sidechain`, `effects::tail`, `effects::owned` | Processor snapshots over `postcard`; `AudioEffectSidechain`; `AudioEffectParameterRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |

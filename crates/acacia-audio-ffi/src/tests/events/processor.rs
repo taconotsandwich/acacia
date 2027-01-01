@@ -1,5 +1,6 @@
 use crate::device::effects::acacia_audio_effect_remove;
 use crate::device::effects::acacia_audio_effect_set_param;
+use crate::device::effects::parameters::param;
 use crate::device::global::acacia_audio_set_default_spatializer;
 use crate::device::processors::acacia_audio_bus_add_processor;
 use crate::device::processors::acacia_audio_processor_find;
@@ -269,7 +270,14 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
             assert_eq!(counts.created.load(Ordering::Relaxed), 1);
             assert_eq!(add(on_voice, voice.raw(), id, Out::from(&mut handle)), StatusCode::Ok);
             assert_eq!(info(id).live_instances, 1);
-            assert_eq!(acacia_audio_effect_set_param(handle, 0, 2.0), StatusCode::Ok);
+            assert_eq!(
+                acacia_audio_effect_set_param(
+                    handle,
+                    param(acacia_audio_effects::effects::AudioEffectKind::Custom, 0),
+                    2.0
+                ),
+                StatusCode::Ok
+            );
             assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
             assert_eq!(
                 add(on_voice, voice.raw(), id, Out::from(&mut handle)),

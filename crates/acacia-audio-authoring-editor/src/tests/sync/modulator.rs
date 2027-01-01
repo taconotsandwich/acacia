@@ -6,7 +6,6 @@ use acacia_audio::{
     AudioBusId, AudioEffectKind, AudioEventDefinition, AudioLfoWaveform, AudioModulationCombination,
     AudioModulationTarget, AudioModulator, AudioSendTap, EventCommand, Instrument, VoiceSend,
 };
-use acacia_audio_effects::{effects::Limiter, effects::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use super::modulator_form::{ModulatorForm, parse_target, target_text};
@@ -73,8 +72,7 @@ fn every_target_round_trips_through_its_text() {
         AudioModulationTarget::Transposition { amount: -12.5 },
         AudioModulationTarget::EffectParameter {
             slot: 7,
-            effect: AudioEffectKind::LowPass,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
             amount: 0.5,
         },
         AudioModulationTarget::SendLevel {
@@ -111,20 +109,18 @@ fn every_target_round_trips_through_its_text() {
 
 #[test]
 fn a_target_no_event_can_drive_is_refused() {
-    let limiter = format!("effect_param 0 Limiter {} 1", Limiter::LOOKAHEAD_MS);
-    let multiband = format!("effect_param 0 MultibandDynamics {} 1", MultibandDynamics::LOOKAHEAD_MS);
     for (target, reason) in [
         ("pitch", "not a target"),
         ("bus_volume Music", "not a target"),
         ("transposition", "not a target"),
         ("effect_param 0 LowPass 0", "not a target"),
         ("effect_param 0 Nothing 0 1", "not an effect"),
-        ("effect_param 8 LowPass 0 1", "slot 0..8"),
-        ("effect_param 0 LowPass 99 1", "parameter index"),
-        ("effect_param 0 LowPass 0 inf", "finite amount"),
+        ("effect_param 8 LowPass cutoff 1", "slot 0..8"),
+        ("effect_param 0 LowPass 0 1", "not a parameter"),
+        ("effect_param 0 LowPass cutoff inf", "finite amount"),
         ("transposition NaN", "finite"),
-        (limiter.as_str(), "lookahead"),
-        (multiband.as_str(), "lookahead"),
+        ("effect_param 0 Limiter lookahead_ms 1", "lookahead"),
+        ("effect_param 0 MultibandDynamics lookahead_ms 1", "lookahead"),
         ("send_level Nowhere post_fader", "no bus 'Nowhere'"),
         ("send_level Music sideways", "not a send tap"),
         ("send_level post_fader", "not a target"),
@@ -309,8 +305,7 @@ fn a_target_with_nothing_to_bind_is_reported() {
         SEEDED
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 3,
-                effect: AudioEffectKind::LowPass,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
                 amount: 1.0,
             })
             .with_combination(AudioModulationCombination::Add),
@@ -360,8 +355,10 @@ fn the_form_lists_the_limits_and_an_effects_parameters() {
     assert!(form.limits().contains("sustain from 0 to 1"));
     form.target = "effect_param 0 Limiter".to_string();
     let limits = form.limits();
-    assert!(limits.contains("Limiter:"), "{limits}");
-    assert!(limits.contains("1 = lookahead_ms"), "{limits}");
+    assert!(
+        limits.contains("Limiter: ceiling_db, lookahead_ms, release_ms"),
+        "{limits}"
+    );
 }
 
 #[test]
@@ -390,8 +387,7 @@ fn modulators_round_trip_through_the_document() {
         SEEDED
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 1,
-                effect: AudioEffectKind::LowPass,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
                 amount: 0.5,
             })
             .with_combination(AudioModulationCombination::Add),

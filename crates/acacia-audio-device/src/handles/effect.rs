@@ -2,8 +2,11 @@
 
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind};
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError};
-use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue};
-use acacia_audio_effects::engine::{default_value, float_value};
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
+use acacia_audio_effects::effects::{
+    AudioEffectKind, AudioEffectParameterId, AudioEffectParameterInfo, AudioEffectParameterValue,
+};
+use acacia_audio_effects::engine::{default_value, effect_parameter, float_value};
 use acacia_audio_mixer_control::control::AudioEffectLoadState;
 use acacia_audio_mixer_control::control::effect_control::EffectControl;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
@@ -56,15 +59,25 @@ fn control<R>(
     read_owner!(effect, ctx, |owner| read(owner.effect(effect).ok_or_else(stale)?))
 }
 
+/// The place of `parameter` on the effect, refused when it is of another kind.
+fn place(
+    effect: AudioEffect,
+    ctx: &ScriptCtx<'_>,
+    parameter: impl Into<AudioEffectParameterId>,
+) -> Result<usize, AudioError> {
+    control(effect, ctx, |control| parameter.into().index_on(control.kind))
+}
+
 /// Hands `read` the bytes of a data parameter.
 fn data<R>(
     effect: AudioEffect,
     ctx: &ScriptCtx<'_>,
-    index: usize,
+    parameter: impl Into<AudioEffectParameterId>,
     default: bool,
     read: impl FnOnce(&[u8]) -> R,
 ) -> Result<R, AudioError> {
     control(effect, ctx, |control| {
+        let index = parameter.into().index_on(control.kind)?;
         let parameter = control.parameters.get(index).ok_or_else(mismatch)?;
         let value = if default {
             default_value(parameter)
@@ -121,46 +134,90 @@ pub trait AudioEffectScriptExt: Sealed {
     /// Give a convolution effect the impulse response in `clip`.
     fn set_impulse_response(&self, ctx: &mut ScriptCtx<'_>, clip: &AssetHandle<AudioClip>) -> Result<(), AudioError>;
 
-    /// How many parameters the effect has.
-    fn parameter_count(&self, ctx: &ScriptCtx<'_>) -> Result<usize, AudioError>;
+    /// Every parameter of the effect, in the order of its parameter enum. A
+    /// custom effect lists the ones its processor declares.
+    fn parameters(&self, ctx: &ScriptCtx<'_>) -> Result<Vec<AudioEffectParameterId>, AudioError>;
+
+    /// The parameter called `name`, or `None` when the effect has no such one.
+    fn find_parameter(&self, ctx: &ScriptCtx<'_>, name: &str) -> Result<Option<AudioEffectParameterId>, AudioError>;
 
     /// The name, type, range and default of a parameter.
-    fn get_parameter_info(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<AudioEffectParameterInfo, AudioError>;
+    fn get_parameter_info(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<AudioEffectParameterInfo, AudioError>;
 
     /// The value of a float parameter.
-    fn get_parameter(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<f32, AudioError>;
+    fn get_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<f32, AudioError>;
 
     /// Set a float parameter, clamped to its range.
-    fn set_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: f32) -> Result<(), AudioError>;
+    fn set_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: f32,
+    ) -> Result<(), AudioError>;
 
     /// The value of an integer parameter.
-    fn get_integer_parameter(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<i32, AudioError>;
+    fn get_integer_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<i32, AudioError>;
 
     /// Set an integer parameter, clamped to its range.
-    fn set_integer_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: i32) -> Result<(), AudioError>;
+    fn set_integer_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: i32,
+    ) -> Result<(), AudioError>;
 
     /// The value of a boolean parameter.
-    fn get_boolean_parameter(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<bool, AudioError>;
+    fn get_boolean_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<bool, AudioError>;
 
     /// Set a boolean parameter.
-    fn set_boolean_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: bool) -> Result<(), AudioError>;
+    fn set_boolean_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: bool,
+    ) -> Result<(), AudioError>;
 
     /// A copy of a data parameter, of its default with `default_value`.
-    fn get_data_parameter(&self, ctx: &ScriptCtx<'_>, index: usize, default_value: bool)
-    -> Result<Vec<u8>, AudioError>;
+    fn get_data_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        default_value: bool,
+    ) -> Result<Vec<u8>, AudioError>;
 
     /// Copy a data parameter into `destination` and return its byte count. A
     /// destination that is too small is left untouched.
     fn read_data_parameter(
         &self,
         ctx: &ScriptCtx<'_>,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
         destination: &mut [u8],
         default_value: bool,
     ) -> Result<usize, AudioError>;
 
     /// Set a data parameter.
-    fn set_data_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: &[u8]) -> Result<(), AudioError>;
+    fn set_data_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: &[u8],
+    ) -> Result<(), AudioError>;
 }
 
 impl AudioEffectScriptExt for AudioEffect {
@@ -226,66 +283,115 @@ impl AudioEffectScriptExt for AudioEffect {
         write_owner!(self, ctx, |owner| owner.set_impulse_response(*self, &clip))
     }
 
-    fn parameter_count(&self, ctx: &ScriptCtx<'_>) -> Result<usize, AudioError> {
-        control(*self, ctx, |control| Ok(control.parameters.len()))
+    fn parameters(&self, ctx: &ScriptCtx<'_>) -> Result<Vec<AudioEffectParameterId>, AudioError> {
+        control(*self, ctx, |control| {
+            Ok((0..control.parameters.len())
+                .map(|index| effect_parameter(control.kind, index))
+                .collect())
+        })
     }
 
-    fn get_parameter_info(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<AudioEffectParameterInfo, AudioError> {
+    fn find_parameter(&self, ctx: &ScriptCtx<'_>, name: &str) -> Result<Option<AudioEffectParameterId>, AudioError> {
         control(*self, ctx, |control| {
+            let index = control.parameters.iter().position(|parameter| parameter.name == name);
+            Ok(index.map(|index| effect_parameter(control.kind, index)))
+        })
+    }
+
+    fn get_parameter_info(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<AudioEffectParameterInfo, AudioError> {
+        control(*self, ctx, |control| {
+            let index = parameter.into().index_on(control.kind)?;
             control.parameters.get(index).cloned().ok_or_else(mismatch)
         })
     }
 
-    fn get_parameter(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<f32, AudioError> {
+    fn get_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<f32, AudioError> {
+        let index = place(*self, ctx, parameter)?;
         read_owner!(self, ctx, |owner| owner
             .effect_param(*self, index)
             .and_then(|value| float_value(&value))
             .ok_or_else(mismatch))
     }
 
-    fn set_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: f32) -> Result<(), AudioError> {
+    fn set_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: f32,
+    ) -> Result<(), AudioError> {
+        let index = place(*self, ctx, parameter)?;
         write_owner!(self, ctx, |owner| owner.set_effect_param(*self, index, value))
     }
 
-    fn get_integer_parameter(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<i32, AudioError> {
+    fn get_integer_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<i32, AudioError> {
+        let index = place(*self, ctx, parameter)?;
         read_owner!(self, ctx, |owner| match owner.effect_param(*self, index) {
             Some(AudioEffectParameterValue::Integer(value)) => Ok(value),
             _ => Err(mismatch()),
         })
     }
 
-    fn set_integer_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: i32) -> Result<(), AudioError> {
+    fn set_integer_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: i32,
+    ) -> Result<(), AudioError> {
+        let index = place(*self, ctx, parameter)?;
         write_owner!(self, ctx, |owner| owner.set_effect_param(*self, index, value))
     }
 
-    fn get_boolean_parameter(&self, ctx: &ScriptCtx<'_>, index: usize) -> Result<bool, AudioError> {
+    fn get_boolean_parameter(
+        &self,
+        ctx: &ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+    ) -> Result<bool, AudioError> {
+        let index = place(*self, ctx, parameter)?;
         read_owner!(self, ctx, |owner| match owner.effect_param(*self, index) {
             Some(AudioEffectParameterValue::Boolean(value)) => Ok(value),
             _ => Err(mismatch()),
         })
     }
 
-    fn set_boolean_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: bool) -> Result<(), AudioError> {
+    fn set_boolean_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: bool,
+    ) -> Result<(), AudioError> {
+        let index = place(*self, ctx, parameter)?;
         write_owner!(self, ctx, |owner| owner.set_effect_param(*self, index, value))
     }
 
     fn get_data_parameter(
         &self,
         ctx: &ScriptCtx<'_>,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
         default_value: bool,
     ) -> Result<Vec<u8>, AudioError> {
-        data(*self, ctx, index, default_value, <[u8]>::to_vec)
+        data(*self, ctx, parameter, default_value, <[u8]>::to_vec)
     }
 
     fn read_data_parameter(
         &self,
         ctx: &ScriptCtx<'_>,
-        index: usize,
+        parameter: impl Into<AudioEffectParameterId>,
         destination: &mut [u8],
         default_value: bool,
     ) -> Result<usize, AudioError> {
-        data(*self, ctx, index, default_value, |bytes| {
+        data(*self, ctx, parameter, default_value, |bytes| {
             if let Some(destination) = destination.get_mut(..bytes.len()) {
                 destination.copy_from_slice(bytes);
             }
@@ -293,7 +399,13 @@ impl AudioEffectScriptExt for AudioEffect {
         })
     }
 
-    fn set_data_parameter(&self, ctx: &mut ScriptCtx<'_>, index: usize, value: &[u8]) -> Result<(), AudioError> {
+    fn set_data_parameter(
+        &self,
+        ctx: &mut ScriptCtx<'_>,
+        parameter: impl Into<AudioEffectParameterId>,
+        value: &[u8],
+    ) -> Result<(), AudioError> {
+        let index = place(*self, ctx, parameter)?;
         write_owner!(self, ctx, |owner| owner.set_effect_param(*self, index, value))
     }
 }

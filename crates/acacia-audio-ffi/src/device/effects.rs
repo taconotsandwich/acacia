@@ -89,23 +89,29 @@ pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> St
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_effect_set_param(effect: FfiAudioEffectHandle, index: u32, value: f32) -> StatusCode {
+pub extern "C" fn acacia_audio_effect_set_param(
+    effect: FfiAudioEffectHandle,
+    parameter: u32,
+    value: f32,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_effect!(effect, mutate, |mixer| mixer.set_effect_param(
-            AudioEffect::from_ffi(effect)?,
-            index as usize,
-            value
-        ))
+        with_effect!(effect, mutate, |mixer| {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = parameters::index(mixer.effect(handle), parameter)?;
+            mixer.set_effect_param(handle, index, value)
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, index: u32) -> f32 {
+pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, parameter: u32) -> f32 {
     acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |mixer| {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = parameters::index(mixer.effect(handle), parameter)?;
             mixer
-                .effect_param(AudioEffect::from_ffi(effect)?, index as usize)
+                .effect_param(handle, index)
                 .and_then(|value| acacia_audio_effects::engine::float_value(&value))
                 .ok_or_else(parameters::invalid_parameter)
         })

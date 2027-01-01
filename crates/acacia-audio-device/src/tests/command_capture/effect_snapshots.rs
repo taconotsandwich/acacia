@@ -120,7 +120,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
                 .try_send(AudioCommand::SetAutomation {
                     target: AudioAutomationTarget::EffectParameter {
                         effect: AudioEffect::from_parts(target, slot, 1),
-                        index: 0,
+                        parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
                     },
                     curve: Default::default(),
                     prepared: None,

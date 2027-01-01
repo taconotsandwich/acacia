@@ -139,8 +139,7 @@ fn graph() -> Box<BusGraph> {
         inverted: false,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: -3.0,
         },
         combination: AudioModulationCombination::Add,

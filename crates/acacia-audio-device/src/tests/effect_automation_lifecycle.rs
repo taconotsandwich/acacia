@@ -186,6 +186,7 @@ fn custom_float_parameters_use_the_same_clock_path_and_reject_discrete_types() {
             h.audio.add_custom_effect(h.voice, |_, _, _| Box::new(Custom::new()))
         }
         .unwrap();
+        h.kind = AudioEffectKind::Custom;
         assert!(h.schedule(0, &[point(0, 1.0)]).is_err());
         assert!(h.schedule(1, &[point(0, 1.0)]).is_err());
         let curve = h.schedule(13, &[point(0, 0.25)]).unwrap();

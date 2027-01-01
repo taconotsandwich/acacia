@@ -15,6 +15,7 @@ fn custom_bus() -> Harness {
         .mixer
         .add_custom_effect(AudioBusId::MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
+    h.kind = AudioEffectKind::Custom;
     h
 }
 
@@ -27,8 +28,7 @@ fn definition(index: usize) -> AudioModulator {
         max: 1.0,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Custom,
-            parameter: index,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Custom, index),
             amount: 0.5,
         },
         combination: AudioModulationCombination::Add,
@@ -87,8 +87,7 @@ fn custom_modulation_rejects_non_float_missing_and_uninstalled_parameters_atomic
     }
     let absent = definition(0).with_target(AudioModulationTarget::EffectParameter {
         slot: 7,
-        effect: AudioEffectKind::Custom,
-        parameter: 0,
+        parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Custom, 0),
         amount: 0.5,
     });
     assert!(install(&mut h, absent).is_err());

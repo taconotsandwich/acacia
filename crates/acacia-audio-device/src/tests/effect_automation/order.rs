@@ -167,8 +167,7 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
         max: 1.0,
         target: AudioModulationTarget::EffectParameter {
             slot,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: 4.0,
         },
         combination: AudioModulationCombination::Add,

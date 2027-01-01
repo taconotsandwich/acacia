@@ -84,8 +84,7 @@ fn effect_modulation_lifetime_retires_on_removal_before_same_kind_reuse() {
     let effect_mod = constant(1.0)
         .with_target(AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: 6.0,
         })
         .with_combination(AudioModulationCombination::Add);
@@ -93,8 +92,7 @@ fn effect_modulation_lifetime_retires_on_removal_before_same_kind_reuse() {
     let next_mod = constant(1.0)
         .with_target(AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: 3.0,
         })
         .with_combination(AudioModulationCombination::Add);
@@ -144,8 +142,7 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
         constant(1.0)
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 0,
-                effect: AudioEffectKind::Gain,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
                 amount: 6.0,
             })
             .with_combination(AudioModulationCombination::Add),
@@ -156,8 +153,7 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
         constant(1.0)
             .with_target(AudioModulationTarget::EffectParameter {
                 slot: 0,
-                effect: AudioEffectKind::Pan,
-                parameter: 0,
+                parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Pan, 0),
                 amount: 0.5,
             })
             .with_combination(AudioModulationCombination::Add),
@@ -190,8 +186,7 @@ fn effect_modulation_lifetime_failed_removal_preserves_binding_and_phase() {
         max: 1.0,
         target: AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount: 8.0,
         },
         combination: AudioModulationCombination::Add,
@@ -224,8 +219,10 @@ fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal
     let conv_mod = constant(1.0)
         .with_target(AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::ConvolutionReverb,
-            parameter: acacia_audio_effects::effects::ConvolutionReverb::GAIN_DB,
+            parameter: acacia_audio_effects::engine::effect_parameter(
+                AudioEffectKind::ConvolutionReverb,
+                acacia_audio_effects::effects::ConvolutionReverb::GAIN_DB,
+            ),
             amount: 6.0,
         })
         .with_combination(AudioModulationCombination::Add);

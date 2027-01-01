@@ -149,11 +149,11 @@ public static class AudioProcessorProbe
                         || AudioProcessors.Find(_processor.Name) != _processor
                         || _processor.GetParameterInfo(3).Shape is not AudioEffectParameterShape.Data { MaxBytes: 1 })
                         return -2;
-                    _effect.SetParameter(0, 0.5f);
-                    _effect.SetIntegerParameter(1, 2);
-                    _effect.SetBooleanParameter(2, true);
-                    _effect.SetDataParameter(3, [2]);
-                    try { _effect.SetIntegerParameter(0, 2); return -3; }
+                    _effect.SetParameter(_effect.Parameters[0], 0.5f);
+                    _effect.SetIntegerParameter(_effect.Parameters[1], 2);
+                    _effect.SetBooleanParameter(_effect.Parameters[2], true);
+                    _effect.SetDataParameter(_effect.Parameters[3], [2]);
+                    try { _effect.SetIntegerParameter(_effect.Parameters[0], 2); return -3; }
                     catch (InvalidOperationException) { }
                     return 0;
                 case 1: _effect.Bypass = true; return 0;

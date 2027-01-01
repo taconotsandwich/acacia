@@ -11,6 +11,7 @@ use crate::device::effects::parameters::acacia_audio_effect_get_param_name;
 use crate::device::effects::parameters::acacia_audio_effect_set_param_bool;
 use crate::device::effects::parameters::acacia_audio_effect_set_param_data;
 use crate::device::effects::parameters::acacia_audio_effect_set_param_int;
+use crate::device::effects::parameters::param;
 use crate::device::memory::acacia_audio_set_memory_limit;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -79,7 +80,11 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
     assert_eq!(acacia_audio_effect_get_param_count(effect), 4);
     for (index, name) in ["gain", "steps", "enabled", "curve"].into_iter().enumerate() {
         let (status, info) = kept(BLANK, |out| {
-            acacia_audio_effect_get_param_info(effect, index as u32, out)
+            acacia_audio_effect_get_param_info(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, index),
+                out,
+            )
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(info.shape, index as u32);
@@ -91,63 +96,146 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
         }
         let mut bytes = [0; 32];
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        let len = unsafe { acacia_audio_effect_get_param_name(effect, index as u32, bytes.as_mut_ptr(), 32) };
+        let len = unsafe {
+            acacia_audio_effect_get_param_name(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, index),
+                bytes.as_mut_ptr(),
+                32,
+            )
+        };
         assert_eq!(&bytes[..len as usize], name.as_bytes());
     }
-    assert_eq!(acacia_audio_effect_set_param_int(effect, 1, i32::MIN), StatusCode::Ok);
     assert_eq!(
-        kept(99, |out| acacia_audio_effect_get_param_int(effect, 1, out)),
+        acacia_audio_effect_set_param_int(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1),
+            i32::MIN
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        kept(99, |out| acacia_audio_effect_get_param_int(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1),
+            out
+        )),
         (StatusCode::Ok, -4)
     );
     assert_eq!(
-        kept(-4, |out| acacia_audio_effect_get_param_int(effect, 0, out)),
+        kept(-4, |out| acacia_audio_effect_get_param_int(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 0),
+            out
+        )),
         (StatusCode::InvalidArgument, -4)
     );
     assert_eq!(
-        acacia_audio_effect_set_param(effect, 1, 2.0),
+        acacia_audio_effect_set_param(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1),
+            2.0
+        ),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        acacia_audio_effect_set_param_int(effect, 0, 2),
+        acacia_audio_effect_set_param_int(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 0),
+            2
+        ),
         StatusCode::InvalidArgument
     );
-    assert!(acacia_audio_effect_get_param(effect, 1).is_nan());
-    assert_eq!(acacia_audio_effect_set_param_bool(effect, 2, 0), StatusCode::Ok);
+    assert!(
+        acacia_audio_effect_get_param(effect, param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1))
+            .is_nan()
+    );
     assert_eq!(
-        acacia_audio_effect_set_param_bool(effect, 2, 2),
+        acacia_audio_effect_set_param_bool(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 2),
+            0
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_audio_effect_set_param_bool(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 2),
+            2
+        ),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        kept(99, |out| acacia_audio_effect_get_param_bool(effect, 2, out)),
+        kept(99, |out| acacia_audio_effect_get_param_bool(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 2),
+            out
+        )),
         (StatusCode::Ok, 0)
     );
     assert_eq!(
-        kept(0, |out| acacia_audio_effect_get_param_bool(effect, 1, out)),
+        kept(0, |out| acacia_audio_effect_get_param_bool(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1),
+            out
+        )),
         (StatusCode::InvalidArgument, 0)
     );
 
     let mut bytes = [3, 4, 5];
     assert_eq!(
         // SAFETY: `bytes` is readable for the length passed with it.
-        unsafe { acacia_audio_effect_set_param_data(effect, 3, bytes.as_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_set_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                bytes.as_ptr(),
+                3,
+            )
+        },
         StatusCode::Ok
     );
     bytes.fill(99);
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 3, 0, bytes.as_mut_ptr(), 2) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                0,
+                bytes.as_mut_ptr(),
+                2,
+            )
+        },
         3
     );
     assert_eq!(bytes, [99; 3]);
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 3, 0, bytes.as_mut_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                0,
+                bytes.as_mut_ptr(),
+                3,
+            )
+        },
         3
     );
     assert_eq!(bytes, [3, 4, 5]);
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 3, 1, bytes.as_mut_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                1,
+                bytes.as_mut_ptr(),
+                3,
+            )
+        },
         1
     );
     assert_eq!(bytes, [1, 4, 5]);
@@ -156,13 +244,28 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
     assert_eq!(acacia_audio_set_memory_limit(owner.0, -1, baseline), StatusCode::Ok);
     assert_eq!(
         // SAFETY: the array is readable for the length passed with it.
-        unsafe { acacia_audio_effect_set_param_data(effect, 3, [7; 3].as_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_set_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                [7; 3].as_ptr(),
+                3,
+            )
+        },
         StatusCode::PoolFull
     );
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 3, 0, bytes.as_mut_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                0,
+                bytes.as_mut_ptr(),
+                3,
+            )
+        },
         3
     );
     assert_eq!(bytes, [3, 4, 5]);
@@ -170,40 +273,89 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
     bytes[0] = 1;
     assert_eq!(
         // SAFETY: the array is readable for the length passed with it.
-        unsafe { acacia_audio_effect_set_param_data(effect, 3, [0; 17].as_ptr(), 17) },
+        unsafe {
+            acacia_audio_effect_set_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                [0; 17].as_ptr(),
+                17,
+            )
+        },
         StatusCode::InvalidArgument
     );
     assert_eq!(
         // SAFETY: a null pointer with a nonzero length is refused unread.
-        unsafe { acacia_audio_effect_set_param_data(effect, 3, std::ptr::null(), 1) },
+        unsafe {
+            acacia_audio_effect_set_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                std::ptr::null(),
+                1,
+            )
+        },
         StatusCode::InvalidArgument
     );
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 3, 2, bytes.as_mut_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                2,
+                bytes.as_mut_ptr(),
+                3,
+            )
+        },
         -1
     );
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 1, 0, bytes.as_mut_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1),
+                0,
+                bytes.as_mut_ptr(),
+                3,
+            )
+        },
         -1
     );
     assert_eq!(bytes, [1, 4, 5]);
     assert_eq!(
         // SAFETY: an empty buffer is never read.
-        unsafe { acacia_audio_effect_set_param_data(effect, 3, std::ptr::null(), 0) },
+        unsafe {
+            acacia_audio_effect_set_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                std::ptr::null(),
+                0,
+            )
+        },
         StatusCode::Ok
     );
     assert_eq!(
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        unsafe { acacia_audio_effect_get_param_data(effect, 3, 0, bytes.as_mut_ptr(), 3) },
+        unsafe {
+            acacia_audio_effect_get_param_data(
+                effect,
+                param(acacia_audio_effects::effects::AudioEffectKind::Custom, 3),
+                0,
+                bytes.as_mut_ptr(),
+                3,
+            )
+        },
         0
     );
     assert_eq!(bytes, [1, 4, 5]);
     assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
     assert_eq!(acacia_audio_effect_get_param_count(effect), -1);
     assert_eq!(
-        kept(-4, |out| acacia_audio_effect_get_param_int(effect, 1, out)),
+        kept(-4, |out| acacia_audio_effect_get_param_int(
+            effect,
+            param(acacia_audio_effects::effects::AudioEffectKind::Custom, 1),
+            out
+        )),
         (StatusCode::InvalidArgument, -4)
     );
 }

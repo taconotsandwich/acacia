@@ -7,14 +7,18 @@ public readonly record struct AudioAutomation
 {
     internal const int MaxPoints = 4096;
     private readonly ulong _id;
+    private readonly AudioAutomationTarget? _target;
 
     internal AudioAutomation(AudioAutomationTarget target, ulong id)
     {
-        Target = target;
+        _target = target;
         _id = id;
     }
 
-    public AudioAutomationTarget Target { get; }
+    public AudioAutomationTarget Target =>
+        _target ?? throw new InvalidOperationException("Audio automation handle is empty.");
+
+    public override string ToString() => $"AudioAutomation {{ Target = {_target}, Id = {_id} }}";
 
     public unsafe void ReplacePoints(ReadOnlySpan<AudioAutomationPoint> points)
     {

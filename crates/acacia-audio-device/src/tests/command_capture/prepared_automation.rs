@@ -56,7 +56,7 @@ fn clear(run: &Run, target: AudioAutomationTarget) {
 fn effect_target(target: AudioEffectTargetKind) -> AudioAutomationTarget {
     AudioAutomationTarget::EffectParameter {
         effect: AudioEffect::from_parts(target, 0, 1),
-        index: 0,
+        parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
     }
 }
 

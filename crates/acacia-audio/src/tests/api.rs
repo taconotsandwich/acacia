@@ -70,8 +70,7 @@ fn a_script_builds_a_modulator_and_retargets_it_with_the_script_module_alone() {
     assert_eq!(retargeted.combination(), AudioModulationCombination::Add);
     let effect = AudioModulationTarget::EffectParameter {
         slot: 1,
-        effect: AudioEffectKind::LowPass,
-        parameter: 0,
+        parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::LowPass, 0),
         amount: 0.25,
     };
     let sidechain = AudioModulator::Sidechain {

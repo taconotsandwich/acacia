@@ -2,7 +2,9 @@ use super::{AudioEffect, missing_effect, value};
 use crate::conversions::FromFfi;
 use crate::ffi_types::FfiAudioEffectHandle;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
+use acacia_audio_effects::{AudioEffectParameterId, AudioEffectParameterIdInternal as _};
 use acacia_audio_effects::{effects::AudioEffectParameterShape, effects::AudioEffectParameterValue};
+use acacia_audio_mixer_control::control::EffectControl;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
@@ -13,6 +15,17 @@ pub(super) fn invalid_parameter() -> acacia_audio_core::AudioError {
         name: "effect parameter",
         reason: "unknown parameter or parameter type mismatch",
     }
+}
+
+/// The value of the parameter at `index` of an effect of `kind`.
+#[cfg(test)]
+pub(crate) fn param(kind: acacia_audio_effects::effects::AudioEffectKind, index: usize) -> u32 {
+    acacia_audio_effects::engine::effect_parameter(kind, index).code()
+}
+
+/// The place of the parameter `code` names, refused on another kind of effect.
+pub(super) fn index(control: Option<&EffectControl>, code: u32) -> Result<usize, acacia_audio_core::AudioError> {
+    AudioEffectParameterId::from_code(code)?.index_on(control.ok_or_else(missing_effect)?.kind)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -33,16 +46,15 @@ pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHand
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_info(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
-            let parameter = owner
-                .effect(AudioEffect::from_ffi(effect)?)
-                .ok_or_else(missing_effect)?
-                .parameters
-                .get(index as usize)
+            let control = owner.effect(AudioEffect::from_ffi(effect)?);
+            let index = index(control, parameter)?;
+            let parameter = control
+                .and_then(|control| control.parameters.get(index))
                 .ok_or_else(invalid_parameter)?;
             Ok(encode_parameter(parameter))
         });
@@ -56,17 +68,16 @@ pub extern "C" fn acacia_audio_effect_get_param_info(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
     acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |owner| {
-            let parameter = owner
-                .effect(AudioEffect::from_ffi(effect)?)
-                .ok_or_else(missing_effect)?
-                .parameters
-                .get(index as usize)
+            let control = owner.effect(AudioEffect::from_ffi(effect)?);
+            let index = index(control, parameter)?;
+            let parameter = control
+                .and_then(|control| control.parameters.get(index))
                 .ok_or_else(invalid_parameter)?;
             // SAFETY: the caller passes `out` as null or writable for `capacity`
             // bytes, as this export's contract states.
@@ -81,15 +92,15 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_param_int(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     value: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        with_effect!(effect, mutate, |owner| owner.set_effect_param(
-            AudioEffect::from_ffi(effect)?,
-            index as usize,
-            value
-        ))
+        with_effect!(effect, mutate, |owner| {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = index(owner.effect(handle), parameter)?;
+            owner.set_effect_param(handle, index, value)
+        })
     })
 }
 
@@ -97,12 +108,14 @@ pub extern "C" fn acacia_audio_effect_set_param_int(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_int(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     out: Out<'_, i32>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
-            match owner.effect_param(AudioEffect::from_ffi(effect)?, index as usize) {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = index(owner.effect(handle), parameter)?;
+            match owner.effect_param(handle, index) {
                 Some(AudioEffectParameterValue::Integer(value)) => Ok(value),
                 _ => Err(invalid_parameter()),
             }
@@ -115,18 +128,18 @@ pub extern "C" fn acacia_audio_effect_get_param_int(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_param_bool(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     value: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if value > 1 {
             return value::invalid("parameter boolean must be 0 or 1");
         }
-        with_effect!(effect, mutate, |owner| owner.set_effect_param(
-            AudioEffect::from_ffi(effect)?,
-            index as usize,
-            value != 0
-        ))
+        with_effect!(effect, mutate, |owner| {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = index(owner.effect(handle), parameter)?;
+            owner.set_effect_param(handle, index, value != 0)
+        })
     })
 }
 
@@ -134,12 +147,14 @@ pub extern "C" fn acacia_audio_effect_set_param_bool(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_bool(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     out: Out<'_, u8>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
-            match owner.effect_param(AudioEffect::from_ffi(effect)?, index as usize) {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = index(owner.effect(handle), parameter)?;
+            match owner.effect_param(handle, index) {
                 Some(AudioEffectParameterValue::Boolean(value)) => Ok(u8::from(value)),
                 _ => Err(invalid_parameter()),
             }
@@ -154,7 +169,7 @@ pub extern "C" fn acacia_audio_effect_get_param_bool(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     data: *const u8,
     len: i32,
 ) -> StatusCode {
@@ -168,11 +183,11 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
             Ok(data) => data,
             Err(err) => return report("data", err),
         };
-        with_effect!(effect, mutate, |owner| owner.set_effect_param(
-            AudioEffect::from_ffi(effect)?,
-            index as usize,
-            data
-        ))
+        with_effect!(effect, mutate, |owner| {
+            let handle = AudioEffect::from_ffi(effect)?;
+            let index = index(owner.effect(handle), parameter)?;
+            owner.set_effect_param(handle, index, data)
+        })
     })
 }
 
@@ -185,7 +200,7 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
     effect: FfiAudioEffectHandle,
-    index: u32,
+    parameter: u32,
     default_value: u8,
     out: *mut u8,
     capacity: i32,
@@ -208,11 +223,12 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
             let control = owner
                 .effect(AudioEffect::from_ffi(effect)?)
                 .ok_or_else(missing_effect)?;
-            let parameter = control.parameters.get(index as usize).ok_or_else(invalid_parameter)?;
+            let index = index(Some(control), parameter)?;
+            let parameter = control.parameters.get(index).ok_or_else(invalid_parameter)?;
             let data = if default_value != 0 {
                 acacia_audio_effects::engine::default_value(parameter)
             } else {
-                control.values[index as usize].borrowed()
+                control.values[index].borrowed()
             };
             let AudioEffectParameterValue::Data(data) = data else {
                 return Err(invalid_parameter());

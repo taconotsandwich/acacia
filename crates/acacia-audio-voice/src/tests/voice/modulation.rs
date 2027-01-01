@@ -32,8 +32,7 @@ fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
     let effect = |slot, kind, index, amount| {
         LFO.with_target(AudioModulationTarget::EffectParameter {
             slot,
-            effect: kind,
-            parameter: index,
+            parameter: acacia_audio_effects::engine::effect_parameter(kind, index),
             amount,
         })
         .with_combination(AudioModulationCombination::Add)

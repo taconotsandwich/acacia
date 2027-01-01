@@ -37,8 +37,7 @@ fn gain(amount: f32, source: AudioModulator) -> AudioModulator {
     source
         .with_target(AudioModulationTarget::EffectParameter {
             slot: 0,
-            effect: AudioEffectKind::Gain,
-            parameter: 0,
+            parameter: acacia_audio_effects::engine::effect_parameter(AudioEffectKind::Gain, 0),
             amount,
         })
         .with_combination(AudioModulationCombination::Add)
@@ -173,8 +172,10 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
                 constant(1.0)
                     .with_target(AudioModulationTarget::EffectParameter {
                         slot: 0,
-                        effect: AudioEffectKind::Gate,
-                        parameter: acacia_audio_effects::effects::Gate::HOLD_MS,
+                        parameter: acacia_audio_effects::engine::effect_parameter(
+                            AudioEffectKind::Gate,
+                            acacia_audio_effects::effects::Gate::HOLD_MS,
+                        ),
                         amount: 20.0,
                     })
                     .with_combination(AudioModulationCombination::Add),
@@ -289,8 +290,10 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
                 constant(1.0)
                     .with_target(AudioModulationTarget::EffectParameter {
                         slot: 0,
-                        effect: AudioEffectKind::Delay,
-                        parameter: acacia_audio_effects::effects::Delay::TIME_MS,
+                        parameter: acacia_audio_effects::engine::effect_parameter(
+                            AudioEffectKind::Delay,
+                            acacia_audio_effects::effects::Delay::TIME_MS,
+                        ),
                         amount,
                     })
                     .with_combination(AudioModulationCombination::Add)
@@ -375,8 +378,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
             constant(1.0)
                 .with_target(AudioModulationTarget::EffectParameter {
                     slot,
-                    effect: kind,
-                    parameter: index,
+                    parameter: acacia_audio_effects::engine::effect_parameter(kind, index),
                     amount
                 })
                 .with_combination(AudioModulationCombination::Add)

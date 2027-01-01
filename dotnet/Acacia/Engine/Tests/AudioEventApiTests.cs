@@ -130,9 +130,9 @@ public class AudioEventApiTests
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.PlaybackRate = 0);
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.Tempo = 0.2f);
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.TransposeSemitones = float.NaN);
-        AudioExceptionTests.Refused(AudioError.InvalidParameter, () => instance.GetEffectParameterInfo(0, 64));
+        Assert.Throws<InvalidOperationException>(() => instance.GetEffectParameterInfo(0, default));
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
-            instance.SetEffectParameter(0, 0, new AudioEffectParameterValue.Data(new byte[65_537]))
+            instance.SetEffectParameter(0, AudioGainParam.GainDb, new AudioEffectParameterValue.Data(new byte[65_537]))
         );
         AudioExceptionTests.Refused(AudioError.InvalidParameter, () =>
             Audio.Audio.SetGlobalParameter(Intensity, float.NaN)

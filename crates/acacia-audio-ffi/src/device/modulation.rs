@@ -3,6 +3,7 @@ use crate::ffi_types::FfiAudioModulator;
 use crate::value;
 use acacia_audio_core::engine::RawId as _;
 use acacia_audio_device::AudioState;
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_audio_voice::voice::modulation::{
     AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator,
 };
@@ -29,9 +30,8 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<AudioModulator>
         },
         3 => AudioModulationTarget::EffectParameter {
             slot: usize::from(value.target_slot),
-            effect: acacia_audio_effects::effects::AudioEffectKind::try_from(value.target_effect)
+            parameter: acacia_audio_effects::AudioEffectParameterId::from_code(value.target_parameter)
                 .map_err(status_from_audio_error)?,
-            parameter: usize::from(value.target_parameter),
             amount: value.amount,
         },
         _ => return Err(value::invalid("invalid modulator target")),
@@ -173,15 +173,14 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
             ..empty()
         },
     };
-    let (target_slot, target_effect, target_parameter, amount) = match value.target() {
+    let (target_slot, target_parameter, amount) = match value.target() {
         AudioModulationTarget::EffectParameter {
             slot,
-            effect,
             parameter,
             amount,
-        } => (slot as u8, effect as u8, parameter as u16, amount),
-        AudioModulationTarget::Transposition { amount } => (0, 0, 0, amount),
-        _ => (0, 0, 0, 0.0),
+        } => (slot as u8, parameter.code(), amount),
+        AudioModulationTarget::Transposition { amount } => (0, 0, amount),
+        _ => (0, 0, 0.0),
     };
     FfiAudioModulator {
         target,
@@ -189,7 +188,6 @@ pub fn encode(value: Option<AudioModulator>) -> FfiAudioModulator {
         target_bus,
         target_pre_fader,
         target_slot,
-        target_effect,
         target_parameter,
         amount,
         ..encoded
@@ -208,7 +206,6 @@ fn empty() -> FfiAudioModulator {
         waveform: 0,
         target: 0,
         target_slot: 0,
-        target_effect: 0,
         target_parameter: 0,
         amount: 0.0,
         target_bus: 0,

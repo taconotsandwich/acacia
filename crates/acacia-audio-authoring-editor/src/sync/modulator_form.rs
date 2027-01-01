@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 
 use acacia_audio::engine::ModulatorInternal as _;
 use acacia_audio::{
-    AudioBusId, AudioEffectKind, AudioLfoWaveform, AudioModulationCombination, AudioModulationTarget, AudioModulator,
-    MAX_MODULATORS,
+    AudioBusId, AudioEffectKind, AudioEffectParameterId, AudioLfoWaveform, AudioModulationCombination,
+    AudioModulationTarget, AudioModulator, MAX_MODULATORS,
 };
+use acacia_audio_effects::AudioEffectParameterIdInternal as _;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
@@ -150,12 +151,12 @@ pub(super) fn target_text(target: &AudioModulationTarget, buses: &[AudioBusEntry
         AudioModulationTarget::Transposition { amount } => format!("transposition {amount}"),
         AudioModulationTarget::EffectParameter {
             slot,
-            effect,
             parameter,
             amount,
         } => format!(
-            "effect_param {slot} {} {parameter} {amount}",
-            acacia_audio_effects::engine::effect_name(effect)
+            "effect_param {slot} {} {} {amount}",
+            acacia_audio_effects::engine::effect_name(parameter.kind()),
+            parameter_text(parameter)
         ),
         AudioModulationTarget::SendLevel { bus, pre_fader } => {
             format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, pre_fader))
@@ -173,10 +174,9 @@ pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<AudioM
         ["transposition", amount] => Ok(AudioModulationTarget::Transposition {
             amount: number("Amount", amount)?,
         }),
-        ["effect_param", slot, kind, index, amount] => Ok(AudioModulationTarget::EffectParameter {
+        ["effect_param", slot, kind, parameter, amount] => Ok(AudioModulationTarget::EffectParameter {
             slot: number("Slot", slot)?,
-            effect: effect_kind(kind)?,
-            parameter: number("Parameter index", index)?,
+            parameter: parse_parameter(effect_kind(kind)?, parameter)?,
             amount: number("Amount", amount)?,
         }),
         ["send_level", bus @ .., tap] if !bus.is_empty() => Ok(AudioModulationTarget::SendLevel {
@@ -184,10 +184,33 @@ pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<AudioM
             pre_fader: named(&TAPS, "a send tap", tap)?,
         }),
         _ => Err(format!(
-            "'{}' is not a target: use volume, playback_rate, pan, transposition <amount>, effect_param <slot> <effect> <index> <amount> or send_level <bus> <tap>.",
+            "'{}' is not a target: use volume, playback_rate, pan, transposition <amount>, effect_param <slot> <effect> <parameter> <amount> or send_level <bus> <tap>.",
             text.trim()
         )),
     }
+}
+
+/// A parameter by name, or by its place for one of a custom effect.
+fn parameter_text(parameter: AudioEffectParameterId) -> String {
+    acacia_audio_effects::engine::effect_params(parameter.kind())
+        .get(parameter.index())
+        .map_or_else(|| parameter.index().to_string(), |known| known.name.to_string())
+}
+
+fn parse_parameter(kind: AudioEffectKind, text: &str) -> Result<AudioEffectParameterId, String> {
+    let known = acacia_audio_effects::engine::effect_params(kind);
+    let index = if kind == AudioEffectKind::Custom {
+        number("Parameter", text)?
+    } else {
+        known
+            .iter()
+            .position(|parameter| parameter.name == text)
+            .ok_or_else(|| {
+                let names: Vec<&str> = known.iter().map(|parameter| parameter.name.as_ref()).collect();
+                format!("'{text}' is not a parameter of it: use {}.", names.join(", "))
+            })?
+    };
+    Ok(acacia_audio_effects::engine::effect_parameter(kind, index))
 }
 
 fn effect_kind(text: &str) -> Result<AudioEffectKind, String> {
@@ -395,8 +418,7 @@ impl ModulatorForm {
         {
             let parameters: Vec<String> = acacia_audio_effects::engine::effect_params(kind)
                 .iter()
-                .enumerate()
-                .map(|(index, parameter)| format!("{index} = {}", parameter.name))
+                .map(|parameter| parameter.name.to_string())
                 .collect();
             lines.push(format!(
                 "{}: {}",

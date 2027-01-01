@@ -22,7 +22,7 @@ internal static class ManagedPresets
             await FinishLoading(test, voice);
             Expect.Equal(AudioEffectLoadState.Failed, voice.PresetLoadState);
             Expect.IsTrue(voice.PresetLoadError.Length > 0);
-            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Expect.Near(-6.0206, old.GetParameter(AudioGainParam.GainDb), 0.00001);
             Signal(Audio.Render(64), 0.5);
 
             bank.Insert("room", impulse.Asset);
@@ -35,7 +35,7 @@ internal static class ManagedPresets
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
             bool oldHandleRejected = false;
-            try { old.GetParameter(0); }
+            try { old.GetParameter(AudioGainParam.GainDb); }
             catch (InvalidOperationException) { oldHandleRejected = true; }
             Expect.IsTrue(oldHandleRejected);
             await InitialPlayback(test, voice, bank.AssetReference("room"));
@@ -116,7 +116,7 @@ internal static class ManagedPresets
             await FinishLoading(test, bus);
             Expect.Equal(AudioEffectLoadState.Failed, bus.PresetLoadState);
             Expect.IsTrue(bus.PresetLoadError.Length > 0);
-            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Expect.Near(-6.0206, old.GetParameter(AudioGainParam.GainDb), 0.00001);
             Signal(Audio.Render(64), 0.5);
             bus.ApplyPreset(Convolution(key));
             Signal(Audio.Render(64), 0.5);
@@ -126,7 +126,7 @@ internal static class ManagedPresets
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
             bool retired = false;
-            try { old.GetParameter(0); }
+            try { old.GetParameter(AudioGainParam.GainDb); }
             catch (InvalidOperationException) { retired = true; }
             Expect.IsTrue(retired);
         }

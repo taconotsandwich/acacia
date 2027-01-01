@@ -1,6 +1,7 @@
-use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, play};
+use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, param, play};
 use acacia_audio::{AudioAutomationTarget, AudioCommand, AudioEffectKind, AudioEffectTargetKind};
 use acacia_audio_clock::AudioEffectInternal as _;
+use acacia_audio_effects::effects::params::AudioGainParam;
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -52,7 +53,7 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
                 owner,
                 destination: 0,
                 slot: effect.slot,
-                index: 0,
+                parameter: param(AudioEffectKind::Gain, 0),
                 kind,
                 tap: 0,
             };
@@ -75,14 +76,14 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
             };
             let AudioAutomationTarget::EffectParameter {
                 effect: resolved,
-                index,
+                parameter,
             } = resolved
             else {
                 panic!("expected effect parameter target")
             };
             assert_eq!(resolved.generation(), effect.generation);
             assert_eq!(resolved.slot(), effect.slot as usize);
-            assert_eq!(index, 0);
+            assert_eq!(parameter, AudioGainParam::GainDb.into());
             assert_eq!(
                 matches!(resolved.target_kind(), AudioEffectTargetKind::Voice(_)),
                 kind == 5
@@ -107,7 +108,10 @@ fn effect_curves_cross_ffi_with_generation_checks_and_atomic_queue_failure() {
                     ..target
                 },
                 FfiAudioAutomationTarget { slot: 7, ..target },
-                FfiAudioAutomationTarget { index: 1, ..target },
+                FfiAudioAutomationTarget {
+                    parameter: param(AudioEffectKind::Gain, 1),
+                    ..target
+                },
             ] {
                 assert_eq!(
                     acacia_audio_automation_cancel(Some(&invalid), id),
@@ -172,7 +176,7 @@ fn malformed_effect_automation_targets_fail_without_a_world() {
         owner: 0,
         destination: 0,
         slot: 0,
-        index: 0,
+        parameter: param(AudioEffectKind::Gain, 0),
         kind: 5,
         tap: 0,
     };
@@ -182,7 +186,10 @@ fn malformed_effect_automation_targets_fail_without_a_world() {
             ..target
         },
         FfiAudioAutomationTarget { slot: 8, ..target },
-        FfiAudioAutomationTarget { index: 64, ..target },
+        FfiAudioAutomationTarget {
+            parameter: param(AudioEffectKind::Gain, 64),
+            ..target
+        },
         FfiAudioAutomationTarget {
             destination: 1,
             ..target

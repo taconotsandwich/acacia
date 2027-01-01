@@ -243,3 +243,9 @@ pub fn generate_pcm16_wav_bytes(sample_rate: u32, channels: u16, frames: usize) 
     bytes.resize(44 + data_len, 0);
     bytes
 }
+
+/// The C ABI value of the parameter at `index` of an effect of `kind`.
+pub fn param(kind: acacia_audio::AudioEffectKind, index: usize) -> u32 {
+    use acacia_audio_effects::AudioEffectParameterIdInternal as _;
+    acacia_audio_effects::engine::effect_parameter(kind, index).code()
+}

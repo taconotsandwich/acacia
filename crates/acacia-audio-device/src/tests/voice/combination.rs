@@ -32,7 +32,13 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(AudioAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
+            .schedule_automation(
+                AudioAutomationTarget::EffectParameter {
+                    effect,
+                    parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+                },
+                &point(5.0),
+            )
             .unwrap();
         let mut output = [0.0; 128];
         for block in output.chunks_mut(chunk) {
@@ -54,7 +60,13 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let effect = h.audio.effect_handle(h.voice, 0).unwrap();
         let curve = h
             .audio
-            .schedule_automation(AudioAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
+            .schedule_automation(
+                AudioAutomationTarget::EffectParameter {
+                    effect,
+                    parameter: acacia_audio_effects::effects::params::AudioGainParam::GainDb.into(),
+                },
+                &point(5.0),
+            )
             .unwrap();
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -224,8 +236,10 @@ fn composed_delay_bounds_keep_the_entire_tail() {
             source
                 .with_target(AudioModulationTarget::EffectParameter {
                     slot: 0,
-                    effect: AudioEffectKind::Delay,
-                    parameter: acacia_audio_effects::effects::Delay::TIME_MS,
+                    parameter: acacia_audio_effects::engine::effect_parameter(
+                        AudioEffectKind::Delay,
+                        acacia_audio_effects::effects::Delay::TIME_MS,
+                    ),
                     amount,
                 })
                 .with_combination(combination)

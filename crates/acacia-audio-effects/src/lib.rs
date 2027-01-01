@@ -12,10 +12,12 @@ pub use cost::CpuCost;
 pub use curve::{CurveShape, CurveShapeInternal};
 pub use effects::config::parameters::AudioEffectConfigInternal;
 pub use effects::parameter::prepared::PreparedAudioEffectParameterValueInternal;
+pub use effects::parameter_id::AudioEffectParameterIdInternal;
 pub use effects::sidechain::AudioEffectSidechainInternal;
 pub use effects::{
-    AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
-    AudioEffectProcessor, AudioEffectSidechain, AudioProcessorSnapshotError, PreparedAudioEffectParameterValue,
+    AudioEffectConfig, AudioEffectKind, AudioEffectParameterId, AudioEffectParameterInfo, AudioEffectParameterShape,
+    AudioEffectParameterValue, AudioEffectProcessor, AudioEffectSidechain, AudioProcessorSnapshotError,
+    PreparedAudioEffectParameterValue,
 };
 
 pub const MAX_EFFECTS: usize = 8;
