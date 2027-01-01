@@ -5,7 +5,7 @@ replay-protocol-unit:
     cargo test -p acacia-editor protocol::tests:: --locked --no-fail-fast
 
 # editor route registry contract tests
-[private, group("replay")]
+[private, group("fast"), group("replay")]
 [metadata("id=replay.route-registry-contract", "timeout=180", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
