@@ -221,10 +221,19 @@ impl ScriptReplicationCatalog {
     /// Puts a batch of local identities into the order and the identities of
     /// the agreed schema. The scripts already name their types by it.
     pub fn encode_network_batch(&self, batch: &SnapshotBatch) -> Result<SnapshotBatch, ScriptReplicationError> {
+        self.take_network_batch(&mut batch.clone())
+    }
+
+    /// [`Self::encode_network_batch`] with the scripts moved out of `batch`,
+    /// which keeps the rest.
+    pub(crate) fn take_network_batch(
+        &self,
+        batch: &mut SnapshotBatch,
+    ) -> Result<SnapshotBatch, ScriptReplicationError> {
         let mut keys = Vec::with_capacity(batch.scripts().len());
         let mut scripts = Vec::with_capacity(batch.scripts().len());
-        for (index, bytes) in batch.scripts().iter().enumerate() {
-            let network_key = read_script_key(bytes)?;
+        for (index, bytes) in batch.take_scripts().into_iter().enumerate() {
+            let network_key = read_script_key(&bytes)?;
             let (entity, position) = network_key;
             let key = NetworkScriptKey::new(entity, self.wire.local_type_at(position)?).map_err(invalid)?;
             if keys.last().is_some_and(|previous| *previous >= key) {
@@ -242,7 +251,7 @@ impl ScriptReplicationCatalog {
             batch.spawns().to_vec(),
             batch.despawns().to_vec(),
             removals,
-            scripts.into_iter().map(|(_, bytes)| bytes.clone()).collect(),
+            scripts.into_iter().map(|(_, bytes)| bytes).collect(),
         )
         .and_then(|mapped| mapped.with_owners(batch.owners().to_vec()))
         .and_then(|mapped| mapped.with_nodes(batch.nodes().to_vec()))

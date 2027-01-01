@@ -4,8 +4,9 @@ use acacia_scripting_core::script_packet::{MAX_DYNAMIC_FIELD_BYTES, MAX_FIXED_BL
 
 use super::super::entity::NetworkEntityId;
 use super::apply::matching_schema;
-use super::catalog::{ScriptFieldStorage, ScriptReplicationCatalog};
+use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog};
 use super::error::{ScriptReplicationError, nonzero_u64};
+use super::wire_contract::WireRecord;
 use super::{MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES};
 use crate::core::net_serializable::{NetReader, NetWriter};
 
@@ -29,25 +30,7 @@ impl ScriptFieldRecord {
         policy: acacia_script_fields::ReplicationPolicy,
         bytes: Vec<u8>,
     ) -> Result<Self, ScriptReplicationError> {
-        if !policy.replicated {
-            return Err(ScriptReplicationError::InvalidReplicationPolicy {
-                bits: policy.wire_bits(),
-            });
-        }
-        let field_id = NonZeroU32::new(field_id).ok_or(ScriptReplicationError::ZeroIdentity {
-            field: "script field ID",
-        })?;
-        let maximum = match storage {
-            ScriptFieldStorage::Fixed => MAX_FIXED_BLOB_BYTES,
-            ScriptFieldStorage::Dynamic => MAX_DYNAMIC_FIELD_BYTES,
-        };
-        if bytes.len() > maximum {
-            return Err(ScriptReplicationError::FieldBytesLimit {
-                field_id,
-                actual: bytes.len(),
-                maximum,
-            });
-        }
+        let field_id = validate_field(field_id, storage, policy, &bytes)?;
         Ok(Self {
             field_id,
             storage,
@@ -71,6 +54,35 @@ impl ScriptFieldRecord {
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
+}
+
+/// Checks what every field on the wire keeps to, whatever its schema says.
+pub(super) fn validate_field(
+    field_id: u32,
+    storage: ScriptFieldStorage,
+    policy: acacia_script_fields::ReplicationPolicy,
+    bytes: &[u8],
+) -> Result<NonZeroU32, ScriptReplicationError> {
+    if !policy.replicated {
+        return Err(ScriptReplicationError::InvalidReplicationPolicy {
+            bits: policy.wire_bits(),
+        });
+    }
+    let field_id = NonZeroU32::new(field_id).ok_or(ScriptReplicationError::ZeroIdentity {
+        field: "script field ID",
+    })?;
+    let maximum = match storage {
+        ScriptFieldStorage::Fixed => MAX_FIXED_BLOB_BYTES,
+        ScriptFieldStorage::Dynamic => MAX_DYNAMIC_FIELD_BYTES,
+    };
+    if bytes.len() > maximum {
+        return Err(ScriptReplicationError::FieldBytesLimit {
+            field_id,
+            actual: bytes.len(),
+            maximum,
+        });
+    }
+    Ok(field_id)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -117,9 +129,7 @@ impl ScriptSnapshot {
         fields: Vec<ScriptFieldRecord>,
         reference_attachment: Option<ScriptReferenceAttachment>,
     ) -> Result<Self, ScriptReplicationError> {
-        if fields.len() > MAX_SCRIPT_FIELDS_PER_SNAPSHOT {
-            return Err(ScriptReplicationError::FieldCountLimit { actual: fields.len() });
-        }
+        validate_field_count(fields.len())?;
         validate_field_order(&fields)?;
         let snapshot = Self {
             entity,
@@ -167,18 +177,31 @@ impl ScriptSnapshot {
 
     /// The bytes of the fields and the attachment, within what a script may take.
     fn payload_len(&self) -> Result<usize, ScriptReplicationError> {
-        let attachment = self.reference_attachment.as_ref().map(ScriptReferenceAttachment::bytes);
-        let total = self
-            .fields
-            .iter()
-            .map(ScriptFieldRecord::bytes)
-            .chain(attachment)
-            .fold(0usize, |total, bytes| total.saturating_add(bytes.len()));
-        if total > MAX_SCRIPT_SNAPSHOT_BYTES {
-            return Err(ScriptReplicationError::SnapshotBytesLimit { actual: total });
-        }
-        Ok(total)
+        payload_len(
+            self.fields.iter().map(ScriptFieldRecord::bytes),
+            self.reference_attachment.as_ref(),
+        )
     }
+}
+
+fn validate_field_count(actual: usize) -> Result<(), ScriptReplicationError> {
+    if actual > MAX_SCRIPT_FIELDS_PER_SNAPSHOT {
+        return Err(ScriptReplicationError::FieldCountLimit { actual });
+    }
+    Ok(())
+}
+
+fn payload_len<'a>(
+    fields: impl Iterator<Item = &'a [u8]>,
+    attachment: Option<&'a ScriptReferenceAttachment>,
+) -> Result<usize, ScriptReplicationError> {
+    let total = fields
+        .chain(attachment.map(ScriptReferenceAttachment::bytes))
+        .fold(0usize, |total, bytes| total.saturating_add(bytes.len()));
+    if total > MAX_SCRIPT_SNAPSHOT_BYTES {
+        return Err(ScriptReplicationError::SnapshotBytesLimit { actual: total });
+    }
+    Ok(total)
 }
 
 pub(super) fn validate_field_order(fields: &[ScriptFieldRecord]) -> Result<(), ScriptReplicationError> {
@@ -224,27 +247,71 @@ impl EncodedScript {
         snapshot: &ScriptSnapshot,
     ) -> Result<Self, ScriptReplicationError> {
         matching_schema(catalog, snapshot)?;
-        let contract = &catalog.wire.records[&snapshot.script_type_id()];
-        let mut bytes = Vec::with_capacity(snapshot.payload_len()? + ENCODED_KEY_CAPACITY);
+        Self::write(
+            &catalog.wire.records[&snapshot.script_type_id()],
+            snapshot.entity,
+            snapshot.payload_len()?,
+            |field_id| {
+                let field = snapshot.field(field_id)?;
+                Some((field.storage, field.bytes()))
+            },
+            snapshot.reference_attachment.as_ref(),
+        )
+    }
+
+    /// Encodes every replicated field of a script of `schema` straight from its
+    /// storage. `fields` and `attachment` are what
+    /// [`collect_fields`](super::apply::collect_fields) checked.
+    pub(super) fn encode_fields(
+        catalog: &ScriptReplicationCatalog,
+        schema: &ScriptRecordSchema,
+        entity: NetworkEntityId,
+        fields: &[&[u8]],
+        attachment: Option<&ScriptReferenceAttachment>,
+    ) -> Result<Self, ScriptReplicationError> {
+        validate_field_count(fields.len())?;
+        Self::write(
+            &catalog.wire.records[&schema.script_type_id.get()],
+            entity,
+            payload_len(fields.iter().copied(), attachment)?,
+            |field_id| {
+                let index = schema
+                    .fields
+                    .binary_search_by_key(&field_id, ScriptFieldSchema::field_id)
+                    .ok()?;
+                Some((schema.fields[index].storage, fields[index]))
+            },
+            attachment,
+        )
+    }
+
+    fn write<'a>(
+        contract: &WireRecord,
+        entity: NetworkEntityId,
+        payload_len: usize,
+        field: impl Fn(NonZeroU32) -> Option<(ScriptFieldStorage, &'a [u8])>,
+        attachment: Option<&ScriptReferenceAttachment>,
+    ) -> Result<Self, ScriptReplicationError> {
+        let mut bytes = Vec::with_capacity(payload_len + ENCODED_KEY_CAPACITY);
         let mut writer = NetWriter::new(&mut bytes);
-        writer.write_u64(snapshot.entity.value());
+        writer.write_u64(entity.value());
         writer.write_u64(contract.position);
         let mask_start = bytes.len();
         write_mask(&mut bytes, contract.fields.len(), |position| {
-            snapshot.field(contract.fields[position]).is_some()
+            field(contract.fields[position]).is_some()
         });
         let mut field_ends = Vec::with_capacity(contract.fields.len());
         for field_id in &contract.fields {
-            if let Some(field) = snapshot.field(*field_id) {
+            if let Some((storage, field_bytes)) = field(*field_id) {
                 let mut writer = NetWriter::new(&mut bytes);
-                match field.storage {
-                    ScriptFieldStorage::Fixed => writer.write_raw(&field.bytes),
-                    ScriptFieldStorage::Dynamic => writer.write_bytes(&field.bytes),
+                match storage {
+                    ScriptFieldStorage::Fixed => writer.write_raw(field_bytes),
+                    ScriptFieldStorage::Dynamic => writer.write_bytes(field_bytes),
                 }
             }
             field_ends.push(bytes.len());
         }
-        if let Some(attachment) = &snapshot.reference_attachment {
+        if let Some(attachment) = attachment {
             NetWriter::new(&mut bytes).write_bytes(&attachment.bytes);
         }
         if bytes.len() > MAX_SCRIPT_SNAPSHOT_BYTES {
@@ -282,7 +349,8 @@ impl EncodedScript {
     /// The encoded snapshot of the fields that `is_kept` names, and of the
     /// attachment when they are the ones that need it.
     pub(crate) fn cut(&self, is_kept: impl Fn(usize) -> bool, with_attachment: bool) -> Vec<u8> {
-        let mut bytes = self.bytes[..self.mask_start].to_vec();
+        let mut bytes = Vec::with_capacity(self.bytes.len());
+        bytes.extend_from_slice(&self.bytes[..self.mask_start]);
         write_mask(&mut bytes, self.field_count(), &is_kept);
         for position in (0..self.field_count()).filter(|position| is_kept(*position)) {
             bytes.extend_from_slice(self.field(position));

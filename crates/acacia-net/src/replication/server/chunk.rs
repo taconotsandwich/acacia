@@ -110,12 +110,12 @@ pub(super) fn flush_chunk(
         scripts.push(bytes);
     }
     let script_keys = sent_scripts.iter().map(|(key, _)| *key).collect::<Vec<_>>();
-    let batch = SnapshotBatch::new(sequence, time, spawns, despawns, removals, scripts)?
+    let mut batch = SnapshotBatch::new(sequence, time, spawns, despawns, removals, scripts)?
         .with_owners(owners)?
         .with_nodes(nodes)?
         .with_input_acks(input_acks)?;
     baseline.preflight_retained(&batch, &script_keys)?;
-    let message = ReplicationMessage::Snapshot(catalog.encode_network_batch(&batch)?);
+    let message = ReplicationMessage::Snapshot(catalog.take_network_batch(&mut batch)?);
     let payload = encode_replication_message(&message)?;
     let payload_len = payload.len();
     bridge

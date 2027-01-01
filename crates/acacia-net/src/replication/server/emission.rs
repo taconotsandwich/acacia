@@ -81,21 +81,21 @@ pub(super) fn emit_peer(
             .copied()
             .collect()
     };
-    candidates.extend(
-        dirty
-            .iter()
-            .filter(|key| {
-                if peer_current {
-                    baseline.known_entities.contains(&key.entity())
-                } else {
-                    desired
-                        .expect("stale peer has desired membership")
-                        .scripts
-                        .contains(key)
-                }
-            })
-            .copied(),
-    );
+    let mut changed = dirty
+        .iter()
+        .filter(|key| {
+            if peer_current {
+                baseline.known_entities.contains(&key.entity())
+            } else {
+                desired
+                    .expect("stale peer has desired membership")
+                    .scripts
+                    .contains(key)
+            }
+        })
+        .copied()
+        .collect::<BTreeSet<_>>();
+    candidates.append(&mut changed);
     let missing = baseline
         .missing_scripts(current)
         .filter(|key| desired.is_none_or(|desired| desired.scripts.contains(key)))

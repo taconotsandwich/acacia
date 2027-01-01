@@ -93,8 +93,8 @@ impl CurrentScripts {
         entity: Entity,
         script_type_id: u64,
     ) -> Option<(NetworkScriptKey, RuntimeScriptStorage)> {
-        self.scripts_of(registry.id_for(entity)?)
-            .find(|(key, _)| key.script_type_id() == script_type_id)
+        let key = NetworkScriptKey::new(registry.id_for(entity)?, script_type_id).ok()?;
+        self.scripts.get(&key).map(|runtime| (key, *runtime))
     }
 }
 
@@ -111,11 +111,11 @@ pub(super) fn collect_native_dirty_scripts(
     };
     for entry in native.registry.iter() {
         let component = entry.component_type_id().expect("registered native column");
-        for change in world.iter_component_changes_by_id(component, read) {
-            if let Some((key, _)) = current.script_on(registry, change.entity, entry.type_id().value()) {
-                dirty.insert(key);
-            }
-        }
+        let changed = world
+            .iter_component_changes_by_id(component, read)
+            .filter_map(|change| current.script_on(registry, change.entity, entry.type_id().value()));
+        // A set built whole costs far less than one insert for each script.
+        dirty.append(&mut changed.map(|(key, _)| key).collect());
     }
 }
 

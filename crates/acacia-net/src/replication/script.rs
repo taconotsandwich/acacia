@@ -10,6 +10,7 @@ mod snapshot;
 mod wire_contract;
 mod world;
 
+pub(crate) use apply::encode_stored_script;
 pub use apply::{
     DetachedScriptReferences, PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
     extract_script_snapshot, prepare_script_snapshot,
