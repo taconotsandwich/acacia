@@ -95,15 +95,15 @@ Package: `acacia-rendering`. Zone: tooling.
    workgroup variables get implicit layout while storage keeps explicit
    layout. Workgroup zero-init uses naga's polyfill, so no module needs
    `VK_KHR_zero_initialize_workgroup_memory`.
-7. Digests are SHA-256 over length-prefixed fields
-   (`sha256_hash_field`), each under its own label such as
-   `acacia-shader-package-v1` or `acacia-project-shader-abi-v1`.
+7. Digests are SHA-256 over length-prefixed fields (`sha256_hash_field`),
+   each under its own label, such as `acacia-project-shader-abi-v1`.
 8. A player library is consistent: project keys and paths are unique
    and non-empty, project paths never use the reserved `@acacia/`
    prefix, a content variant that repeats an engine variant must
    compose to the same WGSL, and any duplicate `VariantKey` fails. A surface
    shader declares no engine binding, entry point or variant flag, and its
-   variants share one group 3 layout.
+   variants share one group 3 layout. Every other project shader passes
+   `number_compute_inputs` before it is validated.
 9. `build_player_shader_library` and `compile_prepared_variant` check
    their deadline and `should_cancel`, and `xcrun` runs through
    `acacia-process-supervisor` under the same deadline. `compiler_fingerprint`

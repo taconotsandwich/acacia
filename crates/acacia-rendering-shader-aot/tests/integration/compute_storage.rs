@@ -14,7 +14,7 @@ use acacia_gpu::{
 use compute_kernel::{SIDE, compute_package, texels};
 
 const SOURCE: &str = "
-@group(0) @binding(0) var image: texture_storage_2d<r32float, write>;
+var image: texture_storage_2d<r32float, write>;
 
 @compute @workgroup_size(4, 4, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -92,9 +92,9 @@ fn compute_shader_reads_runtime_and_render_textures_and_writes_storage_texture()
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 
     const READ_WRITE: &str = "
-@group(0) @binding(0) var runtime_tex: texture_2d<f32>;
-@group(0) @binding(1) var render_tex: texture_2d<f32>;
-@group(0) @binding(2) var output_tex: texture_storage_2d<r32float, write>;
+var runtime_tex: texture_2d<f32>;
+var render_tex: texture_2d<f32>;
+var output_tex: texture_storage_2d<r32float, write>;
 
 @compute @workgroup_size(4, 4, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -218,7 +218,7 @@ fn buffer_readback_requested_in_dispatch_frame_reads_post_dispatch_bytes() {
     };
 
     const ADD_100: &str = "
-@group(0) @binding(0) var<storage, read_write> values: array<u32>;
+var<storage, read_write> values: array<u32>;
 
 @compute @workgroup_size(4, 1, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -456,7 +456,7 @@ fn frame_one_buffer_readback_is_isolated_from_frame_two_overwrite() {
     use acacia_gpu::{BufferReadbackQueue, ComputeBufferType, GpuComputePlugin, GpuPlugin};
 
     const ADD_100: &str = "
-@group(0) @binding(0) var<storage, read_write> values: array<u32>;
+var<storage, read_write> values: array<u32>;
 
 @compute @workgroup_size(4, 1, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

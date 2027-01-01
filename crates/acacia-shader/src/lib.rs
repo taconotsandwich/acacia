@@ -3,6 +3,8 @@
 
 mod asset;
 mod byte_codec;
+#[cfg(feature = "authoring")]
+mod compute_inputs;
 pub mod engine;
 pub mod error;
 mod library_codec;
@@ -35,6 +37,8 @@ pub const SHADER_ASSET_VERSION: u32 = 0;
 #[cfg(feature = "compute")]
 pub use asset::ComputePackageError;
 pub use asset::{Shader, ShaderCodecError, ShaderLoader};
+#[cfg(feature = "authoring")]
+pub use compute_inputs::{AuthoredComputeBinding, number_compute_inputs};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
 pub use graph_authoring::{

@@ -17,8 +17,8 @@ use crate::compute_kernel::{SIDE, compute_package, texels};
 /// The bindings share a format, so a write given to the wrong one still
 /// dispatches and shows in the texels.
 const SOURCE: &str = "
-@group(0) @binding(0) var image: texture_storage_2d<r32float, write>;
-@group(0) @binding(1) var mask: texture_storage_2d<r32float, write>;
+var image: texture_storage_2d<r32float, write>;
+var mask: texture_storage_2d<r32float, write>;
 
 @compute @workgroup_size(4, 4, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -166,8 +166,8 @@ fn bound_texture_asset_shows_its_pixels_to_the_kernel_uploads_once_and_releases_
     use acacia_runtime::compute_bridge::install_compute_texture_resolve_system;
 
     const ASSET_TO_STORAGE: &str = "
-@group(0) @binding(0) var src: texture_2d<f32>;
-@group(0) @binding(1) var dst: texture_storage_2d<r32float, write>;
+var src: texture_2d<f32>;
+var dst: texture_storage_2d<r32float, write>;
 
 @compute @workgroup_size(4, 4, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

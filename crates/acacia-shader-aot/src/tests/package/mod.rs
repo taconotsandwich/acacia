@@ -143,9 +143,7 @@ struct Parameters {
     multiplier: vec4<f32>,
 }
 
-@group(0) @binding(0)
 var<storage, read_write> values: array<f32>;
-@group(0) @binding(1)
 var<uniform> parameters: Parameters;
 
 @compute @workgroup_size(8, 2, 1)
@@ -289,8 +287,8 @@ fn project_compute_rejects_sampler_runtime_surface() {
         surface: None,
         library_key: "project://sampler".to_string(),
         virtual_path: "assets/shaders/sampler.wgsl".to_string(),
-        source: r#"@group(0) @binding(0) var source_sampler: sampler;
-@group(0) @binding(1) var source_texture: texture_2d<f32>;
+        source: r#"var source_sampler: sampler;
+var source_texture: texture_2d<f32>;
 
 @compute @workgroup_size(1)
 fn main() {
@@ -306,7 +304,7 @@ fn main() {
     assert!(error.to_string().contains("unsupported binding 0"));
 }
 
-/// Builds a project compute shader whose binding 2 is `declaration`, a
+/// Builds a project compute shader whose one input is `declaration`, a
 /// storage texture the kernel writes.
 fn build_storage_texture_project(
     declaration: &str,
@@ -317,7 +315,7 @@ fn build_storage_texture_project(
         library_key: "project://storage".to_string(),
         virtual_path: "assets/shaders/storage.wgsl".to_string(),
         source: format!(
-            r#"@group(0) @binding(2) var image: {declaration};
+            r#"var image: {declaration};
 
 @compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
@@ -351,12 +349,12 @@ fn project_compute_reflects_write_only_storage_texture_formats() {
         let (_, built) = build_storage_texture_project(&declaration, STORE_COLOR).unwrap();
         let asset = built[0].asset.as_ref().unwrap();
         let metadata = acacia_shader::engine::shader_compute(asset).unwrap();
-        assert_eq!(metadata.kernels()[0].bindings, vec![2]);
+        assert_eq!(metadata.kernels()[0].bindings, vec![0]);
         assert_eq!(
             metadata.storage_textures(),
             [acacia_gpu::ComputeStorageTextureLayout {
                 name: "image".to_string(),
-                binding: 2,
+                binding: 0,
                 format,
             }],
             "{wgsl_format}"
@@ -379,7 +377,7 @@ fn project_compute_refuses_storage_textures_it_cannot_only_write() {
     for error in [read_write, read] {
         assert!(
             error.contains(
-                "project compute shader 'project://storage' storage texture 'image' at binding 2 is not write-only"
+                "project compute shader 'project://storage' storage texture 'image' at binding 0 is not write-only"
             ),
             "{error}"
         );
@@ -412,7 +410,7 @@ fn project_compute_refuses_storage_texture_formats_without_a_texture_format() {
         "textureStore(image, vec2<i32>(id.xy), vec4<u32>(1u));",
     );
     assert!(
-        error.contains("storage texture 'image' at binding 2 has format R32Uint"),
+        error.contains("storage texture 'image' at binding 0 has format R32Uint"),
         "{error}"
     );
 }
@@ -423,7 +421,7 @@ fn project_compute_refuses_storage_texture_arrays() {
         "texture_storage_2d_array<r32float, write>",
         "textureStore(image, vec2<i32>(id.xy), 0, vec4<f32>(1.0));",
     );
-    assert!(error.contains("unsupported binding 2"), "{error}");
+    assert!(error.contains("unsupported binding 0"), "{error}");
 }
 
 #[test]
@@ -627,4 +625,60 @@ fn metal_toolchain_fingerprint_is_stable_and_nonzero_on_macos() {
     let second = metal_toolchain_fingerprint().unwrap();
     assert_eq!(first, second);
     assert_ne!(first, [0; 32]);
+}
+
+fn project_compute(source: &str) -> [ProjectShaderSource; 1] {
+    [ProjectShaderSource {
+        surface: None,
+        library_key: "project://numbered".to_string(),
+        virtual_path: "assets/shaders/numbered.wgsl".to_string(),
+        source: source.to_string(),
+    }]
+}
+
+#[test]
+fn project_compute_inputs_are_numbered_in_the_order_of_their_declarations() {
+    let project = project_compute(
+        "var<storage, read_write> values: array<f32>;
+struct Parameters { scale: f32 }
+var<uniform> parameters: Parameters;
+var source: texture_2d<f32>;
+
+@compute @workgroup_size(1)
+fn main() {
+    values[0] = parameters.scale * textureLoad(source, vec2<i32>(0), 0).r;
+}
+",
+    );
+    let (library, built) =
+        build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false).unwrap();
+    let package = acacia_shader::engine::shader_compute_package(built[0].asset.as_ref().unwrap(), &library).unwrap();
+    let metadata = package.metadata();
+    let bindings = [
+        ("values", metadata.storage_buffers()[0].binding),
+        ("parameters", metadata.uniform_buffers()[0].binding),
+        ("source", metadata.textures()[0].binding),
+    ];
+    assert_eq!(bindings, [("values", 0), ("parameters", 1), ("source", 2)]);
+}
+
+#[test]
+fn project_compute_refuses_an_authored_binding_and_says_where_it_is() {
+    let project = project_compute(
+        "
+@group(0) @binding(0) var<storage, read_write> values: array<f32>;
+
+@compute @workgroup_size(1)
+fn main() {
+    values[0] = 1.0;
+}
+",
+    );
+    let error = build_player_shader_library(&[], &project, &[], &[ShaderBackend::Wgpu], None, &|| false)
+        .err()
+        .expect("an authored binding must be refused")
+        .to_string();
+    for part in ["assets/shaders/numbered.wgsl", "'values'", "2"] {
+        assert!(error.contains(part), "{error:?} does not say {part:?}");
+    }
 }

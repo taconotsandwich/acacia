@@ -872,7 +872,7 @@ fn compute_storage_write_updates_render_texture_cookie_automatically() {
         return;
     };
     const FILL_COOKIE_WGSL: &str = "
-@group(0) @binding(0) var image: texture_storage_2d<rgba16float, write>;
+var image: texture_storage_2d<rgba16float, write>;
 
 @compute @workgroup_size(4, 4, 1)
 fn fill_red(@builtin(global_invocation_id) id: vec3<u32>) {
