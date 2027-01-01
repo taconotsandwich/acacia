@@ -1,5 +1,5 @@
 #nullable enable
-using Acacia.Engine.Mathematics;
+using System.Numerics;
 
 namespace Acacia.Engine.Rendering;
 
@@ -20,13 +20,14 @@ public sealed class GraphTextureDesc
 
     public GraphTextureSize Size { get; init; } = new GraphTextureSize.ViewportRelative(1.0f);
 
-    public uint MipLevels { get; init; } = 1;
+    public int MipLevels { get; init; } = 1;
 
-    public uint SampleCount { get; init; } = 1;
+    public int SampleCount { get; init; } = 1;
 
     /// <summary>
-    /// What a pass that writes the texture without loading it clears it to, linear and not sRGB: the numbers
-    /// the texture holds after the clear.
+    /// What a pass that writes the texture without loading it clears it to. The texture holds these numbers
+    /// after the clear: they are linear and may exceed 1. <see cref="Mathematics.Color.ToLinear"/> gives those
+    /// of a color.
     /// </summary>
-    public Color? ClearColor { get; init; }
+    public Vector4? ClearColor { get; init; }
 }

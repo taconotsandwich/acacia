@@ -10,9 +10,10 @@ use acacia_core::{AssetState, TextureColorSpace};
 use acacia_ecs::{Phase, World};
 use acacia_gpu::compute_shader::dispatch::{GraphComputeOverrides, record_compute_dispatch_into_pass};
 use acacia_gpu::compute_shader::{ComputeShaderPackage, ComputeShaderStores};
+use acacia_gpu::engine::compute_input_to_parts;
 use acacia_gpu::{
-    BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeShaderHandle, ComputeShaderRegistry, GpuBufferId,
-    GpuDevice, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore, TextureStore,
+    BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeInput, ComputeShaderHandle, ComputeShaderRegistry,
+    GpuBufferId, GpuDevice, RuntimeRenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore, TextureStore,
 };
 use acacia_loader::AssetServer;
 use acacia_render::engine::{
@@ -76,11 +77,11 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
         }
 
         let mut texture_refs: Vec<(String, &acacia_gpu::api::TextureView)> = Vec::new();
-        for (name, id) in &invocation.globals.textures {
-            if let Some(tex_id) = resources.allocations.texture_handle(*id)
+        for (name, id) in inputs_of_shader(&shaders, shader_handle, &invocation.globals.textures) {
+            if let Some(tex_id) = resources.allocations.texture_handle(id)
                 && let Ok(view) = resources.textures.view(tex_id)
             {
-                texture_refs.push((name.clone(), view));
+                texture_refs.push((name, view));
             }
         }
         for (idx, &id) in invocation.texture_reads.iter().enumerate() {
@@ -101,24 +102,21 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
             }
         }
 
-        let vectors: Vec<(String, [f32; 4])> = invocation
-            .globals
-            .vectors
-            .iter()
-            .map(|(name, v)| (name.clone(), v.to_array()))
+        let floats: Vec<(String, f32)> =
+            inputs_of_shader(&shaders, shader_handle, &invocation.globals.floats).collect();
+        let vectors: Vec<(String, [f32; 4])> = inputs_of_shader(&shaders, shader_handle, &invocation.globals.vectors)
+            .map(|(name, v)| (name, v.to_array()))
             .collect();
-        let matrices: Vec<(String, [[f32; 4]; 4])> = invocation
-            .globals
-            .matrices
-            .iter()
-            .map(|(name, m)| (name.clone(), m.to_cols_array_2d()))
-            .collect();
+        let matrices: Vec<(String, [[f32; 4]; 4])> =
+            inputs_of_shader(&shaders, shader_handle, &invocation.globals.matrices)
+                .map(|(name, m)| (name, m.to_cols_array_2d()))
+                .collect();
 
         let overrides = GraphComputeOverrides {
             buffers: &buffer_refs,
             textures: &texture_refs,
             storage_textures: &storage_texture_refs,
-            floats: &invocation.globals.floats,
+            floats: &floats,
             vectors: &vectors,
             matrices: &matrices,
         };
@@ -145,6 +143,19 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
             tracing::warn!("render graph compute dispatch failed: {error}");
         }
     }
+}
+
+/// The values of `set` whose input is one of shader `handle`, each with the
+/// name of that input. A pass may dispatch several shaders, and each dispatch
+/// takes the inputs of its own.
+fn inputs_of_shader<T: Copy>(
+    shaders: &ComputeShaderRegistry,
+    handle: ComputeShaderHandle,
+    set: &[(ComputeInput, T)],
+) -> impl Iterator<Item = (String, T)> {
+    set.iter()
+        .filter(move |(input, _)| compute_input_to_parts(*input).0 == handle.value())
+        .filter_map(|(input, value)| Some((shaders.input_name(*input)?.to_owned(), *value)))
 }
 
 /// Install [`RenderGraphComputeBridge`] backed by `acacia_gpu`'s compute registries.

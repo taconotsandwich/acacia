@@ -6,8 +6,8 @@ pub use compute_pass::{
     acacia_compute_pass_abort, acacia_compute_pass_allow_pass_culling, acacia_compute_pass_begin,
     acacia_compute_pass_dispatch, acacia_compute_pass_end, acacia_compute_pass_read_buffer,
     acacia_compute_pass_read_texture, acacia_compute_pass_set_global_float, acacia_compute_pass_set_global_matrix,
-    acacia_compute_pass_set_global_texture, acacia_compute_pass_set_global_vector, acacia_compute_pass_set_keyword,
-    acacia_compute_pass_write_buffer, acacia_compute_pass_write_texture,
+    acacia_compute_pass_set_global_texture, acacia_compute_pass_set_global_vector, acacia_compute_pass_write_buffer,
+    acacia_compute_pass_write_texture,
 };
 pub use context::{
     acacia_render_graph_context_get_camera, acacia_render_graph_context_get_info,
@@ -26,8 +26,9 @@ pub use raster_pass::{
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Vector4};
 use acacia_ffi_abi::{Out, slice, utf8};
+use acacia_gpu::ComputeInput;
 use acacia_render::engine::{
     HostRenderFeatureDesc, RenderGraphContextDesc, buffer_handle_to_raw, register_host_render_feature_with_desc,
     render_graph_context_desc, render_graph_error_code, rendering_paths_from_bits, texture_handle_from_raw,
@@ -35,9 +36,9 @@ use acacia_render::engine::{
 };
 use acacia_render::script_feature::ScriptFeatureSubmissionError;
 use acacia_render::{
-    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage,
-    GraphTextureDesc, GraphTextureSize, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
-    RenderTextureHandle, RendererListDesc,
+    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, DrawMeshDesc, GraphBufferDesc, GraphBufferHandle,
+    GraphTextureDesc, GraphTextureHandle, GraphTextureSize, RenderGraph, RenderGraphContext, RenderGraphError,
+    RendererListDesc,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -84,18 +85,18 @@ enum GraphBacking {
 }
 
 enum StagedRasterStep {
-    ReadTexture(RenderTextureHandle),
-    WriteColor(RenderTextureHandle),
-    WriteColorCleared(RenderTextureHandle, Color),
-    ReadDepth(RenderTextureHandle),
-    WriteDepth(RenderTextureHandle),
-    WriteDepthCleared(RenderTextureHandle, f32),
-    ReadBuffer(RenderBufferHandle),
-    WriteBuffer(RenderBufferHandle),
+    ReadTexture(GraphTextureHandle),
+    WriteColor(GraphTextureHandle),
+    WriteColorCleared(GraphTextureHandle, Vector4),
+    ReadDepth(GraphTextureHandle),
+    WriteDepth(GraphTextureHandle),
+    WriteDepthCleared(GraphTextureHandle, f32),
+    ReadBuffer(GraphBufferHandle),
+    WriteBuffer(GraphBufferHandle),
     SetGlobalFloat(String, f32),
     SetGlobalVector(String, Vec4),
     SetGlobalMatrix(String, Mat4),
-    SetGlobalTexture(String, RenderTextureHandle),
+    SetGlobalTexture(String, GraphTextureHandle),
     SetKeyword(String, bool),
     AllowPassCulling(bool),
     Clear(ClearDesc),
@@ -106,15 +107,14 @@ enum StagedRasterStep {
 }
 
 enum StagedComputeStep {
-    ReadTexture(RenderTextureHandle),
-    WriteTexture(RenderTextureHandle),
-    ReadBuffer(RenderBufferHandle),
-    WriteBuffer(RenderBufferHandle),
-    SetGlobalFloat(String, f32),
-    SetGlobalVector(String, Vec4),
-    SetGlobalMatrix(String, Mat4),
-    SetGlobalTexture(String, RenderTextureHandle),
-    SetKeyword(String, bool),
+    ReadTexture(GraphTextureHandle),
+    WriteTexture(GraphTextureHandle),
+    ReadBuffer(GraphBufferHandle),
+    WriteBuffer(GraphBufferHandle),
+    SetGlobalFloat(ComputeInput, f32),
+    SetGlobalVector(ComputeInput, Vec4),
+    SetGlobalMatrix(ComputeInput, Mat4),
+    SetGlobalTexture(ComputeInput, GraphTextureHandle),
     AllowPassCulling(bool),
     Dispatch(ComputeDispatchDesc),
 }
@@ -351,8 +351,12 @@ unsafe fn parse_optional_mat4(ptr: *const f32, param_name: &str) -> Result<Optio
     Ok(Some(mat))
 }
 
-fn validate_color_arg(r: f32, g: f32, b: f32, a: f32) -> Result<Color, StatusCode> {
-    Color::try_new(r, g, b, a).ok_or_else(|| record_graph_error(RenderGraphError::InvalidColor))
+fn validate_color_arg(r: f32, g: f32, b: f32, a: f32) -> Result<Vector4, StatusCode> {
+    let color = Vector4::new(r, g, b, a);
+    if !color.is_finite() {
+        return Err(record_graph_error(RenderGraphError::InvalidColor));
+    }
+    Ok(color)
 }
 
 fn validate_param_name(name: &str) -> Result<(), StatusCode> {
@@ -468,7 +472,7 @@ pub extern "C" fn acacia_render_graph_last_error_code() -> i32 {
 
 fn read_optional_texture_handle(
     out_handle: Out<'_, u64>,
-    lookup: impl FnOnce(&RenderGraph) -> Option<RenderTextureHandle>,
+    lookup: impl FnOnce(&RenderGraph) -> Option<GraphTextureHandle>,
 ) -> StatusCode {
     clear_last_graph_error();
     if out_handle.is_null() {
@@ -624,7 +628,6 @@ pub unsafe extern "C" fn acacia_render_graph_create_buffer(
     name_ptr: *const u8,
     name_len: i32,
     size: u64,
-    usage_bits: u32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
@@ -638,10 +641,7 @@ pub unsafe extern "C" fn acacia_render_graph_create_buffer(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-        let Some(usage) = GraphBufferUsage::from_bits(usage_bits) else {
-            return record_graph_error(RenderGraphError::InvalidBufferUsage);
-        };
-        let desc = GraphBufferDesc::new(name, size).with_usage(usage);
+        let desc = GraphBufferDesc::new(name, size);
         with_active_graph_mut(|entry| match entry.graph_mut().create_buffer(desc) {
             Ok(handle) => {
                 out_handle.write(buffer_handle_to_raw(handle));

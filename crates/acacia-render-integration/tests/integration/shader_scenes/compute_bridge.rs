@@ -1,6 +1,7 @@
 //! The runtime's compute bridge gives a render graph pass's texture writes
 //! to the kernel's storage texture bindings by name.
 
+use acacia_core::Vector4;
 use acacia_ecs::World;
 use acacia_gpu::engine::ComputeShaderRef;
 use acacia_gpu::{
@@ -8,8 +9,8 @@ use acacia_gpu::{
     PipelineCache, RuntimeRenderTextureRegistry, SamplerCache, ShaderModuleStore, TextureFormat, TexturePool,
     TextureStore,
 };
-use acacia_render::ComputeDispatchDesc;
 use acacia_render::engine::{RhiRenderGraph, unwrap_rhi_graph, wrap_rhi_graph};
+use acacia_render::{ComputeDispatchDesc, ComputePassBuilder, RenderGraphError};
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureUsages};
 use acacia_runtime::compute_bridge::install_render_graph_compute_bridge;
 
@@ -89,24 +90,36 @@ fn run_graph(
     shader: ComputeShaderHandle,
     writes: &[(&str, GpuTextureId)],
 ) {
+    let kernel = world
+        .resource::<ComputeShaderRegistry>()
+        .kernel(shader, "main")
+        .unwrap();
+    let desc = ComputeDispatchDesc::new(&Shader(shader), kernel, 1, 1, 1);
+    run_pass(gpu, textures, world, writes, |pass| pass.dispatch(desc));
+}
+
+/// Runs one graph pass that writes `writes` in their order and does what
+/// `record` gives it. The first write is the graph's output.
+fn run_pass(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    world: &World,
+    writes: &[(&str, GpuTextureId)],
+    record: impl FnOnce(&mut ComputePassBuilder<'_>) -> Result<(), RenderGraphError>,
+) {
     let mut rhi = RhiRenderGraph::new(SIDE, SIDE);
     for &(name, texture) in writes {
         rhi.import_texture(name, texture);
     }
     rhi.set_output(writes[0].0);
     let mut graph = wrap_rhi_graph(rhi, Some(world));
-    let kernel = world
-        .resource::<ComputeShaderRegistry>()
-        .kernel(shader, "main")
-        .unwrap();
-    let desc = ComputeDispatchDesc::new(&Shader(shader), kernel, 1, 1, 1);
     let handles: Vec<_> = writes.iter().map(|(name, _)| graph.texture(name).unwrap()).collect();
     graph
         .add_compute_pass("storage", |pass| {
             for &handle in &handles {
                 pass.write_texture(handle)?;
             }
-            pass.dispatch(desc)
+            record(pass)
         })
         .unwrap();
     unwrap_rhi_graph(graph)
@@ -140,6 +153,56 @@ fn graph_writes_reach_the_storage_textures_of_their_names() {
 
     assert_eq!(texels(&gpu, &textures, mask), written(100.0));
     assert_eq!(texels(&gpu, &textures, image), written(0.5));
+}
+
+#[test]
+fn each_dispatch_of_a_pass_takes_the_inputs_of_its_own_shader() {
+    const OFFSET_TEXELS: &str = "
+struct Params {
+    gain: vec4<f32>,
+    offset: f32,
+}
+var<uniform> params: Params;
+var image: texture_storage_2d<r32float, write>;
+
+@compute @workgroup_size(4, 4, 1)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    let index = f32(id.x + 4u * id.y);
+    textureStore(image, vec2<i32>(id.xy), vec4<f32>(index * params.gain.x + params.offset, 0.0, 0.0, 1.0));
+}
+";
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut modules = ShaderModuleStore::new();
+    let mut shaders = ComputeShaderRegistry::new();
+    let mut load = || {
+        shaders
+            .load_package(compute_package(&gpu, OFFSET_TEXELS), &gpu, &mut modules)
+            .unwrap()
+    };
+    let (shown, other) = (load(), load());
+    let input = |shader, name| shaders.input(shader, name).unwrap();
+    let (gain, offset) = (input(shown, "gain"), input(shown, "offset"));
+    let (other_gain, other_offset) = (input(other, "gain"), input(other, "offset"));
+    let kernel = |shader| shaders.kernel(shader, "main").unwrap();
+    let other_dispatch = ComputeDispatchDesc::new(&Shader(other), kernel(other), 1, 1, 1);
+    let shown_dispatch = ComputeDispatchDesc::new(&Shader(shown), kernel(shown), 1, 1, 1);
+    let world = bridge_world(modules, shaders, RuntimeRenderTextureRegistry::new());
+    let mut textures = TextureStore::new();
+    let image = storage_texture(&gpu, &mut textures);
+
+    run_pass(&gpu, &mut textures, &world, &[("image", image)], |pass| {
+        pass.set_global_vector(gain, Vector4::new(2.0, 0.0, 0.0, 0.0))?;
+        pass.set_global_float(offset, 7.0)?;
+        pass.set_global_vector(other_gain, Vector4::new(5.0, 0.0, 0.0, 0.0))?;
+        pass.set_global_float(other_offset, 90.0)?;
+        pass.dispatch(other_dispatch)?;
+        pass.dispatch(shown_dispatch)
+    });
+
+    let expected: Vec<f32> = (0..SIDE * SIDE).map(|index| index as f32 * 2.0 + 7.0).collect();
+    assert_eq!(texels(&gpu, &textures, image), expected);
 }
 
 #[test]

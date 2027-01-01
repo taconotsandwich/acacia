@@ -452,8 +452,8 @@ impl acacia_render::engine::NativeRenderFeature for CustomPass {}
 
 /// Blits a white texture over the scene, times `tint` and in `material`.
 struct TintedBlit {
-    tint: Color,
-    material: AssetId,
+    tint: Vector4,
+    material: AssetRef<acacia_render::material::Material>,
     pass_index: u32,
 }
 
@@ -476,7 +476,7 @@ impl AcaciaRenderFeature for TintedBlit {
             .create_texture(GraphTextureDesc::new("test_white", TextureFormat::Rgba16Float))
             .unwrap();
         graph
-            .add_raster_pass("white", |pass| pass.write_color_cleared(white, Color::WHITE))
+            .add_raster_pass("white", |pass| pass.write_color_cleared(white, Vector4::ONE))
             .unwrap();
         graph
             .add_raster_pass("tinted_blit", |pass| {
@@ -670,7 +670,7 @@ fn a_blit_tint_is_the_same_linear_factor_in_every_material() {
     let in_the_linear_factor = scene.shown()[0];
     assert_ne!(in_the_color, in_the_linear_factor);
 
-    let blit = |base: [f32; 4], tint: Color, project: bool| {
+    let blit = |base: [f32; 4], tint: Vector4, project: bool| {
         let mut scene = Scene::new(&gpu);
         let (material, pass_index) = if project {
             let material = tinted_material(MaterialPassTag::OPAQUE, base, 1.0);
@@ -684,15 +684,23 @@ fn a_blit_tint_is_the_same_linear_factor_in_every_material() {
         };
         let blit = Box::new(TintedBlit {
             tint,
-            material: material.0,
+            material: AssetRef::new(material.0),
             pass_index,
         });
         scene.app.world.resource_mut::<AcaciaRenderer>().add_feature(blit);
         scene.shown()[0]
     };
-    assert_eq!(blit([1.0; 4], tint, false), in_the_linear_factor, "an Unlit material");
-    assert_eq!(blit([1.0; 4], tint, true), in_the_linear_factor, "a project material");
-    assert_eq!(blit(channels, Color::WHITE, false), in_the_color, "an Unlit color");
+    assert_eq!(
+        blit([1.0; 4], Vector4::from_array(channels), false),
+        in_the_linear_factor,
+        "an Unlit material"
+    );
+    assert_eq!(
+        blit([1.0; 4], Vector4::from_array(channels), true),
+        in_the_linear_factor,
+        "a project material"
+    );
+    assert_eq!(blit(channels, Vector4::ONE, false), in_the_color, "an Unlit color");
 }
 
 #[test]
@@ -844,7 +852,7 @@ fn uniform_override_on_a_textured_material_samples_the_materials_own_texture() {
 
 /// Redraws opaque geometry over the scene with a replacing material.
 struct OverrideMaterialPass {
-    material: AssetId,
+    material: AssetRef<acacia_render::material::Material>,
 }
 
 impl AcaciaRenderFeature for OverrideMaterialPass {
@@ -865,7 +873,7 @@ impl AcaciaRenderFeature for OverrideMaterialPass {
         let depth = graph.camera_depth().unwrap();
         graph
             .add_raster_pass("override_material_pass", |pass| {
-                pass.write_color_cleared(color, Color::BLACK)?;
+                pass.write_color_cleared(color, Vector4::UNIT_W)?;
                 pass.write_depth(depth)?;
                 pass.draw_renderer_list(
                     RendererListDesc::new(MaterialPassTag::OPAQUE)
@@ -919,7 +927,9 @@ fn renderer_list_override_material_ignores_object_uniform_overrides() {
             .app
             .world
             .resource_mut::<AcaciaRenderer>()
-            .add_feature(Box::new(OverrideMaterialPass { material: replacing.0 }));
+            .add_feature(Box::new(OverrideMaterialPass {
+                material: AssetRef::new(replacing.0),
+            }));
         for (left, got) in LEFT_EDGES.into_iter().zip(scene.shown()) {
             assert!(
                 is_yellow(got),

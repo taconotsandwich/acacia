@@ -273,7 +273,7 @@ fn editor_view_runs_custom_render_pipeline_and_falls_back_with_diagnostic_on_fai
                         .ok_or(acacia_render::RenderGraphError::InvalidHandle)?;
                     graph.add_raster_pass("editor_override_green_clear", |pass| {
                         pass.write_color(output)?;
-                        pass.clear(acacia_render::ClearDesc::new().with_color(acacia_core::Color::GREEN))?;
+                        pass.clear(acacia_render::ClearDesc::new().with_color(acacia_core::Color::GREEN.to_linear()))?;
                         Ok(())
                     })
                 })

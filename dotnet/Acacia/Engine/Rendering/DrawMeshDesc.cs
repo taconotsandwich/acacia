@@ -1,31 +1,40 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Engine.Rendering;
 
-/// <summary>Descriptor for drawing a single mesh asset with a material and world transform.</summary>
-public readonly partial struct DrawMeshDesc
+/// <summary>Descriptor for drawing a single mesh with a material and world transform.</summary>
+public readonly struct DrawMeshDesc
 {
-    public DrawMeshDesc(AssetId mesh, AssetId material, Matrix4x4 transform)
+    private readonly int? _instanceCount;
+
+    /// <summary>
+    /// Draw <paramref name="mesh"/> shaded by <paramref name="material"/> at <paramref name="transform"/>.
+    /// </summary>
+    public DrawMeshDesc(MeshRef mesh, AssetRef<MaterialAsset> material, Matrix4x4 transform)
     {
         Mesh = mesh;
         Material = material;
         Transform = transform;
-        InstanceCount = 1;
-        Topology = PrimitiveTopology.TriangleList;
     }
 
-    public AssetId Mesh { get; }
+    public MeshRef Mesh { get; }
 
-    public AssetId Material { get; }
+    public AssetRef<MaterialAsset> Material { get; }
 
     public Matrix4x4 Transform { get; }
 
-    public uint SubmeshIndex { get; init; }
+    public int SubmeshIndex { get; init; }
 
-    public uint PassIndex { get; init; }
+    public int PassIndex { get; init; }
 
-    public uint InstanceCount { get; init; }
+    /// <summary>How many copies to draw: at least 1, and 1 unless set.</summary>
+    public int InstanceCount
+    {
+        get => _instanceCount ?? 1;
+        init => _instanceCount = value;
+    }
 
     public PrimitiveTopology Topology { get; init; }
 }

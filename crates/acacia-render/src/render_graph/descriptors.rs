@@ -1,15 +1,13 @@
-use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
-
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, Matrix4x4};
+use acacia_core::{AssetRef, Matrix4x4, MeshRef, Vector4};
 use acacia_gpu::engine::{ComputeShaderRef, compute_kernel_to_parts};
 use acacia_gpu::{ComputeKernel, TextureFormat};
 
 use crate::culling::CullingResults;
 use crate::error::RenderGraphError;
-use crate::material::MaterialPassTag;
+use crate::material::{Material, MaterialPassTag};
 
-use super::handles::RenderTextureHandle;
+use super::handles::GraphTextureHandle;
 
 /// Sizing policy for a transient [`crate::RenderGraph`] texture.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -20,7 +18,7 @@ pub enum GraphTextureSize {
     /// Fraction of the native output viewport, independent of render scale.
     OutputRelative { scale: f32 },
     /// Match another texture's dimensions scaled by `scale`.
-    Matching { reference: RenderTextureHandle, scale: f32 },
+    Matching { reference: GraphTextureHandle, scale: f32 },
     /// Absolute pixel dimensions.
     Fixed { width: u32, height: u32 },
 }
@@ -39,7 +37,7 @@ pub struct GraphTextureDesc {
     size: GraphTextureSize,
     mip_levels: u32,
     sample_count: u32,
-    clear_color: Option<Color>,
+    clear_color: Option<Vector4>,
 }
 
 impl GraphTextureDesc {
@@ -77,9 +75,10 @@ impl GraphTextureDesc {
     }
 
     /// Set an optional default clear color applied when a pass writes this texture without loading.
-    /// It is linear, not sRGB: the numbers the texture holds after the clear.
+    /// The texture holds these numbers after the clear: they are linear and may exceed `1`.
+    /// [`acacia_core::Color::to_linear`] gives those of a color.
     #[must_use]
-    pub fn with_clear_color(mut self, clear_color: Option<Color>) -> Self {
+    pub fn with_clear_color(mut self, clear_color: Option<Vector4>) -> Self {
         self.clear_color = clear_color;
         self
     }
@@ -110,102 +109,8 @@ impl GraphTextureDesc {
     }
 
     /// Optional default clear color, linear.
-    pub fn clear_color(&self) -> Option<Color> {
+    pub fn clear_color(&self) -> Option<Vector4> {
         self.clear_color
-    }
-}
-
-/// Usage bitmask for a transient [`crate::RenderGraph`] buffer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct GraphBufferUsage(u32);
-
-impl GraphBufferUsage {
-    pub const NONE: Self = Self(0);
-    pub const STORAGE: Self = Self(1 << 0);
-    pub const UNIFORM: Self = Self(1 << 1);
-    pub const VERTEX: Self = Self(1 << 2);
-    pub const INDEX: Self = Self(1 << 3);
-    pub const INDIRECT: Self = Self(1 << 4);
-    pub const COPY_SRC: Self = Self(1 << 5);
-    pub const COPY_DST: Self = Self(1 << 6);
-    pub const ALL: Self = Self(
-        Self::STORAGE.0
-            | Self::UNIFORM.0
-            | Self::VERTEX.0
-            | Self::INDEX.0
-            | Self::INDIRECT.0
-            | Self::COPY_SRC.0
-            | Self::COPY_DST.0,
-    );
-
-    /// Raw bit representation.
-    pub const fn bits(self) -> u32 {
-        self.0
-    }
-
-    /// Construct from raw bits if only recognized flags are set.
-    pub const fn from_bits(bits: u32) -> Option<Self> {
-        if bits & !Self::ALL.0 == 0 {
-            Some(Self(bits))
-        } else {
-            None
-        }
-    }
-
-    /// Whether all flags in `other` are present in `self`.
-    pub const fn contains(self, other: Self) -> bool {
-        (self.0 & other.0) == other.0
-    }
-
-    /// Whether no flags are set.
-    pub const fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-
-    /// Bitwise union of two flag masks.
-    pub const fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
-    }
-
-    /// Bitwise intersection of two flag masks.
-    pub const fn intersection(self, other: Self) -> Self {
-        Self(self.0 & other.0)
-    }
-}
-
-impl BitOr for GraphBufferUsage {
-    type Output = Self;
-
-    fn bitor(self, rhs: Self) -> Self {
-        self.union(rhs)
-    }
-}
-
-impl BitOrAssign for GraphBufferUsage {
-    fn bitor_assign(&mut self, rhs: Self) {
-        self.0 |= rhs.0;
-    }
-}
-
-impl BitAnd for GraphBufferUsage {
-    type Output = Self;
-
-    fn bitand(self, rhs: Self) -> Self {
-        self.intersection(rhs)
-    }
-}
-
-impl BitAndAssign for GraphBufferUsage {
-    fn bitand_assign(&mut self, rhs: Self) {
-        self.0 &= rhs.0;
-    }
-}
-
-impl Not for GraphBufferUsage {
-    type Output = Self;
-
-    fn not(self) -> Self {
-        Self(!self.0 & Self::ALL.0)
     }
 }
 
@@ -214,7 +119,6 @@ impl Not for GraphBufferUsage {
 pub struct GraphBufferDesc {
     name: String,
     size: u64,
-    usage: GraphBufferUsage,
 }
 
 impl GraphBufferDesc {
@@ -223,15 +127,7 @@ impl GraphBufferDesc {
         Self {
             name: name.into(),
             size,
-            usage: GraphBufferUsage::STORAGE,
         }
-    }
-
-    /// Set the buffer usage flags.
-    #[must_use]
-    pub fn with_usage(mut self, usage: GraphBufferUsage) -> Self {
-        self.usage = usage;
-        self
     }
 
     /// Resource name in the graph.
@@ -243,11 +139,6 @@ impl GraphBufferDesc {
     pub fn size(&self) -> u64 {
         self.size
     }
-
-    /// Buffer usage flags.
-    pub fn usage(&self) -> GraphBufferUsage {
-        self.usage
-    }
 }
 
 /// Primitive assembly topology for [`DrawMeshDesc`].
@@ -255,12 +146,12 @@ impl GraphBufferDesc {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum PrimitiveTopology {
-    PointList = 0,
-    LineList = 1,
-    LineStrip = 2,
     #[default]
-    TriangleList = 3,
-    TriangleStrip = 4,
+    TriangleList = 0,
+    TriangleStrip = 1,
+    LineList = 2,
+    LineStrip = 3,
+    PointList = 4,
 }
 
 /// Draw sorting policy for [`RendererListDesc`].
@@ -268,12 +159,15 @@ pub enum PrimitiveTopology {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum RenderSortCriteria {
-    None = 0,
+    /// The order of opaque geometry: by pipeline and material, near first.
     #[default]
-    CommonOpaque = 1,
-    CommonTransparent = 2,
-    FrontToBack = 3,
-    BackToFront = 4,
+    CommonOpaque = 0,
+    /// The order of transparent geometry: far first.
+    CommonTransparent = 1,
+    FrontToBack = 2,
+    BackToFront = 3,
+    /// The order the renderers were collected in.
+    None = 4,
 }
 
 /// Optional fixed-function raster state overrides applied to a renderer list.
@@ -383,7 +277,7 @@ impl RenderStateBlock {
 /// Descriptor for clearing attachments in a raster pass.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ClearDesc {
-    color: Option<Color>,
+    color: Option<Vector4>,
     depth: Option<f32>,
 }
 
@@ -396,9 +290,10 @@ impl ClearDesc {
         }
     }
 
-    /// Set the color clear value for the pass's color outputs, linear and not sRGB.
+    /// Set the numbers the pass's color outputs hold after the clear. They are linear and may
+    /// exceed `1`.
     #[must_use]
-    pub const fn with_color(mut self, color: Color) -> Self {
+    pub const fn with_color(mut self, color: Vector4) -> Self {
         self.color = Some(color);
         self
     }
@@ -410,7 +305,7 @@ impl ClearDesc {
         self
     }
 
-    pub const fn color(&self) -> Option<Color> {
+    pub const fn color(&self) -> Option<Vector4> {
         self.color
     }
 
@@ -422,37 +317,37 @@ impl ClearDesc {
 /// Descriptor for a fullscreen texture blit, optionally shaded with a material.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlitDesc {
-    source: RenderTextureHandle,
-    destination: RenderTextureHandle,
-    tint: Color,
-    material: Option<AssetId>,
+    source: GraphTextureHandle,
+    destination: GraphTextureHandle,
+    tint: Vector4,
+    material: Option<AssetRef<Material>>,
     pass_index: u32,
 }
 
 impl BlitDesc {
     /// Create a tint-free fullscreen blit from `source` to `destination`.
-    pub const fn new(source: RenderTextureHandle, destination: RenderTextureHandle) -> Self {
+    pub const fn new(source: GraphTextureHandle, destination: GraphTextureHandle) -> Self {
         Self {
             source,
             destination,
-            tint: Color::WHITE,
+            tint: Vector4::ONE,
             material: None,
             pass_index: 0,
         }
     }
 
-    /// Multiply sampled pixels by `tint`, a linear factor and not an sRGB
-    /// color. A material with a `tint`, `color` or `base_color` property
+    /// Multiply sampled pixels by `tint`, whose numbers are linear and may
+    /// exceed `1`. A material with a `tint`, `color` or `base_color` property
     /// reads the same numbers there.
     #[must_use]
-    pub const fn with_tint(mut self, tint: Color) -> Self {
+    pub const fn with_tint(mut self, tint: Vector4) -> Self {
         self.tint = tint;
         self
     }
 
-    /// Shade the fullscreen blit using the material asset identified by `material`.
+    /// Shade the fullscreen blit with `material`.
     #[must_use]
-    pub const fn with_material(mut self, material: AssetId) -> Self {
+    pub const fn with_material(mut self, material: AssetRef<Material>) -> Self {
         self.material = Some(material);
         self
     }
@@ -464,20 +359,20 @@ impl BlitDesc {
         self
     }
 
-    pub const fn source(&self) -> RenderTextureHandle {
+    pub const fn source(&self) -> GraphTextureHandle {
         self.source
     }
 
-    pub const fn destination(&self) -> RenderTextureHandle {
+    pub const fn destination(&self) -> GraphTextureHandle {
         self.destination
     }
 
     /// The linear factor sampled pixels are multiplied by.
-    pub const fn tint(&self) -> Color {
+    pub const fn tint(&self) -> Vector4 {
         self.tint
     }
 
-    pub const fn material(&self) -> Option<AssetId> {
+    pub const fn material(&self) -> Option<AssetRef<Material>> {
         self.material
     }
 
@@ -489,14 +384,14 @@ impl BlitDesc {
 /// Descriptor for a separable Gaussian blur from `source` into `destination`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BlurDesc {
-    source: RenderTextureHandle,
-    destination: RenderTextureHandle,
+    source: GraphTextureHandle,
+    destination: GraphTextureHandle,
     sigma: f32,
 }
 
 impl BlurDesc {
     /// Create a Gaussian blur descriptor with standard deviation `sigma` in pixels.
-    pub const fn new(source: RenderTextureHandle, destination: RenderTextureHandle, sigma: f32) -> Self {
+    pub const fn new(source: GraphTextureHandle, destination: GraphTextureHandle, sigma: f32) -> Self {
         Self {
             source,
             destination,
@@ -511,11 +406,11 @@ impl BlurDesc {
         self
     }
 
-    pub const fn source(&self) -> RenderTextureHandle {
+    pub const fn source(&self) -> GraphTextureHandle {
         self.source
     }
 
-    pub const fn destination(&self) -> RenderTextureHandle {
+    pub const fn destination(&self) -> GraphTextureHandle {
         self.destination
     }
 
@@ -530,7 +425,7 @@ pub struct RendererListDesc {
     pass_tag: MaterialPassTag,
     sort_criteria: RenderSortCriteria,
     culling_mask: Option<RenderLayerMask>,
-    override_material: Option<AssetId>,
+    override_material: Option<AssetRef<Material>>,
     override_material_pass_index: u32,
     override_state: Option<RenderStateBlock>,
     view_matrix: Option<Matrix4x4>,
@@ -570,7 +465,7 @@ impl RendererListDesc {
 
     /// Render every matched mesh using the override material asset.
     #[must_use]
-    pub fn with_override_material(mut self, material: AssetId) -> Self {
+    pub fn with_override_material(mut self, material: AssetRef<Material>) -> Self {
         self.override_material = Some(material);
         self
     }
@@ -622,7 +517,7 @@ impl RendererListDesc {
         self.culling_mask
     }
 
-    pub fn override_material(&self) -> Option<AssetId> {
+    pub fn override_material(&self) -> Option<AssetRef<Material>> {
         self.override_material
     }
 
@@ -647,11 +542,11 @@ impl RendererListDesc {
     }
 }
 
-/// Descriptor for drawing a single mesh asset with a material and world transform.
+/// Descriptor for drawing a single mesh with a material and world transform.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DrawMeshDesc {
-    mesh: AssetId,
-    material: AssetId,
+    mesh: MeshRef,
+    material: AssetRef<Material>,
     transform: Matrix4x4,
     submesh_index: u32,
     pass_index: u32,
@@ -661,7 +556,7 @@ pub struct DrawMeshDesc {
 
 impl DrawMeshDesc {
     /// Create a draw descriptor for `mesh` shaded by `material` at `transform`.
-    pub const fn new(mesh: AssetId, material: AssetId, transform: Matrix4x4) -> Self {
+    pub const fn new(mesh: MeshRef, material: AssetRef<Material>, transform: Matrix4x4) -> Self {
         Self {
             mesh,
             material,
@@ -701,11 +596,11 @@ impl DrawMeshDesc {
         self
     }
 
-    pub const fn mesh(&self) -> AssetId {
+    pub const fn mesh(&self) -> MeshRef {
         self.mesh
     }
 
-    pub const fn material(&self) -> AssetId {
+    pub const fn material(&self) -> AssetRef<Material> {
         self.material
     }
 

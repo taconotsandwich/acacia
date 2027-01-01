@@ -2045,8 +2045,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_compute_pass_set_global_vector();
         #[cfg(feature = "acacia-rendering")]
-        fn acacia_compute_pass_set_keyword();
-        #[cfg(feature = "acacia-rendering")]
         fn acacia_compute_pass_write_buffer();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_compute_pass_write_texture();
@@ -7077,8 +7075,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_compute_pass_set_global_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_compute_pass_set_global_vector as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_compute_pass_set_keyword as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_compute_pass_write_buffer as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

@@ -1,4 +1,4 @@
-use acacia_core::Color;
+use acacia_core::{AssetRef, Vector4};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_shader::ShaderVariantCache;
@@ -9,6 +9,7 @@ use crate::filters::{
     BlurAxis, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterRegion, FilterUniformSlot,
     SeparableBlurSpec, record_color_matrix, record_separable_blur, record_upscale_with_blend,
 };
+use crate::material::Material;
 use crate::resource::VirtualResourceId;
 
 use super::super::hooks::{
@@ -28,8 +29,8 @@ pub(super) fn execute_blit(
     blit_slot: &FilterUniformSlot,
     source: VirtualResourceId,
     destination: VirtualResourceId,
-    tint: Color,
-    material: Option<acacia_core::AssetId>,
+    tint: Vector4,
+    material: Option<AssetRef<Material>>,
     pass_index: u32,
     globals: &PassGlobals,
     keywords: &PassKeywords,
@@ -38,13 +39,13 @@ pub(super) fn execute_blit(
     output_upscale: crate::driver::OutputUpscale,
     label: &str,
 ) {
-    if let Some(material_id) = material {
+    if let Some(material) = material {
         if let Some(executor) = world.get_resource::<RenderGraphMaterialExecutor>() {
             let invocation = RenderGraphBlitInvocation {
                 source,
                 destination,
                 tint,
-                material: material_id,
+                material,
                 pass_index,
                 globals,
                 keywords,
@@ -57,7 +58,7 @@ pub(super) fn execute_blit(
     }
 
     if is_graph_output
-        && tint == Color::WHITE
+        && tint == Vector4::ONE
         && globals.is_empty()
         && keywords.is_empty()
         && let Some(composite) = world.get_resource::<RenderGraphCompositeBlitHook>()
@@ -85,7 +86,7 @@ pub(super) fn execute_blit(
     let Some(filters) = resolve_world_filters(world, filter_cell, res.gpu) else {
         return;
     };
-    if is_graph_output && tint == Color::WHITE {
+    if is_graph_output && tint == Vector4::ONE {
         let source_size = res
             .textures
             .texture(source_handle)
@@ -132,11 +133,11 @@ pub(super) fn execute_blit(
     }
     let spec = ColorMatrixSpec {
         rows: [
-            [tint.r(), 0.0, 0.0, 0.0],
-            [0.0, tint.g(), 0.0, 0.0],
-            [0.0, 0.0, tint.b(), 0.0],
+            [tint.x, 0.0, 0.0, 0.0],
+            [0.0, tint.y, 0.0, 0.0],
+            [0.0, 0.0, tint.z, 0.0],
         ],
-        alpha_scale: tint.a(),
+        alpha_scale: tint.w,
         saturation: 1.0,
         alpha_mode: ColorMatrixAlphaMode::HdrStraight,
         region,
@@ -254,11 +255,15 @@ pub(super) fn validate_param_name(name: &str) -> Result<(), RenderGraphError> {
     Ok(())
 }
 
-pub(crate) fn to_rhi_color(color: Color) -> acacia_rhi::Color {
-    acacia_rhi::Color {
-        r: f64::from(color.r()),
-        g: f64::from(color.g()),
-        b: f64::from(color.b()),
-        a: f64::from(color.a()),
+/// The numbers `color` writes, or why it writes none.
+pub(crate) fn finite_rhi_color(color: Vector4) -> Result<acacia_rhi::Color, RenderGraphError> {
+    if !color.is_finite() {
+        return Err(RenderGraphError::InvalidColor);
     }
+    Ok(acacia_rhi::Color {
+        r: f64::from(color.x),
+        g: f64::from(color.y),
+        b: f64::from(color.z),
+        a: f64::from(color.w),
+    })
 }

@@ -1,17 +1,22 @@
 use acacia_core::engine::ToGlam;
 use acacia_core::{Matrix4x4, Vector4};
+use acacia_gpu::ComputeInput;
+use acacia_gpu::engine::compute_input_to_parts;
 
 use crate::error::RenderGraphError;
 use crate::resource::VirtualResourceId;
 
 use super::super::descriptors::ComputeDispatchDesc;
 use super::super::graph::RenderGraph;
-use super::super::handles::{RenderBufferHandle, RenderTextureHandle};
-use super::super::hooks::{PassGlobals, PassKeywords, RenderGraphComputeBridge, RenderGraphComputeInvocation};
-use super::filters::{push_unique, validate_param_name};
+use super::super::handles::{GraphBufferHandle, GraphTextureHandle};
+use super::super::hooks::{PassGlobals, RenderGraphComputeBridge, RenderGraphComputeInvocation};
+use super::filters::push_unique;
 
-/// Pass builder for declaring inputs, outputs, shader globals, keywords, and
-/// compute dispatches inside [`RenderGraph::add_compute_pass`].
+/// What an error calls the value of a compute input: an input holds no name.
+const INPUT_VALUE: &str = "compute input";
+
+/// Pass builder for declaring inputs, outputs, shader inputs, and compute
+/// dispatches inside [`RenderGraph::add_compute_pass`].
 pub struct ComputePassBuilder<'g> {
     graph: &'g mut RenderGraph,
     name: String,
@@ -19,8 +24,7 @@ pub struct ComputePassBuilder<'g> {
     texture_writes: Vec<VirtualResourceId>,
     buffer_reads: Vec<VirtualResourceId>,
     buffer_writes: Vec<VirtualResourceId>,
-    globals: PassGlobals,
-    keywords: PassKeywords,
+    globals: PassGlobals<ComputeInput>,
     allow_culling: bool,
     dispatches: Vec<ComputeDispatchDesc>,
 }
@@ -35,83 +39,85 @@ impl<'g> ComputePassBuilder<'g> {
             buffer_reads: Vec::new(),
             buffer_writes: Vec::new(),
             globals: PassGlobals::default(),
-            keywords: PassKeywords::default(),
             allow_culling: true,
             dispatches: Vec::new(),
         }
     }
 
     /// Declare that this pass samples `handle`.
-    pub fn read_texture(&mut self, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn read_texture(&mut self, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_texture_handle(handle)?;
         push_unique(&mut self.texture_reads, id);
         Ok(())
     }
 
     /// Declare that this pass writes storage texture `handle`.
-    pub fn write_texture(&mut self, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn write_texture(&mut self, handle: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_color_texture_handle(handle)?;
         push_unique(&mut self.texture_writes, id);
         Ok(())
     }
 
     /// Declare that this pass reads buffer `handle`.
-    pub fn read_buffer(&mut self, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+    pub fn read_buffer(&mut self, handle: GraphBufferHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_buffer_handle(handle)?;
         push_unique(&mut self.buffer_reads, id);
         Ok(())
     }
 
     /// Declare that this pass writes buffer `handle`.
-    pub fn write_buffer(&mut self, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+    pub fn write_buffer(&mut self, handle: GraphBufferHandle) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_buffer_handle(handle)?;
         push_unique(&mut self.buffer_writes, id);
         Ok(())
     }
 
-    /// Bind a per-pass scalar float global.
-    pub fn set_global_float(&mut self, name: &str, value: f32) -> Result<(), RenderGraphError> {
-        validate_param_name(name)?;
+    /// Set the scalar float `input` for this pass. The pass must dispatch the
+    /// shader that `input` is from.
+    pub fn set_global_float(&mut self, input: ComputeInput, value: f32) -> Result<(), RenderGraphError> {
         if !value.is_finite() {
-            return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
+            return Err(RenderGraphError::InvalidParameterValue {
+                name: INPUT_VALUE.to_owned(),
+            });
         }
-        self.globals.set_float(name, value);
+        self.globals.set_float(input, value);
         Ok(())
     }
 
-    /// Bind a per-pass `Vector4` global.
-    pub fn set_global_vector(&mut self, name: &str, value: Vector4) -> Result<(), RenderGraphError> {
-        validate_param_name(name)?;
+    /// Set the `Vector4` `input` for this pass. The pass must dispatch the
+    /// shader that `input` is from.
+    pub fn set_global_vector(&mut self, input: ComputeInput, value: Vector4) -> Result<(), RenderGraphError> {
         if !value.is_finite() {
-            return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
+            return Err(RenderGraphError::InvalidParameterValue {
+                name: INPUT_VALUE.to_owned(),
+            });
         }
-        self.globals.set_vector(name, value.to_glam());
+        self.globals.set_vector(input, value.to_glam());
         Ok(())
     }
 
-    /// Bind a per-pass `Matrix4x4` global.
-    pub fn set_global_matrix(&mut self, name: &str, value: Matrix4x4) -> Result<(), RenderGraphError> {
-        validate_param_name(name)?;
+    /// Set the `Matrix4x4` `input` for this pass. The pass must dispatch the
+    /// shader that `input` is from.
+    pub fn set_global_matrix(&mut self, input: ComputeInput, value: Matrix4x4) -> Result<(), RenderGraphError> {
         if !value.is_finite() {
-            return Err(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
+            return Err(RenderGraphError::InvalidParameterValue {
+                name: INPUT_VALUE.to_owned(),
+            });
         }
-        self.globals.set_matrix(name, value.to_glam());
+        self.globals.set_matrix(input, value.to_glam());
         Ok(())
     }
 
-    /// Bind a per-pass sampled texture global and register it as a pass read.
-    pub fn set_global_texture(&mut self, name: &str, texture: RenderTextureHandle) -> Result<(), RenderGraphError> {
-        validate_param_name(name)?;
+    /// Bind `texture` to the sampled texture `input` for this pass and register
+    /// it as a pass read. The pass must dispatch the shader that `input` is from.
+    pub fn set_global_texture(
+        &mut self,
+        input: ComputeInput,
+        texture: GraphTextureHandle,
+    ) -> Result<(), RenderGraphError> {
         let id = self.graph.validate_texture_handle(texture)?;
         push_unique(&mut self.texture_reads, id);
-        self.globals.set_texture(name, id);
-        Ok(())
-    }
-
-    /// Enable or disable a shader keyword for this pass.
-    pub fn set_keyword(&mut self, name: &str, enabled: bool) -> Result<(), RenderGraphError> {
-        validate_param_name(name)?;
-        self.keywords.set(name, enabled);
+        self.globals.set_texture(input, id);
         Ok(())
     }
 
@@ -137,8 +143,13 @@ impl<'g> ComputePassBuilder<'g> {
         let buffer_reads = self.buffer_reads;
         let buffer_writes = self.buffer_writes;
         let globals = self.globals;
-        let keywords = self.keywords;
         let dispatches = self.dispatches;
+        if globals.keys().any(|input| {
+            let (shader, _) = compute_input_to_parts(*input);
+            dispatches.iter().all(|desc| desc.shader != shader)
+        }) {
+            return Err(RenderGraphError::ForeignInput);
+        }
         let allow_culling = self.allow_culling;
         let label = self.name.clone();
 
@@ -172,7 +183,6 @@ impl<'g> ComputePassBuilder<'g> {
                             buffer_reads: &buffer_reads,
                             buffer_writes: &buffer_writes,
                             globals: &globals,
-                            keywords: &keywords,
                         };
                         bridge.dispatch(ctx, world, res, &invocation);
                     }

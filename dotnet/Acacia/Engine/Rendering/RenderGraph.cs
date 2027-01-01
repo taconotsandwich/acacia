@@ -25,7 +25,7 @@ public sealed partial class RenderGraph
     internal IReadOnlyList<MockPass> RecordedPasses =>
         _mock?.Passes ?? (IReadOnlyList<MockPass>)Array.Empty<MockPass>();
 
-    public RenderTextureHandle? CameraColor()
+    public GraphTextureHandle? CameraColor()
     {
         if (_mock is not null)
             return _mock.CameraColor;
@@ -37,10 +37,10 @@ public sealed partial class RenderGraph
                 "Failed to query camera color target"
             );
         }
-        return raw == 0 ? null : new RenderTextureHandle(raw);
+        return raw == 0 ? null : new GraphTextureHandle(raw);
     }
 
-    public RenderTextureHandle? CameraDepth()
+    public GraphTextureHandle? CameraDepth()
     {
         if (_mock is not null)
             return _mock.CameraDepth;
@@ -52,10 +52,10 @@ public sealed partial class RenderGraph
                 "Failed to query camera depth target"
             );
         }
-        return raw == 0 ? null : new RenderTextureHandle(raw);
+        return raw == 0 ? null : new GraphTextureHandle(raw);
     }
 
-    public RenderTextureHandle? CameraLdr()
+    public GraphTextureHandle? CameraLdr()
     {
         if (_mock is not null)
             return _mock.CameraLdr;
@@ -67,10 +67,10 @@ public sealed partial class RenderGraph
                 "Failed to query camera LDR target"
             );
         }
-        return raw == 0 ? null : new RenderTextureHandle(raw);
+        return raw == 0 ? null : new GraphTextureHandle(raw);
     }
 
-    public RenderTextureHandle? FrameOutput()
+    public GraphTextureHandle? FrameOutput()
     {
         if (_mock is not null)
             return _mock.FrameOutput;
@@ -82,10 +82,10 @@ public sealed partial class RenderGraph
                 "Failed to query frame output target"
             );
         }
-        return raw == 0 ? null : new RenderTextureHandle(raw);
+        return raw == 0 ? null : new GraphTextureHandle(raw);
     }
 
-    public RenderTextureHandle? Texture(string name)
+    public GraphTextureHandle? Texture(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (_mock is not null)
@@ -102,13 +102,19 @@ public sealed partial class RenderGraph
                 );
             }
         }
-        return raw == 0 ? null : new RenderTextureHandle(raw);
+        return raw == 0 ? null : new GraphTextureHandle(raw);
     }
 
-    public RenderTextureHandle CreateTexture(GraphTextureDesc desc)
+    public GraphTextureHandle CreateTexture(GraphTextureDesc desc)
     {
         ArgumentNullException.ThrowIfNull(desc);
         ArgumentNullException.ThrowIfNull(desc.Size);
+        if (desc.MipLevels <= 0)
+            throw new RenderGraphException(RenderGraphError.InvalidMipLevels, "MipLevels must be at least 1.");
+        if (desc.SampleCount <= 0)
+            throw new RenderGraphException(RenderGraphError.InvalidSampleCount, "SampleCount must be at least 1.");
+        if (desc.Size is GraphTextureSize.Fixed { Width: <= 0 } or GraphTextureSize.Fixed { Height: <= 0 })
+            throw new RenderGraphException(RenderGraphError.InvalidDimensions, "A fixed size must be positive.");
         if (_mock is not null)
             return _mock.CreateTexture(desc);
 
@@ -134,8 +140,8 @@ public sealed partial class RenderGraph
                 break;
             case GraphTextureSize.Fixed fixedSize:
                 sizeKind = 3;
-                width = fixedSize.Width;
-                height = fixedSize.Height;
+                width = (uint)fixedSize.Width;
+                height = (uint)fixedSize.Height;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(desc), "Unsupported GraphTextureSize variant.");
@@ -159,25 +165,27 @@ public sealed partial class RenderGraph
                         reference,
                         width,
                         height,
-                        desc.MipLevels,
-                        desc.SampleCount,
+                        (uint)desc.MipLevels,
+                        (uint)desc.SampleCount,
                         hasClear,
-                        clear.R,
-                        clear.G,
-                        clear.B,
-                        clear.A,
+                        clear.X,
+                        clear.Y,
+                        clear.Z,
+                        clear.W,
                         (nint)(&raw)
                     ),
                     $"Failed to create graph texture '{desc.Name}'"
                 );
             }
         }
-        return new RenderTextureHandle(raw);
+        return new GraphTextureHandle(raw);
     }
 
-    public RenderBufferHandle CreateBuffer(GraphBufferDesc desc)
+    public GraphBufferHandle CreateBuffer(GraphBufferDesc desc)
     {
         ArgumentNullException.ThrowIfNull(desc);
+        if (desc.Size <= 0)
+            throw new RenderGraphException(RenderGraphError.InvalidSize, "Buffer size must be positive.");
         if (_mock is not null)
             return _mock.CreateBuffer(desc);
 
@@ -191,21 +199,20 @@ public sealed partial class RenderGraph
                     NativeMethods.acacia_render_graph_create_buffer(
                         (nint)ptr,
                         bytes.Length,
-                        desc.Size,
-                        (uint)desc.Usage,
+                        (ulong)desc.Size,
                         (nint)(&raw)
                     ),
                     $"Failed to create graph buffer '{desc.Name}'"
                 );
             }
         }
-        return new RenderBufferHandle(raw);
+        return new GraphBufferHandle(raw);
     }
 
     /// <summary>
     /// Import an owned <see cref="RuntimeRenderTexture"/> into the graph under <paramref name="name"/>.
     /// </summary>
-    public RenderTextureHandle ImportTexture(string name, RuntimeRenderTexture texture)
+    public GraphTextureHandle ImportTexture(string name, RuntimeRenderTexture texture)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(texture);
@@ -225,10 +232,10 @@ public sealed partial class RenderGraph
                 );
             }
         }
-        return new RenderTextureHandle(raw);
+        return new GraphTextureHandle(raw);
     }
 
-    internal RenderBufferHandle ImportBuffer(string name, ulong buffer)
+    internal GraphBufferHandle ImportBuffer(string name, ulong buffer)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (_mock is not null)
@@ -246,10 +253,10 @@ public sealed partial class RenderGraph
                 );
             }
         }
-        return new RenderBufferHandle(raw);
+        return new GraphBufferHandle(raw);
     }
 
-    public RenderTextureHandle? ReadHistory(string name)
+    public GraphTextureHandle? ReadHistory(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (_mock is not null)
@@ -267,10 +274,10 @@ public sealed partial class RenderGraph
                 );
             }
         }
-        return raw == 0 ? null : new RenderTextureHandle(raw);
+        return raw == 0 ? null : new GraphTextureHandle(raw);
     }
 
-    public void KeepHistory(string name, RenderTextureHandle texture)
+    public void KeepHistory(string name, GraphTextureHandle texture)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (_mock is not null)
@@ -291,7 +298,7 @@ public sealed partial class RenderGraph
         }
     }
 
-    public void PublishSceneColor(RenderTextureHandle texture)
+    public void PublishSceneColor(GraphTextureHandle texture)
     {
         if (_mock is not null)
         {
@@ -434,8 +441,8 @@ public sealed partial class RenderGraph
 
     private sealed class MockGraph
     {
-        private readonly Dictionary<string, RenderTextureHandle> _textures = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, RenderBufferHandle> _buffers = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, GraphTextureHandle> _textures = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, GraphBufferHandle> _buffers = new(StringComparer.Ordinal);
         private uint _nextId = 1;
 
         internal MockGraph(bool withCameraTargets)
@@ -449,21 +456,19 @@ public sealed partial class RenderGraph
             }
         }
 
-        internal RenderTextureHandle? CameraColor { get; private set; }
-        internal RenderTextureHandle? CameraDepth { get; }
-        internal RenderTextureHandle? CameraLdr { get; }
-        internal RenderTextureHandle? FrameOutput { get; }
+        internal GraphTextureHandle? CameraColor { get; private set; }
+        internal GraphTextureHandle? CameraDepth { get; }
+        internal GraphTextureHandle? CameraLdr { get; }
+        internal GraphTextureHandle? FrameOutput { get; }
         internal List<MockPass> Passes { get; } = new();
 
-        internal RenderTextureHandle? FindTexture(string name) =>
+        internal GraphTextureHandle? FindTexture(string name) =>
             _textures.TryGetValue(name, out var handle) ? handle : null;
 
-        internal RenderTextureHandle CreateTexture(GraphTextureDesc desc)
+        internal GraphTextureHandle CreateTexture(GraphTextureDesc desc)
         {
             if (string.IsNullOrWhiteSpace(desc.Name))
                 throw new RenderGraphException(RenderGraphError.InvalidTargetName, "Texture name cannot be empty.");
-            if (desc.MipLevels == 0)
-                throw new RenderGraphException(RenderGraphError.InvalidMipLevels, "MipLevels must be at least 1.");
             if (desc.SampleCount is not (1 or 2 or 4 or 8))
                 throw new RenderGraphException(RenderGraphError.InvalidSampleCount, "Invalid sample count.");
             if (_textures.ContainsKey(desc.Name))
@@ -474,25 +479,21 @@ public sealed partial class RenderGraph
             return AllocateTexture(desc.Name);
         }
 
-        internal RenderBufferHandle CreateBuffer(GraphBufferDesc desc)
+        internal GraphBufferHandle CreateBuffer(GraphBufferDesc desc)
         {
             if (string.IsNullOrWhiteSpace(desc.Name))
                 throw new RenderGraphException(RenderGraphError.InvalidTargetName, "Buffer name cannot be empty.");
-            if (desc.Size == 0)
-                throw new RenderGraphException(RenderGraphError.InvalidSize, "Buffer size must be positive.");
-            if (desc.Usage == GraphBufferUsage.None)
-                throw new RenderGraphException(RenderGraphError.InvalidBufferUsage, "Buffer usage cannot be empty.");
             if (_buffers.ContainsKey(desc.Name))
                 throw new RenderGraphException(
                     RenderGraphError.DuplicateResource,
                     $"Duplicate resource '{desc.Name}'."
                 );
-            var handle = new RenderBufferHandle((1UL << 32) | _nextId++);
+            var handle = new GraphBufferHandle((1UL << 32) | _nextId++);
             _buffers[desc.Name] = handle;
             return handle;
         }
 
-        internal RenderTextureHandle ImportTexture(string name, ulong texture)
+        internal GraphTextureHandle ImportTexture(string name, ulong texture)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new RenderGraphException(RenderGraphError.InvalidTargetName, "Texture name cannot be empty.");
@@ -501,25 +502,25 @@ public sealed partial class RenderGraph
             return AllocateTexture(name);
         }
 
-        internal RenderBufferHandle ImportBuffer(string name, ulong buffer)
+        internal GraphBufferHandle ImportBuffer(string name, ulong buffer)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new RenderGraphException(RenderGraphError.InvalidTargetName, "Buffer name cannot be empty.");
             if (buffer == 0)
                 throw new RenderGraphException(RenderGraphError.InvalidHandle, "Buffer handle is invalid.");
-            var handle = new RenderBufferHandle((1UL << 32) | _nextId++);
+            var handle = new GraphBufferHandle((1UL << 32) | _nextId++);
             _buffers[name] = handle;
             return handle;
         }
 
-        internal RenderTextureHandle? ReadHistory(string name)
+        internal GraphTextureHandle? ReadHistory(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new RenderGraphException(RenderGraphError.InvalidTargetName, "History name cannot be empty.");
             return null;
         }
 
-        internal void KeepHistory(string name, RenderTextureHandle texture)
+        internal void KeepHistory(string name, GraphTextureHandle texture)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new RenderGraphException(RenderGraphError.InvalidTargetName, "History name cannot be empty.");
@@ -527,16 +528,16 @@ public sealed partial class RenderGraph
                 throw new RenderGraphException(RenderGraphError.InvalidHandle, "Texture handle is invalid.");
         }
 
-        internal void PublishSceneColor(RenderTextureHandle texture)
+        internal void PublishSceneColor(GraphTextureHandle texture)
         {
             if (!texture.IsValid)
                 throw new RenderGraphException(RenderGraphError.InvalidHandle, "Texture handle is invalid.");
             CameraColor = texture;
         }
 
-        private RenderTextureHandle AllocateTexture(string name)
+        private GraphTextureHandle AllocateTexture(string name)
         {
-            var handle = new RenderTextureHandle((1UL << 32) | _nextId++);
+            var handle = new GraphTextureHandle((1UL << 32) | _nextId++);
             _textures[name] = handle;
             return handle;
         }

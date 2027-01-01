@@ -214,12 +214,12 @@ pub mod rendering {
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
         CameraClearMode, CameraRef, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
         ColorVisionDeficiency, ColorVisionError, ColorVisionMode, ComputeDispatchDesc, ComputePassBuilder,
-        CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc,
-        GraphTextureSize, Graphics, GraphicsDeviceLimits, GraphicsError, MaterialInstance, MaterialPassTag,
-        MsaaSampleCount, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext,
+        CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferHandle, GraphTextureDesc,
+        GraphTextureHandle, GraphTextureSize, Graphics, GraphicsDeviceLimits, GraphicsError, MaterialInstance,
+        MaterialPassTag, MsaaSampleCount, PrimitiveTopology, RasterPassBuilder, RenderGraph, RenderGraphContext,
         RenderGraphError, RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents,
-        RenderSortCriteria, RenderStateBlock, RenderTexture, RenderTextureHandle, RendererListDesc, RenderingPaths,
-        ScreenSize, SortLayerSettings, TargetTextureError, TextRenderer,
+        RenderSortCriteria, RenderStateBlock, RenderTexture, RendererListDesc, RenderingPaths, ScreenSize,
+        SortLayerSettings, TargetTextureError, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
         CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTextureDescriptor, RuntimeRenderTexture,
@@ -255,7 +255,7 @@ pub mod rendering3d {
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;
     pub use acacia_post::script::TemporalAntiAliasingQuality;
-    pub use acacia_render::script::{CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath};
+    pub use acacia_render::script::{CameraRenderType, EnvironmentEffects, ExposureMode, Material, RenderingPath};
     pub use acacia_render3d::script::{
         BillboardRenderer, Camera3D, Camera3DError, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
         ExposureOverride, ExposureSettings, GlobalIllumination, InstanceSpace, InstancedMeshError,

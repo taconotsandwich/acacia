@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_rhi::TextureDimension;
+use acacia_rhi::{BufferUsages, TextureDimension};
 
 use crate::error::RenderGraphError;
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
@@ -9,9 +9,9 @@ use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 use crate::view_history::CurrentViewHistory;
 
 use super::descriptors::{GraphBufferDesc, GraphTextureDesc, GraphTextureSize};
-use super::handles::{RenderBufferHandle, RenderTextureHandle, next_graph_id};
+use super::handles::{GraphBufferHandle, GraphTextureHandle, next_graph_id};
 use super::hooks::RenderGraphMaterialExecutor;
-use super::pass_builders::{ComputePassBuilder, RasterPassBuilder, to_rhi_color};
+use super::pass_builders::{ComputePassBuilder, RasterPassBuilder, finite_rhi_color};
 
 /// Script-safe per-view or per-frame render graph.
 ///
@@ -56,45 +56,45 @@ impl RenderGraph {
     }
 
     /// Handle to the active scene color texture (latest published scene color or `"hdr"`), if present.
-    pub fn camera_color(&self) -> Option<RenderTextureHandle> {
+    pub fn camera_color(&self) -> Option<GraphTextureHandle> {
         self.texture(self.rhi.scene_color())
     }
 
     /// Handle to the active camera depth texture (`"depth"`), if present.
-    pub fn camera_depth(&self) -> Option<RenderTextureHandle> {
+    pub fn camera_depth(&self) -> Option<GraphTextureHandle> {
         self.texture("depth")
     }
 
     /// Handle to the active camera tone-mapped LDR texture (`"ldr"`), if present.
-    pub fn camera_ldr(&self) -> Option<RenderTextureHandle> {
+    pub fn camera_ldr(&self) -> Option<GraphTextureHandle> {
         self.texture("ldr")
     }
 
     /// Handle to the graph's final output texture (typically the frame target), if present.
-    pub fn frame_output(&self) -> Option<RenderTextureHandle> {
+    pub fn frame_output(&self) -> Option<GraphTextureHandle> {
         if let Some(id) = self.rhi.output
             && self.is_texture_resource(id)
         {
-            return Some(RenderTextureHandle::new(self.id, id));
+            return Some(GraphTextureHandle::new(self.id, id));
         }
         self.texture(FRAME_TARGET_GRAPH_OUTPUT)
     }
 
     /// Look up an existing texture in the graph by name.
-    pub fn texture(&self, name: &str) -> Option<RenderTextureHandle> {
+    pub fn texture(&self, name: &str) -> Option<GraphTextureHandle> {
         let id = self.rhi.resource_id(name)?;
         self.is_texture_resource(id)
-            .then_some(RenderTextureHandle::new(self.id, id))
+            .then_some(GraphTextureHandle::new(self.id, id))
     }
 
-    pub(crate) fn buffer_handle(&self, name: &str) -> Option<RenderBufferHandle> {
+    pub(crate) fn buffer_handle(&self, name: &str) -> Option<GraphBufferHandle> {
         let id = self.rhi.resource_id(name)?;
         self.is_buffer_resource(id)
-            .then_some(RenderBufferHandle::new(self.id, id))
+            .then_some(GraphBufferHandle::new(self.id, id))
     }
 
     /// Declare a transient graph-owned texture.
-    pub fn create_texture(&mut self, desc: GraphTextureDesc) -> Result<RenderTextureHandle, RenderGraphError> {
+    pub fn create_texture(&mut self, desc: GraphTextureDesc) -> Result<GraphTextureHandle, RenderGraphError> {
         if desc.name().trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName {
                 name: desc.name().to_owned(),
@@ -113,7 +113,7 @@ impl RenderGraph {
                 sample_count: desc.sample_count(),
             });
         }
-        let default_clear_color = desc.clear_color().map(to_rhi_color);
+        let default_clear_color = desc.clear_color().map(finite_rhi_color).transpose()?;
         let sizing = self.resolve_sizing(desc.size())?;
         let rhi_format = acacia_gpu::engine::texture_format_to_rhi(desc.format());
         let id = self.rhi.declare_virtual_resource(
@@ -128,11 +128,13 @@ impl RenderGraph {
                 default_clear_color,
             },
         )?;
-        Ok(RenderTextureHandle::new(self.id, id))
+        Ok(GraphTextureHandle::new(self.id, id))
     }
 
-    /// Declare a transient graph-owned GPU buffer.
-    pub fn create_buffer(&mut self, desc: GraphBufferDesc) -> Result<RenderBufferHandle, RenderGraphError> {
+    /// Declare a transient graph-owned GPU buffer. Passes read and write it
+    /// as a storage buffer, which is the one way a graph pass can bind a
+    /// buffer, so the engine gives it that usage.
+    pub fn create_buffer(&mut self, desc: GraphBufferDesc) -> Result<GraphBufferHandle, RenderGraphError> {
         if desc.name().trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName {
                 name: desc.name().to_owned(),
@@ -141,17 +143,14 @@ impl RenderGraph {
         if desc.size() == 0 {
             return Err(RenderGraphError::InvalidSize { size: 0 });
         }
-        if desc.usage().is_empty() {
-            return Err(RenderGraphError::InvalidBufferUsage);
-        }
         let id = self.rhi.declare_virtual_resource(
             desc.name(),
             VirtualResourceDesc::Buffer {
-                usage: crate::engine::graph_buffer_usage_to_rhi(desc.usage()),
+                usage: BufferUsages::STORAGE,
                 size: desc.size(),
             },
         )?;
-        Ok(RenderBufferHandle::new(self.id, id))
+        Ok(GraphBufferHandle::new(self.id, id))
     }
 
     /// Import an external `RuntimeRenderTexture` (by raw handle bits) into the graph.
@@ -163,7 +162,7 @@ impl RenderGraph {
         &mut self,
         name: &str,
         texture: u64,
-    ) -> Result<RenderTextureHandle, RenderGraphError> {
+    ) -> Result<GraphTextureHandle, RenderGraphError> {
         if name.trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName { name: name.to_owned() });
         }
@@ -174,18 +173,14 @@ impl RenderGraph {
             name,
             VirtualResourceDesc::PendingRuntimeRenderTexture { handle_bits: texture },
         )?;
-        Ok(RenderTextureHandle::new(self.id, id))
+        Ok(GraphTextureHandle::new(self.id, id))
     }
 
     /// Import an external `ComputeBuffer` (by raw handle bits) into the graph.
     ///
     /// Exposed to the C ABI through `crate::engine::render_graph_import_buffer`
     /// so scripts never pass raw buffer handles directly.
-    pub(crate) fn import_buffer_raw(
-        &mut self,
-        name: &str,
-        buffer: u64,
-    ) -> Result<RenderBufferHandle, RenderGraphError> {
+    pub(crate) fn import_buffer_raw(&mut self, name: &str, buffer: u64) -> Result<GraphBufferHandle, RenderGraphError> {
         if name.trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName { name: name.to_owned() });
         }
@@ -195,14 +190,14 @@ impl RenderGraph {
         let id = self
             .rhi
             .declare_virtual_resource(name, VirtualResourceDesc::PendingComputeBuffer { handle_bits: buffer })?;
-        Ok(RenderBufferHandle::new(self.id, id))
+        Ok(GraphBufferHandle::new(self.id, id))
     }
 
     /// Look up and import a texture kept by the previous frame under `name`.
     ///
     /// Returns `Ok(None)` when no history exists for `name` (such as on the
     /// first frame or after a camera cut or resize).
-    pub fn read_history(&mut self, name: &str) -> Result<Option<RenderTextureHandle>, RenderGraphError> {
+    pub fn read_history(&mut self, name: &str) -> Result<Option<GraphTextureHandle>, RenderGraphError> {
         if name.trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName { name: name.to_owned() });
         }
@@ -220,12 +215,12 @@ impl RenderGraph {
         } else {
             self.rhi.try_import_texture(&internal_name, gpu_texture)?
         };
-        Ok(Some(RenderTextureHandle::new(self.id, id)))
+        Ok(Some(GraphTextureHandle::new(self.id, id)))
     }
 
     /// Retain graph-owned `texture` after execution so the next frame can read
     /// it via [`Self::read_history`] under `name`.
-    pub fn keep_history(&mut self, name: &str, texture: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn keep_history(&mut self, name: &str, texture: GraphTextureHandle) -> Result<(), RenderGraphError> {
         if name.trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName { name: name.to_owned() });
         }
@@ -234,7 +229,7 @@ impl RenderGraph {
     }
 
     /// Publish `texture` as the latest scene color returned by [`Self::camera_color`].
-    pub fn publish_scene_color(&mut self, texture: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    pub fn publish_scene_color(&mut self, texture: GraphTextureHandle) -> Result<(), RenderGraphError> {
         let id = self.validate_color_texture_handle(texture)?;
         self.rhi.scene_color = Some(id);
         Ok(())
@@ -335,7 +330,7 @@ impl RenderGraph {
 
     pub(crate) fn validate_texture_handle(
         &self,
-        handle: RenderTextureHandle,
+        handle: GraphTextureHandle,
     ) -> Result<VirtualResourceId, RenderGraphError> {
         if !handle.is_valid() || handle.graph_id != self.id {
             return Err(RenderGraphError::InvalidHandle);
@@ -352,7 +347,7 @@ impl RenderGraph {
 
     pub(crate) fn validate_color_texture_handle(
         &self,
-        handle: RenderTextureHandle,
+        handle: GraphTextureHandle,
     ) -> Result<VirtualResourceId, RenderGraphError> {
         let id = self.validate_texture_handle(handle)?;
         let resource = &self.rhi.resources[id.0 as usize];
@@ -369,7 +364,7 @@ impl RenderGraph {
 
     pub(crate) fn validate_depth_texture_handle(
         &self,
-        handle: RenderTextureHandle,
+        handle: GraphTextureHandle,
     ) -> Result<VirtualResourceId, RenderGraphError> {
         let id = self.validate_texture_handle(handle)?;
         let resource = &self.rhi.resources[id.0 as usize];
@@ -386,7 +381,7 @@ impl RenderGraph {
 
     pub(crate) fn validate_buffer_handle(
         &self,
-        handle: RenderBufferHandle,
+        handle: GraphBufferHandle,
     ) -> Result<VirtualResourceId, RenderGraphError> {
         if !handle.is_valid() || handle.graph_id != self.id {
             return Err(RenderGraphError::InvalidHandle);

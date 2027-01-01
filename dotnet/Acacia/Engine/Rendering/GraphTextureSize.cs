@@ -14,8 +14,8 @@ public abstract record GraphTextureSize
     public sealed record OutputRelative(float Scale = 1.0f) : GraphTextureSize;
 
     /// <summary>Match another texture's dimensions scaled by <see cref="Scale"/>.</summary>
-    public sealed record Matching(RenderTextureHandle Reference, float Scale = 1.0f) : GraphTextureSize;
+    public sealed record Matching(GraphTextureHandle Reference, float Scale = 1.0f) : GraphTextureSize;
 
     /// <summary>Absolute pixel dimensions.</summary>
-    public sealed record Fixed(uint Width, uint Height) : GraphTextureSize;
+    public sealed record Fixed(int Width, int Height) : GraphTextureSize;
 }

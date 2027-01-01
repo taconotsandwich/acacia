@@ -1,10 +1,10 @@
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{MeshRefParts, ToGlam, mesh_ref_parts};
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AlphaMode, AssetId, Color, CompareFunction, FrontFace, MaterialPipelineKind};
+use acacia_core::{AlphaMode, AssetId, CompareFunction, FrontFace, MaterialPipelineKind, MeshRef, Vector4};
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferBinding, BufferInitDescriptor,
@@ -29,8 +29,8 @@ use acacia_render::{
     RendererListDesc,
 };
 use acacia_render3d::{
-    InstanceData, InstanceTable, MaterialId, MeshGpuStore, ObjectUniformTable, instance_low_flags,
-    instance_override_slot,
+    GpuMesh, InstanceData, InstanceTable, MaterialId, MeshGpuStore, ObjectUniformTable, RuntimeMeshHandle,
+    RuntimeMeshRegistry, instance_low_flags, instance_override_slot,
 };
 use acacia_rhi::{
     BlendState, BufferUsages, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, Face, GraphicsLimits,
@@ -249,7 +249,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 world,
                 res,
                 &geometries,
-                MaterialId(override_material),
+                MaterialId(override_material.id()),
                 invocation.desc.override_material_pass_index(),
                 override_state,
                 target,
@@ -415,7 +415,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             }
         };
         let Some((vertex_buf, index_buf, index_count)) = resolve_mesh_buffers(world, res, desc.mesh()) else {
-            tracing::warn!(mesh = %desc.mesh(), "draw_mesh: mesh asset is not uploaded or loaded");
+            tracing::warn!(mesh = ?desc.mesh(), "draw_mesh: the mesh is not uploaded or loaded");
             return;
         };
         if index_count == 0 {
@@ -442,7 +442,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         let lighting = LightingInputs::default();
         let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
         let target = resolve_target_formats(world, res, invocation.color_targets, invocation.depth_target);
-        let material_id = MaterialId(desc.material());
+        let material_id = MaterialId(desc.material().id());
 
         if let Some(authored_store) = world.get_resource::<AuthoredMaterialStore>()
             && let Some(asset) = authored_store.get(material_id)
@@ -506,7 +506,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             return;
         };
         let Some(material) = material_store.material(material_id) else {
-            tracing::warn!(material = %desc.material(), "draw_mesh: material not found");
+            tracing::warn!(material = %material_id.0, "draw_mesh: material not found");
             return;
         };
         let pass_info = material.pass_info();
@@ -568,7 +568,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             return;
         };
 
-        let material_id = MaterialId(invocation.material);
+        let material_id = MaterialId(invocation.material.id());
         if let Some(authored_store) = world.get_resource::<AuthoredMaterialStore>()
             && let Some(asset) = authored_store.get(material_id)
         {
@@ -650,11 +650,11 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             && let Some(unlit) = store.get::<UnlitMaterial>(material_id)
         {
             let base = unlit.base_color().to_linear();
-            acacia_core::engine::color(
-                base.x * invocation.tint.r(),
-                base.y * invocation.tint.g(),
-                base.z * invocation.tint.b(),
-                base.w * invocation.tint.a(),
+            Vector4::new(
+                base.x * invocation.tint.x,
+                base.y * invocation.tint.y,
+                base.z * invocation.tint.z,
+                base.w * invocation.tint.w,
             )
         } else {
             invocation.tint
@@ -667,11 +667,11 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         };
         let spec = ColorMatrixSpec {
             rows: [
-                [tint.r(), 0.0, 0.0, 0.0],
-                [0.0, tint.g(), 0.0, 0.0],
-                [0.0, 0.0, tint.b(), 0.0],
+                [tint.x, 0.0, 0.0, 0.0],
+                [0.0, tint.y, 0.0, 0.0],
+                [0.0, 0.0, tint.z, 0.0],
             ],
-            alpha_scale: tint.a(),
+            alpha_scale: tint.w,
             saturation: 1.0,
             alpha_mode: ColorMatrixAlphaMode::HdrStraight,
             region: FilterRegion::full(),

@@ -19,5 +19,5 @@ public readonly struct RenderStateBlock
 
     public float? DepthBiasSlopeScale { get; init; }
 
-    public uint? StencilReference { get; init; }
+    public int? StencilReference { get; init; }
 }

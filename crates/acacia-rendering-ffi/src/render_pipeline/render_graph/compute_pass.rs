@@ -1,6 +1,7 @@
 use acacia_core::engine::ToScript;
 use acacia_ffi_abi::utf8;
-use acacia_gpu::engine::compute_kernel_from_parts;
+use acacia_gpu::ComputeInput;
+use acacia_gpu::engine::{compute_input_from_parts, compute_kernel_from_parts};
 use acacia_render::RenderGraphError;
 use acacia_render::engine::{
     buffer_handle_from_raw, compute_dispatch_from_bits, texture_handle_from_raw, validate_buffer_handle,
@@ -12,7 +13,7 @@ use glam::Vec4;
 
 use super::{
     PendingPass, StagedComputeStep, clear_last_graph_error, no_active_graph, parse_bool_u8, parse_optional_mat4,
-    record_graph_error, validate_param_name, with_active_graph_mut, with_compute_pass,
+    record_graph_error, with_active_graph_mut, with_compute_pass,
 };
 
 /// Begin a scoped compute pass on the active render graph.
@@ -65,11 +66,10 @@ pub extern "C" fn acacia_compute_pass_end() -> StatusCode {
                         StagedComputeStep::WriteTexture(h) => pass.write_texture(h)?,
                         StagedComputeStep::ReadBuffer(h) => pass.read_buffer(h)?,
                         StagedComputeStep::WriteBuffer(h) => pass.write_buffer(h)?,
-                        StagedComputeStep::SetGlobalFloat(n, v) => pass.set_global_float(&n, v)?,
-                        StagedComputeStep::SetGlobalVector(n, v) => pass.set_global_vector(&n, v.to_script())?,
-                        StagedComputeStep::SetGlobalMatrix(n, m) => pass.set_global_matrix(&n, m.to_script())?,
-                        StagedComputeStep::SetGlobalTexture(n, h) => pass.set_global_texture(&n, h)?,
-                        StagedComputeStep::SetKeyword(n, e) => pass.set_keyword(&n, e)?,
+                        StagedComputeStep::SetGlobalFloat(i, v) => pass.set_global_float(i, v)?,
+                        StagedComputeStep::SetGlobalVector(i, v) => pass.set_global_vector(i, v.to_script())?,
+                        StagedComputeStep::SetGlobalMatrix(i, m) => pass.set_global_matrix(i, m.to_script())?,
+                        StagedComputeStep::SetGlobalTexture(i, h) => pass.set_global_texture(i, h)?,
                         StagedComputeStep::AllowPassCulling(a) => pass.allow_pass_culling(a),
                         StagedComputeStep::Dispatch(desc) => pass.dispatch(desc)?,
                     }
@@ -153,167 +153,100 @@ pub extern "C" fn acacia_compute_pass_write_buffer(handle: u64) -> StatusCode {
     })
 }
 
-/// Bind a float global on the active compute pass.
-///
-/// # Safety
-/// `name_ptr` points to `name_len` readable UTF-8 bytes.
+/// Record a value of the input in `input_slot` of the shader `input_shader` on
+/// the active compute pass, once it is known to be finite.
+fn stage_input(
+    input_shader: u64,
+    input_slot: u32,
+    is_finite: bool,
+    step: impl FnOnce(ComputeInput) -> StagedComputeStep,
+) -> StatusCode {
+    clear_last_graph_error();
+    if !is_finite {
+        return record_graph_error(RenderGraphError::InvalidParameterValue {
+            name: "compute input".to_owned(),
+        });
+    }
+    with_compute_pass(|_, steps| {
+        steps.push(step(compute_input_from_parts(input_shader, input_slot)));
+        Ok(())
+    })
+}
+
+/// Set a scalar float input on the active compute pass.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_pass_set_global_float(
-    name_ptr: *const u8,
-    name_len: i32,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_compute_pass_set_global_float(input_shader: u64, input_slot: u32, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        clear_last_graph_error();
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        if let Err(status) = validate_param_name(name) {
-            return status;
-        }
-        if !value.is_finite() {
-            return record_graph_error(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
-        }
-        with_compute_pass(|_, steps| {
-            steps.push(StagedComputeStep::SetGlobalFloat(name.to_owned(), value));
-            Ok(())
+        stage_input(input_shader, input_slot, value.is_finite(), |input| {
+            StagedComputeStep::SetGlobalFloat(input, value)
         })
     })
 }
 
-/// Bind a vector global on the active compute pass.
-///
-/// # Safety
-/// `name_ptr` points to `name_len` readable UTF-8 bytes.
+/// Set a vec4 input on the active compute pass.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_pass_set_global_vector(
-    name_ptr: *const u8,
-    name_len: i32,
+pub extern "C" fn acacia_compute_pass_set_global_vector(
+    input_shader: u64,
+    input_slot: u32,
     x: f32,
     y: f32,
     z: f32,
     w: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        clear_last_graph_error();
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        if let Err(status) = validate_param_name(name) {
-            return status;
-        }
         let value = Vec4::new(x, y, z, w);
-        if !value.is_finite() {
-            return record_graph_error(RenderGraphError::InvalidParameterValue { name: name.to_owned() });
-        }
-        with_compute_pass(|_, steps| {
-            steps.push(StagedComputeStep::SetGlobalVector(name.to_owned(), value));
-            Ok(())
+        stage_input(input_shader, input_slot, value.is_finite(), |input| {
+            StagedComputeStep::SetGlobalVector(input, value)
         })
     })
 }
 
-/// Bind a matrix global on the active compute pass.
+/// Set a mat4 input on the active compute pass.
 ///
 /// # Safety
-/// `name_ptr` points to `name_len` readable UTF-8 bytes; `matrix_ptr` points to 16 readable floats.
+/// `matrix_ptr` points to 16 readable floats.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_pass_set_global_matrix(
-    name_ptr: *const u8,
-    name_len: i32,
+    input_shader: u64,
+    input_slot: u32,
     matrix_ptr: *const f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        if let Err(status) = validate_param_name(name) {
-            return status;
-        }
         if matrix_ptr.is_null() {
             set_last_error("matrix_ptr is null");
             return StatusCode::InvalidArgument;
         }
         // SAFETY: caller guarantees `matrix_ptr` points to 16 readable floats.
-        let mat = match unsafe { parse_optional_mat4(matrix_ptr, name) } {
+        let mat = match unsafe { parse_optional_mat4(matrix_ptr, "compute input") } {
             Ok(Some(mat)) => mat,
             Ok(None) => return StatusCode::InvalidArgument,
             Err(status) => return status,
         };
-        with_compute_pass(|_, steps| {
-            steps.push(StagedComputeStep::SetGlobalMatrix(name.to_owned(), mat));
-            Ok(())
+        stage_input(input_shader, input_slot, true, |input| {
+            StagedComputeStep::SetGlobalMatrix(input, mat)
         })
     })
 }
 
-/// Bind a sampled texture global on the active compute pass.
-///
-/// # Safety
-/// `name_ptr` points to `name_len` readable UTF-8 bytes.
+/// Bind a graph texture to a sampled texture input on the active compute pass.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_pass_set_global_texture(
-    name_ptr: *const u8,
-    name_len: i32,
+pub extern "C" fn acacia_compute_pass_set_global_texture(
+    input_shader: u64,
+    input_slot: u32,
     texture_handle: u64,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        if let Err(status) = validate_param_name(name) {
-            return status;
-        }
+        let input = compute_input_from_parts(input_shader, input_slot);
         let h = texture_handle_from_raw(texture_handle);
         with_compute_pass(|graph, steps| {
             validate_texture_handle(graph, h).map_err(record_graph_error)?;
-            steps.push(StagedComputeStep::SetGlobalTexture(name.to_owned(), h));
-            Ok(())
-        })
-    })
-}
-
-/// Set a shader keyword on the active compute pass.
-///
-/// # Safety
-/// `name_ptr` points to `name_len` readable UTF-8 bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_pass_set_keyword(
-    name_ptr: *const u8,
-    name_len: i32,
-    enabled: u8,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        clear_last_graph_error();
-        // SAFETY: caller guarantees readable UTF-8 span.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        if let Err(status) = validate_param_name(name) {
-            return status;
-        }
-        let enabled = match parse_bool_u8(enabled, "enabled") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        with_compute_pass(|_, steps| {
-            steps.push(StagedComputeStep::SetKeyword(name.to_owned(), enabled));
+            steps.push(StagedComputeStep::SetGlobalTexture(input, h));
             Ok(())
         })
     })

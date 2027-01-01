@@ -10,11 +10,11 @@ mod pass_builders;
 
 pub use context::{RenderGraphContext, RenderGraphContextDesc};
 pub use descriptors::{
-    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage,
-    GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RenderSortCriteria, RenderStateBlock, RendererListDesc,
+    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, DrawMeshDesc, GraphBufferDesc, GraphTextureDesc,
+    GraphTextureSize, PrimitiveTopology, RenderSortCriteria, RenderStateBlock, RendererListDesc,
 };
 pub use graph::RenderGraph;
-pub use handles::{RenderBufferHandle, RenderTextureHandle};
+pub use handles::{GraphBufferHandle, GraphTextureHandle};
 pub use hooks::{
     PassGlobals, PassKeywords, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend,
     RenderGraphCompositeBlitHook, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,

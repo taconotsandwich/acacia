@@ -5,5 +5,5 @@ namespace Acacia.Engine.Rendering;
 
 public sealed partial class RenderGraph
 {
-    public RenderBufferHandle ImportBuffer(string name, ComputeBuffer buffer) => ImportBuffer(name, buffer.Handle);
+    public GraphBufferHandle ImportBuffer(string name, ComputeBuffer buffer) => ImportBuffer(name, buffer.Handle);
 }

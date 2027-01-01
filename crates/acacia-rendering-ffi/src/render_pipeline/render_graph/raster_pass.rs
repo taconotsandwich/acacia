@@ -1,5 +1,5 @@
-use acacia_core::Entity;
-use acacia_core::engine::ToScript;
+use acacia_core::engine::{ToScript, mesh_ref_from_wire};
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ffi_abi::{slice, utf8};
 use acacia_render::engine::{
     buffer_handle_from_raw, culling_results_from_raw, primitive_topology_from_u8, render_sort_criteria_from_u8,
@@ -478,7 +478,7 @@ pub unsafe extern "C" fn acacia_raster_pass_blit(
         let dst = texture_handle_from_raw(destination);
         let mut desc = BlitDesc::new(src, dst).with_tint(tint).with_pass_index(pass_index);
         if let Some(material_id) = material {
-            desc = desc.with_material(material_id);
+            desc = desc.with_material(AssetRef::new(material_id));
         }
         with_raster_pass(|graph, steps| {
             validate_color_texture_handle(graph, src).map_err(record_graph_error)?;
@@ -569,7 +569,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
         }
         // SAFETY: caller guarantees null or 16 readable bytes.
         match unsafe { parse_optional_asset_id(override_material_id_ptr, "override_material_id_ptr") } {
-            Ok(Some(material_id)) => desc = desc.with_override_material(material_id),
+            Ok(Some(material_id)) => desc = desc.with_override_material(AssetRef::new(material_id)),
             Ok(None) => {}
             Err(status) => return status,
         }
@@ -647,14 +647,17 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
     })
 }
 
-/// Record a single-mesh draw command on the active raster pass.
+/// Record a single-mesh draw command on the active raster pass. `mesh_kind`,
+/// `mesh_handle` and `mesh_id_ptr` are the wire fields of a mesh reference.
 ///
 /// # Safety
-/// `mesh_id_ptr` and `material_id_ptr` each point to 16 readable bytes;
-/// `transform_ptr` points to 16 readable floats.
+/// `mesh_id_ptr` and `material_id_ptr` are each null or point to 16 readable
+/// bytes; `transform_ptr` points to 16 readable floats.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_raster_pass_draw_mesh(
+    mesh_kind: u8,
+    mesh_handle: u64,
     mesh_id_ptr: *const u8,
     material_id_ptr: *const u8,
     transform_ptr: *const f32,
@@ -666,10 +669,17 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_mesh(
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
         // SAFETY: caller guarantees 16 readable bytes or null.
-        let mesh = match unsafe { parse_optional_asset_id(mesh_id_ptr, "mesh_id_ptr") } {
-            Ok(Some(id)) => id,
-            Ok(None) => return record_graph_error(RenderGraphError::InvalidHandle),
+        let mesh_id = match unsafe { parse_optional_asset_id(mesh_id_ptr, "mesh_id_ptr") } {
+            Ok(id) => id.unwrap_or(AssetId::NIL),
             Err(status) => return status,
+        };
+        let mesh = match mesh_ref_from_wire(mesh_kind, mesh_handle, mesh_id) {
+            Ok(mesh) if mesh.is_nil() => return record_graph_error(RenderGraphError::InvalidHandle),
+            Ok(mesh) => mesh,
+            Err(error) => {
+                set_last_error(&error.to_string());
+                return StatusCode::InvalidArgument;
+            }
         };
         // SAFETY: caller guarantees 16 readable bytes or null.
         let material = match unsafe { parse_optional_asset_id(material_id_ptr, "material_id_ptr") } {
@@ -694,7 +704,7 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_mesh(
             set_last_error(&format!("invalid PrimitiveTopology value {topology}"));
             return StatusCode::InvalidArgument;
         };
-        let desc = DrawMeshDesc::new(mesh, material, transform.to_script())
+        let desc = DrawMeshDesc::new(mesh, AssetRef::new(material), transform.to_script())
             .with_submesh_index(submesh_index)
             .with_pass_index(pass_index)
             .with_instance_count(instance_count)

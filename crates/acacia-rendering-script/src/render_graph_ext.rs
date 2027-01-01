@@ -1,5 +1,5 @@
 use acacia_render::RenderGraphError;
-use acacia_render::render_graph::{RenderGraph, RenderTextureHandle};
+use acacia_render::render_graph::{GraphTextureHandle, RenderGraph};
 
 use crate::RuntimeRenderTexture;
 use crate::engine::runtime_render_texture_handle;
@@ -12,7 +12,7 @@ pub trait RenderGraphScriptExt: crate::engine::Sealed {
         &mut self,
         name: &str,
         texture: &RuntimeRenderTexture,
-    ) -> Result<RenderTextureHandle, RenderGraphError>;
+    ) -> Result<GraphTextureHandle, RenderGraphError>;
 }
 
 impl RenderGraphScriptExt for RenderGraph {
@@ -20,7 +20,7 @@ impl RenderGraphScriptExt for RenderGraph {
         &mut self,
         name: &str,
         texture: &RuntimeRenderTexture,
-    ) -> Result<RenderTextureHandle, RenderGraphError> {
+    ) -> Result<GraphTextureHandle, RenderGraphError> {
         acacia_render::engine::render_graph_import_texture(self, name, runtime_render_texture_handle(texture).value())
     }
 }

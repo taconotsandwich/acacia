@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Descriptor for drawing scene renderers matching a <see cref="MaterialPassTag"/>.</summary>
-public sealed class RendererListDesc
+public sealed partial class RendererListDesc
 {
     public RendererListDesc(MaterialPassTag passTag)
     {
@@ -13,13 +13,14 @@ public sealed class RendererListDesc
 
     public MaterialPassTag PassTag { get; }
 
-    public RenderSortCriteria SortCriteria { get; init; } = RenderSortCriteria.CommonOpaque;
+    public RenderSortCriteria SortCriteria { get; init; }
 
     public RenderLayerMask? CullingMask { get; init; }
 
-    public AssetId? OverrideMaterial { get; init; }
+    /// <summary>The asset of the overriding material, which 3D rendering gives a type.</summary>
+    internal AssetId? OverrideMaterialAssetId { get; init; }
 
-    public uint OverrideMaterialPassIndex { get; init; }
+    public int OverrideMaterialPassIndex { get; init; }
 
     public RenderStateBlock? OverrideState { get; init; }
 

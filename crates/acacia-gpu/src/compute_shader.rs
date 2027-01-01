@@ -368,6 +368,13 @@ impl ComputeShaderRegistry {
             .ok_or_else(|| ComputeInputError::InputNotFound { name: name.to_string() })
     }
 
+    /// The name `input` stands for in the shader it is from, while that lives.
+    pub fn input_name(&self, input: ComputeInput) -> Option<&str> {
+        let handle = ComputeShaderHandle::from_bits(input.shader)?;
+        let names = &self.get(handle)?.input_names;
+        names.get(input.slot as usize).map(String::as_str)
+    }
+
     /// Where `kernel` is among the kernels shader `handle` has loaded.
     fn kernel_index(&self, handle: ComputeShaderHandle, kernel: ComputeKernel) -> Result<usize, ComputeQueueError> {
         let entry = self.get(handle).ok_or(ComputeQueueError::InvalidShaderHandle)?;
