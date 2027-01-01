@@ -1,16 +1,15 @@
 //! What a document that queues its writes answers at the call, and what it
 //! logs of the ones refused when they run.
 
+use acacia_core::{Entity, Vector2};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
-use acacia_core::Entity;
 use acacia_ecs::{World, WorldAccess};
 use acacia_ui_api::{
     UIBindingId, UIBindingWrite, UICollectionChange, UICollectionField, UICollectionId, UICollectionKey,
     UICollectionRecord, UICommandError, UIEvent, UITextRange, UIValue,
 };
-use glam::Vec2;
 use tracing::field::{Field, Visit};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -144,7 +143,7 @@ fn a_queued_write_answers_what_is_certain_at_the_call() {
         Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
-        element(&doc, "panel").set_scroll_offset(Vec2::new(f32::NAN, 0.0)),
+        element(&doc, "panel").set_scroll_offset(Vector2::new(f32::NAN, 0.0)),
         Err(UICommandError::WrongValueKind)
     );
     assert_eq!(

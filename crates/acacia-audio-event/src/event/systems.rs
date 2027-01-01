@@ -81,9 +81,9 @@ pub(crate) fn audio_event_update(
         time.map_or(0.0, |time| time.delta_secs()),
         |placement| match placement {
             #[cfg(feature = "dimension-3d")]
-            acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => Some(position),
+            acacia_audio_mixer::state::options::AudioPlacement::At3D(position) => Some(position.to_glam()),
             #[cfg(feature = "dimension-2d")]
-            acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => Some(position.extend(0.0)),
+            acacia_audio_mixer::state::options::AudioPlacement::At2D(position) => Some(position.to_glam().extend(0.0)),
             #[cfg(feature = "dimension-3d")]
             acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity) => positions_3d
                 .iter()

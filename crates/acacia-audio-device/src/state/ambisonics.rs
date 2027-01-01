@@ -4,6 +4,7 @@ use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{channels::soundfield::PreparedAmbisonic, command::AudioCommand};
 use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
+use acacia_core::engine::ToScript;
 
 impl AudioState {
     pub(crate) fn prepare_ambisonic(
@@ -55,7 +56,7 @@ impl AudioState {
             voice_id: voice,
             rotation,
         })?;
-        options.rotation = rotation;
+        options.rotation = rotation.to_script();
         Ok(())
     }
 }

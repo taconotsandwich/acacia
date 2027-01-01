@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use super::*;
 use crate::control_path::InputDeviceId;
 use crate::provider::MockProvider;
@@ -255,7 +256,7 @@ fn process_raw_event_routes_mouse_delta() {
     let mut interner = ControlPathInterner::new();
 
     process_raw_event(
-        &make_event("Mouse/Delta", InputValue::Vector2([3.0, -1.5])).intern(&mut interner),
+        &make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(3.0, -1.5))).intern(&mut interner),
         &mut raw,
         &interner,
     );
@@ -269,7 +270,7 @@ fn process_raw_event_routes_mouse_scroll() {
     let mut interner = ControlPathInterner::new();
 
     process_raw_event(
-        &make_event("Mouse/ScrollDelta", InputValue::Vector2([0.0, 1.0])).intern(&mut interner),
+        &make_event("Mouse/ScrollDelta", InputValue::Vector2(Vector2::new(0.0, 1.0))).intern(&mut interner),
         &mut raw,
         &interner,
     );
@@ -282,9 +283,9 @@ fn primary_touch_keeps_contact_order_and_slot_identity() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
     for (path, value) in [
-        ("TouchScreen/Finger3/Position", InputValue::Vector2([10.0, 20.0])),
+        ("TouchScreen/Finger3/Position", InputValue::Vector2(Vector2::new(10.0, 20.0))),
         ("TouchScreen/Finger3/Phase", InputValue::Axis(1.0)),
-        ("TouchScreen/Finger0/Position", InputValue::Vector2([90.0, 80.0])),
+        ("TouchScreen/Finger0/Position", InputValue::Vector2(Vector2::new(90.0, 80.0))),
         ("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
     ] {
         let event = make_event(path, value).intern(&mut interner);

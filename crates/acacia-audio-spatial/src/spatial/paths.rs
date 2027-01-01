@@ -2,6 +2,7 @@
 //! the main thread; these values are all that reach the audio thread.
 
 use acacia_audio_core::engine::Validate;
+use acacia_core::engine::ToScript;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -97,7 +98,7 @@ impl VoicePathInternal for VoicePath {
     fn listener(&self, listener: &AudioListener) -> AudioListener {
         let mut listener = *listener;
         listener.volume *= self.gain;
-        listener.position -= self.offset;
+        listener.position -= self.offset.to_script();
         listener
     }
 }

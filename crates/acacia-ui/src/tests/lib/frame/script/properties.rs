@@ -82,14 +82,14 @@ fn scroll_offset_and_read_only_control_properties_honor_their_contracts() {
         let view = doc.get_element_by_id("view").unwrap();
         let field = doc.get_element_by_id("field").unwrap();
 
-        assert_eq!(view.set_scroll_offset(Vec2::new(0.0, 30.0)), Ok(true));
+        assert_eq!(view.set_scroll_offset(Vector2::new(0.0, 30.0)), Ok(true));
         assert_eq!(field.set_read_only(true), Ok(true));
         assert_eq!(
-            view.set_scroll_offset(Vec2::new(0.0, f32::NAN)),
+            view.set_scroll_offset(Vector2::new(0.0, f32::NAN)),
             Err(UICommandError::WrongValueKind),
             "a non-finite scroll distance is refused"
         );
-        assert_eq!(view.scroll_offset(), Vec2::new(0.0, 30.0));
+        assert_eq!(view.scroll_offset(), Vector2::new(0.0, 30.0));
         assert!(field.read_only());
         assert_eq!(field.get_attribute("readonly").as_deref(), Some(""));
     }
@@ -98,7 +98,7 @@ fn scroll_offset_and_read_only_control_properties_honor_their_contracts() {
     let doc = document_from_world(&mut world, canvas);
     assert_eq!(
         doc.get_element_by_id("view").unwrap().scroll_offset(),
-        Vec2::new(0.0, 30.0)
+        Vector2::new(0.0, 30.0)
     );
     assert!(doc.get_element_by_id("field").unwrap().read_only());
 }
@@ -190,7 +190,7 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
         );
         assert_eq!(caption.set_value("not-a-number"), Err(UICommandError::WrongValueKind));
         assert_eq!(
-            caption.set_scroll_offset(Vec2::new(f32::INFINITY, 0.0)),
+            caption.set_scroll_offset(Vector2::new(f32::INFINITY, 0.0)),
             Err(UICommandError::WrongValueKind)
         );
 

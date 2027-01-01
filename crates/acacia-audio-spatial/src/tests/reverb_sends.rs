@@ -78,7 +78,7 @@ fn listener_at(position: Vec3, dimension: AudioGeometryDimension, layers: u32) -
         .set(
             0,
             Some(AudioListener {
-                position,
+                position: position.to_script(),
                 ..Default::default()
             }),
         )
@@ -418,7 +418,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     assert_eq!(level(&mix, 2, 7), 1.0);
 
     let mut moved = *listeners.get(7).unwrap();
-    moved.position = Vec3::new(6.0, 0.0, 0.0);
+    moved.position = Vector3::new(6.0, 0.0, 0.0);
     listeners.set(7, Some(moved)).unwrap();
     assert!((level(&prepared.mix(&listeners), 2, 7) - 0.5).abs() < 1e-6);
 

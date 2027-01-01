@@ -13,6 +13,7 @@ use acacia_audio_voice::voice::{
     monitor::{AudioVoiceMonitor, AudioVoiceMonitorInternal},
     source::VoiceSource,
 };
+use acacia_core::engine::ToScript;
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -27,7 +28,7 @@ fn engine(physical: u32) -> MixerEngine {
 
 fn listener(x: f32, weight: f32) -> AudioListener {
     AudioListener {
-        position: Vec3::X * x,
+        position: (Vec3::X * x).to_script(),
         weight,
         ..Default::default()
     }
@@ -269,7 +270,7 @@ fn doppler_uses_the_dominant_audible_listener_instead_of_averaging_velocities() 
     for engine in [&mut blended, &mut reference] {
         set_listener(engine, 0, Some(listener(-1.0, 1.0)));
         let mut moving = listener(1.0, 3.0);
-        moving.velocity = Vec3::NEG_X * 40.0;
+        moving.velocity = (Vec3::NEG_X * 40.0).to_script();
         set_listener(engine, 1, Some(moving));
     }
     let a = play(

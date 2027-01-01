@@ -4,12 +4,13 @@ use crate::spatial::{
     occlusion::{AudioOcclusion, OcclusionFilter},
 };
 use acacia_audio_core::engine::Validate;
+use acacia_core::Vector3;
 use glam::Vec3;
 
 #[test]
 fn cone_interpolates_between_inner_and_outer_angles() {
     let cone = AudioCone {
-        forward: Vec3::Z,
+        forward: Vector3::UNIT_Z,
         inner_angle: 60.0,
         outer_angle: 120.0,
         outer_gain: 0.2,
@@ -23,7 +24,7 @@ fn cone_interpolates_between_inner_and_outer_angles() {
 #[test]
 fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
     let valid = AudioCone {
-        forward: Vec3::Z,
+        forward: Vector3::UNIT_Z,
         inner_angle: 60.0,
         outer_angle: 120.0,
         outer_gain: 0.2,
@@ -31,11 +32,11 @@ fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
     assert!(valid.validate().is_ok());
     for invalid in [
         AudioCone {
-            forward: Vec3::ZERO,
+            forward: Vector3::ZERO,
             ..valid
         },
         AudioCone {
-            forward: Vec3::splat(f32::NAN),
+            forward: Vector3::splat(f32::NAN),
             ..valid
         },
         AudioCone {

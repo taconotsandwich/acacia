@@ -103,7 +103,7 @@ fn process_raw_event_routes_touch_position() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger0/Position",
-            InputValue::Vector2([100.0, 200.0]),
+            InputValue::Vector2(Vector2::new(100.0, 200.0)),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[0].position, [100.0, 200.0]);
 }
@@ -114,7 +114,7 @@ fn process_raw_event_routes_touch_delta() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger0/Delta",
-            InputValue::Vector2([5.0, -3.0]),
+            InputValue::Vector2(Vector2::new(5.0, -3.0)),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[0].delta, [5.0, -3.0]);
 }
@@ -159,7 +159,7 @@ fn process_raw_event_routes_touch_second_finger() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger1/Position",
-            InputValue::Vector2([300.0, 400.0]),
+            InputValue::Vector2(Vector2::new(300.0, 400.0)),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[1].position, [300.0, 400.0]);
 }
@@ -170,7 +170,7 @@ fn process_raw_event_ignores_out_of_range_finger() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger99/Position",
-            InputValue::Vector2([1.0, 2.0]),
+            InputValue::Vector2(Vector2::new(1.0, 2.0)),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.touch_count, 0);
 }

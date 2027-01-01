@@ -1,5 +1,6 @@
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::{CursorLockMode, TextureRef};
+use acacia_core::engine::{script_size, unsigned_size};
+use acacia_core::{CursorLockMode, TextureRef, Vector2, Vector2Int};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
     CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_set_window_icon,
@@ -10,7 +11,6 @@ use acacia_window::{
     Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowIcons, WindowId,
     WindowInputFrames, WindowState, WindowTheme, Windows,
 };
-use glam::{IVec2, UVec2, Vec2};
 
 mod clipboard;
 mod file_dialog;
@@ -104,18 +104,19 @@ impl Window {
     }
 
     /// The size of the window's client area in physical pixels.
-    pub fn size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
-        self.read(ctx, |state| UVec2::new(state.width, state.height))
+    pub fn size(&self, ctx: &ScriptCtx<'_>) -> Option<Vector2Int> {
+        self.read(ctx, |state| script_size([state.width, state.height]))
     }
 
     /// Resize the client area to `size` physical pixels, neither of them zero.
-    pub fn set_size(&self, ctx: &mut ScriptCtx<'_>, size: UVec2) -> Result<(), WindowError> {
+    pub fn set_size(&self, ctx: &mut ScriptCtx<'_>, size: Vector2Int) -> Result<(), WindowError> {
+        let [width, height] = unsigned_size(size);
         self.write(
             ctx,
             WindowCommand::SetSize {
                 id: self.id,
-                width: size.x,
-                height: size.y,
+                width,
+                height,
             },
         )
     }
@@ -128,7 +129,7 @@ impl Window {
     /// Resize the client area to `width` physical pixels, keeping its height.
     pub fn set_width(&self, ctx: &mut ScriptCtx<'_>, width: u32) -> Result<(), WindowError> {
         let height = self.height(ctx).ok_or(WindowError::UnknownWindow(self.id))?;
-        self.set_size(ctx, UVec2::new(width, height))
+        self.set_size(ctx, script_size([width, height]))
     }
 
     /// The client area's height in physical pixels.
@@ -139,14 +140,14 @@ impl Window {
     /// Resize the client area to `height` physical pixels, keeping its width.
     pub fn set_height(&self, ctx: &mut ScriptCtx<'_>, height: u32) -> Result<(), WindowError> {
         let width = self.width(ctx).ok_or(WindowError::UnknownWindow(self.id))?;
-        self.set_size(ctx, UVec2::new(width, height))
+        self.set_size(ctx, script_size([width, height]))
     }
 
     /// The client area's size in logical points: its physical size divided by
     /// the scale factor, fractions kept.
-    pub fn logical_size(&self, ctx: &ScriptCtx<'_>) -> Option<Vec2> {
+    pub fn logical_size(&self, ctx: &ScriptCtx<'_>) -> Option<Vector2> {
         self.read(ctx, |state| {
-            Vec2::new(
+            Vector2::new(
                 (f64::from(state.width) / state.scale_factor) as f32,
                 (f64::from(state.height) / state.scale_factor) as f32,
             )
@@ -199,19 +200,19 @@ impl Window {
 
     /// The smallest client area the user can resize the window to, in
     /// physical pixels, or `None` when it has no minimum or is gone.
-    pub fn min_size(&self, ctx: &ScriptCtx<'_>) -> Option<UVec2> {
-        self.read(ctx, |state| state.min_size.map(UVec2::from_array)).flatten()
+    pub fn min_size(&self, ctx: &ScriptCtx<'_>) -> Option<Vector2Int> {
+        self.read(ctx, |state| state.min_size.map(script_size)).flatten()
     }
 
     /// Keep the user from resizing the client area below `size` physical
     /// pixels, neither of them zero, or with `None` let them make it as
     /// small as the platform allows.
-    pub fn set_min_size(&self, ctx: &mut ScriptCtx<'_>, size: Option<UVec2>) -> Result<(), WindowError> {
+    pub fn set_min_size(&self, ctx: &mut ScriptCtx<'_>, size: Option<Vector2Int>) -> Result<(), WindowError> {
         self.write(
             ctx,
             WindowCommand::SetMinSize {
                 id: self.id,
-                size: size.map(|size| size.to_array()),
+                size: size.map(unsigned_size),
             },
         )
     }
@@ -219,15 +220,15 @@ impl Window {
     /// Where the window's client area sits on the desktop, its top-left
     /// corner in physical pixels, or `None` where the platform does not say,
     /// as on Wayland, the web and mobile, or when the window is gone.
-    pub fn position(&self, ctx: &ScriptCtx<'_>) -> Option<IVec2> {
-        self.read(ctx, |state| state.desktop_origin.map(IVec2::from_array))
+    pub fn position(&self, ctx: &ScriptCtx<'_>) -> Option<Vector2Int> {
+        self.read(ctx, |state| state.desktop_origin.map(Vector2Int::from_array))
             .flatten()
     }
 
     /// Move the window so its client area's top-left corner sits at
     /// `position` on the desktop, in physical pixels. A platform that keeps
     /// windows from placing themselves leaves it where it is.
-    pub fn set_position(&self, ctx: &mut ScriptCtx<'_>, position: IVec2) -> Result<(), WindowError> {
+    pub fn set_position(&self, ctx: &mut ScriptCtx<'_>, position: Vector2Int) -> Result<(), WindowError> {
         self.write(
             ctx,
             WindowCommand::SetPosition {

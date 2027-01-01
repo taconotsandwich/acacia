@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2;
 
 use super::*;
 // ---------------------------------------------------------------------------
@@ -27,13 +28,13 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
                 sort_order: canvas.sort_order().value(),
                 target_camera: optional_entity_to_bits(canvas.target_camera().map(|camera| camera.entity())),
                 world_placement: optional_entity_to_bits(canvas.world_placement()),
-                reference_resolution_x: reference_resolution[0],
-                reference_resolution_y: reference_resolution[1],
+                reference_resolution_x: reference_resolution.x,
+                reference_resolution_y: reference_resolution.y,
                 screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode()),
                 match_width_or_height: canvas.match_width_or_height(),
                 pixels_per_unit: canvas.pixels_per_unit(),
-                world_size_x: world_size[0],
-                world_size_y: world_size[1],
+                world_size_x: world_size.x,
+                world_size_y: world_size.y,
                 depth_test: u8::from(canvas.depth_test()),
                 face_camera: u8::from(canvas.face_camera()),
                 integer_scale: u8::from(canvas.integer_scale()),
@@ -122,12 +123,13 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
                     canvas.set_sort_order(SortOrder::new(ffi.sort_order));
                     canvas.set_target_camera(target_camera);
                     canvas.set_world_placement(world_placement);
-                    canvas.set_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y]);
+                    canvas
+                        .set_reference_resolution(Vector2::new(ffi.reference_resolution_x, ffi.reference_resolution_y));
                     canvas.set_screen_match_mode(screen_match_mode);
                     canvas.set_match_width_or_height(ffi.match_width_or_height);
                     canvas.set_integer_scale(ffi.integer_scale != 0);
                     canvas.set_pixels_per_unit(ffi.pixels_per_unit);
-                    canvas.set_world_size([ffi.world_size_x, ffi.world_size_y]);
+                    canvas.set_world_size(Vector2::new(ffi.world_size_x, ffi.world_size_y));
                     canvas.set_depth_test(ffi.depth_test != 0);
                     canvas.set_face_camera(ffi.face_camera != 0);
                     StatusCode::Ok
@@ -227,12 +229,12 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
                 .with_sort_order(SortOrder::new(ffi.sort_order))
                 .with_target_camera(target_camera)
                 .with_world_placement(world_placement)
-                .with_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y])
+                .with_reference_resolution(Vector2::new(ffi.reference_resolution_x, ffi.reference_resolution_y))
                 .with_screen_match_mode(screen_match_mode)
                 .with_match_width_or_height(ffi.match_width_or_height)
                 .with_integer_scale(ffi.integer_scale != 0)
                 .with_pixels_per_unit(ffi.pixels_per_unit)
-                .with_world_size([ffi.world_size_x, ffi.world_size_y])
+                .with_world_size(Vector2::new(ffi.world_size_x, ffi.world_size_y))
                 .with_depth_test(ffi.depth_test != 0)
                 .with_face_camera(ffi.face_camera != 0)
                 .with_clock(None);

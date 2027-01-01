@@ -1,6 +1,6 @@
 use super::*;
 use crate::{UIDrawItem, presentation_draw_list, replace_presentation_draw_list};
-use acacia_core::Color;
+use acacia_core::{Color, Vector4};
 use acacia_ui_api::{UICommandError, UIDrawKind, UIFillRule};
 
 pub const LIME: Color = Color::new(0.0, 1.0, 0.0, 1.0);
@@ -18,7 +18,7 @@ pub fn item(kind: UIDrawKind, bounds: [f32; 4], fill: Color, data: &str) -> UIDr
     UIDrawItem {
         kind,
         fill_rule: UIFillRule::NonZero,
-        bounds,
+        bounds: Vector4::from_array(bounds),
         fill,
         stroke: RED,
         stroke_width: 0.0,

@@ -1,3 +1,4 @@
+use acacia_core::{Quaternion, Vector2, Vector3};
 use std::marker::PhantomData;
 
 use acacia_app::Time;
@@ -258,12 +259,12 @@ fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::InputValueKi
         Kind::None => Value::None,
         Kind::Button => Value::Bool(false),
         Kind::Axis => Value::Axis(0.0),
-        Kind::Vector2 => Value::Vector2([0.0; 2]),
-        Kind::Vector3 => Value::Vector3([0.0; 3]),
-        Kind::Quaternion => Value::Quaternion([0.0, 0.0, 0.0, 1.0]),
+        Kind::Vector2 => Value::Vector2(Vector2::ZERO),
+        Kind::Vector3 => Value::Vector3(Vector3::ZERO),
+        Kind::Quaternion => Value::Quaternion(Quaternion::IDENTITY),
         Kind::Pose => Value::Pose {
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::ZERO,
+            rotation: Quaternion::IDENTITY,
         },
         Kind::Custom(name) => {
             maps.custom_value_schema(crate::custom_value_type_id(name))

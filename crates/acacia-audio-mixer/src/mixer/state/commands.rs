@@ -1,4 +1,5 @@
 use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
+use acacia_core::engine::ToScript;
 
 use super::*;
 use crate::command::{AudioCommand, VoiceStart};
@@ -104,7 +105,8 @@ impl MixerEngine {
                     && let Some(ambisonic) = &mut voice.ambisonic
                 {
                     ambisonic.options.rotation = acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)
-                        .expect("validated rotation");
+                        .expect("validated rotation")
+                        .to_script();
                 }
             }
             AudioCommand::SetVoiceMixMatrix { voice_id, mut matrix } => {

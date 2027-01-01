@@ -9,6 +9,7 @@ use acacia_audio_mixer::components::AudioSource2D;
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_mixer::state::options::AudioPlacement;
+#[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToGlam;
 use acacia_ecs::Active;
 use acacia_ffi_abi::{ArgError, In, Out};

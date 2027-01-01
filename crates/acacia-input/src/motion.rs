@@ -1,7 +1,7 @@
 //! Motion sensors read without an action map: a gyroscope, an accelerometer
 //! and an attitude sensor, each a device of its own layout.
 
-use glam::{Quat, Vec3};
+use acacia_core::{Quaternion, Vector3};
 
 use crate::device::{InputDevice, InputDeviceLayout, InputLayouts};
 use crate::{Input, InputValue};
@@ -16,10 +16,10 @@ fn read(input: &Input, device: &InputDevice, path: &str) -> InputValue {
     state.validated_control_value(state.device_path_value(device.id(), path))
 }
 
-fn vector3(input: &Input, device: &InputDevice, path: &str) -> Vec3 {
+fn vector3(input: &Input, device: &InputDevice, path: &str) -> Vector3 {
     match read(input, device, path) {
-        InputValue::Vector3(value) => Vec3::from(value),
-        _ => Vec3::ZERO,
+        InputValue::Vector3(value) => value,
+        _ => Vector3::ZERO,
     }
 }
 
@@ -49,7 +49,7 @@ impl<'a> GyroscopeDevice<'a> {
     }
 
     /// How fast the device turns about each axis, in radians per second.
-    pub fn angular_velocity(&self) -> Vec3 {
+    pub fn angular_velocity(&self) -> Vector3 {
         vector3(self.input, &self.device, "Gyroscope/AngularVelocity")
     }
 }
@@ -83,7 +83,7 @@ impl<'a> AccelerometerDevice<'a> {
     /// The device's acceleration along each axis, gravity included, in
     /// metres per second squared, using the reaction-to-gravity convention
     /// (`+9.81` along the upward axis at rest, matching Android).
-    pub fn acceleration(&self) -> Vec3 {
+    pub fn acceleration(&self) -> Vector3 {
         vector3(self.input, &self.device, "Accelerometer/Acceleration")
     }
 }
@@ -115,10 +115,10 @@ impl<'a> AttitudeSensorDevice<'a> {
     }
 
     /// The device's orientation in space.
-    pub fn attitude(&self) -> Quat {
+    pub fn attitude(&self) -> Quaternion {
         match read(self.input, &self.device, "AttitudeSensor/Attitude") {
-            InputValue::Quaternion(value) => Quat::from_array(value),
-            _ => Quat::IDENTITY,
+            InputValue::Quaternion(value) => value,
+            _ => Quaternion::IDENTITY,
         }
     }
 }

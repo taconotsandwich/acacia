@@ -1,6 +1,6 @@
 //! DOM-style UI event types exposed to Rust and C# scripts.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_events::{PropagationOutcome, u64_to_entity};
 
 use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventKey, UIEventPhase, dom_event_name};
@@ -280,10 +280,10 @@ impl UIEvent {
         self.subject
     }
 
-    /// Scroll delta `[delta_x, delta_y]` for `"scroll"` events.
-    pub const fn scroll_delta(&self) -> Option<[f32; 2]> {
+    /// Scroll delta for `"scroll"` events.
+    pub const fn scroll_delta(&self) -> Option<Vector2> {
         match self.detail {
-            UIEventDetail::Scroll(delta) => Some(delta),
+            UIEventDetail::Scroll(delta) => Some(Vector2::from_array(delta)),
             _ => None,
         }
     }

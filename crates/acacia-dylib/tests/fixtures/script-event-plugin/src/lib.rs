@@ -28,11 +28,10 @@
 //! agree on without depending on how any dependency's features unified.
 //!
 //! `CollisionEvent3D` is not in that class - it carries a
-//! `SmallVec<[ContactPoint3D; 4]>` and `glam::Vec3`, and both of those crates
-//! have features that change layout (`smallvec/union` swaps the inline
-//! representation for a union; `glam/cuda` raises `Vec3`'s alignment). This
-//! fixture is its own workspace with its own lock, so its resolve of those two
-//! crates is independent of the host's and could in principle differ. Reading
+//! `SmallVec<[ContactPoint3D; 4]>`, and `smallvec` has a feature that changes
+//! layout (`smallvec/union` swaps the inline representation for a union). This
+//! fixture is its own workspace with its own lock, so its resolve of that
+//! crate is independent of the host's and could in principle differ. Reading
 //! the event anyway is what a real plugin does, so instead of avoiding it the
 //! fixture publishes [`script_event_plugin_collision_layout`] - a fingerprint of
 //! the sizes, alignments and field offsets *this* compilation sees - for the

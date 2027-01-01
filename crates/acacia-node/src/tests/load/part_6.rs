@@ -371,8 +371,11 @@ Ranges = []
     // rather than collapsing to "unauthored".
     let fields = acacia_script_fields::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(
-        fields.read_list::<glam::Vec3>("Waypoints"),
-        Ok(Some(vec![glam::Vec3::X, glam::Vec3::X * 2.0,]))
+        fields.read_list::<acacia_core::Vector3>("Waypoints"),
+        Ok(Some(vec![
+            acacia_core::Vector3::UNIT_X,
+            acacia_core::Vector3::UNIT_X * 2.0,
+        ]))
     );
     assert_eq!(
         fields.read_list::<String>("Tags"),

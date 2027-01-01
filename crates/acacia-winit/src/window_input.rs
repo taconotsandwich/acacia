@@ -12,7 +12,7 @@
 //! request, and the candidate rectangle it last asked for, and when in a frame
 //! the platform is told it.
 
-use acacia_core::{CursorLockMode, Rect};
+use acacia_core::{CursorLockMode, Rect, Vector2};
 use acacia_input_core::control_path::InputDeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
@@ -40,7 +40,7 @@ pub(crate) fn adapt_device_motion(event: &winit::event::DeviceEvent, focused: bo
     focused.then(|| QueuedInputEvent {
         device_id: InputDeviceId(1),
         control_path: "Mouse/Delta".into(),
-        value: InputValue::Vector2([*x as f32, *y as f32]),
+        value: InputValue::Vector2(Vector2::new(*x as f32, *y as f32)),
     })
 }
 
@@ -81,7 +81,10 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
 
     if let Some(pointer) = frame.pointer(PointerId::MOUSE) {
         if pointer.moved() {
-            raw("Mouse/Position".into(), InputValue::Vector2(pointer.position()));
+            raw(
+                "Mouse/Position".into(),
+                InputValue::Vector2(Vector2::from_array(pointer.position())),
+            );
         }
         for edge in pointer.transitions() {
             if let Some(name) = edge.button.control_name() {
@@ -90,7 +93,10 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
         }
         let wheel = pointer.wheel();
         if wheel != [0.0, 0.0] {
-            raw("Mouse/ScrollDelta".into(), InputValue::Vector2(wheel));
+            raw(
+                "Mouse/ScrollDelta".into(),
+                InputValue::Vector2(Vector2::from_array(wheel)),
+            );
         }
     }
 

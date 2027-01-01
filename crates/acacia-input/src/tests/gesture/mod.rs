@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 use acacia_input_core::window_feed::{FeedPointerButton, FeedPointerSample, FeedPointerTransition};
 
 struct DummyEnv {
@@ -224,14 +225,14 @@ fn input_resource_reads_pan_and_pinch_gestures_per_window() {
     let mut pans = [PanGesture {
         phase: GesturePhase::Canceled,
         pointer: 0,
-        position: Vec2::ZERO,
-        delta: Vec2::ZERO,
+        position: Vector2::ZERO,
+        delta: Vector2::ZERO,
     }; 2];
     let count = input.read_pan_gestures(0, &mut pans);
     assert_eq!(count, 1);
     assert_eq!(pans[0].phase, GesturePhase::Started);
     assert_eq!(pans[0].pointer, 1);
-    assert_eq!(pans[0].position, Vec2::new(24.0, 10.0));
+    assert_eq!(pans[0].position, Vector2::new(24.0, 10.0));
 
     {
         let mut rec = input.gestures.lock().unwrap();
@@ -258,7 +259,7 @@ fn input_resource_reads_pan_and_pinch_gestures_per_window() {
         phase: GesturePhase::Canceled,
         first_pointer: 0,
         second_pointer: 0,
-        center: Vec2::ZERO,
+        center: Vector2::ZERO,
         scale: 0.0,
         rotation_radians: 0.0,
     }; 1];
@@ -267,7 +268,7 @@ fn input_resource_reads_pan_and_pinch_gestures_per_window() {
     assert_eq!(pinches[0].phase, GesturePhase::Started);
     assert_eq!(pinches[0].first_pointer, 1);
     assert_eq!(pinches[0].second_pointer, 2);
-    assert_eq!(pinches[0].center, Vec2::new(39.0, 10.0));
+    assert_eq!(pinches[0].center, Vector2::new(39.0, 10.0));
     assert_eq!(pinches[0].scale, 1.0);
     assert_eq!(pinches[0].rotation_radians, 0.0);
 }

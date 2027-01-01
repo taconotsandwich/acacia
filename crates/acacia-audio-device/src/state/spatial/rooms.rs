@@ -2,6 +2,7 @@ use acacia_audio_spatial::AudioGeometryDimension;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::RoomGraphInternal;
 use acacia_audio_spatial::VoicePathsInternal;
+use acacia_core::engine::ToGlam;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
@@ -70,7 +71,7 @@ impl AudioState {
                     #[cfg(feature = "dimension-2d")]
                     {
                         graph_2d
-                            .room_priority_at(listener.position.truncate())
+                            .room_priority_at(listener.position.to_glam().truncate())
                             .map_or((None, None), |(name, priority)| (Some(name.to_owned()), Some(priority)))
                     }
                     #[cfg(not(feature = "dimension-2d"))]
@@ -82,7 +83,7 @@ impl AudioState {
                     #[cfg(feature = "dimension-3d")]
                     {
                         graph_3d
-                            .room_priority_at(listener.position)
+                            .room_priority_at(listener.position.to_glam())
                             .map_or((None, None), |(name, priority)| (Some(name.to_owned()), Some(priority)))
                     }
                     #[cfg(not(feature = "dimension-3d"))]
@@ -152,9 +153,9 @@ impl AudioState {
                             if (sel.mask & (1 << slot)) != 0
                                 && let Some(listener) = listeners.get(slot)
                             {
-                                let l_pos = listener.position.truncate();
+                                let l_pos = listener.position.to_glam().truncate();
                                 let s_pos = emitter
-                                    .map_or(position, |item| item.nearest_position(listener.position))
+                                    .map_or(position, |item| item.nearest_position(listener.position.to_glam()))
                                     .truncate();
                                 if let Some((route, portals)) = graph_2d.route_with_portals(s_pos, l_pos, diffraction) {
                                     snapshot.routes.push(VoicePortalRouteSnapshot {
@@ -192,14 +193,16 @@ impl AudioState {
                                 && let Some(listener) = listeners.get(slot)
                             {
                                 let l_pos = listener.position;
-                                let s_pos = emitter.map_or(position, |item| item.nearest_position(l_pos));
-                                if let Some((route, portals)) = graph_3d.route_with_portals(s_pos, l_pos, diffraction) {
+                                let s_pos = emitter.map_or(position, |item| item.nearest_position(l_pos.to_glam()));
+                                if let Some((route, portals)) =
+                                    graph_3d.route_with_portals(s_pos, l_pos.to_glam(), diffraction)
+                                {
                                     snapshot.routes.push(VoicePortalRouteSnapshot {
                                         voice,
                                         listener: slot,
                                         dimension: AudioGeometryDimension::ThreeD,
                                         source_room: graph_3d.room_at(s_pos).map(str::to_owned),
-                                        listener_room: graph_3d.room_at(l_pos).map(str::to_owned),
+                                        listener_room: graph_3d.room_at(l_pos.to_glam()).map(str::to_owned),
                                         portals,
                                         openness: route.openness,
                                         angle_degrees: route.angle_degrees,
@@ -295,20 +298,27 @@ impl AudioState {
                     continue;
                 };
                 let listener = listener.position;
-                let source = emitter.map_or(position, |emitter| emitter.nearest_position(listener));
+                let source = emitter.map_or(position, |emitter| emitter.nearest_position(listener.to_glam()));
                 match listeners.zone_filter(slot).dimension {
                     AudioGeometryDimension::TwoD => {
                         #[cfg(feature = "dimension-2d")]
                         {
                             if let Some(emitter) = emitter {
-                                graph_2d.emitter_taps(position, emitter, slot, listener, diffraction, &mut taps);
+                                graph_2d.emitter_taps(
+                                    position,
+                                    emitter,
+                                    slot,
+                                    listener.to_glam(),
+                                    diffraction,
+                                    &mut taps,
+                                );
                             }
                             if settings.enabled {
                                 scene_2d.collect(
                                     position.truncate(),
                                     source.truncate(),
                                     slot,
-                                    listener.truncate(),
+                                    listener.to_glam().truncate(),
                                     &mut reflections_2d,
                                 );
                             }
@@ -318,10 +328,17 @@ impl AudioState {
                         #[cfg(feature = "dimension-3d")]
                         {
                             if let Some(emitter) = emitter {
-                                graph_3d.emitter_taps(position, emitter, slot, listener, diffraction, &mut taps);
+                                graph_3d.emitter_taps(
+                                    position,
+                                    emitter,
+                                    slot,
+                                    listener.to_glam(),
+                                    diffraction,
+                                    &mut taps,
+                                );
                             }
                             if settings.enabled {
-                                scene_3d.collect(position, source, slot, listener, &mut reflections_3d);
+                                scene_3d.collect(position, source, slot, listener.to_glam(), &mut reflections_3d);
                             }
                         }
                     }

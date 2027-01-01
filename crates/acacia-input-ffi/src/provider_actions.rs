@@ -1,6 +1,7 @@
 #[cfg(feature = "input-maps")]
 use super::provider_state::{Providers, lock};
 use crate::ffi_types::FfiControlValue;
+use acacia_core::{Quaternion, Vector2, Vector3};
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::{ArgError, In, Out, copy_truncating, query_out_slice, required, slice};
 #[cfg(not(feature = "input-maps"))]
@@ -117,12 +118,12 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<In
     Some(match value.value_type {
         1 if x == 0.0 || x == 1.0 => InputValue::Bool(x != 0.0),
         2 => InputValue::Axis(x),
-        3 => InputValue::Vector2([x, y]),
-        4 => InputValue::Vector3([x, y, z]),
-        5 => InputValue::Quaternion([x, y, z, a]),
+        3 => InputValue::Vector2(Vector2::new(x, y)),
+        4 => InputValue::Vector3(Vector3::new(x, y, z)),
+        5 => InputValue::Quaternion(Quaternion::new(x, y, z, a)),
         6 => InputValue::Pose {
-            position: [x, y, z],
-            rotation: [a, b, c, d],
+            position: Vector3::new(x, y, z),
+            rotation: Quaternion::new(a, b, c, d),
         },
         255 if value.custom_type_id != 0 && value.custom_schema_hash != 0 && value.custom_actuated <= 1 => {
             if usize::try_from(value.payload_len).ok()? != payload.len() {

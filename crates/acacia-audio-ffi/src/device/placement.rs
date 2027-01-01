@@ -2,7 +2,8 @@ use crate::ffi_types::FfiAudioPlacement;
 use crate::value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_core::engine::ToGlam;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::engine::{ToGlam, ToScript};
 use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -106,7 +107,7 @@ pub(crate) fn resolve(placement: FfiAudioPlacement) -> Result<AudioPlacement, St
             if !position.is_finite() {
                 return Err(value::invalid("audio placement position must be finite"));
             }
-            Ok(AudioPlacement::At2D(position))
+            Ok(AudioPlacement::At2D(position.to_script()))
         }
         #[cfg(feature = "dimension-3d")]
         PLACEMENT_AT_3D => {
@@ -114,7 +115,7 @@ pub(crate) fn resolve(placement: FfiAudioPlacement) -> Result<AudioPlacement, St
             if !position.is_finite() {
                 return Err(value::invalid("audio placement position must be finite"));
             }
-            Ok(AudioPlacement::At3D(position))
+            Ok(AudioPlacement::At3D(position.to_script()))
         }
         #[cfg(feature = "dimension-2d")]
         PLACEMENT_ATTACHED_2D => resolve_attached(placement.entity, 2),

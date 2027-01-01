@@ -12,6 +12,7 @@ use crate::value_codec::{
     encode_collection_records, encode_draw_items, encode_text_ranges, encode_value,
 };
 use crate::web_event::UIEvent;
+use acacia_core::{Color, Vector2, Vector3, Vector4};
 
 #[test]
 fn all_ui_value_variants_round_trip_and_reject_invalid_inputs() {
@@ -22,14 +23,14 @@ fn all_ui_value_variants_round_trip_and_reject_invalid_inputs() {
         UIValue::Integer(-42),
         UIValue::Number(3.5),
         UIValue::Text("hello".into()),
-        UIValue::Color([0.1, 0.2, 0.3, 1.0]),
+        UIValue::Color(Color::new(0.1, 0.2, 0.3, 1.0)),
         UIValue::AssetId([7u8; 16]),
         UIValue::CollectionKey(UICollectionKey::Integer(99)),
         UIValue::CollectionKey(UICollectionKey::Text("item-a".into())),
         UIValue::CollectionKeys(vec![UICollectionKey::Integer(1), UICollectionKey::Text("two".into())]),
-        UIValue::Vec2([1.0, 2.0]),
-        UIValue::Vec3([1.0, 2.0, 3.0]),
-        UIValue::Vec4([1.0, 2.0, 3.0, 4.0]),
+        UIValue::Vec2(Vector2::new(1.0, 2.0)),
+        UIValue::Vec3(Vector3::new(1.0, 2.0, 3.0)),
+        UIValue::Vec4(Vector4::new(1.0, 2.0, 3.0, 4.0)),
     ];
     for value in values {
         let bytes = encode_value(&value).unwrap();
@@ -44,9 +45,14 @@ fn all_ui_value_variants_round_trip_and_reject_invalid_inputs() {
         Err(UICodecError::NonFiniteFloat)
     );
     assert_eq!(
-        encode_value(&UIValue::Vec2([f32::INFINITY, 0.0])),
+        encode_value(&UIValue::Vec2(Vector2::new(f32::INFINITY, 0.0))),
         Err(UICodecError::NonFiniteFloat)
     );
+    let mut too_bright = vec![5];
+    for channel in [1.0_f32, 2.0, 0.0, 1.0] {
+        too_bright.extend_from_slice(&channel.to_le_bytes());
+    }
+    assert_eq!(decode_value(&too_bright), Err(UICodecError::ColorOutOfRange));
     assert!(matches!(
         decode_value(&[99]),
         Err(UICodecError::InvalidDiscriminant {

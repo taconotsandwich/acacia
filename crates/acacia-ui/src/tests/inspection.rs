@@ -1,5 +1,5 @@
 use acacia_app::{App, FrameExecution, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionRegistry;
 use acacia_loader::Handle;
@@ -29,11 +29,11 @@ fn overlay_canvas(document: Handle<NodeAsset>, sort_order: i16, target_window: W
         .with_target_window(target_window)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(sort_order))
-        .with_reference_resolution([800.0, 600.0])
+        .with_reference_resolution(Vector2::new(800.0, 600.0))
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(false)
         .with_face_camera(false)
 }

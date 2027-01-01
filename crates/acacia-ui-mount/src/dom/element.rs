@@ -1,6 +1,6 @@
 //! Thin DOM [`Element`] handle scoped to a [`Document`].
 
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_ecs::World;
 use acacia_ui_api::{
     DomRect, UICollectionKey, UICommandError, UIEvent, UIListener, UIListenerId, UIListenerOptions, UIScrollAlignment,
@@ -474,16 +474,16 @@ impl<'a, 'w> Element<'a, 'w> {
     }
 
     /// Scroll offset `(x, y)` in logical pixels.
-    pub fn scroll_offset(&self) -> Vec2 {
+    pub fn scroll_offset(&self) -> Vector2 {
         let [x, y] = self
             .doc
             .with_instance(|world, state| scroll_offset(world, state, self.entity).unwrap_or([0.0, 0.0]))
             .unwrap_or([0.0, 0.0]);
-        Vec2::new(x, y)
+        Vector2::new(x, y)
     }
 
     /// Set scroll offset `(x, y)` in logical pixels.
-    pub fn set_scroll_offset(&self, offset: Vec2) -> Result<bool, UICommandError> {
+    pub fn set_scroll_offset(&self, offset: Vector2) -> Result<bool, UICommandError> {
         self.check_queued(|_, _| check::scroll_offset(offset.into()))?;
         let canvas = self.doc.canvas();
         self.write("set_scroll_offset", move |world, state, entity| {

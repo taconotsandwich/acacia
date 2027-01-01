@@ -34,7 +34,7 @@ fn stick_drift_inside_deadzone_does_not_mask_keyboard() {
         vec![
             make_event(
                 "XRController/Left/Thumbstick",
-                InputValue::Vector2([0.05, 0.0]),
+                InputValue::Vector2(Vector2::new(0.05, 0.0)),
             ),
             make_event("Keyboard/KeyW", InputValue::Bool(true)),
         ],
@@ -42,7 +42,7 @@ fn stick_drift_inside_deadzone_does_not_mask_keyboard() {
     let action = input.action_maps.action_id("Gameplay/Move").unwrap();
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        InputValue::Vector2([0.0, 1.0])
+        InputValue::Vector2(Vector2::new(0.0, 1.0))
     );
 }
 
@@ -54,7 +54,7 @@ fn larger_processed_magnitude_wins_over_an_earlier_binding() {
         vec![
             make_event(
                 "XRController/Left/Thumbstick",
-                InputValue::Vector2([0.8, 0.0]),
+                InputValue::Vector2(Vector2::new(0.8, 0.0)),
             ),
             make_event("Keyboard/KeyW", InputValue::Bool(true)),
         ],
@@ -62,7 +62,7 @@ fn larger_processed_magnitude_wins_over_an_earlier_binding() {
     let action = input.action_maps.action_id("Gameplay/Move").unwrap();
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        InputValue::Vector2([0.0, 1.0])
+        InputValue::Vector2(Vector2::new(0.0, 1.0))
     );
 }
 
@@ -85,13 +85,13 @@ fn equal_processed_magnitudes_keep_binding_order() {
         vec![
             make_event(
                 "XRController/Left/Thumbstick",
-                InputValue::Vector2([0.8, 0.0]),
+                InputValue::Vector2(Vector2::new(0.8, 0.0)),
             ),
             make_event("Keyboard/KeyW", InputValue::Bool(true)),
         ],
     );
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        InputValue::Vector2([0.75, 0.0])
+        InputValue::Vector2(Vector2::new(0.75, 0.0))
     );
 }

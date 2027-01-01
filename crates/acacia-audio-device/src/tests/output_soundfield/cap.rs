@@ -2,6 +2,7 @@
 //! a higher order to the decoder of that order.
 
 use acacia_audio_mixer::config::AudioMixerSettings;
+use acacia_core::engine::ToScript;
 
 use super::*;
 use acacia_audio_core::{channels::AudioSpeaker, channels::AudioSpeakerLayout};
@@ -117,8 +118,10 @@ fn rotating_a_field_keeps_it_under_the_cap() {
     harness.audio.rotate_soundfield(voice, FIELD, rotation).unwrap();
     let output = harness.render(1_024, 128);
 
-    let encoded = AmbisonicOrder(1).encoding_matrix(direction).unwrap();
-    let decoder = AmbisonicOrder(1).rotated_decoding_matrix(&layout, rotation).unwrap();
+    let encoded = AmbisonicOrder(1).encoding_matrix(direction.to_script()).unwrap();
+    let decoder = AmbisonicOrder(1)
+        .rotated_decoding_matrix(&layout, rotation.to_script())
+        .unwrap();
     let gains: Vec<f32> = (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())

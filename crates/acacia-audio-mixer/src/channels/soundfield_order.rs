@@ -1,6 +1,8 @@
 //! Soundfields above first order: real ACN/SN3D harmonics, an all-round decoder
 //! over the speaker panner, and playback through a voice mix matrix.
 
+use acacia_core::engine::{ToGlam, ToScript};
+use acacia_core::{Quaternion, Vector3};
 use glam::{DVec3, Quat, Vec3};
 
 use crate::AmbisonicOrder;
@@ -19,14 +21,14 @@ const MAX_ENERGY_ANGLE: f64 = 137.9;
 impl AmbisonicOrder {
     /// Encode mono PCM at a finite, nonzero direction in the Ambisonics axes:
     /// X forward, Y left, Z up. Channels are ACN with SN3D normalization.
-    pub fn encoding_matrix(self, direction: Vec3) -> Result<AudioChannelMixMatrix, AudioError> {
+    pub fn encoding_matrix(self, direction: Vector3) -> Result<AudioChannelMixMatrix, AudioError> {
         self.validate()?;
         if self.0 == 1 {
             return AudioAmbisonicFormat::Ambix.encoding_matrix(direction);
         }
         let direction = direction
             .is_finite()
-            .then(|| direction.as_dvec3().try_normalize())
+            .then(|| direction.to_glam().as_dvec3().try_normalize())
             .flatten()
             .ok_or_else(|| invalid("encoding direction must be finite and nonzero"))?;
         let mut basis = vec![0.0; usize::from(self.channel_count())];
@@ -44,17 +46,17 @@ impl AmbisonicOrder {
     /// the mean energy of the first-order decoder, so raising the order keeps
     /// the level. A single full-range speaker uses W. LFE remains silent.
     pub fn decoding_matrix(self, layout: &AudioSpeakerLayout) -> Result<AudioChannelMixMatrix, AudioError> {
-        self.rotated_decoding_matrix(layout, Quat::IDENTITY)
+        self.rotated_decoding_matrix(layout, Quaternion::IDENTITY)
     }
 
     /// Decode with the soundfield actively rotated in the Ambisonics axes.
     pub fn rotated_decoding_matrix(
         self,
         layout: &AudioSpeakerLayout,
-        rotation: Quat,
+        rotation: Quaternion,
     ) -> Result<AudioChannelMixMatrix, AudioError> {
         self.validate()?;
-        let rotation = normalize_rotation(rotation)?;
+        let rotation = normalize_rotation(rotation.to_glam())?;
         let first = AudioAmbisonicFormat::Ambix.decoding_matrix(layout)?;
         if self.0 == 1 {
             return rotate_first_order(&first, rotation);
@@ -193,7 +195,7 @@ fn omnidirectional(first: &AudioChannelMixMatrix, channels: usize) -> Vec<f32> {
 }
 
 fn rotate_first_order(decoder: &AudioChannelMixMatrix, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
-    let turn = AudioAmbisonicFormat::Ambix.rotation_matrix(rotation)?;
+    let turn = AudioAmbisonicFormat::Ambix.rotation_matrix(rotation.to_script())?;
     let mut gains = vec![0.0; decoder.gains().len()];
     for (speaker, row) in decoder
         .gains()

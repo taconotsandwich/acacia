@@ -41,7 +41,7 @@ processors = ["StickDeadzone(0.1, 1.0)"]
     input.poll_tick(0.125).unwrap();
     let value = input.primary().intent_log.current_value(movement);
     assert!(
-        matches!(value, InputValue::Vector2([x, y]) if x > 0.5 && y == 0.0),
+        matches!(value, InputValue::Vector2(Vector2 { x, y }) if x > 0.5 && y == 0.0),
         "{value:?}"
     );
 }

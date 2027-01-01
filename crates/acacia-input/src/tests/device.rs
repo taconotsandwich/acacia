@@ -6,6 +6,7 @@ use crate::mouse::{Mouse, MouseButton};
 use crate::provider::{ControlInfo, MockProvider, QueuedInputEvent};
 use crate::touchscreen::Touchscreen;
 use crate::types::{GamepadStick, InputControlBindingKind, InputValue};
+use acacia_core::Vector2;
 
 const KEYBOARD: InputDeviceId = InputDeviceId(0);
 const MOUSE: InputDeviceId = InputDeviceId(1);
@@ -162,7 +163,7 @@ fn control_paths_parse_only_declared_controls() {
 #[test]
 fn the_mouse_reads_its_buttons_and_pointer() {
     let input = input_after(&[
-        &[(MOUSE, "Mouse/Position", InputValue::Vector2([3.0, 4.0]))],
+        &[(MOUSE, "Mouse/Position", InputValue::Vector2(Vector2::new(3.0, 4.0)))],
         &[(MOUSE, "Mouse/LeftButton", InputValue::Bool(true))],
     ]);
     let mouse = Mouse::current(&input);
@@ -172,8 +173,8 @@ fn the_mouse_reads_its_buttons_and_pointer() {
     assert!(mouse.is_pressed(MouseButton::Left));
     assert!(!mouse.canceled_this_frame(MouseButton::Left));
     assert!(!mouse.is_pressed(MouseButton::Right));
-    assert_eq!(mouse.position(), glam::Vec2::new(3.0, 4.0));
-    assert_eq!(mouse.scroll_delta(), glam::Vec2::ZERO);
+    assert_eq!(mouse.position(), Vector2::new(3.0, 4.0));
+    assert_eq!(mouse.scroll_delta(), Vector2::ZERO);
 }
 
 #[test]
@@ -192,7 +193,7 @@ fn a_gamepad_reads_its_buttons_axes_and_sticks() {
     assert!(!pad.is_pressed(GamepadButton::East));
     assert_eq!(pad.axis(GamepadAxis::LeftTrigger), 0.75);
     assert_eq!(pad.axis(GamepadAxis::RightTrigger), 0.0);
-    assert_eq!(pad.stick(GamepadStick::Left), glam::Vec2::ZERO);
+    assert_eq!(pad.stick(GamepadStick::Left), Vector2::ZERO);
     assert_eq!(pad.device().id(), PAD);
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{Quaternion, Vector2, Vector3};
 
 #[test]
 fn action_value_default_is_none() {
@@ -15,28 +16,28 @@ fn action_value_as_bool() {
     assert!(InputValue::Axis(1.0).as_bool());
     assert!(InputValue::Axis(-0.5).as_bool());
 
-    assert!(!InputValue::Vector2([0.0, 0.0]).as_bool());
-    assert!(InputValue::Vector2([1.0, 0.0]).as_bool());
-    assert!(InputValue::Vector2([0.0, 1.0]).as_bool());
-    assert!(InputValue::Vector2([1.0, 1.0]).as_bool());
+    assert!(!InputValue::Vector2(Vector2::ZERO).as_bool());
+    assert!(InputValue::Vector2(Vector2::new(1.0, 0.0)).as_bool());
+    assert!(InputValue::Vector2(Vector2::new(0.0, 1.0)).as_bool());
+    assert!(InputValue::Vector2(Vector2::new(1.0, 1.0)).as_bool());
 
-    assert!(!InputValue::Vector3([0.0, 0.0, 0.0]).as_bool());
-    assert!(InputValue::Vector3([0.0, 0.0, 1.0]).as_bool());
+    assert!(!InputValue::Vector3(Vector3::ZERO).as_bool());
+    assert!(InputValue::Vector3(Vector3::new(0.0, 0.0, 1.0)).as_bool());
 
-    assert!(!InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_bool());
-    assert!(InputValue::Quaternion([0.0, 0.0, 1.0, 0.0]).as_bool());
+    assert!(!InputValue::Quaternion(Quaternion::IDENTITY).as_bool());
+    assert!(InputValue::Quaternion(Quaternion::new(0.0, 0.0, 1.0, 0.0)).as_bool());
 
     assert!(
         !InputValue::Pose {
-            position: [0.0, 0.0, 0.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::ZERO,
+            rotation: Quaternion::IDENTITY,
         }
         .as_bool()
     );
     assert!(
         InputValue::Pose {
-            position: [1.0, 0.0, 0.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::new(1.0, 0.0, 0.0),
+            rotation: Quaternion::IDENTITY,
         }
         .as_bool()
     );
@@ -54,22 +55,22 @@ fn action_value_as_f32() {
     assert_eq!(InputValue::Axis(0.5).as_f32(), 0.5);
     assert_eq!(InputValue::Axis(-1.0).as_f32(), -1.0);
 
-    let mag = InputValue::Vector2([3.0, 4.0]).as_f32();
+    let mag = InputValue::Vector2(Vector2::new(3.0, 4.0)).as_f32();
     assert!((mag - 5.0).abs() < 1e-6, "expected 5.0, got {mag}");
 
-    assert_eq!(InputValue::Vector2([0.0, 0.0]).as_f32(), 0.0);
-    assert_eq!(InputValue::Vector3([2.0, 3.0, 6.0]).as_f32(), 7.0);
+    assert_eq!(InputValue::Vector2(Vector2::ZERO).as_f32(), 0.0);
+    assert_eq!(InputValue::Vector3(Vector3::new(2.0, 3.0, 6.0)).as_f32(), 7.0);
     assert_eq!(InputValue::custom(42, 99, []).as_f32(), 0.0);
     assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_f32(), 1.0);
     assert_eq!(
         InputValue::custom_with_actuation(42, 99, true, 0.75, [1, 2, 3]).as_f32(),
         0.75
     );
-    assert_eq!(InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_f32(), 0.0);
+    assert_eq!(InputValue::Quaternion(Quaternion::IDENTITY).as_f32(), 0.0);
     assert_eq!(
         InputValue::Pose {
-            position: [1.0, 2.0, 3.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::new(1.0, 2.0, 3.0),
+            rotation: Quaternion::IDENTITY,
         }
         .as_f32(),
         0.0
@@ -78,16 +79,22 @@ fn action_value_as_f32() {
 
 #[test]
 fn action_value_as_vec2() {
-    assert_eq!(InputValue::None.as_vec2(), [0.0, 0.0]);
-    assert_eq!(InputValue::Bool(false).as_vec2(), [0.0, 0.0]);
-    assert_eq!(InputValue::Bool(true).as_vec2(), [1.0, 0.0]);
+    assert_eq!(InputValue::None.as_vec2(), Vector2::ZERO);
+    assert_eq!(InputValue::Bool(false).as_vec2(), Vector2::ZERO);
+    assert_eq!(InputValue::Bool(true).as_vec2(), Vector2::new(1.0, 0.0));
 
-    assert_eq!(InputValue::Axis(0.7).as_vec2(), [0.7, 0.0]);
-    assert_eq!(InputValue::Axis(-1.0).as_vec2(), [-1.0, 0.0]);
+    assert_eq!(InputValue::Axis(0.7).as_vec2(), Vector2::new(0.7, 0.0));
+    assert_eq!(InputValue::Axis(-1.0).as_vec2(), Vector2::new(-1.0, 0.0));
 
-    assert_eq!(InputValue::Vector2([2.0, 3.0]).as_vec2(), [2.0, 3.0]);
-    assert_eq!(InputValue::Vector3([2.0, 3.0, 4.0]).as_vec2(), [2.0, 3.0]);
-    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_vec2(), [0.0, 0.0]);
+    assert_eq!(
+        InputValue::Vector2(Vector2::new(2.0, 3.0)).as_vec2(),
+        Vector2::new(2.0, 3.0)
+    );
+    assert_eq!(
+        InputValue::Vector3(Vector3::new(2.0, 3.0, 4.0)).as_vec2(),
+        Vector2::new(2.0, 3.0)
+    );
+    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_vec2(), Vector2::ZERO);
 }
 
 #[test]
@@ -327,7 +334,7 @@ fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
     let expected_angle = 2.0 * 0.8f32.acos();
     assert!((quat_schema.value(x_rot).as_f32() - expected_angle).abs() < 1e-4);
 
-    assert!(InputValue::Quaternion([0.0, 0.0, 0.0, 0.0]).as_bool());
+    assert!(InputValue::Quaternion(Quaternion::new(0.0, 0.0, 0.0, 0.0)).as_bool());
     let custom = InputValue::custom(11, 22, [1, 2, 3]);
     assert_eq!(custom.custom_payload(), Some((11, 22, &[1, 2, 3][..])));
     assert_eq!(InputValue::None.custom_payload(), None);

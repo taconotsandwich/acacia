@@ -1,6 +1,8 @@
 use super::SpeakerInternal;
 use super::SpeakerLayoutInternal;
 use crate::{AudioChannelMixMatrix, AudioError, AudioSpeaker, AudioSpeakerLayout};
+use acacia_core::engine::ToGlam;
+use acacia_core::{Quaternion, Vector3};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -20,11 +22,12 @@ pub enum AudioAmbisonicFormat {
 impl AudioAmbisonicFormat {
     /// Encode mono PCM at a finite, nonzero direction. Magnitude does not
     /// change gain; distance attenuation remains the caller's responsibility.
-    pub fn encoding_matrix(self, direction: Vec3) -> Result<AudioChannelMixMatrix, AudioError> {
+    pub fn encoding_matrix(self, direction: Vector3) -> Result<AudioChannelMixMatrix, AudioError> {
         if !direction.is_finite() {
             return Err(invalid("encoding direction must be finite and nonzero"));
         }
         let direction = direction
+            .to_glam()
             .as_dvec3()
             .try_normalize()
             .ok_or_else(|| invalid("encoding direction must be finite and nonzero"))?
@@ -39,8 +42,8 @@ impl AudioAmbisonicFormat {
 
     /// Actively rotate the soundfield in Ambisonics axes. A finite, nonzero
     /// quaternion is normalized before constructing the matrix.
-    pub fn rotation_matrix(self, rotation: Quat) -> Result<AudioChannelMixMatrix, AudioError> {
-        let rotation = normalize_rotation(rotation)?;
+    pub fn rotation_matrix(self, rotation: Quaternion) -> Result<AudioChannelMixMatrix, AudioError> {
+        let rotation = normalize_rotation(rotation.to_glam())?;
         Ok(self.transform_matrix(self, rotation))
     }
 

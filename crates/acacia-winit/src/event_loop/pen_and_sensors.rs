@@ -44,6 +44,7 @@ pub(super) mod pen {
     #[cfg(any(target_os = "ios", test))]
     use std::f32::consts::FRAC_PI_2;
 
+    use acacia_core::Vector2;
     use acacia_input_core::provider::{ControlInfo, InputDeviceDescription, PEN_DEVICE_ID, QueuedInputEvent};
     use acacia_input_core::types::{InputControlBindingKind, InputValue, InputValueKind};
 
@@ -97,13 +98,13 @@ pub(super) mod pen {
                 });
             };
             if prev.is_none_or(|p| p.position != self.position) {
-                push("Pen/Position", InputValue::Vector2(self.position));
+                push("Pen/Position", InputValue::Vector2(Vector2::from_array(self.position)));
             }
             if prev.is_none_or(|p| p.pressure != self.pressure) {
                 push("Pen/Pressure", InputValue::Axis(self.pressure));
             }
             if prev.is_none_or(|p| p.tilt != self.tilt) {
-                push("Pen/Tilt", InputValue::Vector2(self.tilt));
+                push("Pen/Tilt", InputValue::Vector2(Vector2::from_array(self.tilt)));
             }
             if prev.is_none_or(|p| p.twist != self.twist) {
                 push("Pen/Twist", InputValue::Axis(self.twist));

@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_core::Vector3;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
@@ -67,7 +68,7 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
+                    placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
                     ..Default::default()
                 },
             )

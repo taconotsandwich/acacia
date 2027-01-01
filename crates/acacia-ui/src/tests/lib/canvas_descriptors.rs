@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 #[cfg(feature = "dimension-2d")]
 use acacia_loader::AssetServer;
 use acacia_node::NodeDimension;
@@ -217,11 +218,11 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(12))
             .with_world_placement(Some(placement))
-            .with_reference_resolution([960.0, 448.0])
+            .with_reference_resolution(Vector2::new(960.0, 448.0))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.0)
             .with_pixels_per_unit(64.0)
-            .with_world_size([3.0, 2.0])
+            .with_world_size(Vector2::new(3.0, 2.0))
             .with_depth_test(false)
             .with_face_camera(true),
     );
@@ -282,14 +283,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             .get_component::<acacia_ecs::transform2d::Transform2D>(placement)
             .is_some()
     );
-    assert_eq!(canvas.reference_resolution(), [960.0, 448.0]);
+    assert_eq!(canvas.reference_resolution(), Vector2::new(960.0, 448.0));
     assert_eq!(
         canvas.screen_match_mode(),
         CanvasScreenMatchMode::MatchWidthOrHeight
     );
     assert_eq!(canvas.match_width_or_height(), 0.0);
     assert_eq!(canvas.pixels_per_unit(), 64.0);
-    assert_eq!(canvas.world_size(), [3.0, 2.0]);
+    assert_eq!(canvas.world_size(), Vector2::new(3.0, 2.0));
     assert!(!canvas.depth_test());
     assert!(canvas.face_camera());
     assert_eq!(canvas.clock(), None);

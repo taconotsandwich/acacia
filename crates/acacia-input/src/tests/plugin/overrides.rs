@@ -57,7 +57,7 @@ parts = { up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right=
             make_event("Keyboard/KeyD", InputValue::Bool(true)),
         ],
     );
-    let [x, y] = input.primary().intent_log.current_value(action).as_vec2();
+    let Vector2 { x, y } = input.primary().intent_log.current_value(action).as_vec2();
     assert!((x - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.0001);
     assert!((y - std::f32::consts::FRAC_1_SQRT_2).abs() < 0.0001);
     assert!(

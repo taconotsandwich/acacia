@@ -201,7 +201,10 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     for (path, value) in [
         ("Keyboard/Space", InputValue::Bool(true)),
         ("Mouse/LeftButton", InputValue::Bool(true)),
-        ("TouchScreen/Finger0/Position", InputValue::Vector2([120.0, 240.0])),
+        (
+            "TouchScreen/Finger0/Position",
+            InputValue::Vector2(Vector2::new(120.0, 240.0)),
+        ),
         ("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
     ] {
         provider.enqueue(QueuedInputEvent {

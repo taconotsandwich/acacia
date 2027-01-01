@@ -3,6 +3,7 @@
 //! path carries the position nearest each listener, and in multi-source mode one
 //! undelayed tap carries each of the others.
 
+use acacia_core::engine::ToGlam;
 use glam::{Quat, Vec3};
 
 use super::{RoomGraph, RoomSpace};
@@ -120,8 +121,8 @@ impl<S: RoomSpace> RoomGraphInternal for RoomGraph<S> {
         for (index, listener) in listeners.iter() {
             if selection.mask & (1 << index) != 0 {
                 let listener = listener.position;
-                let position = emitter.nearest_position(listener);
-                paths.0[index] = self.emitter_path(voice, position, listener, settings);
+                let position = emitter.nearest_position(listener.to_glam());
+                paths.0[index] = self.emitter_path(voice, position, listener.to_glam(), settings);
             }
         }
         paths

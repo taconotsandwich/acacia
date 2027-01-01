@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Vector2;
 
 use acacia_window::{
     PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowId,
@@ -120,7 +121,10 @@ fn primary_gameplay_input_reads_the_window_frame() {
     assert_eq!(
         adapted,
         vec![
-            ("Mouse/Position".to_string(), InputValue::Vector2([40.0, 60.0])),
+            (
+                "Mouse/Position".to_string(),
+                InputValue::Vector2(Vector2::new(40.0, 60.0))
+            ),
             ("Mouse/LeftButton".to_string(), InputValue::Bool(true)),
             ("Keyboard/Space".to_string(), InputValue::Bool(true)),
         ]
@@ -175,7 +179,10 @@ fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
 
     assert_eq!(
         adapted,
-        vec![("Mouse/ScrollDelta".to_string(), InputValue::Vector2([0.0, 4.0]))]
+        vec![(
+            "Mouse/ScrollDelta".to_string(),
+            InputValue::Vector2(Vector2::new(0.0, 4.0))
+        )]
     );
 }
 
@@ -499,7 +506,7 @@ fn device_motion_produces_mouse_delta_while_locked() {
     let event = adapt_device_motion(&motion, state.focused).expect("raw motion reaches gameplay while locked");
     assert_eq!(event.device_id, InputDeviceId(1));
     assert_eq!(event.control_path, "Mouse/Delta");
-    assert_eq!(event.value, InputValue::Vector2([3.5, -2.0]));
+    assert_eq!(event.value, InputValue::Vector2(Vector2::new(3.5, -2.0)));
     assert!(adapt_device_motion(&motion, false).is_none());
     assert!(
         adapt_device_motion(

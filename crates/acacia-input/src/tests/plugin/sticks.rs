@@ -30,7 +30,7 @@ path = "Gamepad/LeftStick"
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        InputValue::Vector2([0.25, -0.75])
+        InputValue::Vector2(Vector2::new(0.25, -0.75))
     );
 }
 
@@ -88,7 +88,7 @@ fn right_stick_path_drives_a_vector2_action() {
     );
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        InputValue::Vector2([-0.5, 0.25])
+        InputValue::Vector2(Vector2::new(-0.5, 0.25))
     );
 }
 
@@ -106,7 +106,7 @@ fn blocking_one_stick_axis_preserves_the_other_vector_component() {
     );
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        InputValue::Vector2([0.0, -0.75])
+        InputValue::Vector2(Vector2::new(0.0, -0.75))
     );
 }
 
@@ -164,7 +164,7 @@ fn blocking_an_axis_preserves_the_other_component_of_a_stick_latch() {
     poll_button_events(&mut input, vec![]);
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        InputValue::Vector2([0.0, -0.75])
+        InputValue::Vector2(Vector2::new(0.0, -0.75))
     );
     assert!(input.primary().intent_log.is_pressed(action));
 }

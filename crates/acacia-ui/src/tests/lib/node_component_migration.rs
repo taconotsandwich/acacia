@@ -1,3 +1,4 @@
+use acacia_core::{AssetId, Vector2};
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use acacia_api_desc::{
@@ -6,7 +7,6 @@ use acacia_api_desc::{
 };
 use acacia_app::{App, SortLayer, SortOrder};
 use acacia_binary::Value;
-use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::node_component::equivalence::descriptor_report;
 use acacia_node::{
@@ -82,11 +82,11 @@ fn sample_canvas() -> UICanvas {
         .with_target_window(PRIMARY_WINDOW_ID)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(3))
-        .with_reference_resolution([1280.0, 720.0])
+        .with_reference_resolution(Vector2::new(1280.0, 720.0))
         .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
-        .with_world_size([1.0, 1.0])
+        .with_world_size(Vector2::new(1.0, 1.0))
         .with_depth_test(true)
         .with_face_camera(false)
 }
@@ -163,7 +163,7 @@ fn ui_node_component_descriptors_match_expected_contracts() {
     assert_eq!(default_canvas.frame_mode(), CanvasFrameMode::Window);
     assert_eq!(default_canvas.scale_mode(), CanvasScaleMode::ConstantPixelSize);
     assert_eq!(default_canvas.target_window(), PRIMARY_WINDOW_ID);
-    assert_eq!(default_canvas.reference_resolution(), [960.0, 540.0]);
+    assert_eq!(default_canvas.reference_resolution(), Vector2::new(960.0, 540.0));
     assert_eq!(
         default_canvas.screen_match_mode(),
         CanvasScreenMatchMode::MatchWidthOrHeight
@@ -171,7 +171,7 @@ fn ui_node_component_descriptors_match_expected_contracts() {
     assert_eq!(default_canvas.match_width_or_height(), 0.5);
     assert!(!default_canvas.integer_scale());
     assert_eq!(default_canvas.pixels_per_unit(), 100.0);
-    assert_eq!(default_canvas.world_size(), [1.0, 1.0]);
+    assert_eq!(default_canvas.world_size(), Vector2::new(1.0, 1.0));
     assert!(default_canvas.depth_test());
     assert!(!default_canvas.face_camera());
 }
@@ -235,7 +235,7 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
         );
         let kept = app.world.get_component::<UICanvas>(entity).unwrap();
         assert_eq!(kept.sort_order(), SortOrder::new(3));
-        assert_eq!(kept.reference_resolution(), [1280.0, 720.0]);
+        assert_eq!(kept.reference_resolution(), Vector2::new(1280.0, 720.0));
     }
 }
 
@@ -295,7 +295,7 @@ MatchWidthOrHeight = 1.0
         let canvas = app.world.get_component::<UICanvas>(loaded.all_entities[0]).unwrap();
         assert_eq!(canvas.document_id().id().value(), doc_id);
         assert_eq!(canvas.scale_mode(), CanvasScaleMode::ScaleWithScreenSize);
-        assert_eq!(canvas.reference_resolution(), [1920.0, 1080.0]);
+        assert_eq!(canvas.reference_resolution(), Vector2::new(1920.0, 1080.0));
         assert_eq!(canvas.match_width_or_height(), 1.0);
         assert!(canvas.depth_test());
     }

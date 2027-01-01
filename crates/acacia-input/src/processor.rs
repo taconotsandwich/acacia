@@ -1,3 +1,4 @@
+use acacia_core::{Vector2, Vector3};
 use acacia_curve::Curve;
 use serde::{Deserialize, Serialize};
 
@@ -185,22 +186,22 @@ fn apply_deadzone(min: f32, value: InputValue) -> InputValue {
                 InputValue::Axis(remapped)
             }
         }
-        InputValue::Vector2([x, y]) => {
+        InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
             if mag < min {
-                InputValue::Vector2([0.0, 0.0])
+                InputValue::Vector2(Vector2::ZERO)
             } else {
                 let scale = (mag - min) / ((1.0 - min) * mag);
-                InputValue::Vector2([x * scale, y * scale])
+                InputValue::Vector2(Vector2::new(x * scale, y * scale))
             }
         }
-        InputValue::Vector3([x, y, z]) => {
+        InputValue::Vector3(Vector3 { x, y, z }) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag < min {
-                InputValue::Vector3([0.0, 0.0, 0.0])
+                InputValue::Vector3(Vector3::ZERO)
             } else {
                 let scale = (mag - min) / ((1.0 - min) * mag);
-                InputValue::Vector3([x * scale, y * scale, z * scale])
+                InputValue::Vector3(Vector3::new(x * scale, y * scale, z * scale))
             }
         }
     }
@@ -214,8 +215,10 @@ fn apply_scale(factor: f32, value: InputValue) -> InputValue {
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Axis(v * factor),
-        InputValue::Vector2([x, y]) => InputValue::Vector2([x * factor, y * factor]),
-        InputValue::Vector3([x, y, z]) => InputValue::Vector3([x * factor, y * factor, z * factor]),
+        InputValue::Vector2(Vector2 { x, y }) => InputValue::Vector2(Vector2::new(x * factor, y * factor)),
+        InputValue::Vector3(Vector3 { x, y, z }) => {
+            InputValue::Vector3(Vector3::new(x * factor, y * factor, z * factor))
+        }
     }
 }
 
@@ -227,20 +230,20 @@ fn apply_clamp(max: f32, value: InputValue) -> InputValue {
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Axis(v.clamp(-max, max)),
-        InputValue::Vector2([x, y]) => {
+        InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
             if mag > max {
                 let scale = max / mag;
-                InputValue::Vector2([x * scale, y * scale])
+                InputValue::Vector2(Vector2::new(x * scale, y * scale))
             } else {
                 value
             }
         }
-        InputValue::Vector3([x, y, z]) => {
+        InputValue::Vector3(Vector3 { x, y, z }) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag > max {
                 let scale = max / mag;
-                InputValue::Vector3([x * scale, y * scale, z * scale])
+                InputValue::Vector3(Vector3::new(x * scale, y * scale, z * scale))
             } else {
                 value
             }
@@ -256,11 +259,11 @@ fn apply_threshold(threshold: f32, value: InputValue) -> InputValue {
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Bool(v.abs() >= threshold),
-        InputValue::Vector2([x, y]) => {
+        InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
             InputValue::Bool(mag >= threshold)
         }
-        InputValue::Vector3([x, y, z]) => {
+        InputValue::Vector3(Vector3 { x, y, z }) => {
             let mag = (x * x + y * y + z * z).sqrt();
             InputValue::Bool(mag >= threshold)
         }
@@ -292,26 +295,26 @@ fn apply_stick_deadzone(min: f32, max: f32, value: InputValue) -> InputValue {
                 InputValue::Axis(remapped)
             }
         }
-        InputValue::Vector2([x, y]) => {
+        InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
             if mag < min {
-                InputValue::Vector2([0.0, 0.0])
+                InputValue::Vector2(Vector2::ZERO)
             } else if mag > max {
-                InputValue::Vector2([x / mag, y / mag])
+                InputValue::Vector2(Vector2::new(x / mag, y / mag))
             } else {
                 let new_mag = (mag - min) / (max - min);
-                InputValue::Vector2([x / mag * new_mag, y / mag * new_mag])
+                InputValue::Vector2(Vector2::new(x / mag * new_mag, y / mag * new_mag))
             }
         }
-        InputValue::Vector3([x, y, z]) => {
+        InputValue::Vector3(Vector3 { x, y, z }) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag < min {
-                InputValue::Vector3([0.0, 0.0, 0.0])
+                InputValue::Vector3(Vector3::ZERO)
             } else if mag > max {
-                InputValue::Vector3([x / mag, y / mag, z / mag])
+                InputValue::Vector3(Vector3::new(x / mag, y / mag, z / mag))
             } else {
                 let new_mag = (mag - min) / (max - min);
-                InputValue::Vector3([x / mag * new_mag, y / mag * new_mag, z / mag * new_mag])
+                InputValue::Vector3(Vector3::new(x / mag * new_mag, y / mag * new_mag, z / mag * new_mag))
             }
         }
     }
@@ -325,20 +328,20 @@ fn apply_normalize(value: InputValue) -> InputValue {
         | InputValue::Pose { .. }
         | InputValue::Custom { .. } => value,
         InputValue::Axis(v) => InputValue::Axis(v.clamp(0.0, 1.0)),
-        InputValue::Vector2([x, y]) => {
+        InputValue::Vector2(Vector2 { x, y }) => {
             let mag = (x * x + y * y).sqrt();
             if mag == 0.0 {
-                InputValue::Vector2([0.0, 0.0])
+                InputValue::Vector2(Vector2::ZERO)
             } else {
-                InputValue::Vector2([x / mag, y / mag])
+                InputValue::Vector2(Vector2::new(x / mag, y / mag))
             }
         }
-        InputValue::Vector3([x, y, z]) => {
+        InputValue::Vector3(Vector3 { x, y, z }) => {
             let mag = (x * x + y * y + z * z).sqrt();
             if mag == 0.0 {
-                InputValue::Vector3([0.0, 0.0, 0.0])
+                InputValue::Vector3(Vector3::ZERO)
             } else {
-                InputValue::Vector3([x / mag, y / mag, z / mag])
+                InputValue::Vector3(Vector3::new(x / mag, y / mag, z / mag))
             }
         }
     }
@@ -353,10 +356,10 @@ fn apply_invert(value: InputValue) -> InputValue {
 
 fn apply_invert_vector2(invert_x: bool, invert_y: bool, value: InputValue) -> InputValue {
     match value {
-        InputValue::Vector2([x, y]) => {
+        InputValue::Vector2(Vector2 { x, y }) => {
             let x = if invert_x { -x } else { x };
             let y = if invert_y { -y } else { y };
-            InputValue::Vector2([x, y])
+            InputValue::Vector2(Vector2::new(x, y))
         }
         _ => value,
     }
@@ -364,7 +367,7 @@ fn apply_invert_vector2(invert_x: bool, invert_y: bool, value: InputValue) -> In
 
 fn apply_scale_vector2(sx: f32, sy: f32, value: InputValue) -> InputValue {
     match value {
-        InputValue::Vector2([x, y]) => InputValue::Vector2([x * sx, y * sy]),
+        InputValue::Vector2(Vector2 { x, y }) => InputValue::Vector2(Vector2::new(x * sx, y * sy)),
         _ => value,
     }
 }

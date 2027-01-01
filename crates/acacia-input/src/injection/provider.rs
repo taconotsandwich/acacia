@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use acacia_input_core::KeyLabels;
 use std::sync::{Arc, Mutex};
 
@@ -100,7 +101,11 @@ impl InputQueue {
                 }
                 PendingInputEvent::Pointer(position) => {
                     pointer = Some(*position);
-                    (u32::MAX - 1, "Mouse/Position".into(), InputValue::Vector2(*position))
+                    (
+                        u32::MAX - 1,
+                        "Mouse/Position".into(),
+                        InputValue::Vector2(Vector2::from_array(*position)),
+                    )
                 }
                 PendingInputEvent::MouseButton { name, pressed } => {
                     (u32::MAX - 1, format!("Mouse/{name}").into(), InputValue::Bool(*pressed))
@@ -135,14 +140,14 @@ impl InputQueue {
             frame.events.push(QueuedInputEvent {
                 device_id: InputDeviceId(u32::MAX - 1),
                 control_path: "Mouse/Delta".into(),
-                value: InputValue::Vector2(delta),
+                value: InputValue::Vector2(Vector2::from_array(delta)),
             });
         }
         if wheel != [0.0, 0.0] {
             frame.events.push(QueuedInputEvent {
                 device_id: InputDeviceId(u32::MAX - 1),
                 control_path: "Mouse/ScrollDelta".into(),
-                value: InputValue::Vector2(wheel),
+                value: InputValue::Vector2(Vector2::from_array(wheel)),
             });
         }
     }

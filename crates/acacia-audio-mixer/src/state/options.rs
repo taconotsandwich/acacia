@@ -4,18 +4,18 @@ use acacia_audio_spatial::AudioAttenuation;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
-use glam::Vec2;
+use acacia_core::Vector2;
 #[cfg(feature = "dimension-3d")]
-use glam::Vec3;
+use acacia_core::Vector3;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AudioPlacement {
     #[cfg(feature = "dimension-3d")]
-    At3D(Vec3),
+    At3D(Vector3),
     #[cfg(feature = "dimension-3d")]
     Attached3D(Entity),
     #[cfg(feature = "dimension-2d")]
-    At2D(Vec2),
+    At2D(Vector2),
     #[cfg(feature = "dimension-2d")]
     Attached2D(Entity),
 }

@@ -8,7 +8,7 @@
 // -----------------------------------------------------------------------
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{Entity, Vector2};
+use acacia_core::{Color, Entity, Vector2, Vector4};
 use acacia_ecs::World;
 use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_api::{
@@ -33,7 +33,6 @@ use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, CheckVisibilityOptions, RenderMode, UIActionQueueExt, UIWorldViews,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-use glam::Vec2;
 
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
 

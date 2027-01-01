@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use crate::rebind::parts;
 use crate::rebind::processor_overrides::InputProcessorOverrides;
@@ -107,7 +107,7 @@ fn decode_processors(action: &str, value: toml::Value) -> Result<InputProcessorO
                 let [x, y] = scale.as_slice() else {
                     return Err("processor override scale must be two numbers");
                 };
-                overrides.scale = Vec2::new(
+                overrides.scale = Vector2::new(
                     number(x).ok_or("processor override scale must be two numbers")?,
                     number(y).ok_or("processor override scale must be two numbers")?,
                 );

@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 use std::num::NonZeroU64;
 
 use acacia_net::replication::{ClientReplication, NetworkEntityRegistry, ServerReplication};
@@ -21,7 +22,7 @@ fn connect() -> ScriptSession {
         .server
         .app
         .world
-        .set_view(conn, Vec3::ZERO, VIEW_RADIUS)
+        .set_view(conn, Vector3::ZERO, VIEW_RADIUS)
         .unwrap();
     session
 }
@@ -31,7 +32,7 @@ fn place(session: &mut ScriptSession, entity: Entity, x: f32) {
         .server
         .app
         .world
-        .track(entity, Vec3::new(x, 0.0, 0.0), NetworkVisibility::Spatial)
+        .track(entity, Vector3::new(x, 0.0, 0.0), NetworkVisibility::Spatial)
         .unwrap();
 }
 

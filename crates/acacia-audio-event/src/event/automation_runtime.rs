@@ -6,6 +6,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{event::automation::Automation, event::automation::AutomationTarget};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_core::engine::ToGlam;
 
 impl AudioEvents {
     pub(super) fn apply_automation(
@@ -114,10 +115,10 @@ pub(super) fn spatial_builtins(
     let Some((_, listener)) = mix.dominant(&spatial) else {
         return [f32::MAX, 0.0, 0.0, speed];
     };
-    let direction = (location.as_dvec3() - listener.position.as_dvec3()).normalize_or_zero();
-    let forward = listener.forward.as_dvec3().normalize_or_zero();
+    let direction = (location.as_dvec3() - listener.position.to_glam().as_dvec3()).normalize_or_zero();
+    let forward = listener.forward.to_glam().as_dvec3().normalize_or_zero();
     let right = forward
-        .cross(listener.up.as_dvec3().normalize_or_zero())
+        .cross(listener.up.to_glam().as_dvec3().normalize_or_zero())
         .normalize_or_zero();
     let up = right.cross(forward).normalize_or_zero();
     [

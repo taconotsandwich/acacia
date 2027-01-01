@@ -11,6 +11,7 @@ use acacia_audio_spatial::{
     spatial::listeners::AudioListener, spatial::listeners::AudioListenerBlend,
     spatial::listeners::AudioListenerSelection, spatial::listeners::ListenerSet,
 };
+use acacia_core::engine::ToScript;
 
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -56,7 +57,7 @@ fn two_sides(h: &mut Harness) {
         .set_listener(
             7,
             Some(AudioListener {
-                position: glam::Vec3::X * 8.0,
+                position: (glam::Vec3::X * 8.0).to_script(),
                 ..Default::default()
             }),
         )
@@ -74,7 +75,7 @@ fn event_assignment_changes_the_rendered_side_and_zero_mask_keeps_time_moving() 
     data.listeners = Some(selection(0x80));
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events
-        .set_placement(id, AudioPlacement::At3D(glam::Vec3::X * 4.0))
+        .set_placement(id, AudioPlacement::At3D((glam::Vec3::X * 4.0).to_script()))
         .unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::X * 4.0));
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -185,7 +186,7 @@ fn a_child_keeps_its_selection_until_an_explicit_parent_override() {
         })))
         .unwrap();
     h.events
-        .set_placement(root, AudioPlacement::At3D(glam::Vec3::X * 4.0))
+        .set_placement(root, AudioPlacement::At3D((glam::Vec3::X * 4.0).to_script()))
         .unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::X * 4.0));
     h.events.start(root, Quantization::Immediate).unwrap();
@@ -228,7 +229,7 @@ fn event_distance_admission_uses_its_effective_listener_mask() {
         .set_listener(
             7,
             Some(AudioListener {
-                position: glam::Vec3::X * 100.0,
+                position: (glam::Vec3::X * 100.0).to_script(),
                 ..Default::default()
             }),
         )
@@ -238,10 +239,10 @@ fn event_distance_admission_uses_its_effective_listener_mask() {
     let a = h.events.create(Arc::new(data.clone())).unwrap();
     let b = h.events.create(Arc::new(data)).unwrap();
     h.events
-        .set_placement(a, AudioPlacement::At3D(glam::Vec3::X * 99.0))
+        .set_placement(a, AudioPlacement::At3D((glam::Vec3::X * 99.0).to_script()))
         .unwrap();
     h.events
-        .set_placement(b, AudioPlacement::At3D(glam::Vec3::X * 3.0))
+        .set_placement(b, AudioPlacement::At3D((glam::Vec3::X * 3.0).to_script()))
         .unwrap();
     h.events.set_listeners(a, Some(selection(0x80))).unwrap();
     h.events.start(a, Quantization::Immediate).unwrap();
@@ -260,10 +261,10 @@ fn event_builtins_follow_the_nearest_active_listener_and_removal() {
         .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events
-        .set_placement(id, AudioPlacement::At3D(glam::Vec3::X * 99.0))
+        .set_placement(id, AudioPlacement::At3D((glam::Vec3::X * 99.0).to_script()))
         .unwrap();
     let listener = AudioListener {
-        position: glam::Vec3::X * 100.0,
+        position: (glam::Vec3::X * 100.0).to_script(),
         ..Default::default()
     };
     h.audio.set_listener(7, Some(listener)).unwrap();
@@ -292,7 +293,7 @@ fn directional_builtins_use_the_dominant_weighted_listener_without_overflow() {
         .set(
             1,
             Some(AudioListener {
-                position: glam::Vec3::X * 10.0,
+                position: (glam::Vec3::X * 10.0).to_script(),
                 weight: 3.0,
                 ..Default::default()
             }),
@@ -308,7 +309,7 @@ fn directional_builtins_use_the_dominant_weighted_listener_without_overflow() {
         .set(
             0,
             Some(AudioListener {
-                position: glam::Vec3::X * -f32::MAX,
+                position: (glam::Vec3::X * -f32::MAX).to_script(),
                 ..Default::default()
             }),
         )

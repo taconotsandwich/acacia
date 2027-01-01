@@ -164,7 +164,7 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
         else {
             panic!("expected source update");
         };
-        assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
+        assert!(spatial.cone.unwrap().forward.to_glam().abs_diff_eq(forward, 1e-6));
     }
 }
 
@@ -414,7 +414,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
     // Reject placement inside playback options.
     let bad = AudioSpawnOptions {
         playback: AudioPlayOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::X)),
+            placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
             ..Default::default()
         },
         ..Default::default()
@@ -428,7 +428,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
             &mut app.world,
             handle.clone(),
             &AudioSpawnOptions {
-                placement: Some(AudioPlacement::At2D(glam::Vec2::X)),
+                placement: Some(AudioPlacement::At2D(Vector2::UNIT_X)),
                 ..Default::default()
             }
         )
@@ -439,7 +439,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
             &mut app.world,
             handle.clone(),
             &AudioSpawnOptions {
-                placement: Some(AudioPlacement::At3D(glam::Vec3::X)),
+                placement: Some(AudioPlacement::At3D(Vector3::UNIT_X)),
                 ..Default::default()
             }
         )
@@ -451,7 +451,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
         &mut app.world,
         handle.clone(),
         &AudioSpawnOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::new(3.0, 4.0, 5.0))),
+            placement: Some(AudioPlacement::At3D(Vector3::new(3.0, 4.0, 5.0))),
             ..Default::default()
         },
     )

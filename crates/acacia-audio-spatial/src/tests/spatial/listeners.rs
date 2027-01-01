@@ -1,10 +1,11 @@
 use super::*;
 use crate::spatial::{attenuation::AudioAttenuationMode, cone::AudioCone};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
+use acacia_core::engine::ToScript;
 
 fn at(x: f32, weight: f32) -> AudioListener {
     AudioListener {
-        position: Vec3::X * x,
+        position: (Vec3::X * x).to_script(),
         weight,
         ..Default::default()
     }
@@ -131,7 +132,7 @@ fn dominant_listener_accounts_for_attenuation_and_source_cone() {
         0
     );
     spatial.cone = Some(AudioCone {
-        forward: Vec3::NEG_X,
+        forward: -Vector3::UNIT_X,
         inner_angle: 30.0,
         outer_angle: 60.0,
         outer_gain: 0.0,
@@ -210,19 +211,19 @@ fn invalid_updates_leave_the_previous_listener_intact() {
             ..Default::default()
         },
         AudioListener {
-            position: Vec3::NAN,
+            position: Vec3::NAN.to_script(),
             ..Default::default()
         },
         AudioListener {
-            velocity: Vec3::INFINITY,
+            velocity: Vec3::INFINITY.to_script(),
             ..Default::default()
         },
         AudioListener {
-            forward: Vec3::ZERO,
+            forward: Vector3::ZERO,
             ..Default::default()
         },
         AudioListener {
-            up: Vec3::Z,
+            up: Vector3::UNIT_Z,
             ..Default::default()
         },
     ] {

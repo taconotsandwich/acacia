@@ -90,7 +90,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         let spatial = start.spatial.unwrap();
         assert_eq!(spatial.position, position);
         let forward = rotation * if dimension == 3 { glam::Vec3::Z } else { glam::Vec3::Y };
-        assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
+        assert!(spatial.cone.unwrap().forward.to_glam().abs_diff_eq(forward, 1e-6));
     }
 }
 

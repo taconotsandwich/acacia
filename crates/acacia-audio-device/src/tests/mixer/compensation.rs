@@ -6,6 +6,7 @@ use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::AudioSpeaker;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_core::Vector3;
 
 use acacia_audio_clock::{AudioAutomationPoint, AudioAutomationTarget};
 use acacia_audio_core::RenderLimits;
@@ -491,7 +492,7 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
                     &clip,
                     &AudioPlayOptions {
                         spatializer: Some(spatializer.into()),
-                        placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
+                        placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
                         ..Default::default()
                     },
                 )
@@ -553,7 +554,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
                 &AudioPlayOptions {
                     bus: AudioBusId(11),
                     spatializer: Some(name.into()),
-                    placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
+                    placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
                     ..Default::default()
                 },
             )

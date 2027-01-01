@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, SortLayer, SortOrder};
 use acacia_binary::{binary_value, to_value};
-use acacia_core::{Asset, AssetId, Color, CompareFunction, Entity, ShaderBackend, TextureColorSpace};
+use acacia_core::{Asset, AssetId, Color, CompareFunction, Entity, ShaderBackend, TextureColorSpace, Vector2};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
@@ -368,11 +368,11 @@ fn setup_app_with_motion(
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([SIZE as f32; 2])
+            .with_reference_resolution(Vector2::splat(SIZE as f32))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(1.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(false)
             .with_face_camera(false)
             .with_clock(Some(acacia_core::ClockId::GAME)),

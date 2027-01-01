@@ -43,7 +43,7 @@ parts={up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right="Ke
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        InputValue::Vector2([0.0, 1.0])
+        InputValue::Vector2(Vector2::new(0.0, 1.0))
     );
     assert!(!input.primary().intent_log.is_pressed(jump));
 }

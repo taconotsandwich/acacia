@@ -407,7 +407,7 @@ fn a_rejected_batch_refuses_and_applies_nothing() {
             UIBindingWrite::new("score", "42"),
             UIBindingWrite {
                 binding: UIBindingId::from_name("muted"),
-                value: UIValue::Color([1.0, 0.0, 0.0, 1.0]),
+                value: UIValue::Color(Color::new(1.0, 0.0, 0.0, 1.0)),
             },
         ];
         assert_eq!(

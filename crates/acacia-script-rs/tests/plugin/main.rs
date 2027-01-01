@@ -11,6 +11,7 @@
 use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use acacia_core::Vector3;
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_host::{
     access::AccessAxis, ctx::ScriptSeams, identity::ScriptName, mask::Callback, mask::combine,
@@ -21,7 +22,6 @@ use acacia_script_rs::script::{
     OnApplicationResumed, OnApplicationSuspended, OnDestroy, OnDisable, OnEnable, OnLowMemory, ScriptCtx, Start,
     Update, script, script_methods,
 };
-use glam::Vec3;
 
 // The `#[field]` contract - metadata, list stamping, the deserialize thunk, and
 // baked defaults - is asserted in [`fields`]; that the expansion resolves its
@@ -158,7 +158,7 @@ struct Holder {
 
 /// A zero-callback holder of `Vec<T>` `#[field]`s, one per element flavour the
 /// collection rule admits: a fixed-width scalar, a heap-owning `String`, an
-/// array-shaped glam vector, and a reference. Every one of these must be
+/// array-shaped vector, and a reference. Every one of these must be
 /// accepted by the derive and stamped into the record as its *element* kind
 /// plus the list flag.
 #[script]
@@ -169,7 +169,7 @@ struct Collector {
     #[field]
     tags: Vec<String>,
     #[field]
-    waypoints: Vec<Vec3>,
+    waypoints: Vec<Vector3>,
     #[field]
     targets: Vec<NodeId>,
     // A scalar alongside the lists, so the record has to keep the two apart.

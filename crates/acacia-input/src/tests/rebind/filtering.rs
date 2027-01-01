@@ -49,7 +49,7 @@ fn mouse_motion_does_not_complete_a_rebind() {
             (InputControlBindingKind::Axis, InputValue::Axis(1.0)),
             (
                 InputControlBindingKind::Vector2,
-                InputValue::Vector2([100.0, -100.0]),
+                InputValue::Vector2(Vector2::new(100.0, -100.0)),
             ),
         ] {
             let mut state = RebindState::new();
@@ -114,7 +114,7 @@ fn vector_candidate_uses_its_length_with_a_strict_half_range_threshold() {
         state.start(request(InputControlBindingKind::Vector2, None, 0.0), 0.0);
         assert_eq!(
             poll_rebind(&mut state,
-                &[event("Gamepad/LeftStick", InputValue::Vector2(value))],
+                &[event("Gamepad/LeftStick", InputValue::Vector2(Vector2::from_array(value)))],
                 1.0
             ),
             InputRebindStatus::Listening,
@@ -127,7 +127,7 @@ fn vector_candidate_uses_its_length_with_a_strict_half_range_threshold() {
         poll_rebind(&mut state,
             &[event(
                 "Gamepad/LeftStick",
-                InputValue::Vector2([0.375, 0.375])
+                InputValue::Vector2(Vector2::new(0.375, 0.375))
             )],
             1.0,
         ),
@@ -144,11 +144,11 @@ fn nonfinite_axes_are_never_candidates() {
         (InputControlBindingKind::Axis, InputValue::Axis(f32::INFINITY)),
         (
             InputControlBindingKind::Vector2,
-            InputValue::Vector2([0.0, f32::NAN]),
+            InputValue::Vector2(Vector2::new(0.0, f32::NAN)),
         ),
         (
             InputControlBindingKind::Vector2,
-            InputValue::Vector2([f32::INFINITY, 0.0]),
+            InputValue::Vector2(Vector2::new(f32::INFINITY, 0.0)),
         ),
     ] {
         let mut state = RebindState::new();

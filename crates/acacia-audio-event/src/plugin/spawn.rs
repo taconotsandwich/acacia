@@ -60,7 +60,7 @@ pub(crate) fn target_2d(
                     reason: "must be finite",
                 });
             }
-            SpawnTarget::Create(position)
+            SpawnTarget::Create(position.to_glam())
         }
         Some(AudioPlacement::Attached2D(entity)) => {
             if !is_alive(entity) {
@@ -211,7 +211,7 @@ pub(crate) fn target_3d(
                     reason: "must be finite",
                 });
             }
-            SpawnTarget::Create(position)
+            SpawnTarget::Create(position.to_glam())
         }
         Some(AudioPlacement::Attached3D(entity)) => {
             if !is_alive(entity) {

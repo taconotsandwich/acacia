@@ -3,6 +3,7 @@ use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
 use crate::provider::*;
 use crate::provider_conformance as conformance;
 use crate::types::{InputControlBindingKind, InputValue, InputValueKind, custom_value_type_id};
+use acacia_core::Vector2;
 
 #[test]
 fn null_provider_poll_returns_empty() {
@@ -210,12 +211,12 @@ fn mock_provider_polled_events_match_declared_controls() {
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(1),
         control_path: "Mouse/Delta".into(),
-        value: InputValue::Vector2([2.0, -1.0]),
+        value: InputValue::Vector2(Vector2::new(2.0, -1.0)),
     });
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(1),
         control_path: "Mouse/ScrollDelta".into(),
-        value: InputValue::Vector2([0.0, 1.0]),
+        value: InputValue::Vector2(Vector2::new(0.0, 1.0)),
     });
 
     let devices = provider.devices().to_vec();
@@ -422,7 +423,7 @@ fn event_conformance_reports_undeclared_controls_and_wrong_value_kinds() {
         QueuedInputEvent {
             device_id: InputDeviceId(1),
             control_path: "Mouse/Wheel".into(),
-            value: InputValue::Vector2([0.0, 1.0]),
+            value: InputValue::Vector2(Vector2::new(0.0, 1.0)),
         },
     ]
     .into_iter()

@@ -49,7 +49,7 @@ fn mouse_motion_does_not_complete_a_rebind() {
         0.0,
     );
     let mut controls = ControlPathInterner::new();
-    let result = state.poll(&[make_event("Mouse/Delta", InputValue::Vector2([3.0, 4.0])).intern(&mut controls)], &controls, 1.0);
+    let result = state.poll(&[make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(3.0, 4.0))).intern(&mut controls)], &controls, 1.0);
     assert_eq!(result, crate::rebind::InputRebindStatus::Listening);
 }
 

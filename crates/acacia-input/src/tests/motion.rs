@@ -2,6 +2,7 @@ use super::*;
 use crate::InputDeviceId;
 use crate::engine::InputState;
 use crate::provider::{InputDeviceDescription, MockProvider, QueuedInputEvent};
+use acacia_core::{Quaternion, Vector3};
 
 const GYROSCOPE: InputDeviceId = InputDeviceId(40);
 const ACCELEROMETER: InputDeviceId = InputDeviceId(41);
@@ -46,31 +47,31 @@ fn each_sensor_reads_its_own_layout_only() {
         (
             GYROSCOPE,
             "Gyroscope/AngularVelocity",
-            InputValue::Vector3([0.5, -1.0, 2.0]),
+            InputValue::Vector3(Vector3::new(0.5, -1.0, 2.0)),
         ),
         (
             ACCELEROMETER,
             "Accelerometer/Acceleration",
-            InputValue::Vector3([0.0, -9.75, 0.25]),
+            InputValue::Vector3(Vector3::new(0.0, -9.75, 0.25)),
         ),
         (
             ATTITUDE,
             "AttitudeSensor/Attitude",
-            InputValue::Quaternion([0.0, 0.6, 0.0, 0.8]),
+            InputValue::Quaternion(Quaternion::new(0.0, 0.6, 0.0, 0.8)),
         ),
     ]);
     let gyroscope = GyroscopeDevice::of(&input, &device(&input, GYROSCOPE)).unwrap();
-    assert_eq!(gyroscope.angular_velocity(), Vec3::new(0.5, -1.0, 2.0));
+    assert_eq!(gyroscope.angular_velocity(), Vector3::new(0.5, -1.0, 2.0));
     assert_eq!(gyroscope.name(), "Gyroscope");
     assert!(gyroscope.is_connected());
     assert_eq!(gyroscope.device().id(), GYROSCOPE);
     let accelerometer = AccelerometerDevice::of(&input, &device(&input, ACCELEROMETER)).unwrap();
-    assert_eq!(accelerometer.acceleration(), Vec3::new(0.0, -9.75, 0.25));
+    assert_eq!(accelerometer.acceleration(), Vector3::new(0.0, -9.75, 0.25));
     assert_eq!(accelerometer.name(), "Accelerometer");
     assert!(accelerometer.is_connected());
     assert_eq!(accelerometer.device().id(), ACCELEROMETER);
     let attitude = AttitudeSensorDevice::of(&input, &device(&input, ATTITUDE)).unwrap();
-    assert_eq!(attitude.attitude(), Quat::from_xyzw(0.0, 0.6, 0.0, 0.8));
+    assert_eq!(attitude.attitude(), Quaternion::new(0.0, 0.6, 0.0, 0.8));
     assert_eq!(attitude.name(), "AttitudeSensor");
     assert!(attitude.is_connected());
     assert_eq!(attitude.device().id(), ATTITUDE);
@@ -84,11 +85,11 @@ fn each_sensor_reads_its_own_layout_only() {
 fn an_unreported_sensor_reads_at_rest() {
     let input = sensor_input(&[]);
     let gyroscope = GyroscopeDevice::of(&input, &device(&input, GYROSCOPE)).unwrap();
-    assert_eq!(gyroscope.angular_velocity(), Vec3::ZERO);
+    assert_eq!(gyroscope.angular_velocity(), Vector3::ZERO);
     let accelerometer = AccelerometerDevice::of(&input, &device(&input, ACCELEROMETER)).unwrap();
-    assert_eq!(accelerometer.acceleration(), Vec3::ZERO);
+    assert_eq!(accelerometer.acceleration(), Vector3::ZERO);
     let attitude = AttitudeSensorDevice::of(&input, &device(&input, ATTITUDE)).unwrap();
-    assert_eq!(attitude.attitude(), Quat::IDENTITY);
+    assert_eq!(attitude.attitude(), Quaternion::IDENTITY);
 }
 
 #[derive(Default)]

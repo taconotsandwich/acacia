@@ -76,7 +76,7 @@ impl Scene {
             .set_listener(
                 0,
                 Some(AudioListener {
-                    position: LISTENER,
+                    position: LISTENER.to_script(),
                     ..Default::default()
                 }),
             )
@@ -121,7 +121,7 @@ impl Scene {
                 clip,
                 &AudioPlayOptions {
                     looping,
-                    placement: Some(AudioPlacement::At3D(position)),
+                    placement: Some(AudioPlacement::At3D(position.to_script())),
                     attenuation: Some(ATTENUATION),
                     ..Default::default()
                 },

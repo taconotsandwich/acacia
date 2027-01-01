@@ -340,7 +340,7 @@ fn the_curve_shape_bends_between_points_and_keeps_them() {
 
 fn at(position: Vec3) -> AudioListener {
     AudioListener {
-        position,
+        position: position.to_script(),
         ..Default::default()
     }
 }
@@ -359,7 +359,7 @@ fn a_routed_listener_moves_opposite_the_offset_and_a_direct_one_stays() {
     });
     let routed = paths.listeners(&listeners).unwrap();
     let moved = routed.get(0).unwrap();
-    assert_eq!(moved.position, KITCHEN - Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(moved.position, (KITCHEN - Vec3::new(1.0, 2.0, 3.0)).to_script());
     assert_eq!(moved.volume, 0.5);
     assert_eq!(routed.get(1), listeners.get(1));
 }

@@ -1,5 +1,5 @@
 use acacia_audio_core::AudioAmbisonicFormat;
-use glam::Quat;
+use acacia_core::Quaternion;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,7 +17,7 @@ pub struct AudioAmbisonicOptions {
     pub format: AudioAmbisonicFormat,
     /// Source orientation in Acacia coordinates: +Z forward, +Y up, +X left.
     /// World playback composes an attached entity's orientation with this offset.
-    pub rotation: Quat,
+    pub rotation: Quaternion,
     pub space: AudioAmbisonicSpace,
 }
 
@@ -25,7 +25,7 @@ impl Default for AudioAmbisonicOptions {
     fn default() -> Self {
         Self {
             format: AudioAmbisonicFormat::Ambix,
-            rotation: Quat::IDENTITY,
+            rotation: Quaternion::IDENTITY,
             space: AudioAmbisonicSpace::World,
         }
     }

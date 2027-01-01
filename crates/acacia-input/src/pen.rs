@@ -1,6 +1,6 @@
 //! Pens read control by control, without an action map.
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use crate::device::{InputDevice, InputLayouts};
 use crate::device_control::InputControlPath;
@@ -76,7 +76,7 @@ impl<'a> PenDevice<'a> {
     }
 
     /// Where the pen points, in the primary window's physical pixels.
-    pub fn position(&self) -> Vec2 {
+    pub fn position(&self) -> Vector2 {
         self.vector2("Pen/Position")
     }
 
@@ -86,7 +86,7 @@ impl<'a> PenDevice<'a> {
     }
 
     /// How far the pen leans along each axis, -1 to 1.
-    pub fn tilt(&self) -> Vec2 {
+    pub fn tilt(&self) -> Vector2 {
         self.vector2("Pen/Tilt")
     }
 
@@ -102,10 +102,10 @@ impl<'a> PenDevice<'a> {
         }
     }
 
-    fn vector2(&self, path: &str) -> Vec2 {
+    fn vector2(&self, path: &str) -> Vector2 {
         match self.value(path) {
-            InputValue::Vector2(value) => Vec2::from(value),
-            _ => Vec2::ZERO,
+            InputValue::Vector2(value) => value,
+            _ => Vector2::ZERO,
         }
     }
 

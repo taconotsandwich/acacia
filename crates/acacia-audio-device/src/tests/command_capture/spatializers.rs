@@ -10,6 +10,7 @@ use acacia_audio_spatial::{
     spatial::listeners::AudioListenerBlend, spatial::listeners::AudioListenerSelection,
     spatial::listeners::MAX_LISTENERS, spatial::renderers::PreparedSpatializers,
 };
+use acacia_core::Vector3;
 
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -92,7 +93,7 @@ fn command_capture_replays_named_spatializers_with_weighted_and_changing_listene
                 .set_listener(
                     index,
                     Some(AudioListener {
-                        position: glam::Vec3::new(index as f32 * 0.17, 0.3, 0.1),
+                        position: Vector3::new(index as f32 * 0.17, 0.3, 0.1),
                         weight: (index + 1) as f32,
                         ..Default::default()
                     }),

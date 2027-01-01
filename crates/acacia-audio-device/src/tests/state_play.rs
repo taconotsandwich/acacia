@@ -2,6 +2,7 @@ use super::*;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_core::Vector3;
 use std::sync::Arc;
 
 #[cfg(feature = "dimension-3d")]
@@ -34,7 +35,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    placement: Some(AudioPlacement::At3D(Vec3::Z)),
+                    placement: Some(AudioPlacement::At3D(Vector3::UNIT_Z)),
                     cone: Some(cone),
                     occlusion,
                     attenuation: Some(attenuation.clone()),
@@ -44,7 +45,9 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             )
             .unwrap();
         mixer.apply_command(receiver.recv().unwrap()).unwrap();
-        audio.set_placement(voice, AudioPlacement::At3D(Vec3::X)).unwrap();
+        audio
+            .set_placement(voice, AudioPlacement::At3D(Vector3::UNIT_X))
+            .unwrap();
         let command = receiver.recv().unwrap();
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             mixer.apply_command(command).unwrap();

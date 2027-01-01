@@ -1,6 +1,7 @@
 use crate::InputValue;
 use crate::control_path::{ControlId, ControlPathInterner};
 use crate::raw::RawDeviceState;
+use acacia_core::Vector2;
 
 pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &ControlPathInterner) -> InputValue {
     let parts: Vec<&str> = path.splitn(3, '/').collect();
@@ -20,9 +21,9 @@ pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &
         }
 
         "Mouse" => match control_name {
-            "Position" => InputValue::Vector2(raw_state.mouse.position),
-            "Delta" => InputValue::Vector2(raw_state.mouse.delta),
-            "ScrollDelta" => InputValue::Vector2(raw_state.mouse.scroll_delta),
+            "Position" => InputValue::Vector2(Vector2::from_array(raw_state.mouse.position)),
+            "Delta" => InputValue::Vector2(Vector2::from_array(raw_state.mouse.delta)),
+            "ScrollDelta" => InputValue::Vector2(Vector2::from_array(raw_state.mouse.scroll_delta)),
             _ => {
                 let Some(id) = interner.lookup(path) else {
                     return InputValue::Bool(false);
@@ -44,7 +45,7 @@ pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &
             if parts.len() == 2 {
                 match parts[1] {
                     "TouchCount" => InputValue::Axis(touch.touch_count as f32),
-                    "PrimaryPosition" => InputValue::Vector2(touch.primary_position()),
+                    "PrimaryPosition" => InputValue::Vector2(Vector2::from_array(touch.primary_position())),
                     _ => InputValue::default(),
                 }
             } else {
@@ -57,8 +58,8 @@ pub fn resolve_control_value(path: &str, raw_state: &RawDeviceState, interner: &
                 }
                 let finger = &touch.fingers[index];
                 match control_name {
-                    "Position" => InputValue::Vector2(finger.position),
-                    "Delta" => InputValue::Vector2(finger.delta),
+                    "Position" => InputValue::Vector2(Vector2::from_array(finger.position)),
+                    "Delta" => InputValue::Vector2(Vector2::from_array(finger.delta)),
                     "Pressure" => InputValue::Axis(finger.pressure),
                     "Radius" => InputValue::Axis(finger.radius),
                     "Phase" => InputValue::Axis(crate::raw::touch::phase_control_value(finger.phase)),
@@ -94,9 +95,9 @@ pub(crate) fn resolve_gamepad_control_value(
     interner: &ControlPathInterner,
 ) -> InputValue {
     if let Some(axes) = stick_axes(path) {
-        return InputValue::Vector2(
+        return InputValue::Vector2(Vector2::from_array(
             axes.map(|axis| interner.lookup(axis).map_or(0.0, |id| gamepad.axis(ControlId(id)))),
-        );
+        ));
     }
     let Some(id) = interner.lookup(path).map(ControlId) else {
         return InputValue::Bool(false);

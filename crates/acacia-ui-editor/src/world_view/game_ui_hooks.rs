@@ -25,7 +25,7 @@ fn world_space_canvases(world: &World, policy: ActivityPolicy) -> Vec<WorldSpace
             canvases.push(WorldSpaceCanvas {
                 entity,
                 placement: canvas.world_placement(),
-                world_size: canvas.world_size(),
+                world_size: canvas.world_size().to_array(),
                 sort_layer: canvas.sort_layer(),
                 sort_order: canvas.sort_order(),
             });

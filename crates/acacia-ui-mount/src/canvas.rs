@@ -1,5 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy};
+use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy, Vector2};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
 use acacia_node::{DescriptorField, NodeAsset};
@@ -447,17 +447,17 @@ impl UICanvas {
         self
     }
 
-    pub const fn reference_resolution(&self) -> [f32; 2] {
-        self.reference_resolution
+    pub const fn reference_resolution(&self) -> Vector2 {
+        Vector2::from_array(self.reference_resolution)
     }
 
-    pub fn set_reference_resolution(&mut self, reference_resolution: [f32; 2]) {
-        self.reference_resolution = reference_resolution;
+    pub fn set_reference_resolution(&mut self, reference_resolution: Vector2) {
+        self.reference_resolution = reference_resolution.to_array();
     }
 
     #[must_use]
-    pub const fn with_reference_resolution(mut self, reference_resolution: [f32; 2]) -> Self {
-        self.reference_resolution = reference_resolution;
+    pub const fn with_reference_resolution(mut self, reference_resolution: Vector2) -> Self {
+        self.reference_resolution = reference_resolution.to_array();
         self
     }
 
@@ -517,17 +517,17 @@ impl UICanvas {
         self
     }
 
-    pub const fn world_size(&self) -> [f32; 2] {
-        self.world_size
+    pub const fn world_size(&self) -> Vector2 {
+        Vector2::from_array(self.world_size)
     }
 
-    pub fn set_world_size(&mut self, world_size: [f32; 2]) {
-        self.world_size = world_size;
+    pub fn set_world_size(&mut self, world_size: Vector2) {
+        self.world_size = world_size.to_array();
     }
 
     #[must_use]
-    pub const fn with_world_size(mut self, world_size: [f32; 2]) -> Self {
-        self.world_size = world_size;
+    pub const fn with_world_size(mut self, world_size: Vector2) -> Self {
+        self.world_size = world_size.to_array();
         self
     }
 

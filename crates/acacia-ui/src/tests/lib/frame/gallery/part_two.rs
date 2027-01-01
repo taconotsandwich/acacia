@@ -1,6 +1,6 @@
 use crate::plugin::UIPlugin;
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_ecs::World;
 use acacia_input::{Input, InputPlugin, engine::InputState};
 use acacia_input_core::raw::TextInputPurpose;
@@ -44,11 +44,11 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([960.0, 540.0])
+            .with_reference_resolution(Vector2::new(960.0, 540.0))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)
-            .with_world_size([1.0, 1.0])
+            .with_world_size(Vector2::new(1.0, 1.0))
             .with_depth_test(true)
             .with_face_camera(false),
     );

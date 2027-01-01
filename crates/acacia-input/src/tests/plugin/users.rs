@@ -77,7 +77,7 @@ fn two_users_with_two_pads_each_read_only_their_own_pad() {
             .unwrap()
             .intent_log
             .current_value(movement),
-        InputValue::Vector2([0.0, 0.75])
+        InputValue::Vector2(Vector2::new(0.0, 0.75))
     );
     assert_eq!(
         input
@@ -85,7 +85,7 @@ fn two_users_with_two_pads_each_read_only_their_own_pad() {
             .unwrap()
             .intent_log
             .current_value(movement),
-        InputValue::Vector2([-0.5, 0.0])
+        InputValue::Vector2(Vector2::new(-0.5, 0.0))
     );
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
@@ -292,7 +292,7 @@ path = "Mouse/Delta"
     provider.enqueue(QueuedInputEvent {
         device_id: InputDeviceId(30),
         control_path: "Mouse/Delta".into(),
-        value: InputValue::Vector2([3.0, 4.0]),
+        value: InputValue::Vector2(Vector2::new(3.0, 4.0)),
     });
     input.set_provider(Box::new(provider));
     let user = input.add_user().unwrap();
@@ -303,7 +303,7 @@ path = "Mouse/Delta"
     let look = input.action_maps.maps["Gameplay"].actions["Look"].action_id;
     assert_eq!(
         input.user(user).unwrap().intent_log.current_value(look),
-        InputValue::Vector2([3.0, 4.0])
+        InputValue::Vector2(Vector2::new(3.0, 4.0))
     );
     assert_eq!(
         input
@@ -311,7 +311,7 @@ path = "Mouse/Delta"
             .unwrap()
             .intent_log
             .current_value(look),
-        InputValue::Vector2([2.0, 1.0])
+        InputValue::Vector2(Vector2::new(2.0, 1.0))
     );
 }
 

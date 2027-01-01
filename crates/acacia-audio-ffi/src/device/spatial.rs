@@ -4,6 +4,7 @@ use crate::ffi_types::FfiAudioCone;
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_spatial::{spatial::cone::AudioCone, spatial::occlusion::AudioOcclusion};
+use acacia_core::Vector3;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
@@ -71,7 +72,7 @@ pub(super) fn cone(value: FfiAudioCone) -> AudioCone {
         inner_angle: value.inner_angle,
         outer_angle: value.outer_angle,
         outer_gain: value.outer_gain,
-        forward: glam::Vec3::new(value.forward_x, value.forward_y, value.forward_z),
+        forward: Vector3::new(value.forward_x, value.forward_y, value.forward_z),
     }
 }
 

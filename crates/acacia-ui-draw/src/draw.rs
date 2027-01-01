@@ -190,8 +190,8 @@ fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UIDrawItem, devic
         weight: Some(style.font_weight),
         ..Default::default()
     };
-    let width = if item.bounds[2] > 0.0 {
-        item.bounds[2]
+    let width = if item.bounds.z > 0.0 {
+        item.bounds.z
     } else {
         f32::INFINITY
     };
@@ -211,7 +211,7 @@ pub(super) fn append_draw_list(
         return;
     };
     for (at, item) in list.items.iter().enumerate() {
-        let origin = [layout.x() + item.bounds[0], layout.y() + item.bounds[1]];
+        let origin = [layout.x() + item.bounds.x, layout.y() + item.bounds.y];
         let fill = srgb_rgba(item.fill, opacity);
         if item.kind == UIDrawKind::Text {
             let shaped = list
@@ -227,8 +227,8 @@ pub(super) fn append_draw_list(
         let data = match item.kind {
             UIDrawKind::Rect => Cow::Owned(format!(
                 "M 0 0 H {width} V {height} H 0 Z",
-                width = item.bounds[2],
-                height = item.bounds[3]
+                width = item.bounds.z,
+                height = item.bounds.w
             )),
             _ => Cow::Borrowed(item.data.as_str()),
         };

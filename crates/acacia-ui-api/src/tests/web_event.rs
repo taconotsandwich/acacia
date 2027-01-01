@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, Vector2};
 use acacia_events::{PropagationOutcome, entity_to_u64};
 
 use crate::action::{
@@ -206,7 +206,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
         }),
     );
     assert_eq!(decoded.event_type(), "scroll");
-    assert_eq!(decoded.scroll_delta(), Some([0.0, 16.0]));
+    assert_eq!(decoded.scroll_delta(), Some(Vector2::new(0.0, 16.0)));
 }
 
 #[test]

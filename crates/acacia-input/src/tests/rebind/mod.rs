@@ -3,6 +3,7 @@ use crate::control_path::{ActionId, InputDeviceId};
 use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource};
 use crate::provider::QueuedInputEvent;
 use crate::types::{ActionType, InputValueKind};
+use acacia_core::Vector2;
 
 fn make_request(expected_type: InputControlBindingKind, cancel_path: Option<&str>, timeout: f64) -> RebindRequest {
     RebindRequest {
@@ -129,7 +130,10 @@ fn poll_vector2_match() {
     let mut state = RebindState::new();
     state.start(make_request(InputControlBindingKind::Vector2, None, 5.0), 0.0);
 
-    let events = vec![make_event("Gamepad/LeftStick", InputValue::Vector2([0.75, 0.0]))];
+    let events = vec![make_event(
+        "Gamepad/LeftStick",
+        InputValue::Vector2(Vector2::new(0.75, 0.0)),
+    )];
     let status = poll_rebind(&mut state, &events, 1.0);
     assert_eq!(
         status,

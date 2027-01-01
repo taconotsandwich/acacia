@@ -11,7 +11,7 @@ use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::String;
 
-use glam::{Quat, Vec2, Vec3, Vec4};
+use acacia_core::{Quaternion, Vector2, Vector3, Vector4};
 
 use acacia_binary::Value;
 
@@ -247,7 +247,7 @@ pub(super) fn number_array_value<const N: usize>(
 ///
 /// Implemented here for exactly the scalar authored-field types. There is
 /// deliberately no impl for `Vec<T>` itself: an authored array of arrays is a
-/// `Vec2`/`Vec3`/`Vec4`/`Quat`, never a nested collection, so
+/// `Vector2`/`Vector3`/`Vector4`/`Quaternion`, never a nested collection, so
 /// [`read_list`](super::AuthoredScriptFields::read_list) can only ever produce a
 /// flat `Vec` of scalars.
 pub trait AuthoredElement: Sized {
@@ -305,16 +305,16 @@ authored_int_element!(u8, "u8");
 authored_int_element!(u16, "u16");
 authored_int_element!(u32, "u32");
 
-authored_element!(Vec2, "Vec2", |value, slot| Ok(Vec2::from_array(
-    number_array_value::<2>(value, slot, "Vec2")?
+authored_element!(Vector2, "Vector2", |value, slot| Ok(Vector2::from_array(
+    number_array_value::<2>(value, slot, "Vector2")?
 )));
-authored_element!(Vec3, "Vec3", |value, slot| Ok(Vec3::from_array(
-    number_array_value::<3>(value, slot, "Vec3")?
+authored_element!(Vector3, "Vector3", |value, slot| Ok(Vector3::from_array(
+    number_array_value::<3>(value, slot, "Vector3")?
 )));
-authored_element!(Vec4, "Vec4", |value, slot| Ok(Vec4::from_array(
-    number_array_value::<4>(value, slot, "Vec4")?
+authored_element!(Vector4, "Vector4", |value, slot| Ok(Vector4::from_array(
+    number_array_value::<4>(value, slot, "Vector4")?
 )));
-authored_element!(Quat, "Quat", |value, slot| {
-    let [x, y, z, w] = number_array_value::<4>(value, slot, "Quat")?;
-    Ok(Quat::from_xyzw(x, y, z, w))
+authored_element!(Quaternion, "Quaternion", |value, slot| {
+    let [x, y, z, w] = number_array_value::<4>(value, slot, "Quaternion")?;
+    Ok(Quaternion::new(x, y, z, w))
 });

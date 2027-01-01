@@ -8,6 +8,8 @@ use acacia_audio_mixer::event::ducking::AudioConcurrencyDucking;
 use acacia_audio_mixer::event::ducking::AudioDuckingMode;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 fn configure(h: &mut Harness, group: &str, mode: AudioDuckingMode, recover: bool) {
     h.audio
@@ -141,10 +143,10 @@ fn distance_ranking_updates_when_sources_move() {
     let near = create(&mut h, "near", &["shared"], 128);
     let far = create(&mut h, "far", &["shared"], 128);
     h.events
-        .set_placement(near, AudioPlacement::At3D(glam::Vec3::X))
+        .set_placement(near, AudioPlacement::At3D(Vector3::UNIT_X))
         .unwrap();
     h.events
-        .set_placement(far, AudioPlacement::At3D(glam::Vec3::X * 2.0))
+        .set_placement(far, AudioPlacement::At3D((glam::Vec3::X * 2.0).to_script()))
         .unwrap();
     h.events.start(near, Quantization::Immediate).unwrap();
     h.events.start(far, Quantization::Immediate).unwrap();
@@ -153,7 +155,7 @@ fn distance_ranking_updates_when_sources_move() {
     close(voice(&h, near).ducking_fade.current, 1.0);
     close(voice(&h, far).ducking_fade.current, 0.5);
     h.events
-        .set_placement(near, AudioPlacement::At3D(glam::Vec3::X * 3.0))
+        .set_placement(near, AudioPlacement::At3D((glam::Vec3::X * 3.0).to_script()))
         .unwrap();
     h.tick();
     h.render(960);

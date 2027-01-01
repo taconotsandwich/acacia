@@ -6,6 +6,7 @@
 
 use super::*;
 use acacia_binary::binary_value::encode_table;
+use acacia_core::{Quaternion, Vector2, Vector3, Vector4};
 use alloc::borrow::ToOwned;
 use alloc::vec;
 
@@ -148,16 +149,16 @@ fn chars_from_single_char_string_or_code_point() {
 #[test]
 fn vectors_require_exact_arity_of_finite_numbers() {
     let f = fields("v2 = [1.0, 2.0]\nv3 = [1, 2, 3]\nv4 = [0.5, 1.5, 2.5, 3.5]\nq = [0.0, 0.0, 0.0, 1.0]\n");
-    assert_eq!(f.read_vec2("v2").unwrap(), Some(Vec2::new(1.0, 2.0)));
-    assert_eq!(f.read_vec3("v3").unwrap(), Some(Vec3::new(1.0, 2.0, 3.0)));
-    assert_eq!(f.read_vec4("v4").unwrap(), Some(Vec4::new(0.5, 1.5, 2.5, 3.5)));
-    assert_eq!(f.read_quat("q").unwrap(), Some(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0)));
+    assert_eq!(f.read_vec2("v2").unwrap(), Some(Vector2::new(1.0, 2.0)));
+    assert_eq!(f.read_vec3("v3").unwrap(), Some(Vector3::new(1.0, 2.0, 3.0)));
+    assert_eq!(f.read_vec4("v4").unwrap(), Some(Vector4::new(0.5, 1.5, 2.5, 3.5)));
+    assert_eq!(f.read_quat("q").unwrap(), Some(Quaternion::new(0.0, 0.0, 0.0, 1.0)));
 }
 
 #[test]
 fn vector_wrong_arity_or_non_number_is_an_error() {
     let short = fields("v = [1.0, 2.0]\n");
-    assert!(short.read_vec3("v").is_err(), "2 components for a Vec3");
+    assert!(short.read_vec3("v").is_err(), "2 components for a Vector3");
 
     let non_numeric = fields("v = [1.0, \"nope\", 3.0]\n");
     assert!(non_numeric.read_vec3("v").is_err());
@@ -220,12 +221,12 @@ fn lists_read_every_supported_element_kind() {
     // The large-`u64` decimal-string escape hatch works per element too.
     assert_eq!(f.read_list::<u64>("big").unwrap(), Some(vec![u64::MAX, 7]));
     assert_eq!(
-        f.read_list::<Vec3>("waypoints").unwrap(),
-        Some(vec![Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0)])
+        f.read_list::<Vector3>("waypoints").unwrap(),
+        Some(vec![Vector3::new(1.0, 2.0, 3.0), Vector3::new(4.0, 5.0, 6.0)])
     );
     assert_eq!(
-        f.read_list::<Quat>("spins").unwrap(),
-        Some(vec![Quat::from_xyzw(0.0, 0.0, 0.0, 1.0)])
+        f.read_list::<Quaternion>("spins").unwrap(),
+        Some(vec![Quaternion::new(0.0, 0.0, 0.0, 1.0)])
     );
 }
 
@@ -237,7 +238,7 @@ fn an_empty_list_is_a_value_and_an_absent_list_is_not() {
     let f = fields("empty = []\n");
     assert_eq!(f.read_list::<f32>("empty").unwrap(), Some(Vec::new()));
     assert_eq!(f.read_list::<String>("empty").unwrap(), Some(Vec::new()));
-    assert_eq!(f.read_list::<Vec3>("empty").unwrap(), Some(Vec::new()));
+    assert_eq!(f.read_list::<Vector3>("empty").unwrap(), Some(Vec::new()));
     assert_eq!(f.read_list::<f32>("absent").unwrap(), None);
 }
 
@@ -276,13 +277,13 @@ fn element_rules_are_the_scalar_rules() {
     assert!(non_finite.read_list::<f32>("speeds").is_err());
 
     let short_vector = fields("waypoints = [[1.0, 2.0]]\n");
-    assert!(short_vector.read_list::<Vec3>("waypoints").is_err());
-    assert!(short_vector.read_list::<Vec2>("waypoints").is_ok());
+    assert!(short_vector.read_list::<Vector3>("waypoints").is_err());
+    assert!(short_vector.read_list::<Vector2>("waypoints").is_ok());
 }
 
 #[test]
 fn a_list_of_arrays_is_never_a_nested_list() {
-    // `[[1.0, 2.0, 3.0]]` is a one-element `Vec<Vec3>`, and there is no reading
+    // `[[1.0, 2.0, 3.0]]` is a one-element `Vec<Vector3>`, and there is no reading
     // of it as a list of lists: no `Vec<T>` implements `AuthoredElement`, so
     // `read_list::<Vec<f32>>` does not compile. Reading the inner array as a
     // scalar element of a flat list is the mismatch that proves the same thing

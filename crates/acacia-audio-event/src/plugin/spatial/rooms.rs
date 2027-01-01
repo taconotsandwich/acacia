@@ -4,7 +4,7 @@
 
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
-use acacia_core::engine::ToGlam;
+use acacia_core::engine::{ToGlam, ToScript};
 use std::collections::{HashMap, HashSet};
 
 use acacia_app::App;
@@ -505,7 +505,7 @@ fn run_room_update(
                     #[cfg(feature = "dimension-2d")]
                     {
                         graph_2d
-                            .room_index_at(position.truncate())
+                            .room_index_at(position.to_glam().truncate())
                             .map(|idx| &placed_rooms_2d[idx].1)
                     }
                     #[cfg(not(feature = "dimension-2d"))]
@@ -516,7 +516,9 @@ fn run_room_update(
                 AudioGeometryDimension::ThreeD => {
                     #[cfg(feature = "dimension-3d")]
                     {
-                        graph_3d.room_index_at(position).map(|idx| &placed_rooms_3d[idx].1)
+                        graph_3d
+                            .room_index_at(position.to_glam())
+                            .map(|idx| &placed_rooms_3d[idx].1)
                     }
                     #[cfg(not(feature = "dimension-3d"))]
                     {
@@ -529,7 +531,7 @@ fn run_room_update(
             {
                 desired
                     .entry(tone)
-                    .or_insert((position, dimension, room.room_tone_volume));
+                    .or_insert((position.to_glam(), dimension, room.room_tone_volume));
             }
         }
         tones.update(&desired, audio, events, assets, &mut issues);
@@ -692,9 +694,9 @@ fn tone_placement(position: Vec3, dimension: AudioGeometryDimension) -> Option<A
     let _ = position;
     match dimension {
         #[cfg(feature = "dimension-3d")]
-        AudioGeometryDimension::ThreeD => Some(AudioPlacement::At3D(position)),
+        AudioGeometryDimension::ThreeD => Some(AudioPlacement::At3D(position.to_script())),
         #[cfg(feature = "dimension-2d")]
-        AudioGeometryDimension::TwoD => Some(AudioPlacement::At2D(position.truncate())),
+        AudioGeometryDimension::TwoD => Some(AudioPlacement::At2D(position.truncate().to_script())),
         #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]
         _ => None,
     }

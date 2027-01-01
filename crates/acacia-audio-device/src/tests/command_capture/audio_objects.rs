@@ -5,14 +5,15 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AudioObjectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
+use acacia_core::Vector3;
 
 fn positioned(priority: u8) -> AudioPlayOptions {
     AudioPlayOptions {
         looping: true,
         priority,
-        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(
-            glam::Vec3::new(1.0, 0.0, 1.0),
-        )),
+        placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(Vector3::new(
+            1.0, 0.0, 1.0,
+        ))),
         ..Default::default()
     }
 }

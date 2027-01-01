@@ -5,8 +5,8 @@
 //! [`GestureRecognizer::recognize_gameplay`], and UI canvases execute the same
 //! state machine through [`GestureRecognizer::recognize_surface`].
 
+use acacia_core::Vector2;
 use acacia_input_core::window_feed::{FeedPointer, FeedPointerKind};
-use glam::Vec2;
 
 use crate::hash::HashMap;
 
@@ -157,7 +157,7 @@ struct PanState {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct PinchMetrics {
-    center: Vec2,
+    center: Vector2,
     scale: f32,
     rotation_radians: f32,
 }
@@ -165,7 +165,7 @@ struct PinchMetrics {
 impl PinchMetrics {
     fn identity(center: [f32; 2]) -> Self {
         Self {
-            center: Vec2::new(center[0], center[1]),
+            center: Vector2::new(center[0], center[1]),
             scale: 1.0,
             rotation_radians: 0.0,
         }
@@ -194,8 +194,8 @@ enum SurfaceEvent {
 pub struct PanGesture {
     pub phase: GesturePhase,
     pub pointer: u64,
-    pub position: Vec2,
-    pub delta: Vec2,
+    pub position: Vector2,
+    pub delta: Vector2,
 }
 
 /// Pinch gesture sample emitted when two direct pointers pinch or rotate.
@@ -204,7 +204,7 @@ pub struct PinchGesture {
     pub phase: GesturePhase,
     pub first_pointer: u64,
     pub second_pointer: u64,
-    pub center: Vec2,
+    pub center: Vector2,
     pub scale: f32,
     pub rotation_radians: f32,
 }
@@ -369,7 +369,7 @@ impl SurfaceGestures {
             return;
         }
         let reported = PinchMetrics {
-            center: Vec2::new(center[0], center[1]),
+            center: Vector2::new(center[0], center[1]),
             scale: (distance / pinch.start_distance).max(f32::MIN_POSITIVE),
             rotation_radians: angle - pinch.start_angle,
         };
@@ -462,8 +462,8 @@ impl SurfaceGestures {
         events.push(SurfaceEvent::Pan(PanGesture {
             phase: GesturePhase::Updated,
             pointer: sample.pointer,
-            position: Vec2::new(pos[0], pos[1]),
-            delta: Vec2::new(delta[0], delta[1]),
+            position: Vector2::new(pos[0], pos[1]),
+            delta: Vector2::new(delta[0], delta[1]),
         }));
         SurfacePanned::Moved(pan.node, delta)
     }
@@ -489,8 +489,8 @@ impl SurfaceGestures {
         events.push(SurfaceEvent::Pan(PanGesture {
             phase: GesturePhase::Started,
             pointer: contact.pointer,
-            position: Vec2::new(contact.position[0], contact.position[1]),
-            delta: Vec2::ZERO,
+            position: Vector2::new(contact.position[0], contact.position[1]),
+            delta: Vector2::ZERO,
         }));
     }
 
@@ -505,8 +505,8 @@ impl SurfaceGestures {
         events.push(SurfaceEvent::Pan(PanGesture {
             phase,
             pointer: contact.pointer,
-            position: Vec2::new(contact.position[0], contact.position[1]),
-            delta: Vec2::ZERO,
+            position: Vector2::new(contact.position[0], contact.position[1]),
+            delta: Vector2::ZERO,
         }));
     }
 

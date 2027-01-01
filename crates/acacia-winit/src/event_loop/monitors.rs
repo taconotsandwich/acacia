@@ -6,6 +6,7 @@
 //! cheap everywhere; its refresh rate and video modes are not, so those are
 //! read only when the cheap facts changed.
 
+use acacia_core::Vector2Int;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 
@@ -81,7 +82,7 @@ pub(super) fn list_monitors(reported: Vec<ReportedMonitor>, platform: MonitorPla
             video_modes.dedup();
             let mut info = MonitorInfo::default();
             info.name = name;
-            info.position = platform.positions.then_some(monitor.position);
+            info.position = platform.positions.then_some(Vector2Int::from_array(monitor.position));
             [info.width, info.height] = monitor.size;
             info.scale_factor = monitor.scale_factor;
             info.refresh_rate_millihertz = monitor.refresh_rate_millihertz;

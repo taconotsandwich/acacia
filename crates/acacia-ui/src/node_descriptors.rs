@@ -2,8 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, AssetState, Entity};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
 use acacia_node::{NodeAsset, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
@@ -101,7 +100,7 @@ fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Resul
         };
         validate_world_placement(world, world_placement)?;
     }
-    validate_positive_vec2("ReferenceResolution", canvas.reference_resolution())?;
+    validate_positive_vec2("ReferenceResolution", canvas.reference_resolution().to_array())?;
     let match_width_or_height = canvas.match_width_or_height();
     if !match_width_or_height.is_finite() || !(0.0..=1.0).contains(&match_width_or_height) {
         return Err(ui_canvas_deserialize_error(
@@ -114,7 +113,7 @@ fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Resul
             "PixelsPerUnit must be finite and greater than zero",
         ));
     }
-    validate_positive_vec2("WorldSize", canvas.world_size())?;
+    validate_positive_vec2("WorldSize", canvas.world_size().to_array())?;
     Ok(())
 }
 

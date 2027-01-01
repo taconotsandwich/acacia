@@ -486,7 +486,7 @@ fn integer_scale_quantizes_layout_hit_testing_and_preview_to_physical_pixels() {
             .with_document_id(doc_handle.clone())
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
-            .with_reference_resolution([320.0, 180.0])
+            .with_reference_resolution(Vector2::new(320.0, 180.0))
             .with_screen_match_mode(CanvasScreenMatchMode::Expand)
             .with_integer_scale(true),
     );
@@ -540,7 +540,7 @@ fn integer_scale_quantizes_layout_hit_testing_and_preview_to_physical_pixels() {
     {
         let mut canvas = world.get_component_mut::<UICanvas>(entity).unwrap();
         canvas.set_integer_scale(true);
-        canvas.set_reference_resolution([384.0, 216.0]);
+        canvas.set_reference_resolution(Vector2::new(384.0, 216.0));
     }
     {
         let mut window = world.resource_mut::<WindowState>();
@@ -575,7 +575,7 @@ fn integer_scale_quantizes_layout_hit_testing_and_preview_to_physical_pixels() {
         UICanvas::default()
             .with_document_id(doc_handle)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
-            .with_reference_resolution([32.0, 18.0])
+            .with_reference_resolution(Vector2::new(32.0, 18.0))
             .with_integer_scale(true),
     );
     acacia_ui_mount::set_canvas_mount(
@@ -756,7 +756,7 @@ fn camera_frame_overlay_covers_layout_relayout_fallbacks_split_screen_and_bar_pa
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_frame_mode(CanvasFrameMode::CameraFrame)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
-            .with_reference_resolution([400.0, 250.0])
+            .with_reference_resolution(Vector2::new(400.0, 250.0))
             .with_screen_match_mode(CanvasScreenMatchMode::Expand)
             .with_integer_scale(true)
             .with_sort_layer(SortLayer::new(1))

@@ -147,7 +147,7 @@ fn a_source_that_cannot_play_says_why() {
         );
         assert_eq!(reason(AudioSource3D::play(ctx, source, None)), "no sound is assigned");
         let placed = AudioPlayOptions {
-            placement: Some(AudioPlacement::At3D(glam::Vec3::ZERO)),
+            placement: Some(AudioPlacement::At3D(Vector3::ZERO)),
             ..Default::default()
         };
         assert_eq!(
@@ -183,7 +183,7 @@ fn a_spawned_source_plays_on_a_node_of_its_own() {
     let position = glam::Vec3::new(4.0, 0.0, -1.0);
     let node = sources.ctx(|ctx, clip, _| {
         let options = AudioSpawnOptions {
-            placement: Some(AudioPlacement::At3D(position)),
+            placement: Some(AudioPlacement::At3D(position.to_script())),
             ..Default::default()
         };
         Audio::spawn_3d(ctx, clip, &options).unwrap()
@@ -201,7 +201,7 @@ fn a_spawned_source_plays_on_a_node_of_its_own() {
 
     let quiet = sources.ctx(|ctx, clip, _| {
         let options = AudioSpawnOptions {
-            placement: Some(AudioPlacement::At2D(glam::Vec2::new(3.0, 5.0))),
+            placement: Some(AudioPlacement::At2D(Vector2::new(3.0, 5.0))),
             auto_play: false,
             ..Default::default()
         };

@@ -6,9 +6,9 @@
 
 pub mod dispatch;
 
+use acacia_core::{Entity, Vector2};
 use dispatch::PendingEvent;
 
-use acacia_core::Entity;
 use acacia_events::{
     EngineEventEntry, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent, entity_to_u64,
     u64_to_entity,
@@ -448,7 +448,7 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
             argument: cmd.argument.clone(),
         });
     }
-    if let Some([delta_x, delta_y]) = event.scroll_delta() {
+    if let Some([delta_x, delta_y]) = event.scroll_delta().map(Vector2::to_array) {
         return UIActionPayloadData::Scroll(UIActionScroll { delta_x, delta_y });
     }
     UIActionPayloadData::None

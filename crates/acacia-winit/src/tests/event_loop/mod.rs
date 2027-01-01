@@ -1,3 +1,4 @@
+use acacia_core::Vector2;
 use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
@@ -479,7 +480,7 @@ fn began_reports_position_pressure_and_phase() {
             "TouchScreen/Finger0/Phase",
         ]
     );
-    assert!(matches!(events[0].1, InputValue::Vector2([12.0, 34.0])));
+    assert_eq!(events[0].1, InputValue::Vector2(Vector2::new(12.0, 34.0)));
     assert!(matches!(events[1].1, InputValue::Axis(0.5)));
     assert!(matches!(events[2].1, InputValue::Axis(1.0)));
 }
@@ -495,7 +496,7 @@ fn moved_without_force_skips_pressure() {
             "TouchScreen/Finger3/Phase"
         ]
     );
-    assert!(matches!(events[1].1, InputValue::Vector2([1.0, 2.0])));
+    assert_eq!(events[1].1, InputValue::Vector2(Vector2::new(1.0, 2.0)));
     assert!(matches!(events[2].1, InputValue::Axis(2.0)));
 }
 

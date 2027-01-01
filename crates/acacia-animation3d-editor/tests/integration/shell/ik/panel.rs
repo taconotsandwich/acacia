@@ -7,7 +7,7 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IKPanelView;
-use acacia_core::{Entity, VariableScope};
+use acacia_core::{Entity, VariableScope, Vector2};
 use acacia_editor::session::EditorSession;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId, GraphSchemaProvider,
@@ -252,7 +252,7 @@ impl Panel {
         {
             let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
             let element = doc.get_element(panel).unwrap();
-            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+            element.set_scroll_offset(Vector2::new(0.0, offset)).unwrap();
         }
         for _ in 0..8 {
             self.app.update();

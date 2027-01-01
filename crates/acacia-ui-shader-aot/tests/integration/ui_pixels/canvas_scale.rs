@@ -1,4 +1,5 @@
 use acacia_app::{SortLayer, SortOrder};
+use acacia_core::Vector2;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetEvent, Handle};
@@ -217,11 +218,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .with_target_window(PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution([SIZE as f32; 2])
+            .with_reference_resolution(Vector2::splat(SIZE as f32))
             .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(1.0)
-            .with_world_size([1.0; 2])
+            .with_world_size(Vector2::splat(1.0))
             .with_depth_test(false)
             .with_face_camera(false),
     );
@@ -299,7 +300,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_reference_resolution([20.0, 20.0])
+            .with_reference_resolution(Vector2::new(20.0, 20.0))
             .with_screen_match_mode(CanvasScreenMatchMode::Expand)
             .with_integer_scale(true)
             .with_depth_test(false),
@@ -392,7 +393,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .with_mode(RenderMode::ScreenSpaceOverlay)
             .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
             .with_target_window(PRIMARY_WINDOW_ID)
-            .with_reference_resolution([20.0, 20.0])
+            .with_reference_resolution(Vector2::new(20.0, 20.0))
             .with_screen_match_mode(CanvasScreenMatchMode::Expand)
             .with_integer_scale(true)
             .with_depth_test(false),

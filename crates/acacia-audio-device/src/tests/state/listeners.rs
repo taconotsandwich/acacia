@@ -1,5 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioFade;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
@@ -22,7 +24,7 @@ use acacia_audio_mixer::{
 
 fn listener(x: f32) -> AudioListener {
     AudioListener {
-        position: glam::Vec3::X * x,
+        position: (glam::Vec3::X * x).to_script(),
         ..Default::default()
     }
 }
@@ -163,11 +165,11 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
             groups: vec!["space".into()],
             ..Default::default()
         },
-        placement: Some(AudioPlacement::At3D(glam::Vec3::X * 99.0)),
+        placement: Some(AudioPlacement::At3D((glam::Vec3::X * 99.0).to_script())),
         ..Default::default()
     };
     let retained = state.play(&clip(), &options).unwrap();
-    options.placement = Some(AudioPlacement::At3D(glam::Vec3::X * 3.0));
+    options.placement = Some(AudioPlacement::At3D((glam::Vec3::X * 3.0).to_script()));
     assert!(state.play(&clip(), &options).is_err());
     state
         .set_voice_listeners(
@@ -202,7 +204,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
             groups: vec!["space".into()],
             ..Default::default()
         },
-        placement: Some(AudioPlacement::At3D(glam::Vec3::X * 12.0)),
+        placement: Some(AudioPlacement::At3D((glam::Vec3::X * 12.0).to_script())),
         ..Default::default()
     };
     let voice = state.play(&clip(), &options).unwrap();
@@ -217,7 +219,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
             spatial: None,
         })
         .unwrap();
-    options.placement = Some(AudioPlacement::At3D(glam::Vec3::X));
+    options.placement = Some(AudioPlacement::At3D(Vector3::UNIT_X));
     assert!(state.play(&clip(), &options).is_err());
     for mask in [0x80, 1] {
         let selection = AudioListenerSelection {

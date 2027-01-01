@@ -1,3 +1,4 @@
+use acacia_core::Vector2Int;
 use acacia_ecs::World;
 use acacia_events::{EngineEventQueue, EventBlock, EventId, EventPhase};
 
@@ -6,7 +7,7 @@ use super::*;
 fn monitor(name: &str, is_primary: bool) -> MonitorInfo {
     MonitorInfo {
         name: name.to_string(),
-        position: Some([0, 0]),
+        position: Some(Vector2Int::ZERO),
         width: 2560,
         height: 1440,
         scale_factor: 1.0,

@@ -2,6 +2,8 @@ use super::*;
 use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::AudioListenerBlend;
 use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 
 fn routing(
     options: AudioAmbisonicOptions,
@@ -46,7 +48,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
     close(
         routing(
             AudioAmbisonicOptions {
-                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_script(),
                 ..options
             },
             ListenerSet::default(),
@@ -60,7 +62,7 @@ fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
         .set(
             0,
             Some(AudioListener {
-                forward: Vec3::X,
+                forward: Vector3::UNIT_X,
                 ..Default::default()
             }),
         )
@@ -90,7 +92,7 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
         .set(
             1,
             Some(AudioListener {
-                forward: Vec3::X,
+                forward: Vector3::UNIT_X,
                 ..Default::default()
             }),
         )

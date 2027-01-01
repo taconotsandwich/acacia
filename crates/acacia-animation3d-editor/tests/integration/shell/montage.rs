@@ -1,7 +1,7 @@
 use super::*;
 use acacia_animation_core::SlotReplacement;
 use acacia_animation3d_editor::montage_authoring::{Montage3D, MontageEditorSnapshot, PlaybackStop};
-use acacia_core::{Asset, Entity};
+use acacia_core::{Asset, Entity, Vector2};
 use acacia_curve::Ease;
 use acacia_editor::session::EditorSession;
 
@@ -122,7 +122,7 @@ impl Panel {
         {
             let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
             let element = doc.get_element(panel).unwrap();
-            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+            element.set_scroll_offset(Vector2::new(0.0, offset)).unwrap();
         }
         run_until_idle(&mut self.app);
     }

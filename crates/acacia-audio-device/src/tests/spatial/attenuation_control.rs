@@ -1,3 +1,4 @@
+use acacia_core::Vector3;
 #[cfg(feature = "dimension-3d")]
 use std::sync::Arc;
 fn model() -> acacia_audio_spatial::AudioAttenuationMode {
@@ -41,7 +42,9 @@ fn playback_controller_and_queued_voice_share_one_prepared_attenuation() {
         .play(
             &clip,
             &acacia_audio_mixer::state::options::AudioPlayOptions {
-                placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(glam::Vec3::Z)),
+                placement: Some(acacia_audio_mixer::state::options::AudioPlacement::At3D(
+                    Vector3::UNIT_Z,
+                )),
                 attenuation: Some(acacia_audio_spatial::spatial::attenuation::AudioAttenuation {
                     model: model(),
                     ..Default::default()

@@ -1,6 +1,6 @@
-use acacia_core::Entity;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Entity, Vector3};
 use acacia_ecs::World;
-use glam::Vec3;
 
 use super::{InterestError, InterestTracker, NetworkVisibility};
 use crate::core::error::NetError;
@@ -52,17 +52,17 @@ fn script_interest_tracker<'a>(
 
 /// Authoritative per-client network interest controls.
 pub trait NetworkInterest {
-    fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError>;
+    fn set_view(&mut self, client: ConnectionId, origin: Vector3, radius: f32) -> Result<(), NetError>;
     fn set_explicit(&mut self, client: ConnectionId) -> Result<(), NetError>;
-    fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError>;
+    fn track(&mut self, entity: Entity, position: Vector3, visibility: NetworkVisibility) -> Result<(), NetError>;
     fn untrack(&mut self, entity: Entity) -> Result<(), NetError>;
     fn subscribe(&mut self, client: ConnectionId, entity: Entity, subscribed: bool) -> Result<(), NetError>;
 }
 
 impl NetworkInterest for World {
-    fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError> {
+    fn set_view(&mut self, client: ConnectionId, origin: Vector3, radius: f32) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .and_then(|mut tracker| tracker.set_view(client, Some((origin, radius))))
+            .and_then(|mut tracker| tracker.set_view(client, Some((origin.to_glam(), radius))))
             .map_err(InterestError::into_net_error)
     }
 
@@ -72,9 +72,9 @@ impl NetworkInterest for World {
             .map_err(InterestError::into_net_error)
     }
 
-    fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError> {
+    fn track(&mut self, entity: Entity, position: Vector3, visibility: NetworkVisibility) -> Result<(), NetError> {
         world_interest_tracker(self)
-            .and_then(|mut tracker| tracker.track(entity, position, visibility))
+            .and_then(|mut tracker| tracker.track(entity, position.to_glam(), visibility))
             .map_err(InterestError::into_net_error)
     }
 
@@ -93,9 +93,9 @@ impl NetworkInterest for World {
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkInterest for acacia_script_host::ctx::ScriptCtx<'_> {
-    fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError> {
+    fn set_view(&mut self, client: ConnectionId, origin: Vector3, radius: f32) -> Result<(), NetError> {
         script_interest_tracker(self)
-            .and_then(|mut tracker| tracker.set_view(client, Some((origin, radius))))
+            .and_then(|mut tracker| tracker.set_view(client, Some((origin.to_glam(), radius))))
             .map_err(InterestError::into_net_error)
     }
 
@@ -105,9 +105,9 @@ impl NetworkInterest for acacia_script_host::ctx::ScriptCtx<'_> {
             .map_err(InterestError::into_net_error)
     }
 
-    fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError> {
+    fn track(&mut self, entity: Entity, position: Vector3, visibility: NetworkVisibility) -> Result<(), NetError> {
         script_interest_tracker(self)
-            .and_then(|mut tracker| tracker.track(entity, position, visibility))
+            .and_then(|mut tracker| tracker.track(entity, position.to_glam(), visibility))
             .map_err(InterestError::into_net_error)
     }
 

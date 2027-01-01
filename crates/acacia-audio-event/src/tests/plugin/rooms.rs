@@ -214,7 +214,7 @@ fn play_at(app: &mut App, position: Vec3) -> AudioVoiceId {
             &clip,
             &AudioPlayOptions {
                 looping: true,
-                placement: Some(AudioPlacement::At3D(position)),
+                placement: Some(AudioPlacement::At3D(position.to_script())),
                 ..Default::default()
             },
         )
@@ -226,7 +226,7 @@ fn set_listener(app: &App, position: Vec3) {
         .set_listener(
             0,
             Some(AudioListener {
-                position,
+                position: position.to_script(),
                 ..Default::default()
             }),
         )
@@ -360,7 +360,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
             &clip,
             &AudioPlayOptions {
                 looping: true,
-                placement: Some(AudioPlacement::At3D(HALL)),
+                placement: Some(AudioPlacement::At3D(HALL.to_script())),
                 ..Default::default()
             },
         )
@@ -388,7 +388,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
         .set_listener(
             0,
             Some(AudioListener {
-                position: KITCHEN,
+                position: KITCHEN.to_script(),
                 ..Default::default()
             }),
         )
@@ -522,7 +522,7 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
                 &AudioPlayOptions {
                     looping: true,
                     bus: AudioBusId(41),
-                    placement: Some(AudioPlacement::At3D(HALL)),
+                    placement: Some(AudioPlacement::At3D(HALL.to_script())),
                     ..Default::default()
                 },
             )

@@ -15,6 +15,8 @@ use acacia_audio_spatial::spatial::panning::constant_power_pan;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitorInternal;
 use acacia_audio_voice::voice::source::VoiceSource;
+use acacia_core::Vector3;
+use acacia_core::engine::ToGlam;
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -154,10 +156,10 @@ fn voice_scoring_and_stealing_8_voices_4_slots() {
 #[test]
 fn spatial_attenuation_and_pan_end_to_end() {
     let listener = acacia_audio_spatial::AudioListener {
-        position: Vec3::ZERO,
-        forward: Vec3::NEG_Z,
-        up: Vec3::Y,
-        velocity: Vec3::ZERO,
+        position: Vector3::ZERO,
+        forward: -Vector3::UNIT_Z,
+        up: Vector3::UNIT_Y,
+        velocity: Vector3::ZERO,
         ..Default::default()
     };
 
@@ -171,7 +173,12 @@ fn spatial_attenuation_and_pan_end_to_end() {
         "gain at 10m should be between 0 and 1, got {gain}"
     );
 
-    let angle = compute_pan_angle(source_pos, listener.position, listener.forward, listener.up);
+    let angle = compute_pan_angle(
+        source_pos,
+        listener.position.to_glam(),
+        listener.forward.to_glam(),
+        listener.up.to_glam(),
+    );
     assert!(
         angle > 0.0,
         "source to the right should give positive angle, got {angle}"

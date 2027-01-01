@@ -1,3 +1,4 @@
+use acacia_core::{Quaternion, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -305,12 +306,12 @@ pub enum InputValue {
     None,
     Bool(bool),
     Axis(f32),
-    Vector2([f32; 2]),
-    Vector3([f32; 3]),
-    Quaternion([f32; 4]),
+    Vector2(Vector2),
+    Vector3(Vector3),
+    Quaternion(Quaternion),
     Pose {
-        position: [f32; 3],
-        rotation: [f32; 4],
+        position: Vector3,
+        rotation: Quaternion,
     },
     Custom {
         type_id: u64,
@@ -353,18 +354,10 @@ impl InputValue {
             InputValue::None => false,
             InputValue::Bool(v) => *v,
             InputValue::Axis(v) => *v != 0.0,
-            InputValue::Vector2([x, y]) => *x != 0.0 || *y != 0.0,
-            InputValue::Vector3([x, y, z]) => *x != 0.0 || *y != 0.0 || *z != 0.0,
-            InputValue::Quaternion([x, y, z, w]) => *x != 0.0 || *y != 0.0 || *z != 0.0 || *w != 1.0,
-            InputValue::Pose { position, rotation } => {
-                position[0] != 0.0
-                    || position[1] != 0.0
-                    || position[2] != 0.0
-                    || rotation[0] != 0.0
-                    || rotation[1] != 0.0
-                    || rotation[2] != 0.0
-                    || rotation[3] != 1.0
-            }
+            InputValue::Vector2(Vector2 { x, y }) => *x != 0.0 || *y != 0.0,
+            InputValue::Vector3(Vector3 { x, y, z }) => *x != 0.0 || *y != 0.0 || *z != 0.0,
+            InputValue::Quaternion(Quaternion { x, y, z, w }) => *x != 0.0 || *y != 0.0 || *z != 0.0 || *w != 1.0,
+            InputValue::Pose { position, rotation } => *position != Vector3::ZERO || *rotation != Quaternion::IDENTITY,
             InputValue::Custom { actuated, .. } => *actuated,
         }
     }
@@ -380,28 +373,24 @@ impl InputValue {
                 }
             }
             InputValue::Axis(v) => *v,
-            InputValue::Vector2([x, y]) => (x * x + y * y).sqrt(),
-            InputValue::Vector3([x, y, z]) => (x * x + y * y + z * z).sqrt(),
+            InputValue::Vector2(Vector2 { x, y }) => (x * x + y * y).sqrt(),
+            InputValue::Vector3(Vector3 { x, y, z }) => (x * x + y * y + z * z).sqrt(),
             InputValue::Custom { actuation_amount, .. } => *actuation_amount,
             InputValue::Quaternion(_) | InputValue::Pose { .. } => 0.0,
         }
     }
 
-    pub fn as_vec2(&self) -> [f32; 2] {
+    pub fn as_vec2(&self) -> Vector2 {
         match self {
-            InputValue::None => [0.0, 0.0],
-            InputValue::Bool(v) => {
-                if *v {
-                    [1.0, 0.0]
-                } else {
-                    [0.0, 0.0]
-                }
-            }
-            InputValue::Axis(v) => [*v, 0.0],
+            InputValue::Bool(true) => Vector2::UNIT_X,
+            InputValue::Axis(v) => Vector2::new(*v, 0.0),
             InputValue::Vector2(v) => *v,
-            InputValue::Vector3([x, y, _]) => [*x, *y],
-            InputValue::Custom { .. } => [0.0, 0.0],
-            InputValue::Quaternion(_) | InputValue::Pose { .. } => [0.0, 0.0],
+            InputValue::Vector3(v) => Vector2::new(v.x, v.y),
+            InputValue::None
+            | InputValue::Bool(false)
+            | InputValue::Custom { .. }
+            | InputValue::Quaternion(_)
+            | InputValue::Pose { .. } => Vector2::ZERO,
         }
     }
 
@@ -434,17 +423,17 @@ impl InputValue {
                 values: [*value, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            InputValue::Vector2([x, y]) => ActionValueParts {
+            InputValue::Vector2(Vector2 { x, y }) => ActionValueParts {
                 value_type: InputValueKind::Vector2.ffi_kind(),
                 values: [*x, *y, 0.0, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            InputValue::Vector3([x, y, z]) => ActionValueParts {
+            InputValue::Vector3(Vector3 { x, y, z }) => ActionValueParts {
                 value_type: InputValueKind::Vector3.ffi_kind(),
                 values: [*x, *y, *z, 0.0, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
             },
-            InputValue::Quaternion([x, y, z, w]) => ActionValueParts {
+            InputValue::Quaternion(Quaternion { x, y, z, w }) => ActionValueParts {
                 value_type: InputValueKind::Quaternion.ffi_kind(),
                 values: [*x, *y, *z, *w, 0.0, 0.0, 0.0],
                 ..ActionValueParts::EMPTY
@@ -452,13 +441,7 @@ impl InputValue {
             InputValue::Pose { position, rotation } => ActionValueParts {
                 value_type: InputValueKind::Pose.ffi_kind(),
                 values: [
-                    position[0],
-                    position[1],
-                    position[2],
-                    rotation[0],
-                    rotation[1],
-                    rotation[2],
-                    rotation[3],
+                    position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w,
                 ],
                 ..ActionValueParts::EMPTY
             },

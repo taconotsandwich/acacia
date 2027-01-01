@@ -4,6 +4,7 @@ use acacia_audio_core::{AudioAmbisonicFormat, AudioChannelMixMatrix, AudioError,
 use acacia_audio_spatial::{
     AudioAmbisonicOptions, AudioAmbisonicSpace, AudioListenerSelection, ListenerSet, PreparedSpatialParams,
 };
+use acacia_core::engine::ToGlam;
 use glam::{Mat3, Quat, Vec3};
 
 #[path = "soundfield_paths.rs"]
@@ -99,9 +100,9 @@ impl PreparedAmbisonic {
         self.gain = total.min(f64::from(f32::MAX)) as f32;
         let basis = Mat3::from_cols(Vec3::Z, Vec3::X, Vec3::Y);
         let orientation = if self.options.space == AudioAmbisonicSpace::World {
-            self.source_rotation * self.options.rotation
+            self.source_rotation * self.options.rotation.to_glam()
         } else {
-            self.options.rotation
+            self.options.rotation.to_glam()
         };
         let source = Mat3::from_quat(orientation) * basis;
         let mut gains = [0.0f64; 18 * 4];
@@ -109,8 +110,8 @@ impl PreparedAmbisonic {
             let listener_basis = if self.options.space == AudioAmbisonicSpace::Listener {
                 basis
             } else {
-                let forward = listener.forward.as_dvec3().normalize();
-                let left = listener.up.as_dvec3().cross(forward).normalize();
+                let forward = listener.forward.to_glam().as_dvec3().normalize();
+                let left = listener.up.to_glam().as_dvec3().cross(forward).normalize();
                 let up = forward.cross(left);
                 Mat3::from_cols(forward.as_vec3(), left.as_vec3(), up.as_vec3())
             };

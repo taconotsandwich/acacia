@@ -1,11 +1,11 @@
 //! Main-thread replay of typed [`EditorDomOp`] writes recorded on the editor
 //! session thread.
 
+use acacia_core::{Entity, Vector4};
 use std::ops::Range;
 use std::sync::Arc;
 
 use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
-use acacia_core::Entity;
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ecs::World;
 use acacia_editor::session::ComponentEditorSection;
@@ -45,7 +45,7 @@ pub(super) fn to_draw_item(item: &EditorDrawItem) -> UIDrawItem {
     UIDrawItem {
         kind: item.kind,
         fill_rule: item.fill_rule,
-        bounds: item.bounds,
+        bounds: Vector4::from_array(item.bounds),
         fill: acacia_core::engine::color(item.fill[0], item.fill[1], item.fill[2], item.fill[3]),
         stroke: acacia_core::engine::color(item.stroke[0], item.stroke[1], item.stroke[2], item.stroke[3]),
         stroke_width: item.stroke_width,

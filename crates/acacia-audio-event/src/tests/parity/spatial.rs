@@ -116,7 +116,7 @@ fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
     );
     let options = AudioPlayOptions {
         looping: true,
-        placement: Some(AudioPlacement::At3D(position)),
+        placement: Some(AudioPlacement::At3D(position.to_script())),
         ..Default::default()
     };
     let mut audio = app.world.resource_mut::<Audio>();
@@ -126,7 +126,7 @@ fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
 
 fn listen_at(app: &App, position: Vec3) {
     let listener = AudioListener {
-        position,
+        position: position.to_script(),
         ..Default::default()
     };
     let audio_audio = app.world.resource::<Audio>();

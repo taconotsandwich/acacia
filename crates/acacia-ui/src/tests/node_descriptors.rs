@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_binary::Value;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Vector2};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodePlugin};
 use acacia_ui_mount::{RenderMode, UICanvas};
 use acacia_window::{WindowId, WindowState, Windows};
@@ -50,7 +50,7 @@ fn a_canvas_size_needs_two_finite_values_greater_than_zero() {
                 _ => canvas.world_size(),
             }
         };
-        assert_eq!(decoded, [0.25, 0.5], "{field}");
+        assert_eq!(decoded, Vector2::new(0.25, 0.5), "{field}");
         for (x, y) in [
             (0.0, 600.0),
             (800.0, 0.0),

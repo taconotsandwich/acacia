@@ -8,7 +8,7 @@ fn a_script_draw_list_reaches_its_element_through_the_document() {
     );
     let path = acacia_ui_mount::UIDrawItem::path(
         "M 0 0 L 10 10",
-        [1.0, 2.0],
+        Vector2::new(1.0, 2.0),
         acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
         acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
         2.0,
@@ -35,7 +35,7 @@ fn a_script_draw_list_reaches_its_element_through_the_document() {
         [acacia_ui_mount::UIDrawItem {
             kind: UIDrawKind::Path,
             fill_rule: UIFillRule::EvenOdd,
-            bounds: [1.0, 2.0, 0.0, 0.0],
+            bounds: Vector4::new(1.0, 2.0, 0.0, 0.0),
             fill: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
             stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
             stroke_width: 2.0,

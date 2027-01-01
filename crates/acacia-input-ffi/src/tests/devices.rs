@@ -408,7 +408,7 @@ let input = InputState::of_mut(&mut input);
         let event = QueuedInputEvent {
             device_id: InputDeviceId(42),
             control_path: "XRController/Left/Velocity".into(),
-            value: InputValue::Vector3([1.0, 2.0, 3.0]),
+            value: InputValue::Vector3(Vector3::new(1.0, 2.0, 3.0)),
         }
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
@@ -439,7 +439,7 @@ let input = InputState::of_mut(&mut input);
         let event = QueuedInputEvent {
             device_id: InputDeviceId(1),
             control_path: "Mouse/ScrollDelta".into(),
-            value: InputValue::Vector2([0.0, 2.0]),
+            value: InputValue::Vector2(Vector2::new(0.0, 2.0)),
         }
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);

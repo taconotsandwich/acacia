@@ -6,13 +6,13 @@
 //! 3. Replication ships what the `InterestTracker` resource admits, and everything without one.
 //! 4. A rejected credential's reason reaches the client over QUIC.
 
+use acacia_core::{Entity, Vector3};
 #[cfg(feature = "quic")]
 use std::net::SocketAddr;
 use std::sync::Arc;
 
 #[cfg(feature = "quic")]
 use acacia_app::App;
-use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_net::authority::{net_authority_handle_disconnect, register_default_validators};
 use acacia_net::core::net::NetEvent;
@@ -254,8 +254,8 @@ fn replication_gates_through_interest_tracker() {
     }
 
     let world = &mut session.server.app.world;
-    world.set_view(conn, Vec3::ZERO, 200.0).unwrap();
-    world.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+    world.set_view(conn, Vector3::ZERO, 200.0).unwrap();
+    world.track(entity, Vector3::ZERO, NetworkVisibility::Spatial).unwrap();
     net_interest_update(world);
     assert!(
         session.pump_until(|session| session.replica(entity).is_some()),

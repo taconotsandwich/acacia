@@ -100,16 +100,16 @@ fn mouse_delta_sums_across_frames_until_sampled() {
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", InputValue::Vector2([1.0, 2.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(1.0, 2.0)))],
     );
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", InputValue::Vector2([3.0, -1.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(3.0, -1.0)))],
     );
     let first = u8_read(&mut input, &mut reader, look, 10);
-    assert_eq!(first.value, InputValue::Vector2([4.0, 1.0]));
+    assert_eq!(first.value, InputValue::Vector2(Vector2::new(4.0, 1.0)));
     let second = u8_read(&mut input, &mut reader, look, 11);
-    assert_eq!(second.value, InputValue::Vector2([0.0, 0.0]));
+    assert_eq!(second.value, InputValue::Vector2(Vector2::ZERO));
 }
 
 #[test]
@@ -201,16 +201,16 @@ path="Mouse/Delta"
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", InputValue::Vector2([3.0, 2.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(3.0, 2.0)))],
     );
     poll_button_events(&mut input, vec![]);
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 1).value,
-        InputValue::Vector2([3.0, 2.0])
+        InputValue::Vector2(Vector2::new(3.0, 2.0))
     );
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 2).value,
-        InputValue::Vector2([0.0; 2])
+        InputValue::Vector2(Vector2::ZERO)
     );
 }
 
@@ -234,16 +234,16 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Delta"}
         &mut input,
         vec![
             make_event("Keyboard/Shift", InputValue::Bool(true)),
-            make_event("Mouse/Delta", InputValue::Vector2([2.0, 1.0])),
+            make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(2.0, 1.0))),
         ],
     );
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 1).value,
-        InputValue::Vector2([2.0, 1.0])
+        InputValue::Vector2(Vector2::new(2.0, 1.0))
     );
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 2).value,
-        InputValue::Vector2([0.0; 2])
+        InputValue::Vector2(Vector2::ZERO)
     );
     let mut input = u4_resource(
         r#"
@@ -265,7 +265,7 @@ processors=["ScaleByDeltaTime"]
     );
     users_poll(&mut input, &[]);
     let value = u8_read(&mut input, &mut reader, look, 1).value.as_vec2();
-    assert!((value[0] - 0.2).abs() < 0.00001);
+    assert!((value.x - 0.2).abs() < 0.00001);
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn captured_delta_provenance_survives_serialization_and_injection() {
     let look = input.action_maps.maps["Gameplay"].actions["Look"].action_id;
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", InputValue::Vector2([2.0, 3.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2(Vector2::new(2.0, 3.0)))],
     );
     let snapshot = crate::snapshot::capture(
         &input.primary().intent_log,
@@ -295,10 +295,10 @@ fn captured_delta_provenance_survives_serialization_and_injection() {
     replay.poll_tick(0.125).unwrap();
     assert_eq!(
         u8_read(&mut replay, &mut reader, look, 1).value,
-        InputValue::Vector2([2.0, 3.0])
+        InputValue::Vector2(Vector2::new(2.0, 3.0))
     );
     assert_eq!(
         u8_read(&mut replay, &mut reader, look, 2).value,
-        InputValue::Vector2([0.0; 2])
+        InputValue::Vector2(Vector2::ZERO)
     );
 }

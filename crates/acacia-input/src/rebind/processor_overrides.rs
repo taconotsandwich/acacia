@@ -1,4 +1,5 @@
-use glam::Vec2;
+use acacia_core::Vector2;
+use acacia_core::engine::ToGlam;
 
 use crate::mapping::Binding;
 use crate::processor::Processor;
@@ -12,7 +13,7 @@ pub struct InputProcessorOverrides {
     /// Multiplies an Axis action's value by `x`, or a Vector2 action's value
     /// by each component, after every authored processor. Each component is
     /// finite and above zero.
-    pub scale: Vec2,
+    pub scale: Vector2,
     /// Negates an Axis action's value, or a Vector2 action's x, after every
     /// authored processor.
     pub invert_x: bool,
@@ -27,7 +28,7 @@ pub struct InputProcessorOverrides {
 impl Default for InputProcessorOverrides {
     fn default() -> Self {
         Self {
-            scale: Vec2::ONE,
+            scale: Vector2::ONE,
             invert_x: false,
             invert_y: false,
             deadzone: None,
@@ -40,7 +41,7 @@ impl InputProcessorOverrides {
     /// any, is within `0..1`.
     pub(crate) fn fits(&self) -> bool {
         self.scale.is_finite()
-            && self.scale.cmpgt(Vec2::ZERO).all()
+            && self.scale.to_glam().cmpgt(Vector2::ZERO.to_glam()).all()
             && self.deadzone.is_none_or(|deadzone| (0.0..1.0).contains(&deadzone))
     }
 

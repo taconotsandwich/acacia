@@ -13,11 +13,11 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(default.sort_order(), SortOrder::new(0));
     assert_eq!(default.target_camera(), None);
     assert_eq!(default.world_placement(), None);
-    assert_eq!(default.reference_resolution(), [960.0, 540.0]);
+    assert_eq!(default.reference_resolution(), Vector2::new(960.0, 540.0));
     assert_eq!(default.screen_match_mode(), CanvasScreenMatchMode::MatchWidthOrHeight);
     assert_eq!(default.match_width_or_height(), 0.5);
     assert_eq!(default.pixels_per_unit(), 100.0);
-    assert_eq!(default.world_size(), [1.0, 1.0]);
+    assert_eq!(default.world_size(), Vector2::new(1.0, 1.0));
     assert!(default.depth_test());
     assert!(!default.face_camera());
     assert_eq!(default.clock(), None);
@@ -37,11 +37,11 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
         .with_sort_order(SortOrder::new(-4))
         .with_target_camera(Some(cam))
         .with_world_placement(Some(place))
-        .with_reference_resolution([1280.0, 720.0])
+        .with_reference_resolution(Vector2::new(1280.0, 720.0))
         .with_screen_match_mode(CanvasScreenMatchMode::Expand)
         .with_match_width_or_height(0.25)
         .with_pixels_per_unit(64.0)
-        .with_world_size([3.0, 2.0])
+        .with_world_size(Vector2::new(3.0, 2.0))
         .with_depth_test(false)
         .with_face_camera(true)
         .with_clock(Some(clock));
@@ -55,11 +55,11 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(built.sort_order(), SortOrder::new(-4));
     assert_eq!(built.target_camera(), Some(cam));
     assert_eq!(built.world_placement(), Some(place));
-    assert_eq!(built.reference_resolution(), [1280.0, 720.0]);
+    assert_eq!(built.reference_resolution(), Vector2::new(1280.0, 720.0));
     assert_eq!(built.screen_match_mode(), CanvasScreenMatchMode::Expand);
     assert_eq!(built.match_width_or_height(), 0.25);
     assert_eq!(built.pixels_per_unit(), 64.0);
-    assert_eq!(built.world_size(), [3.0, 2.0]);
+    assert_eq!(built.world_size(), Vector2::new(3.0, 2.0));
     assert!(!built.depth_test());
     assert!(built.face_camera());
     assert_eq!(built.clock(), Some(clock));
@@ -75,11 +75,11 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     mutated.set_sort_order(SortOrder::new(9));
     mutated.set_target_camera(None);
     mutated.set_world_placement(None);
-    mutated.set_reference_resolution([800.0, 600.0]);
+    mutated.set_reference_resolution(Vector2::new(800.0, 600.0));
     mutated.set_screen_match_mode(CanvasScreenMatchMode::Shrink);
     mutated.set_match_width_or_height(0.75);
     mutated.set_pixels_per_unit(50.0);
-    mutated.set_world_size([4.0, 5.0]);
+    mutated.set_world_size(Vector2::new(4.0, 5.0));
     mutated.set_depth_test(true);
     mutated.set_face_camera(false);
     mutated.set_clock(None);
@@ -93,11 +93,11 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(mutated.sort_order(), SortOrder::new(9));
     assert_eq!(mutated.target_camera(), None);
     assert_eq!(mutated.world_placement(), None);
-    assert_eq!(mutated.reference_resolution(), [800.0, 600.0]);
+    assert_eq!(mutated.reference_resolution(), Vector2::new(800.0, 600.0));
     assert_eq!(mutated.screen_match_mode(), CanvasScreenMatchMode::Shrink);
     assert_eq!(mutated.match_width_or_height(), 0.75);
     assert_eq!(mutated.pixels_per_unit(), 50.0);
-    assert_eq!(mutated.world_size(), [4.0, 5.0]);
+    assert_eq!(mutated.world_size(), Vector2::new(4.0, 5.0));
     assert!(mutated.depth_test());
     assert!(!mutated.face_camera());
     assert_eq!(mutated.clock(), None);

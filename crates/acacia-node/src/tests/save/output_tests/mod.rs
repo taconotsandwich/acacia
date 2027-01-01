@@ -495,8 +495,11 @@ fn sample_f32_node_files() -> (NodeFile, NodeFile) {
 
     let mut native_script = acacia_binary::Table::new();
     native_script.insert("pace".into(), 0.1_f32.to_authored());
-    native_script.insert("aim".into(), glam::Vec3::new(0.3, -1.2, 0.7).to_authored());
-    native_script.insert("turn".into(), glam::Quat::from_xyzw(0.1, 0.2, 0.3, 0.9).to_authored());
+    native_script.insert("aim".into(), acacia_core::Vector3::new(0.3, -1.2, 0.7).to_authored());
+    native_script.insert(
+        "turn".into(),
+        acacia_core::Quaternion::new(0.1, 0.2, 0.3, 0.9).to_authored(),
+    );
     tree_3d.nodes[0]
         .scripts
         .insert("game::NativeMover".into(), acacia_binary::Value::Table(native_script));

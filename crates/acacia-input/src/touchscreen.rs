@@ -1,6 +1,6 @@
 //! The touchscreen read finger by finger, without an action map.
 
-use glam::Vec2;
+use acacia_core::Vector2;
 
 use crate::Input;
 use crate::device::{InputDevice, InputLayouts};
@@ -11,8 +11,8 @@ use crate::raw::touch::{TouchPhase, TouchState};
 pub struct Touch {
     pub finger_id: i32,
     pub phase: TouchPhase,
-    pub position: Vec2,
-    pub delta: Vec2,
+    pub position: Vector2,
+    pub delta: Vector2,
     pub pressure: f32,
     pub radius: f32,
 }
@@ -55,8 +55,8 @@ impl TouchscreenDevice<'_> {
         finger.phase.map(|phase| Touch {
             finger_id: finger.id as i32,
             phase,
-            position: Vec2::from(finger.position),
-            delta: Vec2::from(finger.delta),
+            position: Vector2::from(finger.position),
+            delta: Vector2::from(finger.delta),
             pressure: finger.pressure,
             radius: finger.radius,
         })

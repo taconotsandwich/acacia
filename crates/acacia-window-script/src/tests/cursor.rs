@@ -248,10 +248,9 @@ mod input {
     #[test]
     fn set_cursor_records_asset_and_runtime_pictures_and_nil_clears() {
         use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-        use acacia_core::{AssetId, TextureRef};
+        use acacia_core::{AssetId, TextureRef, Vector2};
         use acacia_input::cursor::PendingCursorPicture;
         use acacia_window::CursorMode;
-        use glam::Vec2;
 
         let caps = PointerCapabilities {
             icons: true,
@@ -267,7 +266,7 @@ mod input {
 
         harness.ctx(node, |ctx| {
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::new(4.0, 5.0), CursorMode::Auto),
+                Cursor::set_cursor(ctx, asset, Vector2::new(4.0, 5.0), CursorMode::Auto),
                 Ok(())
             );
             {
@@ -284,7 +283,7 @@ mod input {
             }
 
             assert_eq!(
-                Cursor::set_cursor(ctx, runtime, Vec2::new(1.0, 2.0), CursorMode::Auto),
+                Cursor::set_cursor(ctx, runtime, Vector2::new(1.0, 2.0), CursorMode::Auto),
                 Ok(())
             );
             {
@@ -309,7 +308,7 @@ mod input {
             assert_eq!(weighed(ctx), CursorIcon::Crosshair);
 
             assert_eq!(
-                Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, TextureRef::nil(), Vector2::ZERO, CursorMode::Auto),
                 Ok(())
             );
             {
@@ -324,9 +323,8 @@ mod input {
     #[test]
     fn set_cursor_refuses_bad_values_unsupported_pointer_and_missing_state() {
         use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-        use acacia_core::{AssetId, TextureKind, TextureRef};
+        use acacia_core::{AssetId, TextureKind, TextureRef, Vector2};
         use acacia_window::CursorMode;
-        use glam::Vec2;
 
         let caps = PointerCapabilities {
             custom_images: true,
@@ -343,23 +341,23 @@ mod input {
 
         harness.ctx(node, |ctx| {
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::new(f32::NAN, 0.0), CursorMode::Auto),
+                Cursor::set_cursor(ctx, asset, Vector2::new(f32::NAN, 0.0), CursorMode::Auto),
                 Err(CursorError::NonFiniteHotspot)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::new(0.0, f32::NEG_INFINITY), CursorMode::Auto),
+                Cursor::set_cursor(ctx, asset, Vector2::new(0.0, f32::NEG_INFINITY), CursorMode::Auto),
                 Err(CursorError::NonFiniteHotspot)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::ForceSoftware),
+                Cursor::set_cursor(ctx, asset, Vector2::ZERO, CursorMode::ForceSoftware),
                 Err(CursorError::SoftwareCursorUnsupported)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, render, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, render, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::NoCpuPixels(TextureKind::RuntimeRenderTexture))
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, render_asset, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, render_asset, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::NoCpuPixels(TextureKind::RenderTexture))
             );
             assert!(ctx.resource::<CursorState>().unwrap().texture.is_nil());
@@ -369,15 +367,15 @@ mod input {
         no_rendering.insert_resource(CursorState::new());
         no_rendering.ctx(no_rendering_node, |ctx| {
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, asset, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::RenderingUnavailable)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, runtime, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, runtime, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::RenderingUnavailable)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, TextureRef::nil(), Vector2::ZERO, CursorMode::Auto),
                 Ok(())
             );
         });
@@ -388,15 +386,15 @@ mod input {
         no_images.insert_resource(no_images_cursor);
         no_images.ctx(no_images_node, |ctx| {
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, asset, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::CustomImagesUnsupported)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, runtime, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, runtime, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::CustomImagesUnsupported)
             );
             assert_eq!(
-                Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, TextureRef::nil(), Vector2::ZERO, CursorMode::Auto),
                 Ok(())
             );
         });
@@ -404,7 +402,7 @@ mod input {
         let (mut no_state, no_state_node) = harness_with_input(caps);
         no_state.ctx(no_state_node, |ctx| {
             assert_eq!(
-                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
+                Cursor::set_cursor(ctx, asset, Vector2::ZERO, CursorMode::Auto),
                 Err(CursorError::MissingResource("CursorState"))
             );
         });

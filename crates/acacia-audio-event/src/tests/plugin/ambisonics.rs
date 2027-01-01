@@ -6,7 +6,8 @@ use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{AudioAmbisonicOptions, AudioAmbisonicSpace};
-use acacia_core::engine::ToGlam;
+use acacia_core::Vector3;
+use acacia_core::engine::{ToGlam, ToScript};
 use glam::{Quat, Vec3};
 
 fn scene() -> (App, Entity, AudioClip) {
@@ -118,11 +119,12 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
             .unwrap()
             .unwrap()
             .rotation
+            .to_glam()
             .abs_diff_eq(left.inverse(), 1e-6)
     );
 
     AudioState::of_mut(&mut app.world.resource_mut::<Audio>())
-        .set_placement(voice, AudioPlacement::At3D(Vec3::ZERO))
+        .set_placement(voice, AudioPlacement::At3D(Vector3::ZERO))
         .unwrap();
     app.world
         .get_component_mut::<AudioSource3D>(entity)
@@ -163,7 +165,7 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
             &AudioPlayOptions {
                 placement: Some(AudioPlacement::Attached3D(entity)),
                 ambisonic: Some(AudioAmbisonicOptions {
-                    rotation: left,
+                    rotation: left.to_script(),
                     space: AudioAmbisonicSpace::Listener,
                     ..Default::default()
                 }),

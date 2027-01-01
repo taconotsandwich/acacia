@@ -21,7 +21,7 @@ fn candidate(entity: u32, x: f32) -> Candidate {
             entity: Entity::new(entity, 0),
         },
         listener: AudioListener {
-            position: glam::Vec3::X * x,
+            position: (glam::Vec3::X * x).to_script(),
             ..Default::default()
         },
         zone_filter: ListenerZoneFilter::default(),
@@ -46,7 +46,7 @@ fn independent_poses_track_velocity_volume_and_weight_without_redundant_commands
     assert_eq!(rx.len(), 2);
     assert_eq!(state.listener(7).unwrap().unwrap().volume, 0.25);
     assert_eq!(state.listener(7).unwrap().unwrap().weight, 3.0);
-    assert_eq!(state.listener(1).unwrap().unwrap().velocity, glam::Vec3::ZERO);
+    assert_eq!(state.listener(1).unwrap().unwrap().velocity, Vector3::ZERO);
     rx.try_iter().for_each(drop);
     cache.update(&state, poses, 0.5);
     assert!(rx.is_empty());
@@ -108,7 +108,7 @@ fn replacement_clears_once_then_retries_the_new_owner_without_old_velocity() {
         panic!("new owner")
     };
     assert_eq!(listener.position.x, 50.0);
-    assert_eq!(listener.velocity, glam::Vec3::ZERO);
+    assert_eq!(listener.velocity, Vector3::ZERO);
     cache.update(&state, poses, 0.1);
     assert!(rx.is_empty());
     poses[3] = None;
@@ -201,7 +201,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         .unwrap()
         .unwrap();
     assert_eq!(listener.position.x, 3.0);
-    assert_eq!(listener.forward, glam::Vec3::NEG_Z);
+    assert_eq!(listener.forward, -Vector3::UNIT_Z);
     app.world.get_component_mut::<AudioListener2D>(c).unwrap().index = 3;
     app.run_once();
     assert!(

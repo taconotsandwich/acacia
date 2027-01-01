@@ -11,6 +11,7 @@ use crate::intent_log::{InputIntent, IntentLog};
 use crate::interaction::Interaction;
 use crate::plugin::ActionPhaseEvent;
 use crate::raw::RawDeviceState;
+use acacia_core::{Quaternion, Vector2, Vector3};
 
 pub(super) fn record_intent(
     mut intent: InputIntent,
@@ -579,12 +580,12 @@ pub(crate) fn neutral_value(value: &InputValue) -> InputValue {
         InputValue::None => InputValue::None,
         InputValue::Bool(_) => InputValue::Bool(false),
         InputValue::Axis(_) => InputValue::Axis(0.0),
-        InputValue::Vector2(_) => InputValue::Vector2([0.0; 2]),
-        InputValue::Vector3(_) => InputValue::Vector3([0.0; 3]),
-        InputValue::Quaternion(_) => InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]),
+        InputValue::Vector2(_) => InputValue::Vector2(Vector2::ZERO),
+        InputValue::Vector3(_) => InputValue::Vector3(Vector3::ZERO),
+        InputValue::Quaternion(_) => InputValue::Quaternion(Quaternion::IDENTITY),
         InputValue::Pose { .. } => InputValue::Pose {
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
+            position: Vector3::ZERO,
+            rotation: Quaternion::IDENTITY,
         },
         InputValue::Custom {
             type_id,

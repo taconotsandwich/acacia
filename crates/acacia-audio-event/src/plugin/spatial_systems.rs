@@ -2,6 +2,7 @@ use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_core::engine::ToGlam;
+use acacia_core::engine::ToScript;
 use std::collections::HashSet;
 
 use acacia_app::{App, Time};
@@ -262,7 +263,7 @@ pub(super) fn update_source_spatial(
         return;
     };
     if let Some(cone) = &mut spatial.cone {
-        cone.forward = pose.forward(domain);
+        cone.forward = pose.forward(domain).to_script();
     }
     let desired = CachedVoiceUpdate {
         source_rotation: pose.rotation,

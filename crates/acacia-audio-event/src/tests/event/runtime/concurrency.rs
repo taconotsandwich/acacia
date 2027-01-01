@@ -9,6 +9,7 @@ use acacia_audio_mixer::event::concurrency::AudioConcurrencySettings;
 use acacia_audio_mixer::state::options::AudioPlacement;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_core::engine::ToScript;
 
 #[path = "concurrency_lifecycle.rs"]
 mod lifecycle;
@@ -149,16 +150,16 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
             start(&mut h, a);
             let b = create(&mut h, "b", &["shared"]);
             h.events
-                .set_placement(a, AudioPlacement::At3D(glam::Vec3::X * 12.0))
+                .set_placement(a, AudioPlacement::At3D((glam::Vec3::X * 12.0).to_script()))
                 .unwrap();
             h.events
-                .set_placement(b, AudioPlacement::At3D(glam::Vec3::X * (10.0 + distance)))
+                .set_placement(b, AudioPlacement::At3D((glam::Vec3::X * (10.0 + distance)).to_script()))
                 .unwrap();
             h.audio
                 .set_listener(
                     0,
                     Some(AudioListener {
-                        position: glam::Vec3::X * 10.0,
+                        position: (glam::Vec3::X * 10.0).to_script(),
                         ..Default::default()
                     }),
                 )

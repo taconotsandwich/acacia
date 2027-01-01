@@ -261,11 +261,11 @@ fn touch_deltas_accumulate_and_a_reused_slot_starts_at_zero() {
         ("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
         (
             "TouchScreen/Finger0/Delta",
-            InputValue::Vector2([2.0, -1.0]),
+            InputValue::Vector2(Vector2::new(2.0, -1.0)),
         ),
         (
             "TouchScreen/Finger0/Delta",
-            InputValue::Vector2([3.0, 4.0]),
+            InputValue::Vector2(Vector2::new(3.0, 4.0)),
         ),
     ] {
         process_raw_event(&make_event(path, value).intern(&mut interner), &mut raw, &interner);
@@ -280,7 +280,7 @@ fn raw_mouse_motion_accumulates_for_one_frame() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
     for delta in [[3.0, -1.0], [2.0, 4.0]] {
-        process_raw_event(&make_event("Mouse/Delta", InputValue::Vector2(delta)).intern(&mut interner), &mut raw, &interner);
+        process_raw_event(&make_event("Mouse/Delta", InputValue::Vector2(Vector2::from_array(delta))).intern(&mut interner), &mut raw, &interner);
     }
     assert_eq!(raw.mouse.delta, [5.0, 3.0]);
     raw.begin_frame();

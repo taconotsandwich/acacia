@@ -12,8 +12,9 @@ use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_audio_voice::voice::granular::{AudioGranularOptions, AudioGranularStatus};
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
+use acacia_core::Quaternion;
+use acacia_core::engine::ToGlam;
 use acacia_script_host::ctx::ScriptCtx;
-use glam::Quat;
 
 use super::AudioVoice;
 
@@ -194,7 +195,7 @@ impl AudioVoice {
     }
 
     /// The rotation of an ambisonic voice.
-    pub fn ambisonic_rotation(&self, ctx: &ScriptCtx<'_>) -> Result<Quat, AudioError> {
+    pub fn ambisonic_rotation(&self, ctx: &ScriptCtx<'_>) -> Result<Quaternion, AudioError> {
         self.ambisonic(ctx)?
             .map(|options| options.rotation)
             .ok_or(AudioError::InvalidParameter {
@@ -204,7 +205,7 @@ impl AudioVoice {
     }
 
     /// Turn an ambisonic voice.
-    pub fn set_ambisonic_rotation(&self, ctx: &mut ScriptCtx<'_>, rotation: Quat) -> Result<(), AudioError> {
-        self.write(ctx, |state, id| state.set_ambisonic_rotation(id, rotation))
+    pub fn set_ambisonic_rotation(&self, ctx: &mut ScriptCtx<'_>, rotation: Quaternion) -> Result<(), AudioError> {
+        self.write(ctx, |state, id| state.set_ambisonic_rotation(id, rotation.to_glam()))
     }
 }

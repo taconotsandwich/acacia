@@ -2,13 +2,14 @@ use crate::ffi_types::FfiAudioSource;
 use acacia_audio_core::engine::Validate;
 use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
+use acacia_core::Vector3;
 
 pub fn source_cone(data: FfiAudioSource) -> Option<acacia_audio_spatial::spatial::cone::AudioCone> {
     (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::AudioCone {
         inner_angle: data.cone_inner_angle,
         outer_angle: data.cone_outer_angle,
         outer_gain: data.cone_outer_gain,
-        forward: glam::Vec3::Z,
+        forward: Vector3::UNIT_Z,
     })
 }
 

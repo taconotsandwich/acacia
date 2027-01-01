@@ -5,6 +5,7 @@ use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
+use acacia_core::Vector3;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -129,7 +130,7 @@ fn soundfield_matrices_cross_the_c_abi() {
     // SAFETY: `encoded` holds the 16 writable floats claimed.
     let status = unsafe { acacia_audio_output_soundfield_encoding_matrix(3, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16) };
     assert_eq!(status, StatusCode::Ok);
-    let expected = AmbisonicOrder(3).encoding_matrix(glam::Vec3::X).unwrap();
+    let expected = AmbisonicOrder(3).encoding_matrix(Vector3::UNIT_X).unwrap();
     assert_eq!(encoded, expected.gains());
 
     let stereo = acacia_audio_core::AudioSpeakerLayout::stereo();

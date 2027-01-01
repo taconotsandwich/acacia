@@ -28,10 +28,10 @@ fn is_finite(value: &InputValue) -> bool {
     match value {
         InputValue::None | InputValue::Bool(_) => true,
         InputValue::Axis(value) => value.is_finite(),
-        InputValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
-        InputValue::Vector3(value) => value.iter().all(|v| v.is_finite()),
-        InputValue::Quaternion(value) => value.iter().all(|v| v.is_finite()),
-        InputValue::Pose { position, rotation } => position.iter().chain(rotation.iter()).all(|v| v.is_finite()),
+        InputValue::Vector2(value) => value.is_finite(),
+        InputValue::Vector3(value) => value.is_finite(),
+        InputValue::Quaternion(value) => value.is_finite(),
+        InputValue::Pose { position, rotation } => position.is_finite() && rotation.is_finite(),
         InputValue::Custom { actuation_amount, .. } => actuation_amount.is_finite(),
     }
 }

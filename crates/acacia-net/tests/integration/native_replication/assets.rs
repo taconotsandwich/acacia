@@ -1,5 +1,7 @@
 use super::*;
 use acacia_binary::Value;
+use acacia_core::Vector3;
+use acacia_core::engine::ToScript;
 use acacia_ecs::hierarchy::Parent;
 use acacia_net::interest::plugin::net_interest_update;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkInterest, NetworkVisibility};
@@ -483,12 +485,14 @@ fn a_node_that_comes_back_into_view_brings_the_nodes_of_the_client() {
         let world = &mut instance.shared.source.world;
         world.insert_resource(bridge.clone());
         world.insert_resource(InterestTracker::new(InterestConfig::new(50.0)));
-        world.track(child, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+        world.track(child, Vector3::ZERO, NetworkVisibility::Spatial).unwrap();
         let far = Vec3::splat(500.0);
-        world.track(secret, far, NetworkVisibility::Spatial).unwrap();
+        world
+            .track(secret, far.to_script(), NetworkVisibility::Spatial)
+            .unwrap();
         for (origin, sees) in [(Vec3::ZERO, true), (far, false), (Vec3::ZERO, true)] {
             let world = &mut instance.shared.source.world;
-            world.set_view(PEER, origin, 50.0).unwrap();
+            world.set_view(PEER, origin.to_script(), 50.0).unwrap();
             net_interest_update(world);
             emit(&mut server, &mut instance.shared.source, &bridge);
             instance.receive(&bridge, &mut client);

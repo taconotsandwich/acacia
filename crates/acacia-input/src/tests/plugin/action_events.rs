@@ -388,7 +388,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for (device, path, value) in [
         (0, "Keyboard/Shift", InputValue::Bool(true)),
-        (1, "Mouse/Position", InputValue::Vector2([3.0, 4.0])),
+        (1, "Mouse/Position", InputValue::Vector2(Vector2::new(3.0, 4.0))),
     ] {
         provider.enqueue(QueuedInputEvent {
             device_id: InputDeviceId(device),

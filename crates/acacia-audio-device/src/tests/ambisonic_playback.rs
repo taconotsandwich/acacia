@@ -19,11 +19,13 @@ use acacia_audio_spatial::AudioAmbisonicOptions;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::AudioListenerSelection};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
+use acacia_core::engine::ToGlam;
+use acacia_core::{Quaternion, Vector3};
 
 use super::*;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use glam::{Quat, Vec3};
+use glam::Quat;
 
 fn options() -> AudioPlayOptions {
     AudioPlayOptions {
@@ -114,7 +116,7 @@ fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
         .set_listener(
             0,
             Some(AudioListener {
-                forward: Vec3::X,
+                forward: Vector3::UNIT_X,
                 ..Default::default()
             }),
         )
@@ -172,7 +174,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     ));
     assert_eq!(
         audio.voice_ambisonic_options(voice).unwrap().unwrap().rotation,
-        Quat::IDENTITY
+        Quaternion::IDENTITY
     );
     apply(&mut mixer, &rx);
     assert!(audio.set_voice_mix_matrix(voice, None).is_err());
@@ -187,6 +189,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
             .unwrap()
             .unwrap()
             .rotation
+            .to_glam()
             .abs_diff_eq(rotation, 1e-6)
     );
     let mut output = [0.0; 16];

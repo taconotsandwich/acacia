@@ -1,6 +1,7 @@
 use crate::control_path::{ActionId, ControlPathInterner, InputDeviceId};
 use crate::provider::RawInputEvent;
 use crate::types::{InputControlBindingKind, InputValue};
+use acacia_core::Vector2;
 
 #[derive(Debug, Clone)]
 pub struct RebindRequest {
@@ -109,7 +110,7 @@ fn actuated_candidate(value: &InputValue) -> bool {
     match value {
         InputValue::Bool(pressed) => *pressed,
         InputValue::Axis(value) => value.is_finite() && value.abs() > 0.5,
-        InputValue::Vector2([x, y]) => x.is_finite() && y.is_finite() && x.hypot(*y) > 0.5,
+        InputValue::Vector2(Vector2 { x, y }) => x.is_finite() && y.is_finite() && x.hypot(*y) > 0.5,
         _ => false,
     }
 }
